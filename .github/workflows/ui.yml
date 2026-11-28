@@ -403,7 +403,7 @@ jobs:
         # hand without a Mac. A file actool does not take leaves the app without an icon and only
         # warns, and App Store Connect would refuse the upload later. The app just built must name
         # its icon "AppIcon" and carry it in its asset catalog; warnings about the icon are shown.
-        if: steps.appbuild.outcome == 'success'
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
         run: |
           APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -type d -path "*/Build/Products/Debug-iphonesimulator/Albumist.app" | head -1)
           test -n "$APP" || { echo "::error::No built Albumist.app in DerivedData"; exit 1; }

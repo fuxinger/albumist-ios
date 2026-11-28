@@ -85,7 +85,7 @@ struct PhotoGrid: View {
         // (`PhotoGridScroller.show`), and follows none otherwise (review L6).
         .scrollTargetLayout(isEnabled: scroller?.findsPhotos ?? false)
         .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
+            GeometryCycleWatch.noteTransform("PhotoGrid.width", proxy.size.width)
         } action: { newWidth in
             GeometryCycleWatch.note("PhotoGrid.width", newWidth)
             width = newWidth
@@ -121,9 +121,10 @@ struct PhotoGrid: View {
     /// photos scrolling under it, which a finger on it does not reach (review L4); on screen as
     /// the photos are, by where it lies (review W1).
     private func header(_ section: PhotoGridSection, pinned: Bool) -> some View {
-        PhotoGridHeader(section: section, pinned: pinned)
+        let day = section.id // for the transform, off the main actor
+        return PhotoGridHeader(section: section, pinned: pinned)
             .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named(PhotoGridPlace.space))
+                GeometryCycleWatch.noteTransform("PhotoGrid.headerFrame", of: day, proxy.frame(in: .named(PhotoGridPlace.space)))
             } action: { frame in
                 gestures.header(section.id, frame)
             }
@@ -193,7 +194,8 @@ struct PhotoGrid: View {
         // went: "Auswählen" and "Fertig" give it a new cell, and SwiftUI promises no order of
         // the two words (review L1, W1).
         .onGeometryChange(for: PhotoGridPlace.self) { proxy in
-            PhotoGridPlace(position: entry.position, frame: proxy.frame(in: .named(PhotoGridPlace.space)))
+            GeometryCycleWatch.noteTransform("PhotoGrid.cellPlace", of: id,
+                                              PhotoGridPlace(position: entry.position, frame: proxy.frame(in: .named(PhotoGridPlace.space))))
         } action: { reported in
             gestures.place(id, reported)
         }

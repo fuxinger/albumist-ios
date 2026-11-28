@@ -104,7 +104,7 @@ struct ResultCoverMoment: View {
         return Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: CGFloat(ResultCoverFan.size(count).height) * scale)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("ResultCoverMoment.fanWidth", $0.size.width) } action: {
                 GeometryCycleWatch.note("ResultCoverMoment.fanWidth", $0)
                 width = $0
             }

@@ -150,7 +150,7 @@ struct SortingShow: View {
         .background {
             Color.clear
                 .containerRelativeFrame(.vertical)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("SortingShow.sceneRoom", $0.size.height) } action: {
                     GeometryCycleWatch.note("SortingShow.sceneRoom", $0)
                     room = $0
                 }
@@ -190,7 +190,7 @@ struct SortingShow: View {
         Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: sceneHeight * sceneScale)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("SortingShow.available", $0.size.width) } action: {
                 GeometryCycleWatch.note("SortingShow.available", $0)
                 available = $0
             }
@@ -221,7 +221,7 @@ struct SortingShow: View {
             .buttonStyle(SecondaryButtonStyle())
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .accessibilityIdentifier("show.skip")
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("SortingShow.skipButton", $0.size.height) } action: {
                 GeometryCycleWatch.note("SortingShow.skipButton", $0)
                 skipHeight = $0
             }
@@ -262,7 +262,7 @@ struct SortingShow: View {
         .accessibilityLabel(Text("Fotos werden einsortiert"))
         .accessibilityValue(spokenProgress)
         .accessibilityAddTraits(.updatesFrequently)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("SortingShow.header", $0.size.height) } action: {
             GeometryCycleWatch.note("SortingShow.header", $0)
             headerHeight = $0
         }

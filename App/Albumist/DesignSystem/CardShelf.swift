@@ -33,6 +33,7 @@ struct CardShelf<Content: View>: View {
     var body: some View {
         let count = self.count, spacing = self.spacing, minimum = minimumCardWidth
         let shelf = shelfWidth
+        let watchToken = self.watchToken // for the transform, off the main actor
         if typeSize.isAccessibilitySize {
             LazyVStack(alignment: .leading, spacing: spacing) {
                 content
@@ -58,7 +59,7 @@ struct CardShelf<Content: View>: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, Theme.Spacing.l, for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("CardShelf.width", of: watchToken, $0.size.width) } action: { width in
                 GeometryCycleWatch.note("CardShelf.width", of: watchToken, width)
                 shelfWidth = width
                 CardShelfMetrics.lastShelfWidth = width

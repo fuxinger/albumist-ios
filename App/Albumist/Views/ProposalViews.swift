@@ -651,7 +651,7 @@ struct ProposalDetailView: View {
         // Where the bar ends: measured, as status bar and navigation bar differ upright, across
         // and on an iPad.
         .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.safeAreaInsets.top
+            GeometryCycleWatch.noteTransform("ProposalViews.barBottom", proxy.safeAreaInsets.top)
         } action: { top in
             GeometryCycleWatch.note("ProposalViews.barBottom", top)
             if top > 0 { barBottom = top + 7 }
@@ -813,7 +813,7 @@ struct ProposalDetailView: View {
             }
         }
         .onGeometryChange(for: Bool.self) { proxy in
-            proxy.frame(in: .scrollView).maxY < barBottom
+            GeometryCycleWatch.noteTransform("ProposalViews.pastCover", proxy.frame(in: .scrollView).maxY < barBottom)
         } action: { gone in
             GeometryCycleWatch.note("ProposalViews.pastCover", gone)
             pastCover = gone
@@ -832,7 +832,7 @@ struct ProposalDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .onGeometryChange(for: Bool.self) { proxy in
-                    proxy.frame(in: .scrollView).maxY < barBottom
+                    GeometryCycleWatch.noteTransform("ProposalViews.pastTitle", proxy.frame(in: .scrollView).maxY < barBottom)
                 } action: { gone in
                     GeometryCycleWatch.note("ProposalViews.pastTitle", gone)
                     pastTitle = gone
@@ -1246,7 +1246,9 @@ struct ProposalDetailView: View {
             leave()
         } label: {
             Text("Nicht jetzt")
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barWords.notNow = $0 }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    GeometryCycleWatch.noteTransform("ProposalViews.barWordsNotNow", proxy.size.height)
+                } action: { barWords.notNow = $0 }
                 .frame(minHeight: beside ? barWords.tallest : nil)
         }
         .buttonStyle(SecondaryButtonStyle())
@@ -1274,7 +1276,9 @@ struct ProposalDetailView: View {
                     .accessibilityHidden(true) // the button's label says what runs
             } else {
                 Text(word)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barWords.main = $0 }
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        GeometryCycleWatch.noteTransform("ProposalViews.barWordsMain", proxy.size.height)
+                    } action: { barWords.main = $0 }
                     .frame(minHeight: beside ? barWords.tallest : nil)
             }
         }

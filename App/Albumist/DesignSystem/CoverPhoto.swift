@@ -87,12 +87,13 @@ struct CoverPhoto: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let request = self.request
+        let watchToken = self.watchToken // for the transform, off the main actor
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay { content }
             .clipShape(shape)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("CoverPhoto.width", of: watchToken, $0.size.width) } action: {
                 GeometryCycleWatch.note("CoverPhoto.width", of: watchToken, $0)
                 width = $0
             }

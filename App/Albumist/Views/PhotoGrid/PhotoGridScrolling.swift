@@ -23,16 +23,19 @@ private struct PhotoGridScrollHost: ViewModifier {
     func body(content: Content) -> some View {
         // Read here, so a step the grid asks for (`scroll(by:)`, `show`) reaches the scroll view.
         let _: ScrollPosition = scroller.position
-        content
+        // The instance the scroller's actions note (`reported`), for the transforms off the main actor.
+        let watched = ObjectIdentifier(scroller)
+        return content
             .scrollPosition($scroller.position, anchor: scroller.anchor)
             .onScrollGeometryChange(for: ScrollGeometry.self) { geometry in
-                geometry
+                GeometryCycleWatch.noteTransform("PhotoGridScrolling.scrollGeometry", of: watched, geometry)
             } action: { _, geometry in
                 scroller.reported(geometry)
             }
             // Where the bars end, also on a page whose content reaches up under them.
             .onGeometryChange(for: PhotoGridSafeEdges.self) { proxy in
-                PhotoGridSafeEdges(top: proxy.safeAreaInsets.top, bottom: proxy.safeAreaInsets.bottom)
+                GeometryCycleWatch.noteTransform("PhotoGridScrolling.safeEdges", of: watched,
+                                                PhotoGridSafeEdges(top: proxy.safeAreaInsets.top, bottom: proxy.safeAreaInsets.bottom))
             } action: { edges in
                 scroller.reported(safeArea: edges)
             }

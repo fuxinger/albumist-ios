@@ -59,7 +59,7 @@ extension PhotoViewer {
         // No photo under the title (design rule 1), also zoomed, after a tap while zoomed and
         // with VoiceOver (review D2, N8).
         .mask { photosArea }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { measured in
+        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("PhotoViewer.topInset", $0.safeAreaInsets.top) } action: { measured in
             GeometryCycleWatch.note("PhotoViewer.topInset", measured)
             if chrome.isShown { top = measured }
         }

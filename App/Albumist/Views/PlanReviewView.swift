@@ -795,7 +795,7 @@ struct ResultCard: View {
                 essentials(receipt, headline, way: way)
                 more(undoNote: undoNote)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("PlanReviewView.belowStack", $0.size.height) } action: {
                 GeometryCycleWatch.note("PlanReviewView.belowStack", $0)
                 belowHeight = $0
             }
@@ -926,7 +926,7 @@ struct ResultCard: View {
     private var screenHeight: some View {
         Color.clear
             .containerRelativeFrame(.vertical)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("PlanReviewView.screenRoom", $0.size.height) } action: {
                 GeometryCycleWatch.note("PlanReviewView.screenRoom", $0)
                 room = $0
             }

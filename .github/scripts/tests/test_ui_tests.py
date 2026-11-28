@@ -249,6 +249,32 @@ Testing failed:
         verdict, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
         self.assertEqual((verdict, reasons), ("retry", ["test runner hung before the tests"]))
 
+    def test_a_second_hang_is_red_not_no_result(self):
+        # A repeat that hangs again ends red (ONE_REPEAT), like a late launch.
+        _, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
+        self.assertTrue(all(reason.startswith(ui_tests.ONE_REPEAT) for reason in reasons))
+        source = open(ui_tests.__file__, encoding="utf-8").read()
+        self.assertIn('"a runner that hung before its first test" if RUNNER_HUNG_REASON in retry_reasons', source)
+
+    def test_the_boundary_and_the_other_wording(self):
+        at = self.RUNNER_HUNG.replace("900.549 elapsed", "600.000 elapsed")
+        self.assertEqual(ui_tests.decide(65, at, bundle=list(self.BUNDLE_ABRT))[0], "retry")
+        below = self.RUNNER_HUNG.replace("900.549 elapsed", "599.900 elapsed")
+        self.assertEqual(ui_tests.decide(65, below, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        other = self.RUNNER_HUNG.replace("while preparing to run tests", "before establishing connection")
+        self.assertEqual(ui_tests.decide(65, other)[0], "retry")
+
+    def test_anything_else_beside_a_hung_runner_stays_red(self):
+        for extra in ("Fatal error: Unexpectedly found nil\n", "A11Y_FAIL contrast on start\n",
+                      "Test Suite 'AlbumistFlowUITests' started at 2026-11-28 18:09:00.000\n"):
+            with self.subTest(extra=extra):
+                self.assertEqual(ui_tests.decide(65, extra + self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        other = list(self.BUNDLE_ABRT) + ["result bundle: something else"]
+        self.assertEqual(ui_tests.decide(65, self.RUNNER_HUNG, bundle=other)[0], "fail")
+        # The suites XCTest starts before any test code do not count as a started class.
+        suites = "Test Suite 'All tests' started at x\nTest Suite 'AlbumistUITests.xctest' started at x\n"
+        self.assertEqual(ui_tests.decide(65, suites + self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))[0], "retry")
+
     def test_an_abrt_without_the_long_wait_stays_red(self):
         short = self.RUNNER_HUNG.replace("900.549 elapsed", "42.100 elapsed")
         self.assertEqual(ui_tests.decide(65, short, bundle=list(self.BUNDLE_ABRT))[0], "fail")

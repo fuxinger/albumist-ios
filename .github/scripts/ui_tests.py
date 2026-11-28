@@ -149,7 +149,7 @@ INFRA = [
     # Put in by `runner_hung` (decide): XCTest waited RUNNER_HUNG_AFTER s or more for a runner
     # that never started a test and then stopped it with SIGABRT (flow-other, job 141057598167,
     # load 687: "Running tests..." then 900 s nothing). Only then; any other abrt stays real.
-    (re.compile(r"test runner hung before its first test \(XCTest stopped it\)"), "test runner hung before the tests"),
+    (re.compile(r"test runner hung before its first test \(XCTest stopped it\)"), "test runner hung before the tests"),  # RUNNER_HUNG_REASON
     # Written by this script's watchdog (run_pass): the simulator left "Booted" before the first
     # test started, so the pass was stopped instead of waiting for xcodebuild to notice.
     (re.compile(r"^UI_WATCHDOG simulator \S+ left Booted"), "simulator shut down before the tests (watchdog)"),
@@ -450,8 +450,11 @@ def late_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
 
 
 LOST_UP_REASON = "app up, XCTest lost it:"
+RUNNER_HUNG_REASON = "test runner hung before the tests"
 # Reasons for which a pass is repeated once only; a repeat that is not green is red, never "no result".
-ONE_REPEAT = (LATE_LAUNCH_REASON, LOST_UP_REASON)
+# A runner that hangs before its first test again is a finding too (second review of PR #40: a hang
+# in the test bundle's own start would hang every time, and "no result" would invite a third run).
+ONE_REPEAT = (LATE_LAUNCH_REASON, LOST_UP_REASON, RUNNER_HUNG_REASON)
 
 
 def lost_while_up(log: str, crash_reports: list[str] | None = None) -> list[str]:
@@ -522,16 +525,19 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
 RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
 RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
 RUNNER_HUNG_AFTER = 600
+# A test class's suite that started (its class setUp is test code); "All tests" and the bundle's
+# own suite start before any test code runs.
+SUITE_STARTED = re.compile(r"Test Suite '(?!All tests'|Selected tests'|AlbumistUITests\.xctest')[^']+' started")
 RUNNER_HUNG_LINE = "test runner hung before its first test (XCTest stopped it)"
 
 
 def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
     """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
-    line), only when no test started and XCTest says it waited RUNNER_HUNG_AFTER s or more for
-    the runner before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
+    line), only when no test or test class started and XCTest's testing had run RUNNER_HUNG_AFTER s
+    or more (its "elapsed -- Testing started completed") before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
     while preparing to run tests"). No app code ran then. Unchanged otherwise: an abrt after a
     short wait, or once a test started, is a crash and stays red."""
-    if STARTED.search(log) or not RUNNER_ABRT.search(log):
+    if STARTED.search(log) or SUITE_STARTED.search(log) or not RUNNER_ABRT.search(log):
         return log, bundle
     waits = [float(m.group(1)) for m in RUNNER_WAIT.finditer(log)]
     if not waits or max(waits) < RUNNER_HUNG_AFTER:
@@ -1815,6 +1821,7 @@ def run_phase(args, only: list[str], skip: list[str], increase_contrast: bool, f
                     # review: "no result" would hide it).
                     final = "fail"
                     cause = "a late launch" if any(r.startswith(LATE_LAUNCH_REASON) for r in retry_reasons) \
+                        else "a runner that hung before its first test" if RUNNER_HUNG_REASON in retry_reasons \
                         else "an app XCTest lost although it came up"
                     reasons = [f"the repeat after {cause} was not green either (counted as red)"] + reasons
                 again = daemon_crash_tests(first_log) & daemon_crash_tests(text)

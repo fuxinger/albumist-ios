@@ -29,7 +29,7 @@ final class DeviceConditionUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"] + stalls + extra
         launchExtra = extra
         idleCounts = nil
-        UITestAppEnd.launch(app, justBefore: { UITestOnboarding.clock("launch") })
+        UITestAppEnd.launch(app)
     }
 
     /// The test's own arguments of the last launch: the onboarding helpers open the app again

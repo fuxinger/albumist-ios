@@ -30,8 +30,8 @@ enum UITestAppEnd {
     /// is given a new `XCUIApplication` without arguments: the first launch of every test ended
     /// the app of the test before that way, with `simctl terminate` by bundle id. Callers do
     /// not end the app themselves before: a second end would wait again for an app still
-    /// running. `justBefore`: runs after the end, right before the launch (the device tests'
-    /// "UI_FACT clock … launch", which `ui_tests.py` compares with the process start).
+    /// running. `justBefore`: runs after the end, right before the launch; then the launch clock
+    /// ("UI_FACT clock … launch", which `ui_tests.py` compares with the process start), every test.
     static func launch(_ app: XCUIApplication, justBefore: () -> Void = {}) {
         end(app)
         if let took = lastEnd, took >= slowEnd { settleAfterSlowEnd(took) }
@@ -39,6 +39,10 @@ enum UITestAppEnd {
         mainThreadChecker(app)
         UITestLaunchRecord.shared.launching(app.launchArguments)
         justBefore()
+        // Every test's launch clock (28.11., contrast job 141071110442: AccessibilityUITests had
+        // none, so a launch the simulator started 2 min late was not seen as late), compared by
+        // `ui_tests.py` with the app's process start; taken after the end and its wait.
+        UITestOnboarding.clock("launch")
         app.launch()
     }
 

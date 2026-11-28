@@ -1682,12 +1682,18 @@ class HostTerminateTests(unittest.TestCase):
         order = [body.index(s) for s in ("end(app", "UITestStalls.arguments(besides: app.launchArguments)",
                                          "UITestLaunchRecord.shared.launching(app.launchArguments)", "app.launch()")]
         self.assertEqual(order, sorted(order), "end, watch file, record, then launch")
-        # The device tests' launch clock (compared with the app's process start by
-        # lost_app_at_launch) is taken after that end, right before the launch.
-        with open(os.path.join(folder, "DeviceConditionUITests.swift"), encoding="utf-8") as f:
-            self.assertIn('UITestAppEnd.launch(app, justBefore: { UITestOnboarding.clock("launch") })', f.read())
-        self.assertLess(body.index("justBefore()"), body.index("app.launch()"))
+        # Every test's launch clock (compared with the app's process start by late_launch,
+        # lost_app_at_launch and lost_while_up) is taken after that end, right before the launch
+        # (28.11.: AccessibilityUITests had none, contrast job 141071110442), and only there.
+        clock = 'UITestOnboarding.clock("launch")'
+        self.assertEqual(body.count(clock), 1)
+        self.assertLess(body.index("justBefore()"), body.index(clock))
+        self.assertLess(body.index(clock), body.index("app.launch()"))
         self.assertLess(body.index("end(app"), body.index("justBefore()"))
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(".swift") and name != "UITestAppEnd.swift":
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    self.assertNotIn('clock("launch")', f.read(), name)
         # The end reads the process of the last launch, and the stall report keeps it when it
         # removes the file (DeviceConditionUITests and AccessibilityUITests report in teardown).
         self.assertIn("UITestLaunchRecord.shared.processID(", helper)
@@ -2289,6 +2295,27 @@ Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosIClou
 """
 
 
+# Contrast job 141071110442 (PR #37, 28.11., load up to 752): the relaunch in AccessibilityUITests
+# test5, the lines as xcodebuild wrote them, plus the launch clock that UITestAppEnd.launch now
+# prints for every test (AccessibilityUITests printed none, so the late start was not seen).
+CONTRAST_LATE = """\
+Test Case '-[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency]' started.
+UI_FACT app process 6754 started 18:59:18.1 UTC, its code ran from 18:59:26.3 UTC
+UI_FACT app lifecycle foreground at 18:59:27.4 UTC
+UI_FACT app lifecycle active at 18:59:28.1 UTC
+UI_FACT clock 19:06:39.5 end the app before the next launch
+UI_TIMING app ended before the next launch 2 s (by the Mac, ended)
+{clock}<unknown>:0: error: -[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency] : Failed to launch \
+<XCUIApplicationImpl: 0x104c65740 app.albumist.ios at /x/Albumist.app> via Xcode: Timed out while launching application via Xcode.
+UI_FACT app process 19656 started 19:09:02.3 UTC, its code ran from 19:09:13.6 UTC
+UI_FACT app lifecycle foreground at 19:09:14.9 UTC
+Test Case '-[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency]' failed (694.366 seconds).
+\t Executed 1 test, with 1 failure (0 unexpected) in 694.366 (694.384) seconds
+** TEST EXECUTE FAILED **
+"""
+CONTRAST_LATE_BUNDLE = ["result bundle: Failed to launch <XCUIApplicationImpl: 0x104c65740 app.albumist.ios at /x/Albumist.app> "
+                        "via Xcode: Timed out while launching application via Xcode."]
+
 # Z4: device test02 of job 140208691916 (PR #29, 26.11.), the lines of that test as xcodebuild
 # wrote them: the end before took 21 s, the app was on screen 15 s after the launch request, and
 # XCTest said "does not have a process ID" 3.5 min later. No crash report.
@@ -2316,6 +2343,28 @@ Test Case '-[AlbumistUITests.DeviceConditionUITests test03_BackgroundExpiryAndRe
 ** TEST EXECUTE FAILED **
 """
 LOST_UP_BUNDLE = ["result bundle: Application 'app.albumist.ios' does not have a process ID"]
+
+
+class ContrastLateLaunchTests(unittest.TestCase):
+    """28.11. (coordinator, from PR #37): a late start in a test other than the device tests is
+    repeated once too, now that every launch prints its clock."""
+
+    def test_with_the_launch_clock_it_is_a_late_launch(self):
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n")
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LATE_LAUNCH_REASON))
+        self.assertIn("141 s after the launch request", reasons[0])
+
+    def test_without_it_the_start_cannot_be_judged_and_stays_red(self):
+        # As in job 141071110442 before the fix: the gap the launch clock closes.
+        log = CONTRAST_LATE.replace("{clock}", "")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_crash_report_keeps_it_red(self):
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n")
+        verdict, _ = ui_tests.decide(65, log, crash_reports=["/x/Albumist-2026.ips"], bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "fail")
 
 
 class LostWhileUpTests(unittest.TestCase):

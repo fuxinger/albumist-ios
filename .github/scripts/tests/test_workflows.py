@@ -800,7 +800,7 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertEqual(core["Fresh simulator (erased and booted)"][1], fresh.replace(erase, "", 1))
         early = core["Erase and boot the simulator (in the background)"][1]
         self.assertIn('UDID="${{ steps.sim.outputs.udid }}"\n' + erase, early)
-        self.assertIn('nohup xcrun simctl boot "$UDID"', early)
+        self.assertIn('nohup sh -c \'xcrun simctl boot "$1"; echo $? > sim-boot.exit\' _ "$UDID"', early)
         # The strings export is the one step left out (no test; main's CI uploads it).
         left_out = {name for name, _, run in steps if run and name not in core and name not in self.NOT_TESTS}
         self.assertEqual(left_out, {"Build UI tests", "Core tests (macOS)"})
@@ -820,13 +820,32 @@ class ReadyPullRequestTests(unittest.TestCase):
         # is shut down before the hard limits of the core tests and the load test are measured.
         names = [name for name, _, _ in job_steps(self.ui, "core-macos")]
         order = ["Pick simulator", "Erase and boot the simulator (in the background)", "Build app and its tests",
-                 "Fresh simulator (erased and booted)", "Build and test app", "Shut down the simulator",
+                 "Background boot recorded", "Fresh simulator (erased and booted)", "Build and test app",
+                 "Shut down the simulator",
                  "Core tests (macOS), hard limits", "Load test, hard limits"]
         self.assertEqual([names.index(n) for n in order], sorted(names.index(n) for n in order))
         rules = {name: (rule, run) for name, rule, run in job_steps(self.ui, "core-macos")}
         rule, run = rules["Shut down the simulator"]
         self.assertIn("always()", rule)
-        self.assertIn('xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"', run)
+        self.assertIn('xcrun simctl shutdown "$UDID"', run)
+        # Second review 28.11.: the new steps have their own limits, a failed erase stops only the
+        # app tests, and a re-run treats them as the simulator's steps (no test runs there).
+        for name in ("Erase and boot the simulator (in the background)", "Background boot recorded",
+                     "Shut down the simulator"):
+            with self.subTest(limit=name):
+                block = job_blocks(self.ui)["core-macos"].split(f"- name: {name}\n", 1)[1].split("\n      - ", 1)[0]
+                self.assertRegex(block, r"\n        timeout-minutes: \d+")
+                import importlib.util
+                spec = importlib.util.spec_from_file_location(
+                    "earlier_attempts", os.path.join(ROOT, ".github", "scripts", "earlier_attempts.py"))
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                self.assertIn(name, module.MACHINERY_STEPS)
+        self.assertIn("steps.erase.outcome == 'success'", rules["Fresh simulator (erased and booted)"][0])
+        for name in ("Build app and its tests", "Core tests (macOS), hard limits"):
+            self.assertNotIn("steps.erase", rules[name][0])
+            self.assertIn("!cancelled()", rules[name][0])
+        self.assertIn('pkill -f "simctl spawn $UDID log stream"', run)
         # Nothing between the shutdown and the load test boots or uses the simulator again.
         between = names[names.index("Shut down the simulator") + 1:names.index("Load test, hard limits") + 1]
         for name in between:

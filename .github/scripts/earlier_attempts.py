@@ -41,6 +41,9 @@ MACHINERY_STEPS = {
     # ci.yml: erases and boots the simulator before the app tests; a failure there is the
     # simulator's, no test ran yet.
     "Fresh simulator (erased and booted)",
+    # ui.yml core-macos (28.11.): the erase and boot start before the app build, and the
+    # simulator is shut down before the core tests; the simulator's steps, no test runs in them.
+    "Erase and boot the simulator (in the background)", "Background boot recorded", "Shut down the simulator",
     "Unpack build products", "Keep the retry record for the run summary",
     # ui.yml: the second try of that upload after GitHub's artifact service did not answer, and
     # the minute it waits before it; an artifact that did not arrive, no test.

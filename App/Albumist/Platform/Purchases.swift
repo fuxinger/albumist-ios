@@ -248,12 +248,8 @@ final class Purchases {
     /// missed it, locks here too.
     func becameActive() async {
         guard !(Self.hostsUnitTests && self === Purchases.shared) else { return }
-        if let latest = await latestEntitlement(), latest.isVerified, latest.isRevoked, let id = latest.transactionID {
-            known.saw(transactionID: id, productID: latest.productID, isRevoked: true, unlockProductID: productID)
-            await refreshEntitlements()
-        } else {
-            await refreshEntitlements(mayLock: false)
-        }
+        let refunded = known.saw(latest: await latestEntitlement(), unlockProductID: productID)
+        await mergeList(mayLock: refunded)
         if isUnlocked {
             lastError = nil
             await finishUnfinished()
@@ -359,7 +355,15 @@ final class Purchases {
     /// before a purchase, approval or refund cannot undo it.
     /// `mayLock` false: the read may only unlock (re-reads on screen, while pending, after a
     /// redeemed offer code); see `becameActive()`.
+    /// A read that may lock also asks for StoreKit's latest transaction of the unlock: a refund
+    /// the listener missed is gone from the list, and only the latest transaction tells that
+    /// apart from a list that lags behind a purchase (`SessionKnowledge.saw(latest:)`).
     func refreshEntitlements(mayLock: Bool = true) async {
+        if mayLock { known.saw(latest: await latestEntitlement(), unlockProductID: productID) }
+        await mergeList(mayLock: mayLock)
+    }
+
+    private func mergeList(mayLock: Bool) async {
         let listed = await listedEntitlements()
         let merged = known.isUnlocked(listed: listed, productID: productID)
         if mayLock {
@@ -393,6 +397,8 @@ final class Purchases {
     private func latestEntitlement() async -> PurchaseRules.Entitlement? {
         #if DEBUG
         if let latestReader { return await latestReader() }
+        // A test that answers for the list alone answers for the latest transaction too (none).
+        if entitlementsReader != nil { return nil }
         #endif
         guard let result = await Transaction.latest(for: productID) else { return nil }
         let transaction = result.unsafePayloadValue

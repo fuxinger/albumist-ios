@@ -52,6 +52,22 @@ public enum PurchaseRules {
             }
         }
 
+        /// StoreKit's latest transaction of the unlock (`Transaction.latest(for:)`), read with
+        /// every list read that may lock. A refund takes the purchase out of StoreKit's list,
+        /// so with the refund update missed (it never reached the listener in CI job
+        /// 141111773431) the empty list looked like a list that lags behind a purchase, and the
+        /// transaction the app saw bought kept it unlocked for the rest of the run. The latest
+        /// transaction carries the refund as its revocation date: a verified, revoked one ends
+        /// that transaction. Returns true when it did. Anything else changes nothing: a latest
+        /// transaction that is not revoked never unlocks by itself (the list decides that).
+        @discardableResult
+        public mutating func saw(latest: Entitlement?, unlockProductID: String) -> Bool {
+            guard let latest, latest.isVerified, latest.isRevoked, latest.productID == unlockProductID,
+                  let id = latest.transactionID else { return false }
+            saw(transactionID: id, productID: latest.productID, isRevoked: true, unlockProductID: unlockProductID)
+            return true
+        }
+
         /// StoreKit's list merged with this knowledge. A transaction the list shows revoked is
         /// remembered as revoked; a known revoked one in the list is left out; a known
         /// unlocking one counts even when the list does not show it yet.

@@ -37,8 +37,18 @@ extension PhotoViewer {
         .tabViewStyle(.page(indexDisplayMode: .never))
         // A thumb that drifts while a Live Photo plays under it does not page (review D2, N4).
         .scrollDisabled(pressing != nil)
-        .onChange(of: current) {
+        // For a UI run's record (Z9): when the pages stop and start following a swipe. Outside
+        // a UI run the value stays false and nothing runs.
+        .onChange(of: ProgressLineLog.isOn && pressing != nil) { _, held in
+            if ProgressLineLog.isOn { ProgressLineLog.mark("viewer gesture pages scroll disabled \(held)") }
+        }
+        .onChange(of: current) { left, shown in
             window = window.following(ids.firstIndex(of: current) ?? 0, count: ids.count)
+            // For a UI run's record: the page left and the one shown (1 is the first, as "n von m"),
+            // and the pages built now.
+            if ProgressLineLog.isOn {
+                ProgressLineLog.mark("viewer gesture page \(recordPlace(of: left)) to \(recordPlace(of: shown)), pages \(window.range) of \(ids.count)")
+            }
             // A share prepared for the photo left behind is not this one's (review D2, N7).
             leaveShare()
             // A video left behind stops at once, as in Photos (DS-16).
@@ -76,6 +86,12 @@ extension PhotoViewer {
                                   onPressing: { livePress(id, $0) }, onPicture: { pictureCame($0, sharp: $1) },
                                   onPlayPause: { if video.id == id { video.togglePlay() } })
         return photo.ignoresSafeArea().tag(id)
+    }
+
+    /// Where `id` is among the photos for a UI run's record, from 1 as the position shows it; 0
+    /// when it is not among them.
+    func recordPlace(of id: AssetID) -> Int {
+        (ids.firstIndex(of: id) ?? -1) + 1
     }
 
     /// A long press on the Live Photo of `id` began or ended: the pager holds still meanwhile.

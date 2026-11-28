@@ -154,6 +154,22 @@ enum ProgressLineLog {
     }
 }
 
+extension UIGestureRecognizer.State {
+    /// The state's name in a UI run's record (`ProgressLineLog.mark`): the photo view's gestures
+    /// say when they began and how they ended (Z9, "viewer gesture …").
+    var recordName: String {
+        switch self {
+        case .possible: "possible"
+        case .began: "began"
+        case .changed: "changed"
+        case .ended: "ended"
+        case .cancelled: "cancelled"
+        case .failed: "failed"
+        @unknown default: "state \(rawValue)"
+        }
+    }
+}
+
 // MARK: Main-thread watch
 
 /// UI runs only (`-AlbumistUITestUnlocked`): writes a fault to the system log when the main

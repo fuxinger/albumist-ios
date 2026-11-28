@@ -1635,11 +1635,17 @@ final class AlbumistFlowUITests: XCTestCase {
             UITestWait.until("the video plays again", timeout: 5) { play.label == "Anhalten" }
         }
         let close = app.buttons["viewer.close"]
+        let pulledAt = Date()
         app.swipeDown(velocity: .slow)
+        let returnedAt = Date()
         let closed = waitGone(close, timeout: 5)
         print(closed ? "UI_STEP_OK pull down closes the video" : "UI_STEP_MISSING pull down closes the video")
         XCTAssertTrue(closed, "Pulling the video down did not close it")
-        if !closed { explainVideoPull() }
+        if !closed {
+            // What the app saw of the pull (Z9's record: began, how far, why it did not close).
+            explainSwipe("video pull", swipedAt: pulledAt, returnedAt: returnedAt)
+            explainVideoPull()
+        }
     }
 
     /// Evidence for a pull that did not close the video (UI run 46012910058, passed in the two

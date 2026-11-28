@@ -234,6 +234,36 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(verdict, "retry")
         self.assertEqual(reasons, ["test runner stopped before the tests"])
 
+    # Job 141057598167 (flow-other, load 687): the runner started, no test began, XCTest gave up
+    # after 900 s and stopped the runner with SIGABRT.
+    RUNNER_HUNG = """\
+2026-11-28 18:08:59.244454+0000 AlbumistUITests-Runner[12048:41422] [Default] Running tests...
+2026-11-28 18:23:34.279 xcodebuild[10801:37828] [MT] IDETestOperationsObserverDebug: 900.549 elapsed -- Testing started completed.
+Testing failed:
+\tAlbumistUITests-Runner (12048) encountered an error (Test crashed with signal abrt while preparing to run tests.)
+** TEST EXECUTE FAILED **
+"""
+    BUNDLE_ABRT = ["result bundle: Test crashed with signal abrt while preparing to run tests."]
+
+    def test_runner_hung_before_any_test_is_retried(self):
+        verdict, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
+        self.assertEqual((verdict, reasons), ("retry", ["test runner hung before the tests"]))
+
+    def test_an_abrt_without_the_long_wait_stays_red(self):
+        short = self.RUNNER_HUNG.replace("900.549 elapsed", "42.100 elapsed")
+        self.assertEqual(ui_tests.decide(65, short, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        no_wait = "\n".join(l for l in self.RUNNER_HUNG.splitlines() if "elapsed" not in l)
+        self.assertEqual(ui_tests.decide(65, no_wait, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+
+    def test_an_abrt_after_a_test_started_stays_red(self):
+        started = "Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_Search]' started.\n" + self.RUNNER_HUNG
+        self.assertEqual(ui_tests.decide(65, started, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+
+    def test_an_app_crash_report_keeps_a_hung_runner_red(self):
+        verdict, _ = ui_tests.decide(65, self.RUNNER_HUNG, crash_reports=["/tmp/Albumist-2026-11-28.ips"],
+                                     bundle=list(self.BUNDLE_ABRT))
+        self.assertEqual(verdict, "fail")
+
     def test_runner_crash_inside_a_test_is_not_retried(self):
         log = RUNNER_TERMINATED.replace("Test crashed with signal term while preparing to run tests", "Test crashed with signal trap")
         self.assertEqual(ui_tests.decide(65, log)[0], "fail")

@@ -146,6 +146,10 @@ INFRA = [
     # SIGTERM to a runner that had not started a test yet (the simulator was going away).
     (re.compile(r"Test crashed with signal term (?:before establishing connection|while preparing to run tests)"),
      "test runner stopped before the tests"),
+    # Put in by `runner_hung` (decide): XCTest waited RUNNER_HUNG_AFTER s or more for a runner
+    # that never started a test and then stopped it with SIGABRT (flow-other, job 141057598167,
+    # load 687: "Running tests..." then 900 s nothing). Only then; any other abrt stays real.
+    (re.compile(r"test runner hung before its first test \(XCTest stopped it\)"), "test runner hung before the tests"),
     # Written by this script's watchdog (run_pass): the simulator left "Booted" before the first
     # test started, so the pass was stopped instead of waiting for xcodebuild to notice.
     (re.compile(r"^UI_WATCHDOG simulator \S+ left Booted"), "simulator shut down before the tests (watchdog)"),
@@ -515,6 +519,27 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
     return "\n".join(kept), [b for b in bundle if not DAEMON_LOST.search(b)], reasons
 
 
+RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
+RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
+RUNNER_HUNG_AFTER = 600
+RUNNER_HUNG_LINE = "test runner hung before its first test (XCTest stopped it)"
+
+
+def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
+    """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
+    line), only when no test started and XCTest says it waited RUNNER_HUNG_AFTER s or more for
+    the runner before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
+    while preparing to run tests"). No app code ran then. Unchanged otherwise: an abrt after a
+    short wait, or once a test started, is a crash and stays red."""
+    if STARTED.search(log) or not RUNNER_ABRT.search(log):
+        return log, bundle
+    waits = [float(m.group(1)) for m in RUNNER_WAIT.finditer(log)]
+    if not waits or max(waits) < RUNNER_HUNG_AFTER:
+        return log, bundle
+    # The bundle's finding for it is the same stop: left out (an infrastructure line, like in the log).
+    return RUNNER_ABRT.sub(RUNNER_HUNG_LINE, log), [f for f in bundle if not RUNNER_ABRT.search(f)]
+
+
 def decide(status: int, log: str, crash_reports: list[str] | None = None, probe: str = "",
            bundle: list[str] | None = None, earlier: str = "") -> tuple[str, list[str]]:
     """("pass" | "retry" | "fail", reasons) for one finished pass.
@@ -539,6 +564,7 @@ def decide(status: int, log: str, crash_reports: list[str] | None = None, probe:
             return "fail", [f"no test passed: {skipped} skipped themselves (XCTSkip), so the group tested nothing"]
         return "pass", []
     log, bundle, daemon = daemon_crash(log, list(bundle or []))
+    log, bundle = runner_hung(log, bundle)
     real, infra = scan(log)
     infra[:0] = daemon
     up = lost_while_up(log, crash_reports)

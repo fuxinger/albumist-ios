@@ -380,6 +380,7 @@ final class AccessibilityUITests: XCTestCase {
                 if !short {
                     scrollUp("\(tag) plan lower", swipes: 2)
                     check("\(tag) plan lower", english: english)
+                    if english { contrastUnderLoad("\(tag) plan lower") }
                 }
                 if applyStarter, tap(app.buttons["plan.apply"], "\(tag) apply plan", timeout: 30) {
                     // The sorting show; with Reduce Motion one album at a time, cross-faded. The
@@ -755,6 +756,34 @@ final class AccessibilityUITests: XCTestCase {
             let took = String(format: "%.1f", Date().timeIntervalSince(started))
             print("A11Y_CONTRAST_BISECT \(screen) pulled \(pull * 35) pt: \(completed ? "completed" : "hung") in \(took) s; "
                   + "texts: \(textsOnScreen())")
+        }
+    }
+
+    /// Evidence for A28, report only, never a finding: does load alone make the contrast audit of
+    /// "en plan lower" hang, and only with its bottom on screen? It hung under Mac load (median
+    /// 400-600) in four runs and completed at load 170 (UI run 46049560731); pulled down 140 pt it
+    /// completed under load 388 (46033354388). Here the test runner busies every core itself (the
+    /// simulator shares the Mac), and the contrast audit runs alone four times: as is, pulled down
+    /// 140 pt, as is, pulled down 140 pt, each with the time it took and the Mac's load.
+    private func contrastUnderLoad(_ screen: String) {
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let burner = CPUBurner(threads: ProcessInfo.processInfo.activeProcessorCount * 2)
+        defer { burner.stop() }
+        for run in 1...4 {
+            let pulled = run % 2 == 0
+            if pulled { start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 140))) }
+            _ = UITestWait.until("\(screen): at rest for the loaded contrast run \(run)", timeout: 5) { (try? self.app.snapshot()) != nil }
+            let started = Date()
+            var completed = false
+            XCTExpectFailure("Experiment, report only", options: options) {
+                completed = (try? app.performAccessibilityAudit(for: .contrast) { _ in true }) != nil
+            }
+            let took = String(format: "%.1f", Date().timeIntervalSince(started))
+            print("A11Y_CONTRAST_LOAD \(screen) \(pulled ? "pulled 140 pt" : "as is") run \(run): "
+                  + "\(completed ? "completed" : "hung") in \(took) s, load(1m) \(CPUBurner.load())")
+            if pulled { start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140))) }
         }
     }
 
@@ -1772,5 +1801,42 @@ final class AccessibilityUITests: XCTestCase {
     /// 43979263666: each long stall began within half a second of a check of this wait).
     private var analysisIdle: Bool {
         UITestScreens.Analysis.isIdle(app)
+    }
+}
+
+/// Busy threads in the test runner for `contrastUnderLoad`: the simulator runs on the same Mac,
+/// so they load it as other jobs did in the runs where the contrast audit hung (A28).
+private final class CPUBurner: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = true
+
+    init(threads: Int) {
+        for _ in 0..<threads {
+            Thread { [self] in
+                var sum = 0.0
+                while isRunning {
+                    for step in 0..<20_000 { sum += sin(Double(step)) }
+                }
+                if sum.isNaN { print("") }
+            }.start()
+        }
+    }
+
+    private var isRunning: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return running
+    }
+
+    func stop() {
+        lock.lock()
+        running = false
+        lock.unlock()
+    }
+
+    /// The Mac's load over the last minute.
+    static func load() -> String {
+        var loads = [Double](repeating: 0, count: 3)
+        return getloadavg(&loads, 3) > 0 ? String(format: "%.0f", loads[0]) : "-"
     }
 }

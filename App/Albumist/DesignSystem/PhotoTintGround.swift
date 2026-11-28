@@ -176,6 +176,7 @@ struct CoverTintReader: ViewModifier {
         let key = Key(ids: CoverPhoto.candidates(ids), pixels: pixels, sharp: sharp && !hidden)
         return content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
+                GeometryCycleWatch.note("PhotoTintGround.width", of: ids, new)
                 // Measured for the first time: a colour known for this cover is there at once.
                 if width < 1 { seed(width: new) }
                 width = new

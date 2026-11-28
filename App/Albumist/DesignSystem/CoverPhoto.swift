@@ -89,7 +89,10 @@ struct CoverPhoto: View {
             .frame(maxWidth: .infinity)
             .overlay { content }
             .clipShape(shape)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                GeometryCycleWatch.note("CoverPhoto.width", of: ids, $0)
+                width = $0
+            }
             .task(id: request) {
                 guard let request else {
                     // No photo to try at all (only screenshots or documents): known at once.

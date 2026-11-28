@@ -653,6 +653,7 @@ struct ProposalDetailView: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.safeAreaInsets.top
         } action: { top in
+            GeometryCycleWatch.note("ProposalViews.barBottom", top)
             if top > 0 { barBottom = top + 7 }
         }
         // Dragging the page down puts the name field's keyboard away, as in Apple's apps.
@@ -814,6 +815,7 @@ struct ProposalDetailView: View {
         .onGeometryChange(for: Bool.self) { proxy in
             proxy.frame(in: .scrollView).maxY < barBottom
         } action: { gone in
+            GeometryCycleWatch.note("ProposalViews.pastCover", gone)
             pastCover = gone
         }
         .accessibilityHidden(true)
@@ -832,6 +834,7 @@ struct ProposalDetailView: View {
                 .onGeometryChange(for: Bool.self) { proxy in
                     proxy.frame(in: .scrollView).maxY < barBottom
                 } action: { gone in
+                    GeometryCycleWatch.note("ProposalViews.pastTitle", gone)
                     pastTitle = gone
                 }
             VStack(alignment: .leading, spacing: 2) {
@@ -1599,8 +1602,16 @@ private struct ActionBarLayout: Layout {
 /// The measured heights of the two words in the open suggestion's bar
 /// (`ProposalDetailView.barWords`): side by side, both words get the taller one's height.
 private struct BarWordHeights: Equatable {
-    var notNow: CGFloat = 0
-    var main: CGFloat = 0
+    var notNow: CGFloat = 0 { didSet { Self.watch("ProposalViews.barWordsNotNow", notNow) } }
+    var main: CGFloat = 0 { didSet { Self.watch("ProposalViews.barWordsMain", main) } }
+
+    /// Finding Z7: both heights are set only by the buttons' geometry actions, which stay as the
+    /// source tests read them (`SuggestionPageWordsTests`), so the cycle watch notes them here.
+    /// Those actions run on the main actor; UI runs only.
+    private static func watch(_ site: StaticString, _ value: CGFloat) {
+        guard UITestSupport.isRunning else { return }
+        MainActor.assumeIsolated { GeometryCycleWatch.note(site, value) }
+    }
 
     /// The taller word's height; 0 until a word was measured.
     var tallest: CGFloat { max(notNow, main) }

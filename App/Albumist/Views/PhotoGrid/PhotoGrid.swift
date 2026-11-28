@@ -87,6 +87,7 @@ struct PhotoGrid: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { newWidth in
+            GeometryCycleWatch.note("PhotoGrid.width", newWidth)
             width = newWidth
         }
         // Fingers between two photos are on the grid too.

@@ -115,6 +115,7 @@ final class PhotoGridScroller {
     }
 
     func reported(_ geometry: ScrollGeometry) {
+        GeometryCycleWatch.note("PhotoGridScrolling.scrollGeometry", of: ObjectIdentifier(self), geometry)
         self.geometry = geometry
         let offset = Double(geometry.contentOffset.y)
         target.reported(offset)
@@ -134,6 +135,7 @@ final class PhotoGridScroller {
     }
 
     func reported(safeArea: PhotoGridSafeEdges) {
+        GeometryCycleWatch.note("PhotoGridScrolling.safeEdges", of: ObjectIdentifier(self), safeArea)
         self.safeArea = safeArea
     }
 

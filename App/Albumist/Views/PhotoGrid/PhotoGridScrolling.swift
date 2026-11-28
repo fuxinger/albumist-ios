@@ -195,8 +195,8 @@ final class PhotoGridScroller {
 
     /// The zoom step landed: the scroll view scrolls plainly again, as before the zoom. No anchor
     /// is left, its position names no photo (one that goes leaves nothing behind), and it finds
-    /// and follows none while the user scrolls (review L6). A photo not asked for yet (the grid's
-    /// size never showed in a report) is asked now, and the step lands after it.
+    /// and follows none while the user scrolls (review L6). First the step's photo is asked once
+    /// more, as the grid is laid out by now (finding Z8), and the step lands after it.
     private func land() {
         if let photo = landing.landed() {
             ask(photo)

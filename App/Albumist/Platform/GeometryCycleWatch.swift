@@ -22,6 +22,7 @@ enum GeometryCycleWatch {
 
     private static var sequences: [SiteKey: GeometryCycleCounter] = [:]
     private static var cycles: [String: Int] = [:]
+    private static var repeats: [String: Int] = [:]
     private static let logger = Logger(subsystem: "app.albumist.ios", category: "geometry")
 
     static func note(_ site: StaticString, _ value: some Equatable) {
@@ -33,8 +34,10 @@ enum GeometryCycleWatch {
         let name = "\(site)"
         let key = SiteKey(site: name, instance: AnyHashable(instance))
         var counter = sequences[key] ?? GeometryCycleCounter()
+        let repeatsBefore = counter.repeats
         let cycled = counter.note(String(describing: value))
         sequences[key] = counter
+        if counter.repeats > repeatsBefore { noteRepeat(name, value: counter.last ?? "") }
         guard cycled else { return }
         let count = (cycles[name] ?? 0) + 1
         cycles[name] = count
@@ -42,5 +45,14 @@ enum GeometryCycleWatch {
         let last = counter.last ?? ""
         let before = counter.beforeLast ?? ""
         logger.fault("GEOMETRY_CYCLE \(name, privacy: .public) \(count) cycles, last values \(before, privacy: .public) / \(last, privacy: .public)")
+    }
+
+    /// The action came again with the value it had (`GeometryCycleCounter.repeats`): logged at the
+    /// same few counts per site, as GEOMETRY_REPEAT.
+    private static func noteRepeat(_ name: String, value: String) {
+        let count = (repeats[name] ?? 0) + 1
+        repeats[name] = count
+        guard GeometryCycleCounter.isReported(count) else { return }
+        logger.fault("GEOMETRY_REPEAT \(name, privacy: .public) \(count) times, value \(value, privacy: .public)")
     }
 }

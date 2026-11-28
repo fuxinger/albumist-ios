@@ -125,6 +125,16 @@ struct PhotoCardPiecesTests {
         #expect(CardShelfMetrics.cardWidth(container: 361, count: 1, spacing: 12) == 356)
     }
 
+    @Test func theShelfsOwnWidthGivesTheSameCardsAsTheWidthBetweenItsMargins() {
+        // Finding Z7 (UI run 46166921644): cards swung between 163 and 179 pt on the small
+        // iPhone, 176 and 192 pt on the 402 pt one, because the width with the margins came in
+        // as well. The shelf now measures its own width and takes the margins off once.
+        #expect(CardShelfMetrics.cardWidth(shelf: 375, margin: 16, count: 2, spacing: 12) == 163)
+        #expect(CardShelfMetrics.cardWidth(shelf: 402, margin: 16, count: 2, spacing: 12) == 176)
+        #expect(CardShelfMetrics.cardWidth(shelf: 393, margin: 16, count: 2, spacing: 12)
+            == CardShelfMetrics.cardWidth(container: 361, count: 2, spacing: 12))
+    }
+
     @Test func withLargerTextTheShelfShowsFewerWiderCards() {
         let minimum = CardShelfMetrics.minimumCardWidth
         // The standard size: two cards on the 393 pt and on the small 375 pt iPhone.

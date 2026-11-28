@@ -22,9 +22,14 @@ struct CardShelf<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var minimumCardWidth: CGFloat = CardShelfMetrics.minimumCardWidth
+    /// The shelf's own width (the scroll view's, margins included), measured once per change. It
+    /// does not depend on the cards, so their height cannot feed back into it (finding Z7).
+    @State private var shelfWidth: CGFloat = 0
+    @State private var watchToken = UUID()
 
     var body: some View {
         let count = self.count, spacing = self.spacing, minimum = minimumCardWidth
+        let shelf = shelfWidth
         if typeSize.isAccessibilitySize {
             LazyVStack(alignment: .leading, spacing: spacing) {
                 content
@@ -34,8 +39,14 @@ struct CardShelf<Content: View>: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: spacing) {
                     ForEach(subviews: content) { card in
-                        card.containerRelativeFrame(.horizontal) { width, _ in
-                            CardShelfMetrics.cardWidth(container: width, count: count, spacing: spacing, minimum: minimum)
+                        if shelf > 0 {
+                            card.frame(width: CardShelfMetrics.cardWidth(shelf: shelf, margin: Theme.Spacing.l, count: count,
+                                                                         spacing: spacing, minimum: minimum))
+                        } else {
+                            // Before the first measurement only.
+                            card.containerRelativeFrame(.horizontal) { width, _ in
+                                CardShelfMetrics.cardWidth(container: width, count: count, spacing: spacing, minimum: minimum)
+                            }
                         }
                     }
                 }
@@ -44,6 +55,10 @@ struct CardShelf<Content: View>: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, Theme.Spacing.l, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                GeometryCycleWatch.note("CardShelf.width", of: watchToken, width)
+                shelfWidth = width
+            }
         }
     }
 }
@@ -60,6 +75,15 @@ enum CardShelfMetrics {
     /// (at least one), and the spaces between them fill `container` (the shelf's width without
     /// its margins), each 5 pt narrower than its share so the next one peeks in from the edge;
     /// whole points, at least one.
+    /// The width of each card on a shelf `shelf` wide with `margin` left and right: the cards share
+    /// the width between the margins (`cardWidth(container:)`). Finding Z7: `containerRelativeFrame`
+    /// inside the margins sometimes gave the width with them (375 instead of 343 pt on the small
+    /// iPhone), so a card swung between 163 and 179 pt, its cover's height by 10.7 pt, and the page
+    /// under it moved with it ("Geometry action is cycling", UI run 46166921644).
+    static func cardWidth(shelf: CGFloat, margin: CGFloat, count: Int, spacing: CGFloat, minimum: CGFloat = 0) -> CGFloat {
+        cardWidth(container: shelf - 2 * margin, count: count, spacing: spacing, minimum: minimum)
+    }
+
     static func cardWidth(container: CGFloat, count: Int, spacing: CGFloat, minimum: CGFloat = 0) -> CGFloat {
         guard container.isFinite, container > 0 else { return 1 }
         func width(_ shown: Int) -> CGFloat {

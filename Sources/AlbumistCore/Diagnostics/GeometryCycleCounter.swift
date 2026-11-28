@@ -10,6 +10,9 @@ public struct GeometryCycleCounter: Sendable {
     public static let reportedCounts: Set<Int> = [1, 10, 100, 1_000]
 
     public private(set) var cycles = 0
+    /// Calls with the same value as the last one (as printed): an action is called only when its
+    /// value changed, so the value is never equal to itself (NaN) or changed below what is printed.
+    public private(set) var repeats = 0
     /// The value noted last, and the one before it.
     public private(set) var last: String?
     public private(set) var beforeLast: String?
@@ -20,6 +23,7 @@ public struct GeometryCycleCounter: Sendable {
     /// back, different from the last one).
     public mutating func note(_ value: String) -> Bool {
         let cycled = beforeLast == value && last != nil && last != value
+        if last == value { repeats += 1 }
         beforeLast = last
         last = value
         if cycled { cycles += 1 }

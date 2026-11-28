@@ -48,6 +48,9 @@ struct CoverPhoto: View {
     @State private var width: CGFloat = 0
     @State private var loaded: CoverLoader.Loaded?
     @State private var latch = CoverOutcomeLatch()
+    /// This cover for the geometry cycle watch (finding Z7): two covers of the same photos at two
+    /// sizes are not one swinging cover.
+    @State private var watchToken = UUID()
 
     init(ids: [AssetID], aspectRatio: CGFloat = 4.0 / 3.0, cornerRadius: CGFloat = Theme.Radius.card, hidesPreview: Bool = false,
          placeholderSymbol: String? = nil, onOutcome: (@MainActor (CoverOutcome) -> Void)? = nil) {
@@ -90,7 +93,7 @@ struct CoverPhoto: View {
             .overlay { content }
             .clipShape(shape)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
-                GeometryCycleWatch.note("CoverPhoto.width", of: ids, $0)
+                GeometryCycleWatch.note("CoverPhoto.width", of: watchToken, $0)
                 width = $0
             }
             .task(id: request) {

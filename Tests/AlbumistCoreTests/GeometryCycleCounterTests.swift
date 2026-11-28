@@ -34,6 +34,17 @@ struct GeometryCycleCounterTests {
         #expect(counter.cycles == 0)
     }
 
+    @Test func theSameValueAgainIsCountedAsARepeat() {
+        // An action is called only when its value changed; one that comes again with the same
+        // description is one whose value is never equal to itself (NaN) or differs below what is
+        // printed. SwiftUI's "cycling between duplicate values" with no A, B, A at any site
+        // (device group, UI run 46166921644) may be that.
+        var counter = GeometryCycleCounter()
+        _ = Self.cycled(["A", "A", "B", "B", "B"], on: &counter)
+        #expect(counter.repeats == 3)
+        #expect(counter.cycles == 0)
+    }
+
     @Test func onlyFewCountsAreReported() {
         var counter = GeometryCycleCounter()
         var reported: [Int] = []

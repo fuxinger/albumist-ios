@@ -5,10 +5,11 @@ import UIKit
 /// 100 % (DS-08), the sorting show's count (DS-17), a suggestion's page in its cover's calm
 /// colour, light and dark (DS-11), and the app's icon with its name in Settings › "Über".
 ///
-/// A class of its own, in the UI group "device" since 28.11. (`.github/ui-groups.json`; before in
-/// "flow-other"), after the device-condition tests (XCTest runs the classes in alphabetical
-/// order, and the tests of a class too; test10 before it gives the photo access back). Each test brings the
-/// app to an onboarded, analysed demo library by itself (`prepare`). Test 1 rebuilds the
+/// A class of its own, in the UI group "flow-full" since 28.11. evening (`.github/ui-groups.json`;
+/// before in "flow-other", for some hours in "device"), last, after PerformanceUITests (XCTest
+/// runs the classes in alphabetical order, and the tests of a class too), so its rebuilds never
+/// meet the speed report. Each test brings the app to an onboarded, analysed demo library by
+/// itself (`prepare`). Test 1 rebuilds the
 /// database twice, without the backup copy: the tests after it find every suggestion open.
 /// Tests 3 and 4, the "Handschrift" half (DS-11), are an extension of this class in
 /// `ShowAndHandwritingUITests+Handwriting.swift`; the helpers it uses are internal.

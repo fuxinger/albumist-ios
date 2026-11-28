@@ -238,8 +238,10 @@ nachts um 02:10 UTC auf main und von Hand), Barrierefreiheit auf dem kleinen iPh
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
 vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet vier Gruppen gleichzeitig; mit
 dem Mac-Job „Core and app tests hard (macOS)“ sind das fünf Macs, so viele, wie das Konto zugleich hat.
-`contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 30
-Min.), auf dem Mac, den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
+`contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 27
+Min.; seit 28.11. abends startet er seinen Simulator, während die App baut, testet die App zuerst
+und fährt den Simulator vor den Core-Tests mit harten Zeitgrenzen wieder herunter), auf dem Mac,
+den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
 (seit 27.11. abends). Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard

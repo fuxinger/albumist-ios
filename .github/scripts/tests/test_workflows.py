@@ -788,19 +788,50 @@ class ReadyPullRequestTests(unittest.TestCase):
         # The app tests run exactly as in CI: the same erased and settled simulator (StoreKit,
         # CI 44383157858) and the same test command; only the step conditions differ.
         ci_runs = {name: run for name, _, run in steps}
-        for name in ("Fresh simulator (erased and booted)", "Build and test app", "Build app and its tests", "App icon compiled"):
+        for name in ("Build and test app", "Build app and its tests", "App icon compiled"):
             with self.subTest(same=name):
                 self.assertIn(name, core)
                 self.assertEqual(core[name][1], ci_runs[name])
+        # 28.11. (A31): the erase is a step of its own before the app build, which the boot runs
+        # beside; the rest of CI's "Fresh simulator" is word for word the same.
+        erase = 'xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true\nxcrun simctl erase "$UDID"\n'
+        fresh = ci_runs["Fresh simulator (erased and booted)"]
+        self.assertIn(erase, fresh)
+        self.assertEqual(core["Fresh simulator (erased and booted)"][1], fresh.replace(erase, "", 1))
+        early = core["Erase and boot the simulator (in the background)"][1]
+        self.assertIn('UDID="${{ steps.sim.outputs.udid }}"\n' + erase, early)
+        self.assertIn('nohup xcrun simctl boot "$UDID"', early)
         # The strings export is the one step left out (no test; main's CI uploads it).
         left_out = {name for name, _, run in steps if run and name not in core and name not in self.NOT_TESTS}
         self.assertEqual(left_out, {"Build UI tests", "Core tests (macOS)"})
         self.assertIn("Core tests (macOS), hard limits", core)
         self.assertIn("ALBUMIST_TIMING: hard", job_blocks(self.ui)["core-macos"])
-        # Second review 27.11.: a red load test does not hide the app tests (as in CI).
+        # Second review 27.11.: a red load test does not hide the app tests (as in CI). Since
+        # 28.11. they run before the core tests, and neither hides the other.
         for name in ("Fresh simulator (erased and booted)", "Build and test app"):
             with self.subTest(independent_of_load=name):
                 self.assertNotIn("load", core[name][0])
+                self.assertNotIn("steps.core", core[name][0])
+        self.assertNotIn("steps.fresh", core["Core tests (macOS), hard limits"][0])
+        self.assertIn("steps.appbuild.outcome == 'success'", core["Core tests (macOS), hard limits"][0])
+
+    def test_the_core_tests_meet_a_quiet_mac(self):
+        # 28.11. (A31): the simulator boots while the app builds, the app tests run on it, and it
+        # is shut down before the hard limits of the core tests and the load test are measured.
+        names = [name for name, _, _ in job_steps(self.ui, "core-macos")]
+        order = ["Pick simulator", "Erase and boot the simulator (in the background)", "Build app and its tests",
+                 "Fresh simulator (erased and booted)", "Build and test app", "Shut down the simulator",
+                 "Core tests (macOS), hard limits", "Load test, hard limits"]
+        self.assertEqual([names.index(n) for n in order], sorted(names.index(n) for n in order))
+        rules = {name: (rule, run) for name, rule, run in job_steps(self.ui, "core-macos")}
+        rule, run = rules["Shut down the simulator"]
+        self.assertIn("always()", rule)
+        self.assertIn('xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"', run)
+        # Nothing between the shutdown and the load test boots or uses the simulator again.
+        between = names[names.index("Shut down the simulator") + 1:names.index("Load test, hard limits") + 1]
+        for name in between:
+            self.assertNotIn("simctl", rules[name][1])
+            self.assertNotIn("-destination", rules[name][1])
 
     def test_a_red_core_or_app_test_is_never_re_run_to_green(self):
         # Second review 27.11.: "Re-run failed jobs" of core-macos must not make the verdict green.

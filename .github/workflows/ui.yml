@@ -364,10 +364,22 @@ jobs:
         run: cd App && xcodegen generate
       - name: Pick simulator
         id: sim
-        # Not booted before the core tests (see CI's macOS job): a boot competes with the build.
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Erase and boot the simulator (in the background)
+        # 28.11. (A31): the app tests come first now, on a simulator erased here and booted while
+        # the app builds (the build has no time limits, a slower build costs nothing). In run
+        # 46093165068 erase and boot took 3 min after the core tests, with nothing else to do.
+        # The boot is only started here; "Fresh simulator" waits for it (CI's boot loop:
+        # bootstatus -b boots it where this boot failed) and lets it settle as before.
+        if: steps.sim.outputs.udid != ''
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
+          xcrun simctl erase "$UDID"
+          nohup xcrun simctl boot "$UDID" > sim-boot.log 2>&1 &
+          echo "simulator $UDID erased, boot started (pid $!)"
       - name: Build app and its tests
         # Compile first, as in CI's macOS job: a compile error of the app's unit tests is red within
         # minutes. Its failure stops the tests below (the job is red then anyway).
@@ -399,39 +411,15 @@ jobs:
           COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
           test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
           echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
-      - name: Core tests (macOS), hard limits
-        id: core
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
-        timeout-minutes: 15
-        run: |
-          mkdir -p build
-          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
-      - name: Load test, hard limits
-        # Here, not in core-linux: that job is skipped when every group's green is reused, and
-        # this job runs in every full run (second review 26.11.). Limits as in the nightly run,
-        # which runs the same load test on macOS.
-        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
-        timeout-minutes: 9
-        run: |
-          set +e
-          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 7 --quiet --log build/load.log -- \
-            swift test --skip-build --filter LoadTests
-          status=$?
-          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
-          exit $status
-      - name: Time limits reported
-        if: ${{ always() }}
-        run: python3 .github/scripts/timing_report.py build/core-macos.log build/load.log >> "$GITHUB_STEP_SUMMARY"
       - name: Fresh simulator (erased and booted)
-        # As in CI's macOS job (ci.yml, the reasons there): erased, booted after the core tests,
-        # settled, StoreKit log recorded live.
+        # As in CI's macOS job (ci.yml, the reasons there): erased (the step before the build),
+        # booted, settled, StoreKit log recorded live. Before the core tests since 28.11. (A31):
+        # the simulator is shut down again before them, so their hard limits meet a quiet Mac.
         id: fresh
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
         timeout-minutes: 20
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
-          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
-          xcrun simctl erase "$UDID"
           for attempt in 1 2 3; do
             xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
             xcrun simctl bootstatus "$UDID" -b > /dev/null && break
@@ -448,7 +436,7 @@ jobs:
             > storekit-live.log 2>&1 &
           echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
       - name: Build and test app
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
@@ -474,6 +462,37 @@ jobs:
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
           exit $status
+      - name: Shut down the simulator
+        # Before the core tests and the load test: their hard limits measure the Mac, and a
+        # running simulator (load 300-500 after its boot, run 46093165068) would be measured too.
+        # Its StoreKit log stream ends with it; the log file stays for the step below.
+        if: ${{ always() && steps.sim.outputs.udid != '' }}
+        run: |
+          xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" > /dev/null 2>&1 || true
+          echo "LOAD after the shutdown: $(sysctl -n vm.loadavg)"
+      - name: Core tests (macOS), hard limits
+        id: core
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          mkdir -p build
+          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+      - name: Load test, hard limits
+        # Here, not in core-linux: that job is skipped when every group's green is reused, and
+        # this job runs in every full run (second review 26.11.). Limits as in the nightly run,
+        # which runs the same load test on macOS.
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        timeout-minutes: 9
+        run: |
+          set +e
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 7 --quiet --log build/load.log -- \
+            swift test --skip-build --filter LoadTests
+          status=$?
+          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
+          exit $status
+      - name: Time limits reported
+        if: ${{ always() }}
+        run: python3 .github/scripts/timing_report.py build/core-macos.log build/load.log >> "$GITHUB_STEP_SUMMARY"
       - name: StoreKit daemon log
         # As in CI's macOS job (ci.yml).
         if: (failure() || cancelled()) && steps.sim.outputs.udid != ''

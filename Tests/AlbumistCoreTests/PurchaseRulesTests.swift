@@ -396,7 +396,7 @@ struct PurchaseRulesTests {
     /// list, and the transaction the app saw bought counted on, as for a list that lags behind
     /// a purchase. StoreKit's latest transaction carries the refund and ends it.
     @Test func refundTheListenerMissedLocksThroughTheLatestTransaction() {
-        typealias E = PurchaseRules.Entitlement
+        typealias Entry = PurchaseRules.Entitlement
         var known = PurchaseRules.SessionKnowledge()
         known.saw(transactionID: 0, productID: unlock, isRevoked: false, unlockProductID: unlock)
         // The failure as it was: without the latest transaction the empty list stays unlocked.
@@ -404,9 +404,9 @@ struct PurchaseRulesTests {
         let before = without.isUnlocked(listed: [], productID: unlock)
         #expect(before)
         // The list may also still show it unrevoked right after the refund: locked all the same.
-        let ended = known.saw(latest: E(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        let ended = known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
         #expect(ended)
-        let lagging = known.isUnlocked(listed: [E(productID: unlock, transactionID: 0)], productID: unlock)
+        let lagging = known.isUnlocked(listed: [Entry(productID: unlock, transactionID: 0)], productID: unlock)
         #expect(!lagging)
         let empty = known.isUnlocked(listed: [], productID: unlock)
         #expect(!empty)
@@ -415,7 +415,7 @@ struct PurchaseRulesTests {
         let again = known.isUnlocked(listed: [], productID: unlock)
         #expect(again)
         // The old refund read again does not lock the new purchase.
-        known.saw(latest: E(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
         let stillAgain = known.isUnlocked(listed: [], productID: unlock)
         #expect(stillAgain)
     }
@@ -423,13 +423,13 @@ struct PurchaseRulesTests {
     /// The latest transaction only ever locks: one that is not revoked, unverified, of another
     /// product, without an id, or missing (nothing bought, offline) changes nothing.
     @Test func latestTransactionOnlyEndsAVerifiedRefundOfTheUnlock() {
-        typealias E = PurchaseRules.Entitlement
-        let others: [E?] = [
+        typealias Entry = PurchaseRules.Entitlement
+        let others: [Entry?] = [
             nil,
-            E(productID: unlock, transactionID: 7),
-            E(productID: unlock, isVerified: false, isRevoked: true, transactionID: 7),
-            E(productID: "app.albumist.ios.other", isRevoked: true, transactionID: 7),
-            E(productID: unlock, isRevoked: true, transactionID: nil),
+            Entry(productID: unlock, transactionID: 7),
+            Entry(productID: unlock, isVerified: false, isRevoked: true, transactionID: 7),
+            Entry(productID: "app.albumist.ios.other", isRevoked: true, transactionID: 7),
+            Entry(productID: unlock, isRevoked: true, transactionID: nil),
         ]
         for latest in others {
             var known = PurchaseRules.SessionKnowledge()
@@ -441,7 +441,7 @@ struct PurchaseRulesTests {
         }
         // Nothing bought: a non-revoked latest transaction alone never unlocks.
         var fresh = PurchaseRules.SessionKnowledge()
-        fresh.saw(latest: E(productID: unlock, transactionID: 3), unlockProductID: unlock)
+        fresh.saw(latest: Entry(productID: unlock, transactionID: 3), unlockProductID: unlock)
         let unlocked = fresh.isUnlocked(listed: [], productID: unlock)
         #expect(!unlocked)
     }

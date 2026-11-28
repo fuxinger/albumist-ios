@@ -2397,6 +2397,21 @@ class FlowFirstLaunchLateTests(unittest.TestCase):
                             for prefix in ui_tests.ONE_REPEAT))
 
 
+    def test_a_flow_app_lost_although_it_came_up_is_a_counted_repeat_too(self):
+        # Side effect of the report at every test end (second review of b8ceefd): flow tests now
+        # print the app's own record after the "failed" line, so Z4 (lost_while_up) judges them as
+        # it judges the device tests; before, such a loss there was always red.
+        record = ("UI_FACT app process 21345 started 23:11:15.5 UTC, its code ran from 23:11:24.3 UTC\n"
+                  "UI_FACT app lifecycle foreground at 23:11:24.9 UTC\nUI_FACT app lifecycle active at 23:11:25.1 UTC\n")
+        failed = "Test Case '-[AlbumistUITests.DeviceConditionUITests test02_LowBatteryAndLowPowerModeWording]' failed (233.198 seconds).\n"
+        log = LOST_UP.replace("{extra}", "").replace(record, "").replace(failed, failed + record)
+        log = log.replace("DeviceConditionUITests test02_LowBatteryAndLowPowerModeWording", "FlowUITests test1d_TripWorkshop")
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(LOST_UP_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LOST_UP_REASON), reasons)
+        self.assertEqual(ui_tests.decide(65, log.replace(record, ""), bundle=list(LOST_UP_BUNDLE))[0], "fail")
+
+
 class ContrastLateLaunchTests(unittest.TestCase):
     """28.11. (coordinator, from PR #37): a late start in a test other than the device tests is
     repeated once too, now that every launch prints its clock."""

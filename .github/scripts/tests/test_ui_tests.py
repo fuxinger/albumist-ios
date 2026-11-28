@@ -1697,6 +1697,11 @@ class HostTerminateTests(unittest.TestCase):
         # The end reads the process of the last launch, and the stall report keeps it when it
         # removes the file (DeviceConditionUITests and AccessibilityUITests report in teardown).
         self.assertIn("UITestLaunchRecord.shared.processID(", helper)
+        # Every test prints the app's process line when it ends (PR #41, flow job 141129784070):
+        # the observer is registered at the start of every launch and reports at the test's end.
+        self.assertLess(body.index("reportAtEveryTestEnd()"), body.index("end(app"))
+        self.assertIn("XCTestObservationCenter.shared.addTestObserver(", helper)
+        self.assertRegex(helper, r"func testCaseDidFinish\(_ testCase: XCTestCase\) \{\n\s+UITestStalls\.report\(\)")
         with open(os.path.join(folder, "UITestStalls.swift"), encoding="utf-8") as f:
             self.assertIn("UITestLaunchRecord.shared.read(", f.read())
 
@@ -2343,6 +2348,53 @@ Test Case '-[AlbumistUITests.DeviceConditionUITests test03_BackgroundExpiryAndRe
 ** TEST EXECUTE FAILED **
 """
 LOST_UP_BUNDLE = ["result bundle: Application 'app.albumist.ios' does not have a process ID"]
+
+
+# Flow job 141129784070 (PR #41, 28.11., load about 590 right after the boot): the first test of the
+# pass, the simulator started the app late. The lines as xcodebuild wrote them (with the launch
+# clock of e9c1617), plus the process line that the report at every test's end now prints (flow
+# tests printed none, so late_launch had nothing to compare and the pass was red).
+FLOW_FIRST_LATE = """\
+Test Suite 'FlowUITests' started at 2026-11-28 22:31:02.118.
+Test Case '-[AlbumistUITests.FlowUITests test1d_TripWorkshop]' started.
+UI_FACT clock 22:31:03.4 launch
+<unknown>:0: error: -[AlbumistUITests.FlowUITests test1d_TripWorkshop] : Failed to launch \
+<XCUIApplicationImpl: 0x10a2c4f10 app.albumist.ios at /x/Albumist.app> via Xcode: Timed out while launching application via Xcode.
+Test Case '-[AlbumistUITests.FlowUITests test1d_TripWorkshop]' failed (612.804 seconds).
+{process}Test Case '-[AlbumistUITests.FlowUITests test1e_TripShare]' started.
+UI_FACT clock 22:41:20.0 launch
+UI_FACT app process 8120 started 22:41:24.9 UTC, its code ran from 22:41:27.0 UTC
+Test Case '-[AlbumistUITests.FlowUITests test1e_TripShare]' passed (41.210 seconds).
+\t Executed 2 tests, with 1 failure (0 unexpected) in 654.014 (654.020) seconds
+** TEST EXECUTE FAILED **
+"""
+FLOW_FIRST_LATE_PROCESS = "UI_FACT app process 7311 started 22:33:41.7 UTC, its code ran from 22:33:55.2 UTC\n"
+
+
+class FlowFirstLaunchLateTests(unittest.TestCase):
+    """28.11. (coordinator, from PR #41): a late start at the very first launch of a flow pass is
+    repeated once too, now that every test prints the app's process line when it ends."""
+
+    def test_the_process_line_after_the_test_end_makes_it_a_counted_repeat(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS)
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LATE_LAUNCH_REASON))
+        self.assertIn("158 s after the launch request", reasons[0])
+
+    def test_without_the_process_line_it_stays_red(self):
+        # As in job 141129784070: the next test's process is not this launch's.
+        log = FLOW_FIRST_LATE.replace("{process}", "")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_process_on_time_stays_red(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS.replace("22:33:41.7", "22:31:20.0"))
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_late_start_again_on_the_repeat_is_red(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS)
+        self.assertTrue(any(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[1][0].startswith(prefix)
+                            for prefix in ui_tests.ONE_REPEAT))
 
 
 class ContrastLateLaunchTests(unittest.TestCase):

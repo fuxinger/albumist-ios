@@ -253,8 +253,7 @@ Testing failed:
         # A repeat that hangs again ends red (ONE_REPEAT), like a late launch.
         _, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
         self.assertTrue(all(reason.startswith(ui_tests.ONE_REPEAT) for reason in reasons))
-        source = open(ui_tests.__file__, encoding="utf-8").read()
-        self.assertIn('"a runner that hung before its first test" if RUNNER_HUNG_REASON in retry_reasons', source)
+        # The whole repeat: SelectionTests.test_a_runner_that_hangs_again_on_the_repeat_is_red.
 
     def test_the_boundary_and_the_other_wording(self):
         at = self.RUNNER_HUNG.replace("900.549 elapsed", "600.000 elapsed")
@@ -624,6 +623,17 @@ class SelectionTests(unittest.TestCase):
         # The repeat passed: green, with the repeat counted.
         code, marker, log = self.run_with_passes([LATE_LAUNCH, "** TEST SUCCEEDED **\n" + PASSED_ONE])
         self.assertEqual((code, marker), (0, False), log)
+
+    def test_a_runner_that_hangs_again_on_the_repeat_is_red(self):
+        # Second review of PR #40: one counted repeat; a second hang is a finding, never "no result".
+        hung = DecideTests.RUNNER_HUNG
+        code, marker, log = self.run_with_passes([hung, hung])
+        self.assertEqual((code, marker), (1, False), log)
+        self.assertIn("the repeat after a runner that hung before its first test was not green either", log)
+        self.assertIn("UI_RESULT device fail", log)
+        code, marker, log = self.run_with_passes([hung, "** TEST SUCCEEDED **\n" + PASSED_ONE])
+        self.assertEqual((code, marker), (0, False), log)
+        self.assertIn("test runner hung before the tests", log)
 
     def test_an_app_xctest_lost_although_it_came_up_is_repeated_once_and_a_red_repeat_is_red(self):
         # Z4 (27.11.): one repeat on a fresh simulator, counted; the same again is red.

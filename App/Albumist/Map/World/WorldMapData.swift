@@ -77,8 +77,7 @@ final class WorldMapData {
 /// Names and dates as the map says them.
 enum WorldMapText {
     static func countryName(_ key: String) -> String {
-        guard key.count == 2 else { return GlobePinLabel.countryName(key) }
-        return Locale.current.localizedString(forRegionCode: key) ?? key
+        WorldMapPinText.countryName(key)
     }
 
     /// "August 2025"; a trip over two months "Juli – August 2025".

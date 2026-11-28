@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+import AlbumistCore
+import AlbumistMap
+@testable import Albumist
+
+/// The map for laypeople said its pins in German in every language: names on the map and VoiceOver
+/// came from the globe prototype's German `GlobePinLabel` ("Nordeuropa", "Reise", "1 Foto",
+/// "und 2 weitere Stecknadeln"). Found 28.11.2026 by the map thread; `WorldMapPinText` says them
+/// in the user's language.
+@Suite("Map pins in English")
+struct WorldMapPinTextTests {
+    private func english() throws -> Bundle { try language("en") }
+
+    private func language(_ code: String) throws -> Bundle {
+        let path = try #require(Bundle.main.path(forResource: code, ofType: "lproj"), "\(code).lproj missing")
+        return try #require(Bundle(path: path))
+    }
+
+    private func pin(_ level: MapPinLevel, title: String? = nil, country: String? = nil, region: WorldRegion? = nil, count: Int) -> MapPin {
+        MapPin(id: "test", level: level, coordinate: GeoCoordinate(latitude: 48, longitude: 11), title: title,
+               countryKey: country, region: region, count: count)
+    }
+
+    @Test func everyWorldRegionHasAnEnglishName() throws {
+        let en = try english(), german = try language("de")
+        let de = WorldRegion.allCases.map { WorldMapPinText.regionName($0, bundle: german) }
+        for region in WorldRegion.allCases {
+            let name = WorldMapPinText.regionName(region, bundle: en)
+            #expect(!name.isEmpty)
+            #expect(!de.contains(name), "\(region) is still German in English: \(name)")
+        }
+        #expect(WorldMapPinText.regionName(.northernEurope, bundle: en) == "Northern Europe")
+    }
+
+    @Test func pinsAndTheirVoiceOverLabelSpeakEnglish() throws {
+        let en = try english()
+        #expect(WorldMapPinText.name(of: pin(.trip, count: 3), bundle: en) == "Trip")
+        #expect(WorldMapPinText.name(of: pin(.place, count: 3), bundle: en) == "Place")
+        #expect(WorldMapPinText.label(for: pin(.place, title: "Lisboa", count: 1), groupSize: 1, bundle: en) == "Lisboa, 1 photo")
+        #expect(WorldMapPinText.label(for: pin(.worldRegion, region: .southernEurope, count: 3), groupSize: 2, bundle: en)
+            == "Southern Europe, 3 countries, and 1 more pin")
+        #expect(WorldMapPinText.label(for: pin(.country, count: 1), groupSize: 3, bundle: en) == "Country, 1 trip, and 2 more pins")
+    }
+
+    @Test func countriesTakeTheUsersLanguageAndDisputedAreasNoCountry() throws {
+        let en = try english()
+        #expect(WorldMapPinText.countryName("PT", bundle: en, locale: Locale(identifier: "en_US")) == "Portugal")
+        #expect(WorldMapPinText.countryName("DE", bundle: en, locale: Locale(identifier: "en_US")) == "Germany")
+        #expect(WorldMapPinText.countryName("disputed-1", bundle: en) == "Disputed area")
+    }
+
+    /// German says what the globe prototype said.
+    @Test func germanStaysAsBefore() throws {
+        let german = try language("de")
+        for (p, size) in [(pin(.country, title: "Portugal", count: 3), 3), (pin(.trip, count: 1), 2), (pin(.worldRegion, region: .caribbean, count: 1), 1)] {
+            #expect(WorldMapPinText.label(for: p, groupSize: size, bundle: german) == GlobePinLabel.text(for: p, groupSize: size))
+        }
+    }
+}

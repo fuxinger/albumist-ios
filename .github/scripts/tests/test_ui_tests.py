@@ -2361,6 +2361,12 @@ class ContrastLateLaunchTests(unittest.TestCase):
         log = CONTRAST_LATE.replace("{clock}", "")
         self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
 
+    def test_the_next_launchs_process_is_not_this_ones(self):
+        # A launch that started no process, then one that did: not one launch that came late.
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n").replace(
+            "UI_FACT app process 19656", "UI_FACT clock 19:08:59.0 launch\nUI_FACT app process 19656")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
     def test_a_crash_report_keeps_it_red(self):
         log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n")
         verdict, _ = ui_tests.decide(65, log, crash_reports=["/x/Albumist-2026.ips"], bundle=list(CONTRAST_LATE_BUNDLE))

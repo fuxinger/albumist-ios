@@ -89,8 +89,8 @@ started while simctl was being asked counts too).
 Anything else is never repeated: a real failure stays red. That includes XCTest losing the
 app at a launch ("Application ... does not have a process ID", device test 04 of UI run
 44066730498): it is not repeated (one exception below), but the verdict says which side it points at
-(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device
-tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
+(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device,
+accessibility and map tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
 a crash report means the app crashed; a process that started 30 s or more after the test's
 "UI_FACT clock T launch" means the simulator began the launch late (simulator/XCTest side);
 a process that started at once means the app itself did not come up in time (app side);
@@ -436,7 +436,9 @@ def late_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
                 break
             launch = LAUNCH_CLOCK.search(earlier) if launch is None else launch
         for later in lines[index + 1:]:
-            if STARTED.search(later):
+            # The next launch's process is not this launch's (second review of PR #40: a launch
+            # that started none, then a good one, read as one launch 303 s late).
+            if STARTED.search(later) or LAUNCH_CLOCK.search(later):
                 break
             process = process or APP_PROCESS.search(later)
         if not (launch and process):

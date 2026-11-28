@@ -751,9 +751,10 @@ struct PurchaseStoreKitTests {
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         purchases.recordUsage(plan: AlbumistID("after"), albums: 20)
         try await refund(store)
-        // Until the app locked or StoreKit delivered the refund; then the app gets 2 s to act on it.
+        // Until the app locked or StoreKit delivered the refund; then the app gets 5 s to act on it
+        // (its read is list, latest transaction, list; at once when it is quick).
         _ = await waitQuietly(timeout: 20) { !purchases.isUnlocked || observer.sawRefund }
-        let heard = await waitQuietly(timeout: 2) { !purchases.isUnlocked }
+        let heard = await waitQuietly(timeout: 5) { !purchases.isUnlocked }
         print("STOREKIT_REFUND_LISTENER \(heard ? "locked" : "missed") app heard \(purchases.heardUpdates), independent \(observer.heard)")
         #expect(heard || !observer.sawRefund, "StoreKit delivered the refund, the app's listener did not lock")
         try await lockedAfterRefund(purchases, store)
@@ -798,7 +799,7 @@ struct PurchaseStoreKitTests {
             try await within("back on screen after the refund") { await purchases.becameActive() }
             if purchases.isUnlocked { try await Task.sleep(for: .milliseconds(500)) }
         }
-        await traceRefundState(purchases, "back on screen after the refund")
+        try await traceRefundState(purchases, "back on screen after the refund")
         #expect(!purchases.isUnlocked)
         await purchases.becameActive()
         #expect(!purchases.isUnlocked, "a second read back on screen unlocked again")
@@ -806,17 +807,20 @@ struct PurchaseStoreKitTests {
 
     /// What StoreKit's list and latest transaction of the unlock show, so a red run tells "list
     /// empty", "list lags" and "latest lags" apart.
-    func traceRefundState(_ purchases: Purchases, _ step: String) async {
+    func traceRefundState(_ purchases: Purchases, _ step: String) async throws {
         let unlock = Purchases.unlockProductID
-        var listed: [String] = []
-        for await result in Transaction.currentEntitlements where result.unsafePayloadValue.productID == unlock {
-            let transaction = result.unsafePayloadValue
-            listed.append("#\(transaction.id) revoked \(transaction.revocationDate != nil)")
-        }
-        var latest = "none"
-        if let result = await Transaction.latest(for: unlock) {
-            let transaction = result.unsafePayloadValue
-            latest = "#\(transaction.id) revoked \(transaction.revocationDate != nil)"
+        let (listed, latest) = try await within("\(step): read StoreKit's list and latest transaction") { () async -> ([String], String) in
+            var listed: [String] = []
+            for await result in Transaction.currentEntitlements where result.unsafePayloadValue.productID == unlock {
+                let transaction = result.unsafePayloadValue
+                listed.append("#\(transaction.id) revoked \(transaction.revocationDate != nil)")
+            }
+            var latest = "none"
+            if let result = await Transaction.latest(for: unlock) {
+                let transaction = result.unsafePayloadValue
+                latest = "#\(transaction.id) revoked \(transaction.revocationDate != nil)"
+            }
+            return (listed, latest)
         }
         storeKitTrace("\(step): unlocked \(purchases.isUnlocked), list \(listed), latest \(latest)")
     }
@@ -835,7 +839,7 @@ struct PurchaseStoreKitTests {
     func lockedAfterRefund(_ purchases: Purchases, _ store: PurchaseTestStore,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws {
         try await readEntitlements(purchases, until: false, "read the entitlements after the refund")
-        await traceRefundState(purchases, "after the refund")
+        try await traceRefundState(purchases, "after the refund")
         try await within("read the entitlements once more") { await purchases.refreshEntitlements() }
         let afterward = await describe(store)
         #expect(!purchases.isUnlocked, "transactions: \(afterward)", sourceLocation: sourceLocation)

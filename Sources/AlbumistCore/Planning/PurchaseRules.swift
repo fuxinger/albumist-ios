@@ -58,12 +58,13 @@ public enum PurchaseRules {
         /// 141111773431) the empty list looked like a list that lags behind a purchase, and the
         /// transaction the app saw bought kept it unlocked for the rest of the run. The latest
         /// transaction carries the refund as its revocation date: a verified, revoked one ends
-        /// that transaction. Returns true when it did. Anything else changes nothing: a latest
+        /// that transaction. Returns true only when that refund is new to this run (a refund already
+        /// known does not let every later read lock again). Anything else changes nothing: a latest
         /// transaction that is not revoked never unlocks by itself (the list decides that).
         @discardableResult
         public mutating func saw(latest: Entitlement?, unlockProductID: String) -> Bool {
             guard let latest, latest.isVerified, latest.isRevoked, latest.productID == unlockProductID,
-                  let id = latest.transactionID else { return false }
+                  let id = latest.transactionID, !revoked.contains(id) else { return false }
             saw(transactionID: id, productID: latest.productID, isRevoked: true, unlockProductID: unlockProductID)
             return true
         }

@@ -96,6 +96,7 @@ struct PurchaseStoreKitTests {
     @MainActor final class UpdateObserver {
         var heard: [String] = []
         var sawUnlock = false
+        var sawRefund = false
         private var task: Task<Void, Never>?
 
         static func start() -> UpdateObserver {
@@ -106,6 +107,7 @@ struct PurchaseStoreKitTests {
                     let update = result.unsafePayloadValue
                     observer.heard.append("#\(update.id) \(update.productID) revoked \(update.revocationDate != nil)")
                     if update.productID == Purchases.unlockProductID && update.revocationDate == nil { observer.sawUnlock = true }
+                    if update.productID == Purchases.unlockProductID && update.revocationDate != nil { observer.sawRefund = true }
                 }
             }
             return observer
@@ -731,13 +733,16 @@ struct PurchaseStoreKitTests {
     /// A refund arrives as an update of the transaction: Albumist locks again, the albums it
     /// already made stay (they belong to the user), the free count is unchanged. StoreKit does not
     /// promise the update (CI job 141111773431: it never reached the listener in 20 s under Mac
-    /// load), so the listener only gets a few seconds here, and what it did is counted in the log
-    /// (`STOREKIT_REFUND_LISTENER`); the read after it must lock either way, and stays locked.
+    /// load). When StoreKit delivers it (an independent listener hears it), the app's listener must
+    /// lock; when StoreKit delivers none, that is the test environment, logged as
+    /// `STOREKIT_REFUND_LISTENER missed`. The read after it must lock either way, and stays locked.
     @Test func refundLocksAgain() async throws {
         let store = try await session()
         defer { clearAfterwards(store) }
         try await requireTestEnvironment()
         let (purchases, defaults) = freshInstall()
+        let observer = UpdateObserver.start()
+        defer { observer.stop() }
         purchases.start()
         defer { purchases.stop() }
         purchases.recordUsage(plan: AlbumistID("before"), albums: 4)
@@ -746,8 +751,11 @@ struct PurchaseStoreKitTests {
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         purchases.recordUsage(plan: AlbumistID("after"), albums: 20)
         try await refund(store)
-        let heard = await waitQuietly(timeout: 5) { !purchases.isUnlocked }
-        print("STOREKIT_REFUND_LISTENER \(heard ? "locked" : "missed") heard \(purchases.heardUpdates)")
+        // Until the app locked or StoreKit delivered the refund; then the app gets 2 s to act on it.
+        _ = await waitQuietly(timeout: 20) { !purchases.isUnlocked || observer.sawRefund }
+        let heard = await waitQuietly(timeout: 2) { !purchases.isUnlocked }
+        print("STOREKIT_REFUND_LISTENER \(heard ? "locked" : "missed") app heard \(purchases.heardUpdates), independent \(observer.heard)")
+        #expect(heard || !observer.sawRefund, "StoreKit delivered the refund, the app's listener did not lock")
         try await lockedAfterRefund(purchases, store)
         #expect(purchases.albumsUsed == 24)
         #expect(purchases.remainingFreeAlbums == 0)
@@ -776,6 +784,43 @@ struct PurchaseStoreKitTests {
         #expect(!purchases.isUnlocked)
     }
 
+    /// The same, with the app coming back on screen as the first read after the refund (App-Wechsel).
+    @Test func refundTheListenerMissedLocksWhenBackOnScreen() async throws {
+        let store = try await session()
+        defer { clearAfterwards(store) }
+        try await requireTestEnvironment()
+        let (purchases, _) = freshInstall()
+        _ = buyThroughSession(purchases, store)
+        try await purchaseStep(purchases, "purchase")
+        #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
+        try await refund(store)
+        for _ in 0..<20 where purchases.isUnlocked {
+            try await within("back on screen after the refund") { await purchases.becameActive() }
+            if purchases.isUnlocked { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        await traceRefundState(purchases, "back on screen after the refund")
+        #expect(!purchases.isUnlocked)
+        await purchases.becameActive()
+        #expect(!purchases.isUnlocked, "a second read back on screen unlocked again")
+    }
+
+    /// What StoreKit's list and latest transaction of the unlock show, so a red run tells "list
+    /// empty", "list lags" and "latest lags" apart.
+    func traceRefundState(_ purchases: Purchases, _ step: String) async {
+        let unlock = Purchases.unlockProductID
+        var listed: [String] = []
+        for await result in Transaction.currentEntitlements where result.unsafePayloadValue.productID == unlock {
+            let transaction = result.unsafePayloadValue
+            listed.append("#\(transaction.id) revoked \(transaction.revocationDate != nil)")
+        }
+        var latest = "none"
+        if let result = await Transaction.latest(for: unlock) {
+            let transaction = result.unsafePayloadValue
+            latest = "#\(transaction.id) revoked \(transaction.revocationDate != nil)"
+        }
+        storeKitTrace("\(step): unlocked \(purchases.isUnlocked), list \(listed), latest \(latest)")
+    }
+
     /// Refunds the session's (only) purchase.
     func refund(_ store: PurchaseTestStore) async throws {
         let first = try await transactions(store).first
@@ -790,6 +835,7 @@ struct PurchaseStoreKitTests {
     func lockedAfterRefund(_ purchases: Purchases, _ store: PurchaseTestStore,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws {
         try await readEntitlements(purchases, until: false, "read the entitlements after the refund")
+        await traceRefundState(purchases, "after the refund")
         try await within("read the entitlements once more") { await purchases.refreshEntitlements() }
         let afterward = await describe(store)
         #expect(!purchases.isUnlocked, "transactions: \(afterward)", sourceLocation: sourceLocation)

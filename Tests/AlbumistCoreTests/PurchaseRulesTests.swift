@@ -414,8 +414,10 @@ struct PurchaseRulesTests {
         known.saw(transactionID: 1, productID: unlock, isRevoked: false, unlockProductID: unlock)
         let again = known.isUnlocked(listed: [], productID: unlock)
         #expect(again)
-        // The old refund read again does not lock the new purchase.
-        known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        // The old refund read again is not new (no read may lock because of it) and does not lock
+        // the new purchase.
+        let readAgain = known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        #expect(!readAgain)
         let stillAgain = known.isUnlocked(listed: [], productID: unlock)
         #expect(stillAgain)
     }

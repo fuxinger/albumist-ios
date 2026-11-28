@@ -358,9 +358,12 @@ final class Purchases {
     /// A read that may lock also asks for StoreKit's latest transaction of the unlock: a refund
     /// the listener missed is gone from the list, and only the latest transaction tells that
     /// apart from a list that lags behind a purchase (`SessionKnowledge.saw(latest:)`).
+    /// The list is read first: a paying user is unlocked without waiting for the latest transaction.
     func refreshEntitlements(mayLock: Bool = true) async {
-        if mayLock { known.saw(latest: await latestEntitlement(), unlockProductID: productID) }
-        await mergeList(mayLock: mayLock)
+        guard mayLock else { return await mergeList(mayLock: false) }
+        await mergeList(mayLock: false)
+        known.saw(latest: await latestEntitlement(), unlockProductID: productID)
+        await mergeList(mayLock: true)
     }
 
     private func mergeList(mayLock: Bool) async {

@@ -28,9 +28,11 @@ import AlbumistTestSupport
 /// Apple's own audit (contrast, hit regions, clipped text, descriptions) stays one short UI test:
 /// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
 ///
-/// The screens: welcome and access, start, suggestions, a suggestion, atlas and a country, the
-/// library and the photo viewer, albums, history, settings, search, the preview of a plan, its
-/// sorting show, its result and its receipt (the plan carried out on a library in memory).
+/// The screens: welcome and access, start, suggestions, a suggestion, atlas, its share picture and
+/// a country, the library and the photo viewer, albums, history, settings, search empty and typed
+/// (chips, hits, "nicht erkannt"), the preview of a plan, its sorting show, its result and its
+/// receipt (the plan carried out on a library in memory). Each must show something of its own
+/// (`Screen.expected`) and fit the tall page (`RenderedScreen.overflow`), or it fails.
 ///
 /// Language: `Text` takes its words from the view's locale, `String(localized:)` from the run's
 /// language (the test host's). So each run draws only the variants of its own language
@@ -42,12 +44,43 @@ import AlbumistTestSupport
 @MainActor
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
-        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, country, library, photoViewer, albums, history,
-             settings, search, plan, sortingShow, result, receipt
+        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, atlasShare, country, library, photoViewer, albums,
+             history, settings, search, searchResults, plan, sortingShow, result, receipt
+
+        /// What only this screen's own content shows (an identifier "x.y", identifiers starting
+        /// "x.", or words of a label): a screen that did not draw fails, even though the tab bar
+        /// around it always reads back (second review of S5, round 1).
+        var expected: [String] {
+            let trips = ScreenFixture.trips.map(\.title)
+            switch self {
+            case .onboarding: return ["onboarding.letsGo"]
+            case .onboardingAccess: return ["access.continue", "access.settings", "onboarding.start"]
+            case .start: return trips + ["analysis.summary", "overview.sorted"]
+            case .suggestions, .suggestion: return trips
+            case .atlas: return ["atlas.country"]
+            case .atlasShare: return ["Vorschau des Teilen-Bilds", "Preview of the share image"]
+            case .country: return ["Italien", "Italy"]
+            case .library: return ["library."]
+            case .photoViewer: return ["viewer.close"]
+            case .albums: return ["album.", "albums.", "Albumist"]
+            case .history: return ["Verlauf und Rückgängig", "History and Undo"]
+            case .settings: return ["settings.rootFolder.label"]
+            case .search: return ["search.suggestion", "search.example"]
+            case .searchResults: return ["search.result", "search.count"]
+            case .plan: return ["plan.apply", "plan.bar", "unlock.open"]
+            case .sortingShow: return ["show.skip"]
+            case .result: return ["result.receipt"]
+            case .receipt: return ["receipt.undo", trips[0], trips[1]]
+            }
+        }
     }
 
+    /// The typed search of `searchResults`: a place and a year the fixture has, and a word the
+    /// search cannot place, so the chips show one "nicht erkannt".
+    static let typedSearch = "Roma 2024 qwzx"
+
     /// The screen's view, in the app's tabs where the app shows it in them.
-    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) -> AnyView {
+    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) throws -> AnyView {
         switch screen {
         case .onboarding:
             return AnyView(OnboardingView())
@@ -58,7 +91,7 @@ struct ScreenImageTests {
         case .suggestions:
             return AnyView(ScreenTabs(selected: 0) { ProposalListView(area: nil) })
         case .suggestion:
-            let proposal = model.proposals.first ?? AlbumProposal(id: AlbumistID("none"), kind: .trip, title: "-", assetIDs: [])
+            let proposal = try #require(model.proposals.first, "the fixture has no suggestion")
             return AnyView(ScreenTabs(selected: 0) { ProposalDetailView(proposal: proposal) })
         case .atlas:
             let atlas = AtlasRenderingTests.sampleAtlas()
@@ -70,6 +103,9 @@ struct ScreenImageTests {
                 .background(Theme.background)
                 .navigationTitle("Reise-Atlas")
             })
+        case .atlasShare:
+            // The sheet "Reise-Atlas teilen" as the atlas opens it (`ShareCardSheet`).
+            return AnyView(ShareCardSheet(atlas: AtlasRenderingTests.sampleAtlas(), sortedPhotos: 12_480, map: nil))
         case .country:
             return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT", year: nil) })
         case .library:
@@ -80,6 +116,8 @@ struct ScreenImageTests {
             let ids = ScreenFixture.photoIDs(trip: 0)
             return AnyView(PhotoViewer(ids: ids, current: ids[0], showsInfo: true))
         case .albums:
+            // With the albums the plan made, as after the first run.
+            model.inventory = plans.inventory
             return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
         case .history:
             return AnyView(ScreenTabs(selected: 2) { HistoryView() })
@@ -87,6 +125,10 @@ struct ScreenImageTests {
             return AnyView(NavigationRoot { SettingsView() })
         case .search:
             let input = SearchInput()
+            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
+        case .searchResults:
+            let input = SearchInput()
+            input.text = typedSearch
             return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
         case .plan:
             // The preview of the first two trips, as "Anlegen" on their suggestions opens it.
@@ -122,7 +164,8 @@ struct ScreenImageTests {
         }
     }
 
-    /// Tall enough for the longest page at the largest text size (the settings).
+    /// Tall enough for the longest page at the largest text size (the settings); a page that
+    /// does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
     static let pageHeight: CGFloat = 7_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
@@ -133,18 +176,22 @@ struct ScreenImageTests {
         for screen in Screen.allCases {
             let model = ScreenFixture.model()
             let plans = try await ScreenFixture.plans(model)
-            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model)
+            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model,
+                                                         expecting: screen.expected)
             ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)
             if screen == .sortingShow { checkSkipInReach(shown) }
             shown.close()
 
             let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant,
-                                                        height: Self.pageHeight, model: model)
+                                                        height: Self.pageHeight, model: model, expecting: screen.expected)
             defer { page.close() }
             let elements = page.elements()
             print("SCREEN_TREE \(screen.rawValue) \(variant.name): \(elements.count) elements")
-            // A screen whose tree reads back nothing passes unchecked: that is no pass.
-            #expect(elements.contains { !$0.label.isEmpty }, "\(screen.rawValue) \(variant.name): no accessibility element read back")
+            // A screen that did not draw its own content passes unchecked: that is no pass.
+            #expect(ScreenTree.shows(elements, screen.expected),
+                    "\(screen.rawValue) \(variant.name): none of \(screen.expected) read back, the screen did not draw")
+            let overflow = page.overflow()
+            #expect(overflow <= 1, "\(screen.rawValue) \(variant.name): the page runs \(Int(overflow)) pt past \(Int(Self.pageHeight)), checked only in part")
             let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,
                                                  shelves: page.shelves(), bars: page.bars(), fonts: fonts)
             for finding in findings {
@@ -154,6 +201,9 @@ struct ScreenImageTests {
             if findings.isEmpty { print("SCREEN_OK \(screen.rawValue) \(variant.name)") }
             switch screen {
             case .settings: checkFolderLabel(elements, variant)
+            case .searchResults:
+                #expect(elements.contains { $0.label.contains("nicht erkannt") || $0.label.contains("not recognized") },
+                        "search \(variant.name): no chip says \"nicht erkannt\" for 'qwzx'")
             case .atlas where variant.largest: checkAtlasRows(elements, variant)
             default: break
             }

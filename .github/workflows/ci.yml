@@ -419,6 +419,8 @@ jobs:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
+        timeout-minutes: 15
         run: |
           set +e
           cd App
@@ -433,6 +435,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../screen-images-de.txt 2>&1
           status=$?
           grep -E "error:|SCREEN_|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../screen-images-de.txt | head -3000
+          # A pass that ran nothing is no pass (second review of S5): the language line of
+          # theRunDrawsInItsOwnLanguage, the screens of mainScreens and their test cases.
+          language=$(grep -c "SCREEN_LANGUAGE de " ../screen-images-de.txt)
+          screens=$(grep -c "SCREEN_TREE " ../screen-images-de.txt)
+          cases=$(grep -cE "Test [Cc]ase .*ScreenImageTests" ../screen-images-de.txt)
+          echo "SCREEN_PASS de: language lines $language, screens $screens, test case lines $cases"
+          if [ "$status" = 0 ] && { [ "$language" = 0 ] || [ "$screens" = 0 ] || [ "$cases" = 0 ]; }; then
+            echo "::error title=Screen images in German::the German pass ran no screen (language $language, screens $screens, cases $cases)"
+            status=1
+          fi
           exit $status
       - name: StoreKit daemon log
         # Only when the StoreKit test environment never came up: what the simulator's StoreKit

@@ -33,8 +33,10 @@ Orte und Text aller Fotos).
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
-(Album- und Foto-Kennungen, Albumtitel). Kein erkannter Text, keine Analyseergebnisse (Orte,
-Koordinaten, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
+(Album- und Foto-Kennungen, Albumtitel). Zu den Einstellungen gehört die Lage deines Zuhauses und
+deiner selbst benannten Orte (Koordinaten), wenn du sie bestätigt oder benannt hast: ohne sie wäre
+das Zuhause nach einer Wiederherstellung weg. Kein erkannter Text, keine Analyseergebnisse (Orte
+und Koordinaten der Fotos, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
 Die Foto-Kennungen darin (Reise-Kennungen `user.tripIdentities`, gewählte Vorschläge
 `user.heldSuggestions`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
 Fotos ein, bis Albumist wieder alle Fotos sieht.

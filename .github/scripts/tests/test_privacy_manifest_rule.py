@@ -58,6 +58,22 @@ class PrivacyManifestRuleTests(unittest.TestCase):
         self.assertIn("FileTimestamp", text)
         self.assertIn("DiskSpace", text)
 
+    def test_the_apps_own_stat_helper_is_no_file_timestamp(self):
+        # Atlas.swift has a SwiftUI helper `stat(value, label)`; only the C call with `&` counts.
+        root = self.repo({"App/Albumist/Atlas.swift": "stat(atlas.cityCount, String(localized: \"Orte\"))\n",
+                          "App/Albumist/C.swift": "lstat(path, &info)\n"}, {})
+        self.assertEqual(len(rule.gaps(root)), 1)
+        self.assertIn("C.swift:1", rule.gaps(root)[0])
+
+    def test_the_other_c_calls_on_apples_list_are_found(self):
+        for call in ["getattrlistbulk(fd, &list, buf, size, 0)", "fstatat(fd, path, &info, 0)", "fstatfs(fd, &info)"]:
+            root = self.repo({"Sources/Core/C.swift": call + "\n"}, {})
+            self.assertEqual(len(rule.gaps(root)), 1, call)
+
+    def test_a_link_in_a_string_does_not_hide_the_call_after_it(self):
+        root = self.repo({"App/Albumist/L.swift": 'let u = URL(string: "https://example.com")!; let t = ProcessInfo().systemUptime\n'}, {})
+        self.assertEqual(len(rule.gaps(root)), 1)
+
     def test_a_stale_category_is_a_gap(self):
         root = self.repo({}, {BOOT: ["35F9.1"]})
         self.assertIn("no longer uses", rule.gaps(root)[0])

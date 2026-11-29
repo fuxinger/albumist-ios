@@ -25,13 +25,20 @@ CATEGORIES = {
     "NSPrivacyAccessedAPICategoryFileTimestamp": re.compile(
         r"\.(creationDateKey|contentModificationDateKey|contentAccessDateKey|attributeModificationDateKey)\b"
         r"|\[\s*\.(modificationDate|creationDate)\s*\]|FileAttributeKey\.(modificationDate|creationDate)"
-        r"|\.fileModificationDate\(|\bgetattrlist\(|\b[fl]?stat\("),
+        r"|\.fileModificationDate\(|\bf?getattrlist(bulk|at)?\(|\bfstatat\("
+        # The C calls take a pointer to their result (`stat(path, &info)`); the app's own
+        # SwiftUI helper `stat(…)` in Atlas.swift does not, and must not keep the category alive.
+        r"|\b[fl]?stat\([^)]*,\s*&"),
     "NSPrivacyAccessedAPICategorySystemBootTime": re.compile(r"\bsystemUptime\b|\bmach_absolute_time\("),
     "NSPrivacyAccessedAPICategoryDiskSpace": re.compile(
-        r"\.volume(Available|Total)Capacity\w*Key\b|\.system(Free)?Size\b|\bstatv?fs\("),
+        r"\.volume(Available|Total)Capacity\w*Key\b|\.system(Free)?Size\b|\bf?statv?fs\("),
     "NSPrivacyAccessedAPICategoryActiveKeyboards": re.compile(r"\bactiveInputModes\b"),
     "NSPrivacyAccessedAPICategoryUserDefaults": re.compile(r"\bUserDefaults\b|@AppStorage\("),
 }
+
+
+# A line comment, not a "//" inside a string literal such as "https://…".
+COMMENT = re.compile(r'^\s*//.*$|\s//\s.*$')
 
 
 def used(root: pathlib.Path) -> dict:
@@ -43,7 +50,7 @@ def used(root: pathlib.Path) -> dict:
             if NOT_SHIPPED.search(rel):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                code = line.split("//", 1)[0]
+                code = COMMENT.sub("", line)
                 for category, pattern in CATEGORIES.items():
                     if category not in spots and pattern.search(code):
                         spots[category] = f"{rel}:{number}"

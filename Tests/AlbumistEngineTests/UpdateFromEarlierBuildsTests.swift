@@ -284,7 +284,9 @@ extension UpdateFromEarlierBuildsTests {
         #expect(try await s.unfinishedPlans().map(\.id.rawValue) == [m.planC])
         #expect(try await s.value([String].self, forKey: AlbumistStore.pendingFinalizationKey) == [m.planC])
         // Plans of build 41 have no `wanted` (schema 7): the undo reads what they added instead.
-        _ = try await s.keptForOthers(undoing: planA)
+        // Plan B was taken back and plan C did not finish, so no other plan needs plan A's photos
+        // (the undo itself runs in afterTheUpdateTheInterruptedPlanGoesOn…).
+        #expect(try await s.keptForOthers(undoing: planA).isEmpty)
         try await expectDecisions(s, m)
         try await expectSettingsAndAnalysis(s, m)
     }

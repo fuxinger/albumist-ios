@@ -263,12 +263,16 @@ final class AlbumistFlowUITests: XCTestCase {
     private func expectSuggestionsReady() {
         let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
         let shown = ready.waitForExistence(timeout: 10)
-        print(shown ? "UI_STEP_OK suggestions ready: \(ready.label)" : "UI_STEP_MISSING suggestions ready card before the first album")
-        XCTAssertTrue(shown, "Before the first album the first card does not name the open suggestions (overview.suggestionsReady)")
-        guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
+        // What shows instead: the first card's first line (the ring's "0 von 176", say).
+        let instead = shown ? "" : ", shows '\(app.scrollViews.firstMatch.staticTexts.firstMatch.label)'"
+        print(shown ? "UI_STEP_OK suggestions ready: \(ready.label)" : "UI_STEP_MISSING suggestions ready card before the first album\(instead)")
+        XCTAssertTrue(shown, "Before the first album the first card does not name the open suggestions (overview.suggestionsReady)\(instead)")
         let suggestions = app.descendants(matching: .any)["overview.suggestions"]
+        // Where they were before the tap: the scroll must bring them up, not find them up already.
+        let before = suggestions.exists ? suggestions.frame.minY : .greatestFiniteMagnitude
+        guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
         let top = app.windows.firstMatch.frame.height / 3
-        let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < top }
+        let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < min(top, before - 40) }
         let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
         print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")
         XCTAssertTrue(reached, "\"Ansehen\" did not bring the suggestions to the top of the screen (at \(at))")

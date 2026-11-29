@@ -64,6 +64,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft.
+  Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
+  Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
 - „Analyse neu aufbauen“ löscht den gesamten Suchindex.
 

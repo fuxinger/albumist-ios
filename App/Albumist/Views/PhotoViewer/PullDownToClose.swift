@@ -1,3 +1,4 @@
+import AlbumistCore
 import SwiftUI
 import UIKit
 
@@ -27,7 +28,12 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        let moved = recognizer.translation(in: recognizer.view)
+        // UIKit takes the way moved before the pull began out of the translation; the finger
+        // moved it all the same (Z9, UI run 46245906671: 23 pt of a 140 pt pull were lost).
+        let lead = context.coordinator.lead
+        let since = recognizer.translation(in: recognizer.view)
+        let travel = PullToClose.travel(lead: (Double(lead.x), Double(lead.y)), sinceBegan: (Double(since.x), Double(since.y)))
+        let moved = CGPoint(x: travel.x, y: travel.y)
         let distance = max(moved.y, 0)
         // For a UI run's record (Z9, a first swipe without effect): when the pull began and how
         // it ended, with the way moved; never each move.
@@ -45,6 +51,9 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// The way moved when the pull was let begin, which UIKit leaves out of the translation.
+        var lead: CGPoint = .zero
+
         /// Mostly downwards so far (more down than sideways, as the drag before it); anything
         /// sideways or upwards is the pages' swipe. The way moved, not the speed of the moment:
         /// a slow pull with a small wobble still begins.
@@ -53,7 +62,9 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
             let moved = pan.translation(in: pan.view)
             // For a UI run's record: the way moved when UIKit asks (it begins when more down than sideways).
             if ProgressLineLog.isOn { ProgressLineLog.mark("viewer gesture pull asked to begin at \(Int(moved.x)),\(Int(moved.y))") }
-            return moved.y > 0 && moved.y > abs(moved.x)
+            let begins = moved.y > 0 && moved.y > abs(moved.x)
+            lead = begins ? moved : .zero
+            return begins
         }
 
         /// The pages' scroll view and the Live Photo press may follow the same touch; the pages

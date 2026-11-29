@@ -15,9 +15,14 @@ extension PhotoViewerSourceTests {
         #expect(viewer.contains(".highPriorityGesture(pan, isEnabled: scale > 1)"))
         let pull = AppSource.code(try Self.file("PullDownToClose.swift"))
         let begin = try #require(AppSource.body(of: "func gestureRecognizerShouldBegin(", in: pull))
-        #expect(begin.filter { !$0.isWhitespace }.contains("returnmoved.y>0&&moved.y>abs(moved.x)"), "\(begin)")
+        #expect(begin.filter { !$0.isWhitespace }.contains("letbegins=moved.y>0&&moved.y>abs(moved.x)"), "\(begin)")
         let ended = try #require(AppSource.body(of: "private func pullEnded(", in: viewer))
-        #expect(ended.contains("distance > sideways"), "a swipe that ended sideways closes")
+        // The rule, sideways swipes included, is `PullToClose.closes` (PullToCloseTests).
+        #expect(ended.contains("PullToClose.closes(down:"), "the pull decides by its own rule")
+        // Z9 (UI run 46245906671): the way moved before the pull began counts too.
+        #expect(begin.contains("lead = begins ? moved : .zero"))
+        let action = try #require(AppSource.body(of: "func handleUIGestureRecognizerAction(", in: pull))
+        #expect(action.contains("PullToClose.travel(lead:"), "the first points of the pull are lost")
     }
 
     /// Z9 (full UI run 46179044148: the first flick left photo 1 on screen, the next ones went

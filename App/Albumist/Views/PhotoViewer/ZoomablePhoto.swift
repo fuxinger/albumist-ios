@@ -299,15 +299,16 @@ extension ZoomablePhoto {
         pull = distance
     }
 
-    /// Far enough, or a quick flick down, closes; anything else springs back. A pull that ended
-    /// up more sideways than down was a swipe to the next photo and never closes.
+    /// Far enough, or a quick flick down, closes; anything else springs back (`PullToClose`, as in
+    /// Photos, Z9). A pull that ended up more sideways than down was a swipe to the next photo
+    /// and never closes.
     private func pullEnded(_ distance: CGFloat, sideways: CGFloat, speed: CGFloat) {
         // For a UI run's record (Z9; a slow pull on a video that did not close, UI run 46187668736).
         if ProgressLineLog.isOn {
             ProgressLineLog.mark("viewer gesture pull decided: down \(Int(distance)), sideways \(Int(sideways)), "
                                  + "speed \(Int(speed)), pressed lately \(pressedLately)")
         }
-        if !pressedLately, distance > sideways, distance > 120 || (distance > 40 && speed > 800) {
+        if !pressedLately, PullToClose.closes(down: Double(distance), sideways: Double(sideways), speed: Double(speed)) {
             onClose()
         } else {
             withAnimation(.snappy) { pull = 0 }

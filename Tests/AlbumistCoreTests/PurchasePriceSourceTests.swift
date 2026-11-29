@@ -23,6 +23,22 @@ struct PurchasePriceSourceTests {
         #expect(purchases.contains("var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }"))
     }
 
+    /// The UI run's price is only shown: nothing but `displayPrice` reads it, `Purchases` reads
+    /// `displayPrice` nowhere else (the button does), and buying still needs StoreKit's product.
+    @Test func theUIRunsPriceIsOnlyShown() throws {
+        var readers: [String] = []
+        for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("UITestSupport.swift") {
+            let uses = AppSource.code(try AppSource.read(path)).components(separatedBy: "UITestSupport.price").count - 1
+            if uses > 0 { readers.append("\(URL(fileURLWithPath: path).lastPathComponent) \(uses)") }
+        }
+        #expect(readers == ["Purchases.swift 1"], "\(readers)")
+        let source = try AppSource.read("App/Albumist/Platform/Purchases.swift")
+        #expect(AppSource.code(source).components(separatedBy: "displayPrice").count - 1 == 2, "displayPrice is read inside Purchases")
+        let purchase = AppSource.code(try #require(AppSource.body(of: "func purchase()", in: source)))
+        #expect(purchase.contains("guard let product else"), "\(purchase)")
+        #expect(!purchase.contains("UITestSupport"), "\(purchase)")
+    }
+
     /// Only in a locked UI run of a debug build (`isRunning` is false in release builds).
     @Test func thePriceOfAUIRunNeedsTheLockedUIRun() throws {
         let support = try Self.code("App/Albumist/Platform/UITestSupport.swift")
@@ -32,7 +48,12 @@ struct PurchasePriceSourceTests {
         let next = try #require(rest.range(of: "static let"))
         #expect(guardLine.lowerBound < next.lowerBound, "the UI run's price is read outside a locked UI run")
         #expect(support.contains("static let locksPurchase: Bool = isRunning &&"))
-        #expect(support.contains("#if DEBUG"))
+        let source = try AppSource.read("App/Albumist/Platform/UITestSupport.swift")
+        let running = try #require(AppSource.body(of: "static let isRunning: Bool =", in: source))
+        let compact = running.filter { !$0.isWhitespace }
+        #expect(compact.contains("#ifDEBUG") && compact.contains("#elsefalse#endif"), "\(running)")
+        let handed = try #require(AppSource.body(of: "static let price: String? =", in: source))
+        #expect(handed.contains("price.isEmpty || price.hasPrefix(\"-\") ? nil : price"), "\(handed)")
     }
 
     /// Both locked UI tests start with the price and check the sheet's button with it.
@@ -42,6 +63,6 @@ struct PurchasePriceSourceTests {
         #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
         #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 2)
         let screens = try Self.code("App/AlbumistUITests/UITestScreens+StartPage.swift")
-        #expect(screens.contains("buy.label == says && buy.isEnabled"))
+        #expect(screens.contains("spaced(buy.label) == spaced(says) && buy.isEnabled"))
     }
 }

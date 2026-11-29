@@ -80,7 +80,8 @@ extension UITestSupport {
         guard locksPurchase else { return nil }
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-AlbumistUITestPrice"), index + 1 < arguments.count else { return nil }
-        return arguments[index + 1]
+        let price = arguments[index + 1]
+        return price.isEmpty || price.hasPrefix("-") ? nil : price
     }()
 
     /// `-AlbumistUITestFreeAlbumsLeft N` (with `-AlbumistUITestLocked`): the run starts with N free

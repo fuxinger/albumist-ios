@@ -8,6 +8,8 @@ import UIKit
 /// a single non-consumable purchase unlocks everything. No subscription, no tracking.
 /// The price always comes from StoreKit (`product.displayPrice`), never from the code: the
 /// launch-week price and the regular price are set in App Store Connect and show as they are.
+/// Only a locked UI run of a debug build shows a price it was handed (`UITestSupport.price`,
+/// U-06), and only shows it: buying needs StoreKit's product (`purchase()`).
 @MainActor
 @Observable
 final class Purchases {

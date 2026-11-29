@@ -89,7 +89,8 @@ final class AlbumistLockedUITests: XCTestCase {
     }
 
     /// The price the purchase sheet shows in these runs (`-AlbumistUITestPrice`, U-06), written as
-    /// StoreKit writes a German price: a no-break space before the euro sign.
+    /// StoreKit writes a German price: a no-break space before the euro sign. An example, not
+    /// the App Store's price (that one comes from App Store Connect; screenshots are no proof of it).
     static let price = "4,99\u{00A0}€"
 
     /// Starts the locked app with `free` free albums left.

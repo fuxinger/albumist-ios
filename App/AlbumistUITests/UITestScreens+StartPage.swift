@@ -296,7 +296,10 @@ extension UITestScreens {
             if let price {
                 let buy = app.buttons["unlock.buy"]
                 let says = "Für \(price) freischalten"
-                let priced = UITestWait.holds(timeout: 5) { buy.exists && buy.label == says && buy.isEnabled } // text: U-06 checks the price
+                // The spaces as one kind: what is checked is the price, not which space StoreKit's
+                // format or the launch argument kept before the euro sign.
+                let spaced = { (text: String) in text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ") }
+                let priced = UITestWait.holds(timeout: 5) { buy.exists && spaced(buy.label) == spaced(says) && buy.isEnabled } // text: U-06
                 let shown = buy.exists ? "'\(buy.label)' enabled \(buy.isEnabled)" : "no button"
                 print(priced ? "UI_STEP_OK \(what): \(says)" : "UI_STEP_MISSING \(what): \(says), shown \(shown)")
                 XCTAssertTrue(priced, "\(what): the price button does not say \"\(says)\" or cannot be tapped: \(shown)",

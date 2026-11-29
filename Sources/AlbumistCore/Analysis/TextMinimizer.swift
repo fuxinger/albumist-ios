@@ -38,16 +38,17 @@ public enum TextMinimizer {
     /// - passwords, recovery keys and seed phrases by their words alone ("Passwort", "WLAN-Kennwort",
     ///   "Recovery Key", "Wiederherstellungsschlüssel", "Backup-Codes", "Seed Phrase", "Private Key");
     /// - a PIN, TAN or PUK only with a number of 4 to 8 digits right after it ("PIN: 4711",
-    ///   "Ihre TAN lautet 123456"): "PIN-Eingabe" on a receipt, "Pinsel" or "Tango" stay;
+    ///   "Ihre TAN lautet 123 456", "PIN-Code 0000"; with only a space in capitals, "PIN 4711"):
+    ///   "PIN-Eingabe" on a receipt, "Pinsel", "Tango", "Pin 80331 München" or "PIN 2024" stay;
     /// - tax and social security numbers, ID and account numbers, bank codes by their names
     ///   ("Steuer-ID", "Sozialversicherungsnummer", "Ausweisnummer", "Kontonummer", "BLZ", "Tax ID",
-    ///   "Social Security Number", "Sort Code"); not "Umsatzsteuer-ID", "Steuernummer" or
-    ///   "Kundenkontonummer", which every invoice prints;
-    /// - a seed phrase without its name: the words numbered 1 to 12 ("1. abandon 2. ability …").
+    ///   "Social Security Number", "Sort Code"); not "Umsatzsteuer-ID", "Gläubiger-Identifikations-
+    ///   nummer", "Steuernummer" or "Kundenkontonummer", which every invoice prints;
+    /// - a seed phrase without its name: the lower-case words numbered 1 to 12 ("1. abandon 2. ability …").
     /// The document type and its facts are still worked out from the full text, so a statement
     /// with "Kontonummer" is still a statement.
     public static func namesSecret(_ rawText: String) -> Bool {
-        var text = rawText.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(of: "\u{00AD}", with: "")
+        var text = rawText.precomposedStringWithCanonicalMapping.replacingOccurrences(of: "\u{00AD}", with: "")
         for hyphen in ["\u{2010}", "\u{2011}"] { text = text.replacingOccurrences(of: hyphen, with: "-") }
         var variants = [text]
         let whole = NSRange(text.startIndex..., in: text)
@@ -56,12 +57,20 @@ public enum TextMinimizer {
                         DocumentAnalyzer.brokenWord.stringByReplacingMatches(in: text, range: whole, withTemplate: "-")]
         }
         for variant in variants {
+            // Case counts for a bare "PIN 4711" and for the words of a seed phrase only.
             let compact = variant.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-            let range = NSRange(compact.startIndex..., in: compact)
-            if secretPattern.firstMatch(in: compact, range: range) != nil || hasNumberedSeedPhrase(compact) { return true }
+            let lower = compact.lowercased()
+            if secretPattern.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)) != nil { return true }
+            if bareCodePattern.firstMatch(in: compact, range: NSRange(compact.startIndex..., in: compact)) != nil { return true }
+            if hasNumberedSeedPhrase(compact) { return true }
         }
         return false
     }
+
+    /// 4 to 8 digits, also in groups ("123 456").
+    private static let codeDigits = #"(?:\d ?){3,7}\d(?!\d)"#
+    private static let codeLabel = #"(?:pin|tan|puk|m-?tan|sms-?tan|push-?tan|chip-?tan|pin2|puk2)"#
+    private static let codeSuffix = #"(?:[- ]?code|[- ]?nummer|[- ]?nr\.?)"#
 
     /// The words of `namesSecret`, matched in lower case with single spaces. A leading `B` stands
     /// for "no letter or digit before", a trailing `E` for "no letter after"; without them a word
@@ -69,26 +78,30 @@ public enum TextMinimizer {
     /// The two marks are upper case and can never be part of a word (the text is lower case).
     static let secretWords: [String] = [
         // Passwords.
-        "passwort", "kennwort", "Bpassword", "Bpasscode", "Bpassphrase",
+        #"pa(?:ss|ß)w[oö]rt"#, #"kennw[oö]rt"#, "Bpassword", "Bpasscode", "Bpassphrase",
         // Recovery keys, backup codes, seed phrases, private keys.
-        #"Brecovery (?:key|code|phrase|sheet)"#, #"wiederherstellungs-?(?:schlüssel|code|phrase|schlüssels)"#,
-        #"Bbackup[- ]?codes?E"#, #"Bsicherungscodes?E"#, #"Bseed[- ]?(?:phrase|words?)E"#, #"Bsecret (?:phrase|key)E"#,
-        #"Bmnemonic(?: phrase)?E"#, #"Bprivate key"#, #"Bprivater schlüssel"#, #"Bgeheime(?:r schlüssel| phrase)"#,
-        // A PIN, TAN or PUK with its number; the words for a PIN alone.
-        #"B(?:pin|tan|puk|m-?tan|sms-?tan|push-?tan|chip-?tan|pin2|puk2)(?:-?code|-?nummer|-?nr\.?)?(?!\p{L})"#
-            + #"(?: (?:lautet|ist|is|lautet:))?[^\p{L}\p{N}]{0,3}\d{4,8}(?!\d)"#,
+        #"Brecovery[- ](?:key|code|phrase|sheet)"#, #"wiederherstellungs-?(?:schlüssel|code|phrase)"#,
+        #"Bbackup[- ]?codes?E"#, #"Bsicherungscodes?E"#, #"Bseed[- ]?(?:phrase|words?)E"#, #"Bsecret[- ](?:phrase|key)E"#,
+        #"Bmnemonic[- ](?:phrase|words?|seed)E"#, #"Bprivate[- ]key"#, #"Bprivater schlüssel"#, #"Bgeheime(?:r schlüssel| phrase)"#,
+        // A PIN, TAN or PUK with its number after a colon, "lautet", "is" or "PIN-Code"; a bare
+        // "PIN 4711" is `bareCodePattern`. The words for a PIN alone.
+        "B" + codeLabel + codeSuffix + #"?(?!\p{L}) ?[:=] ?"# + codeDigits,
+        "B" + codeLabel + codeSuffix + #"? (?:lautet|ist|is)(?: die| der)?:? "# + codeDigits,
+        "B" + codeLabel + codeSuffix + #"(?!\p{L}) "# + codeDigits,
+        #"B(?:m-?tan|sms-?tan|push-?tan|chip-?tan)(?!\p{L}) "# + codeDigits,
         #"Bgeheimzahl"#,
-        // Tax and social security numbers.
-        #"Bsteuer[- ]?id(?:[- ]?nr\.?)?E"#, #"B(?<!umsatzsteuer-)(?<!umsatzsteuer )(?:steuer-?)?identifikationsnummer"#,
-        #"Bsteuerliche identifikationsnummer"#, #"Btax (?:id|identification number|file number)E"#, #"Btaxpayer (?:id|identification)"#,
-        "sozialversicherungsnummer", "sozialversicherungs-nummer", "rentenversicherungsnummer", #"Bsv-?(?:nummer|nr\.?)E"#,
-        #"Bsocial security (?:number|no)"#, #"BssnE"#, #"Bnational insurance (?:number|no)"#,
-        // ID numbers.
-        #"B(?:personal)?ausweis-?(?:nummer|nr\.?)"#, #"Bpass-?(?:nummer|nr\.?)E"#, #"Bpassport (?:number|no)"#,
-        #"Bid card (?:number|no)"#,
-        // Account numbers and bank codes.
-        #"B(?:giro)?konto-?(?:nummer|nr\.?)"#, #"Bkto\.?-?nr\.?"#, #"Bbankleitzahl"#, #"BblzE"#,
-        #"Baccount (?:number|no)E"#, #"Bsort codeE"#, #"Brouting numberE"#,
+        // Tax and social security numbers. "Identifikationsnummer" only with "Steuer": the
+        // creditor, VAT, vehicle and business ones stand on every SEPA invoice or car paper.
+        #"Bsteuer[- ]?id(?:[- ]?nr\.?)?E"#, #"Bsteuer-?identifikationsnummer"#, #"Bsteuerliche identifikationsnummer"#,
+        #"Btax (?:id|identification number|file number)E"#, #"Btaxpayer (?:id|identification)"#,
+        "sozialversicherungsnummer", "sozialversicherungs-nummer", "rentenversicherungsnummer", #"Bsv[- ]?(?:nummer|nr\.?)E"#,
+        #"Bsocial security (?:number|no\.?)E"#, #"BssnE"#, #"Bnational insurance (?:number|no\.?)E"#,
+        // ID numbers ("passport no." but not "passport not required").
+        #"B(?:personal)?ausweis-?(?:nummer|nr\.?)"#, #"B(?:reise)?pass-?(?:nummer|nr\.?)E"#, #"Bpassport (?:number|no\.?)E"#,
+        #"Bid card (?:number|no\.?)E"#,
+        // Account numbers and bank codes; not the customer's or contract's account at a shop.
+        #"B(?<!kunden-)(?<!vertrags-)(?:bank|giro)?konto[- ]?(?:nummer|nr\.?)"#, #"Bkto\.? ?-?nr\.?"#, #"Bbankleitzahl"#, #"BblzE"#,
+        #"B(?<!customer )account (?:number|no\.?)E"#, #"Bsort codeE"#, #"Brouting numberE"#,
     ]
 
     static let secretPattern: NSRegularExpression = {
@@ -101,12 +114,18 @@ public enum TextMinimizer {
         return try! NSRegularExpression(pattern: "(?:" + parts.joined(separator: "|") + ")")
     }()
 
-    /// A number and one word of 3 to 8 letters, the way wallets show a seed phrase.
+    /// "PIN 4711", "TAN 123 456" with only a space: in capitals only ("Pin 80331 München" is a
+    /// map pin) and not a year ("PIN 2024 Sale").
+    static let bareCodePattern = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}])(?:PIN|TAN|PUK)2? (?!(?:19|20)\d\d(?!\d)(?! ?\d))"# + codeDigits)
+
+    /// A number and one word of 3 to 8 lower-case letters, the way wallets show a seed phrase.
     private static let numberedWord = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])([0-9]{1,2})[.):]? ?([a-z]{3,8})(?!\p{L})"#)
 
-    /// Whether `compact` (lower case, single spaces) holds the words numbered 1 to 12, each a
-    /// single word of 3 to 8 letters, at least 10 of them different: a seed phrase shown without
-    /// its name. Days numbered with their weekday ("1 fri 2 sat …") repeat after seven and stay.
+    /// Whether `compact` (single spaces, case kept) holds the words numbered 1 to 12, each a single
+    /// word of 3 to 8 lower-case letters, at least 10 of them different: a seed phrase shown
+    /// without its name. Lists of names, foods or months ("1. Milch", "1 Jan") start with a
+    /// capital; days with their weekday ("1 fri 2 sat …") repeat after seven.
     static func hasNumberedSeedPhrase(_ compact: String) -> Bool {
         var words: [Int: String] = [:]
         let ns = compact as NSString

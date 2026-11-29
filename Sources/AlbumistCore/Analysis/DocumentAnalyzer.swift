@@ -96,8 +96,9 @@ public struct DocumentAnalyzer: Sendable {
                     // Lab values (security review S-10, 29.11.2026): the words of a lab sheet and blood
                     // cells and values that stand on nothing else. Not "Cholesterin", "Eisen", "TSH" or
                     // "CRP": nutrition labels, shop signs and abbreviations print them too.
-                    "*laborwerte", "*laborwert", "*laborergebnis", "*laborbericht", "*blutbild", "*blutwerte", "lab results",
-                    "lab values", "blood count", "blood work", "*leukozyten", "*erythrozyten", "*thrombozyten", "hämatokrit",
+                    // Not "lab results" ("of the hackathon") or "Blutbildung".
+                    "*laborwerte", "*laborwert", "*laborergebnis", "*laborbericht", #"/blutbild(?!ung)"#, "*blutwerte",
+                    "blood count", "blood work", "*leukozyten", "*erythrozyten", "*thrombozyten", "hämatokrit",
                     "leukocytes", "erythrocytes", "thrombocytes", "hematocrit", "haematocrit", "hba1c", "kreatinin", "creatinine"]),
         (.financial, ["*kontoauszug", "iban", "bic$", "*lohnabrechnung", "*gehaltsabrechnung", "*kreditkarte", "*steuerbescheid", "*kontostand",
                       "bank statement", "salary"]),

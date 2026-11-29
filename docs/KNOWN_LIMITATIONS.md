@@ -224,11 +224,21 @@
   der Wert steht oft Zeilen vom Wort entfernt. Dadurch sind auch harmlose Texte mit diesen Wörtern
   nicht per Volltext suchbar (ein Anmeldebildschirm mit „Passwort vergessen?“, ältere Rechnungen
   mit „Kontonummer“ und „BLZ“, ein Kontoauszug); Dokumentart, Händler und Betrag bleiben. Nicht
-  erkannt: ein Passwort ohne Wort davor, eine Seed Phrase ohne Namen und ohne die Nummern 1–12,
-  eine PIN ohne Ziffern direkt dahinter. Bleiben gespeichert: „Umsatzsteuer-ID“, „Steuernummer“
-  und „Kundenkontonummer“ (stehen auf jeder Rechnung). Laborwerte gelten nur an eindeutigen
-  Wörtern als medizinisch („Laborwerte“, „Blutbild“, „Leukozyten“, „HbA1c“, „Kreatinin“); nicht an
-  „Cholesterin“, „Eisen“, „TSH“ oder „CRP“, die auch auf Nährwertangaben und Schildern stehen.
+  erkannt: ein Passwort ohne Wort davor, eine Seed Phrase ohne Namen und ohne die Nummern 1–12
+  (oder in Großbuchstaben), eine PIN ohne Ziffern direkt dahinter, eine PIN mit nur einem
+  Leerzeichen vor der Nummer in Kleinbuchstaben („Pin 4711“, damit „Pin 80331 München“ bleibt) oder
+  mit einer Jahreszahl („PIN 2024“). Bleiben gespeichert: „Umsatzsteuer-ID“, „Steuernummer“,
+  „Kundenkontonummer“ und jede „Identifikationsnummer“ ohne „Steuer“ davor (Gläubiger-, USt-,
+  Fahrzeug-, Wirtschafts-Identifikationsnummer). Ein Bildschirmfoto mit einem Geheimnis behält
+  seine Messenger-Zuordnung (nur die Wörter der App wie „zuletzt online“ werden dafür gespeichert),
+  hat aber keine Dokumentart mehr und gilt dann wie jedes Bild ohne gespeicherten Text und ohne
+  Dokumentart als sensibel: Es erscheint nicht mehr als Vorschau oder Titelbild. Laborwerte
+  gelten nur an eindeutigen Wörtern als medizinisch („Laborwerte“, „Blutbild“, „Leukozyten“,
+  „HbA1c“, „Kreatinin“); nicht an „Cholesterin“, „Eisen“, „TSH“ oder „CRP“, die auch auf
+  Nährwertangaben und Schildern stehen, nicht an „Blutbildung“ oder „lab results“. Eine
+  Laborrechnung, die einen Laborwert nennt, gilt damit als medizinisch und fehlt im Vorschlag
+  „Rechnungen“, solange sensible Dokumente dort ausgeschlossen sind (sie enthält Gesundheitsdaten,
+  wie schon eine Rechnung mit „Befund“ oder „Diagnose“).
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber

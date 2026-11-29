@@ -84,7 +84,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 2.922 Zeichen mit Karte, 2.774 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 2.941 Zeichen mit Karte, 2.774 ohne):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -99,7 +99,7 @@ ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
 Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 [KARTE] DEINE WELT
-Ein Globus mit allen Orten, an denen du fotografiert hast. Spiel eine Reise noch einmal ab, Station für Station, mit deinen besten Fotos, und teile deine Welt als Bild.
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
 [OHNE KARTE] DEIN REISE-ATLAS
 Eine Weltkarte mit allen Ländern, in denen du fotografiert hast, mit Flagge und Fotozahl für jedes Land. Als Bild zum Teilen.
 
@@ -182,6 +182,11 @@ Nach dem Abgleich mit der App in `main` (29.11.):
   oder per Siri ein“ versprach mehr (Senior-Prüfung 29.11.) → „Auch neue Fotos bekommen
   Vorschläge, und Siri kann die Analyse für dich starten.“ Ebenso Pressemappe („sucht die App nach
   neuen Fotos“) und Featuring (“checks for new photos”).
+- Karte: In 1.0 zeigt „Deine Welt“ Apples flache Karte mit Stecknadeln (`App/Albumist/Map/World/`);
+  den Globus gab es nur im Prototyp (Karte-Strang 29.11.). Darum „Eine Karte mit allen Orten …“
+  und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
+  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reise-Atlas
+  (`Views/Atlas.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
 
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.
@@ -197,7 +202,8 @@ Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
       `defaultTripTemplate`).
 - [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
-- [ ] [KARTE] „mit deinen besten Fotos“ und „teile deine Welt als Bild“ am fertigen Build prüfen.
+- [ ] [KARTE] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
+      (englisch “Play Trip”) am fertigen Build prüfen.
 
 **Neuerungen:** Für die erste Version gibt es dieses Feld in App Store Connect nicht („This
 property isn’t available for the first version of the app“, App Store Connect Hilfe, Platform

@@ -15,7 +15,7 @@ DE und EN stehen unten.
   ein **Kopfbild oder Kopfvideo** („Product Page Header“), das nicht aus der App stammen muss, und
   in der Suche kann statt der Bildschirmfotos ein **eigenes Bild oder Video** stehen. Neue
   „Asset Library“ in App Store Connect; austauschbar ohne neue Prüfung, mit Vorschau-Werkzeug und
-  A/B-Test. **Das ist unsere größte Chance**: Der Globus „Deine Welt“ als Kopfvideo.
+  A/B-Test. **Das ist unsere größte Chance**: Die Karte „Deine Welt“ als Kopfvideo.
 - Verboten in Bildern und Video: Preise und Rabatte, Webadressen, ©, Auszeichnungen von Apple,
   Logos anderer Plattformen, nicht belegbare Aussagen. Alles 4+.
 - Größen: 6,9″-iPhone-Bilder (1320 × 2868 hoch) sind Pflicht, kleinere rechnet Apple herunter.
@@ -41,7 +41,7 @@ Bilder, die verkaufen). Spalte „ohne Karte“ gilt, falls die Karte nicht rech
 |---|---|---|---|---|
 | 1 | Jede Reise wird ein Album. | Every trip becomes an album. | Vorschläge-Liste im neuen Foto-Look: 4–5 Reisen mit großen Titelfotos, Ort und Monat | gleich |
 | 2 | Echte Alben in deiner Fotos-App. | Real albums in your Photos app. | Ergebnis nach dem Anlegen als Raster der neuen Alben mit Titelfoto und Namen, Knopf „Fotos-App öffnen“ | gleich |
-| 3 | Deine Welt auf einem Globus. | Your world on a globe. | Globus mit Bögen und Orten, Länderzahl (dunkel) | Reise-Atlas: „Alle Länder auf einen Blick.“ / “Every country at a glance.” |
+| 3 | Deine Welt auf einer Karte. | Your world on a map. | Karte mit Stecknadeln, unten das Blatt einer Reise (dunkel) | Reise-Atlas: „Alle Länder auf einen Blick.“ / “Every country at a glance.” |
 | 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Jetzt anlegen“ | gleich |
 | 5 | Nichts ist endgültig. | Change your mind? Undo it all. | Liste der angelegten Alben mit „Rückgängig machen“ | gleich |
 | 6 | Erlebe jede Reise noch einmal. | Relive every trip. | Bild aus „Reise abspielen“: Route über Gelände, bestes Foto groß (dunkel) | Suche, Zeile DE: Such einfach „Hunde Italien 2023“. EN: Just search “dogs Italy 2023.” |
@@ -54,7 +54,7 @@ denn ab Werk gehen für Ortsnamen Koordinaten an Apple (abschaltbar), und die Be
 derselben Seite sagt das. „Analysiert“ und „nie hochgeladen“ stimmen immer. „Kein Abo“ ist eine
 Preisangabe und gehört nicht ins Bild (Apple, Richtlinie 2.3.7); es steht in Werbetext und
 Beschreibung.
-Bilder 3 und 6 dunkel (Globus und Fotos leuchten), sonst hell. **Kein Preis, keine Webadresse,
+Bilder 3 und 6 dunkel (Stecknadeln und Fotos leuchten), sonst hell. **Kein Preis, keine Webadresse,
 keine Auszeichnungen im Bild** (Apple verbietet es). Weder die Fotos-App noch der Sperrbildschirm
 werden gezeigt: Apple will die eigene App sehen, und so bleibt es einheitlich.
 
@@ -90,24 +90,24 @@ Aufnahme am iPhone mit der Demo-Mediathek (Bildschirmaufnahme), geschnitten auf 
 | 4–10 s | Einen Vorschlag öffnen, Fotos wischen, ein Foto herausnehmen | Du entscheidest. / You decide. |
 | 10–15 s | Vorschau, „Jetzt anlegen“, Fotos fliegen in Alben | Echte Alben. / Real albums. |
 | 15–19 s | Raster der neuen Alben, Knopf „Fotos-App öffnen“ (Albumists eigener Bildschirm; Vorschauvideos sollen nur die App zeigen) | In deiner Fotos-App. / In your Photos app. |
-| 19–27 s | Globus „Deine Welt“, dann „Reise abspielen“: Route über Island, bestes Foto groß | Erlebe deine Reisen noch einmal. / Relive your trips. |
+| 19–27 s | Karte „Deine Welt“ mit Stecknadeln, dann „Reise abspielen“: Route über Island, Fotos der Reise | Erlebe deine Reisen noch einmal. / Relive your trips. |
 | 27–30 s | Zurück zu den Vorschlägen (Schleife wirkt nahtlos) | Albumist |
 
 Ohne Karte: 19–27 s Reise-Atlas und Suche „Hunde Italien 2023“, Einblendung „Alle Länder auf
 einen Blick.“ / “Every country at a glance.” (wie Bild 3 ohne Karte).
-Die ersten Sekunden zeigen die eigentliche Veränderung, nicht den Globus: In der Suche spielt
+Die ersten Sekunden zeigen die eigentliche Veränderung, nicht die Karte: In der Suche spielt
 Apple nur den Anfang stumm ab.
 
 Zweites Video (optional, später): 15 s nur „Reise abspielen“, für Werbung und Kopfvideo.
 
 ## Kopfbild/Kopfvideo und Suchbild (iOS 27)
 
-- **Kopfvideo:** Globus „Deine Welt“ in Dunkel, langsame Drehung, Bögen leuchten nacheinander auf,
-  am Ende Schriftzug „Albumist“. 10–15 s, nahtlose Schleife. Darf aus der App gerendert sein
+- **Kopfvideo:** Karte „Deine Welt“ in Dunkel mit Stecknadeln, dann das Blatt einer Reise und
+  „Reise abspielen“, das die Route zeichnet; am Ende Schriftzug „Albumist“. 10–15 s, nahtlose Schleife. Darf aus der App gerendert sein
   (Apple verlangt hier keine Bildschirmaufnahme).
 - **Suchbild:** dasselbe Motiv als Standbild mit dem Satz „Jede Reise wird ein Album.“ Apple rät,
   Kopf, Icon und Suchbild als eine Gestalt zu bauen.
-- Varianten für einen A/B-Test (Produktseiten-Optimierung) nach dem Start: Globus gegen
+- Varianten für einen A/B-Test (Produktseiten-Optimierung) nach dem Start: Karte gegen
   Fotos-Mosaik.
 
 ## Eigene Produktseiten (nach dem Start)
@@ -115,7 +115,7 @@ Zweites Video (optional, später): 15 s nur „Reise abspielen“, für Werbung 
 | Seite | Für wen | Erstes Bild |
 |---|---|---|
 | Reisealben | Suchanzeigen „Reisealben“, „Urlaubsfotos sortieren“ | Bild 1 |
-| Deine Welt | Videos auf Instagram/TikTok mit dem Globus | Bild 3 |
+| Deine Welt | Videos auf Instagram/TikTok mit der Karte und „Reise abspielen“ | Bild 3 |
 | Aufräumen | „Fotos ordnen“, Neujahr | Vorher/Nachher Übersicht |
 
 ## Reihenfolge der Arbeit (nach Design und Karte)

@@ -55,21 +55,28 @@ Albumist). Klappen die Tests, sind es 7 von 7 möglichen.
 
 ## Wichtig: Karte und „Reise abspielen“ kommen noch
 
-Die Haken gelten für die Version, die live geht. Das neue Design ist inzwischen in `main`; die
-neue Karte („Deine Welt“, Globus, „Reise abspielen“) gibt es bisher nur im TestFlight. Bevor du
-„Publish“ drückst, muss für beides dasselbe gelten. Das ist schon im Plan, hier als Abnahme-Liste:
+Die Haken gelten für die Version, die live geht. Das neue Design ist inzwischen in `main`. Die Karte
+„Deine Welt“ (Apples flache Karte mit Stecknadeln, kein Globus) und „Reise abspielen“ gibt es bisher
+nur im TestFlight; vor „Publish“ müssen sie dasselbe erfüllen. Stand am Code laut Karte-Strang
+(29.11., `App/Albumist/Map/World/`):
 
-- **Bewegung reduzieren:** Der Globus dreht sich nicht von selbst; „Reise abspielen“ zeigt statt
-  Flug und Kamerafahrt eine ruhige Bilderfolge mit Überblenden (die Diashow-Variante aus dem
-  Kartenkonzept). Apple nennt Drehen, Wirbel, Parallaxe und Tiefenunschärfe ausdrücklich als
-  Auslöser.
-- **VoiceOver:** Globus und Karte bekommen eine vorlesbare Zusammenfassung („32 Länder, zuletzt
-  Island“) und die Länder- und Reiseliste als Weg ohne Karte; „Reise abspielen“ hat Pause und
-  Weiter als Knöpfe mit Namen.
-- **Ohne Farbe:** Reiseroute und besuchte Länder nicht nur über Gold und Farbe; Liste oder Symbol
-  daneben.
-- **Kontrast und größte Schrift:** Text auf Fotos und auf dem Globus mit Hintergrund-Schleier;
-  die neuen Bildschirme kommen in `AccessibilityUITests` dazu (das gilt schon als Regel für jede
+- **Bewegung reduzieren:** Die Karte dreht und bewegt sich nie von selbst. Ist „Bewegung
+  reduzieren“ an, springt sie beim Antippen einer Stecknadel, beim Start von „Reise abspielen“
+  und beim Öffnen von „Deine Welt“ direkt an die Stelle, statt hinzufliegen; die Fotogeschichte
+  blättert dann nicht von selbst weiter. Der Film startet nur auf Tippen und hat „Anhalten“ und
+  „Schließen“; die Route zeichnet er auch mit „Bewegung reduzieren“ (nicht „alles steht still“
+  zusagen).
+- **VoiceOver:** Jede Stecknadel ist ein Knopf mit Namen und Zahlen, dazu der Hinweis „Zoomt
+  hinein“ (Gruppe) oder „Öffnet die Fotos“. Benannt sind auch das Zuhause, „Schließen“, „Karte
+  wird geladen“, „Anhalten“/„Weiter“ im Film, „Foto öffnen“ im Raster, „Vorheriges Foto“/„Nächstes
+  Foto“ und „Foto x von y“. Das Blatt unten listet alle Reisen als Knöpfe und hat „Alle Länder als
+  Liste“ (Reise-Atlas). Eine VoiceOver-Zusammenfassung der ganzen Karte gibt es nicht; nicht
+  zusagen.
+- **Ohne Farbe:** noch am Build prüfen, ob Route und besuchte Länder auch ohne Farbe erkennbar
+  sind (Liste oder Symbol daneben).
+- **Kontrast und größte Schrift:** Stecknadeln und Knöpfe liegen auf Material-Hintergrund, runde
+  Knöpfe wachsen mit der Textgröße. Die Kartenbilder selbst prüft die Kontrastprüfung nicht:
+  keine Kontrastzusage für die Karte. Neue Seiten kommen in `AccessibilityUITests` (Regel für jede
   neue Seite).
 
 ## Kurzer Test am iPhone (etwa 30 Minuten, mit der letzten TestFlight-Version)

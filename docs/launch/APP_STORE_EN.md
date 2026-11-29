@@ -54,7 +54,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,687 characters with the map, 2,592 without):
+**Description** (max 4,000; this version 2,707 characters with the map, 2,592 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -69,7 +69,7 @@ EVERYTHING CAN BE UNDONE
 A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
 [MAP] YOUR WORLD
-A globe showing everywhere you’ve taken photos. Replay a trip stop by stop with your best shots, and share your world as an image.
+A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm film over the area.
 [NO MAP] YOUR TRAVEL ATLAS
 A world map of every country you’ve taken photos in, with a flag and photo count for each. Ready to share as an image.
 
@@ -149,6 +149,13 @@ button is renamed again. Siri: the shortcut opens Albumist and starts analyzing 
 a single tap or with Siri” promised more (senior review, 29 Nov) → “New photos get suggestions,
 too, and Siri can start the analysis for you.” Same in the press kit and the nomination (“checks
 for new photos”).
+
+Map (29 Nov): in 1.0, “Your World” is Apple’s flat map with pins (`App/Albumist/Map/World/`); the
+globe was only in the prototype (map thread, 29 Nov). So “A map of everywhere you’ve taken
+photos …” and ““Play Trip” shows a trip as a calm film” (“Play Trip” is the button’s English
+name in `Localizable.xcstrings`). “Stop by stop” and “share your world as an image” are gone:
+only the Travel Atlas can be shared as an image (`Views/Atlas.swift`), not the map. Same wording
+in the press kit and the nomination.
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

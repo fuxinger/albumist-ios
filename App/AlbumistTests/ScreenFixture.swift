@@ -10,7 +10,7 @@ import AlbumistTestSupport
 /// Albumist shows while a photo loads. Made-up names only (the repository is public).
 @MainActor
 enum ScreenFixture {
-    struct Trip {
+    struct Trip: Sendable {
         var title: String
         var code: String
         var city: String
@@ -21,7 +21,7 @@ enum ScreenFixture {
         var photos: Int
     }
 
-    static let trips = [
+    nonisolated static let trips = [
         Trip(title: "Roma 2024", code: "IT", city: "Roma", latitude: 41.9028, longitude: 12.4964, year: 2024, month: 10, photos: 14),
         Trip(title: "Lisboa 2025", code: "PT", city: "Lisboa", latitude: 38.7223, longitude: -9.1393, year: 2025, month: 5, photos: 14),
         Trip(title: "København 2025", code: "DK", city: "København", latitude: 55.6761, longitude: 12.5683, year: 2025, month: 8, photos: 12),

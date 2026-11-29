@@ -51,14 +51,15 @@ struct SuggestionsReadyCardTests {
         #expect(ring.fully == 0)
     }
 
-    /// What came first stays first: no main area, nothing to sort, a held count.
+    /// What came first stays first: no main area, a held count. "Nichts zu sortieren" only
+    /// when no suggestion is open either.
     @Test func theEarlierCardsKeepTheirPlace() {
         var none = OrganizationSettings()
         none.primaryAreas = []
         let noArea = SortedCountCard.make(.init(progress: Self.progress(), settings: none, hasSuggestions: true,
                                                 analysisRunning: false, analysedOnce: true, openSuggestions: 5))
         #expect(noArea == .noMainAreaChosen)
-        guard case .nothingToSort = Self.card(Self.progress(total: 0), open: 5) else {
+        guard case .nothingToSort = Self.card(Self.progress(total: 0), open: 0) else {
             Issue.record("nothing to sort lost its place")
             return
         }
@@ -103,5 +104,12 @@ struct SuggestionsReadyCardTests {
             Issue.record("a lower recount lost its ring: \(card)")
             return
         }
+    }
+
+    /// Every photo of the main areas left out, but suggestions open in other areas (screenshots,
+    /// documents): the card names them with the start page's number, not "Nichts zu sortieren"
+    /// (coordinator 29.11.2026, the same number in every view).
+    @Test func openSuggestionsOutsideTheMainAreasComeBeforeNothingToSort() {
+        #expect(Self.card(Self.progress(total: 0), open: 7) == .suggestionsReady(7))
     }
 }

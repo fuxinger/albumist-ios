@@ -383,7 +383,9 @@ struct OverviewNumbersTests {
             for total in Set([0, photos / 2, photos]).sorted() {
                 for proposals in [0, 3] {
                     for s in Self.situations {
-                        for (held, sorted) in [(nil, 0), (RecountState(fully: 3, total: 9), 0), (nil, total / 2)] {
+                        // Last: every suggestion decided, none open (only then "Nichts zu sortieren").
+                        for (held, sorted, open) in [(nil, 0, proposals), (RecountState(fully: 3, total: 9), 0, proposals),
+                                                     (nil, total / 2, proposals), (nil, 0, 0)] {
                             var progress = OrganizationStatusResolver.Progress()
                             progress.total = total
                             progress.fully = sorted
@@ -396,12 +398,12 @@ struct OverviewNumbersTests {
                             let input = SortedCountCard.Input(
                                 progress: progress, recount: held, settings: Self.germanSettings(), hasSuggestions: proposals > 0,
                                 analysisRunning: s.running, analysisPaused: s.paused, analysedOnce: s.once, analysisCard: s.card,
-                                openSuggestions: proposals)
+                                openSuggestions: open)
                             let card = SortedCountCard.make(input)
                             let state = "photos \(photos), total \(total), sorted \(sorted), proposals \(proposals), running \(s.running), "
-                                + "paused \(s.paused), analysed once \(s.once), card \(String(describing: s.card)): \(card)"
+                                + "paused \(s.paused), analysed once \(s.once), card \(String(describing: s.card)), open \(open): \(card)"
                             seen.insert(String(describing: card).prefix { $0 != "(" }.description)
-                            problems += Self.problems(card, input: input, open: proposals).map { $0 + " · " + state }
+                            problems += Self.problems(card, input: input, open: open).map { $0 + " · " + state }
                         }
                     }
                 }
@@ -419,6 +421,7 @@ struct OverviewNumbersTests {
         var found: [String] = []
         if case .ring(let ring) = card, ring.total == 0 { found.append("0 von 0") }
         if zeroBesideOpenSuggestions(card, open: open) { found.append("0 % beside open suggestions") }
+        if case .nothingToSort = card, open > 0 { found.append("Nichts zu sortieren beside open suggestions") }
         let wentThrough = !input.analysisRunning && !input.analysisPaused && input.analysedOnce
         if wentThrough && (card == .counting || card == .notCountedYet) { found.append("no count after the analysis went through") }
         if spins(card) && !input.analysisWorks { found.append("spinner while not working") }

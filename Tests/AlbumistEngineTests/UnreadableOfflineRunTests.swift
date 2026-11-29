@@ -65,15 +65,22 @@ struct UnreadableOfflineRunTests {
     }
 
     /// Home in Munich and a trip of four days to each of nine countries, screenshots in between.
-    static let trips: [(from: String, to: String, at: GeoCoordinate)] = [
-        ("2026-01-10", "2026-01-13", Fixture.Places.rome), ("2026-02-07", "2026-02-10", GeoCoordinate(latitude: 48.8566, longitude: 2.3522)),
-        ("2026-03-07", "2026-03-10", GeoCoordinate(latitude: 40.4168, longitude: -3.7038)),
-        ("2026-04-04", "2026-04-07", GeoCoordinate(latitude: 38.7223, longitude: -9.1393)),
-        ("2026-05-02", "2026-05-05", GeoCoordinate(latitude: 48.2082, longitude: 16.3738)),
-        ("2026-05-30", "2026-06-02", GeoCoordinate(latitude: 50.0755, longitude: 14.4378)),
-        ("2026-06-27", "2026-06-30", GeoCoordinate(latitude: 52.3676, longitude: 4.9041)),
-        ("2026-07-25", "2026-07-28", GeoCoordinate(latitude: 37.9838, longitude: 23.7275)),
-        ("2026-08-15", "2026-08-18", GeoCoordinate(latitude: 55.6761, longitude: 12.5683)),
+    struct Trip {
+        let from: String
+        let to: String
+        let at: GeoCoordinate
+    }
+
+    static let trips: [Trip] = [
+        Trip(from: "2026-01-10", to: "2026-01-13", at: Fixture.Places.rome),
+        Trip(from: "2026-02-07", to: "2026-02-10", at: GeoCoordinate(latitude: 48.8566, longitude: 2.3522)),
+        Trip(from: "2026-03-07", to: "2026-03-10", at: GeoCoordinate(latitude: 40.4168, longitude: -3.7038)),
+        Trip(from: "2026-04-04", to: "2026-04-07", at: GeoCoordinate(latitude: 38.7223, longitude: -9.1393)),
+        Trip(from: "2026-05-02", to: "2026-05-05", at: GeoCoordinate(latitude: 48.2082, longitude: 16.3738)),
+        Trip(from: "2026-05-30", to: "2026-06-02", at: GeoCoordinate(latitude: 50.0755, longitude: 14.4378)),
+        Trip(from: "2026-06-27", to: "2026-06-30", at: GeoCoordinate(latitude: 52.3676, longitude: 4.9041)),
+        Trip(from: "2026-07-25", to: "2026-07-28", at: GeoCoordinate(latitude: 37.9838, longitude: 23.7275)),
+        Trip(from: "2026-08-15", to: "2026-08-18", at: GeoCoordinate(latitude: 55.6761, longitude: 12.5683)),
     ]
 
     func setup() throws -> Setup {

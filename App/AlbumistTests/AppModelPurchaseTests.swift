@@ -32,12 +32,18 @@ struct AppModelPurchaseTests {
     }
 
     /// The model with three suggestions picked for one preview, as "N Alben anlegen" opens it.
-    func preview() -> (AppModel, AppModel.PreviewSelection, [AlbumProposal]) {
+    struct Preview {
+        let model: AppModel
+        let selection: AppModel.PreviewSelection
+        let picked: [AlbumProposal]
+    }
+
+    func preview() -> Preview {
         let model = AppModel()
         let picked = [suggestion("Rom", photos: 20), suggestion("Paris", photos: 12), suggestion("Wien", photos: 5)]
         model.snapshot = ProposalSnapshot(generatedAt: Date(), scope: .all, proposals: picked, matches: [:])
         let selection = model.selectForPreview(picked.map { ($0, newAlbum) })
-        return (model, selection, picked)
+        return Preview(model: model, selection: selection, picked: picked)
     }
 
     /// The plan the preview makes of what it plans, as `buildPlan` does it (no Photos here).
@@ -49,7 +55,8 @@ struct AppModelPurchaseTests {
     @Test func aPlanOverTheFreeAlbumsShrinksToTheOneLeft() async {
         let purchases = purchases(used: Purchases.freeAlbumLimit - 1)
         #expect(purchases.remainingFreeAlbums == 1)
-        let (model, selection, picked) = preview()
+        let opened = preview()
+        let (model, selection, picked) = (opened.model, opened.selection, opened.picked)
         let full = plan(model, selection)
         #expect(full.freeAlbumUse(applied: false) == 3)
         // "A plan with 3 albums and 1 free albums left shows no unlock card" (PlanReviewView's
@@ -80,7 +87,8 @@ struct AppModelPurchaseTests {
     /// fits the free albums is never locked.
     @Test func aPlanWithinTheFreeAlbumsIsNotLocked() {
         let purchases = purchases(used: Purchases.freeAlbumLimit - 3)
-        let (model, selection, _) = preview()
+        let opened = preview()
+        let (model, selection) = (opened.model, opened.selection)
         #expect(purchases.allows(albums: plan(model, selection).freeAlbumUse(applied: false)))
     }
 }

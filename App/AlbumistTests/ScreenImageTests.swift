@@ -79,91 +79,6 @@ struct ScreenImageTests {
     /// search cannot place, so the chips show one "nicht erkannt".
     static let typedSearch = "Roma 2024 qwzx"
 
-    /// The screen's view, in the app's tabs where the app shows it in them.
-    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) throws -> AnyView {
-        switch screen {
-        case .onboarding:
-            return AnyView(OnboardingView())
-        case .onboardingAccess:
-            return AnyView(OnboardingView(path: [.access]))
-        case .start:
-            return AnyView(ScreenTabs(selected: 0) { OverviewView() })
-        case .suggestions:
-            return AnyView(ScreenTabs(selected: 0) { ProposalListView(area: nil) })
-        case .suggestion:
-            let proposal = try #require(model.proposals.first, "the fixture has no suggestion")
-            return AnyView(ScreenTabs(selected: 0) { ProposalDetailView(proposal: proposal) })
-        case .atlas:
-            let atlas = AtlasRenderingTests.sampleAtlas()
-            return AnyView(ScreenTabs(selected: 0) {
-                ScrollView {
-                    AtlasContent(atlas: atlas, outlines: outlines, revealed: atlas.countryCodes.count)
-                        .padding(Theme.Spacing.l)
-                }
-                .background(Theme.background)
-                .navigationTitle("Reise-Atlas")
-            })
-        case .atlasShare:
-            // The sheet "Reise-Atlas teilen" as the atlas opens it (`ShareCardSheet`).
-            return AnyView(ShareCardSheet(atlas: AtlasRenderingTests.sampleAtlas(), sortedPhotos: 12_480, map: nil))
-        case .country:
-            return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT", year: nil) })
-        case .library:
-            return AnyView(ScreenTabs(selected: 1) { LibraryView() })
-        case .photoViewer:
-            // As a grid opens it (full screen, its own bar); no photo is in Photos, so it shows
-            // what it shows while a photo cannot load.
-            let ids = ScreenFixture.photoIDs(trip: 0)
-            return AnyView(PhotoViewer(ids: ids, current: ids[0], showsInfo: true))
-        case .albums:
-            // With the albums the plan made, as after the first run.
-            model.inventory = plans.inventory
-            return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
-        case .history:
-            return AnyView(ScreenTabs(selected: 2) { HistoryView() })
-        case .settings:
-            return AnyView(NavigationRoot { SettingsView() })
-        case .search:
-            let input = SearchInput()
-            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
-        case .searchResults:
-            let input = SearchInput()
-            input.text = typedSearch
-            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
-        case .plan:
-            // The preview of the first two trips, as "Anlegen" on their suggestions opens it.
-            return AnyView(ScreenTabs(selected: 0) { PlanReviewView(prebuilt: plans.draft) })
-        case .result:
-            model.inventory = plans.inventory
-            // The result as the preview shows it once the plan ran (`PlanReviewView.resultCard`).
-            return AnyView(ScreenTabs(selected: 0) {
-                ScrollView {
-                    ResultCard(plan: plans.done, screenPadding: Theme.Spacing.l).padding(Theme.Spacing.l)
-                }
-                .background(Theme.background)
-                .navigationTitle("Ergebnis")
-                .navigationBarTitleDisplayMode(.inline)
-            })
-        case .receipt:
-            model.inventory = plans.inventory
-            return AnyView(ScreenTabs(selected: 2) { PlanReceiptView(plan: plans.done) })
-        case .sortingShow:
-            // As the preview shows it while its plan runs (`PlanReviewView`).
-            let albums = ScreenFixture.showAlbums()
-            return AnyView(ScreenTabs(selected: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                        SortingShow(albums: albums, screenPadding: Theme.Spacing.l) {}
-                    }
-                    .padding(Theme.Spacing.l)
-                }
-                .background(Theme.background)
-                .navigationTitle("Vorschau")
-                .navigationBarTitleDisplayMode(.inline)
-            })
-        }
-    }
-
     /// Tall enough for the longest page at the largest text size (the settings); a page that
     /// does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
     static let pageHeight: CGFloat = 7_000
@@ -336,5 +251,124 @@ struct ScreenImageTests {
         if let asked { #expect(language == asked, "the screen images were asked for in '\(asked)' and run in '\(language)'") }
         #expect(String(localized: "Einstellungen") == (language == "en" ? "Settings" : "Einstellungen"))
         #expect(!ScreenVariant.forThisRun.isEmpty)
+    }
+}
+
+/// The screens' views (`view`), out of the suite's body so it stays readable.
+@MainActor
+extension ScreenImageTests {
+    /// The screen's view, in the app's tabs where the app shows it in them.
+    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) throws -> AnyView {
+        switch screen {
+        case .onboarding, .onboardingAccess, .start, .suggestions, .suggestion, .atlas, .atlasShare, .country:
+            return try browsingView(screen, model: model, outlines: outlines)
+        case .library, .photoViewer, .albums, .history, .settings, .search, .searchResults:
+            return libraryView(screen, model: model, plans: plans)
+        case .plan, .result, .receipt, .sortingShow:
+            return planView(screen, model: model, plans: plans)
+        }
+    }
+
+    /// The first run, the start tab with its suggestions, and the atlas.
+    private static func browsingView(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country]) throws -> AnyView {
+        switch screen {
+        case .onboarding:
+            return AnyView(OnboardingView())
+        case .onboardingAccess:
+            return AnyView(OnboardingView(path: [.access]))
+        case .start:
+            return AnyView(ScreenTabs(selected: 0) { OverviewView() })
+        case .suggestions:
+            return AnyView(ScreenTabs(selected: 0) { ProposalListView(area: nil) })
+        case .suggestion:
+            let proposal = try #require(model.proposals.first, "the fixture has no suggestion")
+            return AnyView(ScreenTabs(selected: 0) { ProposalDetailView(proposal: proposal) })
+        case .atlas:
+            let atlas = AtlasRenderingTests.sampleAtlas()
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    AtlasContent(atlas: atlas, outlines: outlines, revealed: atlas.countryCodes.count)
+                        .padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Reise-Atlas")
+            })
+        case .atlasShare:
+            // The sheet "Reise-Atlas teilen" as the atlas opens it (`ShareCardSheet`).
+            return AnyView(ShareCardSheet(atlas: AtlasRenderingTests.sampleAtlas(), sortedPhotos: 12_480, map: nil))
+        case .country:
+            return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT", year: nil) })
+        default:
+            preconditionFailure("\(screen) is not a screen of the start tab")
+        }
+    }
+
+    /// The library, the albums, the settings and the search.
+    private static func libraryView(_ screen: Screen, model: AppModel, plans: ScreenFixture.Plans) -> AnyView {
+        switch screen {
+        case .library:
+            return AnyView(ScreenTabs(selected: 1) { LibraryView() })
+        case .photoViewer:
+            // As a grid opens it (full screen, its own bar); no photo is in Photos, so it shows
+            // what it shows while a photo cannot load.
+            let ids = ScreenFixture.photoIDs(trip: 0)
+            return AnyView(PhotoViewer(ids: ids, current: ids[0], showsInfo: true))
+        case .albums:
+            // With the albums the plan made, as after the first run.
+            model.inventory = plans.inventory
+            return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
+        case .history:
+            return AnyView(ScreenTabs(selected: 2) { HistoryView() })
+        case .settings:
+            return AnyView(NavigationRoot { SettingsView() })
+        case .search:
+            let input = SearchInput()
+            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
+        case .searchResults:
+            let input = SearchInput()
+            input.text = typedSearch
+            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
+        default:
+            preconditionFailure("\(screen) is not a screen of the library, albums or search")
+        }
+    }
+
+    /// The preview of a plan, its result and receipt, and the show while it runs.
+    private static func planView(_ screen: Screen, model: AppModel, plans: ScreenFixture.Plans) -> AnyView {
+        switch screen {
+        case .plan:
+            // The preview of the first two trips, as "Anlegen" on their suggestions opens it.
+            return AnyView(ScreenTabs(selected: 0) { PlanReviewView(prebuilt: plans.draft) })
+        case .result:
+            model.inventory = plans.inventory
+            // The result as the preview shows it once the plan ran (`PlanReviewView.resultCard`).
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    ResultCard(plan: plans.done, screenPadding: Theme.Spacing.l).padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Ergebnis")
+                .navigationBarTitleDisplayMode(.inline)
+            })
+        case .receipt:
+            model.inventory = plans.inventory
+            return AnyView(ScreenTabs(selected: 2) { PlanReceiptView(plan: plans.done) })
+        case .sortingShow:
+            // As the preview shows it while its plan runs (`PlanReviewView`).
+            let albums = ScreenFixture.showAlbums()
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                        SortingShow(albums: albums, screenPadding: Theme.Spacing.l) {}
+                    }
+                    .padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Vorschau")
+                .navigationBarTitleDisplayMode(.inline)
+            })
+        default:
+            preconditionFailure("\(screen) is not a screen of a plan")
+        }
     }
 }

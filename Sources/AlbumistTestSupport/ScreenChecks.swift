@@ -86,36 +86,47 @@ public enum ScreenChecks {
     /// styles at the screen's text size, for the one-line check (none: not checked).
     public static func findings(in elements: [Element], screen: CGRect, english: Bool, shelves: [CGRect] = [],
                                 bars: [CGRect] = [], fonts: [LineFont] = []) -> [Finding] {
-        var found: [Finding] = []
-        for element in elements {
+        elements.flatMap { element -> [Finding] in
             let frame = element.frame
-            guard !frame.isEmpty, frame.intersects(screen) else { continue }
+            guard !frame.isEmpty, frame.intersects(screen) else { return [] }
             let label = element.label.trimmingCharacters(in: .whitespacesAndNewlines)
-            func add(_ problem: Problem, _ detail: String = "") {
-                found.append(Finding(problem: problem, label: label, frame: frame, detail: detail))
+            var problems = wordProblems(in: label, english: english)
+            if !bars.contains(where: { $0.intersects(frame) }) {
+                problems += kindProblems(of: element, label: label, screen: screen, shelves: shelves, fonts: fonts)
             }
-            if let token = placeholder(in: label) { add(.placeholder, token) }
-            if english, let word = germanWord(in: label) { add(.germanWord, word) }
-            if !english, !looksLikeSymbolName(label), let word = englishWord(in: label) { add(.englishWord, word) }
-            if bars.contains(where: { $0.intersects(frame) }) { continue }
-            switch element.kind {
-            case .button, .link:
-                if label.isEmpty || label == "-" {
-                    add(.noLabel, element.identifier.isEmpty ? element.kind.rawValue : "\(element.kind.rawValue) '\(element.identifier)'")
-                } else if looksLikeSymbolName(label) {
-                    add(.symbolName)
-                }
-            case .text:
-                if runsOffSide(frame, screen: screen, shelves: shelves) {
-                    add(.offSide, "screen \(Int(screen.minX))-\(Int(screen.maxX))")
-                } else if let cut = cutOnOneLine(label, frame: frame, fonts: fonts) {
-                    add(.cutOnOneLine, cut)
-                }
-            case .image, .other:
-                break
-            }
+            return problems.map { Finding(problem: $0.problem, label: label, frame: frame, detail: $0.detail) }
         }
-        return found
+    }
+
+    private typealias Found = (problem: Problem, detail: String)
+
+    /// Placeholders and words of the other language, which count in the system's bars too.
+    private static func wordProblems(in label: String, english: Bool) -> [Found] {
+        var problems: [Found] = []
+        if let token = placeholder(in: label) { problems.append((.placeholder, token)) }
+        if english, let word = germanWord(in: label) { problems.append((.germanWord, word)) }
+        if !english, !looksLikeSymbolName(label), let word = englishWord(in: label) { problems.append((.englishWord, word)) }
+        return problems
+    }
+
+    /// A button without a label or with a symbol name; a text that runs off the side or is cut on one line.
+    private static func kindProblems(of element: Element, label: String, screen: CGRect, shelves: [CGRect],
+                                     fonts: [LineFont]) -> [Found] {
+        switch element.kind {
+        case .button, .link:
+            if label.isEmpty || label == "-" {
+                let kind = element.kind.rawValue
+                return [(.noLabel, element.identifier.isEmpty ? kind : "\(kind) '\(element.identifier)'")]
+            }
+            return looksLikeSymbolName(label) ? [(.symbolName, "")] : []
+        case .text:
+            if runsOffSide(element.frame, screen: screen, shelves: shelves) {
+                return [(.offSide, "screen \(Int(screen.minX))-\(Int(screen.maxX))")]
+            }
+            return cutOnOneLine(label, frame: element.frame, fonts: fonts).map { [(.cutOnOneLine, $0)] } ?? []
+        case .image, .other:
+            return []
+        }
     }
 
     // MARK: Labels

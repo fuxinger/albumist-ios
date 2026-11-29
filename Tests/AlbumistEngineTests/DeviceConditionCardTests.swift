@@ -16,30 +16,32 @@ import AlbumistTestSupport
 /// `AnalysisCardState.resolve` with the inputs `AppModel.updateCard` gives it. How each run
 /// ends with every photo is `DeviceConditionRunTests`; the card's words for each state are
 /// `DeviceConditionCardWordsTests` below.
+/// One card as a tick of `CardFeed` showed it, with the photos analysed by then.
+struct CardFeedShown: Sendable {
+    var card: AnalysisCardState?
+    var analysed: Int
+}
+
+private struct CardFeedState {
+    var stage: AnalysisPipeline.Stage?
+    var completed = 0
+    var total = 0
+    var waiting: PauseReason?
+    var shown: [CardFeedShown] = []
+}
+
 @Suite("Device conditions: what the analysis card shows")
 struct DeviceConditionCardTests {
     /// The card as `AppModel` feeds it from one run: each report and each word about a wait goes
     /// into the mailbox, and a tick right after it takes the newest and resolves the card
     /// (`AppModel.tickNow`, `receive`, `updateCard`; the app ticks every 250 ms).
     final class CardFeed: Sendable {
-        struct Shown: Sendable {
-            var card: AnalysisCardState?
-            var analysed: Int
-        }
-
-        private struct State {
-            var stage: AnalysisPipeline.Stage?
-            var completed = 0
-            var total = 0
-            var waiting: PauseReason?
-            var shown: [Shown] = []
-        }
 
         let mailbox = ProgressMailbox()
         /// What the device says beside the script (Low Power Mode on the real device): the card's
         /// "slower" line (`AppModel.updateCard`, `DeviceState.slowerReason`).
         let device: DeviceState?
-        private let state = Locked(State())
+        private let state = Locked(CardFeedState())
 
         init(device: DeviceState? = nil) { self.device = device }
 
@@ -57,7 +59,7 @@ struct DeviceConditionCardTests {
             }
         }
 
-        var shown: [Shown] { state.withLock { $0.shown } }
+        var shown: [CardFeedShown] { state.withLock { $0.shown } }
 
         private func tick() {
             state.withLock { s in
@@ -79,7 +81,7 @@ struct DeviceConditionCardTests {
                 i.slower = device?.slowerReason
                 let analysed = s.stage == .content ? s.completed : (s.stage.map { $0.number > AnalysisPipeline.Stage.content.number } == true
                                                                        ? Int.max : 0)
-                s.shown.append(Shown(card: AnalysisCardState.resolve(i), analysed: analysed))
+                s.shown.append(CardFeedShown(card: AnalysisCardState.resolve(i), analysed: analysed))
             }
         }
     }

@@ -380,6 +380,7 @@ final class AccessibilityUITests: XCTestCase {
                 if !short {
                     scrollUp("\(tag) plan lower", swipes: 2)
                     check("\(tag) plan lower", english: english)
+                    if english { contrastUnderLoad("\(tag) plan lower") }
                 }
                 if applyStarter, tap(app.buttons["plan.apply"], "\(tag) apply plan", timeout: 30) {
                     // The sorting show; with Reduce Motion one album at a time, cross-faded. The
@@ -735,26 +736,127 @@ final class AccessibilityUITests: XCTestCase {
         auditFailures.append("audit did not complete in 2 attempts, screen not audited")
     }
 
-    /// Evidence for A28 after a real hang, never a pass: which part of the screen the contrast
-    /// audit hangs on. "en plan lower" hung in four runs in a row, also at load 160, while every
-    /// other screen completed, and texts cut by a bar were not it (UI run 46012910058). Pulled
-    /// down 140 pt it completed in 4.8 s (UI run 46033354388): the cause is in the screen's
-    /// bottom 140 pt (the sixth album, "Show All", the undo note and "Learn More"). So the page
-    /// is pulled down five times by 35 pt, and the contrast audit runs alone after each pull,
-    /// with the texts on screen: the first pull that completes names what left the screen.
+    /// Evidence for A28 after a real hang, never a pass: is it the touch state XCTest's swipes
+    /// left, or what is on screen at the page's end? UI run 46210444904 showed the old pulls were
+    /// no 35 pt steps: a 0.05 s drag flung the page (the first "35 pt" moved the texts 264 pt),
+    /// so "it completes after any pull" said nothing about the position. Now first a touch that
+    /// moves nothing, then six pulls of 25 pt held at the end (no fling), each measured by how far
+    /// the texts moved, with the contrast audit alone after each: the first that completes names
+    /// what left the screen, a touch alone that completes names the touch state.
     private func contrastBisect(_ screen: String, options: XCTExpectedFailure.Options) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-        for pull in 1...5 {
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 35)))
+        let first = textTops()
+        for pull in 0...6 {
+            let before = textTops()
+            if pull == 0 {
+                start.press(forDuration: 0.3)
+            } else {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 25)),
+                            withVelocity: .slow, thenHoldForDuration: 0.4)
+            }
             _ = UITestWait.until("\(screen): at rest for contrast experiment \(pull)", timeout: 5) { (try? self.app.snapshot()) != nil }
+            if pull <= 1 { print("A11Y_CONTRAST_EDGES \(screen) \(pull == 0 ? "touch only" : "pull 1"): \(elementsOnEdges())") }
+            let now = textTops()
             let started = Date()
             var completed = false
             XCTExpectFailure("The screen changed during the accessibility audit", options: options) {
                 completed = (try? app.performAccessibilityAudit(for: .contrast) { _ in true }) != nil
             }
             let took = String(format: "%.1f", Date().timeIntervalSince(started))
-            print("A11Y_CONTRAST_BISECT \(screen) pulled \(pull * 35) pt: \(completed ? "completed" : "hung") in \(took) s; "
-                  + "texts: \(textsOnScreen())")
+            let step = pull == 0 ? "touch only" : "pull \(pull)"
+            print("A11Y_CONTRAST_BISECT \(screen) \(step): moved \(Self.moved(before, now)) pt, "
+                  + "\(Self.moved(first, now)) pt in all: \(completed ? "completed" : "hung") in \(took) s; texts: \(textsOnScreen())")
+        }
+    }
+
+    /// Every element a line of the screen runs through (the screen's top, the navigation bar's
+    /// bottom, the top of the page's own bar and of the tab bar): type, label and frame. UI run
+    /// 46223139395: the contrast audit of "en plan lower" hung after a touch that moved nothing,
+    /// and completed after a held pull of 15 pt; what crosses a line in the one and not in the
+    /// other is what the audit hangs on.
+    private func elementsOnEdges() -> String {
+        guard let root = try? app.snapshot() else { return "-" }
+        let bar = app.navigationBars.firstMatch
+        let tabs = app.tabBars.firstMatch
+        let ownBar = app.descendants(matching: .any).matching(identifier: "plan.bar").firstMatch
+        var lines: [(String, CGFloat)] = [("screen top", app.frame.minY)]
+        if bar.exists { lines.append(("navigation bar", bar.frame.maxY)) }
+        if ownBar.exists { lines.append(("plan bar", ownBar.frame.minY)) }
+        if tabs.exists { lines.append(("tab bar", tabs.frame.minY)) }
+        var found: [String] = []
+        var stack: [any XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            stack.append(contentsOf: node.children)
+            let frame = node.frame
+            guard !frame.isEmpty, frame.height < app.frame.height / 2 else { continue }
+            for (name, y) in lines where frame.minY < y && frame.maxY > y {
+                let label = node.label.isEmpty ? node.identifier : node.label
+                found.append("\(name) \(Int(y)): \(node.elementType.rawValue) '\(label.prefix(24))' \(Int(frame.minY))-\(Int(frame.maxY))")
+            }
+        }
+        return found.isEmpty ? "none" : found.joined(separator: "; ")
+    }
+
+    /// Each text's top on screen by its label, to measure how far a pull moved the page.
+    private func textTops() -> [String: CGFloat] {
+        guard let root = try? app.snapshot() else { return [:] }
+        var tops: [String: CGFloat] = [:]
+        var stack: [any XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            stack.append(contentsOf: node.children)
+            if node.elementType == .staticText, !node.label.isEmpty { tops[node.label] = node.frame.minY }
+        }
+        return tops
+    }
+
+    /// How far the texts moved between two readings: the most common shift of the texts in both
+    /// (the bars' texts do not move, the page's all move alike). Nil when none is in both.
+    static func moved(_ before: [String: CGFloat], _ after: [String: CGFloat]) -> String {
+        var counts: [Int: Int] = [:]
+        for (label, top) in after {
+            guard let old = before[label] else { continue }
+            let shift = Int((top - old).rounded())
+            if shift != 0 { counts[shift, default: 0] += 1 }
+        }
+        guard let best = counts.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }) else { return "0" }
+        return String(best.key)
+    }
+
+    /// Evidence for A28, report only, never a finding: does load alone make the contrast audit of
+    /// "en plan lower" hang, and only with its bottom on screen? It hung under Mac load (median
+    /// 400-600) in four runs and completed at load 170 (UI run 46049560731). Here the test runner
+    /// busies every core itself (the simulator shares the Mac), and the contrast audit runs alone
+    /// four times: as is, pulled down 140 pt, as is, pulled down 140 pt, each with the time it
+    /// took and the Mac's load. The page is first swiped to its end again as `check` found it:
+    /// after a hang the experiments above leave it elsewhere (UI run 46210444904), and the pulls
+    /// are held at their end, so "pulled" is 140 pt and not a fling.
+    private func contrastUnderLoad(_ screen: String) {
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        for _ in 0..<3 { app.swipeUp() }
+        UITestWait.screenAtRest(app, "\(screen): at the end again for the loaded contrast runs")
+        let burner = CPUBurner(threads: ProcessInfo.processInfo.activeProcessorCount * 2)
+        defer { burner.stop() }
+        for run in 1...4 {
+            let pulled = run % 2 == 0
+            if pulled {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 140)),
+                            withVelocity: .slow, thenHoldForDuration: 0.4)
+            }
+            _ = UITestWait.until("\(screen): at rest for the loaded contrast run \(run)", timeout: 5) { (try? self.app.snapshot()) != nil }
+            let started = Date()
+            var completed = false
+            XCTExpectFailure("Experiment, report only", options: options) {
+                completed = (try? app.performAccessibilityAudit(for: .contrast) { _ in true }) != nil
+            }
+            let took = String(format: "%.1f", Date().timeIntervalSince(started))
+            print("A11Y_CONTRAST_LOAD \(screen) \(pulled ? "pulled 140 pt" : "as is") run \(run): "
+                  + "\(completed ? "completed" : "hung") in \(took) s, load(1m) \(CPUBurner.load())")
+            if pulled {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -140)),
+                            withVelocity: .slow, thenHoldForDuration: 0.4)
+            }
         }
     }
 
@@ -1772,5 +1874,42 @@ final class AccessibilityUITests: XCTestCase {
     /// 43979263666: each long stall began within half a second of a check of this wait).
     private var analysisIdle: Bool {
         UITestScreens.Analysis.isIdle(app)
+    }
+}
+
+/// Busy threads in the test runner for `contrastUnderLoad`: the simulator runs on the same Mac,
+/// so they load it as other jobs did in the runs where the contrast audit hung (A28).
+private final class CPUBurner: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = true
+
+    init(threads: Int) {
+        for _ in 0..<threads {
+            Thread { [self] in
+                var sum = 0.0
+                while isRunning {
+                    for step in 0..<20_000 { sum += sin(Double(step)) }
+                }
+                if sum.isNaN { print("") }
+            }.start()
+        }
+    }
+
+    private var isRunning: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return running
+    }
+
+    func stop() {
+        lock.lock()
+        running = false
+        lock.unlock()
+    }
+
+    /// The Mac's load over the last minute.
+    static func load() -> String {
+        var loads = [Double](repeating: 0, count: 3)
+        return getloadavg(&loads, 3) > 0 ? String(format: "%.0f", loads[0]) : "-"
     }
 }

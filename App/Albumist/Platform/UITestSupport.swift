@@ -154,6 +154,22 @@ enum ProgressLineLog {
     }
 }
 
+extension UIGestureRecognizer.State {
+    /// The state's name in a UI run's record (`ProgressLineLog.mark`): the photo view's gestures
+    /// say when they began and how they ended (Z9, "viewer gesture …").
+    var recordName: String {
+        switch self {
+        case .possible: "possible"
+        case .began: "began"
+        case .changed: "changed"
+        case .ended: "ended"
+        case .cancelled: "cancelled"
+        case .failed: "failed"
+        @unknown default: "state \(rawValue)"
+        }
+    }
+}
+
 // MARK: Main-thread watch
 
 /// UI runs only (`-AlbumistUITestUnlocked`): writes a fault to the system log when the main
@@ -330,6 +346,22 @@ final class MainThreadWatch: @unchecked Sendable {
         lock.unlock()
         guard let file else { return }
         let line = "^ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + event + "\n"
+        fileLock.lock()
+        file.write(Data(line.utf8))
+        fileLock.unlock()
+    }
+
+    /// "~ <seconds since 1970> <step>" in the runner's file (`UITestLifecycle.loadFact`): when each
+    /// step of the app's start (`AppModel.load`) was done. Device test03 in UI run 46194213066
+    /// (job 141145919700) showed "Albumist wird geladen" for about 80 s after the relaunch, with
+    /// the main thread free; which await took the time was not in the log. Without the file
+    /// (not a UI test) nothing is written.
+    func noteLoadStep(_ step: String) {
+        lock.lock()
+        let file = stressFile
+        lock.unlock()
+        guard let file else { return }
+        let line = "~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + "\n"
         fileLock.lock()
         file.write(Data(line.utf8))
         fileLock.unlock()

@@ -88,11 +88,11 @@ final class PhotoGridGestureState {
     // MARK: The photos on screen
 
     func place(_ id: AssetID, _ place: PhotoGridPlace) {
-        photos.report(id, place)
+        GeometryCycleWatch.note("PhotoGrid.cellPlace", of: id, place); photos.report(id, place) // finding Z7
     }
 
     func header(_ day: Int, _ frame: CGRect) {
-        headers.report(day, frame)
+        GeometryCycleWatch.note("PhotoGrid.headerFrame", of: day, frame); headers.report(day, frame) // finding Z7
     }
 
     /// Where the user looks, in the grid's space, for a finger at `inGrid` in the grid and at

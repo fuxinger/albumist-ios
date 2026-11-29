@@ -6,6 +6,12 @@
       "run": 45936196002,
       "why": "Cancelled at 04:15 UTC 27.11. by a newer push to PR #31 (ui-supersede), mid-tests; GitHub never stored its log (BlobNotFound, also missing from the run's log zip).",
       "approved": "coordinator for Fuchs, 27.11.2026 04:21 UTC"
+    },
+    "141173061519": {
+      "group": "accessibility",
+      "run": 46206870491,
+      "why": "UI run 46206870491 accessibility: Mac stalled (Run UI tests 97 min, Complete job 12 min), GitHub never stored the log (404), no supersede, no timeout.",
+      "approved": "Fuchs (decision card), 29.11.2026 05:54 UTC"
     }
   }
 }

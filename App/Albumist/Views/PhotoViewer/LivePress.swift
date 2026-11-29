@@ -30,6 +30,10 @@ struct LivePress: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: LivePressRecognizer, context: Context) {
+        // For a UI run's record (Z9): a press that began holds the pages still (`pressing`).
+        if ProgressLineLog.isOn, recognizer.state != .changed {
+            ProgressLineLog.mark("viewer gesture live press \(recognizer.state.recordName)")
+        }
         switch recognizer.state {
         case .began: onPress(true)
         case .ended, .cancelled, .failed: onPress(false)

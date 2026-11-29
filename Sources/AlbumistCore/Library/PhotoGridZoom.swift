@@ -142,6 +142,8 @@ public struct PhotoGridZoomLanding<Photo: Equatable> {
     private var heightAsked: Double?
     /// How often this step's photo was asked for.
     private var asks = 0
+    /// The step landed once and asked for its photo again (`landed`): no more asks till it lands.
+    private var confirming = false
     /// At most this many asks a step: the height settles in a few reports.
     public static var mostAsks: Int { 4 }
 
@@ -152,20 +154,30 @@ public struct PhotoGridZoomLanding<Photo: Equatable> {
         self.photo = photo
         heightAsked = contentHeight
         asks = 0
+        confirming = false
     }
 
     /// The scroll view reported its content `contentHeight` high: the photo to ask for now, at
     /// each new height until the step lands, at most `mostAsks` times.
     public mutating func reported(contentHeight: Double) -> Photo? {
-        guard let photo, heightAsked != contentHeight, asks < Self.mostAsks else { return nil }
+        guard let photo, !confirming, heightAsked != contentHeight, asks < Self.mostAsks else { return nil }
         heightAsked = contentHeight
         asks += 1
         return photo
     }
 
-    /// The step lands: the photo, if it was not asked for yet; after it the scroll view is plain.
+    /// The step lands: the photo, asked once more as the grid is laid out by now, and the step
+    /// lands again after it; at that second landing nothing is left and the scroll view is plain.
+    /// Finding Z8 (job 141063833102): after the last ask at a new height the scroll view moved by
+    /// itself, 627 to 92 to 993 with the height unchanged, by the lazy grid's estimate of the rows
+    /// above, and the photo pinched on ended above the screen.
     public mutating func landed() -> Photo? {
-        defer { photo = nil }
-        return asks == 0 ? photo : nil
+        guard !confirming, let photo else {
+            self.photo = nil
+            confirming = false
+            return nil
+        }
+        confirming = true
+        return photo
     }
 }

@@ -179,8 +179,9 @@ struct PhotoGridSourceTests {
     /// order, so the photos of a page shown again are found with what they reported (review L1).
     @Test func aPhotoIsFoundAgainAfterThePageWasAway() throws {
         let cell = Self.squeezed(try Self.body(["struct PhotoGrid: View", "private func cell("], in: Self.grid))
-        #expect(cell.hasSuffix(".onGeometryChange(for:PhotoGridPlace.self){proxyinPhotoGridPlace(position:entry.position,"
-                               + "frame:proxy.frame(in:.named(PhotoGridPlace.space)))}action:{reportedingestures.place(id,reported)}}"),
+        #expect(cell.hasSuffix(".onGeometryChange(for:PhotoGridPlace.self){proxyin"
+                               + "GeometryCycleWatch.noteTransform(\"PhotoGrid.cellPlace\",of:id,PhotoGridPlace(position:entry.position,"
+                               + "frame:proxy.frame(in:.named(PhotoGridPlace.space))))}action:{reportedingestures.place(id,reported)}}"),
                 "\(cell)")
         let header = Self.squeezed(try Self.body(["struct PhotoGrid: View", "private func header("], in: Self.grid))
         for code in [cell, header] {
@@ -228,8 +229,9 @@ struct PhotoGridSourceTests {
         let view = Self.squeezed(try Self.body(["struct PhotoGrid: View", "var body: some View"], in: Self.grid))
         #expect(view.contains("}header:{header(section,pinned:pinned)}"), "\(view)")
         let header = Self.squeezed(try Self.body(["struct PhotoGrid: View", "private func header("], in: Self.grid))
-        #expect(header == "{PhotoGridHeader(section:section,pinned:pinned).onGeometryChange(for:CGRect.self){proxyin"
-                          + "proxy.frame(in:.named(PhotoGridPlace.space))}action:{frameingestures.header(section.id,frame)}}",
+        #expect(header == "{letday=section.idreturnPhotoGridHeader(section:section,pinned:pinned).onGeometryChange(for:CGRect.self){proxyin"
+                          + "GeometryCycleWatch.noteTransform(\"PhotoGrid.headerFrame\",of:day,proxy.frame(in:.named(PhotoGridPlace.space)))"
+                          + "}action:{frameingestures.header(section.id,frame)}}",
                 "\(header)")
         let state = try Self.code(Self.state)
         #expect(state.contains("private var headers = PhotoGridOnScreen<Int, CGRect>()"))

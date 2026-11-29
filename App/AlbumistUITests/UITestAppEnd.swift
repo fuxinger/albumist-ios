@@ -30,17 +30,38 @@ enum UITestAppEnd {
     /// is given a new `XCUIApplication` without arguments: the first launch of every test ended
     /// the app of the test before that way, with `simctl terminate` by bundle id. Callers do
     /// not end the app themselves before: a second end would wait again for an app still
-    /// running. `justBefore`: runs after the end, right before the launch (the device tests'
-    /// "UI_FACT clock … launch", which `ui_tests.py` compares with the process start).
+    /// running. `justBefore`: runs after the end, right before the launch; then the launch clock
+    /// ("UI_FACT clock … launch", which `ui_tests.py` compares with the process start), every test.
     static func launch(_ app: XCUIApplication, justBefore: () -> Void = {}) {
+        reportAtEveryTestEnd()
         end(app)
         if let took = lastEnd, took >= slowEnd { settleAfterSlowEnd(took) }
         app.launchArguments += UITestStalls.arguments(besides: app.launchArguments)
         mainThreadChecker(app)
         UITestLaunchRecord.shared.launching(app.launchArguments)
         justBefore()
+        // Every test's launch clock (28.11., contrast job 141071110442: AccessibilityUITests had
+        // none, so a launch the simulator started 2 min late was not seen as late), compared by
+        // `ui_tests.py` with the app's process start; taken after the end and its wait.
+        UITestOnboarding.clock("launch")
         app.launch()
     }
+
+    /// Prints the app's process line and stalls (`UITestStalls.report`) at the end of every test,
+    /// not only in the test files that report in their teardown (device, accessibility, map): a
+    /// flow test's first launch that the simulator started late had its launch clock but no process
+    /// line, so `late_launch` in ui_tests.py could not judge it (PR #41, job 141129784070,
+    /// test1d_TripWorkshop, 28.11.). A teardown report removes the file first, so nothing is
+    /// printed twice. Registered with the first launch, before the test it belongs to ends.
+    static func reportAtEveryTestEnd() {
+        guard endReport == nil else { return }
+        let observer = StallReportAtTestEnd()
+        endReport = observer
+        XCTestObservationCenter.shared.addTestObserver(observer)
+    }
+
+    /// Kept for the whole run, whether or not the center keeps its observers.
+    private static var endReport: StallReportAtTestEnd?
 
     /// Xcode's Main Thread Checker in the app (owner's decision 16.11.2026): `ui_tests.py` finds
     /// the simulator's copy of the library on the Mac and hands its path over as
@@ -171,5 +192,12 @@ enum UITestAppEnd {
     static func processID(of app: XCUIApplication) -> Int32? {
         let fallback = UITestLaunchRecord.watchFile(in: app.launchArguments) ?? UITestStalls.path
         return UITestLaunchRecord.shared.processID(fallback: fallback) { try? String(contentsOfFile: $0, encoding: .utf8) }
+    }
+}
+
+/// `UITestAppEnd.reportAtEveryTestEnd`: after the test's teardown, so a teardown report came first.
+final class StallReportAtTestEnd: NSObject, XCTestObservation {
+    nonisolated func testCaseDidFinish(_ testCase: XCTestCase) {
+        UITestStalls.report()
     }
 }

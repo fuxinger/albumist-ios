@@ -651,8 +651,9 @@ struct ProposalDetailView: View {
         // Where the bar ends: measured, as status bar and navigation bar differ upright, across
         // and on an iPad.
         .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.safeAreaInsets.top
+            GeometryCycleWatch.noteTransform("ProposalViews.barBottom", proxy.safeAreaInsets.top)
         } action: { top in
+            GeometryCycleWatch.note("ProposalViews.barBottom", top)
             if top > 0 { barBottom = top + 7 }
         }
         // Dragging the page down puts the name field's keyboard away, as in Apple's apps.
@@ -812,8 +813,9 @@ struct ProposalDetailView: View {
             }
         }
         .onGeometryChange(for: Bool.self) { proxy in
-            proxy.frame(in: .scrollView).maxY < barBottom
+            GeometryCycleWatch.noteTransform("ProposalViews.pastCover", proxy.frame(in: .scrollView).maxY < barBottom)
         } action: { gone in
+            GeometryCycleWatch.note("ProposalViews.pastCover", gone)
             pastCover = gone
         }
         .accessibilityHidden(true)
@@ -830,8 +832,9 @@ struct ProposalDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .onGeometryChange(for: Bool.self) { proxy in
-                    proxy.frame(in: .scrollView).maxY < barBottom
+                    GeometryCycleWatch.noteTransform("ProposalViews.pastTitle", proxy.frame(in: .scrollView).maxY < barBottom)
                 } action: { gone in
+                    GeometryCycleWatch.note("ProposalViews.pastTitle", gone)
                     pastTitle = gone
                 }
             VStack(alignment: .leading, spacing: 2) {
@@ -1243,7 +1246,9 @@ struct ProposalDetailView: View {
             leave()
         } label: {
             Text("Nicht jetzt")
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barWords.notNow = $0 }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    GeometryCycleWatch.noteTransform("ProposalViews.barWordsNotNow", proxy.size.height)
+                } action: { barWords.notNow = $0 }
                 .frame(minHeight: beside ? barWords.tallest : nil)
         }
         .buttonStyle(SecondaryButtonStyle())
@@ -1271,7 +1276,9 @@ struct ProposalDetailView: View {
                     .accessibilityHidden(true) // the button's label says what runs
             } else {
                 Text(word)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barWords.main = $0 }
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        GeometryCycleWatch.noteTransform("ProposalViews.barWordsMain", proxy.size.height)
+                    } action: { barWords.main = $0 }
                     .frame(minHeight: beside ? barWords.tallest : nil)
             }
         }
@@ -1599,8 +1606,16 @@ private struct ActionBarLayout: Layout {
 /// The measured heights of the two words in the open suggestion's bar
 /// (`ProposalDetailView.barWords`): side by side, both words get the taller one's height.
 private struct BarWordHeights: Equatable {
-    var notNow: CGFloat = 0
-    var main: CGFloat = 0
+    var notNow: CGFloat = 0 { didSet { Self.watch("ProposalViews.barWordsNotNow", notNow) } }
+    var main: CGFloat = 0 { didSet { Self.watch("ProposalViews.barWordsMain", main) } }
+
+    /// Finding Z7: both heights are set only by the buttons' geometry actions, which stay as the
+    /// source tests read them (`SuggestionPageWordsTests`), so the cycle watch notes them here.
+    /// Those actions run on the main actor; UI runs only.
+    private static func watch(_ site: StaticString, _ value: CGFloat) {
+        guard UITestSupport.isRunning else { return }
+        MainActor.assumeIsolated { GeometryCycleWatch.note(site, value) }
+    }
 
     /// The taller word's height; 0 until a word was measured.
     var tallest: CGFloat { max(notNow, main) }

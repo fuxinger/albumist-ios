@@ -234,6 +234,61 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(verdict, "retry")
         self.assertEqual(reasons, ["test runner stopped before the tests"])
 
+    # Job 141057598167 (flow-other, load 687): the runner started, no test began, XCTest gave up
+    # after 900 s and stopped the runner with SIGABRT.
+    RUNNER_HUNG = """\
+2026-11-28 18:08:59.244454+0000 AlbumistUITests-Runner[12048:41422] [Default] Running tests...
+2026-11-28 18:23:34.279 xcodebuild[10801:37828] [MT] IDETestOperationsObserverDebug: 900.549 elapsed -- Testing started completed.
+Testing failed:
+\tAlbumistUITests-Runner (12048) encountered an error (Test crashed with signal abrt while preparing to run tests.)
+** TEST EXECUTE FAILED **
+"""
+    BUNDLE_ABRT = ["result bundle: Test crashed with signal abrt while preparing to run tests."]
+
+    def test_runner_hung_before_any_test_is_retried(self):
+        verdict, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
+        self.assertEqual((verdict, reasons), ("retry", ["test runner hung before the tests"]))
+
+    def test_a_second_hang_is_red_not_no_result(self):
+        # A repeat that hangs again ends red (ONE_REPEAT), like a late launch.
+        _, reasons = ui_tests.decide(65, self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))
+        self.assertTrue(all(reason.startswith(ui_tests.ONE_REPEAT) for reason in reasons))
+        # The whole repeat: SelectionTests.test_a_runner_that_hangs_again_on_the_repeat_is_red.
+
+    def test_the_boundary_and_the_other_wording(self):
+        at = self.RUNNER_HUNG.replace("900.549 elapsed", "600.000 elapsed")
+        self.assertEqual(ui_tests.decide(65, at, bundle=list(self.BUNDLE_ABRT))[0], "retry")
+        below = self.RUNNER_HUNG.replace("900.549 elapsed", "599.900 elapsed")
+        self.assertEqual(ui_tests.decide(65, below, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        other = self.RUNNER_HUNG.replace("while preparing to run tests", "before establishing connection")
+        self.assertEqual(ui_tests.decide(65, other)[0], "retry")
+
+    def test_anything_else_beside_a_hung_runner_stays_red(self):
+        for extra in ("Fatal error: Unexpectedly found nil\n", "A11Y_FAIL contrast on start\n",
+                      "Test Suite 'AlbumistFlowUITests' started at 2026-11-28 18:09:00.000\n"):
+            with self.subTest(extra=extra):
+                self.assertEqual(ui_tests.decide(65, extra + self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        other = list(self.BUNDLE_ABRT) + ["result bundle: something else"]
+        self.assertEqual(ui_tests.decide(65, self.RUNNER_HUNG, bundle=other)[0], "fail")
+        # The suites XCTest starts before any test code do not count as a started class.
+        suites = "Test Suite 'All tests' started at x\nTest Suite 'AlbumistUITests.xctest' started at x\n"
+        self.assertEqual(ui_tests.decide(65, suites + self.RUNNER_HUNG, bundle=list(self.BUNDLE_ABRT))[0], "retry")
+
+    def test_an_abrt_without_the_long_wait_stays_red(self):
+        short = self.RUNNER_HUNG.replace("900.549 elapsed", "42.100 elapsed")
+        self.assertEqual(ui_tests.decide(65, short, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+        no_wait = "\n".join(l for l in self.RUNNER_HUNG.splitlines() if "elapsed" not in l)
+        self.assertEqual(ui_tests.decide(65, no_wait, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+
+    def test_an_abrt_after_a_test_started_stays_red(self):
+        started = "Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_Search]' started.\n" + self.RUNNER_HUNG
+        self.assertEqual(ui_tests.decide(65, started, bundle=list(self.BUNDLE_ABRT))[0], "fail")
+
+    def test_an_app_crash_report_keeps_a_hung_runner_red(self):
+        verdict, _ = ui_tests.decide(65, self.RUNNER_HUNG, crash_reports=["/tmp/Albumist-2026-11-28.ips"],
+                                     bundle=list(self.BUNDLE_ABRT))
+        self.assertEqual(verdict, "fail")
+
     def test_runner_crash_inside_a_test_is_not_retried(self):
         log = RUNNER_TERMINATED.replace("Test crashed with signal term while preparing to run tests", "Test crashed with signal trap")
         self.assertEqual(ui_tests.decide(65, log)[0], "fail")
@@ -568,6 +623,17 @@ class SelectionTests(unittest.TestCase):
         # The repeat passed: green, with the repeat counted.
         code, marker, log = self.run_with_passes([LATE_LAUNCH, "** TEST SUCCEEDED **\n" + PASSED_ONE])
         self.assertEqual((code, marker), (0, False), log)
+
+    def test_a_runner_that_hangs_again_on_the_repeat_is_red(self):
+        # Second review of PR #40: one counted repeat; a second hang is a finding, never "no result".
+        hung = DecideTests.RUNNER_HUNG
+        code, marker, log = self.run_with_passes([hung, hung])
+        self.assertEqual((code, marker), (1, False), log)
+        self.assertIn("the repeat after a runner that hung before its first test was not green either", log)
+        self.assertIn("UI_RESULT device fail", log)
+        code, marker, log = self.run_with_passes([hung, "** TEST SUCCEEDED **\n" + PASSED_ONE])
+        self.assertEqual((code, marker), (0, False), log)
+        self.assertIn("test runner hung before the tests", log)
 
     def test_an_app_xctest_lost_although_it_came_up_is_repeated_once_and_a_red_repeat_is_red(self):
         # Z4 (27.11.): one repeat on a fresh simulator, counted; the same again is red.
@@ -1616,15 +1682,26 @@ class HostTerminateTests(unittest.TestCase):
         order = [body.index(s) for s in ("end(app", "UITestStalls.arguments(besides: app.launchArguments)",
                                          "UITestLaunchRecord.shared.launching(app.launchArguments)", "app.launch()")]
         self.assertEqual(order, sorted(order), "end, watch file, record, then launch")
-        # The device tests' launch clock (compared with the app's process start by
-        # lost_app_at_launch) is taken after that end, right before the launch.
-        with open(os.path.join(folder, "DeviceConditionUITests.swift"), encoding="utf-8") as f:
-            self.assertIn('UITestAppEnd.launch(app, justBefore: { UITestOnboarding.clock("launch") })', f.read())
-        self.assertLess(body.index("justBefore()"), body.index("app.launch()"))
+        # Every test's launch clock (compared with the app's process start by late_launch,
+        # lost_app_at_launch and lost_while_up) is taken after that end, right before the launch
+        # (28.11.: AccessibilityUITests had none, contrast job 141071110442), and only there.
+        clock = 'UITestOnboarding.clock("launch")'
+        self.assertEqual(body.count(clock), 1)
+        self.assertLess(body.index("justBefore()"), body.index(clock))
+        self.assertLess(body.index(clock), body.index("app.launch()"))
         self.assertLess(body.index("end(app"), body.index("justBefore()"))
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(".swift") and name != "UITestAppEnd.swift":
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    self.assertNotIn('clock("launch")', f.read(), name)
         # The end reads the process of the last launch, and the stall report keeps it when it
         # removes the file (DeviceConditionUITests and AccessibilityUITests report in teardown).
         self.assertIn("UITestLaunchRecord.shared.processID(", helper)
+        # Every test prints the app's process line when it ends (PR #41, flow job 141129784070):
+        # the observer is registered at the start of every launch and reports at the test's end.
+        self.assertLess(body.index("reportAtEveryTestEnd()"), body.index("end(app"))
+        self.assertIn("XCTestObservationCenter.shared.addTestObserver(", helper)
+        self.assertRegex(helper, r"func testCaseDidFinish\(_ testCase: XCTestCase\) \{\n\s+UITestStalls\.report\(\)")
         with open(os.path.join(folder, "UITestStalls.swift"), encoding="utf-8") as f:
             self.assertIn("UITestLaunchRecord.shared.read(", f.read())
 
@@ -2223,6 +2300,27 @@ Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosIClou
 """
 
 
+# Contrast job 141071110442 (PR #37, 28.11., load up to 752): the relaunch in AccessibilityUITests
+# test5, the lines as xcodebuild wrote them, plus the launch clock that UITestAppEnd.launch now
+# prints for every test (AccessibilityUITests printed none, so the late start was not seen).
+CONTRAST_LATE = """\
+Test Case '-[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency]' started.
+UI_FACT app process 6754 started 18:59:18.1 UTC, its code ran from 18:59:26.3 UTC
+UI_FACT app lifecycle foreground at 18:59:27.4 UTC
+UI_FACT app lifecycle active at 18:59:28.1 UTC
+UI_FACT clock 19:06:39.5 end the app before the next launch
+UI_TIMING app ended before the next launch 2 s (by the Mac, ended)
+{clock}<unknown>:0: error: -[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency] : Failed to launch \
+<XCUIApplicationImpl: 0x104c65740 app.albumist.ios at /x/Albumist.app> via Xcode: Timed out while launching application via Xcode.
+UI_FACT app process 19656 started 19:09:02.3 UTC, its code ran from 19:09:13.6 UTC
+UI_FACT app lifecycle foreground at 19:09:14.9 UTC
+Test Case '-[AlbumistUITests.AccessibilityUITests test5_IncreasedContrastAndReducedTransparency]' failed (694.366 seconds).
+\t Executed 1 test, with 1 failure (0 unexpected) in 694.366 (694.384) seconds
+** TEST EXECUTE FAILED **
+"""
+CONTRAST_LATE_BUNDLE = ["result bundle: Failed to launch <XCUIApplicationImpl: 0x104c65740 app.albumist.ios at /x/Albumist.app> "
+                        "via Xcode: Timed out while launching application via Xcode."]
+
 # Z4: device test02 of job 140208691916 (PR #29, 26.11.), the lines of that test as xcodebuild
 # wrote them: the end before took 21 s, the app was on screen 15 s after the launch request, and
 # XCTest said "does not have a process ID" 3.5 min later. No crash report.
@@ -2250,6 +2348,96 @@ Test Case '-[AlbumistUITests.DeviceConditionUITests test03_BackgroundExpiryAndRe
 ** TEST EXECUTE FAILED **
 """
 LOST_UP_BUNDLE = ["result bundle: Application 'app.albumist.ios' does not have a process ID"]
+
+
+# Flow job 141129784070 (PR #41, 28.11., load about 590 right after the boot): the first test of the
+# pass, the simulator started the app late. The lines as xcodebuild wrote them (with the launch
+# clock of e9c1617), plus the process line that the report at every test's end now prints (flow
+# tests printed none, so late_launch had nothing to compare and the pass was red).
+FLOW_FIRST_LATE = """\
+Test Suite 'FlowUITests' started at 2026-11-28 22:31:02.118.
+Test Case '-[AlbumistUITests.FlowUITests test1d_TripWorkshop]' started.
+UI_FACT clock 22:31:03.4 launch
+<unknown>:0: error: -[AlbumistUITests.FlowUITests test1d_TripWorkshop] : Failed to launch \
+<XCUIApplicationImpl: 0x10a2c4f10 app.albumist.ios at /x/Albumist.app> via Xcode: Timed out while launching application via Xcode.
+Test Case '-[AlbumistUITests.FlowUITests test1d_TripWorkshop]' failed (612.804 seconds).
+{process}Test Case '-[AlbumistUITests.FlowUITests test1e_TripShare]' started.
+UI_FACT clock 22:41:20.0 launch
+UI_FACT app process 8120 started 22:41:24.9 UTC, its code ran from 22:41:27.0 UTC
+Test Case '-[AlbumistUITests.FlowUITests test1e_TripShare]' passed (41.210 seconds).
+\t Executed 2 tests, with 1 failure (0 unexpected) in 654.014 (654.020) seconds
+** TEST EXECUTE FAILED **
+"""
+FLOW_FIRST_LATE_PROCESS = "UI_FACT app process 7311 started 22:33:41.7 UTC, its code ran from 22:33:55.2 UTC\n"
+
+
+class FlowFirstLaunchLateTests(unittest.TestCase):
+    """28.11. (coordinator, from PR #41): a late start at the very first launch of a flow pass is
+    repeated once too, now that every test prints the app's process line when it ends."""
+
+    def test_the_process_line_after_the_test_end_makes_it_a_counted_repeat(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS)
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LATE_LAUNCH_REASON))
+        self.assertIn("158 s after the launch request", reasons[0])
+
+    def test_without_the_process_line_it_stays_red(self):
+        # As in job 141129784070: the next test's process is not this launch's.
+        log = FLOW_FIRST_LATE.replace("{process}", "")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_process_on_time_stays_red(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS.replace("22:33:41.7", "22:31:20.0"))
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_late_start_again_on_the_repeat_is_red(self):
+        log = FLOW_FIRST_LATE.replace("{process}", FLOW_FIRST_LATE_PROCESS)
+        self.assertTrue(any(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[1][0].startswith(prefix)
+                            for prefix in ui_tests.ONE_REPEAT))
+
+
+    def test_a_flow_app_lost_although_it_came_up_is_a_counted_repeat_too(self):
+        # Side effect of the report at every test end (second review of b8ceefd): flow tests now
+        # print the app's own record after the "failed" line, so Z4 (lost_while_up) judges them as
+        # it judges the device tests; before, such a loss there was always red.
+        record = ("UI_FACT app process 21345 started 23:11:15.5 UTC, its code ran from 23:11:24.3 UTC\n"
+                  "UI_FACT app lifecycle foreground at 23:11:24.9 UTC\nUI_FACT app lifecycle active at 23:11:25.1 UTC\n")
+        failed = "Test Case '-[AlbumistUITests.DeviceConditionUITests test02_LowBatteryAndLowPowerModeWording]' failed (233.198 seconds).\n"
+        log = LOST_UP.replace("{extra}", "").replace(record, "").replace(failed, failed + record)
+        log = log.replace("DeviceConditionUITests test02_LowBatteryAndLowPowerModeWording", "FlowUITests test1d_TripWorkshop")
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(LOST_UP_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LOST_UP_REASON), reasons)
+        self.assertEqual(ui_tests.decide(65, log.replace(record, ""), bundle=list(LOST_UP_BUNDLE))[0], "fail")
+
+
+class ContrastLateLaunchTests(unittest.TestCase):
+    """28.11. (coordinator, from PR #37): a late start in a test other than the device tests is
+    repeated once too, now that every launch prints its clock."""
+
+    def test_with_the_launch_clock_it_is_a_late_launch(self):
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n")
+        verdict, reasons = ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "retry", reasons)
+        self.assertTrue(reasons[0].startswith(ui_tests.LATE_LAUNCH_REASON))
+        self.assertIn("141 s after the launch request", reasons[0])
+
+    def test_without_it_the_start_cannot_be_judged_and_stays_red(self):
+        # As in job 141071110442 before the fix: the gap the launch clock closes.
+        log = CONTRAST_LATE.replace("{clock}", "")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_the_next_launchs_process_is_not_this_ones(self):
+        # A launch that started no process, then one that did: not one launch that came late.
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n").replace(
+            "UI_FACT app process 19656", "UI_FACT clock 19:08:59.0 launch\nUI_FACT app process 19656")
+        self.assertEqual(ui_tests.decide(65, log, bundle=list(CONTRAST_LATE_BUNDLE))[0], "fail")
+
+    def test_a_crash_report_keeps_it_red(self):
+        log = CONTRAST_LATE.replace("{clock}", "UI_FACT clock 19:06:41.6 launch\n")
+        verdict, _ = ui_tests.decide(65, log, crash_reports=["/x/Albumist-2026.ips"], bundle=list(CONTRAST_LATE_BUNDLE))
+        self.assertEqual(verdict, "fail")
 
 
 class LostWhileUpTests(unittest.TestCase):
@@ -2406,6 +2594,76 @@ class LateLaunchTests(unittest.TestCase):
     def test_another_finding_in_the_result_bundle_keeps_it_red(self):
         verdict, _ = ui_tests.decide(65, LATE_LAUNCH, bundle=["result bundle: XCTAssertTrue failed - no plan"])
         self.assertEqual(verdict, "fail")
+
+
+class CrashSummaryTests(unittest.TestCase):
+    """Device test03 in UI run 46231233600 (job 141247987362): SIGSEGV on thread 21 while the
+    main thread loaded an accessibility bundle; the first 6000 characters held only part of the
+    main thread, so the crash could not be placed. The summary names the faulting thread."""
+
+    @staticmethod
+    def report(**body) -> str:
+        header = json.dumps({"app_name": "Albumist", "bug_type": "309"})
+        main = {"frames": [{"imageIndex": 1, "symbol": "NSClassFromString", "symbolLocation": 12}] * 40}
+        filler = [{"frames": [{"imageIndex": 1, "symbol": "mach_msg2_trap"}]} for _ in range(20)]
+        crashed = {"name": "worker", "queue": "com.apple.root.default-qos",
+                   "frames": [{"imageIndex": 0, "symbol": "AppModel.thing()", "symbolLocation": 300},
+                              {"imageIndex": 2, "imageOffset": 4242}]}
+        content = {"exception": {"type": "EXC_BAD_ACCESS", "signal": "SIGSEGV", "subtype": "KERN_INVALID_ADDRESS at 0x000000000000012c"},
+                   "termination": {"namespace": "SIGNAL", "indicator": "Segmentation fault: 11"},
+                   "faultingThread": 21, "threads": [main] + filler + [crashed],
+                   "usedImages": [{"name": "Albumist.debug.dylib"}, {"name": "Foundation"}, {"path": "/x/libsystem"}]}
+        content.update(body)
+        return header + "\n" + json.dumps(content, indent=2)
+
+    def test_the_faulting_thread_is_named_with_its_frames_although_it_is_not_the_main_thread(self):
+        text = self.report()
+        self.assertNotIn("AppModel.thing", text[:6000])  # the old head would not have shown it
+        lines = ui_tests.crash_summary(text)
+        self.assertIn("exception EXC_BAD_ACCESS SIGSEGV KERN_INVALID_ADDRESS at 0x000000000000012c", lines)
+        self.assertIn("termination SIGNAL Segmentation fault: 11", lines)
+        self.assertIn("faulting thread 21 name worker queue com.apple.root.default-qos", lines)
+        self.assertIn("  0 Albumist.debug.dylib AppModel.thing() + 300", lines)
+        self.assertIn("  1 /x/libsystem +4242", lines)
+
+    def test_the_last_exception_backtrace_and_asi_are_kept_and_frames_are_capped(self):
+        frames = [{"imageIndex": 1, "symbol": f"f{n}"} for n in range(40)]
+        lines = ui_tests.crash_summary(self.report(lastExceptionBacktrace=frames, asi={"libsystem_c.dylib": ["abort() called"]}))
+        self.assertTrue(any(line.startswith("asi ") and "abort() called" in line for line in lines))
+        start = lines.index("last exception backtrace")
+        self.assertEqual(lines[start + 1:], [f"  {n} Foundation f{n}" for n in range(ui_tests.CRASH_FRAMES)])
+
+    def test_text_that_is_no_ips_report_gives_nothing(self):
+        for text in ["", "Incident Identifier: X\nProcess: Albumist", '{"a": 1}\n{"threads": "no list"}', '{}\n[1, 2]',
+                     "{}\n{broken"]:
+            self.assertEqual(ui_tests.crash_summary(text), [], text)
+
+    def test_a_faulting_thread_out_of_range_still_gives_the_exception(self):
+        lines = ui_tests.crash_summary(self.report(faultingThread=99))
+        self.assertTrue(lines[0].startswith("exception EXC_BAD_ACCESS"))
+        self.assertFalse(any(line.startswith("faulting thread") for line in lines))
+
+    def test_the_report_prints_the_summary_before_the_head(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "Albumist-2026-11-29-062637.ips")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.report())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                ui_tests.print_crash_reports([path], "device first")
+        printed = out.getvalue().splitlines()
+        first_head = next(n for n, line in enumerate(printed) if line.startswith("UI_CRASH "))
+        summary = [n for n, line in enumerate(printed) if line.startswith("UI_CRASH_SUMMARY ")]
+        self.assertTrue(summary and max(summary) < first_head)
+        self.assertIn("UI_CRASH_SUMMARY faulting thread 21 name worker queue com.apple.root.default-qos", printed)
+
+    def test_wrongly_typed_fields_never_raise(self):
+        # A damaged or foreign report: no summary, but the run goes on (second review of 976b084).
+        for body in [{"exception": "x"}, {"termination": [1]}, {"usedImages": 3}, {"threads": [{"frames": {"a": 1}}], "faultingThread": 0},
+                     {"threads": [{"frames": 7}], "faultingThread": 0}, {"lastExceptionBacktrace": {"a": 1}}, {"lastExceptionBacktrace": 5}]:
+            self.assertIsInstance(ui_tests.crash_summary(self.report(**body)), list, body)
+        self.assertEqual(ui_tests.crash_summary("{}\n" + "[" * 100_000 + "]" * 100_000), [])
+
 
 
 if __name__ == "__main__":

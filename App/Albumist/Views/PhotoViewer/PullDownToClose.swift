@@ -29,6 +29,11 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
         let moved = recognizer.translation(in: recognizer.view)
         let distance = max(moved.y, 0)
+        // For a UI run's record (Z9, a first swipe without effect): when the pull began and how
+        // it ended, with the way moved; never each move.
+        if ProgressLineLog.isOn, recognizer.state != .changed {
+            ProgressLineLog.mark("viewer gesture pull \(recognizer.state.recordName) at \(Int(moved.x)),\(Int(moved.y))")
+        }
         switch recognizer.state {
         case .began, .changed: changed(distance)
         case .ended: ended(distance, abs(moved.x), recognizer.velocity(in: recognizer.view).y)
@@ -46,6 +51,8 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             let moved = pan.translation(in: pan.view)
+            // For a UI run's record: the way moved when UIKit asks (it begins when more down than sideways).
+            if ProgressLineLog.isOn { ProgressLineLog.mark("viewer gesture pull asked to begin at \(Int(moved.x)),\(Int(moved.y))") }
             return moved.y > 0 && moved.y > abs(moved.x)
         }
 

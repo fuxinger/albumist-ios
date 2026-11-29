@@ -89,8 +89,8 @@ started while simctl was being asked counts too).
 Anything else is never repeated: a real failure stays red. That includes XCTest losing the
 app at a launch ("Application ... does not have a process ID", device test 04 of UI run
 44066730498): it is not repeated (one exception below), but the verdict says which side it points at
-(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device
-tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
+(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device,
+accessibility and map tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
 a crash report means the app crashed; a process that started 30 s or more after the test's
 "UI_FACT clock T launch" means the simulator began the launch late (simulator/XCTest side);
 a process that started at once means the app itself did not come up in time (app side);
@@ -146,6 +146,10 @@ INFRA = [
     # SIGTERM to a runner that had not started a test yet (the simulator was going away).
     (re.compile(r"Test crashed with signal term (?:before establishing connection|while preparing to run tests)"),
      "test runner stopped before the tests"),
+    # Put in by `runner_hung` (decide): XCTest waited RUNNER_HUNG_AFTER s or more for a runner
+    # that never started a test and then stopped it with SIGABRT (flow-other, job 141057598167,
+    # load 687: "Running tests..." then 900 s nothing). Only then; any other abrt stays real.
+    (re.compile(r"test runner hung before its first test \(XCTest stopped it\)"), "test runner hung before the tests"),  # RUNNER_HUNG_REASON
     # Written by this script's watchdog (run_pass): the simulator left "Booted" before the first
     # test started, so the pass was stopped instead of waiting for xcodebuild to notice.
     (re.compile(r"^UI_WATCHDOG simulator \S+ left Booted"), "simulator shut down before the tests (watchdog)"),
@@ -432,7 +436,9 @@ def late_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
                 break
             launch = LAUNCH_CLOCK.search(earlier) if launch is None else launch
         for later in lines[index + 1:]:
-            if STARTED.search(later):
+            # The next launch's process is not this launch's (second review of PR #40: a launch
+            # that started none, then a good one, read as one launch 303 s late).
+            if STARTED.search(later) or LAUNCH_CLOCK.search(later):
                 break
             process = process or APP_PROCESS.search(later)
         if not (launch and process):
@@ -446,8 +452,11 @@ def late_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
 
 
 LOST_UP_REASON = "app up, XCTest lost it:"
+RUNNER_HUNG_REASON = "test runner hung before the tests"
 # Reasons for which a pass is repeated once only; a repeat that is not green is red, never "no result".
-ONE_REPEAT = (LATE_LAUNCH_REASON, LOST_UP_REASON)
+# A runner that hangs before its first test again is a finding too (second review of PR #40: a hang
+# in the test bundle's own start would hang every time, and "no result" would invite a third run).
+ONE_REPEAT = (LATE_LAUNCH_REASON, LOST_UP_REASON, RUNNER_HUNG_REASON)
 
 
 def lost_while_up(log: str, crash_reports: list[str] | None = None) -> list[str]:
@@ -515,6 +524,30 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
     return "\n".join(kept), [b for b in bundle if not DAEMON_LOST.search(b)], reasons
 
 
+RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
+RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
+RUNNER_HUNG_AFTER = 600
+# A test class's suite that started (its class setUp is test code); "All tests" and the bundle's
+# own suite start before any test code runs.
+SUITE_STARTED = re.compile(r"Test Suite '(?!All tests'|Selected tests'|AlbumistUITests\.xctest')[^']+' started")
+RUNNER_HUNG_LINE = "test runner hung before its first test (XCTest stopped it)"
+
+
+def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
+    """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
+    line), only when no test or test class started and XCTest's testing had run RUNNER_HUNG_AFTER s
+    or more (its "elapsed -- Testing started completed") before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
+    while preparing to run tests"). No app code ran then. Unchanged otherwise: an abrt after a
+    short wait, or once a test started, is a crash and stays red."""
+    if STARTED.search(log) or SUITE_STARTED.search(log) or not RUNNER_ABRT.search(log):
+        return log, bundle
+    waits = [float(m.group(1)) for m in RUNNER_WAIT.finditer(log)]
+    if not waits or max(waits) < RUNNER_HUNG_AFTER:
+        return log, bundle
+    # The bundle's finding for it is the same stop: left out (an infrastructure line, like in the log).
+    return RUNNER_ABRT.sub(RUNNER_HUNG_LINE, log), [f for f in bundle if not RUNNER_ABRT.search(f)]
+
+
 def decide(status: int, log: str, crash_reports: list[str] | None = None, probe: str = "",
            bundle: list[str] | None = None, earlier: str = "") -> tuple[str, list[str]]:
     """("pass" | "retry" | "fail", reasons) for one finished pass.
@@ -539,6 +572,7 @@ def decide(status: int, log: str, crash_reports: list[str] | None = None, probe:
             return "fail", [f"no test passed: {skipped} skipped themselves (XCTSkip), so the group tested nothing"]
         return "pass", []
     log, bundle, daemon = daemon_crash(log, list(bundle or []))
+    log, bundle = runner_hung(log, bundle)
     real, infra = scan(log)
     infra[:0] = daemon
     up = lost_while_up(log, crash_reports)
@@ -1689,15 +1723,76 @@ def report(text: str, status: int, label: str) -> None:
         print(f"UI_RESTART_CONTEXT {label} {line}")
 
 
+CRASH_FRAMES = 25
+
+
+def crash_summary(text: str) -> list[str]:
+    """`crash_lines`, never raising: a damaged or foreign report must not end the group without
+    its retry and result (second review of 976b084)."""
+    try:
+        return crash_lines(text)
+    except Exception:  # noqa: BLE001 - only a report: the run goes on without its summary
+        return []
+
+
+def crash_lines(text: str) -> list[str]:
+    """The decisive part of an .ips crash report (a JSON header line, then a JSON body): the
+    exception, the termination, the faulting thread with its name, queue and first CRASH_FRAMES
+    frames (image and symbol), the app's last exception backtrace and `asi`. Device test03 in UI
+    run 46231233600 (job 141247987362): SIGSEGV on thread 21, but the first 6000 characters
+    printed only part of the main thread, and the result bundle's upload failed, so the crash
+    could be placed neither in the app nor in the system. [] when the text is no such report."""
+    _, _, rest = text.partition("\n")
+    try:
+        body = json.loads(rest)
+    except ValueError:
+        return []
+    if not isinstance(body, dict) or not isinstance(body.get("threads"), list):
+        return []
+    images = [image.get("name") or image.get("path") or "?" for image in body.get("usedImages") or [] if isinstance(image, dict)]
+
+    def frame(entry: dict) -> str:
+        index = entry.get("imageIndex")
+        image = images[index] if isinstance(index, int) and 0 <= index < len(images) else "?"
+        symbol = entry.get("symbol") or f"+{entry.get('imageOffset', '?')}"
+        return f"{image} {symbol}" + (f" + {entry['symbolLocation']}" if "symbolLocation" in entry else "")
+
+    lines = []
+    exception = body.get("exception") or {}
+    if exception:
+        lines.append("exception " + " ".join(str(exception.get(key)) for key in ("type", "signal", "subtype") if exception.get(key)))
+    termination = body.get("termination") or {}
+    if termination:
+        lines.append("termination " + " ".join(str(termination.get(key)) for key in ("namespace", "indicator") if termination.get(key)))
+    if body.get("asi"):
+        lines.append(f"asi {json.dumps(body['asi'], ensure_ascii=False)[:600]}")
+    threads = body["threads"]
+    faulting = body.get("faultingThread")
+    if isinstance(faulting, int) and 0 <= faulting < len(threads) and isinstance(threads[faulting], dict):
+        thread = threads[faulting]
+        lines.append(f"faulting thread {faulting}" + "".join(f" {key} {thread[key]}" for key in ("name", "queue") if thread.get(key)))
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate((thread.get("frames") or [])[:CRASH_FRAMES])
+                  if isinstance(entry, dict)]
+    backtrace = body.get("lastExceptionBacktrace") or []
+    if backtrace:
+        lines.append("last exception backtrace")
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate(backtrace[:CRASH_FRAMES]) if isinstance(entry, dict)]
+    return lines
+
+
 def print_crash_reports(paths: list[str], label: str) -> None:
     for path in paths:
         print(f"UI_CRASH_REPORT {label} {path}")
         try:
             with open(path, encoding="utf-8", errors="replace") as report_file:
-                head = report_file.read(6000)
+                text = report_file.read()
         except OSError as error:
-            head = str(error)
-        for line in head.splitlines()[:150]:
+            text = str(error)
+        # The decisive lines first (the faulting thread need not be the main thread), then the
+        # head of the report as before.
+        for line in crash_summary(text):
+            print(f"UI_CRASH_SUMMARY {line}")
+        for line in text[:6000].splitlines()[:150]:
             print(f"UI_CRASH {line}")
 
 
@@ -1789,6 +1884,7 @@ def run_phase(args, only: list[str], skip: list[str], increase_contrast: bool, f
                     # review: "no result" would hide it).
                     final = "fail"
                     cause = "a late launch" if any(r.startswith(LATE_LAUNCH_REASON) for r in retry_reasons) \
+                        else "a runner that hung before its first test" if RUNNER_HUNG_REASON in retry_reasons \
                         else "an app XCTest lost although it came up"
                     reasons = [f"the repeat after {cause} was not green either (counted as red)"] + reasons
                 again = daemon_crash_tests(first_log) & daemon_crash_tests(text)
@@ -2175,6 +2271,38 @@ def collect_console(udid: str, out: str, name: str, label: str, run=sh) -> str:
     return text
 
 
+def geometry_bursts(lines: list[str], gap: float = 2.0, limit: int = 40) -> list[str]:
+    """Z7: when SwiftUI's "Geometry action is cycling" came, to the tenth of a second, in bursts
+    (lines at most `gap` s apart). The minutes of UI_RUNTIME_WARNING could not place them: in
+    UI run 46223139395 the device group had 29 such lines, 7 in each minute with a launch, and
+    none of the app's 28 watched geometry actions logged a cycle. A burst's time beside the
+    tests' `UI_FACT clock` lines and launches names the screen it came on."""
+    bursts: list[list] = []
+    for line in lines:
+        if "Geometry action is cycling" not in line:
+            continue
+        match = re.match(r"\d{4}-\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+)", line)
+        if not match:
+            continue
+        hours, minutes, seconds = int(match.group(1)), int(match.group(2)), float(match.group(3))
+        at = hours * 3600 + minutes * 60 + seconds
+        if bursts and at < bursts[-1][1] - 43200:
+            at += 86400  # past midnight
+        if bursts and at - bursts[-1][1] <= gap:
+            bursts[-1][1] = at
+            bursts[-1][2] += 1
+        else:
+            bursts.append([at, at, 1])
+
+    def clock(at: float) -> str:
+        return f"{int(at // 3600) % 24:02d}:{int(at % 3600 // 60):02d}:{at % 60:04.1f}"
+
+    shown = [f"UI_GEOMETRY_BURST {clock(start)} to {clock(end)}: {count}x" for start, end, count in bursts[:limit]]
+    if len(bursts) > limit:
+        shown.append(f"UI_GEOMETRY_BURST ... {len(bursts) - limit} more")
+    return shown
+
+
 def swiftui_warnings(path: str) -> int:
     """Prints the app's unique runtime warnings; 1 when a navigation link leads nowhere."""
     try:
@@ -2200,6 +2328,8 @@ def swiftui_warnings(path: str) -> int:
         per = minutes.get(key, {})
         at = ", ".join(f"{m} {n}x" for m, n in sorted(per.items())[:12]) + (" ..." if len(per) > 12 else "")
         print(f"UI_RUNTIME_WARNING {count:>7} {key}" + (f" | at {at}" if at else ""))
+    for line in geometry_bursts(lines):
+        print(line)
     text = "\n".join(lines)
     if re.search(r"Publishing changes from within view updates|Modifying state during view update", text, re.I):
         print("::warning::SwiftUI state was changed during a view update (see UI_RUNTIME_WARNING)")

@@ -12,7 +12,8 @@ struct PhotoGridZoomLandingTests {
         #expect(landing.reported(contentHeight: 13_648) == nil, "still the old size: not yet")
         #expect(landing.reported(contentHeight: 7_351) == 7, "the new size is there")
         #expect(landing.reported(contentHeight: 7_351) == nil, "the same size again: asked already")
-        #expect(landing.landed() == nil, "nothing left at the landing")
+        #expect(landing.landed() == 7, "once more as the grid is laid out at the landing")
+        #expect(landing.landed() == nil, "nothing left after that")
     }
 
     /// The lazy grid's height settles over several reports, and the first ask went by an estimate:
@@ -29,8 +30,25 @@ struct PhotoGridZoomLandingTests {
         #expect(landing.reported(contentHeight: 3_283) == 7)
         #expect(landing.reported(contentHeight: 3_290) == 7)
         #expect(landing.reported(contentHeight: 3_300) == nil, "at most four asks a step")
-        #expect(landing.landed() == nil, "asked already, nothing left at the landing")
+        #expect(landing.landed() == 7, "once more at the landing")
+        #expect(landing.landed() == nil, "then nothing left")
         #expect(landing.reported(contentHeight: 3_000) == nil, "landed: the user's scrolling is plain again")
+    }
+
+    /// Finding Z8 (job 141063833102, after the page was away): asked at 11617, 7339 and 7335, the
+    /// scroll view then went 627, 92, 993 by itself with the height unchanged, and the photo pinched
+    /// on ended at y -88 instead of 319: the lazy grid's estimate of the rows above put it there,
+    /// and no new height asked again. At the landing the photo is asked once more, as the grid is
+    /// laid out by then.
+    @Test func aPhotoAskedBeforeTheLandingIsAskedOnceMoreAtIt() {
+        var landing = PhotoGridZoomLanding<Int>()
+        landing.asked(4, contentHeight: 13_624)
+        #expect(landing.reported(contentHeight: 11_617) == 4)
+        #expect(landing.reported(contentHeight: 7_339) == 4)
+        #expect(landing.reported(contentHeight: 7_335) == 4)
+        #expect(landing.landed() == 4, "the scroll view moved by itself after the last ask: once more")
+        #expect(landing.reported(contentHeight: 7_330) == nil, "the confirming ask is the last")
+        #expect(landing.landed() == nil)
     }
 
     @Test func aStepWhoseSizeNeverShowedAsksAtTheLanding() {

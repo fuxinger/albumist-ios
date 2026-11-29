@@ -319,32 +319,34 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 # Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a test that hangs or fails twice
 # at the same place without a proven app fault is switched within an hour to "report only,
 # counted" by the strand itself, with a line in the findings, and investigated on; after the fix
-# the entry goes and the test is hard again. Real app faults always block. An entry names one test
-# and the exact end of its error text (at least REPORT_ONLY_MIN characters; before it only what
-# XCTest puts in front, like "failed - " or "Failed to launch <app at 0x...>"). A job counts as
-# "reported" (green for the gate, named in every verdict) only when every failed test has error
-# lines, each of them listed for exactly that test, and the log shows nothing else that
-# ui_tests.py counts as real (crash, hang, build failure, accessibility finding, issue, time
-# allowance), no crash report, no XCTest restart and no test that started and never ended.
-# An accessibility finding line (A11Y_FAIL) passes only when an entry names it exactly (a11y_fail).
+# the entry goes and the test is hard again. Real app faults always block. An entry names one test,
+# its exact failure text (at least REPORT_ONLY_MIN characters) and the two jobs it failed in.
+# Simplified after the second review (round 2 found a false green): every line of the log is
+# allowed only when it is one of these, otherwise the job stays red:
+#   - a line of a listed test: started, passed, failed, skipped, or its error line whose text is
+#     exactly the listed failure, after nothing or one of XCTest's prefixes (REPORT_ONLY_PREFIX);
+#   - the summary of failures (a failed suite, "Executed n tests, with m failures");
+#   - an A11Y_FAIL line that the entry names exactly (a11y_fail);
+#   - any line that ui_tests.py does not count as real (ui_tests.REAL), and is no crash report,
+#     no XCTest restart and no hang.
+# Every failed test needs at least one listed error line, and no test may start and never end.
 REPORT_ONLY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-report-only.json")
 REPORT_ONLY_MIN = 20
-REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "since")
+REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "jobs", "since")
 REPORT_ONLY_TEST = re.compile(r"^\w+/\w+$")
-# The reasons of ui_tests.REAL that the listed failures themselves write (their error and failed lines).
-REPORT_ONLY_OWN = ("a test failed", "a test suite failed", "an error was recorded", "failures counted")
+REPORT_ONLY_PREFIX = re.compile(r"^(?:failed - |Failed to launch <[^<>]*> )?")
 REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_HANG\b(?!_)")
+REPORT_ONLY_SUMMARY = re.compile(r"^Test Suite '[^']*' failed\b|^\s*Executed \d+ tests?, with [1-9]\d* failures? \(")
 GITHUB_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
-FAILED_CASE = re.compile(r"Test Case '-\[AlbumistUITests\.(\w+) (\w+)\]' failed")
-ERROR_LINE = re.compile(r": error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$", re.M)
-CASE_LINE = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
+CASE_LINE = re.compile(r"^Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)\b")
+ERROR_LINE = re.compile(r"^\S*:\d*:? error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$")
 
 
 def report_only_entries(path: str | None = None) -> list[dict]:
     """The entries of `path` (none when the file is missing). An entry without every field of
     REPORT_ONLY_FIELDS, with a test that is not Class/test, a failure text shorter than
-    REPORT_ONLY_MIN or evidence that does not name two jobs or runs is an error: a vague entry
-    would turn real reds into reports."""
+    REPORT_ONLY_MIN or fewer than two different jobs is an error: a vague entry would turn real
+    reds into reports."""
     path = path or REPORT_ONLY_FILE
     try:
         with open(path, encoding="utf-8") as file:
@@ -353,14 +355,15 @@ def report_only_entries(path: str | None = None) -> list[dict]:
         return []
     for entry in entries:
         missing = [f for f in REPORT_ONLY_FIELDS if not str(entry.get(f, "")).strip()]
-        runs = set(re.findall(r"\b\d{9,}\b", str(entry.get("evidence", ""))))
+        jobs = entry.get("jobs")
         a11y = entry.get("a11y_fail", [])
         if (missing or len(str(entry["failure"]).strip()) < REPORT_ONLY_MIN
-                or not REPORT_ONLY_TEST.match(str(entry["test"])) or len(runs) < 2
+                or not REPORT_ONLY_TEST.match(str(entry["test"]))
+                or not isinstance(jobs, list) or len({j for j in jobs if isinstance(j, int)}) < 2
                 or not isinstance(a11y, list) or any(len(str(a).strip()) < REPORT_ONLY_MIN for a in a11y)):
             raise ValueError(f"{path}: entry {entry!r} needs {', '.join(REPORT_ONLY_FIELDS)}, a test "
                              f"Class/test, a failure text of at least {REPORT_ONLY_MIN} characters and two "
-                             "job or run ids as evidence (a11y_fail: a list of exact texts)")
+                             "different job ids in jobs (a11y_fail: a list of exact texts)")
     return entries
 
 
@@ -370,43 +373,53 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
     if not entries:
         return []
     import ui_tests  # the same list of real failures that decides the group's own verdict
-    lines = [GITHUB_STAMP.sub("", line) for line in log.splitlines()]
-    failed = {f"{c}/{t}" for c, t in FAILED_CASE.findall(log)}
-    errors: dict[str, list[str]] = {}
-    for module, c, t, message in ERROR_LINE.findall(log):
-        if module != ui_tests.TARGET:
-            return []
-        errors.setdefault(f"{c}/{t}", []).append(message.rstrip())
-    if not failed or not failed >= set(errors):
-        return []
-    started, ended = set(), set()
-    for c, t, state in CASE_LINE.findall(log):
-        (started if state == "started" else ended).add(f"{c}/{t}")
-    if started - ended:
-        return []  # a test that never ended (killed, hung, the runner lost)
-    used = []
-    for test in sorted(failed):
-        mine = [e for e in entries if e["test"] == test]
-        if not errors.get(test):
-            return []
-        for message in errors[test]:
-            hit = next((e for e in mine if message.endswith(e["failure"].strip())), None)
-            if hit is None:
-                return []
-            if hit not in used:
-                used.append(hit)
-    allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
-    for line in lines:
+    listed = {e["test"] for e in entries}
+    used: list[dict] = []
+    running: set[str] = set()
+    failed: set[str] = set()
+    explained: set[str] = set()
+    a11y_lines: list[str] = []
+    for raw in log.splitlines():
+        line = GITHUB_STAMP.sub("", raw).strip()
+        if line.startswith("UI_LIVE "):
+            line = line[len("UI_LIVE "):].strip()
         if REPORT_ONLY_ALWAYS_RED.search(line):
             return []
-        for pattern, reason in ui_tests.REAL:
-            if reason in REPORT_ONLY_OWN or not pattern.search(line):
+        if case := CASE_LINE.match(line):
+            module, test, state = case.group(1), f"{case.group(2)}/{case.group(3)}", case.group(4)
+            if module != ui_tests.TARGET:
+                return []
+            if state == "started":
+                if test in running:
+                    return []  # started again before it ended
+                running.add(test)
                 continue
-            body = re.sub(r"^(?:UI_LIVE )?A11Y_FAIL ", "", line).strip()
-            if reason == "accessibility finding" and line.lstrip().startswith(("A11Y_FAIL", "UI_LIVE A11Y_FAIL")) \
-                    and body in allowed:
-                continue
+            running.discard(test)
+            if state == "failed":
+                if test not in listed:
+                    return []
+                failed.add(test)
+            continue
+        if error := ERROR_LINE.match(line):
+            module, test, message = error.group(1), f"{error.group(2)}/{error.group(3)}", error.group(4).rstrip()
+            rest = REPORT_ONLY_PREFIX.sub("", message, count=1)
+            hit = next((e for e in entries if e["test"] == test and rest == e["failure"].strip()), None)
+            if module != ui_tests.TARGET or hit is None:
+                return []
+            explained.add(test)
+            if hit not in used:
+                used.append(hit)
+            continue
+        if REPORT_ONLY_SUMMARY.search(line):
+            continue
+        if line.startswith("A11Y_FAIL "):
+            a11y_lines.append(line[len("A11Y_FAIL "):].strip())
+            continue
+        if any(pattern.search(line) for pattern, _ in ui_tests.REAL):
             return []
+    allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
+    if running or not failed or failed != explained or any(a not in allowed for a in a11y_lines):
+        return []
     return used
 
 

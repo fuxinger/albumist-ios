@@ -451,8 +451,9 @@ class RedFromTheLogTests(unittest.TestCase):
         twice at the same place without an app fault is listed in ui-report-only.json; a job whose
         every failure is listed counts as reported (green for the gate, warned), anything else red."""
         entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
-                 "failure": "contrast audit hung after its one retry", "finding": "A28",
-                 "evidence": "jobs 141323131322, 141398073012", "since": "29.11. App/Bau"}
+                 "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry", "finding": "A28",
+                 "evidence": "jobs 141323131322, 141398073012", "jobs": [141323131322, 141398073012],
+                 "since": "29.11. App/Bau"}
         hang = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests "
                 "test2_EnglishMainScreens] : failed - en plan lower: 1 accessibility finding(s): contrast audit "
                 "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
@@ -493,8 +494,23 @@ class RedFromTheLogTests(unittest.TestCase):
         stamped = "".join("2026-11-29T12:42:21.1885200Z " + line + "\n" for line in (a11y + hang).splitlines())
         self.assertEqual(ui_evidence.reported_only(stamped, [named]), [named])
         self.assertEqual(ui_evidence.reported_only(stamped + "A11Y_FAIL settings | contrast | 2.1\n", [named]), [])
-        # Only XCTest's own words may come before the listed text, nothing after it; a test of
-        # another target with the same class name is not covered.
+        # Second review round 2 (06781a01): a line that ui_tests.py counts as real is allowed only as a
+        # line of a listed test, never elsewhere (another failed test in the new form, a build
+        # error, a compiler error, a failed test of another target).
+        for extra in ("Test case 'AlbumistUITests.MapUITests/test1()' failed on 'Clone 1' (3 s)\n",
+                      "xcodebuild: error: Failed to build workspace Albumist\n",
+                      "/x/Foo.swift:3:1: error: cannot find 'x' in scope\n",
+                      "Test Case '-[OtherTests.X test1]' failed (1 s).\n",
+                      "Test Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' started.\n" * 2):
+            self.assertEqual(ui_evidence.reported_only(hang + extra, [entry]), [], extra)
+        # The summary lines of the listed failure pass.
+        summary = ("Test Suite 'AccessibilityUITests' failed at 2026-11-29 12:47:42.114.\n"
+                   "\t Executed 1 test, with 1 failure (0 unexpected) in 1526.9 (1527.0) seconds\n")
+        self.assertEqual(ui_evidence.reported_only(hang + summary, [entry]), [entry])
+        # Only XCTest's own words may come before the listed text ("failed - ", "Failed to launch
+        # <...> "), nothing else and nothing after it; a test of another target is not covered.
+        assertion = hang.replace("failed - en plan", "XCTAssertEqual failed - layout broken - en plan")
+        self.assertEqual(ui_evidence.reported_only(assertion, [entry]), [])
         self.assertEqual(ui_evidence.reported_only(hang.replace("its one retry", "its one retry, and more"), [entry]), [])
         self.assertEqual(ui_evidence.reported_only(hang.replace("AlbumistUITests.", "OtherUITests."), [entry]), [])
         with tempfile.TemporaryDirectory() as folder:
@@ -519,7 +535,7 @@ class RedFromTheLogTests(unittest.TestCase):
                 json.dump({"entries": [dict(entry, failure="hung")]}, f)
             with self.assertRaises(ValueError):
                 ui_evidence.report_only_entries(path)
-            for vague in (dict(entry, failure="hung" + " " * 30), dict(entry, evidence="job 141323131322"),
+            for vague in (dict(entry, failure="hung" + " " * 30), dict(entry, jobs=[141323131322, 141323131322]), dict(entry, jobs="141323131322 141398073012"),
                           dict(entry, test="AccessibilityUITests/"), dict(entry, a11y_fail="audit hung")):
                 with open(path, "w") as f:
                     json.dump({"entries": [vague]}, f)

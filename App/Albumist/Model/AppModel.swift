@@ -729,6 +729,18 @@ final class AppModel {
 
     @ObservationIgnored private var bootstrapTask: Task<Void, Never>?
 
+    #if DEBUG
+    /// AlbumistTests only: the app as after `load`, on a store and a pipeline of the test (a
+    /// temporary database, a library in memory), so the app's own run code (`startAnalysis`,
+    /// the end of a run, `sceneBecameActive`) is tested without Photos (AppModelDiskFullRestartTests).
+    func attachForTesting(store: AlbumistStore, pipeline: AnalysisPipeline, access: LibraryAccess = .full) {
+        self.store = store
+        self.pipeline = pipeline
+        self.access = access
+        phase = .ready
+    }
+    #endif
+
     private func load() async {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
@@ -910,6 +922,21 @@ final class AppModel {
             /// Album records wait until Albumist may see all photos (to check the library).
             case waiting
         }
+
+        /// The card after a restore at launch: shown when something came back, or still shown
+        /// from earlier in this start (album records that waited for photo access and followed).
+        /// What became of album records and history replaces what the card said before.
+        static func after(_ outcome: SafetyBackupRestore, date: Date, previous: BackupRestore?) -> BackupRestore? {
+            guard outcome.restored || previous != nil else { return previous }
+            var albums = previous?.albums ?? .noAlbums
+            switch outcome.albums {
+            case .included?: albums = .included
+            case .otherLibrary?: albums = .otherLibrary
+            case .waiting?: albums = .waiting
+            case nil: break
+            }
+            return BackupRestore(date: date, albums: albums)
+        }
     }
     @ObservationIgnored private var safetyBackupTask: Task<Void, Never>?
 
@@ -922,7 +949,13 @@ final class AppModel {
 
     static func safetyBackupDate() -> Date? {
         guard let url = try? safetyBackupURL() else { return nil }
-        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        return safetyBackupDate(at: url)
+    }
+
+    /// When the copy at `url` was last written ("Zuletzt gesichert" under the history); nil
+    /// without a copy, and then the history says nothing about a backup.
+    static func safetyBackupDate(at url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
     /// Copies the decisions shortly after a change (several changes in a row are one write),
@@ -979,26 +1012,24 @@ final class AppModel {
         // The order of what comes back is `SafetyBackup.restoreAtLaunch` (AlbumistStore, tested on
         // Linux: RebuildRestoreTests); the photo access is asked only when album records wait.
         let outcome = await backup.restoreAtLaunch(into: store) { await self.belongsToThisLibrary(backup) }
-        let restored = outcome.restored
-        var albums = restoredFromBackup?.albums ?? .noAlbums
         switch outcome.albums {
-        case .included?:
-            albums = .included
         case .otherLibrary?:
             // Another library (new iPhone with new album identifiers): the old album
             // records would read as "deleted by you". The copy is renewed without them.
-            albums = .otherLibrary
             saveSafetyBackup(immediately: true)
         case .waiting?:
-            albums = .waiting
             pendingLibraryRestore = backup
-        case nil:
+        case .included?, nil:
             break
         }
-        if restored || restoredFromBackup != nil {
-            restoredFromBackup = BackupRestore(date: backup.createdAt, albums: albums)
-        }
-        return restored
+        // What the overview's card says (AppModelRestoreCardTests).
+        restoredFromBackup = BackupRestore.after(outcome, date: backup.createdAt, previous: restoredFromBackup)
+        return outcome.restored
+    }
+
+    /// "OK" on the card "Entscheidungen zurückgeholt": it goes and does not come back at this start.
+    func dismissRestoredFromBackup() {
+        restoredFromBackup = nil
     }
 
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide

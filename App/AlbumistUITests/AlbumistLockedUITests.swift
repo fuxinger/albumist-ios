@@ -7,10 +7,14 @@ import UIKit
 /// - test8, no free album left: "Anlegen" on a card opens the purchase sheet instead of making
 ///   the album (design E6 "Freie Alben verbraucht"); closed, the suggestion is still open.
 ///
+///   Then, on the same start, a plan of an area's list: the unlock card stands in reach
+///   without scrolling, and "Freischalten …" opens the purchase sheet.
+///
 /// test7 (one free album left: the unlock card instead of "Jetzt anlegen", "Die ersten 1 jetzt
 /// kostenlos anlegen" shrinks the plan, no free album left afterwards) ran here until 29.11.2026;
-/// it is checked without a simulator now (rebuild stage S6): AlbumistTests AppModelPurchaseTests
-/// and on Linux LockedPlanSourceTests and PurchaseRulesTests.
+/// its logic is checked without a simulator now (rebuild stage S6): AlbumistTests
+/// AppModelPurchaseTests and on Linux LockedPlanSourceTests and PurchaseRulesTests; what only
+/// the screen shows went into test8.
 ///
 /// The sheet is opened and closed, nothing is bought (no App Store account on the CI
 /// simulator); buying, restoring, Ask to Buy, failures and refunds are tested with StoreKit in
@@ -218,6 +222,55 @@ final class AlbumistLockedUITests: XCTestCase {
         }
         print("UI_STEP_OK purchase sheet after Anlegen (locked)")
         expectTheSheetSaysWhyAndNothingIsMade(tapped)
+        expectTheLockedPlanShowsTheUnlockCardInReach()
+    }
+
+    /// `test8`, on the same start: with no free album left every plan needs more albums than
+    /// are free, so the preview of an area's list shows the unlock card instead of "Alben jetzt
+    /// anlegen". What only the screen shows (the logic: LockedPlanSourceTests,
+    /// AppModelPurchaseTests): the card in reach without scrolling, above the tab bar, and its
+    /// "Freischalten …" opens the purchase sheet; closed, the plan still has its card. Moved
+    /// here from test7 (rebuild stage S6) without a launch or analysis of its own.
+    private func expectTheLockedPlanShowsTheUnlockCardInReach() {
+        let what = "locked plan without free albums"
+        let opened = UITestScreens.SuggestionList.cards(app).firstMatch.exists
+            ? UITestScreens.SuggestionList.createAll(app, what)
+            : UITestScreens.StartPage.openPlan(app, what)
+        print(opened ? "UI_STEP_OK \(what)" : "UI_STEP_MISSING \(what)")
+        XCTAssertTrue(opened, "No preview of an area's suggestions opened without free albums")
+        guard opened else { return }
+        let unlock = app.staticTexts["Albumist freischalten"]
+        let shown = unlock.waitForExistence(timeout: 10)
+        print(shown ? "UI_STEP_OK unlock card (locked)" : "UI_STEP_MISSING unlock card (locked)")
+        XCTAssertTrue(shown, "A plan without free albums shows no unlock card")
+        guard shown else { return }
+        // At the top of the plan, where "Alben jetzt anlegen" would be otherwise (fails the test itself).
+        expectInReach(unlock, "unlock card (locked)")
+        shot("74-locked-plan-unlock")
+        XCTAssertFalse(app.buttons["plan.apply"].exists, "A plan over the free albums offered \"Alben jetzt anlegen\"")
+        // "Freischalten …" opens the purchase sheet (design E6): the price (or "Preis wird
+        // geladen …", W7), "Kauf wiederherstellen", "Code einlösen", "Schließen" back to the plan.
+        let open = app.buttons["unlock.open"]
+        XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten …\" (unlock.open)")
+        guard tap(open, "open the purchase sheet from the plan (locked)", timeout: 5) else { return }
+        shot("74b-locked-purchase-sheet")
+        UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)")
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The plan lost its unlock card after the purchase sheet was closed")
+        back()
+    }
+
+    /// True once `element` is on screen and tappable without scrolling, above the tab bar.
+    @discardableResult
+    private func expectInReach(_ element: XCUIElement, _ what: String) -> Bool {
+        let tabs = app.tabBars.firstMatch
+        let reached = UITestWait.until("\(what) in reach without scrolling", timeout: 10) {
+            element.exists && element.isHittable && app.frame.contains(element.frame)
+                && (!tabs.exists || element.frame.maxY <= tabs.frame.minY + 1)
+        }
+        if !reached {
+            print("UI_FACT \(what): \(element.exists ? "\(element.frame)" : "missing"), tab bar \(tabs.exists ? "\(tabs.frame)" : "missing")")
+        }
+        return reached
     }
 
     /// `test8`: after a complete flow most suggestions are made, so without a card that offers

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistStore
 import AlbumistCore
+import AlbumistEngine
 import AlbumistTestSupport
 
 /// The plan half of DeviceConditionUITests.test06 here instead of on the simulator (rebuild
@@ -92,5 +93,51 @@ struct DiskFullPlanTests {
         #expect(made.first?.assetIDs == photos(10..<20))
         #expect(albums.filter { $0.title == "Rom" }.count == 1)
         #expect(try await store.openInterruptedPlan() == nil)
+    }
+}
+
+/// What the app does with a run that met a full disk (it threw SQLITE_FULL, no report): the
+/// analysis is not finished, no Pause stands, and it goes on by itself, a little later
+/// (`AppModel.retryUnattendedRun`) or when the app is back on screen (`sceneBecameActive` reads
+/// `needsResume`). The app's wiring of exactly this end is AlbumistTests
+/// `AppModelDiskFullRestartTests`; the pipeline's part (the next run ends with every photo) is
+/// `DeviceConditionRunTests.fullDiskDuringTheAnalysisThenSpaceAgainEndsWithEveryPhoto`.
+@Suite("Full disk during the analysis: the run goes on by itself")
+struct DiskFullRunEndTests {
+    @Test func aRunThatMetAFullDiskGoesOnByItself() {
+        let end = AnalysisRunEnd(report: nil, settings: OrganizationSettings(), pauseTapped: false,
+                                 catchUpRequested: false, mayStart: true)
+        #expect(!end.isFinished)
+        #expect(!end.keepsPause)
+        #expect(end.needsResume)
+        #expect(end.next == .retry)
+    }
+
+    /// The library `AppModelDiskFullRestartTests` gives the app: its first whole read meets the
+    /// full disk. The run ends with exactly that error (the app shows its words), and the next
+    /// run reads the library and finishes.
+    @Test func aRunWhoseReadMeetsAFullDiskEndsWithTheErrorAndTheNextFinishes() async throws {
+        actor FullDiskOnceReader: PhotoLibraryReading {
+            let base: InMemoryLibraryReader
+            private(set) var reads = 0
+            init(base: InMemoryLibraryReader) { self.base = base }
+            func access() async -> LibraryAccess { await base.access() }
+            func fetchAssets(includeHidden: Bool, knownDetails: [AssetID: Date]) async throws -> [AssetSnapshot] {
+                reads += 1
+                if reads == 1 { throw SQLiteError(code: 13, message: "database or disk is full") }
+                return try await base.fetchAssets(includeHidden: includeHidden, knownDetails: knownDetails)
+            }
+            func currentInventory() async throws -> CollectionInventory { try await base.currentInventory() }
+        }
+        var lib = LibraryBuilder()
+        let ids = lib.daily(from: "2026-03-01", to: "2026-03-10", at: Fixture.Places.munichHome, perDay: 2)
+        let store = try AlbumistStore(url: nil)
+        let pipeline = AnalysisPipeline(store: store, reader: FullDiskOnceReader(base: InMemoryLibraryReader(assets: lib.assets)),
+                                        analyzer: FakeContentAnalyzer(), geocoder: FakeGeocoder(), map: nil,
+                                        conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar)
+        await #expect(throws: SQLiteError.self) { _ = try await pipeline.run() }
+        let after = try await pipeline.run()
+        #expect(after.isComplete)
+        #expect(try await store.assetCount() == ids.count)
     }
 }

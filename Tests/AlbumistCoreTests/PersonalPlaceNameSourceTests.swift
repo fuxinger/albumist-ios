@@ -38,6 +38,14 @@ struct PersonalPlaceNameSourceTests {
         let body = branch[..<next]
         #expect(body.contains("nameFocused = true"))
         #expect(!body.contains("create(") && !body.contains("applyNow(") && !body.contains("setUserTitle("))
+        // The focus that button sets is the name field's own: `.focused($nameFocused)` in the
+        // field's modifiers (the keyboard itself is SwiftUI's; no UI test opens this page since S6,
+        // TEST_PLAN "Bekannte Lücken nach S6").
+        let code = AppSource.code(source, keepStrings: true)
+        let field = try #require(code.range(of: "TextField(\"Name für das Album\""), "no name field")
+        let chain = code[field.upperBound...].prefix(600)
+        #expect(chain.contains(".focused($nameFocused)"))
+        #expect(code.components(separatedBy: ".focused($nameFocused)").count == 2, "the focus belongs to more than the name field")
     }
 
     /// "Return in the name field left the suggestion": Return only closes the keyboard.

@@ -213,7 +213,10 @@ final class SQLiteDatabase {
     ///
     /// No file yet: nothing to check (a new install). A read-only connection that cannot read
     /// the file without writing (a hot rollback journal of an earlier build, `SQLITE_READONLY_*`)
-    /// leaves the check to the writing connection, as before; such a file has no log to lose.
+    /// leaves the check to the writing connection, as before, but only when no write-ahead log
+    /// lies next to it: that log could be lost by the writing connection's close, so then the
+    /// error is thrown and the start fails with both files as they were (second review of S-12).
+    /// A file another connection holds locked fails with `SQLITE_BUSY`, never as damaged.
     /// - Returns: whether the check ran here.
     @discardableResult
     static func verifyIntegrity(ofFileAt path: String) throws -> Bool {
@@ -221,7 +224,8 @@ final class SQLiteDatabase {
         do {
             try SQLiteDatabase(path: path, readOnly: true).verifyIntegrity()
             return true
-        } catch let error as SQLiteError where error.code & 0xff == SQLITE_READONLY {
+        } catch let error as SQLiteError
+                    where error.code & 0xff == SQLITE_READONLY && !FileManager.default.fileExists(atPath: path + "-wal") {
             return false
         }
     }

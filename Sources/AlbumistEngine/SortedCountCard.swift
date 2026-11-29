@@ -198,7 +198,8 @@ public enum SortedCountCard: Equatable, Sendable {
         // its empty ring (finding N-01) never reads as "Nichts zu sortieren".
         if counted.isEmpty { return .noMainAreaChosen }
         // A spinner only while the analysis works, for a held count too.
-        if let held = input.recount { return input.analysisWorks ? .recounting(held) : .recountWaiting(held) }
+        // A held 0 (stored by an earlier version, U-01) keeps nothing from falling: no hold.
+        if let held = input.recount, held.fully > 0 { return input.analysisWorks ? .recounting(held) : .recountWaiting(held) }
         let p = input.progress
         let wentThrough = !input.analysisRunning && !input.analysisPaused && input.analysedOnce
         // Once the analysis went through, a library without photos or suggestions has the card

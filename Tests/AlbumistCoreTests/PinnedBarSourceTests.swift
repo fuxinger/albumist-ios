@@ -33,7 +33,7 @@ struct PinnedBarSourceTests {
         let body = try #require(AppSource.body(of: path, in: try AppSource.read(file)), "\(path) not found in \(file)")
         let lines = AppSource.code(body).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         let cap = try #require(lines.firstIndex(of: ".pinnedBar()"), "\(file): the bar's text grows past the cap")
-        #expect(lines[(cap + 1)...].first { !$0.isEmpty } == "}", "\(file): .pinnedBar() is not the bar's outermost modifier")
+        #expect(lines[(cap + 1)...].allSatisfy { $0.isEmpty || $0 == "}" }, "\(file): .pinnedBar() is not the bar's outermost modifier")
     }
 
     /// Every inset at the bottom of a screen, by what it holds: the four bars above, or a banner
@@ -45,10 +45,12 @@ struct PinnedBarSourceTests {
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let source = try AppSource.read(path)
             let scalars = Array(source.unicodeScalars)
-            for site in AppSource.callSites(of: "safeAreaInset(", in: source) where site.arguments.hasPrefix("edge: .bottom") {
-                let range = try #require(AppSource.bodyRange(of: "safeAreaInset(", in: source, within: site.offset..<scalars.count))
-                let inset = AppSource.code(String(String.UnicodeScalarView(scalars[range])))
-                held.append(known.first { inset.contains($0) } ?? "\(URL(fileURLWithPath: path).lastPathComponent): \(inset)")
+            for call in ["safeAreaInset(", "safeAreaBar("] {
+                for site in AppSource.callSites(of: call, in: source) where site.arguments.hasPrefix("edge: .bottom") {
+                    let range = try #require(AppSource.bodyRange(of: call, in: source, within: site.offset..<scalars.count))
+                    let inset = AppSource.code(String(String.UnicodeScalarView(scalars[range])))
+                    held.append(known.first { inset.contains($0) } ?? "\(URL(fileURLWithPath: path).lastPathComponent): \(inset)")
+                }
             }
         }
         #expect(held.sorted() == ["IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()",

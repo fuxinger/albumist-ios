@@ -571,6 +571,7 @@ final class AccessibilityUITests: XCTestCase {
         // the screen's own elements, and `confirmContrast` measures a contrast failure again.
         // The snapshot that showed the screen still is the one the tree checks read.
         var still: (any XCUIElementSnapshot)?
+        pullSliverIntoView(screen)
         switch UITestWait.screenAtRest(app, "\(screen) at rest") {
         case .still(let root): still = root
         case .moving: break // failed in the wait
@@ -734,6 +735,44 @@ final class AccessibilityUITests: XCTestCase {
         // checked must not pass (Prüfer B G5-06). The tree checks still ran; check() fails the test.
         print("A11Y_FAIL \(screen) | audit | did not complete in 2 attempts, screen not audited")
         auditFailures.append("audit did not complete in 2 attempts, screen not audited")
+    }
+
+    /// A text or image cut by the screen's top so far that less than this shows (A28).
+    static let sliver: CGFloat = 12
+
+    /// A28, the contrast audit that never completes. UI run 46279077039 (PR #42): on "en plan
+    /// lower" it hung where a row's text and cover showed 7 pt at the screen's top (-64 to 7), in
+    /// all three tries, and completed in 1.2 to 1.7 s after each held pull of 15 pt, the first
+    /// with 22 pt of the row showing (14 pt of its own texts). A sliver that thin under the status
+    /// bar is nothing a person reads; the audit hangs on it. So before a screen is checked, such a
+    /// sliver is pulled into view with a held pull (15 pt, no fling, as in `contrastBisect`), at
+    /// most twice, and logged (`A11Y_CONTRAST_SLIVER`). Not a retry: it runs before the first
+    /// audit, on every screen, whatever the audit would find. Every other text stays audited.
+    private func pullSliverIntoView(_ screen: String) {
+        for pull in 1...2 {
+            guard let sliver = sliverAtTop() else { return }
+            print("A11Y_CONTRAST_SLIVER \(screen) pull \(pull): \(sliver)")
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 25)),
+                        withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        if let sliver = sliverAtTop() { print("A11Y_CONTRAST_SLIVER \(screen) still: \(sliver)") }
+    }
+
+    /// The first text or image the screen's top cuts so that less than `sliver` shows.
+    private func sliverAtTop() -> String? {
+        guard let root = try? app.snapshot() else { return nil }
+        let top = app.frame.minY
+        var stack: [any XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            stack.append(contentsOf: node.children)
+            guard node.elementType == .staticText || node.elementType == .image else { continue }
+            let frame = node.frame
+            if frame.minY < top, frame.maxY > top, frame.maxY - top < Self.sliver {
+                return "\(node.elementType.rawValue) '\(node.label.prefix(24))' \(Int(frame.minY))-\(Int(frame.maxY))"
+            }
+        }
+        return nil
     }
 
     /// Evidence for A28 after a real hang, never a pass: is it the touch state XCTest's swipes

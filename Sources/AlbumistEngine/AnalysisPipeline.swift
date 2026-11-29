@@ -327,6 +327,8 @@ public actor AnalysisPipeline {
         static let textMaskVersion = "analysis.textMaskVersion"
         /// The language the stored places' countries and regions are named in (review P1-12).
         static let placesLanguage = "analysis.placesLanguage"
+        /// The `TownNames.version` the stored places' towns are named by (`renameTowns`).
+        static let townNamesVersion = "analysis.townNamesVersion"
         /// The region part of place keys, fixed per region (`OfflineWorldMap.RegionKeys`). The
         /// user's decisions hang on the ids made from it, so it is kept like them: "Analyse neu
         /// aufbauen" leaves it and the safety copy carries it (third review of P1-12).
@@ -1729,6 +1731,7 @@ public actor AnalysisPipeline {
         let keyed = try await keyedRegions(stored)
         if !keyed.isEmpty { try await store.setPlaces(keyed) }
         try await renamePlaces(to: policy.language)
+        try await renameTowns()
         let existing = try await store.places()
         let tripMembers = Set(trips.flatMap(\.geotaggedAssetIDs))
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
@@ -1832,6 +1835,23 @@ public actor AnalysisPipeline {
         }
         try await store.setValues([Key.regionKeys: earlier], removing: [Key.regionKeysBefore])
         return earlier
+    }
+
+    /// Stored places named before `TownNames` ("København V"), named once as new ones are, so
+    /// one town has one key (second check of U-03, Fable: old photos kept the district, new ones
+    /// got the town, and one city became two). The ids made from the old name change once: an
+    /// album suggested for "København V" is suggested anew for "København".
+    func renameTowns() async throws {
+        guard try await store.value(Int.self, forKey: Key.townNamesVersion) != TownNames.version else { return }
+        var renamed: [AssetID: ResolvedPlace] = [:]
+        for (id, var place) in try await store.places(includingOutOfView: true) {
+            let components = TownNames.named(place.components)
+            guard components != place.components else { continue }
+            place.components = components
+            renamed[id] = place
+        }
+        if !renamed.isEmpty { try await store.setPlaces(renamed) }
+        try await store.setValue(TownNames.version, forKey: Key.townNamesVersion)
     }
 
     private func renamePlaces(to language: TitleLanguage) async throws {

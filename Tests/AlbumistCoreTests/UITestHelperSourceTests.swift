@@ -189,4 +189,19 @@ struct UITestHelperSourceTests {
         let start = try #require(AppSource.body(of: "static func openList(", in: screens))
         #expect(start.contains("facts(app)"), "a missing \"Alle N\" does not say what the page showed")
     }
+
+    /// "Keine Reise?" is a popover hanging from the "…" at the top. Where the helper found no
+    /// region around it, it tapped at 4 % of the screen's height: the status bar, not around the
+    /// popover. UI run 46187668736 (Z11, flow-other test1d, Mac load around 450): the question was
+    /// still open 5 s later, and the log did not say which way the helper had tried. The helper
+    /// taps away from the dialog, never in the top tenth, and says which way it closed.
+    @Test func closingADialogNeverTapsTheStatusBarAndSaysHow() throws {
+        let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
+        let body = try #require(AppSource.body(of: "private func closeDialog(", in: flow))
+        let heights = body.matches(of: /dy:\s*([^)]+)\)/).flatMap { $0.1.matches(of: /\d+\.\d+/).map { Double($0.0) ?? 0 } }
+        #expect(!heights.isEmpty, "the helper taps no point of its own any more: check this test")
+        #expect(heights.allSatisfy { $0 >= 0.1 }, "a tap in the top tenth hits the status bar: \(heights)")
+        #expect(body.contains("closed by \\(way)"), "the log does not say which way the dialog was closed")
+        #expect(body.contains("x-dialog-stays"), "a dialog that stays open leaves no screenshot")
+    }
 }

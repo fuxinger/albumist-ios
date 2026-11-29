@@ -392,6 +392,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- Karte „Deine Welt“ auf Englisch: Stecknadeln und VoiceOver sagten deutsche Namen („Nordeuropa“, „Reise“,
+  „1 Foto“, „und 2 weitere Stecknadeln“), weil sie die Texte der Globus-Testseite nahmen. Jetzt in der Sprache
+  des iPhones (`WorldMapPinText`, Test `WorldMapPinTextTests`).
 - 21.11. (voller UI-Lauf 44862187776 der Design-Wellen 1 und 2): „Anlegen“ ohne freie Alben öffnete das Kaufblatt
   nicht. Die Tabs lasen die Anfrage nur in der Bindung des Blatts; jetzt liest `body` sie, was SwiftUI verfolgt, so
   zeichnet eine neue Anfrage die Tabs sicher neu (der nächste Lauf zeigt mit Bild, ob das die ganze Ursache war). Die Liste aller Vorschläge heißt „Alle Vorschläge“ wie ihre Zeile auf der

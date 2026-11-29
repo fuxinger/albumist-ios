@@ -1415,11 +1415,17 @@ final class DeviceConditionUITests: XCTestCase {
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
         // start page back at its top with the atlas under the tab bar, and nothing opened in 30 s.
+        // The entry is the last card of a long page: the swipes of `reach` carry it to the end,
+        // its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
+        // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
+        // opened in 31 s. So the tap goes to the middle of the part between the bars.
         timed("atlas", limit: 15, {
             guard found else { return }
             UITestScreens.Cards.reach(atlas, in: app)
-            print("UI_FACT large atlas entry at the tap: hittable \(atlas.isHittable), frame \(atlas.frame)")
-            atlas.tap()
+            let point = Self.visibleMiddle(of: atlas.frame, below: app.navigationBars.firstMatch, above: app.tabBars.firstMatch)
+            print("UI_FACT large atlas entry at the tap: hittable \(atlas.isHittable), frame \(atlas.frame), "
+                  + "bar ends at y \(Int(app.navigationBars.firstMatch.frame.maxY)), tap at y \(Int(point.y))")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
         }, until: { app.navigationBars["Reise-Atlas"].exists })
         // pacing: kept, the atlas map draws its tiles before the screenshot (no element shows it)
         sleep(2)
@@ -1439,6 +1445,15 @@ final class DeviceConditionUITests: XCTestCase {
             timed("search Paris", limit: 15, { field.typeText("Paris") }, until: { libraryPhotos.count > 5 || anything("Treffer").exists })
             shot("26-large-search")
         }
+    }
+
+    /// The middle of the part of `frame` that lies between the bottom of the navigation bar and
+    /// the top of the tab bar (where a tap lands on the element, not on a bar); the frame's own
+    /// middle when no part does.
+    static func visibleMiddle(of frame: CGRect, below bar: XCUIElement, above tabs: XCUIElement) -> CGPoint {
+        let top = max(frame.minY, bar.exists ? bar.frame.maxY : frame.minY)
+        let bottom = min(frame.maxY, tabs.exists ? tabs.frame.minY : frame.maxY)
+        return CGPoint(x: frame.midX, y: top < bottom ? (top + bottom) / 2 : frame.midY)
     }
 
     // MARK: 12 Stress: 50 000 photos, iCloud-only, offline

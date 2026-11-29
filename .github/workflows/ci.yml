@@ -405,6 +405,12 @@ jobs:
           # "[SKTestSession] Error saving configuration file: ... SKInternalErrorDomain" names no
           # "error:" and stayed in the artifact, where it cannot be read when the download fails.
           grep -E "error:|warning: .*Albumist|test host signed ad hoc|STOREKIT|SKTestSession|SKInternalErrorDomain|StoreKitServiceError|Test Suite|Test case|Executed|TAXONOMY|VISION_IDENTIFIERS|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -3000
+          # Z10: a refund the test session did not record is called once more, counted, never silent.
+          n=$(grep -c "STOREKIT_REFUND_REISSUED" ../build-log.txt || true)
+          if [ "${n:-0}" -gt 0 ]; then
+            echo "::warning title=Counted StoreKit retry (Z10)::refundTransaction called again $n time(s): the session had not recorded the refund"
+            echo "STOREKIT_REFUND_REISSUED count $n" >> "$GITHUB_STEP_SUMMARY"
+          fi
           # Whether the test session's configuration reached the simulator: storekitd keeps it in
           # its app group under Persistence/Octane/<bundle id>/Configuration.storekit (Apple
           # forum 826971, FB22237318: "Missing" when SKTestSession could not save it). In green

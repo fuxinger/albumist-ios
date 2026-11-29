@@ -372,6 +372,17 @@ struct PlaceResolutionTests {
         #expect(merged?.components.isoCountryCode == "DE")
     }
 
+    /// U-03: Apple's answer for Copenhagen was "København V" (UI runs on 29.11.); the district
+    /// goes, fresh from the lookup and from the cache alike.
+    @Test func aDanishPostalDistrictIsNamedAsItsTown() async {
+        let s = service(level: .locality, geocoder: nil)
+        let copenhagen = GeoCoordinate(latitude: 55.6761, longitude: 12.5683)
+        let answer = PlaceComponents(isoCountryCode: "DK", country: "Danmark", locality: "København V")
+        let merged = await s.merge(online: answer, offline: Self.map.lookup(copenhagen), at: copenhagen)
+        #expect(merged?.components.locality == "København")
+        #expect(merged?.components.isoCountryCode == "DK")
+    }
+
     @Test func refinementUsesFinerCells() {
         let policy = PlaceResolutionPolicy(deepestLevel: .locality, onlineAllowed: true, language: .german)
         #expect(policy.cellMeters(refining: false) == 5_000)

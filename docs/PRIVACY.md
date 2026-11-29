@@ -61,6 +61,14 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   „Diagnosis“, „Discharge summary“, ICD-Codes); Grenzen in `KNOWN_LIMITATIONS.md`.
   Gelöschter Text wird in der Datenbankdatei mit Nullen überschrieben (`secure_delete`), nicht
   nur als frei markiert.
+- Texte mit einem Geheimnis: ebenfalls **kein Text** (auch kein Betreff), nur die Einordnung
+  (Sicherheitsprüfung S-10, 29.11.2026). Gemeint sind Passwörter, Wiederherstellungsschlüssel,
+  Backup-Codes und Seed Phrases (auch nur als 12 nummerierte Wörter), PIN, TAN und PUK mit ihrer
+  Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
+  Deutsch und Englisch. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft.
+  Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
+  Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
 - „Analyse neu aufbauen“ löscht den gesamten Suchindex.
 

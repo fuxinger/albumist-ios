@@ -53,7 +53,7 @@ struct AnalysedLibrarySourceTests {
         #expect(Self.conditions(around: "public enum AnalysedLibraryGate {", in: core) == [[]])
     }
 
-    @Test func theAppUsesThemOnlyInDebugBuildsOnTheSimulator() throws {
+    @Test func theAppUsesThemOnlyInDebugBuildsOnTheSimulator() throws { // swiftlint:disable:this function_body_length
         var wrong: [String] = []
         let analyzer = try AppSource.read("App/Albumist/Platform/UITestAnalysedLibrary.swift")
         let lines = analyzer.components(separatedBy: "\n").filter { !$0.isEmpty }
@@ -63,11 +63,35 @@ struct AnalysedLibrarySourceTests {
         // one ends the app (the UI test is red): no silent fallback to Vision or to old results.
         let checked = try #require(AppSource.body(of: "static func checked(", in: analyzer))
         #expect(checked.contains("DemoAnalysis.verify(stored:") && checked.contains("case .failure")
-                && checked.contains("fatalError("), "\(checked)")
+                && checked.contains("refuse(refusal"), "\(checked)")
+        let refuse = try #require(AppSource.body(of: "static func refuse(", in: analyzer))
+        #expect(refuse.contains("fatalError("), "a refusal ends the app: \(refuse)")
         let switchesSource = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
         #expect(AppSource.code(switchesSource).contains("AnalysedLibraryAnalyzer.checked(base:"))
+        // Second review round 1: a demo photo without an entry ends the app instead of going to
+        // Vision; content and text both stamp; Vision's result for a demo photo takes the stamp away.
+        let entry = try #require(AppSource.body(of: "private func entry(for asset:", in: analyzer))
+        #expect(entry.contains("table.required(for: asset)") && entry.contains("Self.refuse("), "\(entry)")
+        for function in ["func analyzeContent(", "func recognizeText("] {
+            let body = try #require(AppSource.body(of: ["struct AnalysedLibraryAnalyzer", function], in: analyzer))
+            #expect(body.contains("entry(for: asset)") && body.contains("noteFixed(entry)"), "\(function)")
+            #expect(!body.contains("table.entry(for:"), "\(function) must not skip the refusal")
+        }
+        let switchCode = AppSource.code(switchesSource)
+        #expect(switchCode.contains("?? stampClearing(real)"))
+        #expect(switchCode.contains("if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }"))
+        // The library is checked against the table after a seed and in every later launch.
+        let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
+        let seed = try #require(AppSource.body(of: "func seed(then model:", in: demo))
+        #expect(seed.contains("AnalysedLibraryCheck.run(Self.analysisTable())"))
+        #expect(switchCode.contains("await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())"))
         wrong += try Self.onlyInDebugSimulator("AnalysedLibraryAnalyzer.checked(", in: "App/Albumist/Platform/UITestSwitches.swift")
         wrong += try Self.onlyInDebugSimulator("DemoAnalysis.", in: "App/Albumist/Platform/DemoLibrary.swift")
+        // The plan is built on Linux too, never for a device; its table only in debug builds.
+        let plan = try AppSource.read("App/Albumist/Platform/DemoLibraryPlan.swift")
+        let planUses = Self.conditions(around: "DemoAnalysis.", in: plan)
+        #expect(!planUses.isEmpty && planUses.allSatisfy { $0 == ["targetEnvironment(simulator) || !os(iOS)", "DEBUG"] }, "\(planUses)")
+        #expect(Self.conditions(around: "enum DemoLibraryPlan {", in: plan) == [["targetEnvironment(simulator) || !os(iOS)"]])
         #expect(wrong.isEmpty, "\(wrong)")
         // The switch goes through the gate, which needs a debug build, the simulator and a UI run.
         let switches = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
@@ -77,6 +101,20 @@ struct AnalysedLibrarySourceTests {
                 && arguments.contains("uiTestRun: isRunning"), "\(arguments)")
         let debug = try #require(AppSource.body(of: "static var isDebugBuild: Bool", in: switches))
         #expect(debug.contains("#if DEBUG\n        true\n        #else\n        false"), "\(debug)")
+    }
+
+    /// The seed writes the plan's photos under the plan's names (`DemoLibraryPlan.plan`), so the
+    /// Linux test of the plan against the table (`DemoLibraryPlanTests`) is about what Photos gets.
+    @Test func theSeedWritesThePlan() throws {
+        let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
+        let seed = try #require(AppSource.body(of: "func seed(then model:", in: demo))
+        #expect(seed.contains("DemoLibraryPlan.plan()") && seed.contains("Self.items(part, sources: sources, rng: rng)"))
+        #expect(!AppSource.code(demo).contains("func specs("), "the specs live in the plan only")
+        let images = try AppSource.read("App/Albumist/Platform/DemoLibrary+Images.swift")
+        let items = try #require(AppSource.body(of: "nonisolated static func items(", in: images))
+        #expect(items.contains("name = planned.name"))
+        #expect(AppSource.code(items).components(separatedBy: "name: name").count - 1 == 3, "every photo takes the plan's name")
+        #expect(!AppSource.code(items, keepStrings: true).contains("IMG_"))
     }
 
     /// Only the launches that prepare the library ask for the fixed results: test1 and the

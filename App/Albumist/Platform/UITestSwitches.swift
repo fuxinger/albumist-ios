@@ -184,7 +184,7 @@ extension UITestSupport {
         #if DEBUG
         if isRunning {
             let real: any ContentAnalyzing = slowsAnalysis ? SlowedAnalyzer(base: base) : base
-            return UITestAnalyzer(base: analysedLibraryAnalyzer(real) ?? real)
+            return UITestAnalyzer(base: analysedLibraryAnalyzer(real) ?? stampClearing(real))
         }
         #endif
         return base
@@ -199,6 +199,17 @@ extension UITestSupport {
         if analysedLibrary { return AnalysedLibraryAnalyzer.checked(base: real, table: DemoLibrary.analysisTable()) }
         #endif
         return nil
+    }
+
+    /// Without the argument: Vision's result for a demo photo takes the stamp of the fixed results
+    /// away (`StampClearingAnalyzer`), so a rebuild with Vision never leaves a stale stamp.
+    @MainActor
+    private static func stampClearing(_ real: any ContentAnalyzing) -> any ContentAnalyzing {
+        #if DEBUG && targetEnvironment(simulator)
+        return StampClearingAnalyzer(base: real, table: DemoLibrary.analysisTable())
+        #else
+        return real
+        #endif
     }
 
     static func geocoder(_ base: SystemGeocoder) -> any ReverseGeocoding {
@@ -225,6 +236,8 @@ extension UITestSupport {
     static func prepareLaunch() {
         #if DEBUG
         if fastStart { AppModel.shared.onboardingDone = true }
+        // A database set aside without the analysed library: whatever was fixed is gone with it.
+        if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }
         if watchesMain || watchMainLog != nil {
             MainThreadWatch.shared.watchForStress(log: watchMainLog, lines: watchesMain)
         }
@@ -237,8 +250,14 @@ extension UITestSupport {
     static func didLaunch(_ model: AppModel) async {
         #if DEBUG && targetEnvironment(simulator)
         guard isRunning, model.phase == .ready, model.access.canRead else { return }
-        if fastStart, !emptyLibrary, !DemoLibrary.shared.isDone {
+        let seededBefore = DemoLibrary.shared.isDone
+        if fastStart, !emptyLibrary, !seededBefore {
             await DemoLibrary.shared.seed(then: model)
+        }
+        // The analysed library (rebuild stage S4): the demo library an earlier launch wrote, in
+        // Photos, against the table (a seed in this launch checks it itself, `DemoLibrary.seed`).
+        if analysedLibrary, !emptyLibrary, seededBefore {
+            await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
         }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)

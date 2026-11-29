@@ -81,6 +81,31 @@ public enum DemoAnalysis {
                 .min { $0.index < $1.index }
         }
 
+        /// The demo photo `asset` must be: its entry, or the refusal when it carries a demo file
+        /// name (`looksLikeDemoPhoto`) but matches no entry (the seed and the table drifted apart).
+        /// Nil for every other photo, which goes to Vision.
+        public func required(for asset: AssetSnapshot) -> Result<Entry, Refusal>? {
+            if let entry = entry(for: asset) { return .success(entry) }
+            guard DemoAnalysis.looksLikeDemoPhoto(asset) else { return nil }
+            return .failure(.unmatchedDemoPhoto(name: asset.originalFilename ?? "?"))
+        }
+
+        /// The library against the table: every photo with a demo file name is an entry, and every
+        /// entry is in the library once. Nil when they agree. Read with file names (the check
+        /// after seeding, `AnalysedLibraryCheck` in the app).
+        public func coverage(of assets: [AssetSnapshot]) -> Refusal? {
+            var found = Set<Int>()
+            for asset in assets {
+                switch required(for: asset) {
+                case .success(let entry)?: found.insert(entry.index)
+                case .failure(let refusal)?: return refusal
+                case nil: continue
+                }
+            }
+            guard found.count == entries.count else { return .incomplete(found: found.count, expected: entries.count) }
+            return nil
+        }
+
         private static func second(_ date: Date) -> Int {
             Int(date.timeIntervalSince1970.rounded())
         }
@@ -91,6 +116,9 @@ public enum DemoAnalysis {
     /// The format of the fixed results. Raise it with every change to what `content` or `text`
     /// give, so a library analysed with the old results is refused, never reused.
     public static let formatVersion = 1
+
+    /// The user defaults key of the stamp in the app (`AnalysedLibraryAnalyzer`).
+    public static let stampKey = "uitest.analysedLibrary.stamp"
 
     /// The checksum of the fixed results: every entry of the table with what it gets, in order.
     /// A change to the demo library (a photo, a date, a line) or to the results changes it.
@@ -143,6 +171,10 @@ public enum DemoAnalysis {
         case version(found: Int, expected: Int)
         /// The same format, but other photos or other results.
         case checksum(found: String, expected: String)
+        /// A photo with a demo file name that is no entry of the table.
+        case unmatchedDemoPhoto(name: String)
+        /// The library holds another number of the table's photos than the table.
+        case incomplete(found: Int, expected: Int)
     }
 
     /// The stored stamp against this build's table. `nil` stored: nothing analysed with fixed
@@ -159,6 +191,14 @@ public enum DemoAnalysis {
             return .failure(.checksum(found: stamp.checksum, expected: expected.checksum))
         }
         return .success(stamp)
+    }
+
+    /// A file name the demo library gives its photos: `IMG_1` and three digits, `.JPG` or `.PNG`
+    /// (the simulator's own photos are `IMG_0…`, a large library's `IMG_2…` with five digits).
+    public static func looksLikeDemoPhoto(_ asset: AssetSnapshot) -> Bool {
+        guard asset.kind == .image, let name = asset.originalFilename, name.count == 12, name.hasPrefix("IMG_1") else { return false }
+        guard name.hasSuffix(".JPG") || name.hasSuffix(".PNG") else { return false }
+        return name.dropFirst(5).prefix(3).allSatisfy(\.isASCII) && name.dropFirst(5).prefix(3).allSatisfy(\.isNumber)
     }
 
     /// Label sets for the photos, one after another: flowers, mountains and a lake, the sea, a

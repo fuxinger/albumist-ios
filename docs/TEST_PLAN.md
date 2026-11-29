@@ -566,7 +566,24 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   Siegel gebrochen, andere (ältere oder neuere) Version oder andere Prüfsumme beendet die App
   (`UITEST_ANALYSED_LIBRARY refused`), der Test ist rot; nie stiller Rückfall auf Vision oder
   alte Ergebnisse. Absichtlich kaputte Stempel: `DemoAnalysisTests.aBrokenStampIsRefused` (Linux).
-  Wer `content` oder `text` ändert, erhöht `formatVersion`.
+  Wer `content` oder `text` ändert, erhöht `formatVersion`. Beide Ergebnisarten (Inhalt und
+  Text) legen den Stempel ab; ein Start ohne Schalter, in dem Vision ein Demo-Foto analysiert
+  (Neuaufbau, „Analyse neu aufbauen“), oder ein neu aufgebauter Datenbank-Start ohne Schalter
+  nimmt ihn weg (`StampClearingAnalyzer`).
+- **Kein stiller Rückfall auf Vision (Zweitprüfung Runde 1):** Ein Foto mit Demo-Dateinamen
+  (`IMG_1` und drei Ziffern, `.JPG`/`.PNG`), das zu keinem Eintrag passt, beendet die App
+  (`Table.required`). Nach dem Anlegen und in jedem späteren Start mit Schalter wird die Mediathek
+  in Fotos gegen die Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto
+  ein Eintrag, jeder der 240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos
+  analysiert“ der UI-Tests heißt das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes
+  Bildschritts steht `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+- **Tabelle gegen das, was angelegt wird (Linux):** Der Plan der Demo-Mediathek
+  (`App/Albumist/Platform/DemoLibraryPlan.swift`, Namen, Daten, Orte, Texte) ist die Datei, aus der
+  `DemoLibrary.seed` schreibt, und wird auf Linux mitgebaut (Ziel `AlbumistDemoPlan`).
+  `DemoLibraryPlanTests` vergleicht die Tabelle mit dem Plan (240 Fotos, jeder Name, jedes Datum,
+  jede Art; jedes Foto findet seinen Eintrag mit und ohne Dateinamen; Abweichungen werden
+  abgelehnt), `AnalysedLibrarySourceTests.theSeedWritesThePlan` prüft, dass der Seed nur Namen
+  aus dem Plan schreibt.
 - **Feste Ergebnisse:** `DemoAnalysisTests` (Linux): welches Foto ein Demo-Foto ist (Name und
   Datum, ohne Namen das Datum), was jede Art bekommt, und dass die Ergebnisse über
   `FactsAssembler` dieselben Wege nehmen wie Visions (Themen, Dokument, Art des Bildschirmfotos).

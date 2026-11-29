@@ -53,8 +53,7 @@ struct AnalysedLibrarySourceTests {
         #expect(Self.conditions(around: "public enum AnalysedLibraryGate {", in: core) == [[]])
     }
 
-    @Test func theAppUsesThemOnlyInDebugBuildsOnTheSimulator() throws { // swiftlint:disable:this function_body_length
-        var wrong: [String] = []
+    @Test func theAppUsesThemOnlyInDebugBuildsOnTheSimulator() throws {
         let analyzer = try AppSource.read("App/Albumist/Platform/UITestAnalysedLibrary.swift")
         let lines = analyzer.components(separatedBy: "\n").filter { !$0.isEmpty }
         #expect(lines.first == "#if DEBUG && targetEnvironment(simulator)")
@@ -77,6 +76,12 @@ struct AnalysedLibrarySourceTests {
             #expect(body.contains("entry(for: asset)") && body.contains("noteFixed(entry)"), "\(function)")
             #expect(!body.contains("table.entry(for:"), "\(function) must not skip the refusal")
         }
+    }
+
+    /// The fixed results are checked after a seed and in every later launch, and Vision's result clears the stamp.
+    @Test func theLibraryIsCheckedInEveryLaunch() throws {
+        var wrong: [String] = []
+        let switchesSource = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
         let switchCode = AppSource.code(switchesSource)
         #expect(switchCode.contains("?? stampClearing(real)"))
         #expect(switchCode.contains("if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }"))
@@ -93,6 +98,9 @@ struct AnalysedLibrarySourceTests {
         #expect(!planUses.isEmpty && planUses.allSatisfy { $0 == ["targetEnvironment(simulator) || !os(iOS)", "DEBUG"] }, "\(planUses)")
         #expect(Self.conditions(around: "enum DemoLibraryPlan {", in: plan) == [["targetEnvironment(simulator) || !os(iOS)"]])
         #expect(wrong.isEmpty, "\(wrong)")
+    }
+
+    @Test func theSwitchGoesThroughTheGate() throws {
         // The switch goes through the gate, which needs a debug build, the simulator and a UI run.
         let switches = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
         let gate = try #require(switches.firstMatch(of: /static let analysedLibrary = AnalysedLibraryGate\.isOn\(([^)]*)\)/))

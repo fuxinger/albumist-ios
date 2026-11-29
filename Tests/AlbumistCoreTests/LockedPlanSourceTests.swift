@@ -1,0 +1,59 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// AlbumistLockedUITests.test7_LockedPlanOffersTheFreeAlbumsLeft here instead of on the
+/// simulator (rebuild stage S6, plan of 26.11.2026 section 4): how the plan's screen
+/// (`PlanReviewView`) wires the free albums, read from its code (`AppSource`). The numbers are
+/// AlbumistTests `AppModelPurchaseTests` (`Purchases`, `AppModel.keepFirst`) and on Linux
+/// `PurchaseRulesTests` (`FreeAlbumLedger`, `ChangePlan.freeAlbumUse`). That "Jetzt anlegen" is
+/// in reach without scrolling is AccessibilityUITests (`expectApplyInReach`); the purchase sheet
+/// is opened on the simulator by AlbumistLockedUITests.test8.
+@Suite("A locked plan: the unlock card and the free albums as the plan's screen wires them")
+struct LockedPlanSourceTests {
+    static let file = "App/Albumist/Views/PlanReviewView.swift"
+
+    static func source() throws -> String { try AppSource.read(file) }
+
+    /// "A plan with N albums and M free albums left shows no unlock card" (either way): the card
+    /// stands exactly when the plan needs more albums than are free.
+    @Test func theUnlockCardStandsExactlyWhenThePlanNeedsMoreAlbumsThanAreFree() throws {
+        let obstacle = AppSource.code(try #require(AppSource.body(of: "private func obstacle(for plan:", in: try Self.source())))
+        #expect(obstacle.contains("if !purchases.allows(albums: facts.freeAlbumUse) { return .unlock }"))
+        let card = AppSource.code(try #require(AppSource.body(of: "private func obstacleCard(", in: try Self.source())))
+        #expect(card.contains("UnlockCard(albumsInPlan: facts.freeAlbumUse, onLimit: limitToFreeAlbums)"))
+    }
+
+    /// "A plan over the free albums offered \"Jetzt anlegen\"", and the card at the top of the plan
+    /// (review P3-05): the bar with the button only while nothing stops the plan, and what stops
+    /// it first.
+    @Test func aLockedPlanHasNoApplyButtonAndTheCardOnTop() throws {
+        let code = AppSource.code(try Self.source(), keepStrings: true)
+        #expect(code.contains("if let previewed, previewed.obstacle == nil {\n                    applyBar(previewed.plan, previewed.facts)"))
+        let content = try #require(AppSource.body(of: "private func planContent(", in: try Self.source()))
+        let plain = AppSource.code(content, keepStrings: true)
+        let card = try #require(plain.range(of: "if let obstacle { obstacleCard(obstacle, facts) }"))
+        let heading = try #require(plain.range(of: "Text(\"Das ändert sich in Fotos\")"))
+        #expect(card.lowerBound < heading.lowerBound, "The unlock card is not the first thing of the plan")
+    }
+
+    /// "Freischalten …" opens the purchase sheet; "Die ersten N jetzt kostenlos anlegen" shrinks
+    /// the plan to the free albums left (`AppModel.keepFirst`, tested in AppModelPurchaseTests).
+    @Test func theCardOpensThePurchaseSheetOrKeepsTheFreeAlbums() throws {
+        let source = try Self.source()
+        let unlock = AppSource.code(try #require(AppSource.body(of: ["struct UnlockCard", "var body: some View"], in: source)), keepStrings: true)
+        #expect(unlock.contains("Button(\"Freischalten …\") { buying = true }"))
+        #expect(unlock.contains(".accessibilityIdentifier(\"unlock.open\")"))
+        #expect(unlock.contains("Button(\"Die ersten \\(purchases.remainingFreeAlbums) jetzt kostenlos anlegen\", action: onLimit)"))
+        let limit = AppSource.code(try #require(AppSource.body(of: "private var limitToFreeAlbums", in: source)))
+        #expect(limit.contains("let free = purchases.remainingFreeAlbums"))
+        #expect(limit.contains("plan = await model.keepFirst(free, in: selection)"))
+    }
+
+    /// "The plan does not say \"noch N von 10 kostenlosen Alben\"": the free albums the plan leaves.
+    @Test func thePlanSaysTheFreeAlbumsItLeaves() throws {
+        let note = AppSource.code(try #require(AppSource.body(of: "private func freeAlbumNote(", in: try Self.source())), keepStrings: true)
+        #expect(note.contains("albums > 0 && purchases.allows(albums: albums)"))
+        #expect(note.contains("Danach hast du noch \\(purchases.remainingFreeAlbums - albums) von \\(Purchases.freeAlbumLimit) kostenlosen Alben."))
+    }
+}

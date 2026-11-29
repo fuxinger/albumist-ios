@@ -976,27 +976,24 @@ final class AppModel {
         pendingLibraryRestore = nil
         guard UITestSupport.allowsSafetyBackup, let url = try? Self.safetyBackupURL(),
               let backup = try? SafetyBackup.read(from: url), !backup.isEmpty else { return false }
-        var restored = false
-        if (try? await store.hasSafetyData()) == false {
-            restored = (try? await store.restore(backup, includingLibraryState: false)) == true
-        }
+        // The order of what comes back is `SafetyBackup.restoreAtLaunch` (AlbumistStore, tested on
+        // Linux: RebuildRestoreTests); the photo access is asked only when album records wait.
+        let outcome = await backup.restoreAtLaunch(into: store) { await self.belongsToThisLibrary(backup) }
+        let restored = outcome.restored
         var albums = restoredFromBackup?.albums ?? .noAlbums
-        if !backup.managedAlbums.isEmpty || !backup.plans.isEmpty, (try? await store.hasLibraryState()) == false {
-            switch await belongsToThisLibrary(backup) {
-            case true?:
-                if (try? await store.restoreLibraryState(backup)) == true {
-                    restored = true
-                    albums = .included
-                }
-            case false?:
-                // Another library (new iPhone with new album identifiers): the old album
-                // records would read as "deleted by you". The copy is renewed without them.
-                albums = .otherLibrary
-                saveSafetyBackup(immediately: true)
-            case nil:
-                albums = .waiting
-                pendingLibraryRestore = backup
-            }
+        switch outcome.albums {
+        case .included?:
+            albums = .included
+        case .otherLibrary?:
+            // Another library (new iPhone with new album identifiers): the old album
+            // records would read as "deleted by you". The copy is renewed without them.
+            albums = .otherLibrary
+            saveSafetyBackup(immediately: true)
+        case .waiting?:
+            albums = .waiting
+            pendingLibraryRestore = backup
+        case nil:
+            break
         }
         if restored || restoredFromBackup != nil {
             restoredFromBackup = BackupRestore(date: backup.createdAt, albums: albums)

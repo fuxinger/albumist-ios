@@ -320,20 +320,31 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 # at the same place without a proven app fault is switched within an hour to "report only,
 # counted" by the strand itself, with a line in the findings, and investigated on; after the fix
 # the entry goes and the test is hard again. Real app faults always block. An entry names one test
-# and one exact failure text (at least REPORT_ONLY_MIN characters); a job whose every failed test
-# has only such failures counts as "reported" (green for the gate, listed as a warning in every
-# verdict); any other failure, a crash or a failed test without an error line stays red.
+# and the exact end of its error text (at least REPORT_ONLY_MIN characters; before it only what
+# XCTest puts in front, like "failed - " or "Failed to launch <app at 0x...>"). A job counts as
+# "reported" (green for the gate, named in every verdict) only when every failed test has error
+# lines, each of them listed for exactly that test, and the log shows nothing else that
+# ui_tests.py counts as real (crash, hang, build failure, accessibility finding, issue, time
+# allowance), no crash report, no XCTest restart and no test that started and never ended.
+# An accessibility finding line (A11Y_FAIL) passes only when an entry names it exactly (a11y_fail).
 REPORT_ONLY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-report-only.json")
 REPORT_ONLY_MIN = 20
 REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "since")
-FAILED_CASE = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' failed")
-ERROR_LINE = re.compile(r": error: -\[\w+\.(\w+) (\w+)\] : (.*)$", re.M)
+REPORT_ONLY_TEST = re.compile(r"^\w+/\w+$")
+# The reasons of ui_tests.REAL that the listed failures themselves write (their error and failed lines).
+REPORT_ONLY_OWN = ("a test failed", "a test suite failed", "an error was recorded", "failures counted")
+REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_HANG\b(?!_)")
+GITHUB_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
+FAILED_CASE = re.compile(r"Test Case '-\[AlbumistUITests\.(\w+) (\w+)\]' failed")
+ERROR_LINE = re.compile(r": error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$", re.M)
+CASE_LINE = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
 
 
 def report_only_entries(path: str | None = None) -> list[dict]:
     """The entries of `path` (none when the file is missing). An entry without every field of
-    REPORT_ONLY_FIELDS or with a failure text shorter than REPORT_ONLY_MIN is an error: a vague
-    entry would turn real reds into reports."""
+    REPORT_ONLY_FIELDS, with a test that is not Class/test, a failure text shorter than
+    REPORT_ONLY_MIN or evidence that does not name two jobs or runs is an error: a vague entry
+    would turn real reds into reports."""
     path = path or REPORT_ONLY_FILE
     try:
         with open(path, encoding="utf-8") as file:
@@ -342,35 +353,60 @@ def report_only_entries(path: str | None = None) -> list[dict]:
         return []
     for entry in entries:
         missing = [f for f in REPORT_ONLY_FIELDS if not str(entry.get(f, "")).strip()]
-        if missing or len(entry["failure"]) < REPORT_ONLY_MIN or "/" not in entry["test"]:
+        runs = set(re.findall(r"\b\d{9,}\b", str(entry.get("evidence", ""))))
+        a11y = entry.get("a11y_fail", [])
+        if (missing or len(str(entry["failure"]).strip()) < REPORT_ONLY_MIN
+                or not REPORT_ONLY_TEST.match(str(entry["test"])) or len(runs) < 2
+                or not isinstance(a11y, list) or any(len(str(a).strip()) < REPORT_ONLY_MIN for a in a11y)):
             raise ValueError(f"{path}: entry {entry!r} needs {', '.join(REPORT_ONLY_FIELDS)}, a test "
-                             f"Class/test and a failure text of at least {REPORT_ONLY_MIN} characters")
+                             f"Class/test, a failure text of at least {REPORT_ONLY_MIN} characters and two "
+                             "job or run ids as evidence (a11y_fail: a list of exact texts)")
     return entries
 
 
 def reported_only(log: str, entries: list[dict]) -> list[dict]:
-    """The entries that cover every failure of `log`, or [] when any failure is not covered (then
-    the job stays red). Every failed test must have at least one error line, and each of its error
-    lines must contain the failure text of an entry for exactly that test."""
+    """The entries that cover every failure of `log`, or [] when anything is not covered (then
+    the job stays red): see the comment above REPORT_ONLY_FILE."""
     if not entries:
         return []
+    import ui_tests  # the same list of real failures that decides the group's own verdict
+    lines = [GITHUB_STAMP.sub("", line) for line in log.splitlines()]
     failed = {f"{c}/{t}" for c, t in FAILED_CASE.findall(log)}
     errors: dict[str, list[str]] = {}
-    for c, t, message in ERROR_LINE.findall(log):
-        errors.setdefault(f"{c}/{t}", []).append(message)
+    for module, c, t, message in ERROR_LINE.findall(log):
+        if module != ui_tests.TARGET:
+            return []
+        errors.setdefault(f"{c}/{t}", []).append(message.rstrip())
     if not failed or not failed >= set(errors):
         return []
+    started, ended = set(), set()
+    for c, t, state in CASE_LINE.findall(log):
+        (started if state == "started" else ended).add(f"{c}/{t}")
+    if started - ended:
+        return []  # a test that never ended (killed, hung, the runner lost)
     used = []
     for test in sorted(failed):
         mine = [e for e in entries if e["test"] == test]
         if not errors.get(test):
             return []
         for message in errors[test]:
-            hit = next((e for e in mine if e["failure"] in message), None)
+            hit = next((e for e in mine if message.endswith(e["failure"].strip())), None)
             if hit is None:
                 return []
             if hit not in used:
                 used.append(hit)
+    allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
+    for line in lines:
+        if REPORT_ONLY_ALWAYS_RED.search(line):
+            return []
+        for pattern, reason in ui_tests.REAL:
+            if reason in REPORT_ONLY_OWN or not pattern.search(line):
+                continue
+            body = re.sub(r"^(?:UI_LIVE )?A11Y_FAIL ", "", line).strip()
+            if reason == "accessibility finding" and line.lstrip().startswith(("A11Y_FAIL", "UI_LIVE A11Y_FAIL")) \
+                    and body in allowed:
+                continue
+            return []
     return used
 
 
@@ -695,6 +731,8 @@ def table(decisions: list[dict], running: set[str] | None = None) -> str:
             state = "runs now" + (" (red before for this key: its green will not count)" if d["state"] == "red" else "")
         else:
             state = {"green": "green", "red": "RED", "missing": "no result"}[d["state"]]
+            if d["evidence"] and d["evidence"]["result"] == "reported":
+                state = f"green, REPORTED ONLY ({d['evidence']['log']}; .github/ui-report-only.json)"
         evidence = where(d["evidence"]) if d["evidence"] else "-"
         if d["unverified"]:
             evidence += f"; {len(d['unverified'])} green job(s) whose name does not match its commit, not counted"
@@ -817,6 +855,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         for d in decisions:
             if d["group"] not in run and d["state"] == "green":
                 print(f"UI_PLAN reuse {d['group']}: green in {where(d['evidence'])}")
+                if d["evidence"]["result"] == "reported":
+                    print(f"UI_REPORT_ONLY {d['group']} {d['evidence']['job_id']} {d['evidence']['log']}")
         for text in cleared_notes(decisions, groups, verifier):
             print(earlier_attempts.command("warning", "UI red cleared by a shared change", text))
             md += [f"- Check: {text}"]

@@ -473,6 +473,30 @@ class RedFromTheLogTests(unittest.TestCase):
         # The same failure text in another test is not covered.
         moved = hang.replace("test2_EnglishMainScreens", "test4_Landscape")
         self.assertEqual(ui_evidence.reported_only(moved, [entry]), [])
+        # Second review b0d4ec71: anything else that ui_tests.py counts as real stays red next to a
+        # listed failure (a test that never ended, a restart, a crash, a crash report, a build
+        # failure, an accessibility finding that no entry names, an issue, the time allowance).
+        a11y = "A11Y_FAIL en plan lower | audit | contrast audit hung after its one retry\n"
+        for extra in ("Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' started.\n"
+                      "UI_HANG pass first: AccessibilityUITests.test4_Landscape still running at the job's deadline\n",
+                      "Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' started.\n",
+                      "Restarting after unexpected exit, crash, or test timeout in AccessibilityUITests.test4_Landscape()\n",
+                      "Fatal error: Unexpectedly found nil while unwrapping an Optional value\n",
+                      "UI_CRASH_REPORT first build/Albumist-2026-11-29-062637.ips\n",
+                      "2026-11-29T12:00:00.0000000Z Test crashed with signal segv.\n",
+                      "** TEST BUILD FAILED **\n", "A11Y_FAIL settings dark | contrast | 2.1 : 1\n", a11y,
+                      "Test recorded an issue\n", "exceeded execution time allowance of 10 minutes\n"):
+            self.assertEqual(ui_evidence.reported_only(hang + extra, [entry]), [], extra)
+        # The accessibility line the listed failure writes itself passes when the entry names it,
+        # also with GitHub's time stamps in front.
+        named = dict(entry, a11y_fail=["en plan lower | audit | contrast audit hung after its one retry"])
+        stamped = "".join("2026-11-29T12:42:21.1885200Z " + line + "\n" for line in (a11y + hang).splitlines())
+        self.assertEqual(ui_evidence.reported_only(stamped, [named]), [named])
+        self.assertEqual(ui_evidence.reported_only(stamped + "A11Y_FAIL settings | contrast | 2.1\n", [named]), [])
+        # Only XCTest's own words may come before the listed text, nothing after it; a test of
+        # another target with the same class name is not covered.
+        self.assertEqual(ui_evidence.reported_only(hang.replace("its one retry", "its one retry, and more"), [entry]), [])
+        self.assertEqual(ui_evidence.reported_only(hang.replace("AlbumistUITests.", "OtherUITests."), [entry]), [])
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "ui-report-only.json")
             with open(path, "w") as f:
@@ -486,11 +510,21 @@ class RedFromTheLogTests(unittest.TestCase):
             self.assertEqual(found[31]["result"], "reported")
             self.assertIn("A28", found[31]["log"])
             self.assertEqual(found[32]["result"], "red")
+            # The verdict's table names it (second review b0d4ec71: it said only "green").
+            shown = {"group": "small", "app": "a", "tests": "t", "state": "green", "evidence": found[31],
+                     "unverified": [], "reds": [], "older_reds": []}
+            self.assertIn("REPORTED ONLY (reported only: AccessibilityUITests/test2", ui_evidence.table([shown]))
             # A vague entry is refused, so it cannot turn real reds into reports.
             with open(path, "w") as f:
                 json.dump({"entries": [dict(entry, failure="hung")]}, f)
             with self.assertRaises(ValueError):
                 ui_evidence.report_only_entries(path)
+            for vague in (dict(entry, failure="hung" + " " * 30), dict(entry, evidence="job 141323131322"),
+                          dict(entry, test="AccessibilityUITests/"), dict(entry, a11y_fail="audit hung")):
+                with open(path, "w") as f:
+                    json.dump({"entries": [vague]}, f)
+                with self.assertRaises(ValueError, msg=vague):
+                    ui_evidence.report_only_entries(path)
         # The list in the repository is valid (and may be empty).
         ui_evidence.report_only_entries()
 

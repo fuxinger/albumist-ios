@@ -13,12 +13,13 @@ struct PinnedBarSourceTests {
     /// The cap: up to the first accessibility size, no further.
     @Test func theCapIsTheFirstAccessibilitySize() throws {
         let theme = try AppSource.read("App/Albumist/DesignSystem/Theme.swift")
-        let body = try #require(AppSource.body(of: "func pinnedBar(", in: theme))
+        let body = AppSource.code(try #require(AppSource.body(of: "func pinnedBar(", in: theme)))
         #expect(body.contains("dynamicTypeSize(...DynamicTypeSize.accessibility1)"), "\(body)")
     }
 
     /// Every bar with a filled button at the bottom: the preview's, the suggestion's, the trip
-    /// workshop's and the onboarding's.
+    /// workshop's and the onboarding's. The cap is the bar's outermost modifier (the last line
+    /// before a closing brace), so it holds for the button too, not only for a note in the bar.
     static let bars: [(file: String, path: [String])] = [
         ("App/Albumist/Views/PlanReviewView.swift", ["func applyBar("]),
         ("App/Albumist/Views/ProposalViews.swift", ["func actionBar("]),
@@ -30,10 +31,33 @@ struct PinnedBarSourceTests {
     func eachBarIsCapped(_ file: String) throws {
         let path = try #require(Self.bars.first { $0.file == file }?.path)
         let body = try #require(AppSource.body(of: path, in: try AppSource.read(file)), "\(path) not found in \(file)")
-        #expect(AppSource.code(body).contains(".pinnedBar()"), "\(file): the bar's text grows past the cap")
+        let lines = AppSource.code(body).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let cap = try #require(lines.firstIndex(of: ".pinnedBar()"), "\(file): the bar's text grows past the cap")
+        #expect(lines[(cap + 1)...].first { !$0.isEmpty } == "}", "\(file): .pinnedBar() is not the bar's outermost modifier")
     }
 
-    /// The buttons in those bars, by identifier: each shows its words large on a long press.
+    /// Every inset at the bottom of a screen, by what it holds: the four bars above, or a banner
+    /// named here, which comes for a moment with one line and "Widerrufen" and no filled button.
+    /// A new bar at the bottom shows up here and is capped or named.
+    @Test func everyBarAtTheBottomIsCappedOrNamed() throws {
+        let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()"]
+        var held: [String] = []
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let source = try AppSource.read(path)
+            let scalars = Array(source.unicodeScalars)
+            for site in AppSource.callSites(of: "safeAreaInset(", in: source) where site.arguments.hasPrefix("edge: .bottom") {
+                let range = try #require(AppSource.bodyRange(of: "safeAreaInset(", in: source, within: site.offset..<scalars.count))
+                let inset = AppSource.code(String(String.UnicodeScalarView(scalars[range])))
+                held.append(known.first { inset.contains($0) } ?? "\(URL(fileURLWithPath: path).lastPathComponent): \(inset)")
+            }
+        }
+        #expect(held.sorted() == ["IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()",
+                                  "QuickCreateBar()", "actionBar(", "applyBar(", "footer", "splitBar("], "\(held.sorted())")
+    }
+
+    /// The buttons in those bars, by identifier: each shows its words large on a long press. The
+    /// onboarding's four ("onboarding.letsGo", "onboarding.start", "access.settings",
+    /// "access.continue") share one viewer on the footer (`theOnboardingButtonShowsItsWordsLarge`).
     static let buttons: [(file: String, identifier: String)] = [
         ("App/Albumist/Views/PlanReviewView.swift", "plan.apply"),
         ("App/Albumist/Views/ProposalViews.swift", "proposal.notNow"),
@@ -45,7 +69,7 @@ struct PinnedBarSourceTests {
     func eachButtonShowsItsWordsLarge(_ identifier: String) throws {
         let file = try #require(Self.buttons.first { $0.identifier == identifier }?.file)
         let chain = try #require(Self.chain(before: ".accessibilityIdentifier(\"\(identifier)\")", in: try AppSource.read(file)))
-        #expect(chain.contains(".accessibilityShowsLargeContentViewer()"), "\(identifier): \(chain)")
+        #expect(chain.contains { $0.hasPrefix(".accessibilityShowsLargeContentViewer") }, "\(identifier): \(chain)")
     }
 
     /// The onboarding's footer holds one button at a time; the viewer sits on the footer.
@@ -58,16 +82,17 @@ struct PinnedBarSourceTests {
         #expect(footer.upperBound < viewer.lowerBound && viewer.upperBound < cap.lowerBound, "\(body)")
     }
 
-    /// The modifier lines right above `line` (and comments between them): the chain it ends.
-    static func chain(before line: String, in source: String) -> String? {
+    /// The modifier lines right above `line` (comments between them are passed over, not kept):
+    /// the chain it ends.
+    static func chain(before line: String, in source: String) -> [String]? {
         let lines = source.components(separatedBy: "\n")
         guard let index = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == line }) else { return nil }
         var chain: [String] = []
         for above in lines[..<index].reversed() {
             let trimmed = above.trimmingCharacters(in: .whitespaces)
             guard trimmed.hasPrefix(".") || trimmed.hasPrefix("//") else { break }
-            chain.append(trimmed)
+            if trimmed.hasPrefix(".") { chain.append(trimmed) }
         }
-        return chain.reversed().joined(separator: "\n")
+        return chain.reversed()
     }
 }

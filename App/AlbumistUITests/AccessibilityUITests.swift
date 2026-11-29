@@ -65,7 +65,8 @@ import UIKit
 ///   suggestions, three unlabelled system buttons)
 /// - `.dynamicType`, `.elementDetection` and `.trait` are not audited here: the tests run at
 ///   the largest text size anyway, which is the stronger check, and the Dynamic Type audit
-///   flags the intentional caps (progress ring, share image)
+///   flags the intentional caps (progress ring, share image, the bars fixed at the bottom with
+///   their filled buttons: `pinnedBar()`, U-02)
 ///
 /// Every screen also prints a screenshot (`PREVIEW_JPEG ui-a11y-…`), like the UI flow.
 @MainActor

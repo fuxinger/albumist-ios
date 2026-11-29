@@ -324,7 +324,9 @@ extension View {
     /// size, as in Apple's own bars (tab bar, toolbars). At the largest size the button alone took
     /// two lines of 53 pt and, with the tab bar, about 40 % of a small iPhone (finding U-02,
     /// decision Fuchs 29.11.2026). Each button in it shows its words large on a long press
-    /// (`accessibilityShowsLargeContentViewer()`, `PinnedBarSourceTests`).
+    /// (`accessibilityShowsLargeContentViewer()`, `PinnedBarSourceTests`). The cap is itself an
+    /// accessibility size: what the bar decides by `isAccessibilitySize` stays as it was, and the
+    /// long press keeps working. The outermost modifier of the bar, so it holds for all its text.
     func pinnedBar() -> some View {
         dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }

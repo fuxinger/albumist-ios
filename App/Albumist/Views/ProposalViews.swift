@@ -1256,7 +1256,7 @@ struct ProposalDetailView: View {
         .disabled(busy || !isCurrent)
         .accessibilityLabel(card.spokenNotNow)
         .accessibilityInputLabels([Text("Nicht jetzt"), card.spokenNotNow])
-        .accessibilityShowsLargeContentViewer()
+        .accessibilityShowsLargeContentViewer { Text("Nicht jetzt") }
         .accessibilityIdentifier("proposal.notNow")
     }
 
@@ -1268,7 +1268,8 @@ struct ProposalDetailView: View {
     private func primaryButton(_ card: ProposalCardText, beside: Bool) -> some View {
         let word = primaryTitle(card)
         let named = card.spokenMainAction ?? Text(word)
-        let spoken = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : named
+        let status: Text? = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : nil
+        let spoken = status ?? named
         return Button {
             primaryAction(card)
         } label: {
@@ -1289,7 +1290,8 @@ struct ProposalDetailView: View {
         .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
         .accessibilityLabel(spoken)
         .accessibilityInputLabels([Text(word), named])
-        .accessibilityShowsLargeContentViewer()
+        // Large on a long press: the button's own words, not the album VoiceOver hears with them.
+        .accessibilityShowsLargeContentViewer { status ?? Text(word) }
         .accessibilityIdentifier("proposal.create")
     }
 

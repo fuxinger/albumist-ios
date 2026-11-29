@@ -50,12 +50,13 @@ extension DemoLibrary {
                         altitude: 0, horizontalAccuracy: 8, verticalAccuracy: 8, timestamp: day)
                     let source = sources.images.isEmpty ? Self.fallbackImage() : sources.images[Int(rng.next(in: 0...999)) % sources.images.count]
                     let image = Self.crop(source, rng: &rng)
-                    chunk.append(Item(data: image.jpegData(compressionQuality: 0.85)!, type: .jpeg, name: "IMG_\(number).JPG", date: day, location: location))
+                    chunk.append(Item(data: image.jpegData(compressionQuality: 0.85)!, type: .jpeg, name: Self.name(number: number, of: spec),
+                                      date: day, location: location))
                 case let .screenshot(lines, day):
-                    chunk.append(Item(data: Self.screenshotPNG(lines), type: .png, name: "IMG_\(number).PNG", date: day, location: nil))
+                    chunk.append(Item(data: Self.screenshotPNG(lines), type: .png, name: Self.name(number: number, of: spec), date: day, location: nil))
                 case let .document(lines, day):
                     chunk.append(Item(data: Self.documentPhoto(lines).jpegData(compressionQuality: 0.85)!, type: .jpeg,
-                                      name: "IMG_\(number).JPG", date: day, location: nil))
+                                      name: Self.name(number: number, of: spec), date: day, location: nil))
                 }
             }
         }

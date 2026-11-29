@@ -3903,13 +3903,9 @@ final class AppModel {
         await analysisTasksEnded()
         MainThreadWatch.shared.section("rebuild: marker reset") {
             AnalysisMarker.reset()
-            // A count held for the labels is held on for the rebuild: with the labels gone, that
-            // hold would end at once and show the 0 % it is there to keep away.
-            if let held = recount {
-                if held.isForLabels { recount = RecountState(fully: held.fully, total: held.total) }
-            } else if progress.total > 0 {
-                recount = RecountState(fully: progress.fully, total: progress.total)
-            }
+            // The count held while the analysis is made anew (`RecountState.forRebuild`).
+            let hold = RecountState.forRebuild(held: recount, shown: progress)
+            if hold != recount { recount = hold }
         }
         do {
             // Through the pipeline: it waits for a run or a change in "Dein Zuhause" that is

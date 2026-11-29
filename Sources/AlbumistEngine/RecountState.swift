@@ -71,6 +71,18 @@ public struct RecountState: Codable, Equatable, Sendable {
         return RecountState(fully: shown.fully, total: shown.total, labels: true)
     }
 
+    /// The hold when "Analyse neu aufbauen" begins (`AppModel`): a count held for the labels is
+    /// held on for the rebuild (with the labels gone, that hold would end at once and show the
+    /// 0 % it is there to keep away); one held for a rebuild stays; else the count on screen,
+    /// but only when something is sorted. A held 0 keeps nothing from falling and said
+    /// "Wird neu gezählt · Zuletzt 0 von 176 sortiert" (U-01, usability review 28.11.); without
+    /// a hold the card counts as on a first run.
+    public static func forRebuild(held: RecountState?, shown: OrganizationStatusResolver.Progress) -> RecountState? {
+        if let held { return held.isForLabels ? RecountState(fully: held.fully, total: held.total) : held }
+        guard shown.total > 0, shown.fully > 0 else { return nil }
+        return RecountState(fully: shown.fully, total: shown.total)
+    }
+
     /// The photos waiting for labels at one count: not looked at yet (`labelsUntried`), and all
     /// still without them, those waiting for a retry included (`labelsMissing`).
     public struct LabelsWaiting: Sendable, Equatable {

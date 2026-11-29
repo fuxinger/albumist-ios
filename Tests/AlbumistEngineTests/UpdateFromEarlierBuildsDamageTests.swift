@@ -8,21 +8,21 @@ import AlbumistTestSupport
 /// The damaged and the new cases of the update test (split from `UpdateFromEarlierBuildsTests` for the length limits).
 @Suite("Update from builds 41 and 48: damaged and new files")
 struct UpdateFromEarlierBuildsDamageTests {
-    typealias U = UpdateFromEarlierBuildsTests
-    static let builds = U.builds
+    typealias Update = UpdateFromEarlierBuildsTests
+    static let builds = Update.builds
 
     /// A new install: no files at all. The database starts empty at the current schema.
     @Test func aNewInstallOpensAnEmptyDatabase() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-new-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let s = try U.open(dir)
+        let s = try Update.open(dir)
         #expect(await s.schemaVersion == 7)
         #expect(try await s.hasSafetyData() == false)
         #expect(try await s.planHistory().isEmpty)
         #expect(try await s.openInterruptedPlan() == nil)
-        #expect(try await U.settings(s) == nil)
-        #expect(try await U.pipeline(s).homeSettings() == HomeSettings())
+        #expect(try await Update.settings(s) == nil)
+        #expect(try await Update.pipeline(s).homeSettings() == HomeSettings())
         #expect(try await s.identity().isNew)
         // No backup copy yet: nothing to restore, nothing fails.
         #expect(try SafetyBackup.read(from: dir.appendingPathComponent("decisions.json")) == nil)
@@ -33,18 +33,18 @@ struct UpdateFromEarlierBuildsDamageTests {
     /// sets it aside, and the build's backup copy brings the decisions and the history back.
     @Test(arguments: builds)
     func aCutOffDatabaseOfTheBuildIsNeverOpenedOverAndTheBackupBringsItBack(_ build: String) async throws {
-        let m = try U.manifest(build)
-        let dir = try U.installed(build)
+        let m = try Update.manifest(build)
+        let dir = try Update.installed(build)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent(DatabaseFile.name)
         let whole = try Data(contentsOf: url)
         try whole.prefix(whole.count / 2).write(to: url)
         let cut = try Data(contentsOf: url)
-        #expect(throws: SQLiteError.self) { _ = try U.open(dir) }
+        #expect(throws: SQLiteError.self) { _ = try Update.open(dir) }
         #expect(try Data(contentsOf: url) == cut)
         let aside = try #require(AlbumistStore.quarantineDatabase(at: url))
         #expect(try Data(contentsOf: aside.appendingPathComponent(DatabaseFile.name)) == cut)
-        let rebuilt = try U.open(dir)
+        let rebuilt = try Update.open(dir)
         #expect(try await rebuilt.hasSafetyData() == false)
         let backup = try #require(try SafetyBackup.read(from: dir.appendingPathComponent("decisions.json")))
         #expect(try await rebuilt.restore(backup, includingLibraryState: true))
@@ -64,14 +64,14 @@ struct UpdateFromEarlierBuildsDamageTests {
     /// in the damaged file. Kept as a known issue until the open checks the file read-only first
     /// (or turns the checkpoint on close off); it fails as soon as that is fixed.
     @Test func aDamagedDatabaseWithItsLogIsLeftAsItWasWhenItDoesNotOpen() async throws {
-        let dir = try U.installed("UpdateFromBuild48")
+        let dir = try Update.installed("UpdateFromBuild48")
         let ended = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-ended-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: ended, withIntermediateDirectories: true)
         defer {
             try? FileManager.default.removeItem(at: dir)
             try? FileManager.default.removeItem(at: ended)
         }
-        let s = try U.open(dir)
+        let s = try Update.open(dir)
         _ = try await s.ignoreAssets(["asset-000010"])
         // The files while the app still has the database open (ended right after a change).
         for file in [DatabaseFile.name, DatabaseFile.name + "-wal", DatabaseFile.name + "-shm"] {
@@ -94,7 +94,7 @@ struct UpdateFromEarlierBuildsDamageTests {
     /// would pass for "nothing saved"), and an empty database never writes over it.
     @Test(arguments: builds)
     func aCutOffBackupCopyOfTheBuildIsNotTakenForEmptyNorOverwritten(_ build: String) async throws {
-        let dir = try U.installed(build)
+        let dir = try Update.installed(build)
         defer { try? FileManager.default.removeItem(at: dir) }
         let copy = dir.appendingPathComponent("decisions.json")
         let whole = try Data(contentsOf: copy)

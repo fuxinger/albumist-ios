@@ -70,6 +70,19 @@ extension UITestSupport {
     /// app and the unlock card appears, so the locked path is tested end to end.
     static let locksPurchase: Bool = isRunning && ProcessInfo.processInfo.arguments.contains("-AlbumistUITestLocked")
 
+    /// `-AlbumistUITestPrice P` (with `-AlbumistUITestLocked`): the purchase sheet shows the price
+    /// P as if the App Store had sent it (U-06). StoreKit's own test session does not reach an app
+    /// that UI tests start from the command line on the iOS 26.5 and later simulators (Apple forum
+    /// threads 826971 and 830493), so no UI run ever saw the sheet with a price. Only the price
+    /// shown: buying still asks StoreKit (`Purchases.purchase`), and the UI tests never tap it.
+    /// Loading, buying, restoring and refunds are tested with StoreKit in `PurchaseStoreKitTests`.
+    static let price: String? = {
+        guard locksPurchase else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-AlbumistUITestPrice"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }()
+
     /// `-AlbumistUITestFreeAlbumsLeft N` (with `-AlbumistUITestLocked`): the run starts with N free
     /// albums left.
     static let freeAlbumsLeft: Int? = {

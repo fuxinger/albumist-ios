@@ -47,6 +47,9 @@ final class Purchases {
 
     private(set) var isUnlocked = false
     private(set) var product: Product?
+    /// The price the purchase button shows, from StoreKit (`product.displayPrice`); in a UI run
+    /// with `-AlbumistUITestPrice` that price instead (`UITestSupport.price`, U-06).
+    var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }
     /// A purchase or a restore is in progress (buttons are disabled, the button shows progress).
     private(set) var isPurchasing = false
     var lastError: String?

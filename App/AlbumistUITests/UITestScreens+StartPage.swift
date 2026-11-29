@@ -280,9 +280,11 @@ extension UITestScreens {
         /// The sheet offers what draft E6 shows: one button with the App Store's price
         /// (`unlock.buy`: "Preis wird geladen …" until StoreKit answers; no purchase in UI runs,
         /// the CI simulator has no App Store account), "Kauf wiederherstellen", "Code einlösen",
-        /// and "Schließen", which closes it. True once it is closed again.
+        /// and "Schließen", which closes it. True once it is closed again. `price`: the price the
+        /// run gave the app (`-AlbumistUITestPrice`, U-06); then the button says it and can be
+        /// tapped (it is not tapped: no purchase in UI runs).
         @discardableResult
-        static func expectOffersAndClose(_ app: XCUIApplication, _ what: String,
+        static func expectOffersAndClose(_ app: XCUIApplication, _ what: String, price: String? = nil,
                                          file: StaticString = #filePath, line: UInt = #line) -> Bool {
             guard UITestWait.appears(sheet(app), "\(what): purchase sheet", timeout: 10, file: file, line: line) else { return false }
             for (identifier, name) in [("unlock.buy", "price button"), ("unlock.restore", "Kauf wiederherstellen"),
@@ -290,6 +292,15 @@ extension UITestScreens {
                 let shown = app.buttons[identifier].waitForExistence(timeout: 3)
                 print(shown ? "UI_STEP_OK \(what): \(name)" : "UI_STEP_MISSING \(what): \(name)")
                 XCTAssertTrue(shown, "\(what): the purchase sheet has no \(name) (\(identifier))", file: file, line: line)
+            }
+            if let price {
+                let buy = app.buttons["unlock.buy"]
+                let says = "Für \(price) freischalten"
+                let priced = UITestWait.holds(timeout: 5) { buy.exists && buy.label == says && buy.isEnabled } // text: U-06 checks the price
+                let shown = buy.exists ? "'\(buy.label)' enabled \(buy.isEnabled)" : "no button"
+                print(priced ? "UI_STEP_OK \(what): \(says)" : "UI_STEP_MISSING \(what): \(says), shown \(shown)")
+                XCTAssertTrue(priced, "\(what): the price button does not say \"\(says)\" or cannot be tapped: \(shown)",
+                              file: file, line: line)
             }
             let close = app.buttons["unlock.close"]
             guard close.waitForExistence(timeout: 3) else {

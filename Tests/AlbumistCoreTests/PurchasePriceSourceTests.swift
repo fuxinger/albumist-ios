@@ -1,0 +1,47 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// U-06: no UI run had ever shown the purchase sheet with a price; every one showed "Preis wird
+/// geladen …". StoreKit's test session does not reach an app that UI tests start from the command
+/// line on the iOS 26.5 and later simulators, so the locked UI runs hand the app a price
+/// (`-AlbumistUITestPrice`) and check the sheet's button with it. The App does not build on
+/// Linux, so this reads its code (`AppSource`).
+@Suite("Purchase sheet with a price in UI runs (U-06)")
+struct PurchasePriceSourceTests {
+    static func code(_ path: String) throws -> String {
+        AppSource.code(try AppSource.read(path), keepStrings: true)
+    }
+
+    /// The button reads the one price (`Purchases.displayPrice`): StoreKit's, or the UI run's.
+    @Test func theButtonShowsTheOnePrice() throws {
+        let button = try Self.code("App/Albumist/Views/UnlockButton.swift")
+        #expect(!button.contains("purchases.product"), "the button reads StoreKit's product past the price")
+        #expect(button.contains("hasPrice: purchases.displayPrice != nil"))
+        #expect(button.contains("if let price = purchases.displayPrice"))
+        let purchases = try Self.code("App/Albumist/Platform/Purchases.swift")
+        #expect(purchases.contains("var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }"))
+    }
+
+    /// Only in a locked UI run of a debug build (`isRunning` is false in release builds).
+    @Test func thePriceOfAUIRunNeedsTheLockedUIRun() throws {
+        let support = try Self.code("App/Albumist/Platform/UITestSupport.swift")
+        let price = try #require(support.range(of: "static let price: String? = {"))
+        let rest = support[price.upperBound...]
+        let guardLine = try #require(rest.range(of: "guard locksPurchase else { return nil }"))
+        let next = try #require(rest.range(of: "static let"))
+        #expect(guardLine.lowerBound < next.lowerBound, "the UI run's price is read outside a locked UI run")
+        #expect(support.contains("static let locksPurchase: Bool = isRunning &&"))
+        #expect(support.contains("#if DEBUG"))
+    }
+
+    /// Both locked UI tests start with the price and check the sheet's button with it.
+    @Test func theLockedUITestsCheckThePrice() throws {
+        let tests = try Self.code("App/AlbumistUITests/AlbumistLockedUITests.swift")
+        #expect(tests.contains("\"-AlbumistUITestPrice\", Self.price"))
+        #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
+        #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 2)
+        let screens = try Self.code("App/AlbumistUITests/UITestScreens+StartPage.swift")
+        #expect(screens.contains("buy.label == says && buy.isEnabled"))
+    }
+}

@@ -88,10 +88,15 @@ final class AlbumistLockedUITests: XCTestCase {
             || app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "startPage.all.")).firstMatch.exists
     }
 
+    /// The price the purchase sheet shows in these runs (`-AlbumistUITestPrice`, U-06), written as
+    /// StoreKit writes a German price: a no-break space before the euro sign.
+    static let price = "4,99\u{00A0}€"
+
     /// Starts the locked app with `free` free albums left.
     private func launchLocked(freeAlbumsLeft free: Int) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
-                               "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)"] + UITestStalls.arguments(besides: [])
+                               "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)",
+                               "-AlbumistUITestPrice", Self.price] + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
@@ -225,7 +230,7 @@ final class AlbumistLockedUITests: XCTestCase {
             XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten …\" (unlock.open)")
             if tap(open, "open the purchase sheet from the plan (locked)", timeout: 5) {
                 shot("74b-locked-purchase-sheet")
-                UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)")
+                UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)", price: Self.price)
                 XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The plan lost its unlock card after the purchase sheet was closed")
             }
             guard tap(button("jetzt kostenlos anlegen"), "keep the free albums only") else { return }
@@ -372,7 +377,7 @@ final class AlbumistLockedUITests: XCTestCase {
         let stays = anything("Der Vorschlag bleibt offen").exists
         print(stays ? "UI_STEP_OK the sheet says the suggestion stays open" : "UI_STEP_MISSING the sheet says the suggestion stays open")
         XCTAssertTrue(stays, "The purchase sheet after \"Anlegen\" does not say \"Der Vorschlag bleibt offen und läuft dir nicht weg.\"")
-        guard UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet after Anlegen (locked)") else { return }
+        guard UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet after Anlegen (locked)", price: Self.price) else { return }
 
         // Nothing was made: no banner "angelegt", and the suggestion still offers "Anlegen".
         UITestWait.never("an album is made without free albums (banner)", for: 3) { UITestScreens.QuickCreate.banner(app).exists }

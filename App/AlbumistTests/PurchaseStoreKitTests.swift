@@ -825,12 +825,47 @@ struct PurchaseStoreKitTests {
         storeKitTrace("\(step): unlocked \(purchases.isUnlocked), list \(listed), latest \(latest)")
     }
 
-    /// Refunds the session's (only) purchase.
+    /// Refunds the session's (only) purchase, then waits until StoreKit itself shows the refund in
+    /// the unlock's latest transaction. Only then can any app know of it, so the app's checks start
+    /// from there. CI job 141294358606 (Mac load): after `refundTransaction` returned, StoreKit's
+    /// list and latest transaction showed the purchase unrevoked for all 11 s the test read, and
+    /// the run listener heard no refund; in the green runs before, the refund showed together with
+    /// its update, in 0.2-0.4 s, and in job 141111773431 only after more than 20 s. When StoreKit
+    /// does not show it within 45 s, the test stops red with that cause (test environment, not
+    /// app code), like a session purchase StoreKit does not list (`purchaseInSession`).
     func refund(_ store: PurchaseTestStore) async throws {
         let first = try await transactions(store).first
         let bought = try #require(first)
         let id = bought.identifier
+        let heardBefore = StoreKitRunListener.shared.count
+        let refundedAt = Date()
         try await onSessionQueue("refund in the session") { try store.session.refundTransaction(identifier: id) }
+        let unlock = Purchases.unlockProductID
+        let shown = try await within("StoreKit shows the refund", seconds: 60) { await Self.refundShown(unlock, seconds: 45) }
+        let held = try await onSessionQueue("read the session's transactions after the refund") {
+            store.session.allTransactions().map { "#\($0.identifier) refunded \($0.revocationDate != nil)" }
+        }
+        // Its times count from the refund here ("after the buy" in its wording).
+        let heard = StoreKitRunListener.shared.heard(since: heardBefore, afterBuyAt: refundedAt)
+        storeKitTrace("refund: StoreKit's latest transaction shows it \(shown); the session holds \(held); run listener heard \(heard)")
+        guard shown.reached else {
+            let cause = "StoreKit did not show the session's refund \(shown) (test environment, not app code)"
+            throw StoreKitEnvironmentFailure(description: "\(cause); the session holds \(held), the run listener heard \(heard)")
+        }
+    }
+
+    /// Reads StoreKit's latest transaction of `id` until it carries a revocation date, every 200 ms.
+    nonisolated static func refundShown(_ id: String, seconds: Double) async -> ListWait {
+        let start = Date()
+        var reads = 0
+        while Date().timeIntervalSince(start) < seconds {
+            reads += 1
+            if let result = await Transaction.latest(for: id), result.unsafePayloadValue.revocationDate != nil {
+                return ListWait(reached: true, entry: result, reads: reads, seconds: Date().timeIntervalSince(start))
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return ListWait(reached: false, entry: nil, reads: reads, seconds: Date().timeIntervalSince(start))
     }
 
     /// Right after the refund StoreKit itself may still show the purchase (the same lag as after

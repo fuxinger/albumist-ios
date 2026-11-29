@@ -622,7 +622,7 @@ class ScreenImageLanguageTests(unittest.TestCase):
                 # A pass that ran no screen is red (second review of S5, round 1), and it has a
                 # limit of its own inside the job's.
                 self.assertIn('grep -c "SCREEN_LANGUAGE de "', german)
-                self.assertIn('grep -c "SCREEN_TREE "', german)
+                self.assertIn('grep -cE "SCREEN_TREE [a-zA-Z]+ de-"', german)
                 self.assertIn("status=1", german)
                 block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
                 self.assertRegex(block, r"\n        timeout-minutes: 15\n")

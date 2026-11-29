@@ -438,7 +438,7 @@ jobs:
           # A pass that ran nothing is no pass (second review of S5): the language line of
           # theRunDrawsInItsOwnLanguage, the screens of mainScreens and their test cases.
           language=$(grep -c "SCREEN_LANGUAGE de " ../screen-images-de.txt)
-          screens=$(grep -c "SCREEN_TREE " ../screen-images-de.txt)
+          screens=$(grep -cE "SCREEN_TREE [a-zA-Z]+ de-" ../screen-images-de.txt)
           cases=$(grep -cE "Test [Cc]ase .*ScreenImageTests" ../screen-images-de.txt)
           echo "SCREEN_PASS de: language lines $language, screens $screens, test case lines $cases"
           if [ "$status" = 0 ] && { [ "$language" = 0 ] || [ "$screens" = 0 ] || [ "$cases" = 0 ]; }; then

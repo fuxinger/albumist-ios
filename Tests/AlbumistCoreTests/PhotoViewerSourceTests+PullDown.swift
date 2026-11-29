@@ -20,8 +20,9 @@ extension PhotoViewerSourceTests {
         // The rule, sideways swipes included, is `PullToClose.closes` (PullToCloseTests).
         #expect(ended.contains("PullToClose.closes(down:"), "the pull decides by its own rule")
         // Z9 (UI run 46245906671): the way moved before the pull began counts too.
-        #expect(begin.contains("lead = begins ? moved : .zero"))
+        #expect(begin.contains("asked = begins ? moved : .zero"))
         let action = try #require(AppSource.body(of: "func handleUIGestureRecognizerAction(", in: pull))
+        #expect(action.contains("PullToClose.lead(asked:"), "the lead is assumed, not measured")
         #expect(action.contains("PullToClose.travel(lead:"), "the first points of the pull are lost")
     }
 

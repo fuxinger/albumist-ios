@@ -30,8 +30,14 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
         // UIKit takes the way moved before the pull began out of the translation; the finger
         // moved it all the same (Z9, UI run 46245906671: 23 pt of a 140 pt pull were lost).
-        let lead = context.coordinator.lead
+        // Measured at the beginning, not assumed (`PullToClose.lead`).
         let since = recognizer.translation(in: recognizer.view)
+        if recognizer.state == .began {
+            let asked = context.coordinator.asked
+            let measured = PullToClose.lead(asked: (Double(asked.x), Double(asked.y)), atBegin: (Double(since.x), Double(since.y)))
+            context.coordinator.lead = CGPoint(x: measured.x, y: measured.y)
+        }
+        let lead = context.coordinator.lead
         let travel = PullToClose.travel(lead: (Double(lead.x), Double(lead.y)), sinceBegan: (Double(since.x), Double(since.y)))
         let moved = CGPoint(x: travel.x, y: travel.y)
         let distance = max(moved.y, 0)
@@ -51,7 +57,9 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        /// The way moved when the pull was let begin, which UIKit leaves out of the translation.
+        /// The way moved when UIKit asked whether the pull may begin.
+        var asked: CGPoint = .zero
+        /// What of it UIKit left out of the translation when the pull began (`PullToClose.lead`).
         var lead: CGPoint = .zero
 
         /// Mostly downwards so far (more down than sideways, as the drag before it); anything
@@ -63,7 +71,8 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
             // For a UI run's record: the way moved when UIKit asks (it begins when more down than sideways).
             if ProgressLineLog.isOn { ProgressLineLog.mark("viewer gesture pull asked to begin at \(Int(moved.x)),\(Int(moved.y))") }
             let begins = moved.y > 0 && moved.y > abs(moved.x)
-            lead = begins ? moved : .zero
+            asked = begins ? moved : .zero
+            lead = .zero
             return begins
         }
 

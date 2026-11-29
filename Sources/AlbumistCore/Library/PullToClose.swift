@@ -19,10 +19,18 @@ public enum PullToClose {
     /// Moving back up quicker than this at the lift means "not after all", however far.
     public static let backUpSpeed: Double = 150
 
-    /// The way the finger moved in all: what it moved before UIKit let the pull begin (`lead`,
-    /// which UIKit takes out of the pan's translation when it begins) and since.
+    /// The way the finger moved in all: what it moved before UIKit let the pull begin (`lead`)
+    /// and since.
     public static func travel(lead: (x: Double, y: Double), sinceBegan: (x: Double, y: Double)) -> (x: Double, y: Double) {
         (lead.x + sinceBegan.x, lead.y + sinceBegan.y)
+    }
+
+    /// The lead, measured instead of assumed (second check of Z9): the way moved when UIKit asked
+    /// whether the pull may begin, less the pan's translation once it began. UIKit took it out
+    /// in UI run 46245906671 (`asked to begin at 0,23`, `began at 0,0`): the whole 23 pt. Should
+    /// a UIKit keep it in the translation, the lead is 0 and nothing is counted twice.
+    public static func lead(asked: (x: Double, y: Double), atBegin: (x: Double, y: Double)) -> (x: Double, y: Double) {
+        (asked.x - atBegin.x, asked.y - atBegin.y)
     }
 
     /// Whether the pull closes. `down` is the distance down (never below 0), `sideways` the

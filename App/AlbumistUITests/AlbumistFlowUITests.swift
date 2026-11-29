@@ -102,20 +102,34 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Closes the dialog that shows `title` without an answer: its "Abbrechen", or where iOS shows
-    /// none (a dialog as a popover), the region around the popover or a tap at the top of the
-    /// screen, which only closes it.
+    /// none (a dialog as a popover), the region around the popover, or a tap on the half of the
+    /// screen away from the dialog, which only closes it. Never the status bar: "Keine Reise?"
+    /// hangs from the "…" at the top, and the old tap at 4 % of the height lands on the status
+    /// bar, not around it (Z11, UI run 46187668736: still open 5 s later, which way was not
+    /// logged). Which way it closed, and what was still there when it did not, goes to the log.
     @discardableResult
     private func closeDialog(_ title: XCUIElement, _ what: String) -> Bool {
         let cancel = app.buttons["Abbrechen"]
         let around = app.otherElements["PopoverDismissRegion"]
+        let way: String
         if cancel.exists && cancel.isHittable {
+            way = "Abbrechen"
             cancel.tap()
         } else if around.exists {
+            way = "the region around the popover"
             around.tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+            let upper = title.exists && title.frame.midY < app.frame.midY
+            way = upper ? "a tap low on the screen" : "a tap high on the screen"
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: upper ? 0.7 : 0.2)).tap()
         }
-        return UITestWait.disappears(title, what, timeout: 5)
+        print("UI_FACT \(what): closed by \(way)")
+        let closed = UITestWait.disappears(title, what, timeout: 5)
+        if !closed {
+            print("UI_FACT \(what): still there: title \(title.exists), Abbrechen \(cancel.exists), region \(around.exists)")
+            shot("x-dialog-stays")
+        }
+        return closed
     }
 
     /// Taps an item of the open menu where it is: `tap(_:_:)` swipes to bring an element into

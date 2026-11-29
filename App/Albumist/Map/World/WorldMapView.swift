@@ -84,7 +84,7 @@ struct WorldMapView: View {
         Map(position: $position, interactionModes: playing == nil ? .all : []) {
             if playing == nil {
                 ForEach(groups) { group in
-                    Annotation(GlobePinLabel.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
+                    Annotation(WorldMapPinText.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
                         WorldMapPin(group: group, data: data) { perform(MapTapAction.action(for: group, pins: data.pinsByID)) }
                     }
                     .annotationTitles(.hidden)
@@ -235,7 +235,7 @@ struct WorldMapPin: View {
     var body: some View {
         Button(action: action) { label }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: GlobePinLabel.text(for: group.pin, groupSize: group.memberIDs.count)))
+            .accessibilityLabel(Text(verbatim: WorldMapPinText.label(for: group.pin, groupSize: group.memberIDs.count)))
             .accessibilityHint(Text(group.memberIDs.count > 1 ? "Zoomt hinein" : "Öffnet die Fotos"))
             .accessibilityIdentifier("worldmap.pin.\(levelName)")
     }
@@ -256,7 +256,7 @@ struct WorldMapPin: View {
         case .worldRegion, .country:
             HStack(spacing: 8) {
                 cover(side: 34)
-                Text(verbatim: group.memberIDs.count > 1 ? countText : GlobePinLabel.name(of: pin))
+                Text(verbatim: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: pin))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
@@ -276,7 +276,7 @@ struct WorldMapPin: View {
                 } else {
                     cover(side: 46).overlay(Circle().stroke(.white, lineWidth: 3))
                 }
-                Text(verbatim: GlobePinLabel.name(of: pin))
+                Text(verbatim: WorldMapPinText.name(of: pin))
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .padding(.horizontal, 7).padding(.vertical, 2)

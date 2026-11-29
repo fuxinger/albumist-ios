@@ -1153,7 +1153,7 @@ struct FullAccessCard: View {
     }
 }
 
-/// Shown when a plan needs more albums than are still free: how many, and "Freischalten · 6,99 €"
+/// Shown when a plan needs more albums than are still free: how many, and "Freischalten · <price>"
 /// ("Freischalten …" while the price loads), which opens the purchase sheet (design E6: the sheet "Anlegen" on a card opens too, with the
 /// price, "Kauf wiederherstellen" and "Code einlösen"). Or the free albums first.
 struct UnlockCard: View {
@@ -1172,7 +1172,7 @@ struct UnlockCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             // The purchase sheet opens first. The one filled button here: the bar with "Jetzt
             // anlegen" is not shown while the plan needs more albums than are free. With the App
-            // Store's price once it is loaded ("Freischalten · 6,99 €", A56, decision Fuchs
+            // Store's price once it is loaded ("Freischalten · <price>", A56, decision Fuchs
             // 29.11.2026), "Freischalten …" until then.
             Button {
                 buying = true

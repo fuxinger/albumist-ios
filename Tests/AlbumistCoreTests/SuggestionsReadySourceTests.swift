@@ -1,0 +1,32 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// U-01 in the App (decision Fuchs 29.11.2026): the overview hands the open suggestions to
+/// `SortedCountCard` and shows "N Vorschläge bereit · Ansehen", which scrolls to them. The rule is
+/// tested in `SuggestionsReadyCardTests`; the App does not build on Linux, so this reads its code.
+@Suite("Overview before the first album (U-01)")
+struct SuggestionsReadySourceTests {
+    static let file = "App/Albumist/Views/OverviewView.swift"
+
+    @Test func theCardGetsTheOpenSuggestions() throws {
+        let code = AppSource.code(try AppSource.read(Self.file))
+        let make = try #require(AppSource.calls(of: "SortedCountCard.make(", in: code).first)
+        #expect(make.contains("openSuggestions: model.openProposals.count"), "\(make)")
+    }
+
+    @Test func theRowNamesThemAndScrollsToThem() throws {
+        let source = try AppSource.read(Self.file)
+        let code = AppSource.code(source, keepStrings: true)
+        let card = try #require(code.range(of: "case .suggestionsReady(let count):"))
+        let next = try #require(code.range(of: "case .ring(let ring):", range: card.upperBound..<code.endIndex))
+        let row = String(code[card.upperBound..<next.lowerBound])
+        #expect(row.contains("Vorschläge bereit"), "\(row)")
+        #expect(row.contains("Text(\"Ansehen\")"), "\(row)")
+        #expect(row.contains("showSuggestions += 1"), "\(row)")
+        #expect(row.contains("chevron: true"), "\(row)")
+        #expect(row.contains(".accessibilityIdentifier(\"overview.suggestionsReady\")"), "\(row)")
+        #expect(code.contains("proxy.scrollTo(Self.suggestionsAnchor, anchor: .top)"))
+        #expect(code.contains(".id(Self.suggestionsAnchor)"))
+    }
+}

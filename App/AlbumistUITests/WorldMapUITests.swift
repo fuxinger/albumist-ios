@@ -19,7 +19,9 @@ final class WorldMapUITests: XCTestCase {
 
     // MARK: Helpers (as in SearchUITests)
 
-    private func launch() {
+    /// `looks`: the dark look and the largest text for the screenshots of a screen change
+    /// (project rule, stage B), as AccessibilityUITests launches them.
+    private func launch(looks: [String] = []) {
         // The app's stalls since the last launch; the app itself is ended in UITestAppEnd.launch.
         UITestStalls.report()
         if !stallsReportedAtEnd {
@@ -29,7 +31,7 @@ final class WorldMapUITests: XCTestCase {
         app = XCUIApplication()
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
-            + UITestStalls.arguments(besides: extra) + extra
+            + UITestStalls.arguments(besides: extra + looks) + extra + looks
         UITestAppEnd.launch(app)
     }
 
@@ -180,6 +182,24 @@ final class WorldMapUITests: XCTestCase {
         guard tap(page("worldmap.countryList"), "all countries as a list") else { return }
         UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas with its list of countries", timeout: 30)
         shot("w4-atlas")
+
+        // The card, the map and a trip's sheet dark and at the largest text (the library stays
+        // analysed across the launches).
+        for (look, arguments) in [("dark", ["-AlbumistUITestDark"]),
+                                  ("largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
+            launch(looks: arguments)
+            if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+            let card = page("startPage.atlas")
+            guard card.waitForExistence(timeout: 60) else { XCTFail("No card Deine Welt (\(look))"); continue }
+            UITestScreens.Cards.reach(card, in: app)
+            shot("w5-card-\(look)")
+            guard tap(card, "open Deine Welt \(look)"), UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { continue }
+            shot("w6-map-\(look)")
+            if tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) {
+                UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
+                shot("w7-trip-\(look)")
+            }
+        }
     }
 
     /// The map for laypeople (26.11.2026): every pin answers a tap, a trip opens with one main

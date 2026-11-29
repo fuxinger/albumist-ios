@@ -2598,3 +2598,65 @@ class LateLaunchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CrashSummaryTests(unittest.TestCase):
+    """Device test03 in UI run 46231233600 (job 141247987362): SIGSEGV on thread 21 while the
+    main thread loaded an accessibility bundle; the first 6000 characters held only part of the
+    main thread, so the crash could not be placed. The summary names the faulting thread."""
+
+    @staticmethod
+    def report(**body) -> str:
+        header = json.dumps({"app_name": "Albumist", "bug_type": "309"})
+        main = {"frames": [{"imageIndex": 1, "symbol": "NSClassFromString", "symbolLocation": 12}] * 40}
+        filler = [{"frames": [{"imageIndex": 1, "symbol": "mach_msg2_trap"}]} for _ in range(20)]
+        crashed = {"name": "worker", "queue": "com.apple.root.default-qos",
+                   "frames": [{"imageIndex": 0, "symbol": "AppModel.thing()", "symbolLocation": 300},
+                              {"imageIndex": 2, "imageOffset": 4242}]}
+        content = {"exception": {"type": "EXC_BAD_ACCESS", "signal": "SIGSEGV", "subtype": "KERN_INVALID_ADDRESS at 0x000000000000012c"},
+                   "termination": {"namespace": "SIGNAL", "indicator": "Segmentation fault: 11"},
+                   "faultingThread": 21, "threads": [main] + filler + [crashed],
+                   "usedImages": [{"name": "Albumist.debug.dylib"}, {"name": "Foundation"}, {"path": "/x/libsystem"}]}
+        content.update(body)
+        return header + "\n" + json.dumps(content, indent=2)
+
+    def test_the_faulting_thread_is_named_with_its_frames_although_it_is_not_the_main_thread(self):
+        text = self.report()
+        self.assertNotIn("AppModel.thing", text[:6000])  # the old head would not have shown it
+        lines = ui_tests.crash_summary(text)
+        self.assertIn("exception EXC_BAD_ACCESS SIGSEGV KERN_INVALID_ADDRESS at 0x000000000000012c", lines)
+        self.assertIn("termination SIGNAL Segmentation fault: 11", lines)
+        self.assertIn("faulting thread 21 name worker queue com.apple.root.default-qos", lines)
+        self.assertIn("  0 Albumist.debug.dylib AppModel.thing() + 300", lines)
+        self.assertIn("  1 /x/libsystem +4242", lines)
+
+    def test_the_last_exception_backtrace_and_asi_are_kept_and_frames_are_capped(self):
+        frames = [{"imageIndex": 1, "symbol": f"f{n}"} for n in range(40)]
+        lines = ui_tests.crash_summary(self.report(lastExceptionBacktrace=frames, asi={"libsystem_c.dylib": ["abort() called"]}))
+        self.assertTrue(any(line.startswith("asi ") and "abort() called" in line for line in lines))
+        start = lines.index("last exception backtrace")
+        self.assertEqual(lines[start + 1:], [f"  {n} Foundation f{n}" for n in range(ui_tests.CRASH_FRAMES)])
+
+    def test_text_that_is_no_ips_report_gives_nothing(self):
+        for text in ["", "Incident Identifier: X\nProcess: Albumist", '{"a": 1}\n{"threads": "no list"}', '{}\n[1, 2]',
+                     "{}\n{broken"]:
+            self.assertEqual(ui_tests.crash_summary(text), [], text)
+
+    def test_a_faulting_thread_out_of_range_still_gives_the_exception(self):
+        lines = ui_tests.crash_summary(self.report(faultingThread=99))
+        self.assertTrue(lines[0].startswith("exception EXC_BAD_ACCESS"))
+        self.assertFalse(any(line.startswith("faulting thread") for line in lines))
+
+    def test_the_report_prints_the_summary_before_the_head(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "Albumist-2026-11-29-062637.ips")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.report())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                ui_tests.print_crash_reports([path], "device first")
+        printed = out.getvalue().splitlines()
+        first_head = next(n for n, line in enumerate(printed) if line.startswith("UI_CRASH "))
+        summary = [n for n, line in enumerate(printed) if line.startswith("UI_CRASH_SUMMARY ")]
+        self.assertTrue(summary and max(summary) < first_head)
+        self.assertIn("UI_CRASH_SUMMARY faulting thread 21 name worker queue com.apple.root.default-qos", printed)

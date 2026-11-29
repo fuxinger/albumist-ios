@@ -62,6 +62,15 @@ final class DeviceConditionUITests: XCTestCase {
         return loaded
     }
 
+    /// Every text on screen, one `UI_FACT` line each: what the screen said when a query missed.
+    /// Device test04 in UI run 46231233600 (job 141247987362): "Dokumente liegen nur in iCloud"
+    /// was missed although the screenshot right before the check showed it.
+    private func printSheetTexts(_ why: String) {
+        let labels = app.staticTexts.allElementsBoundByIndex.compactMap { try? $0.snapshot().label }
+        print("UI_FACT texts on screen (\(why)): \(labels.count)")
+        for label in labels.prefix(60) { print("UI_FACT text on screen: \(label)") }
+    }
+
     /// A launch on a prepared simulator: the onboarding counts as done.
     private func start(_ extra: [String] = []) {
         launch(["-AlbumistUITestFastStart"] + extra)
@@ -1120,8 +1129,12 @@ final class DeviceConditionUITests: XCTestCase {
         let unreadableNote = anything("7 Fotos konnten noch nicht gelesen werden")
         let icloudNote = anything("Dokumente liegen nur in iCloud")
         let placesNote = anything("Orte werden später genauer bestimmt")
-        _ = UITestWait.holds(timeout: 10) { unreadableNote.exists && icloudNote.exists && placesNote.exists }
+        let notesAsked = Date()
+        let notes = UITestWait.holds(timeout: 10) { unreadableNote.exists && icloudNote.exists && placesNote.exists }
+        print("UI_TIMING three notes of the sheet \"Analyse\" \(notes ? "seen" : "not all seen") after "
+              + "\(String(format: "%.1f", Date().timeIntervalSince(notesAsked))) s")
         shot("08-unreadable-offline")
+        if !notes { printSheetTexts("three notes not all seen") }
         let unreadable = unreadableNote.exists
         print(unreadable ? "UI_STEP_OK unreadable photos counted" : "UI_STEP_MISSING unreadable photos counted")
         XCTAssertTrue(unreadable, "The sheet \"Analyse\" does not say that 7 photos could not be read")

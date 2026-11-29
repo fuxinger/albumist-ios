@@ -1723,15 +1723,67 @@ def report(text: str, status: int, label: str) -> None:
         print(f"UI_RESTART_CONTEXT {label} {line}")
 
 
+CRASH_FRAMES = 25
+
+
+def crash_summary(text: str) -> list[str]:
+    """The decisive part of an .ips crash report (a JSON header line, then a JSON body): the
+    exception, the termination, the faulting thread with its name, queue and first CRASH_FRAMES
+    frames (image and symbol), the app's last exception backtrace and `asi`. Device test03 in UI
+    run 46231233600 (job 141247987362): SIGSEGV on thread 21, but the first 6000 characters
+    printed only part of the main thread, and the result bundle's upload failed, so the crash
+    could be placed neither in the app nor in the system. [] when the text is no such report."""
+    _, _, rest = text.partition("\n")
+    try:
+        body = json.loads(rest)
+    except ValueError:
+        return []
+    if not isinstance(body, dict) or not isinstance(body.get("threads"), list):
+        return []
+    images = [image.get("name") or image.get("path") or "?" for image in body.get("usedImages") or [] if isinstance(image, dict)]
+
+    def frame(entry: dict) -> str:
+        index = entry.get("imageIndex")
+        image = images[index] if isinstance(index, int) and 0 <= index < len(images) else "?"
+        symbol = entry.get("symbol") or f"+{entry.get('imageOffset', '?')}"
+        return f"{image} {symbol}" + (f" + {entry['symbolLocation']}" if "symbolLocation" in entry else "")
+
+    lines = []
+    exception = body.get("exception") or {}
+    if exception:
+        lines.append("exception " + " ".join(str(exception.get(key)) for key in ("type", "signal", "subtype") if exception.get(key)))
+    termination = body.get("termination") or {}
+    if termination:
+        lines.append("termination " + " ".join(str(termination.get(key)) for key in ("namespace", "indicator") if termination.get(key)))
+    if body.get("asi"):
+        lines.append(f"asi {json.dumps(body['asi'], ensure_ascii=False)[:600]}")
+    threads = body["threads"]
+    faulting = body.get("faultingThread")
+    if isinstance(faulting, int) and 0 <= faulting < len(threads) and isinstance(threads[faulting], dict):
+        thread = threads[faulting]
+        lines.append(f"faulting thread {faulting}" + "".join(f" {key} {thread[key]}" for key in ("name", "queue") if thread.get(key)))
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate((thread.get("frames") or [])[:CRASH_FRAMES])
+                  if isinstance(entry, dict)]
+    backtrace = body.get("lastExceptionBacktrace") or []
+    if backtrace:
+        lines.append("last exception backtrace")
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate(backtrace[:CRASH_FRAMES]) if isinstance(entry, dict)]
+    return lines
+
+
 def print_crash_reports(paths: list[str], label: str) -> None:
     for path in paths:
         print(f"UI_CRASH_REPORT {label} {path}")
         try:
             with open(path, encoding="utf-8", errors="replace") as report_file:
-                head = report_file.read(6000)
+                text = report_file.read()
         except OSError as error:
-            head = str(error)
-        for line in head.splitlines()[:150]:
+            text = str(error)
+        # The decisive lines first (the faulting thread need not be the main thread), then the
+        # head of the report as before.
+        for line in crash_summary(text):
+            print(f"UI_CRASH_SUMMARY {line}")
+        for line in text[:6000].splitlines()[:150]:
             print(f"UI_CRASH {line}")
 
 

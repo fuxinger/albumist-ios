@@ -584,10 +584,13 @@ class CompileFirstTests(unittest.TestCase):
         # Second review of ci/tempo (S3): only the app build's failure stops the core tests and
         # the app tests, a failed "Build UI tests" does not.
         rules = {name: rule for name, rule, _ in steps}
-        for name in ("Core tests (macOS)", "Fresh simulator (erased and booted)", "Build and test app"):
+        for name in ("Build the core and its tests (macOS)", "Fresh simulator (erased and booted)", "Build and test app"):
             with self.subTest(step=name):
                 self.assertIn("!cancelled()", rules[name])
                 self.assertIn("steps.appbuild.outcome == 'success'", rules[name])
+        # The core tests run on the core's own build (A39 review), which follows the app build.
+        self.assertIn("!cancelled()", rules["Core tests (macOS)"])
+        self.assertIn("steps.corebuild.outcome == 'success'", rules["Core tests (macOS)"])
         self.assertIn("id: appbuild", ci)
         import importlib.util
         spec = importlib.util.spec_from_file_location(
@@ -693,6 +696,15 @@ class HangLimitTests(unittest.TestCase):
                 self.assertIn("swift build --build-tests", runs["Build the core and its tests"])
                 self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
                 self.assertIn("swift test --skip-build --parallel", runs["Build and test"])
+        # The same on the Mac (A39 review): the core's build before the watched tests.
+        for text, job in ((ci, "ios"), (ui, "core-macos")):
+            steps = job_steps(text, job)
+            names = [name for name, _, _ in steps]
+            with self.subTest(macos=job):
+                build = names.index("Build the core and its tests (macOS)")
+                watched = [i for i, (_, _, run) in enumerate(steps) if "swift_test_watch.py" in run and "swift test" in run]
+                self.assertTrue(watched and build < watched[0])
+                self.assertIn("swift test --skip-build --parallel", steps[watched[0]][2])
         # The Linux container installs python3 for it.
         for text in (ci, ui):
             self.assertIn("apt_install.sh libsqlite3-dev python3", text)
@@ -709,6 +721,10 @@ class HangLimitTests(unittest.TestCase):
         self.assertIn("swift build --build-tests --sanitize=thread", runs[build])
         self.assertLess(names.index(build), names.index(tests))
         self.assertIn("swift test --sanitize=thread --skip-build --parallel", runs[tests])
+        # A hang or crash must reach the report: nothing may swallow the tests' exit status.
+        self.assertNotIn("|| true", runs[tests])
+        report = "\n" + text.split("- name: Thread Sanitizer reports\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertNotIn("continue-on-error", report)
         minutes = float(re.search(r"--minutes (\d+)", runs[tests]).group(1))
         block = "\n" + text.split(f"- name: {tests}\n", 1)[1].split("\n      - ", 1)[0]
         limit = int(re.search(r"\n        timeout-minutes: (\d+)", block).group(1))

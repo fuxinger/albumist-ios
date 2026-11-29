@@ -399,13 +399,21 @@ jobs:
           COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
           test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
           echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
+      - name: Build the core and its tests (macOS)
+        # Its build is a step of its own (A39 review, 29.11.: the watchdog counted the build, as it
+        # did on Linux until 26.11.; a slow runner then stops tests that pass). The build cannot
+        # hang a test; the watchdog times the tests alone.
+        id: corebuild
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        timeout-minutes: 15
+        run: swift build --build-tests
       - name: Core tests (macOS), hard limits
         id: core
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |
           mkdir -p build
-          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --skip-build --parallel
       - name: Load test, hard limits
         # Here, not in core-linux: that job is skipped when every group's green is reused, and
         # this job runs in every full run (second review 26.11.). Limits as in the nightly run,

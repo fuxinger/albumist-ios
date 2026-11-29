@@ -6,7 +6,7 @@ name: Thread Sanitizer
 #
 #   linux: the core package (AlbumistCore, AlbumistEngine, AlbumistStore: the analysis pipeline,
 #          its actors, the database) with `swift test --sanitize=thread` on Linux. No Mac time,
-#          about 25 min. Called by testflight.yml before every upload and by nightly.yml.
+#          about 25 min, up to 50 on a slow runner. Called by testflight.yml before every upload and by nightly.yml.
 #   mac:   the app's unit tests (scheme Albumist, hosted in the app) with xcodebuild
 #          -enableThreadSanitizer YES on the pinned Xcode and simulator. Mac time, so only in
 #          the nightly run (input mac: true) or by hand.

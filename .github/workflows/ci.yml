@@ -313,6 +313,14 @@ jobs:
             || { grep -E "error:" -A3 ../build-ui-log.txt | grep -v "/SourcePackages/" | head -80; echo "--- last 30 lines of the build log"; tail -30 ../build-ui-log.txt; exit 1; }
           grep -E "warning: .*AlbumistUITests" ../build-ui-log.txt | head -40 || true
           tail -2 ../build-ui-log.txt
+      - name: Build the core and its tests (macOS)
+        # Its build is a step of its own (A39 review, 29.11.: the watchdog counted the build, as it
+        # did on Linux until 26.11.; a slow runner then stops tests that pass). The build cannot
+        # hang a test; the watchdog times the tests alone.
+        id: corebuild
+        if: ${{ !cancelled() && (steps.appbuild.outcome == 'success' || (success() && steps.sim.outputs.udid == '')) }}
+        timeout-minutes: 15
+        run: swift build --build-tests
       - name: Core tests (macOS)
         # Also after a failed "Build UI tests" (its error is in the log above; the app's own
         # tests still say what they find). Not after a failed app build or an earlier step.
@@ -320,11 +328,11 @@ jobs:
         # above the longest + 50 %), step 15; the watchdog names the tests still running
         # (swift_test_watch.py, as in the Linux job).
         id: core
-        if: ${{ !cancelled() && (steps.appbuild.outcome == 'success' || (success() && steps.sim.outputs.udid == '')) }}
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |
           mkdir -p build
-          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --skip-build --parallel
       - name: Time limits reported
         if: ${{ always() && steps.core.outcome != 'skipped' }}
         run: python3 .github/scripts/timing_report.py build/core-macos.log >> "$GITHUB_STEP_SUMMARY"

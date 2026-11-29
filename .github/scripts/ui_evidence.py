@@ -27,7 +27,9 @@ test code (the owner's rule of 17.11.).
       the branch left it, or the merge has conflicts) it names what differs: merge main into
       the branch and run the full pass again (the groups whose keys did not change are reused).
 
-Quick mode (--quick; pull requests): the tests get ALBUMIST_UI_QUICK=1, and
+Quick mode (--quick; runs by hand with quick, and the smoke test of a draft pull request since
+26.11.2026, whose result counts for no group but blocks when red: smoke_red): the tests get
+ALBUMIST_UI_QUICK=1, and
 DeviceConditionUITests.test11_LargeLibrary (about 25 min) skips itself (XCTSkip). Every group
 has another test fingerprint in a quick run (ui_groups.py adds the mode for all, also where no
 file visibly reads the switch). A quick check may take a full green instead of a quick one; a
@@ -147,7 +149,7 @@ RESERVED_CALLS = 60
 # has (HTTP 404, 410) counts as red, so such a red stays until the app or the test changes; a log
 # the API did not answer for is no verdict (log_reader).
 RESULT_LINE = re.compile(r"^(?:\ufeff)?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?UI_RESULT (\S+) (pass|fail|infra)\s*$", re.M)
-RED_IN_LOG = re.compile(r"Test Case '-\[[^\]]+\]' failed|UI_LIVE .*: error: -\[|UI_VERDICT \S+ (?:first|retry): fail|the failed pass stays red"
+RED_IN_LOG = re.compile(r"Test Case '-\[[^\]]+\]' failed|UI_LIVE .*: error: -\[|UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red"
                         r"|has exceeded the maximum execution time")
 
 
@@ -265,6 +267,55 @@ def ran_out_of_time(job: dict, minutes: int = GROUP_TIMEOUT_MINUTES) -> bool:
     return job.get("conclusion") != "success" and end - start >= timedelta(minutes=minutes - 1)
 
 
+# A job that ended a few minutes ago may not have its log yet: GitHub answers 404 (BlobNotFound)
+# until the file is up. PR #31, 27.11.: the plan of run 45938312628 read the device job
+# 140302168847 two minutes after a newer push had cancelled it, found no log and took it as a
+# red ("log gone"), so the whole run was red before a test ran. Such a log is asked for again
+# for up to LOG_LATE_TRIES x LOG_LATE_WAIT s; only a log still missing after that counts as gone.
+# The tries are shared by all jobs of one call of the script (`late_tries_left`), so the plan
+# (10 min) waits at most 3 min however many jobs a push cancelled.
+LOG_LATE_MINUTES = 15
+LOG_LATE_TRIES = 6
+LOG_LATE_WAIT = 30
+late_tries_left = [LOG_LATE_TRIES]
+
+
+def ended_lately(job: dict, now: datetime | None = None, minutes: int = LOG_LATE_MINUTES) -> bool:
+    """Whether `job` ended less than `minutes` ago (its log may still be on its way)."""
+    try:
+        end = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return False
+    return (now or datetime.now(timezone.utc)) - end < timedelta(minutes=minutes)
+
+
+def late_log(logs, job: dict):
+    """The log of `job`, asked for again while it ended lately and GitHub has none yet."""
+    text = logs(job.get("id"))
+    while text is None and late_tries_left[0] > 0 and ended_lately(job):
+        late_tries_left[0] -= 1
+        print(f"UI_EVIDENCE log of job {job.get('id')} not there yet (ended {job.get('completed_at')}), "
+              f"asking again in {LOG_LATE_WAIT} s ({late_tries_left[0]} tries left)", flush=True)
+        time.sleep(LOG_LATE_WAIT)
+        text = logs(job.get("id"))
+    return text
+
+
+# Jobs whose log GitHub never stored and that are approved, one by one, to count as "no result"
+# instead of red (never as green: the group runs again and must be green). Each entry says why
+# and who approved it (coordinator 27.11.: device job 140302168847, cancelled by a newer push).
+UNREADABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-evidence-unreadable.json")
+
+
+def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
+    """The job ids of `path` (none when the file is missing)."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            return {int(job_id) for job_id in json.load(file).get("jobs", {})}
+    except FileNotFoundError:
+        return set()
+
+
 def results(runs_and_jobs, logs=None) -> list[dict]:
     """One entry per group job: group, app, tests (short), result, and where it ran. `logs`
     (job id -> log text or None) confirms a red; without it a red stays red."""
@@ -282,8 +333,10 @@ def results(runs_and_jobs, logs=None) -> list[dict]:
             result, log_state = classify(job, STRESS_STEP if stress else TEST_STEP), ""
             limit = STRESS_TIMEOUT_MINUTES if stress else GROUP_TIMEOUT_MINUTES
             if result == "red" and logs is not None and not ran_out_of_time(job, limit):
-                text = logs(job.get("id"))
-                if text is None:
+                text = late_log(logs, job)
+                if text is None and job.get("id") in approved_unreadable():
+                    result, log_state = "none", "gone, approved as no result"
+                elif text is None:
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
                 elif not red_in_log(text, "stress" if stress else match.group(1)):
                     result = "none"  # stopped during the tests without a test result (a cancel)
@@ -438,7 +491,9 @@ class Verifier:
             if app:
                 try:
                     groups = ui_groups.Groups(ui_groups.GitTree(sha, self.cwd))
-                    value = (app, {**groups.fingerprints(), **stress_keys(groups)}, groups.fingerprints(quick=True))
+                    # The smoke test is a quick run of its own key (ui_groups.Groups.smoke_fingerprint).
+                    value = (app, {**groups.fingerprints(), **stress_keys(groups)},
+                             {**groups.fingerprints(quick=True), ui_groups.SMOKE_GROUP: groups.smoke_fingerprint()})
                     self.trees[sha] = groups
                 except (ValueError, KeyError):
                     value = (app, {}, {})
@@ -602,6 +657,7 @@ def keys(groups, stress: tuple[str, str] | None = None) -> set[str]:
     pass's (STRESS_PASSES, and `stress` (photos, minutes) when given)."""
     found = {fp[:ui_groups.SHORT] for quick in (False, True) for fp in groups.fingerprints(quick).values()}
     found |= {fp[:ui_groups.SHORT] for fp in stress_keys(groups).values()}
+    found.add(groups.smoke_fingerprint()[:ui_groups.SHORT])
     if stress:
         found.add(stress_fingerprint(groups, *stress)[:ui_groups.SHORT])
     return found
@@ -613,9 +669,18 @@ def current(tree=None):
     return tree, groups, ui_groups.app_fingerprint(tree)
 
 
-def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, now: datetime | None = None) -> int:
+def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, now: datetime | None = None,
+         smoke: bool = False, pr: bool = False, late: bool = False) -> int:
+    """`pr`: a pull request's run; a group with "pull_requests": false (large-library) is left
+    out of it, also with "all" or by name (only TestFlight, the nightly run and runs by hand
+    have it). `late`: CI's macOS job runs in this run (ui.yml); the groups with "after_core"
+    go to `late_matrix` (job ui-late, after that job, on the Mac it frees) instead of `matrix`,
+    so the run never asks for more Macs than the account has (27.11.)."""
     tree, groups, app = current(tree)
+    if smoke:
+        return plan_smoke(groups, app)
     names = groups.names()
+    not_here = [n for n in names if pr and not groups.on_pull_requests(n)]
     fps = groups.fingerprints(quick)
     words = choice.split()
     unknown = [w for w in words if w not in names + ["auto", "all"]]
@@ -636,6 +701,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                       "(call budget); their reds are not listed")
             decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names]
             run = [d["group"] for d in decisions if d["state"] != "green"]
+            decisions += smoke_red(app, groups, entries, verifier)
         except (ApiError, KeyError) as error:
             run = names
             note = f"Earlier results not readable completely ({error}): every group runs."
@@ -647,26 +713,40 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         run = names
     else:
         run = [n for n in names if n in words]
+    if not_here:
+        run = [n for n in run if n not in not_here]
+        decisions = [d for d in decisions or [] if d["group"] not in not_here] or None
+        print(f"UI_PLAN not in a pull request's run: {' '.join(not_here)} (before an upload, at night and by hand)")
     # An empty matrix is an error in GitHub even for a skipped job: a placeholder, never run (the
-    # group jobs need the build, which is skipped when count is 0).
-    matrix = {"include": [groups.matrix_entry(n, app, quick) for n in run]
-              or [{"group": "none", "title": "none", "app": "0" * ui_groups.SHORT, "tests": "0" * ui_groups.SHORT}]}
+    # group jobs need the build, which is skipped when count is 0; ui-late runs only when
+    # late_count is not 0).
+    later = [n for n in run if late and groups.after_core(n)]
+    matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in run if n not in later])
+    late_matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in later])
     print(f"UI_PLAN app {app} {mode} tests " + " ".join(f"{n}={fps[n]}" for n in names))
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
+    if later:
+        print(f"UI_PLAN after CI's macOS job (ui-late): {' '.join(later)}")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
     if note:
         md += [note, ""]
     if decisions:
         md.append(table(decisions, set(run)))
         for d in decisions:
-            if d["group"] not in run:
+            if d["group"] not in run and d["state"] == "green":
                 print(f"UI_PLAN reuse {d['group']}: green in {where(d['evidence'])}")
         for text in cleared_notes(decisions, groups, verifier):
             print(earlier_attempts.command("warning", "UI red cleared by a shared change", text))
             md += [f"- Check: {text}"]
     else:
         md.append("Runs: " + (", ".join(run) or "nothing"))
-    left = [n for n in names if n not in run]
+    if later:
+        md += ["", f"After CI's macOS job, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
+               "at once)."]
+    left = [n for n in names if n not in run and n not in not_here]
+    if not_here:
+        md += ["", f"Not in a pull request's run: {', '.join(not_here)} (runs before every upload, at night on "
+               "main and by hand)."]
     if left and decisions:
         md += ["", f"Not run again: {', '.join(left)} (green for this app and their own test code; the gate "
                "of a TestFlight run checks that again)."]
@@ -675,8 +755,46 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     red, red_text = known_red(decisions or [])
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}\ncount={len(run)}\n"
+                            f"late_matrix={json.dumps(late_matrix, separators=(',', ':'))}\nlate_count={len(later)}\n"
                             f"known_red={' '.join(red)}\nknown_red_text={red_text}\n")
     return 0
+
+
+def matrix_of(entries: list[dict]) -> dict:
+    """A job matrix; an empty one gets the placeholder entry, never run."""
+    return {"include": entries or [{"group": "none", "title": "none", "app": "0" * ui_groups.SHORT,
+                                    "tests": "0" * ui_groups.SHORT}]}
+
+
+def plan_smoke(groups, app: str) -> int:
+    """The plan of a draft pull request (rebuild stage 1, 26.11.2026): only the smoke test
+    (ui_groups.SMOKE_TESTS, quick, one Mac). No earlier result is read: the smoke test is no
+    evidence for a group and always runs; its red blocks later verdicts (smoke_red)."""
+    missing = [t for t in ui_groups.SMOKE_TESTS if t not in groups.tests]
+    if missing:
+        print(f"::error title=UI smoke test::{' '.join(missing)} not found among the UI tests "
+              "(renamed or moved? see ui_groups.SMOKE_TESTS)")
+        return 1
+    entry = ui_groups.smoke_entry(app, groups.smoke_fingerprint())
+    print(f"UI_PLAN app {app} smoke: {entry['only']}")
+    append("GITHUB_STEP_SUMMARY", "\n".join([
+        f"### UI smoke test for app {app[:ui_groups.SHORT]} (draft pull request)", "",
+        f"Runs: {', '.join(ui_groups.SMOKE_TESTS)} (quick, one Mac).", "",
+        "The full UI run (every group, full) starts once the pull request is marked ready for review.",
+    ]) + "\n")
+    append("GITHUB_OUTPUT", f"matrix={json.dumps({'include': [entry]}, separators=(',', ':'))}\ncount=1\n"
+                            f"late_matrix={json.dumps(matrix_of([]), separators=(',', ':'))}\nlate_count=0\n"
+                            "known_red=\nknown_red_text=\n")
+    return 0
+
+
+def smoke_red(app: str, groups, entries: list[dict], verifier) -> list[dict]:
+    """[the smoke test's decision] when the smoke test of a draft was red for this app and smoke
+    test code, else []: then the verdict of every later run of this content is red too (a red
+    test is never re-run to green, also not by marking the draft ready; second review 26.11.).
+    A green or missing smoke test changes nothing: it is no evidence for a group."""
+    found = decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), entries, verifier)
+    return [found] if found["state"] == "red" else []
 
 
 def known_red(decisions: list[dict]) -> tuple[list[str], str]:
@@ -690,11 +808,13 @@ def known_red(decisions: list[dict]) -> tuple[list[str], str]:
 
 
 def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = False,
-         now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False) -> int:
+         now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False,
+         smoke_only: bool = False, pr: bool = False) -> int:
     """`stress` ("<photos>-<minutes>", e.g. 10000-15): the stress pass of that size must be green
     for this app and its stress test fingerprint too (the owner's decision of 20.11.2026, 17:20:
     TestFlight takes the pass before the merge by content); `stress_only`: no UI group checked
-    (the verdict of ui-stress.yml)."""
+    (the verdict of ui-stress.yml); `smoke_only`: only the smoke test, green for this app and its
+    smoke test code (the fast gate of testflight.yml, 26.11.2026: no group, no stress pass)."""
     tree, groups, app = current(tree)
     names = groups.names()
     chosen = only.split()
@@ -704,13 +824,19 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         print(earlier_attempts.command("error", "UI gate", f"unknown group(s) {' '.join(unknown)} or stress size "
                                        f"{stress!r}; use some of: {' '.join(names)}; --stress <photos>-<minutes>"))
         return 1
-    checked = [] if stress_only else ([n for n in names if n in chosen] if chosen else names)
-    left_out = [] if stress_only else [n for n in names if n not in checked]
+    checked = [] if stress_only or smoke_only else ([n for n in names if n in chosen] if chosen else names)
+    if pr:
+        # A pull request's verdict: the groups that run only before uploads, at night and by hand
+        # (large-library) are not checked; the big TestFlight gate checks them (27.11.).
+        checked = [n for n in checked if groups.on_pull_requests(n)]
+    left_out = [] if stress_only or smoke_only else [n for n in names if n not in checked]
     verifier = verifier or Verifier()
     mode = "quick" if quick else "full"
     scope = f"{mode}, only {' '.join(checked)}" if left_out else mode
     if stress:
         scope = f"stress pass {stress} only" if stress_only else f"{scope}, stress pass {stress}"
+    if smoke_only:
+        scope = "smoke test only (fast gate)"
     call = counted(call or api)
     try:
         info = {}
@@ -729,6 +855,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         return 1
     print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
     decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in checked]
+    if smoke_only:
+        decisions.append(decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), entries, verifier))
+    elif not stress_only:
+        decisions += smoke_red(app, groups, entries, verifier)
     if size:
         decisions.append(decide(stress_group(*size.groups()), app, stress_fingerprint(groups, *size.groups()),
                                 entries, verifier))
@@ -867,11 +997,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("plan")
     p.add_argument("--groups", default="auto")
     p.add_argument("--quick", action="store_true", help="a quick run (ALBUMIST_UI_QUICK=1)")
+    p.add_argument("--smoke", action="store_true", help="a draft pull request: only the smoke test (ui_groups.SMOKE_TESTS)")
+    p.add_argument("--pr", action="store_true", help="a pull request's run: groups with pull_requests false are left out")
+    p.add_argument("--late", action="store_true",
+                   help="CI's macOS job runs in this run: groups with after_core go to late_matrix (job ui-late)")
     g = sub.add_parser("gate")
     g.add_argument("--quick", action="store_true", help="the verdict of a quick run; never for an upload")
     g.add_argument("--groups", default="", help="check only these groups (the small gate of the daily build)")
     g.add_argument("--stress", default="", help="<photos>-<minutes>: the stress pass of that size must be green too")
     g.add_argument("--stress-only", action="store_true", help="check only the stress pass (ui-stress.yml's verdict)")
+    g.add_argument("--smoke-only", action="store_true", help="check only the smoke test (the fast gate of testflight.yml)")
+    g.add_argument("--pr", action="store_true", help="a pull request's verdict: groups with pull_requests false not checked")
     sp = sub.add_parser("stress-plan")
     sp.add_argument("--photos", required=True)
     sp.add_argument("--minutes", required=True)
@@ -884,9 +1020,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stress-plan":
         return stress_plan(args.photos.strip(), args.minutes.strip(), args.reuse)
     if args.command == "plan":
-        return plan(args.groups.strip(), quick=args.quick)
+        return plan(args.groups.strip(), quick=args.quick, smoke=args.smoke, pr=args.pr, late=args.late)
     run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
-    return gate(run_id, quick=args.quick, only=args.groups, stress=args.stress.strip(), stress_only=args.stress_only)
+    if args.smoke_only and (args.stress or args.groups or args.stress_only):
+        print("::error title=UI gate::--smoke-only checks the smoke test alone")
+        return 1
+    return gate(run_id, quick=args.quick, only=args.groups, stress=args.stress.strip(), stress_only=args.stress_only,
+                smoke_only=args.smoke_only, pr=args.pr)
 
 
 if __name__ == "__main__":

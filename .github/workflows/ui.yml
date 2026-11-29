@@ -10,24 +10,26 @@ run-name: >-
 # waiting run goes next; a new push to a pull request cancels the UI runs of its older commits
 # (ui-supersede.yml).
 #
-#   1. Core tests (Linux): the core library's tests on a free Linux runner. No macOS runner
-#      starts for a commit whose core tests fail (fast first, then expensive).
+#   1. Core tests (Linux): the core library's tests on a free Linux runner, side by side with
+#      the UI build since 27.11. (waiting for them held the build 9.5 min); the verdict needs
+#      them green.
 #   2. UI build: builds the app and the UI tests once (build-for-testing) and hands them on.
 #   3. The test groups (.github/ui-groups.json), each on its own runner and freshly booted
-#      simulator (test-without-building), at most five at a time (max-parallel; three when
+#      simulator (test-without-building), at most four at a time (max-parallel; three when
 #      TestFlight calls it, beside its stress pass and Release smoke test), so the slowest
 #      group sets the wall time, not the sum. Measured times per group: docs/TESTFLIGHT.md
 #      ("Messung"). "other flows" is defined as "everything the other groups do not run", so a
 #      new test class always runs somewhere and no test runs twice (test_ui_tests.py GroupTests
 #      checks every UI test against the groups).
-#      max-parallel 5 holds back the sixth group (the last listed, contrast) until one of the
-#      five ends. With CI's one macOS job that is still six macOS jobs asked for at the peak,
-#      for the first 15-25 min of the groups while CI's job still runs; the account runs five
-#      at once, so one of the five started groups waits in GitHub's account queue until a Mac
-#      is free, and which one GitHub picks is not fixed (a queued job waits, it never fails;
-#      its timeout counts from its start). Tempo plan 20.11.: six groups of at most about 45
-#      min instead of five with one of 56-65 min (before: max-parallel 4, five macOS jobs at
-#      the peak, accepted on 16.11.).
+#      Since 27.11. four groups in a pull request's run (large-library aside): with core-macos
+#      five macOS jobs, the account's five Macs, so every group starts at once (max-parallel 4).
+#      Since 27.11. late, CI's macOS job does not run on a ready pull request (its tests are in
+#      core-macos and the UI build), so a ready push asks for these five and no sixth. Before, six groups and CI's job asked for seven and two waited 10-30
+#      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). The small
+#      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
+#      core-macos (core, load and app tests, about 30 min) has ended, on the Mac that job frees: never more than five Macs,
+#      and no group waits for one (27.11. evening; for some hours that day it was a second
+#      phase of accessibility on an erased simulator, which cost that group 5 min).
 #      The stress pass is not part of this run: .github/workflows/ui-stress.yml (10,000 photos
 #      before each TestFlight build, 50,000 weekly at night and before the App Store launch).
 #
@@ -37,19 +39,35 @@ run-name: >-
 #     fingerprint of the group: its test files, the shared helpers they use, its definition and
 #     the harness; .github/scripts/ui_groups.py). A test-only change runs the groups of the
 #     changed files, a change to a shared helper every group that uses it, any app change all.
-#   - all: every group; or group names (device flow-other accessibility device-flows flow-full
-#     contrast).
+#   - all: every group; or group names (device flow-other accessibility contrast flow-full
+#     large-library). A pull request's run never has large-library (below).
 #   Each group job carries both fingerprints in its name ("[device app ... tests ...]"); that is
 #   where later runs and the TestFlight gate find the result again. A group whose result for
 #   this app and test code was red runs again when asked, but its green never counts (a red test
 #   is fixed, not re-run to green).
-#   Quick mode (pull requests, or "quick" by hand; never in a TestFlight run): the tests get
+#   Pull requests (rebuild stage 1, the owner's decision of 26.11.2026, "alles wie empfohlen"):
+#   while a pull request is a draft, every push runs only the smoke test (ui_groups.SMOKE_TESTS:
+#   the full flow and undo from the history, quick, one Mac; no evidence for any group). When
+#   it is marked ready for review (and on every push after that) the run is the full UI run:
+#   every group without a green result for this app and test code, full, as by hand before.
+#   That run's "UI verdict (full)" is the merge check; nothing has to be started by hand. So a
+#   strand opens its pull request as a draft and marks it ready once its last commit is in.
+#   The 10,000-photo stress pass is no longer a merge check (same decision): it runs before
+#   every TestFlight upload (testflight.yml) and every night on main (ui-stress.yml).
+#   The same holds for the group large-library (27.11., plan section 4 of that decision: test11
+#   "nur nachts und vor Upload", the tap-through sweep "nur nachts"): a pull request's run and
+#   verdict leave it out (UI_PR); the big gate of every TestFlight run needs it green (the small
+#   and the fast gate check only their own groups, as before), a release (ci_gate.py) needs a full
+#   run by hand on the commit, and it runs every night on main (schedule, verdict "night") and by
+#   hand.
+#   Quick mode ("quick" by hand, and the smoke test; never in a TestFlight run): the tests get
 #   ALBUMIST_UI_QUICK=1 and DeviceConditionUITests.test11_LargeLibrary (about 25 min) skips
 #   itself. Every group has another test fingerprint then, so a quick green never stands for a
 #   full one; a red in either mode blocks both.
-#   The last job, "UI verdict (full|quick)", checks every group for this app and its test code
-#   (the same check as the TestFlight gate), also when no group had to run; the release gate
-#   (ci_gate.py) needs "UI verdict (full)" green.
+#   The last job, "UI verdict (full|quick|smoke)", checks every group for this app and its test
+#   code (the same check as the TestFlight gate), also when no group had to run; the smoke
+#   verdict of a draft only checks the smoke test. The release gate (ci_gate.py) and the merge
+#   need "UI verdict (full)" green.
 #   A group whose every pass failed on the simulator or XCTest alone (lost before the first
 #   test, testmanagerd crashed, also in the repeat) has no result (neither green nor red): its job
 #   fails in "No test result (...)", not in "Run UI tests".
@@ -68,7 +86,15 @@ run-name: >-
 # TestFlight run, testflight.yml does that instead, together with the stress pass's record.
 on:
   pull_request:
+    # ready_for_review: the draft's smoke test is followed by the full UI run (stage 1).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['**.md']
+  # Every night on main: large-library (DeviceConditionUITests test11 and the tap-through sweep
+  # test3), which a pull request's run leaves out (27.11., "pull_requests": false in
+  # ui-groups.json). 02:10 UTC, after the nightly stress pass (ui-stress.yml, 00:40). GitHub
+  # starts it only from main's copy of this file.
+  schedule:
+    - cron: '10 2 * * *'
   workflow_dispatch:
     inputs:
       groups:
@@ -94,6 +120,10 @@ on:
         description: Quick run (see workflow_dispatch); never with release
         type: boolean
         default: false
+      smoke:
+        description: Only the smoke test (the fast gate of testflight.yml, 26.11.2026); with release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -101,10 +131,36 @@ permissions:
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
   HOMEBREW_NO_INSTALL_CLEANUP: 1
-  # Quick mode (top of this file): pull requests and runs started with quick, never a TestFlight
-  # run. The same expression is in the name of the "UI verdict" job (no env there).
-  UI_QUICK: ${{ (!inputs.release && (github.event_name == 'pull_request' || inputs.quick)) && 'true' || '' }}
+  # Wall-clock time limits of the Swift tests (AlbumistTestSupport/TimingLimit): only reported
+  # (TIMING_OVER lines, counted by timing_report.py) in runs on a pull request; hard in every
+  # other run (merge gate by hand, main, TestFlight, nightly). Rule of 26.11. (coordinator for
+  # Fuchs): exceeded limits on the overloaded CI Macs are findings, not red runs, until merge.
+  ALBUMIST_TIMING: ${{ (!inputs.release && github.event_name == 'pull_request') && 'report' || 'hard' }}
+  # Quick mode (top of this file): runs started with quick by hand, never a pull request run
+  # (a draft runs the smoke test, a ready pull request the full run) and never a TestFlight
+  # run. The same expressions are in the name of the "UI verdict" job (no env there).
+  UI_QUICK: ${{ (!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'true' || '' }}
+  # A draft pull request, or the fast gate of testflight.yml: only the smoke test (top of this file).
+  UI_SMOKE: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.draft) || inputs.smoke) && 'true' || '' }}
+  # A pull request's run (not TestFlight's): groups with "pull_requests": false (large-library)
+  # are neither planned nor checked by its verdict (ui_evidence.py --pr, 27.11.). Every
+  # TestFlight gate checks them; they run there, at night (schedule) and by hand.
+  UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}
+  # The nightly run: only large-library, and its verdict checks only that group.
+  UI_NIGHT: ${{ github.event_name == 'schedule' && 'true' || '' }}
+  # core-macos runs in this run (the same condition as its "if"): the groups with "after_core"
+  # (contrast) go to the job ui-late, which starts when core-macos has ended (27.11.).
+  UI_LATE: ${{ (!inputs.release && !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
 
+# Since 26.11.2026 (coordinator's finding, rebuild): no shared "mac-queue" any more. GitHub keeps
+# one waiting run per concurrency group and cancels it silently when another one joins; with all
+# branches in one group a waiting run of one strand was cancelled by another strand's run (that
+# day the hang strand's UI run by a stress pass). Now every pull request ("ui-pr-<number>"), every
+# draft's smoke test ("ui-smoke-<number>") and every branch run by hand ("ui-branch-<ref>") has a
+# group of its own: only a newer run of the same pull request or branch replaces a waiting one
+# (it tests newer content). Runs of different strands wait for a free Mac in GitHub's account
+# queue instead, which never cancels a job (five Macs; the project rule of at most two code
+# strands on the Macs keeps that short). What follows describes the shared queue before that.
 # The Mac queue (Profi-Analyse 16.11., Top 3, decided 17.11.: only one Mac-heavy strand at a
 # time). Every UI run and every stress pass (ui-stress.yml) of every branch shares the group
 # "mac-queue", and GitHub keeps such a group like this:
@@ -122,7 +178,7 @@ env:
 #     Start TestFlight when the queue is idle; then it is the one Mac-heavy strand. Not yet
 #     seen in a real run: check on the first TestFlight run that its UI flow and stress pass
 #     do not wait for "mac-queue".
-#   - the weekly full stress pass (ui-stress.yml, group "stress-weekly").
+#   - the stress passes at night (ui-stress.yml, group "stress-night").
 #   - pull requests from forks: one group of their own ("ui-fork"), so that a run from outside
 #     the repository can neither replace nor hold up the runs in the queue.
 #   - CI's macOS job (ci.yml), the quick verdict of every push (one Mac, ~20 min): in this
@@ -135,6 +191,10 @@ env:
 #     request can replace a run on main now; a run on main may run beside a pull request's run
 #     (its jobs then wait for a free Mac, nothing is cancelled). Inside "mac-queue-main" a newer
 #     run on main replaces a waiting older one, as before.
+#   - the smoke test of a draft pull request (stage 1, 26.11.2026; second review): one group per
+#     pull request, "ui-smoke-<number>", so that a draft's frequent pushes never replace a full
+#     run waiting in "mac-queue" (the merge check), and one draft holds at most one Mac. Its
+#     older commits' smoke runs are cancelled by ui-supersede.yml as before.
 #   - Dependabot pull requests: group "ui-dependabot", and no job runs for them (plan below), so
 #     a version bump uses no Mac and can never replace a waiting run. Before merging one, start
 #     "UI flow" by hand on its branch (Run workflow); that run is in "mac-queue" like any other.
@@ -147,7 +207,9 @@ concurrency:
     ${{ (inputs.release || github.workflow == 'TestFlight') && format('testflight-ui-{0}', github.run_id)
     || (github.event.pull_request.head.repo.fork && 'ui-fork')
     || (github.event.pull_request.user.login == 'dependabot[bot]' && 'ui-dependabot')
-    || (github.ref == 'refs/heads/main' && 'mac-queue-main' || 'mac-queue') }}
+    || (github.event.pull_request.draft && format('ui-smoke-{0}', github.event.pull_request.number))
+    || (github.event_name == 'pull_request' && format('ui-pr-{0}', github.event.pull_request.number))
+    || (github.ref == 'refs/heads/main' && 'mac-queue-main' || format('ui-branch-{0}', github.ref)) }}
   cancel-in-progress: false
 
 jobs:
@@ -166,6 +228,8 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
+      late_matrix: ${{ steps.plan.outputs.late_matrix }}
+      late_count: ${{ steps.plan.outputs.late_count }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
     steps:
@@ -178,8 +242,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          UI_GROUPS: ${{ inputs.groups || 'auto' }}
-        run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick}
+          UI_GROUPS: ${{ inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
+        run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke} ${UI_PR:+--pr} ${UI_LATE:+--late}
 
   known-red:
     # Tempo plan 20.11.: a group that is red for exactly this app and its test code makes the
@@ -232,13 +296,16 @@ jobs:
     # UI flow starts only after CI), so this would only add ~5 min before the UI build.
     name: Core tests (Linux)
     needs: plan
-    if: ${{ needs.plan.outputs.count != '0' && !inputs.release }}
+    # Also when no group has to run (27.11., second check): the UI build no longer waits for
+    # this job, so groups of a commit with red core tests can be green and reused later; the
+    # verdict of every run therefore needs this job green itself.
+    if: ${{ needs.plan.result == 'success' && !inputs.release }}
     runs-on: ubuntu-24.04
     container: swift:6.2-noble
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
-    # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 leaves
+    # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10) leaves
     # room for apt's retries (up to 11.6 min seen in CI during the mirror outage) and the step's 12.
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -248,16 +315,214 @@ jobs:
           persist-credentials: false
       - name: Install SQLite headers
         run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
+      - name: Build the core and its tests
+        # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and
+        # 45906029051): the watchdog counted the build, which takes 5-7 min since the boundary
+        # tests, and on a slow runner stopped tests that all passed. The build cannot hang a
+        # test; the watchdog below now times the tests alone (153-228 s measured).
+        timeout-minutes: 20
+        run: swift build --build-tests
       - name: Build and test
         timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log core-linux.log -- swift test --parallel
+        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log core-linux.log -- swift test --skip-build --parallel
+      - name: Time limits reported
+        if: ${{ always() }}
+        run: python3 .github/scripts/timing_report.py core-linux.log >> "$GITHUB_STEP_SUMMARY"
+
+  core-macos:
+    # The macOS core tests and the app's own unit tests (AlbumistTests, StoreKit included) with
+    # hard wall-clock limits, once in the full run before the merge (rule of 26.11., second
+    # review: CI's macOS job only reports limits on a pull request, and CI is not part of the
+    # merge gate). Since 27.11. evening (A31, coordinator's condition) CI's macOS job does not
+    # run on a ready pull request any more: everything it tests is here or in the UI build
+    # (test_workflows.py ReadyPullRequestTests checks it step by step), so the full run asks
+    # for five Macs, not six, and the late group (ui-late) no longer waits for CI's job
+    # (run 46048374332: 22 min). Only what the full run lacks: the Linux tests, the UI build
+    # and the UI groups are already in it. Not in a draft's smoke run or a quick run, and not
+    # in a TestFlight run (CI ran hard on main before it, and runs in that TestFlight run).
+    name: Core and app tests hard (macOS)
+    needs: plan
+    # Not at night (27.11.): the nightly run tests large-library only.
+    if: ${{ needs.plan.result == 'success' && !inputs.release && !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+    runs-on: xcode-27
+    env:
+      ALBUMIST_TIMING: hard
+    # Was 25 (core and load test, 15 min in run 46048374332). Now also CI's app build and app
+    # tests: in CI 2.7 + 7 + 3 min (runs 46048374480, 46035970115, 45989750902), job limit 50
+    # there with the strings export (6 min) this job leaves out; the load test is here instead.
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        # With the simulator runtime, as in CI's macOS job (the app tests need it).
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Generate Xcode project
+        run: cd App && xcodegen generate
+      - name: Pick simulator
+        id: sim
+        # Not booted before the core tests (see CI's macOS job): a boot competes with the build.
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build app and its tests
+        # Compile first, as in CI's macOS job: a compile error of the app's unit tests is red within
+        # minutes. Its failure stops the tests below (the job is red then anyway).
+        id: appbuild
+        if: steps.sim.outputs.udid != ''
+        run: |
+          cd App
+          xcodebuild build-for-testing \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1 \
+            || { grep -E "error:" -A3 ../build-log.txt | grep -v "/SourcePackages/" | head -80; echo "--- last 30 lines of the build log"; tail -30 ../build-log.txt; exit 1; }
+          tail -2 ../build-log.txt
+      - name: App icon compiled
+        # DS-20: the icon is one Icon Composer file (App/Albumist/Resources/AppIcon.icon), written by
+        # hand without a Mac. A file actool does not take leaves the app without an icon and only
+        # warns, and App Store Connect would refuse the upload later. The app just built must name
+        # its icon "AppIcon" and carry it in its asset catalog; warnings about the icon are shown.
+        if: steps.appbuild.outcome == 'success'
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -type d -path "*/Build/Products/Debug-iphonesimulator/Albumist.app" | head -1)
+          test -n "$APP" || { echo "::error::No built Albumist.app in DerivedData"; exit 1; }
+          grep -iE "warning: .*(AppIcon|\.icon\b)" build-log.txt | head -20 || true
+          NAME=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$APP/Info.plist" 2>/dev/null || true)
+          test "$NAME" = "AppIcon" || { echo "::error::The built app names no icon AppIcon (CFBundleIconName: '$NAME')"; exit 1; }
+          xcrun assetutil --info "$APP/Assets.car" > build-assets-info.json
+          COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
+          test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
+          echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
+      - name: Core tests (macOS), hard limits
+        id: core
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          mkdir -p build
+          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+      - name: Load test, hard limits
+        # Here, not in core-linux: that job is skipped when every group's green is reused, and
+        # this job runs in every full run (second review 26.11.). Limits as in the nightly run,
+        # which runs the same load test on macOS.
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        timeout-minutes: 9
+        run: |
+          set +e
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 7 --quiet --log build/load.log -- \
+            swift test --skip-build --filter LoadTests
+          status=$?
+          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
+          exit $status
+      - name: Time limits reported
+        if: ${{ always() }}
+        run: python3 .github/scripts/timing_report.py build/core-macos.log build/load.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Fresh simulator (erased and booted)
+        # As in CI's macOS job (ci.yml, the reasons there): erased, booted after the core tests,
+        # settled, StoreKit log recorded live.
+        id: fresh
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
+        timeout-minutes: 20
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
+          xcrun simctl erase "$UDID"
+          for attempt in 1 2 3; do
+            xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
+            xcrun simctl bootstatus "$UDID" -b > /dev/null && break
+            [ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }
+            echo "FLAKY_BOOT bootstatus failed (attempt $attempt of 3), retrying"
+            echo "::warning title=Environment retry (simulator boot)::bootstatus failed (attempt $attempt of 3), erased simulator booted again; counted, a finding to fix, not a test result"
+            echo "- Environment retry (simulator boot): attempt $attempt of 3 failed" >> "$GITHUB_STEP_SUMMARY"
+            xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
+            sleep 15
+          done
+          python3 .github/scripts/ui_tests.py settle --udid "$UDID"
+          nohup xcrun simctl spawn "$UDID" log stream --style compact --level debug \
+            --predicate 'process CONTAINS[c] "storekit" OR subsystem CONTAINS[c] "storekit" OR process == "appstored" OR process == "itunesstored" OR subsystem == "com.apple.AppleMediaServices"' \
+            > storekit-live.log 2>&1 &
+          echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
+      - name: Build and test app
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        run: |
+          echo "LOAD at start: $(sysctl -n vm.loadavg)"
+          ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
+          set +e
+          cd App
+          xcodebuild test \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath ../build/TestResults.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
+          status=$?
+          # StoreKit's own lines too (SKTestSession, StoreKitServiceError with its environment):
+          # "[SKTestSession] Error saving configuration file: ... SKInternalErrorDomain" names no
+          # "error:" and stayed in the artifact, where it cannot be read when the download fails.
+          grep -E "error:|warning: .*Albumist|test host signed ad hoc|STOREKIT|SKTestSession|SKInternalErrorDomain|StoreKitServiceError|Test Suite|Test case|Executed|TAXONOMY|VISION_IDENTIFIERS|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -3000
+          # Whether the test session's configuration reached the simulator: storekitd keeps it in
+          # its app group under Persistence/Octane/<bundle id>/Configuration.storekit (Apple
+          # forum 826971, FB22237318: "Missing" when SKTestSession could not save it). In green
+          # runs too, so a red one can be compared; nothing listed in both says nothing.
+          find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
+            -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
+          echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
+          exit $status
+      - name: StoreKit daemon log
+        # As in CI's macOS job (ci.yml).
+        if: (failure() || cancelled()) && steps.sim.outputs.udid != ''
+        run: |
+          if [ -f build-log.txt ] && grep -q "StoreKit test environment not" build-log.txt; then
+            [ -f storekit-live.log ] && echo "StoreKit log: $(wc -l < storekit-live.log | tr -d ' ') lines" || echo "no live StoreKit log"
+            # CI 44390350152: the last 300 lines below were all product requests from the last
+            # minute; what storekitd did with the session's configuration at set-up was cut off.
+            echo "--- how storekitd classed this app's requests ([Client] bundle id (name) environment)"
+            grep -aoE "\[Client\] [^ ]+ \([^)]*\) [A-Za-z]+" storekit-live.log | sort | uniq -c || true
+            echo "--- StoreKit Testing in Xcode: storekitd's XcodeTest and Octane lines (first 150)"
+            grep -aE "XcodeTest|Octane|SKTestSession" storekit-live.log | head -150 || true
+            echo "--- errors and failures (last 300)"
+            grep -iE "error|fail|denied|timed? ?out|invalid|unable|refus|not (found|allowed|available)|configuration|products?|sandbox|octane|storefront|environment" storekit-live.log | tail -300 || true
+            echo "--- last 200 lines"
+            tail -200 storekit-live.log || true
+            echo "--- Apple store hosts from this runner (connect time: a hang shows as a long one or as the 15 s limit)"
+            for url in https://bag.itunes.apple.com/bag.xml https://buy.itunes.apple.com https://xp.apple.com; do
+              curl -sS -o /dev/null -m 15 -w "$url: HTTP %{http_code}, connect %{time_connect} s, total %{time_total} s\n" "$url" 2>&1 || true
+            done
+          fi
+      - name: Job summary
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > build/app-tests.json 2>/dev/null || true
+          python3 .github/scripts/test_summary.py summary --title "Core and app tests hard (macOS)" \
+            --swift-log build/core-macos.log --xcresult-json build/app-tests.json >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-app-macos-log
+          path: |
+            build-log.txt
+            build/TestResults.xcresult
+            storekit-live.log
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
 
   build:
     name: UI build
-    needs: [plan, core-linux]
+    # Not after "Core tests (Linux)" any more (27.11., speed first): waiting for it held every
+    # build 9.5 min (runs 45865545486, 45907762058, 45881198440). Both now run side by side; the
+    # verdict needs the Linux tests green (step "Core tests (Linux) green"), so nothing merges
+    # without them. A red Linux run costs the Macs of that run only.
+    needs: [plan]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
-      && (needs.core-linux.result == 'success' || (inputs.release && needs.core-linux.result == 'skipped')) }}
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -307,7 +572,8 @@ jobs:
     # (.github/scripts/ui_evidence.py, JOB_NAME). Keep the bracket at the end.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # Not when every group that runs is in ui-late (the matrix then holds only the placeholder).
+    if: ${{ !cancelled() && needs.build.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none' }}
     runs-on: xcode-27
     # A group takes 25-65 min with 5-7 min of simulator setup; a repeat after a simulator
     # failure (erase, boot, the tests that did not pass) can add up to its length again, so the
@@ -315,25 +581,28 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Five groups + CI's macOS job = six asked for at the peak; the account queue holds one of
-      # them, whichever GitHub picks, until a Mac is free (top of this file, tempo plan 20.11.).
-      # Called by TestFlight (release): three, as the stress pass and the Release smoke test run
-      # beside the groups there (CI's Mac job has ended), so five Macs at most, the account's
-      # limit. The group order (.github/ui-groups.json) starts the longest in a full run
-      # (device-flows, device, other flows) first, accessibility (the longest of the short ones)
-      # on the first free Mac, then flow-full and contrast. Estimate for a full run (job minutes
-      # from TestFlight run 44461253154 and the pull-request medians since 18.11.): about 70-76
-      # min for the groups, before about 68-74; six jobs on three Macs cannot do better than
-      # about 70 (second review of C7; test_workflows.py ReleaseSmokeTests).
-      max-parallel: ${{ inputs.release && 3 || 5 }}
+      # Four groups + CI's macOS job = five at the peak, the account's limit: a pull request's
+      # full run starts all its groups at once (27.11., four groups; before six groups and CI's
+      # job asked for seven and two waited 10-30 min). A run by hand with large-library holds
+      # back the last group until one ends. contrast follows CI's macOS job in ui-late (27.11.
+      # evening). Called by TestFlight (release): three, as the stress pass and the Release
+      # smoke test run beside the groups there (CI's Mac job has ended), so five Macs at most.
+      # The group order (.github/ui-groups.json) starts large-library and the longest first.
+      # Estimate (full UI run 45973048317 rebalanced): about 31-38 job minutes per group.
+      max-parallel: ${{ inputs.release && 3 || 4 }}
       # The groups of .github/ui-groups.json that run (UI plan): group, title, device, only,
-      # skip, video, reduce_motion, increase_contrast, budget_min, app, tests.
+      # skip, contrast_only, video, reduce_motion, increase_contrast, budget_min, app, tests.
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
+    # Shared with ui-late (YAML anchors and aliases, which GitHub Actions reads since 18.09.2025;
+    # no merge keys).
+    env: &ui-env
       GROUP: ${{ matrix.group }}
       DEVICE: ${{ matrix.device }}
       ONLY: ${{ matrix.only }}
       SKIP: ${{ matrix.skip }}
+      # Tests of a second phase on the erased simulator with Increase Contrast on (the small
+      # iPhone group accessibility: its contrast test, 27.11.; ui_tests.py --contrast-only).
+      CONTRAST_ONLY: ${{ matrix.contrast_only }}
       INCREASE_CONTRAST: ${{ matrix.increase_contrast }}
       REDUCE_MOTION: ${{ matrix.reduce_motion }}
       VIDEO: ${{ matrix.video }}
@@ -342,7 +611,7 @@ jobs:
       # Quick mode (ALBUMIST_UI_QUICK=1 in the tests; xcodebuild hands TEST_RUNNER_* variables to
       # the test runner without the prefix): every group of a quick run (matrix.quick).
       TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}
-    steps:
+    steps: &ui-steps
       - name: Note when the job started
         # For the deadline of the test passes ("Run UI tests"): timeout-minutes above minus 12
         # minutes for the steps after them, so a hang is stopped and reported as red by
@@ -397,6 +666,7 @@ jobs:
           flags=()
           [ "$REDUCE_MOTION" = "true" ] && flags+=(--reduce-motion --a11y-summary)
           [ "$INCREASE_CONTRAST" = "true" ] && flags+=(--increase-contrast)
+          [ -n "$CONTRAST_ONLY" ] && flags+=(--contrast-only "$CONTRAST_ONLY")
           [ "$VIDEO" = "true" ] && flags+=(--video build/sorting-show.mp4)
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name "$GROUP" --xctestrun "$XCTESTRUN" \
             --only "$ONLY" --skip "$SKIP" --deadline "$((UI_JOB_START + (150 - 12) * 60))" \
@@ -438,6 +708,7 @@ jobs:
             build/*.xcresult
             build/*-log.txt
             build/*-swiftui.txt
+            build/*-console-*.txt
             sim-boot.log
           retention-days: 7
           if-no-files-found: ignore
@@ -474,6 +745,28 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+  ui-late:
+    # The groups with "after_core" in .github/ui-groups.json (contrast) when core-macos runs in
+    # this run (UI_LATE; 27.11.): they start once core-macos has ended, on the Mac it frees, so a
+    # pull request's full run never asks for more than five Macs (four groups + core-macos, then
+    # this one) and no group waits for a free Mac. Since 27.11. late core-macos also runs the
+    # app's unit tests (about 30 min instead of 12-14) and contrast takes about 20, so contrast
+    # ends some 10-15 min after the four groups (about 37 min each): the price of never asking
+    # for a sixth Mac (run 46048374332 waited 22 min for one). Also after a red or
+    # failed core-macos (!cancelled()): the verdict fails on that by itself. Same name, env and
+    # steps as ui (YAML aliases), so ui_evidence.py finds its result like any group's.
+    name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
+    needs: [plan, build, core-macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.late_count != '0' && needs.plan.outputs.late_count != '' }}
+    runs-on: xcode-27
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.late_matrix) }}
+    env: *ui-env
+    steps: *ui-steps
+
   verdict:
     # The run's verdict (the owner's rule of 17.11.): every group green for exactly this app and
     # its own test code, from this run or an earlier one, and none red for that pair; the same
@@ -485,8 +778,10 @@ jobs:
     # unchanged (step "Merge content same as this commit"); the TestFlight run after the merge
     # then reuses those greens by content and runs only groups without one. Not in a TestFlight run: there the
     # "UI gate" of testflight.yml does this.
-    name: UI verdict (${{ (!inputs.release && (github.event_name == 'pull_request' || inputs.quick)) && 'quick' || 'full' }})
-    needs: [plan, ui]
+    # "night" for the nightly run (it checks large-library only): never the release gate's
+    # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
+    name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'quick' || (github.event_name == 'schedule' && 'night' || 'full')) }})
+    needs: [plan, ui, ui-late, core-macos, core-linux]
     if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -501,20 +796,56 @@ jobs:
           # The commits of earlier results, to recompute their fingerprints from git.
           fetch-depth: 0
           persist-credentials: false
-      - name: Full UI pass before the merge
-        # The owner's decision of 20.11.2026, 17:12: the full UI pass runs once before the merge
-        # (not again in the TestFlight run, whose UI gate takes its greens by content). A pull
-        # request's own runs are quick; this says how to start the full one on its branch.
-        if: ${{ github.event_name == 'pull_request' }}
+      - name: macOS core tests with hard time limits
+        # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
+        # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second
+        # review 27.11.): from attempt 2 on, earlier_attempts.py reads that job in every earlier
+        # attempt and fails on anything but machinery (a simulator that did not boot, a download).
+        if: ${{ !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
-          HEAD_REF: ${{ github.head_ref }}
+          CORE_MACOS: ${{ needs.core-macos.result }}
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
-          echo "::notice title=Full UI pass before the merge::Once the last commit is pushed: Actions > UI stress > Run workflow on branch $HEAD_REF (first, the longest Mac job), then Actions > UI flow > Run workflow on it with quick off. 'UI stress verdict' and 'UI verdict (full)' must be green on the branch's last commit before the merge (docs/TESTFLIGHT.md)."
+          echo "core-macos: $CORE_MACOS"
+          [ "$CORE_MACOS" = success ] || { echo "::error title=Merge gate::Core and app tests hard (macOS) is $CORE_MACOS, not green"; exit 1; }
+          [ "$ATTEMPT" = 1 ] && exit 0
+          answers=()
+          for n in $(seq 1 $((ATTEMPT - 1))); do
+            curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$n/jobs?per_page=100" \
+              -o "$RUNNER_TEMP/jobs-$n.json" \
+              || { echo "::error title=Earlier attempts::the jobs of attempt $n could not be read; re-run this job"; exit 1; }
+            answers+=("$RUNNER_TEMP/jobs-$n.json")
+          done
+          python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "Core and app tests hard (macOS)" "${answers[@]}"
+      - name: Core tests (Linux) green
+        # The UI build no longer waits for them (27.11.); every verdict does, also when no group
+        # had to run (greens of a commit with red core tests must not make a later run green).
+        env:
+          CORE_LINUX: ${{ needs.core-linux.result }}
+        run: |
+          echo "core-linux: $CORE_LINUX"
+          [ "$CORE_LINUX" = success ] || { echo "::error title=Core tests (Linux)::$CORE_LINUX, not green"; exit 1; }
+      - name: Smoke test green (draft)
+        # Stage 1 (26.11.2026): a draft runs only the smoke test; the merge check is the full run
+        # that starts when the pull request is marked ready for review.
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        env:
+          SMOKE: ${{ needs.ui.result }}
+        run: |
+          echo "smoke test: $SMOKE"
+          echo "::notice title=Draft::Only the smoke test ran. Mark the pull request ready for review for the full UI run; its 'UI verdict (full)' is the merge check."
+          [ "$SMOKE" = success ] || { echo "::error title=UI smoke test::the smoke test is $SMOKE, not green"; exit 1; }
       - name: UI groups green for this app and test code
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick}
+        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library}
       - name: Merge content same as this commit
+        # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,
+        # 26.11.2026) tests the merge commit itself (refs/pull/N/merge), so its content is the
+        # merge's at run time; "Require branches to be up to date" covers a later change of main.
         # The full pass before the merge (decision 20.11.2026): its greens stand for the merge
         # only when merging this commit into main gives the same app fingerprint and the same
         # full test fingerprint of every group (ui_evidence.py merge-content, git merge-tree).
@@ -532,8 +863,8 @@ jobs:
     # UI_SWEEP_SKIP lines, listed here per group (a real row taken for a section header shows).
     # In a TestFlight run, testflight.yml counts these records together with the stress pass's
     # ("Repeats and flaky tests"), so this job is left out there.
-    needs: ui
-    if: ${{ always() && needs.ui.result != 'skipped' && !inputs.release }}
+    needs: [ui, ui-late]
+    if: ${{ always() && (needs.ui.result != 'skipped' || needs.ui-late.result != 'skipped') && !inputs.release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # actions: read for the runs, jobs and retry records of the last days (UI history).

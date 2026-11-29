@@ -148,7 +148,7 @@ struct AnalysisRunEndTests {
         let s = try T.setup(photos: 12, screenshots: 0, labels: false)
         _ = try await s.pipeline.run()
         let pipeline = s.pipeline
-        final class Change: Sendable { let task = Mutex<Task<OrganizationSettings, Never>?>(nil) }
+        final class Change: Sendable { let task = Locked<Task<OrganizationSettings, Never>?>(nil) }
         let change = Change()
         let first = try await pipeline.run(mode: .refinement, onProgress: { p in
             guard p.stage == .content else { return }
@@ -202,7 +202,7 @@ struct AnalysisRunEndTests {
     /// was read, before the run decides on labels (the change lands there for certain, not when
     /// a task happens to run).
     final class FirstCheck: AnalysisConditions, Sendable {
-        let action = Mutex<(@Sendable () async -> Void)?>(nil)
+        let action = Locked<(@Sendable () async -> Void)?>(nil)
         func pauseReason() async -> PauseReason? { nil }
         func pace() async -> AnalysisPace {
             let act = action.withLock { a in
@@ -236,7 +236,7 @@ struct AnalysisRunEndTests {
     @Test func aChangeAfterTheLabelsAreDecidedStartsTheFollowUp() async throws {
         let s = try T.setup(photos: 12, screenshots: 0, labels: false)
         let pipeline = s.pipeline
-        final class Change: Sendable { let task = Mutex<Task<OrganizationSettings, Never>?>(nil) }
+        final class Change: Sendable { let task = Locked<Task<OrganizationSettings, Never>?>(nil) }
         let change = Change()
         let first = try await pipeline.run(onProgress: { p in
             guard p.stage == .content else { return }
@@ -259,7 +259,7 @@ struct AnalysisRunEndTests {
     @Test func pauseDuringTheSuggestionsKeepsTheChangeForFortsetzen() async throws {
         let s = try T.setup(photos: 12, screenshots: 0, labels: false)
         let pipeline = s.pipeline
-        final class Change: Sendable { let task = Mutex<Task<OrganizationSettings, Never>?>(nil) }
+        final class Change: Sendable { let task = Locked<Task<OrganizationSettings, Never>?>(nil) }
         let change = Change()
         let control = AnalysisRunControl()
         let report = try await pipeline.run(control: control, onProgress: { p in
@@ -348,7 +348,7 @@ struct AnalysisRunEndTests {
 
 /// Owner decision 18.11.2026 ("Analyse läuft dann weiter"): a Pause of the user stands until the
 /// user goes on. Nothing that happens by itself ends it; a tap does, and so does a change of the
-/// user's that needs a run to apply it (a split, a merge, "Aufheben", "Reisen wieder automatisch
+/// user's that needs a run to apply it (a split, a merge, "Rückgängig machen", "Reisen wieder automatisch
 /// erkennen"): its run starts at once, like a tap. Before, the change was stored and nothing
 /// applied it until "Fortsetzen", and the trip workshop kept its spinner with no word why.
 @Suite("Run start: what a Pause does to it")

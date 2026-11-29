@@ -43,12 +43,10 @@ struct PromiseWordingTests {
 
     /// What goes to Apple: the photo locations and the language the names should come in
     /// (`SystemGeocoder` passes `preferredLocale`), nothing else from Albumist (second review
-    /// of 752ba07: "nur Koordinaten" left out the language).
-    static let placeNamesDE = "Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst"
-    static let placeNamesEN = "For place names, iOS sends single photo locations (only coordinates and the language for place names) to Apple’s map service"
-    /// The app says how many go, as the privacy pages do ("etwa einen pro Gegend", "roughly one
-    /// per area"; editing of the texts, 26.11.: "single photo locations" read as every photo's
-    /// place). The store texts, the website and PRIVACY.md follow with the website corrections (A25).
+    /// of 752ba07: "nur Koordinaten" left out the language), and how many: "etwa einen pro
+    /// Gegend", "roughly one per area" (editing of the texts, 26.11.: "single photo locations"
+    /// read as every photo's place). The app, the store texts, the website and PRIVACY.md say it
+    /// word for word (A25).
     static let placeNamesAppDE = "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend"
         + " (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst"
     static let placeNamesAppEN = "For place names, iOS sends a sample of photo locations, roughly one per area"
@@ -58,6 +56,13 @@ struct PromiseWordingTests {
     /// names, map images and iCloud Photos do).
     static let sharingDE = "Ein Foto verlässt die App nur, wenn du es selbst teilst."
     static let sharingEN = "A photo leaves the app only when you share it yourself."
+    /// The "Your World" map loads Apple's map images for the area it shows and follows the same
+    /// switch as place names (map strand, A43, 29.11.): one sentence in the onboarding, the store
+    /// texts and the website, the same words as PRIVACY.md ("Apples Karte („Deine Welt“)").
+    static let mapImagesDE = "lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt"
+    static let mapImagesEN = "loads its map images from Apple, only for the area it’s showing"
+    static let mapDE = "Die Karte „Deine Welt“ \(mapImagesDE)"
+    static let mapEN = "The “Your World” map \(mapImagesEN)"
 
     /// Whitespace folded, so a sentence wrapped across lines in Markdown is still found.
     static func flat(_ path: String) throws -> String {
@@ -135,8 +140,9 @@ struct PromiseWordingTests {
     @Test func onboardingSaysWhatLeavesTheDevice() throws {
         let onboarding = Self.withoutComments(try Self.text("App/Albumist/Views/OnboardingView.swift"))
         #expect(onboarding.contains("Kein Foto wird hochgeladen."))
-        #expect(onboarding.contains(Self.placeNamesDE))
+        #expect(onboarding.contains(Self.placeNamesAppDE))
         #expect(onboarding.contains("in den Einstellungen ausschalten"))
+        #expect(onboarding.contains(Self.mapDE))
         // The switch it points to is in the settings, and on by default.
         #expect(Self.withoutComments(try Self.text("App/Albumist/Views/SettingsView.swift")).contains("$model.settings.privacy.allowOnlineGeocoding"))
         #expect(PrivacySettings().allowOnlineGeocoding)
@@ -147,33 +153,43 @@ struct PromiseWordingTests {
     // A constant, not an inline list: the coverage map reads a test's name after its arguments.
     static let sentences: [(String, [String])] = [
         ("App/Albumist/Views/SettingsView.swift", [
-            "Die Analyse läuft immer auf deinem Gerät. \(placeNamesDE), nie ein Foto.",
-            "\(placeNamesDE). Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten. Fotos verlassen dein Gerät nie.",
+            "Die Analyse läuft immer auf deinem Gerät. \(placeNamesAppDE), nie ein Foto.",
+            "\(placeNamesAppDE). Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten."
+                + " Albumist lädt keine Fotos hoch.",
+            "nie ein Foto. Derselbe Schalter gilt für die Karte „Deine Welt“.",
+            "\(mapDE). Sie folgt dem Schalter „Orte online genauer bestimmen“.", sharingDE,
         ]),
         ("App/Albumist/Views/OnboardingView.swift", ["Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen.",
-                                                   "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten."]),
+                                                   "\(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten. \(mapDE). Auch das lässt sich dort ausschalten."]),
         ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesAppDE); das ist ab Werk an und in den Einstellungen abschaltbar",
-                             "und die Sprache der Ortsnamen", "IP-Adresse", "Ein Foto verlässt die App nur, wenn der Nutzer es selbst teilt."]),
+                             "und die Sprache der Ortsnamen", "IP-Adresse", "Ein Foto verlässt die App nur, wenn der Nutzer es selbst teilt.",
+                             "Die Karte \(mapImagesDE)", "Die Karte folgt demselben Schalter „Orte online genauer bestimmen“"]),
         ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesAppDE) – das ist ab Werk eingeschaltet",
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und nicht deinen Namen", "IP-Adresse",
                                                "Einstellungen › Datenschutz › „Orte online genauer bestimmen“", "<li>\(sharingDE)",
-                                               "<p>\(sharingDE)"]),
+                                               "<p>\(sharingDE)", "<li>\(mapDE). Auch das schaltest du mit demselben Schalter aus.</li>",
+                                               "<p>\(mapDE). Wie bei jedem Internetdienst", "Derselbe Schalter gilt auch für die Karte (2.4)."]),
         ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesAppEN). This is on by default",
                                            "only coordinates and the language for place names, no photos and not your name", "IP address",
-                                           "<li>\(sharingEN)", "<p>\(sharingEN)"]),
+                                           "<li>\(sharingEN)", "<p>\(sharingEN)", "<li>\(mapEN). The same setting turns this off, too.</li>",
+                                           "<p>\(mapEN). As with any internet service", "The same setting also applies to the map (2.4)."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesAppDE) – das kannst du in der App ausschalten.",
-                                         "<h3>Länder, auf Wunsch auch Städte</h3>", sharingDE]),
+                                         "<h3>Länder, auf Wunsch auch Städte</h3>", sharingDE,
+                                         "\(mapDE); auch das kannst du ausschalten."]),
         ("website/pages/en/index.html", ["No photo is ever uploaded.", "\(placeNamesAppEN); you can turn this off in the app.",
-                                         "<h3>Countries, and cities if you like</h3>", sharingEN]),
+                                         "<h3>Countries, and cities if you like</h3>", sharingEN,
+                                         "\(mapEN); you can turn this off, too."]),
         ("website/pages/de/support.html", ["Nein, kein Foto wird hochgeladen.", "Nur f\(placeNamesAppDE.dropFirst()) – das kannst du in der App unter",
-                                           sharingDE]),
+                                           sharingDE, "\(mapDE); auch das schaltet derselbe Schalter aus."]),
         ("website/pages/en/support.html", ["No. {{APP_NAME}} never uploads your photos.", "\(placeNamesAppEN); you can turn this off in the app under",
-                                           sharingEN]),
-        ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(sharingDE) \(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten"]),
-        ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(sharingEN) \(placeNamesAppEN); you can turn this off in Settings."]),
+                                           sharingEN, "\(mapEN); the same setting turns this off, too."]),
+        ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(sharingDE) \(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten",
+                                         "\(mapDE); Fotos, Albumnamen und Reisen gehen dabei nicht an Apple. Derselbe Schalter schaltet auch das aus."]),
+        ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(sharingEN) \(placeNamesAppEN); you can turn this off in Settings.",
+                                         "\(mapEN); no photos, album names, or trips go to Apple. The same setting turns this off, too."]),
         // The system's question for photo access (review of bundle-i, 19.11.).
-        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale werden nie verändert."]),
-        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and originals are never changed."]),
+        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert."]),
+        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed."]),
     ]
 
     @Test(arguments: sentences)
@@ -196,13 +212,14 @@ struct PromiseWordingTests {
     @Test func theSentencesHaveEnglish() throws {
         let data = try Data(contentsOf: Self.root.appendingPathComponent("App/Albumist/Resources/Localizable.xcstrings"))
         let catalog = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: [String: Any]])
-        let keys = catalog.keys.filter { $0.contains("Kein Foto wird hochgeladen") || $0.contains(Self.placeNamesDE) }
+        let keys = catalog.keys.filter { $0.contains("Kein Foto wird hochgeladen") || $0.contains(Self.placeNamesAppDE) }
         #expect(keys.count >= 3)
         for key in keys {
             let english = ((catalog[key]?["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
             let value = try #require(english?["value"] as? String, "\(key)")
             #expect(value.contains("photo"), "\(key): \(value)")
-            if key.contains(Self.placeNamesDE) { #expect(value.contains(Self.placeNamesEN), "\(key): \(value)") }
+            if key.contains(Self.placeNamesAppDE) { #expect(value.contains(Self.placeNamesAppEN), "\(key): \(value)") }
+            if key.contains(Self.mapDE) { #expect(value.contains(Self.mapEN), "\(key): \(value)") }
         }
     }
 

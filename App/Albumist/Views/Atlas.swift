@@ -180,7 +180,10 @@ struct AtlasMap: View {
             context.fill(recent, with: .color(AtlasStyle.latest), style: fill)
         }
         .aspectRatio(360 / 139, contentMode: .fit)
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { measured.size = $0 }
+        .onGeometryChange(for: CGSize.self) { GeometryCycleWatch.noteTransform("Atlas.size", $0.size) } action: {
+            GeometryCycleWatch.note("Atlas.size", $0)
+            measured.size = $0
+        }
         .onTapGesture(coordinateSpace: .local) { location in
             guard let onTapCountry, let code = country(at: location) else { return }
             onTapCountry(code)
@@ -247,6 +250,7 @@ struct AtlasView: View {
                     .disabled(order.isEmpty)
             }
         }
+        .mapPrototypeEntry()
         .onChange(of: year) {
             // Switching the year shows the result at once (no fill animation), also a year whose
             // atlas is still being made.

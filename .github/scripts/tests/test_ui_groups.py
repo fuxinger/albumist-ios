@@ -286,7 +286,7 @@ class GroupTests(unittest.TestCase):
         groups = ui_groups.Groups(tree)
         entry = groups.matrix_entry("small", "a" * 64)
         self.assertEqual(entry, {"group": "small", "title": "small iPhone", "device": "se", "only": "FlowUITests/test2_Other",
-                                 "skip": "", "video": False, "reduce_motion": True, "increase_contrast": False, "quick": False,
+                                 "skip": "", "contrast_only": "", "video": False, "reduce_motion": True, "increase_contrast": False, "quick": False,
                                  "budget_min": 0, "app": "a" * 12, "tests": groups.fingerprint("small")[:12]})
 
     def test_a_time_budget_reports_and_runs_nothing_again(self):
@@ -299,7 +299,15 @@ class GroupTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(after.fingerprint(name), before.fingerprint(name))
                 self.assertEqual(after.matrix_entry(name, "a" * 64)["budget_min"], 25)
-        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min",))
+        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min", "after_core"))
+        # after_core only says when ui.yml starts a group (job ui-late), not what it runs.
+        late = {"groups": [dict(g, after_core=True) for g in GROUPS["groups"]]}
+        moved = ui_groups.Groups(repo(**{".github__ui-groups.json": json.dumps(late)}))
+        for name in before.names():
+            with self.subTest(after_core=name):
+                self.assertEqual(moved.fingerprint(name), before.fingerprint(name))
+                self.assertTrue(moved.after_core(name))
+                self.assertFalse(before.after_core(name))
 
     def test_every_real_group_has_a_time_budget(self):
         with open(os.path.join(ui_groups.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
@@ -673,6 +681,13 @@ class RepositoryTests(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertTrue(names, f"{path} is in no group")
 
+    def test_the_smoke_tests_of_a_draft_exist(self):
+        # Stage 1 (26.11.2026): a draft pull request runs only these; a rename must not leave
+        # drafts without a smoke test (ui_evidence.py plan --smoke fails then, too).
+        for test in ui_groups.SMOKE_TESTS:
+            with self.subTest(test=test):
+                self.assertIn(test, self.groups.tests)
+
     def test_every_swift_file_of_the_target_is_read_as_code(self):
         # Otherwise a comment edit in it would change its groups' fingerprints again and let a red
         # result go (Prüfer B G5-04). Write a division as "a / b" (a bare regex /.../ can not be read).
@@ -690,3 +705,31 @@ class RepositoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PullRequestGroupsTests(unittest.TestCase):
+    """27.11.: a group with "pull_requests": false (large-library) runs before uploads, at night
+    and by hand only."""
+
+    def test_the_flag_and_the_real_groups(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+        with open(os.path.join(root, ".github", "ui-groups.json"), encoding="utf-8") as f:
+            listed = json.load(f)["groups"]
+        self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library"])
+        fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name)})()
+        self.assertFalse(ui_groups.Groups.on_pull_requests(fake, "large-library"))
+        self.assertTrue(all(ui_groups.Groups.on_pull_requests(fake, g["group"]) for g in listed if g["group"] != "large-library"))
+
+    def test_ui_yml_hands_the_pull_request_mode_to_plan_and_verdict_and_runs_the_group_at_night(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+        with open(os.path.join(root, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        self.assertIn("UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}", workflow)
+        self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_PR:\+--pr\}")
+        self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--groups large-library\}")
+        self.assertIn("(github.event_name == 'schedule' && 'large-library')", workflow)
+        self.assertRegex(workflow, r"\n  schedule:\n    - cron: '10 2 \* \* \*'\n")
+        # TestFlight's gate never passes --pr: it checks large-library too.
+        with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            self.assertNotIn("--pr", f.read())
+

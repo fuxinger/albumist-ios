@@ -45,9 +45,9 @@ struct PurchaseStoreKitTests {
         var url = try Self.configurationURL()
         if let price {
             let text = try String(contentsOf: url, encoding: .utf8)
-            #expect(text.contains(#""displayPrice" : "4.99""#))
+            #expect(text.contains(#""displayPrice" : "6.99""#))
             url = FileManager.default.temporaryDirectory.appendingPathComponent("Albumist-\(UUID().uuidString).storekit")
-            try text.replacingOccurrences(of: #""displayPrice" : "4.99""#, with: #""displayPrice" : "\#(price)""#)
+            try text.replacingOccurrences(of: #""displayPrice" : "6.99""#, with: #""displayPrice" : "\#(price)""#)
                 .write(to: url, atomically: true, encoding: .utf8)
         }
         let file = url
@@ -96,6 +96,7 @@ struct PurchaseStoreKitTests {
     @MainActor final class UpdateObserver {
         var heard: [String] = []
         var sawUnlock = false
+        var sawRefund = false
         private var task: Task<Void, Never>?
 
         static func start() -> UpdateObserver {
@@ -106,6 +107,7 @@ struct PurchaseStoreKitTests {
                     let update = result.unsafePayloadValue
                     observer.heard.append("#\(update.id) \(update.productID) revoked \(update.revocationDate != nil)")
                     if update.productID == Purchases.unlockProductID && update.revocationDate == nil { observer.sawUnlock = true }
+                    if update.productID == Purchases.unlockProductID && update.revocationDate != nil { observer.sawRefund = true }
                 }
             }
             return observer
@@ -312,24 +314,25 @@ struct PurchaseStoreKitTests {
         print("STOREKIT_PRICE regular \(product.displayPrice)")
         #expect(product.id == "app.albumist.ios.unlock")
         #expect(product.type == .nonConsumable)
-        #expect(product.price == Decimal(string: "4.99"))
-        #expect(normalized(product.displayPrice).contains("4,99") || product.displayPrice.contains("4.99"), "shown: \(product.displayPrice)")
+        #expect(product.price == Decimal(string: "6.99"))
+        #expect(normalized(product.displayPrice).contains("6,99") || product.displayPrice.contains("6.99"), "shown: \(product.displayPrice)")
         #expect(product.displayPrice.contains("€"), "shown: \(product.displayPrice)")
     }
 
-    /// Launch week: App Store Connect sets 2,99 €, and that is what the app shows. Nothing in
-    /// the app holds a price (checked on Linux, `noPriceIsWrittenIntoTheApp`).
+    /// Launch week: App Store Connect sets 4,99 € (owner's decision 25.11.; 6,99 € after), and that
+    /// is what the app shows. Nothing in the app holds a price (checked on Linux,
+    /// `noPriceIsWrittenIntoTheApp`).
     @Test func launchWeekPriceIsWhatStoreKitSays() async throws {
-        let store = try await session(price: "2.99")
+        let store = try await session(price: "4.99")
         defer { clearAfterwards(store) }
         try await requireTestEnvironment()
         let (purchases, _) = freshInstall()
         try await within("load the product into Purchases") { await purchases.loadProduct() }
         let product = try #require(purchases.product)
         print("STOREKIT_PRICE launch week \(product.displayPrice)")
-        #expect(product.price == Decimal(string: "2.99"))
-        #expect(normalized(product.displayPrice).contains("2,99") || product.displayPrice.contains("2.99"), "shown: \(product.displayPrice)")
-        #expect(!product.displayPrice.contains("4"), "shown: \(product.displayPrice)")
+        #expect(product.price == Decimal(string: "4.99"))
+        #expect(normalized(product.displayPrice).contains("4,99") || product.displayPrice.contains("4.99"), "shown: \(product.displayPrice)")
+        #expect(!product.displayPrice.contains("6"), "shown: \(product.displayPrice)")
     }
 
     // MARK: Buying
@@ -421,7 +424,7 @@ struct PurchaseStoreKitTests {
         let restored = restoreInBackground(purchases)
         _ = await waitUntil("restore finished") { restored.done }
         #expect(!purchases.isUnlocked)
-        #expect(purchases.lastError == String(localized: "Kein Kauf gefunden. Wenn du Albumist mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an."),
+        #expect(purchases.lastError == String(localized: "Kein Kauf gefunden. Wenn du die Vollversion mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an."),
                 "message: \(purchases.lastError ?? "none")")
     }
 
@@ -476,7 +479,7 @@ struct PurchaseStoreKitTests {
 
         seen.answer = { .pending }
         try await purchaseStep(purchases, "purchase, waiting")
-        #expect(purchases.lastError == String(localized: "Der Kauf wartet noch auf eine Bestätigung, zum Beispiel durch die Familienfreigabe. Albumist schaltet sich danach von selbst frei."))
+        #expect(purchases.lastError == String(localized: "Der Kauf muss noch bestätigt werden, zum Beispiel über eine Kaufanfrage in der Familienfreigabe. Danach schaltet sich Albumist von selbst frei."))
 
         seen.answer = { throw StoreKitError.networkError(URLError(.notConnectedToInternet)) }
         try await purchaseStep(purchases, "purchase, offline")
@@ -508,7 +511,7 @@ struct PurchaseStoreKitTests {
         // Restore is not refused as "already running".
         let restored = restoreInBackground(purchases)
         _ = await waitUntil("restore finished") { restored.done }
-        #expect(purchases.lastError == String(localized: "Kein Kauf gefunden. Wenn du Albumist mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an."),
+        #expect(purchases.lastError == String(localized: "Kein Kauf gefunden. Wenn du die Vollversion mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an."),
                 "message: \(purchases.lastError ?? "none")")
         // The hung sheet ends at last: nothing stays disabled.
         hung.cancel()
@@ -623,7 +626,7 @@ struct PurchaseStoreKitTests {
         try await purchaseStep(purchases, "purchase with Ask to Buy")
         #expect(seen.products == [Purchases.unlockProductID])
         #expect(!purchases.isUnlocked)
-        #expect(purchases.lastError == String(localized: "Der Kauf wartet noch auf eine Bestätigung, zum Beispiel durch die Familienfreigabe. Albumist schaltet sich danach von selbst frei."))
+        #expect(purchases.lastError == String(localized: "Der Kauf muss noch bestätigt werden, zum Beispiel über eine Kaufanfrage in der Familienfreigabe. Danach schaltet sich Albumist von selbst frei."))
 
         let unlock = Purchases.unlockProductID
         try await onSessionQueue("approval: the purchase completes in the session") { try store.session.buyProduct(productIdentifier: unlock) }
@@ -728,12 +731,18 @@ struct PurchaseStoreKitTests {
     // MARK: Refund
 
     /// A refund arrives as an update of the transaction: Albumist locks again, the albums it
-    /// already made stay (they belong to the user), the free count is unchanged.
+    /// already made stay (they belong to the user), the free count is unchanged. StoreKit does not
+    /// promise the update (CI job 141111773431: it never reached the listener in 20 s under Mac
+    /// load). When StoreKit delivers it (an independent listener hears it), the app's listener must
+    /// lock; when StoreKit delivers none, that is the test environment, logged as
+    /// `STOREKIT_REFUND_LISTENER missed`. The read after it must lock either way, and stays locked.
     @Test func refundLocksAgain() async throws {
         let store = try await session()
         defer { clearAfterwards(store) }
         try await requireTestEnvironment()
         let (purchases, defaults) = freshInstall()
+        let observer = UpdateObserver.start()
+        defer { observer.stop() }
         purchases.start()
         defer { purchases.stop() }
         purchases.recordUsage(plan: AlbumistID("before"), albums: 4)
@@ -741,21 +750,140 @@ struct PurchaseStoreKitTests {
         try await purchaseStep(purchases, "purchase")
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         purchases.recordUsage(plan: AlbumistID("after"), albums: 20)
-        let first = try await transactions(store).first
-        let bought = try #require(first)
-        let id = bought.identifier
-        try await onSessionQueue("refund in the session") { try store.session.refundTransaction(identifier: id) }
-        _ = await waitUntil("locked by the transaction listener after the refund") { !purchases.isUnlocked }
-        // A read right after the refund never unlocks again, even if the list still shows it.
-        try await within("read the entitlements right after the refund") { await purchases.refreshEntitlements() }
-        let afterward = await describe(store)
-        #expect(!purchases.isUnlocked, "transactions: \(afterward)")
+        try await refund(store)
+        // Until the app locked or StoreKit delivered the refund; then the app gets 5 s to act on it
+        // (its read is list, latest transaction, list; at once when it is quick).
+        _ = await waitQuietly(timeout: 20) { !purchases.isUnlocked || observer.sawRefund }
+        let heard = await waitQuietly(timeout: 5) { !purchases.isUnlocked }
+        print("STOREKIT_REFUND_LISTENER \(heard ? "locked" : "missed") app heard \(purchases.heardUpdates), independent \(observer.heard)")
+        #expect(heard || !observer.sawRefund, "StoreKit delivered the refund, the app's listener did not lock")
+        try await lockedAfterRefund(purchases, store)
         #expect(purchases.albumsUsed == 24)
         #expect(purchases.remainingFreeAlbums == 0)
         #expect(!purchases.allows(albums: 1))
         let relaunched = Purchases(defaults: defaults)
         try await readEntitlements(relaunched, until: false, "read the entitlements after a restart")
         #expect(!relaunched.isUnlocked)
+    }
+
+    /// The failure of CI job 141111773431 every time: no listener at all, so the refund update
+    /// cannot arrive. The app saw the purchase itself; the next read that may lock (launch read,
+    /// "Kauf wiederherstellen") still locks, through StoreKit's latest transaction of the unlock.
+    @Test func refundTheListenerMissedLocksOnTheNextRead() async throws {
+        let store = try await session()
+        defer { clearAfterwards(store) }
+        try await requireTestEnvironment()
+        let (purchases, _) = freshInstall()
+        _ = buyThroughSession(purchases, store)
+        try await purchaseStep(purchases, "purchase")
+        #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
+        try await refund(store)
+        #expect(purchases.isUnlocked, "without a listener nothing may have changed yet")
+        try await lockedAfterRefund(purchases, store)
+        // Back on screen: may only unlock, and the refund stays.
+        await purchases.becameActive()
+        #expect(!purchases.isUnlocked)
+    }
+
+    /// The same, with the app coming back on screen as the first read after the refund (App-Wechsel).
+    @Test func refundTheListenerMissedLocksWhenBackOnScreen() async throws {
+        let store = try await session()
+        defer { clearAfterwards(store) }
+        try await requireTestEnvironment()
+        let (purchases, _) = freshInstall()
+        _ = buyThroughSession(purchases, store)
+        try await purchaseStep(purchases, "purchase")
+        #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
+        try await refund(store)
+        var reads = 0
+        for _ in 0..<20 where purchases.isUnlocked {
+            reads += 1
+            try await within("back on screen after the refund") { await purchases.becameActive() }
+            if purchases.isUnlocked { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        // StoreKit already shows the refund here, so 1 is expected; more shows the app lagging.
+        try await traceRefundState(purchases, "back on screen after the refund (\(reads) reads)")
+        #expect(!purchases.isUnlocked)
+        await purchases.becameActive()
+        #expect(!purchases.isUnlocked, "a second read back on screen unlocked again")
+    }
+
+    /// What StoreKit's list and latest transaction of the unlock show, so a red run tells "list
+    /// empty", "list lags" and "latest lags" apart.
+    func traceRefundState(_ purchases: Purchases, _ step: String) async throws {
+        let unlock = Purchases.unlockProductID
+        let (listed, latest) = try await within("\(step): read StoreKit's list and latest transaction") { () async -> ([String], String) in
+            var listed: [String] = []
+            for await result in Transaction.currentEntitlements where result.unsafePayloadValue.productID == unlock {
+                let transaction = result.unsafePayloadValue
+                listed.append("#\(transaction.id) revoked \(transaction.revocationDate != nil)")
+            }
+            var latest = "none"
+            if let result = await Transaction.latest(for: unlock) {
+                let transaction = result.unsafePayloadValue
+                latest = "#\(transaction.id) revoked \(transaction.revocationDate != nil)"
+            }
+            return (listed, latest)
+        }
+        storeKitTrace("\(step): unlocked \(purchases.isUnlocked), list \(listed), latest \(latest)")
+    }
+
+    /// Refunds the session's (only) purchase, then waits until StoreKit itself shows the refund in
+    /// the unlock's latest transaction. Only then can any app know of it, so the app's checks start
+    /// from there. Measured: CI job 141294358606, after `refundTransaction` returned, a read 11 s
+    /// later still found the list and the latest transaction unrevoked (20 reads of the app before
+    /// it did not lock either), and the run listener heard no refund; job 141111773431: no refund
+    /// within about 21 s; green runs: the refund showed with its update in 0.2-0.4 s. Whether it
+    /// comes late or never is open: 45 s is a chosen limit to find out, not a measured one. When
+    /// StoreKit does not show it in time, the test stops red with that cause (test environment, not
+    /// app code), like a session purchase StoreKit does not list (`purchaseInSession`). If the next
+    /// case says "not within 45000 ms", the refund is lost, not late: shorten the wait again and
+    /// look into the cause (the refund right after the app's `finish`; every session's id #0).
+    func refund(_ store: PurchaseTestStore) async throws {
+        let first = try await transactions(store).first
+        let bought = try #require(first)
+        let id = bought.identifier
+        let heardBefore = StoreKitRunListener.shared.count
+        let refundedAt = Date()
+        try await onSessionQueue("refund in the session") { try store.session.refundTransaction(identifier: id) }
+        let unlock = Purchases.unlockProductID
+        let shown = try await within("StoreKit shows the refund", seconds: 60) { await Self.refundShown(unlock, seconds: 45) }
+        let held = try await onSessionQueue("read the session's transactions after the refund") {
+            store.session.allTransactions().map { "#\($0.identifier) cancelled \($0.cancelDate != nil)" }
+        }
+        // Its times count from the refund here ("after the buy" in its wording).
+        let heard = StoreKitRunListener.shared.heard(since: heardBefore, afterBuyAt: refundedAt)
+        storeKitTrace("refund: StoreKit's latest transaction shows it \(shown); the session holds \(held); run listener heard \(heard)")
+        guard shown.reached else {
+            let cause = "StoreKit did not show the session's refund \(shown) (test environment, not app code)"
+            throw StoreKitEnvironmentFailure(description: "\(cause); the session holds \(held), the run listener heard \(heard)")
+        }
+    }
+
+    /// Reads StoreKit's latest transaction of `id` until it carries a revocation date, every 200 ms.
+    nonisolated static func refundShown(_ id: String, seconds: Double) async -> ListWait {
+        let start = Date()
+        var reads = 0
+        while Date().timeIntervalSince(start) < seconds {
+            reads += 1
+            if let result = await Transaction.latest(for: id), result.unsafePayloadValue.revocationDate != nil {
+                return ListWait(reached: true, entry: result, reads: reads, seconds: Date().timeIntervalSince(start))
+            }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return ListWait(reached: false, entry: nil, reads: reads, seconds: Date().timeIntervalSince(start))
+    }
+
+    /// Right after the refund StoreKit itself may still show the purchase (the same lag as after
+    /// a purchase, CI run 43772050228), so the app's read is repeated for up to 10 s; once it has
+    /// locked, one more read never unlocks again.
+    func lockedAfterRefund(_ purchases: Purchases, _ store: PurchaseTestStore,
+                           sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await readEntitlements(purchases, until: false, "read the entitlements after the refund")
+        try await traceRefundState(purchases, "after the refund")
+        try await within("read the entitlements once more") { await purchases.refreshEntitlements() }
+        let afterward = await describe(store)
+        #expect(!purchases.isUnlocked, "transactions: \(afterward)", sourceLocation: sourceLocation)
     }
 
     // MARK: Free-album count in the app

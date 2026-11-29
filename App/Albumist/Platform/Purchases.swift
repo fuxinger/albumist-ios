@@ -23,7 +23,7 @@ final class Purchases {
             }
             return purchases
         }
-        return Purchases(keepsCopyInKeychain: true)
+        return Purchases(keychain: .device)
     }()
 
     /// Albums Albumist may create or extend before the unlock is needed. Change here only.
@@ -39,8 +39,11 @@ final class Purchases {
     let productID: String
     private let defaults: UserDefaults
     /// The shipped app keeps a second copy in the keychain, which survives deleting and
-    /// installing Albumist again (plugin review N4). Tests and UI runs keep only their defaults.
-    private let keepsCopyInKeychain: Bool
+    /// installing Albumist again (plugin review N4). Tests and UI runs keep only their defaults
+    /// (unit tests pass a stand-in).
+    private let keychain: LedgerKeychain.Copy?
+    /// Reads the keychain copy and merges it in; `keychainRead()` waits for it.
+    @ObservationIgnored private var keychainMerge: Task<Void, Never>?
 
     private(set) var isUnlocked = false
     private(set) var product: Product?
@@ -55,18 +58,36 @@ final class Purchases {
     private(set) var reserved: [AlbumistID: Int] = [:]
 
     /// `defaults` and `productID` are for tests; the app uses the standard ones.
-    init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keepsCopyInKeychain: Bool = false) {
+    init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keychain: LedgerKeychain.Copy? = nil) {
         self.defaults = defaults
         self.productID = productID
-        self.keepsCopyInKeychain = keepsCopyInKeychain
-        let stored = Self.loadLedger(from: defaults)
-        ledger = stored
-        if keepsCopyInKeychain {
+        self.keychain = keychain
+        ledger = Self.loadLedger(from: defaults)
+        if let keychain {
             // After a new install the defaults are empty and the keychain still knows the count.
-            let saved = LedgerKeychain.load()
-            ledger = stored.merged(with: saved ?? FreeAlbumLedger())
-            if ledger != stored || saved != ledger { saveLedger() }
+            // Read off the main thread: in UI run 45589509156 this read held the main thread for
+            // 2.3 s at launch (the keychain answers through another process). The read is queued
+            // here, before any write of this object, and the copy's queue runs them in order: a
+            // count made while the read waits is never what it sees, and the merge writes both back.
+            let answer = keychain.beginLoad()
+            keychainMerge = Task { [weak self] in
+                let saved = await answer()
+                self?.merge(keychainCopy: saved)
+            }
         }
+    }
+
+    /// Waits until the keychain copy is read and merged (at once without one). Every check that
+    /// lets a plan use free albums waits for it (`AppModel.run`), so a new install never gets
+    /// the albums the keychain already counted.
+    func keychainRead() async {
+        await keychainMerge?.value
+    }
+
+    private func merge(keychainCopy saved: FreeAlbumLedger?) {
+        let before = ledger
+        ledger = before.merged(with: saved ?? FreeAlbumLedger())
+        if ledger != before || saved != ledger { saveLedger() }
     }
 
     /// Albums created or extended so far. A completed undo gives its albums back.
@@ -126,7 +147,7 @@ final class Purchases {
     private func saveLedger() {
         guard let data = try? JSONEncoder().encode(ledger) else { return }
         defaults.set(data, forKey: Self.ledgerKey)
-        if keepsCopyInKeychain { LedgerKeychain.save(ledger) }
+        keychain?.save(ledger)
     }
 
     // MARK: StoreKit
@@ -227,12 +248,8 @@ final class Purchases {
     /// missed it, locks here too.
     func becameActive() async {
         guard !(Self.hostsUnitTests && self === Purchases.shared) else { return }
-        if let latest = await latestEntitlement(), latest.isVerified, latest.isRevoked, let id = latest.transactionID {
-            known.saw(transactionID: id, productID: latest.productID, isRevoked: true, unlockProductID: productID)
-            await refreshEntitlements()
-        } else {
-            await refreshEntitlements(mayLock: false)
-        }
+        let refunded = known.saw(latest: await latestEntitlement(), unlockProductID: productID)
+        await mergeList(mayLock: refunded)
         if isUnlocked {
             lastError = nil
             await finishUnfinished()
@@ -338,7 +355,18 @@ final class Purchases {
     /// before a purchase, approval or refund cannot undo it.
     /// `mayLock` false: the read may only unlock (re-reads on screen, while pending, after a
     /// redeemed offer code); see `becameActive()`.
+    /// A read that may lock also asks for StoreKit's latest transaction of the unlock: a refund
+    /// the listener missed is gone from the list, and only the latest transaction tells that
+    /// apart from a list that lags behind a purchase (`SessionKnowledge.saw(latest:)`).
+    /// The list is read first: a paying user is unlocked without waiting for the latest transaction.
     func refreshEntitlements(mayLock: Bool = true) async {
+        guard mayLock else { return await mergeList(mayLock: false) }
+        await mergeList(mayLock: false)
+        known.saw(latest: await latestEntitlement(), unlockProductID: productID)
+        await mergeList(mayLock: true)
+    }
+
+    private func mergeList(mayLock: Bool) async {
         let listed = await listedEntitlements()
         let merged = known.isUnlocked(listed: listed, productID: productID)
         if mayLock {
@@ -372,6 +400,8 @@ final class Purchases {
     private func latestEntitlement() async -> PurchaseRules.Entitlement? {
         #if DEBUG
         if let latestReader { return await latestReader() }
+        // A test that answers for the list alone answers for the latest transaction too (none).
+        if entitlementsReader != nil { return nil }
         #endif
         guard let result = await Transaction.latest(for: productID) else { return nil }
         let transaction = result.unsafePayloadValue
@@ -417,7 +447,7 @@ final class Purchases {
                 lastError = String(localized: "Der Kauf konnte nicht bestätigt werden. Tippe auf „Kauf wiederherstellen“ oder versuche es später noch einmal.")
             }
         case .pending:
-            lastError = String(localized: "Der Kauf wartet noch auf eine Bestätigung, zum Beispiel durch die Familienfreigabe. Albumist schaltet sich danach von selbst frei.")
+            lastError = String(localized: "Der Kauf muss noch bestätigt werden, zum Beispiel über eine Kaufanfrage in der Familienfreigabe. Danach schaltet sich Albumist von selbst frei.")
             watchPending()
         case .userCancelled:
             // The user decided against it: an older message would only confuse.
@@ -476,7 +506,7 @@ final class Purchases {
             handle(syncError)
         } else {
             // Without a word the button would seem to do nothing.
-            lastError = String(localized: "Kein Kauf gefunden. Wenn du Albumist mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an.")
+            lastError = String(localized: "Kein Kauf gefunden. Wenn du die Vollversion mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an.")
         }
     }
 }

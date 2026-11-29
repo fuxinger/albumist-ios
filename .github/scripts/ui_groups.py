@@ -934,14 +934,39 @@ def load_groups(tree) -> list[dict] | None:
     return groups
 
 
-# Keys of a group that only report and never change what runs: left out of the test
-# fingerprint, so a new budget does not run a group again.
-REPORT_ONLY = ("budget_min",)
+# Keys of a group that only report or schedule and never change what runs: left out of the test
+# fingerprint, so a new budget does not run a group again. "after_core" (27.11.) only says when
+# ui.yml starts the group (after CI's macOS job, job ui-late), not what it tests.
+REPORT_ONLY = ("budget_min", "after_core")
 
 
 def definition(group: dict) -> dict:
     """What a group runs: its keys without the comments ("_...") and the report-only keys."""
     return {k: v for k, v in group.items() if not k.startswith("_") and k not in REPORT_ONLY}
+
+
+# The smoke test of a draft pull request (rebuild stage 1, the owner's decision of 26.11.2026,
+# "alles wie empfohlen"): while a pull request is a draft, ui.yml runs only these two tests,
+# quick, on one Mac (the full flow from onboarding to plan, and undo from the history; each
+# onboards by itself), instead of all groups. The full UI run comes once, when the pull
+# request is marked ready for review. Not a group: its result is no evidence for any group
+# (its job name carries the test key SMOKE_TESTS_KEY, which no group's fingerprint can be), so
+# the verdict of a ready pull request, the TestFlight gate and every plan run the groups
+# themselves. Its job name carries its own test fingerprint (Groups.smoke_fingerprint): a red
+# smoke test blocks every later verdict for this app and smoke test code (ui_evidence.py), so a
+# red is never re-run to green by marking the draft ready (second review 26.11.).
+SMOKE_GROUP = "smoke"
+SMOKE_TESTS = ("AlbumistFlowUITests/test1_FullFlow", "AlbumistFlowUITests/test1c_UndoFromHistory")
+SMOKE_BUDGET_MIN = 25
+
+
+def smoke_entry(app: str, tests: str) -> dict:
+    """ui.yml's job matrix entry for the smoke test of a draft pull request (`tests`: its
+    fingerprint, Groups.smoke_fingerprint)."""
+    return {"group": SMOKE_GROUP, "title": "smoke test, full flow and undo (quick)", "device": "pro",
+            "only": " ".join(SMOKE_TESTS), "skip": "", "contrast_only": "", "video": False, "reduce_motion": False,
+            "increase_contrast": False, "budget_min": SMOKE_BUDGET_MIN, "quick": True,
+            "app": app[:SHORT], "tests": tests[:SHORT]}
 
 
 class Groups:
@@ -979,13 +1004,27 @@ class Groups:
     def names(self) -> list[str]:
         return [g["group"] for g in self.groups]
 
+    def on_pull_requests(self, name: str) -> bool:
+        """Whether a pull request's UI run and its verdict include the group ("pull_requests":
+        false leaves it to TestFlight runs, the nightly run on main and runs by hand; 27.11.,
+        large-library)."""
+        return self.group(name).get("pull_requests", True) is not False
+
+    def after_core(self, name: str) -> bool:
+        """Whether ui.yml starts the group after CI's macOS job, on the Mac that job frees (job
+        ui-late), in a run where that job runs ("after_core": true; 27.11., contrast)."""
+        return self.group(name).get("after_core") is True
+
     def group(self, name: str) -> dict:
         return next(g for g in self.groups if g["group"] == name)
 
     def selected_tests(self, name: str) -> list[str]:
+        """The group's tests: its selection (only, skip) and the tests of its second phase on an
+        erased simulator with Increase Contrast on ("contrast_only", ui_tests.py --contrast-only)."""
         g = self.group(name)
         only, skip = g.get("only", "").split(), g.get("skip", "").split()
-        return sorted(t for t in self.tests if selected(t, only, skip))
+        contrast = g.get("contrast_only", "").split()
+        return sorted(t for t in self.tests if selected(t, only, skip) or (contrast and selected(t, contrast, [])))
 
     def own_files(self, name: str) -> set[str]:
         return {p for t in self.selected_tests(name) for p in self.tests[t]}
@@ -1009,6 +1048,18 @@ class Groups:
             lines.append(f"mode quick ({QUICK_SWITCH}=1)")
         return _digest(lines)
 
+    def smoke_fingerprint(self) -> str:
+        """The smoke test's test fingerprint, built like a quick group's: its two tests' files,
+        the helpers they use, the shared files and the harness. Never equal to a group's (its
+        own first line)."""
+        blobs = self.tree.files()
+        own = {p for t in SMOKE_TESTS for p in self.tests.get(t, ())}
+        lines = [json.dumps({"smoke": list(SMOKE_TESTS)}, sort_keys=True)]
+        lines += [f"{p}\0{self.code_ids.get(p) or blobs[p]}"
+                  for p in sorted(closure(own, self.graph) | set(self.shared))]
+        lines.append(f"mode quick ({QUICK_SWITCH}=1)")
+        return _digest(lines)
+
     def fingerprints(self, quick: bool = False) -> dict[str, str]:
         return {name: self.fingerprint(name, quick) for name in self.names()}
 
@@ -1027,7 +1078,7 @@ class Groups:
         """One entry of ui.yml's job matrix: the group's fields and both short fingerprints (they
         go into the job name, where ui_evidence.py finds them again)."""
         g = definition(self.group(name))
-        entry = {k: g.get(k, "") for k in ("group", "title", "device", "only", "skip")}
+        entry = {k: g.get(k, "") for k in ("group", "title", "device", "only", "skip", "contrast_only")}
         for flag in ("video", "reduce_motion", "increase_contrast"):
             entry[flag] = bool(g.get(flag, False))
         # The group's time budget in minutes (0: none), checked by ui_tests.py --budget-min.

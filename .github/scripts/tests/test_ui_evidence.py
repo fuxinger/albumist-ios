@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -380,6 +381,65 @@ class RedFromTheLogTests(unittest.TestCase):
         self.assertEqual((entry["result"], entry["log"]), ("red", "gone"))
         self.assertIn("log gone", ui_evidence.where(entry))
 
+    def test_a_late_log_is_asked_for_again(self):
+        """Run 45938312628: the log of a job cancelled two minutes before was not there yet."""
+        now = ui_evidence.datetime.now(ui_evidence.timezone.utc)
+        ended = (now - ui_evidence.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        started = (now - ui_evidence.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        runs = [run(1, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=11), started_at=started, completed_at=ended)])]
+        ui_evidence.late_tries_left[0] = ui_evidence.LOG_LATE_TRIES
+        answers = [None, None, "UI_PASS device first\nThe operation was canceled.\n"]
+        waits = []
+        with mock.patch.object(ui_evidence.time, "sleep", waits.append):
+            entry = ui_evidence.results(runs, logs=lambda job_id: answers.pop(0))[0]
+        self.assertEqual((entry["result"], entry["log"]), ("none", ""))
+        self.assertEqual(waits, [ui_evidence.LOG_LATE_WAIT] * 2)
+
+    def test_an_old_missing_log_is_not_waited_for_and_stays_red(self):
+        runs = [run(1, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=11), started_at="2026-11-20T02:30:00Z",
+                                        completed_at="2026-11-20T03:00:00Z")])]
+        with mock.patch.object(ui_evidence.time, "sleep", lambda s: self.fail("waited for an old log")):
+            entry = ui_evidence.results(runs, logs=lambda job_id: None)[0]
+        self.assertEqual((entry["result"], entry["log"]), ("red", "gone"))
+
+    def test_a_log_still_missing_after_the_waits_stays_red(self):
+        now = ui_evidence.datetime.now(ui_evidence.timezone.utc)
+        ended = (now - ui_evidence.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        started = (now - ui_evidence.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        runs = [run(1, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=11), started_at=started, completed_at=ended)])]
+        ui_evidence.late_tries_left[0] = ui_evidence.LOG_LATE_TRIES
+        waits = []
+        with mock.patch.object(ui_evidence.time, "sleep", waits.append):
+            entry = ui_evidence.results(runs, logs=lambda job_id: None)[0]
+            # The tries are spent: a second late job is not waited for.
+            again = ui_evidence.results(runs, logs=lambda job_id: None)[0]
+        self.assertEqual(again["result"], "red")
+        self.assertEqual((entry["result"], entry["log"]), ("red", "gone"))
+        self.assertEqual(len(waits), ui_evidence.LOG_LATE_TRIES)
+
+    def test_only_an_approved_job_without_a_log_is_no_result(self):
+        """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
+        push, GitHub never stored its log. Listed, it counts as no result (never green); any other
+        job without a log stays red."""
+        self.assertIn(140302168847, ui_evidence.approved_unreadable())
+        listed = [run(1, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=140302168847))])]
+        other = [run(2, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=140302168848))])]
+        with mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+            entry = ui_evidence.results(listed, logs=lambda job_id: None)[0]
+            self.assertEqual((entry["result"], entry["log"]), ("none", "gone, approved as no result"))
+            self.assertEqual(ui_evidence.results(other, logs=lambda job_id: None)[0]["result"], "red")
+            # A listed job whose log is there is read as any other.
+            red_log = "UI_RESULT device fail\n"
+            self.assertEqual(ui_evidence.results(listed, logs=lambda job_id: red_log)[0]["result"], "red")
+
+    def test_every_approved_entry_says_why_and_who(self):
+        with open(ui_evidence.UNREADABLE_FILE, encoding="utf-8") as file:
+            jobs = json.load(file)["jobs"]
+        for job_id, entry in jobs.items():
+            self.assertTrue(job_id.isdigit(), job_id)
+            for key in ("group", "run", "why", "approved"):
+                self.assertTrue(entry.get(key), f"{job_id}: {key} missing")
+
 
 class QuickTests(unittest.TestCase):
     """A quick run (pull requests) may take a full green; a full check never takes a quick one; a
@@ -487,6 +547,94 @@ class CommandTests(unittest.TestCase):
             with self.subTest(choice=wrong):
                 self.assertEqual(self.plan(wrong, [])[0], 1)
 
+    def test_a_draft_runs_only_the_smoke_test(self):
+        # Stage 1 (26.11.2026): a draft pull request runs the two smoke tests, quick, one Mac,
+        # and reads no earlier result.
+        smoke = repo(**{"App__AlbumistUITests__AlbumistFlowUITests.swift":
+                        "import XCTest\nfinal class AlbumistFlowUITests: XCTestCase {\n"
+                        "    func test1_FullFlow() throws {}\n    func test1c_UndoFromHistory() throws {}\n}\n"})
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.plan("auto", call=fake_api([], fail=True), verifier=VERIFIER, tree=smoke, smoke=True)
+        self.assertEqual(code, 0, log.getvalue())
+        matrix = json.loads(self.outputs()["matrix"])
+        self.assertEqual(len(matrix["include"]), 1)
+        self.assertEqual(self.outputs()["late_count"], "0")
+        entry = matrix["include"][0]
+        self.assertEqual((entry["group"], entry["quick"], entry["device"]), ("smoke", True, "pro"))
+        self.assertEqual(entry["only"], "AlbumistFlowUITests/test1_FullFlow AlbumistFlowUITests/test1c_UndoFromHistory")
+        self.assertEqual(entry["app"], ui_groups.app_fingerprint(smoke)[:12])
+        # Its own test key, never a group's: its result is no evidence for a group.
+        smoke_fp = ui_groups.Groups(smoke).smoke_fingerprint()
+        self.assertEqual(entry["tests"], smoke_fp[:12])
+        self.assertNotIn(smoke_fp[:12], [fp[:12] for q in (False, True)
+                                         for fp in ui_groups.Groups(smoke).fingerprints(q).values()])
+        self.assertEqual((self.outputs()["count"], self.outputs()["known_red"]), ("1", ""))
+        self.assertIn("ready for review", self.read(self.summary))
+        smoke_job = job("device", tests=smoke_fp)
+        smoke_job["name"] = f"UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {smoke_fp[:12]}]"
+        entries = ui_evidence.results([run(5, "a" * 40, [smoke_job])])
+        self.assertEqual([e["group"] for e in entries], ["smoke"])
+        for quick in (True, False):
+            found = ui_evidence.decide_mode("device", APP, ui_groups.Groups(HEAD), entries, VERIFIER, quick)
+            self.assertEqual(found["state"], "missing")
+
+    def test_a_red_smoke_test_blocks_the_verdicts_of_this_content(self):
+        # Second review 26.11.: marking a draft ready must not re-run a red smoke test to green.
+        groups = ui_groups.Groups(TEST_ONLY)
+        key = groups.smoke_fingerprint()
+        red_job = job("device", "failure", "failure", tests=key, end="2026-11-19T13:00:00Z")
+        red_job["name"] = f"UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {key[:12]}]"
+        green_here = [job(g, tests=TEST_ONLY_FPS[g], job_id=200 + i) for i, g in enumerate(NAMES)]
+        runs = [run(8, "b" * 40, [red_job], event="pull_request"), run(9, "b" * 40, green_here)]
+        self.assertEqual(self.gate(runs)[0], 1)
+        self.assertIn("smoke", self.read(self.summary))
+        # The plan says so at once ("UI known red").
+        code, _ = self.plan("auto", runs)
+        self.assertEqual((code, self.outputs()["known_red"]), (0, "smoke"))
+        # A green smoke test changes nothing: the groups decide.
+        os.remove(self.output)
+        green_smoke = dict(red_job, conclusion="success", steps=job("device")["steps"])
+        self.assertEqual(self.gate([run(8, "b" * 40, [green_smoke], event="pull_request"), run(9, "b" * 40, green_here)])[0], 0)
+        # Changed smoke test code (another key) no longer blocks.
+        other = dict(red_job, name=red_job["name"].replace(key[:12], "f" * 12))
+        self.assertEqual(self.gate([run(8, "b" * 40, [other], event="pull_request"), run(9, "b" * 40, green_here)])[0], 0)
+
+    def test_the_fast_gate_checks_only_the_smoke_test(self):
+        # testflight.yml gate fast (26.11.2026): the smoke test of this app and smoke test code
+        # green, from this run; no group and no stress pass needed; a red one blocks.
+        groups = ui_groups.Groups(TEST_ONLY)
+        key = groups.smoke_fingerprint()[:12]
+        smoke_job = job("device", tests=key, job_id=300)
+        smoke_job["name"] = f"UI flow / UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {key}]"
+
+        verifier = FakeVerifier(dict(VERIFIER.commits, **{"b" * 40: (APP, TEST_ONLY_FPS, {"smoke": key})}))
+
+        def smoke_gate(runs):
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = ui_evidence.gate(9, call=fake_api(runs), verifier=verifier, tree=TEST_ONLY, now=NOW,
+                                        smoke_only=True)
+            return code, log.getvalue()
+
+        self.assertEqual(smoke_gate([run(9, "b" * 40, [smoke_job], workflow="testflight.yml")])[0], 0)
+        self.assertIn("smoke test only (fast gate)", self.read(self.summary))
+        # Without a smoke result (the groups alone are no smoke test) it is not green.
+        groups_only = [run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g], job_id=310 + i) for i, g in enumerate(NAMES)],
+                           workflow="testflight.yml")]
+        self.assertEqual(smoke_gate(groups_only)[0], 1)
+        red = dict(smoke_job, id=301, conclusion="failure", completed_at="2026-11-19T13:00:00Z",
+                   steps=job("device", "failure", "failure")["steps"])
+        self.assertEqual(smoke_gate([run(8, "b" * 40, [red], event="pull_request"),
+                                     run(9, "b" * 40, [smoke_job], workflow="testflight.yml")])[0], 1)
+        # Never mixed with groups or a stress pass.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ui_evidence.main(["gate", "--smoke-only", "--stress", "10000-15"]), 1)
+
+    def test_a_smoke_test_that_was_renamed_stops_the_plan(self):
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.plan("auto", tree=HEAD, smoke=True)
+        self.assertEqual(code, 1)
+        self.assertIn("AlbumistFlowUITests/test1_FullFlow", log.getvalue())
+
     def test_plan_runs_everything_when_the_api_does_not_answer(self):
         code, log = self.plan("auto", self.NIGHT, fail=True)
         self.assertEqual(code, 0)
@@ -564,6 +712,73 @@ class CommandTests(unittest.TestCase):
         self.assertIn("unknown group(s) flow", log)
         # Without --groups every group counts, as before.
         self.assertEqual(self.gate([run(9, "b" * 40, here, workflow="testflight.yml")])[0], 1)
+
+    def test_groups_after_core_go_to_the_late_matrix_only_when_core_macos_runs(self):
+        # 27.11. evening: contrast ("after_core") starts in ui-late after CI's macOS job, on the
+        # Mac it frees. Here "small" plays it.
+        from unittest import mock
+        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"):
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = ui_evidence.plan("all", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
+            self.assertEqual(code, 0, log.getvalue())
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["device", "full", "other"])
+            self.assertEqual([e["group"] for e in json.loads(out["late_matrix"])["include"]], ["small"])
+            # count is every group that runs (the build runs for the late one too).
+            self.assertEqual((out["count"], out["late_count"]), ("4", "1"))
+            self.assertIn("UI_PLAN after CI's macOS job (ui-late): small", log.getvalue())
+            self.assertIn("After CI's macOS job, on the Mac it frees: small", self.read(self.summary))
+            # Only the late group runs: the main matrix holds the placeholder (ui.yml skips ui).
+            os.remove(self.output)
+            with contextlib.redirect_stdout(io.StringIO()):
+                ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["none"])
+            self.assertEqual((out["count"], out["late_count"]), ("1", "1"))
+            # Without core-macos (TestFlight, quick, night): an ordinary group of the matrix.
+            os.remove(self.output)
+            self.plan("all", [])
+            out = self.outputs()
+            self.assertIn("small", [e["group"] for e in json.loads(out["matrix"])["include"]])
+            self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
+            self.assertEqual(out["late_count"], "0")
+
+    def test_a_pull_request_leaves_out_the_groups_that_run_only_before_uploads(self):
+        # 27.11. (speed first): large-library has "pull_requests": false. Here "small" plays it.
+        from unittest import mock
+        with mock.patch.object(ui_groups.Groups, "on_pull_requests", lambda self, name: name != "small"):
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = ui_evidence.plan("auto", call=fake_api(self.NIGHT), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, pr=True)
+            self.assertEqual(code, 0, log.getvalue())
+            self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["full", "other"])
+            self.assertIn("UI_PLAN not in a pull request's run: small", log.getvalue())
+            self.assertIn("Not in a pull request's run: small", self.read(self.summary))
+            # Also "all" and a choice by name leave it out of a pull request's run.
+            for choice in ("all", "small full"):
+                os.remove(self.output)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    ui_evidence.plan(choice, call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, pr=True)
+                self.assertNotIn("small", [e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], choice)
+            # Without --pr (TestFlight, the night, by hand) it runs as every group.
+            os.remove(self.output)
+            self.plan("auto", self.NIGHT)
+            self.assertIn("small", [e["group"] for e in json.loads(self.outputs()["matrix"])["include"]])
+            # The verdict of a pull request does not check it; every other gate does.
+            here = [job(g, tests=TEST_ONLY_FPS[g], job_id=600 + i) for i, g in enumerate(["full", "other"])]
+            runs = self.NIGHT + [run(9, "b" * 40, here)]
+            os.remove(self.output)
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = ui_evidence.gate(9, call=fake_api(runs), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, pr=True)
+            self.assertEqual(code, 0, log.getvalue())
+            self.assertIn("not checked: small", self.outputs()["text"])
+            os.remove(self.output)
+            code, log = self.gate(runs)
+            self.assertEqual(code, 1)
+            self.assertIn("::error title=UI small::no green full result", log)
+            # A red of it still blocks every gate that checks it (the pull request's does not).
+            red = runs + [run(10, "b" * 40, [job("small", "failure", "failure", tests=TEST_ONLY_FPS["small"], job_id=620)])]
+            os.remove(self.output)
+            self.assertEqual(self.gate(red)[0], 1)
 
     def test_history_that_cannot_be_read_runs_everything_and_fails_the_gate(self):
         saved = ui_evidence.MAX_CALLS

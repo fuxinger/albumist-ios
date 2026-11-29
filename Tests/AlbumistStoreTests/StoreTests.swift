@@ -10,7 +10,7 @@ struct StoreTests {
 
     @Test func migrationsRun() async throws {
         let s = try store()
-        #expect(await s.schemaVersion == 6)
+        #expect(await s.schemaVersion == 7)
     }
 
     @Test func fileBackedStoreSurvivesReopen() async throws {
@@ -22,7 +22,7 @@ struct StoreTests {
         }
         let reopened = try AlbumistStore(url: url)
         #expect(try await reopened.assetCount() == 1)
-        #expect(await reopened.schemaVersion == 6)
+        #expect(await reopened.schemaVersion == 7)
     }
 
     @Test func upsertReportsOnlyChangedAssetsAndRoundTrips() async throws {
@@ -290,7 +290,7 @@ struct StoreTests {
             try old.execute("INSERT INTO text_fts (asset_id, content) VALUES ('gone', 'Kontoauszug alt')")
         }
         let s = try AlbumistStore(url: URL(fileURLWithPath: path))
-        #expect(await s.schemaVersion == 6)
+        #expect(await s.schemaVersion == 7)
         #expect(await s.hasFullTextSearch)
         #expect(try await s.searchText("Hotel") == ["a"])
         #expect(try await s.searchText("Kontoauszug").isEmpty) // orphan from the old index is gone
@@ -523,7 +523,7 @@ struct StoreTests {
         let elapsed = Date().timeIntervalSince(start)
         #expect(try await s.assetCount() == 20_000)
         // Generous bound for CI machines; real measurements belong in TEST_PLAN.md.
-        #expect(elapsed < 30)
+        #expect(TimingLimit.holds(.seconds(elapsed), under: .seconds(30), "upsert 20k assets"))
         print("[measure] upsert 20k assets: \(String(format: "%.2f", elapsed)) s")
     }
 

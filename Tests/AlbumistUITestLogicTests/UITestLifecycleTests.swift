@@ -18,6 +18,20 @@ struct UITestLifecycleTests {
         }
     }
 
+    /// Device test03, UI run 46194213066: the start after the relaunch took about 80 s with the
+    /// main thread free; each load step the app writes is printed with its clock.
+    @Test func theAppsLoadStepsAreReadBack() throws {
+        for step in UITestLifecycle.loadSteps.sorted() {
+            let fact = try #require(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")))
+            #expect(fact == "UI_FACT app load \(step) at 03:43:07.4 UTC")
+            // Not a lifecycle line, and a lifecycle line is not a load step.
+            #expect(UITestLifecycle.fact(Substring("~ 1795232587.4 \(step)")) == nil)
+        }
+        for line in ["^ 1795232587.4 active", "~ 1795232587.4 unknown", "~ soon ready", "~ 1795232587.4", "@ 1 2 3", ""] {
+            #expect(UITestLifecycle.loadFact(Substring(line)) == nil, "\(line)")
+        }
+    }
+
     @Test func otherLinesOfTheFileAreNotLifecycleLines() {
         // A stall, the process line, a stack, the marked work, an unknown event, a broken time.
         for line in ["1795232587.400 2200", "@ 27835 1795232544.5 1795232551.4", "# after 2.0 s of the stall: a | b",
@@ -49,6 +63,29 @@ struct UITestLifecycleTests {
         #expect(UITestLifecycle.inBackground(UITestLifecycle.line("background", at: press + 1)
             + UITestLifecycle.line("foreground", at: press + 3), since: press) == nil)
         #expect(UITestLifecycle.inBackground("", since: press) == nil)
+    }
+
+    /// UI run 45552393361, device test03 (25.11.): brought to the front at about 05:53:48, the app
+    /// wrote foreground at 05:53:49.0 and active at 49.5, while XCTest read state 3 for 15 s more
+    /// and the test brought it to the front once more (a counted flaky retry, 67 s in all).
+    @Test func theAppsActiveLineAfterTheActivationCounts() throws {
+        let activated = 1_795_586_028.0 // 05:53:48.0
+        let file = UITestLifecycle.line("resign-active", at: activated - 6.1) + UITestLifecycle.line("background", at: activated - 5.2)
+            + "1795586022.700 2800\n" + UITestLifecycle.line("foreground", at: activated + 1.0)
+            + UITestLifecycle.line("active", at: activated + 1.5)
+        let since = try #require(UITestLifecycle.inForeground(file, since: activated))
+        #expect(UITestLifecycle.clock(since) == "05:53:49.5")
+    }
+
+    @Test func noActiveLineAfterTheActivationMeansNotYet() {
+        let activated = 1_795_586_028.0
+        // Only willEnterForeground (not active yet), an active from before, or gone again since.
+        #expect(UITestLifecycle.inForeground(UITestLifecycle.line("foreground", at: activated + 1), since: activated) == nil)
+        #expect(UITestLifecycle.inForeground(UITestLifecycle.line("active", at: activated - 30)
+            + UITestLifecycle.line("background", at: activated - 20), since: activated) == nil)
+        #expect(UITestLifecycle.inForeground(UITestLifecycle.line("active", at: activated + 1)
+            + UITestLifecycle.line("resign-active", at: activated + 2), since: activated) == nil)
+        #expect(UITestLifecycle.inForeground("", since: activated) == nil)
     }
 
     @Test func theClockIsTheOneOfTheTestsClockLines() {

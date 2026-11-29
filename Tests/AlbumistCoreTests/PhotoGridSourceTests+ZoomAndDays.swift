@@ -366,7 +366,7 @@ extension PhotoGridSourceTests {
         #expect(preparing.contains(".accessibilityIdentifier(\"library.preparing\")"))
         let more = Self.squeezed(try Self.body(["struct LibraryView", "private func moreComing("], in: Self.library))
         #expect(more.hasPrefix("{Text(\"WeitereFotoswerdengeladen\")"), "\(more)")
-        #expect(more.contains(".onScrollVisibilityChange(threshold:0.1){visibleinifvisible{shown=photos+Self.page}}"), "\(more)")
+        #expect(more.contains(".onScrollVisibilityChange(threshold:0.1){visibleinGeometryCycleWatch.note(\"LibraryView.loadingMore\",visible)ifvisible{shown=photos+Self.page}}"), "\(more)")
         #expect(more.contains(".accessibilityIdentifier(\"library.loadingMore\")"))
     }
 

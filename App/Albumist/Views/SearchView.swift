@@ -362,6 +362,7 @@ extension SearchView {
             // calm tiles where they will be (DS-18).
             waitingTiles(count: 3)
                 .onScrollVisibilityChange(threshold: 0.1) { visible in
+                    GeometryCycleWatch.note("SearchView.loadingMore", visible) // finding Z7: a visibility action is a geometry action too
                     if visible { shown += Self.page }
                 }
                 .accessibilityLabel(Text("Weitere Treffer werden geladen"))

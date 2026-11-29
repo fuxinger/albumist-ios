@@ -45,7 +45,7 @@ Regeln für jeden Satz:
   Dunkelmodus, „Größerer Text“, „Bewegung reduzieren“, Apple Intelligence, Apple Account.
   Keine Mehrzahl von Produktnamen („iPhone-Modelle“, nicht „iPhones“) und „iPhone“ nie in
   Versalien (darum keine Zwischentitel mit „IPHONE“).
-- „Tippen auf“ für Knöpfe („tippe auf „Alben jetzt anlegen““), „eingeben“ für Suchtext.
+- „Tippen auf“ für Knöpfe („tippe auf „Jetzt anlegen““), „eingeben“ für Suchtext.
 - „Anlegen“ für Alben (wie der Knopf), nicht „machen“ oder „erstellen“; „rückgängig machen“ wie
   der Knopf.
 - „Teilen“ bedeutet in der App „an andere schicken“ (Share). Für das Zerlegen einer Reise darum
@@ -85,7 +85,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.128 Zeichen mit Karte, 2.867 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 3.116 Zeichen mit Karte, 2.874 ohne):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -94,7 +94,7 @@ REISEN WERDEN ALBEN
 Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurückliegen, und trennt sie vom Alltag zu Hause. Jede Reise bekommt ein eigenes Album mit Ort und Zeit im Namen, etwa „Gardasee, August 2026“. Die Alben erscheinen in Apples Fotos-App, mit iCloud-Fotos auch auf Mac und iPad.
 
 ERST ANSEHEN, DANN ANLEGEN
-Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du auf „Alben jetzt anlegen“ tippst, ändert sich etwas.
+Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du bestätigst, ändert sich etwas.
 
 ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
 Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
@@ -122,7 +122,7 @@ Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es g
 [KARTE] Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; Fotos, Albumnamen und Reisen gehen dabei nicht an Apple. Derselbe Schalter schaltet auch das aus.
 
 LÄUFT IM HINTERGRUND WEITER
-Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Neue Fotos sortierst du später mit einem Fingertipp oder per Siri ein.
+Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
 
 EINMAL ZAHLEN, KEIN ABO
 Die ersten 10 Alben sind kostenlos. Danach schaltest du Albumist mit einem einmaligen Kauf frei und legst so viele Alben an, wie du möchtest.
@@ -172,6 +172,17 @@ Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.):
   (Städte-Alben gibt es nur auf Wunsch, `PlaceSettings`).
 - Länder und Städte darum als eigener Abschnitt vor „MEHR ALS REISEN“; Datenschutz als kurzer
   Absatz statt Liste, weil der Satz der App ein ganzer Satz ist (die Listen haben keine Punkte).
+
+Nach dem Abgleich mit der App in `main` (29.11.):
+- Den Knopf „Alben jetzt anlegen“ gibt es nicht mehr. Die Vorschau sagt „Jetzt anlegen“, und
+  „Anlegen“ auf einer einzelnen Vorschlagskarte legt ein neues Album sofort an (mit „Widerrufen“).
+  Darum „Erst wenn du bestätigst, ändert sich etwas“: Das stimmt für beide Wege und bleibt richtig,
+  wenn ein Knopf noch einmal umbenannt wird.
+- Siri: Der Kurzbefehl öffnet Albumist und startet die Analyse neuer Fotos (`Shortcuts.swift`);
+  angelegt wird erst nach deiner Bestätigung. „Neue Fotos sortierst du später mit einem Fingertipp
+  oder per Siri ein“ versprach mehr (Senior-Prüfung 29.11.) → „Auch neue Fotos bekommen
+  Vorschläge, und Siri kann die Analyse für dich starten.“ Ebenso Pressemappe („sucht die App nach
+  neuen Fotos“) und Featuring (“checks for new photos”).
 
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.

@@ -42,10 +42,10 @@ Bilder, die verkaufen). Spalte „ohne Karte“ gilt, falls die Karte nicht rech
 | 1 | Jede Reise wird ein Album. | Every trip becomes an album. | Vorschläge-Liste im neuen Foto-Look: 4–5 Reisen mit großen Titelfotos, Ort und Monat | gleich |
 | 2 | Echte Alben in deiner Fotos-App. | Real albums in your Photos app. | Ergebnis nach dem Anlegen als Raster der neuen Alben mit Titelfoto und Namen, Knopf „Fotos-App öffnen“ | gleich |
 | 3 | Deine Welt auf einer Karte. | Your world on a map. | Karte mit Stecknadeln, unten das Blatt einer Reise (dunkel) | Reise-Atlas: „Alle Länder auf einen Blick.“ / “Every country at a glance.” |
-| 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Alben jetzt anlegen“ | gleich |
+| 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Jetzt anlegen“ | gleich |
 | 5 | Nichts ist endgültig. | Change your mind? Undo it all. | Liste der angelegten Alben mit „Rückgängig machen“ | gleich |
 | 6 | Erlebe jede Reise noch einmal. | Relive every trip. | Bild aus „Reise abspielen“: Route über Gelände, bestes Foto groß (dunkel) | Suche, Zeile DE: Such einfach „Hunde Italien 2023“. EN: Just search “dogs Italy 2023.” |
-| 7 | Auf deinem iPhone analysiert. Nie hochgeladen. | Analyzed on your iPhone. Never uploaded. | Gestaltete Aussage: großes Schild-Symbol über einer Übersicht mit Mosaik, darunter „Kein Konto · Keine Werbung · Kein Tracking“ / “No account · No ads · No tracking” | gleich |
+| 7 | Auf deinem iPhone analysiert. Nie hochgeladen. | Analyzed on your iPhone. Never uploaded. | Echter Bildschirm: Startseite „Vorschläge“ während der Analyse mit Mosaik, darunter klein „Kein Konto · Keine Werbung · Kein Tracking“ / “No account · No ads · No tracking”. Kein Bild nur aus Symbol und Text (Apple 2.3.3: Bildschirmfotos zeigen die App im Einsatz) | gleich |
 
 Bild 1–3 sind, was die Suche zeigt: **was passiert, dass es echt ist, das Wow.**
 
@@ -88,7 +88,7 @@ Aufnahme am iPhone mit der Demo-Mediathek (Bildschirmaufnahme), geschnitten auf 
 |---|---|---|
 | 0–4 s | **Standbild = Vorschläge mit Titelfotos**, Reisen erscheinen eine nach der anderen | Jede Reise wird ein Album. / Every trip becomes an album. |
 | 4–10 s | Einen Vorschlag öffnen, Fotos wischen, ein Foto herausnehmen | Du entscheidest. / You decide. |
-| 10–15 s | Vorschau, „Alben jetzt anlegen“, Fotos fliegen in Alben | Echte Alben. / Real albums. |
+| 10–15 s | Vorschau, „Jetzt anlegen“, Fotos fliegen in Alben | Echte Alben. / Real albums. |
 | 15–19 s | Raster der neuen Alben, Knopf „Fotos-App öffnen“ (Albumists eigener Bildschirm; Vorschauvideos sollen nur die App zeigen) | In deiner Fotos-App. / In your Photos app. |
 | 19–27 s | Karte „Deine Welt“ mit Stecknadeln, dann „Reise abspielen“: Route über Island, Fotos der Reise | Erlebe deine Reisen noch einmal. / Relive your trips. |
 | 27–30 s | Zurück zu den Vorschlägen (Schleife wirkt nahtlos) | Albumist |

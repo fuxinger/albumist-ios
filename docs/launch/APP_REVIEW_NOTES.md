@@ -1,8 +1,9 @@
 # Notiz für App Review / Notes for App Review
 
-Stand 26.11.2026 (Englisch lektoriert, Knopfnamen mit der App abgeglichen, unabhängige
-Zweitprüfung eingearbeitet). In App Store Connect unter „App Review Information → Notes“ **nur den
-englischen Block** einfügen (mit Karte etwa 3.700 Zeichen, ohne etwa 3.500). Das Feld ist reiner
+Stand 29.11.2026 (Ablauf und Knopfnamen mit der App in `main` abgeglichen; Englisch lektoriert
+und unabhängig zweitgeprüft am 26.11.). In App Store Connect unter „App Review Information →
+Notes“ **nur den englischen Block** einfügen: mit Karte 3.803 Zeichen, ohne 3.452, Grenze 4.000
+(der Video-Link ersetzt noch `[LINK-VIDEO]`; vor dem Einfügen nachzählen). Das Feld ist reiner
 Text: Darum steht der Block ohne Fettdruck, ohne Code-Schrift und ohne Zeilenumbrüche mitten im
 Satz; mit der Kopieren-Taste des Blocks kopieren. Der deutsche Teil ist die Übersetzung zum
 Mitlesen. Kein Konto, kein Login, kein Server, darum bleiben „Sign-in required“ und die
@@ -13,7 +14,8 @@ Plugin-Prüfung 15.11.2026, K6: Prüfgeräte haben oft nur wenige Fotos ohne Ort
 vorzuschlagen. Seit 16.11. erklärt die Startseite „Vorschläge“ das und bietet Beispielfotos an.
 Stand Design-Welle 1 (20.11.): Einführung ohne Bereiche und ohne Jahreswahl, Startseite mit Fotokarten,
 „Anlegen“ auf einer Karte legt ein neues Album sofort an (mit „Widerrufen“), der Knopf der Vorschau heißt
-„Jetzt anlegen“.
+„Jetzt anlegen“. Inzwischen steht „Verlauf und Rückgängig“ unter „Alben“, nicht mehr in den
+Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startseite.
 
 ## Vor dem Einreichen (sonst droht Ablehnung)
 
@@ -41,12 +43,12 @@ See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, then “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the device has only a few photos, or none with location data, there is nothing to suggest yet. The start page (“Suggestions”) then says so (“Not Enough Photos Yet” or “No Photos Yet”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds of analysis, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, look at the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away and then shows “Undo”; anything that changes one of the user’s own albums always shows the preview first.
-4. “Undo” on the result card reverts everything. Settings › “History and Undo” lists exactly what was done.
-5. Settings › “Remove Sample Photos” deletes all of the app’s sample photos, including ones that were edited or added to other albums, plus the albums made only from them. The app finds these photos by their stored identifiers; iOS asks for confirmation before deleting, and the photos then stay in Recently Deleted for 30 days. All other photos and albums are never touched. Removing requires full photo access and isn’t possible while the app is creating albums; the app explains this if needed.
+4. “Undo” on the result card reverts everything. Albums › “History and Undo” lists exactly what was done.
+5. Settings (the gear on the start page) › “Remove Sample Photos” deletes all of the app’s sample photos, including edited ones and ones added to other albums, plus the albums made only from them. The app finds these photos by their stored identifiers; iOS asks for confirmation, and the photos then stay in Recently Deleted for 30 days. No other photos or albums are touched. Removing needs full photo access and isn’t possible while albums are being created; the app says so if needed.
 
 Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoder (CLGeocoder) to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos, after the user taps “Remove Sample Photos” and confirms in the iOS dialog (they stay in Recently Deleted for 30 days).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoder (CLGeocoder) to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
@@ -78,14 +80,14 @@ läuft auf dem Gerät; es gibt kein Konto und keinen Server des Entwicklers.
    sich nichts) und auf „Jetzt anlegen“ tippen. Die Alben stehen in Fotos unter Sammlungen › Alben.
    „Anlegen“ auf einer einzelnen Karte legt dieses eine neue Album sofort an und zeigt danach
    „Widerrufen“; was ein eigenes Album des Nutzers ändert, zeigt immer zuerst die Vorschau.
-4. „Rückgängig machen“ auf der Ergebniskarte nimmt alles zurück; Einstellungen › „Verlauf und
+4. „Rückgängig machen“ auf der Ergebniskarte nimmt alles zurück; Alben › „Verlauf und
    Rückgängig“ zeigt genau, was passiert ist.
-5. Einstellungen › „Beispielfotos wieder entfernen“ löscht alle Beispielfotos der App, auch
-   bearbeitete oder in andere Alben gelegte, sowie die Alben, die nur aus ihnen bestehen. Die App
-   erkennt die Fotos an den gespeicherten Kennungen; iOS fragt vor dem Löschen nach, danach liegen
-   sie 30 Tage unter „Zuletzt gelöscht“. Alle anderen Fotos und Alben bleiben unberührt. Das
-   Entfernen braucht vollen Fotozugriff und geht nicht, während die App gerade Alben anlegt; sie
-   weist dann darauf hin.
+5. Einstellungen (Zahnrad auf der Startseite) › „Beispielfotos wieder entfernen“ löscht alle
+   Beispielfotos der App, auch bearbeitete und in andere Alben gelegte, sowie die Alben, die nur
+   aus ihnen bestehen. Die App erkennt die Fotos an den gespeicherten Kennungen; iOS fragt vor dem
+   Löschen nach, danach liegen sie 30 Tage unter „Zuletzt gelöscht“. Andere Fotos und Alben
+   bleiben unberührt. Das Entfernen braucht vollen Fotozugriff und geht nicht, während Alben
+   angelegt werden; die App sagt das dann.
 
 **Kauf:** Die ersten 10 Alben sind kostenlos. Ein einmaliger Kauf („Albumist freischalten“,
 Nicht-Verbrauchsartikel) hebt die Grenze auf; er wird mit dieser Version eingereicht. „Kauf
@@ -96,8 +98,7 @@ genauer bestimmen“ an (ab Werk), gehen Koordinaten und die Sprache der Ortsnam
 Kartendienst (CLGeocoder), um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
 „Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
-sie nur, wenn es ihre eigenen Beispielfotos sind: nach „Beispielfotos wieder entfernen“ und der
-Bestätigung im iOS-Dialog (sie liegen dann 30 Tage unter „Zuletzt gelöscht“).
+sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
 
 **Hintergrund und Mitteilungen:** Eine lange erste Analyse läuft als fortgesetzte Aufgabe
 (BGContinuedProcessingTask) und kann deshalb nach dem Verlassen der App weiterlaufen; iOS zeigt
@@ -119,13 +120,21 @@ Was die Zweitprüfung (26.11.) hier korrigiert hat: Die Notiz sagte, die App leg
 Alben“ an; tatsächlich ergänzt sie auch vorhandene passende Alben, und „Rückgängig machen“ nimmt
 die hinzugefügten Fotos wieder heraus (wie Produktseite und Presse sagen). „Allow access to all
 photos“ → der echte Knopf von iOS „Allow Full Access“. „Review devices usually have …“ unterstellte
-den Prüfern, was auf ihren Geräten ist. „the change receipt“ gibt es in der App nicht; der Ort
-heißt Einstellungen › „History and Undo“. Schritt 5 entwirrt.
+den Prüfern, was auf ihren Geräten ist. „the change receipt“ gibt es in der App nicht; gemeint
+ist „History and Undo“. Schritt 5 entwirrt.
 
 Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.): Kartenbilder kommen jetzt von
 „Apple’s map service“ / „Apples Kartendienst“, ohne den Namen von Apples Karten-Framework
 (`PromiseWordingTests` lässt ihn hier nicht zu, weil die Ortsnamen über `CLGeocoder` kommen).
 „Full version“ → „Full Version“ wie in der App ab dem Design-Paket.
+
+Abgleich mit der App in `main` (29.11.): Der Ablauf folgt der Design-Welle (ohne Bereiche und
+Probelauf, Startseite „Vorschläge“ mit Fotokarten, „Jetzt anlegen“ / “Create Now”, „Anlegen“ mit
+„Widerrufen“ / “Create” with “Undo”). „History and Undo“ steht unter „Alben“, nicht mehr in den
+Einstellungen (Schritt 4); die Einstellungen öffnet das Zahnrad oben rechts auf der Startseite
+(Schritt 5). Alle Knopfnamen gegen `Localizable.xcstrings` in `main` geprüft. Schritt 5 und der
+Datenschutz-Absatz sind kürzer (der Absatz verweist auf Schritt 5), damit mit Karte und Video-Link
+Luft bis zur Grenze von 4.000 Zeichen bleibt.
 
 ## Drehbuch für die Bildschirmaufnahme (ca. 60 Sekunden, echte Mediathek)
 
@@ -144,7 +153,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Alles lässt sich rückgängig machen |
 
-Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Stecknadeln antippen, eine Reise abspielen); das
+Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Globus drehen, eine Reise abspielen); das
 Video darf dann 70 s lang sein, die Prüfnotiz hat keine Grenze.
 
 Danach: Video in App Store Connect bei der Prüfnotiz anhängen (oder als nicht gelisteten Link

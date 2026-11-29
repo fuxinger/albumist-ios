@@ -55,7 +55,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,868 characters with the map, 2,673 without):
+**Description** (max 4,000; this version 2,871 characters with the map, 2,696 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -64,7 +64,7 @@ TRIPS BECOME ALBUMS
 Albumist automatically finds your trips — from long vacations to day trips, even ones from years ago — and tells them apart from everyday life at home. Each trip gets its own album with a clear name, like “Lake Garda, August 2026,” right in Apple’s Photos app and, with iCloud Photos, on your Mac and iPad too.
 
 PREVIEW FIRST, THEN CREATE
-Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you tap “Create Albums Now.”
+Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you confirm.
 
 EVERYTHING CAN BE UNDONE
 A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
@@ -92,7 +92,7 @@ All analysis happens on your iPhone. No photo is ever uploaded, and there’s no
 [MAP] The “Your World” map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips go to Apple. The same setting turns this off, too.
 
 KEEPS WORKING IN THE BACKGROUND
-Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. Later, sort new photos with a single tap or with Siri.
+Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
 
 PAY ONCE, NO SUBSCRIPTION
 Your first 10 albums are free. After that, a one-time purchase unlocks as many albums as you like.
@@ -139,6 +139,15 @@ After matching the wording check in the code (26 Nov):
 Same checks as the German page (Voice Control test, Family Sharing is off today, search examples
 "dogs Italy 2023" and "barbecue at Grandma’s last summer" tried with the English demo library, the
 second on an iPhone with Apple Intelligence; English date format of trip titles).
+
+After matching the app in `main` (29 Nov): there is no “Create Albums Now” button anymore. The
+preview says “Create Now”, and “Create” on a single suggestion card makes a new album right away
+(with “Undo”). So “Nothing changes until you confirm”: true for both ways, and still true if a
+button is renamed again. Siri: the shortcut opens Albumist and starts analyzing new photos
+(`Shortcuts.swift`); albums are only created after the user confirms. “Later, sort new photos with
+a single tap or with Siri” promised more (senior review, 29 Nov) → “New photos get suggestions,
+too, and Siri can start the analysis for you.” Same in the press kit and the nomination (“checks
+for new photos”).
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

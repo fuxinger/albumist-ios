@@ -495,7 +495,9 @@ class TestFlightWiringTests(unittest.TestCase):
         text = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         run = text.split("- name: Run UI tests\n", 1)[1].split("\n      - name: ", 1)[0]
         self.assertIn("| tee build/ui-tests-out.txt", run)
-        self.assertLess(run.index("mkdir -p build\n"), run.index("| tee build/ui-tests-out.txt"))
+        made = re.search(r"^\s*mkdir -p build$", run, re.M)
+        self.assertIsNotNone(made, "build/ is made on a line of its own")
+        self.assertLess(made.start(), run.index("| tee build/ui-tests-out.txt"))
         self.assertIn("status=${PIPESTATUS[0]}", run)
         upload = text.split("- name: Upload test output\n", 1)[1].split("\n      - name: ", 1)[0]
         self.assertIn("path: build/ui-tests-out.txt", upload)

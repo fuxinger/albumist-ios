@@ -801,10 +801,10 @@ final class AppModel {
             recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? RecurringPlaceAnswers()
             homeSettings = (try? await pipeline?.homeSettings()) ?? HomeSettings()
             analysisScope = (try? await pipeline?.storedScope()) ?? .all
+            step("pipeline")
             // A plan that finished right before the app was closed stores its results now,
             // before the album check in `refreshDerived` compares: what the plan changed is not
             // the user's doing (plugin review W2).
-            step("pipeline")
             await finishPendingFinalizations()
             step("finalize")
             await refreshDerived()
@@ -822,6 +822,7 @@ final class AppModel {
             }
             step("ready")
         } catch {
+            step("failed")
             phase = .failed(error.localizedDescription)
         }
     }

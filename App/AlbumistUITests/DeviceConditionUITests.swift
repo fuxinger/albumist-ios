@@ -1049,9 +1049,14 @@ final class DeviceConditionUITests: XCTestCase {
         let loadSeconds = Date().timeIntervalSince(loadStarted)
         print("UI_TIMING app loaded after the relaunch \(String(format: "%.1f", loadSeconds)) s (\(loaded ? "loaded" : "still loading"))")
         if !loaded || loadSeconds > 15 {
-            print("UI_FACT load after the relaunch: still loading \(app.activityIndicators["Albumist wird geladen"].exists), state \(app.state.rawValue)")
+            let stillLoading = app.activityIndicators["Albumist wird geladen"].exists
+            print("UI_FACT load after the relaunch: still loading \(stillLoading), state \(app.state.rawValue)")
             shot("06-slow-load-after-relaunch")
-            XCTFail("Albumist needed \(Int(loadSeconds)) s to load after the relaunch\(loaded ? "" : " and was still loading")")
+            let how = loaded ? "" : stillLoading ? " and was still loading" : " and showed no tabs (not loading either)"
+            XCTFail("Albumist needed \(Int(loadSeconds)) s to load after the relaunch\(how)")
+            // Without the tabs the checks of the analysis below would only repeat this finding
+            // under another name (second review of 0231926).
+            guard loaded else { return }
         }
         let restarted = waitStable("analysis runs by itself after relaunch", timeout: 60, stableChecks: 1) { analysisRunning || analysisIdle }
         XCTAssertTrue(restarted, "After the app was opened again the analysis did not go on")

@@ -32,7 +32,7 @@ enum UITestLifecycle {
     }
 
     /// The steps of the app's start the app writes (`MainThreadWatch.noteLoadStep`, `AppModel.load`).
-    static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready"]
+    static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready", "failed"]
 
     /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>",
     /// nil for any other: where the app's start spent its time (device test03, UI run 46194213066).

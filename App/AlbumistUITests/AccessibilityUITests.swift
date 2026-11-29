@@ -755,6 +755,7 @@ final class AccessibilityUITests: XCTestCase {
                             withVelocity: .slow, thenHoldForDuration: 0.4)
             }
             _ = UITestWait.until("\(screen): at rest for contrast experiment \(pull)", timeout: 5) { (try? self.app.snapshot()) != nil }
+            if pull <= 1 { print("A11Y_CONTRAST_EDGES \(screen) \(pull == 0 ? "touch only" : "pull 1"): \(elementsOnEdges())") }
             let now = textTops()
             let started = Date()
             var completed = false
@@ -766,6 +767,34 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_CONTRAST_BISECT \(screen) \(step): moved \(Self.moved(before, now)) pt, "
                   + "\(Self.moved(first, now)) pt in all: \(completed ? "completed" : "hung") in \(took) s; texts: \(textsOnScreen())")
         }
+    }
+
+    /// Every element a line of the screen runs through (the screen's top, the navigation bar's
+    /// bottom, the top of the page's own bar and of the tab bar): type, label and frame. UI run
+    /// 46223139395: the contrast audit of "en plan lower" hung after a touch that moved nothing,
+    /// and completed after a held pull of 15 pt; what crosses a line in the one and not in the
+    /// other is what the audit hangs on.
+    private func elementsOnEdges() -> String {
+        guard let root = try? app.snapshot() else { return "-" }
+        let bar = app.navigationBars.firstMatch
+        let tabs = app.tabBars.firstMatch
+        let ownBar = app.descendants(matching: .any).matching(identifier: "plan.bar").firstMatch
+        var lines: [(String, CGFloat)] = [("screen top", app.frame.minY)]
+        if bar.exists { lines.append(("navigation bar", bar.frame.maxY)) }
+        if ownBar.exists { lines.append(("plan bar", ownBar.frame.minY)) }
+        if tabs.exists { lines.append(("tab bar", tabs.frame.minY)) }
+        var found: [String] = []
+        var stack: [any XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            stack.append(contentsOf: node.children)
+            let frame = node.frame
+            guard !frame.isEmpty, frame.height < app.frame.height / 2 else { continue }
+            for (name, y) in lines where frame.minY < y && frame.maxY > y {
+                let label = node.label.isEmpty ? node.identifier : node.label
+                found.append("\(name) \(Int(y)): \(node.elementType.rawValue) '\(label.prefix(24))' \(Int(frame.minY))-\(Int(frame.maxY))")
+            }
+        }
+        return found.isEmpty ? "none" : found.joined(separator: "; ")
     }
 
     /// Each text's top on screen by its label, to measure how far a pull moved the page.

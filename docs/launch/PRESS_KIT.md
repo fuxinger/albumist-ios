@@ -84,7 +84,7 @@ Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, f
 
 [OHNE KARTE] Dazu kommt der Reise-Atlas: eine Weltkarte mit allen Ländern, in denen man fotografiert hat, als Bild zum Teilen.
 
-Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hintergrund weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Neue Fotos lassen sich per Siri-Kurzbefehl sortieren, und über Spotlight öffnet man Länder und offene Vorschläge direkt in der App. Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
+Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hintergrund weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Per Siri-Kurzbefehl sucht die App nach neuen Fotos, und über Spotlight öffnet man Länder und offene Vorschläge direkt in der App. Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
 **Preis und Verfügbarkeit**
 
@@ -129,7 +129,7 @@ Beyond trips, Albumist can create albums for countries and cities, places people
 
 [NO MAP] There’s also the Travel Atlas, a world map of every country in the user’s photos, ready to share as an image.
 
-Albumist fits right into iOS. It keeps analyzing large libraries in the background and shows its progress on the Lock Screen. A Siri shortcut sorts new photos, and Spotlight opens countries and pending suggestions right in the app. The app supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
+Albumist fits right into iOS. It keeps analyzing large libraries in the background and shows its progress on the Lock Screen. A Siri shortcut checks for new photos, and Spotlight opens countries and pending suggestions right in the app. The app supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
 
 **Pricing and availability**
 

@@ -54,7 +54,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,668 characters with the map, 2,573 without):
+**Description** (max 4,000; this version 2,687 characters with the map, 2,592 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -91,7 +91,7 @@ All analysis happens on your iPhone. No photo is ever uploaded, and there’s no
 [MAP] Map images come from Apple, only for the area you’re viewing. You can turn that off, too.
 
 KEEPS WORKING IN THE BACKGROUND
-Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. Later, sort new photos with a single tap or with Siri.
+Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
 
 PAY ONCE, NO SUBSCRIPTION
 Your first 10 albums are free. After that, a one-time purchase unlocks as many albums as you like.
@@ -144,7 +144,11 @@ second on an iPhone with Apple Intelligence; English date format of trip titles)
 After matching the app in `main` (29 Nov): there is no “Create Albums Now” button anymore. The
 preview says “Create Now”, and “Create” on a single suggestion card makes a new album right away
 (with “Undo”). So “Nothing changes until you confirm”: true for both ways, and still true if a
-button is renamed again.
+button is renamed again. Siri: the shortcut opens Albumist and starts analyzing new photos
+(`Shortcuts.swift`); albums are only created after the user confirms. “Later, sort new photos with
+a single tap or with Siri” promised more (senior review, 29 Nov) → “New photos get suggestions,
+too, and Siri can start the analysis for you.” Same in the press kit and the nomination (“checks
+for new photos”).
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

@@ -84,7 +84,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 2.912 Zeichen mit Karte, 2.764 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 2.922 Zeichen mit Karte, 2.774 ohne):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -121,7 +121,7 @@ Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es g
 [KARTE] Kartenbilder kommen von Apple, nur für den Ausschnitt, den du gerade ansiehst. Auch das kannst du ausschalten.
 
 LÄUFT IM HINTERGRUND WEITER
-Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Neue Fotos sortierst du später mit einem Fingertipp oder per Siri ein.
+Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
 
 EINMAL ZAHLEN, KEIN ABO
 Die ersten 10 Alben sind kostenlos. Danach schaltest du Albumist mit einem einmaligen Kauf frei und legst so viele Alben an, wie du möchtest.
@@ -177,6 +177,11 @@ Nach dem Abgleich mit der App in `main` (29.11.):
   „Anlegen“ auf einer einzelnen Vorschlagskarte legt ein neues Album sofort an (mit „Widerrufen“).
   Darum „Erst wenn du bestätigst, ändert sich etwas“: Das stimmt für beide Wege und bleibt richtig,
   wenn ein Knopf noch einmal umbenannt wird.
+- Siri: Der Kurzbefehl öffnet Albumist und startet die Analyse neuer Fotos (`Shortcuts.swift`);
+  angelegt wird erst nach deiner Bestätigung. „Neue Fotos sortierst du später mit einem Fingertipp
+  oder per Siri ein“ versprach mehr (Senior-Prüfung 29.11.) → „Auch neue Fotos bekommen
+  Vorschläge, und Siri kann die Analyse für dich starten.“ Ebenso Pressemappe („sucht die App nach
+  neuen Fotos“) und Featuring (“checks for new photos”).
 
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.

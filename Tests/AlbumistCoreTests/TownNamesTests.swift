@@ -2,41 +2,46 @@ import Testing
 @testable import AlbumistCore
 
 /// U-03 (usability review 28.11.): Apple's lookup names a Danish town by its postal district,
-/// "København V", and not in the language of album names. An album named so stays in Photos.
+/// "København V". An album named so stays in Photos.
 struct TownNamesTests {
-    @Test func aDanishPostalDistrictIsTheTown() {
-        let place = PlaceComponents(isoCountryCode: "DK", country: "Dänemark", locality: "Aarhus C")
-        #expect(TownNames.named(place, language: .german).locality == "Aarhus")
-        for suffix in ["K", "V", "Ø", "N", "S", "C", "M", "J", "NV", "NØ", "SV", "SØ"] {
-            let district = PlaceComponents(isoCountryCode: "DK", locality: "Odense \(suffix)")
-            #expect(TownNames.named(district, language: .english).locality == "Odense", "\(suffix)")
-        }
+    static func town(_ name: String, in country: String = "DK") -> String? {
+        TownNames.named(PlaceComponents(isoCountryCode: country, locality: name)).locality
     }
 
-    /// Copenhagen in the language of album names, as Apple names Lisbon "Lissabon".
-    @Test func copenhagenIsNamedInTheLanguageOfAlbumNames() {
+    @Test func aDanishPostalDistrictIsTheTown() {
+        #expect(Self.town("København V") == "København")
+        #expect(Self.town("Aarhus C") == "Aarhus")
+        #expect(Self.town("Odense M") == "Odense")
+        for suffix in ["K", "V", "Ø", "N", "S", "C", "NV", "NØ", "SV", "SØ"] {
+            #expect(Self.town("Aalborg \(suffix)") == "Aalborg", "\(suffix)")
+        }
+        #expect(Self.town("København V", in: "dk") == "København")
+    }
+
+    /// The town keeps Apple's name in every language: its key does not depend on the language
+    /// of album names (second check of U-03).
+    @Test func copenhagenKeepsItsNameAndKey() {
         let place = PlaceComponents(isoCountryCode: "DK", country: "Dänemark", locality: "København V")
-        #expect(TownNames.named(place, language: .german).locality == "Kopenhagen")
-        #expect(TownNames.named(place, language: .english).locality == "Copenhagen")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "København"), language: .german).locality == "Kopenhagen")
+        #expect(TownNames.named(place).locality == "København")
+        #expect(Self.town("København") == "København")
     }
 
     /// Two districts of one town are one town: one trip, one album (not "København V" and "København K").
     @Test func twoDistrictsAreOneTown() {
-        let west = TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "København V"), language: .german)
-        let centre = TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "København K"), language: .german)
+        let west = TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "København V"))
+        let centre = TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "København K"))
         #expect(west.key(at: .locality) == centre.key(at: .locality))
     }
 
-    /// Only Danish postal districts: a town whose name ends in a capital letter elsewhere, or a
-    /// Danish town whose last word is a real word, stays as Apple named it.
+    /// Letters that tell towns of one name apart stay ("Viby J", "Nykøbing F", "Nykøbing M" on
+    /// Mors), as do towns elsewhere and Danish towns whose last word is a word.
     @Test func otherTownsStayAsTheyAre() {
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DE", locality: "Frankfurt am Main"), language: .german).locality == "Frankfurt am Main")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "SE", locality: "Malmö C"), language: .german).locality == "Malmö C")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "Ringkøbing"), language: .german).locality == "Ringkøbing")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "Store Heddinge"), language: .german).locality == "Store Heddinge")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK", locality: "V"), language: .german).locality == "V")
-        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK"), language: .german).locality == nil)
+        for name in ["Viby J", "Nykøbing F", "Nykøbing M", "Nykøbing Sj", "Aalborg Øst", "Ringkøbing", "Store Heddinge", "V"] {
+            #expect(Self.town(name) == name, "\(name)")
+        }
+        #expect(Self.town("Frankfurt am Main", in: "DE") == "Frankfurt am Main")
+        #expect(Self.town("Malmö C", in: "SE") == "Malmö C")
+        #expect(TownNames.named(PlaceComponents(isoCountryCode: "DK")).locality == nil)
     }
 
     /// Everything but the town stays.
@@ -44,7 +49,7 @@ struct TownNamesTests {
         let place = PlaceComponents(isoCountryCode: "DK", country: "Dänemark", administrativeArea: "Hauptstadtregion",
                                     locality: "København V", subLocality: "Vesterbro", timeZoneIdentifier: "Europe/Copenhagen")
         var expected = place
-        expected.locality = "Kopenhagen"
-        #expect(TownNames.named(place, language: .german) == expected)
+        expected.locality = "København"
+        #expect(TownNames.named(place) == expected)
     }
 }

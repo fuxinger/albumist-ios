@@ -80,6 +80,13 @@
   Offline-Karte nicht kennt (Apple nennt sie anders als die Karte), behält ihren Namen als
   Schlüssel; bei ihr und bei Städten, die Apple nach einem Neustart in der anderen Sprache
   nennt („Rom“/„Rome“), entsteht nach einem Sprachwechsel eine neue Kennung.
+- Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den
+  Postbezirk und auf Dänisch, „København V“. Albumist nimmt den Bezirk weg (`TownNames`, auch
+  bei schon gespeicherten Orten, einmal); die Stadt heißt „København“ in jeder Sprache, nicht
+  „Kopenhagen“/„Copenhagen“, damit ihre Kennung nicht an der Sprache hängt. Dafür bräuchte eine
+  Stadt einen festen Schlüssel wie die Regionen (Liste „Später / 1.1“). Bezirke ohne Buchstaben
+  (Valby, Vanløse) und ausgeschriebene („Aalborg Øst“) bleiben eigene Orte, falls Apple sie so
+  liefert; ein Gerätebeleg fehlt.
 
 ## Ortszeit (Tage, Monate, Jahre)
 

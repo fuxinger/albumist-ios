@@ -421,9 +421,9 @@ public actor PlaceResolutionService {
     /// the online town is not this photo's (second review of 752ba07).
     func merge(online: PlaceComponents, offline: OfflineWorldMap.Match?, at coordinate: GeoCoordinate,
                sample: OfflineWorldMap.Match? = nil) -> (components: PlaceComponents, townIsValid: Bool)? {
-        // A Danish postal district is its town, named in the language of album names (U-03);
-        // here, so answers from the cache are named alike.
-        var result = TownNames.named(online, language: policy.language)
+        // A Danish postal district is its town (U-03); here, so answers from the cache are
+        // named alike.
+        var result = TownNames.named(online)
         var townIsValid = true
         if let area = offline?.disputedArea {
             // A disputed area: Apple names the country by the country of the device, Albumist

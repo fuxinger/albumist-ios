@@ -2596,10 +2596,6 @@ class LateLaunchTests(unittest.TestCase):
         self.assertEqual(verdict, "fail")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CrashSummaryTests(unittest.TestCase):
     """Device test03 in UI run 46231233600 (job 141247987362): SIGSEGV on thread 21 while the
     main thread loaded an accessibility bundle; the first 6000 characters held only part of the
@@ -2660,3 +2656,15 @@ class CrashSummaryTests(unittest.TestCase):
         summary = [n for n, line in enumerate(printed) if line.startswith("UI_CRASH_SUMMARY ")]
         self.assertTrue(summary and max(summary) < first_head)
         self.assertIn("UI_CRASH_SUMMARY faulting thread 21 name worker queue com.apple.root.default-qos", printed)
+
+    def test_wrongly_typed_fields_never_raise(self):
+        # A damaged or foreign report: no summary, but the run goes on (second review of 976b084).
+        for body in [{"exception": "x"}, {"termination": [1]}, {"usedImages": 3}, {"threads": [{"frames": {"a": 1}}], "faultingThread": 0},
+                     {"threads": [{"frames": 7}], "faultingThread": 0}, {"lastExceptionBacktrace": {"a": 1}}, {"lastExceptionBacktrace": 5}]:
+            self.assertIsInstance(ui_tests.crash_summary(self.report(**body)), list, body)
+        self.assertEqual(ui_tests.crash_summary("{}\n" + "[" * 100_000 + "]" * 100_000), [])
+
+
+
+if __name__ == "__main__":
+    unittest.main()

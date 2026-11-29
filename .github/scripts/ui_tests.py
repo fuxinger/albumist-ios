@@ -1727,6 +1727,15 @@ CRASH_FRAMES = 25
 
 
 def crash_summary(text: str) -> list[str]:
+    """`crash_lines`, never raising: a damaged or foreign report must not end the group without
+    its retry and result (second review of 976b084)."""
+    try:
+        return crash_lines(text)
+    except Exception:  # noqa: BLE001 - only a report: the run goes on without its summary
+        return []
+
+
+def crash_lines(text: str) -> list[str]:
     """The decisive part of an .ips crash report (a JSON header line, then a JSON body): the
     exception, the termination, the faulting thread with its name, queue and first CRASH_FRAMES
     frames (image and symbol), the app's last exception backtrace and `asi`. Device test03 in UI

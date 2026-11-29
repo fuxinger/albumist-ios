@@ -446,6 +446,54 @@ class RedFromTheLogTests(unittest.TestCase):
             self.assertIsNone(ui_evidence.kept_log(dict(red, run_attempt=3), "small", folder=folder, run_id="7"))
             self.assertIsNone(ui_evidence.kept_log(red, "small", folder="", run_id="7"))
 
+    def test_a_failure_twice_at_the_same_place_is_reported_only_when_listed(self):
+        """Owner's rule 29.11.2026 (Fuchs, decision card 20:49 UTC): a test that hangs or fails
+        twice at the same place without an app fault is listed in ui-report-only.json; a job whose
+        every failure is listed counts as reported (green for the gate, warned), anything else red."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
+                 "failure": "contrast audit hung after its one retry", "finding": "A28",
+                 "evidence": "jobs 141323131322, 141398073012", "since": "29.11. App/Bau"}
+        hang = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests "
+                "test2_EnglishMainScreens] : failed - en plan lower: 1 accessibility finding(s): contrast audit "
+                "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
+                "failed (1526.907 seconds).\nUI_RESULT small fail\n")
+        other = ("<unknown>:0: error: -[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion] : "
+                 "Failed to launch app\nTest Case '-[AlbumistUITests.AccessibilityUITests "
+                 "test3_LargestTextDarkModeReduceMotion]' failed (996.4 seconds).\n")
+        second = ("x: error: -[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens] : failed - en plan: "
+                  "the large title is cut off\n")
+        self.assertEqual(ui_evidence.reported_only(hang, [entry]), [entry])
+        # Another failed test, or a second failure of the same test that is not listed: red.
+        self.assertEqual(ui_evidence.reported_only(hang + other, [entry]), [])
+        self.assertEqual(ui_evidence.reported_only(second + hang, [entry]), [])
+        # A failed test without any error line (a crash) and a log without failed tests: red.
+        self.assertEqual(ui_evidence.reported_only("Test Case '-[A.AccessibilityUITests test2_EnglishMainScreens]' "
+                                                   "failed (1 seconds).\n", [entry]), [])
+        self.assertEqual(ui_evidence.reported_only("UI_RESULT small fail\n", [entry]), [])
+        # The same failure text in another test is not covered.
+        moved = hang.replace("test2_EnglishMainScreens", "test4_Landscape")
+        self.assertEqual(ui_evidence.reported_only(moved, [entry]), [])
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with open(path, "w") as f:
+                json.dump({"entries": [entry]}, f)
+            jobs = [run(1, "a" * 40, [dict(job("small", "failure", "failure", job_id=31))]),
+                    run(2, "a" * 40, [dict(job("small", "failure", "failure", job_id=32))])]
+            logs = {31: hang, 32: hang + other}
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                found = {e["job_id"]: e for e in ui_evidence.results(jobs, logs=logs.get)}
+            self.assertEqual(found[31]["result"], "reported")
+            self.assertIn("A28", found[31]["log"])
+            self.assertEqual(found[32]["result"], "red")
+            # A vague entry is refused, so it cannot turn real reds into reports.
+            with open(path, "w") as f:
+                json.dump({"entries": [dict(entry, failure="hung")]}, f)
+            with self.assertRaises(ValueError):
+                ui_evidence.report_only_entries(path)
+        # The list in the repository is valid (and may be empty).
+        ui_evidence.report_only_entries()
+
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
         push, GitHub never stored its log. Listed, it counts as no result (never green); any other

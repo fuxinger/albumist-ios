@@ -14,13 +14,18 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 ## Nie
 
 - Gegen den Schutz der Fotos verstoßen.
-- Ohne Auftrag in `main` zusammenführen. Reine Doku-Änderungen dürfen die Stränge selbst mergen.
+- In `main` zusammenführen, bevor alle Tore grün sind („UI verdict (full)“, wo nötig die Zweitprüfung). Sind sie grün,
+  mergt der Strang selbst und meldet es danach kurz (Fuchs 29.11.2026: „Mergen kannst du immer selber“).
 - Einen Lauf wiederholen, bis er grün ist. Ein wackelnder Test wird gezählt (`UI_FLAKY_RETRY`) und repariert.
   Ausnahme Kontrastprüfung (Koordinator 27.11.2026): Hängt die Barrierefreiheitsprüfung zweimal, und die
   drei anderen Prüfarten werden fertig, gibt es genau eine Wiederholung nur der Kontrastprüfung, nachdem die
   App im Hintergrund war und zurückkam (derselbe Bildschirm), gezählt als `UI_FLAKY_RETRY` und in der
   Tageskennzahl ausgewiesen (`AccessibilityUITests.contrastHangRetry`). Hängt sie wieder: echter Befund.
   Eine Kontrastprüfung, die fertig wird und etwas findet, wird nie wiederholt.
+- Einen Test still abschalten. Hängt oder scheitert ein Test zum zweiten Mal an derselben Stelle ohne belegte App-Schuld,
+  stellt ihn der Strang binnen einer Stunde auf „nur melden, gezählt“ (Fuchs 29.11.2026): Eintrag in
+  `.github/ui-report-only.json` (Test, genauer Fehlertext, Befund, beide Läufe) und in den Befunden, weiter untersuchen,
+  nach dem Fix den Eintrag löschen. Echte App-Fehler, Abstürze und jeder andere Fehlertext bleiben rot.
 - Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab.
 - Als Unter-Agent `mcp__hearthbot__*` aufrufen; mit Fuchs spricht nur der Strang.
 - Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12,

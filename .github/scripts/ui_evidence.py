@@ -316,6 +316,64 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
         return set()
 
 
+# Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a test that hangs or fails twice
+# at the same place without a proven app fault is switched within an hour to "report only,
+# counted" by the strand itself, with a line in the findings, and investigated on; after the fix
+# the entry goes and the test is hard again. Real app faults always block. An entry names one test
+# and one exact failure text (at least REPORT_ONLY_MIN characters); a job whose every failed test
+# has only such failures counts as "reported" (green for the gate, listed as a warning in every
+# verdict); any other failure, a crash or a failed test without an error line stays red.
+REPORT_ONLY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-report-only.json")
+REPORT_ONLY_MIN = 20
+REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "since")
+FAILED_CASE = re.compile(r"Test Case '-\[\w+\.(\w+) (\w+)\]' failed")
+ERROR_LINE = re.compile(r": error: -\[\w+\.(\w+) (\w+)\] : (.*)$", re.M)
+
+
+def report_only_entries(path: str | None = None) -> list[dict]:
+    """The entries of `path` (none when the file is missing). An entry without every field of
+    REPORT_ONLY_FIELDS or with a failure text shorter than REPORT_ONLY_MIN is an error: a vague
+    entry would turn real reds into reports."""
+    path = path or REPORT_ONLY_FILE
+    try:
+        with open(path, encoding="utf-8") as file:
+            entries = json.load(file).get("entries", [])
+    except FileNotFoundError:
+        return []
+    for entry in entries:
+        missing = [f for f in REPORT_ONLY_FIELDS if not str(entry.get(f, "")).strip()]
+        if missing or len(entry["failure"]) < REPORT_ONLY_MIN or "/" not in entry["test"]:
+            raise ValueError(f"{path}: entry {entry!r} needs {', '.join(REPORT_ONLY_FIELDS)}, a test "
+                             f"Class/test and a failure text of at least {REPORT_ONLY_MIN} characters")
+    return entries
+
+
+def reported_only(log: str, entries: list[dict]) -> list[dict]:
+    """The entries that cover every failure of `log`, or [] when any failure is not covered (then
+    the job stays red). Every failed test must have at least one error line, and each of its error
+    lines must contain the failure text of an entry for exactly that test."""
+    if not entries:
+        return []
+    failed = {f"{c}/{t}" for c, t in FAILED_CASE.findall(log)}
+    errors: dict[str, list[str]] = {}
+    for c, t, message in ERROR_LINE.findall(log):
+        errors.setdefault(f"{c}/{t}", []).append(message)
+    if not failed or not failed >= set(errors):
+        return []
+    used = []
+    for test in sorted(failed):
+        mine = [e for e in entries if e["test"] == test]
+        if not errors.get(test):
+            return []
+        for message in errors[test]:
+            hit = next((e for e in mine if e["failure"] in message), None)
+            if hit is None:
+                return []
+            if hit not in used:
+                used.append(hit)
+    return used
+
+
 def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:
     """The output of ui_tests.py that `job` kept as its artifact ui-out-<group>-attempt-<n>
     (ui.yml, step "Upload test output"), downloaded by this run's verdict into `folder`
@@ -361,6 +419,9 @@ def results(runs_and_jobs, logs=None) -> list[dict]:
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
                 elif not red_in_log(text, "stress" if stress else match.group(1)):
                     result = "none"  # stopped during the tests without a test result (a cancel)
+                elif not stress and (covered := reported_only(text, report_only_entries())):
+                    result = "reported"
+                    log_state = "reported only: " + "; ".join(f"{e['test']} ({e['finding']})" for e in covered)
             found.append({
                 "group": match.group(1), "app": match.group(2), "tests": match.group(3),
                 "result": result, "conclusion": job.get("conclusion"), "log": log_state,
@@ -562,7 +623,7 @@ def decide(group: str, app: str, tests: str, entries: list[dict], verifier, acce
     block = accept | {k[:short] for k in (block or [])}
     mine = [e for e in entries if e["group"] == group and e["app"] == app]
     reds = [e for e in mine if e["result"] == "red" and e["tests"] in block]
-    greens = [e for e in mine if e["result"] == "green" and e["tests"] in accept]
+    greens = [e for e in mine if e["result"] in ("green", "reported") and e["tests"] in accept]
     verified = [e for e in greens if verifier.matches(e)]
     unverified = [e for e in greens if e not in verified]
     older_reds = [e for e in mine if e["result"] == "red" and e["tests"] not in block]
@@ -894,6 +955,11 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
             if not here:
                 print(earlier_attempts.command("notice", f"UI {d['group']} reused",
                                                f"green for this app and test code in {e['url']}"))
+            if e["result"] == "reported":
+                print(f"UI_REPORT_ONLY {d['group']} {e['job_id']} {e['log']}")
+                print(earlier_attempts.command("warning", f"UI {d['group']} reported only",
+                                               f"{e['log']} in {e['url']} (owner's rule 29.11.: counted, not red; "
+                                               ".github/ui-report-only.json, fix and remove the entry)"))
         else:
             blocked = True
             gone = [e for e in d["reds"] if e.get("log") == "gone"]

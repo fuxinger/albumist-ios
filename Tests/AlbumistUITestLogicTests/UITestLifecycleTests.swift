@@ -18,6 +18,20 @@ struct UITestLifecycleTests {
         }
     }
 
+    /// Device test03, UI run 46194213066: the start after the relaunch took about 80 s with the
+    /// main thread free; each load step the app writes is printed with its clock.
+    @Test func theAppsLoadStepsAreReadBack() throws {
+        for step in UITestLifecycle.loadSteps.sorted() {
+            let fact = try #require(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")))
+            #expect(fact == "UI_FACT app load \(step) at 03:43:07.4 UTC")
+            // Not a lifecycle line, and a lifecycle line is not a load step.
+            #expect(UITestLifecycle.fact(Substring("~ 1795232587.4 \(step)")) == nil)
+        }
+        for line in ["^ 1795232587.4 active", "~ 1795232587.4 unknown", "~ soon ready", "~ 1795232587.4", "@ 1 2 3", ""] {
+            #expect(UITestLifecycle.loadFact(Substring(line)) == nil, "\(line)")
+        }
+    }
+
     @Test func otherLinesOfTheFileAreNotLifecycleLines() {
         // A stall, the process line, a stack, the marked work, an unknown event, a broken time.
         for line in ["1795232587.400 2200", "@ 27835 1795232544.5 1795232551.4", "# after 2.0 s of the stall: a | b",

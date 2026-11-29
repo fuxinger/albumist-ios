@@ -29,7 +29,7 @@ final class DeviceConditionUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"] + stalls + extra
         launchExtra = extra
         idleCounts = nil
-        UITestAppEnd.launch(app, justBefore: { UITestOnboarding.clock("launch") })
+        UITestAppEnd.launch(app)
     }
 
     /// The test's own arguments of the last launch: the onboarding helpers open the app again
@@ -38,6 +38,38 @@ final class DeviceConditionUITests: XCTestCase {
     private var launchExtra: [String] = []
 
     private var stallsReportedAtEnd = false
+
+    /// After a relaunch: the tabs within 15 s, as every start (`startsAfterPlan` in
+    /// AlbumistFlowUITests), else a finding of its own with its time and picture. In UI run
+    /// 46194213066 (job 141145919700, test03) "Albumist wird geladen" stood about 80 s, the 60 s
+    /// for the analysis ran out in it, and the test said the analysis did not go on, which it then
+    /// did. The analysis starts only after the load (`AlbumistApp`); the app's load steps are in
+    /// the log (`UI_FACT app load …`). False without the tabs: the checks of the analysis would
+    /// only repeat the finding under another name (second review of 0231926).
+    private func loadedAfterRelaunch() -> Bool {
+        let loadStarted = Date()
+        // The tabs, not only no spinner: right after the launch neither may be on screen yet.
+        let loaded = app.tabBars.firstMatch.waitForExistence(timeout: 120)
+        let loadSeconds = Date().timeIntervalSince(loadStarted)
+        print("UI_TIMING app loaded after the relaunch \(String(format: "%.1f", loadSeconds)) s (\(loaded ? "loaded" : "still loading"))")
+        if !loaded || loadSeconds > 15 {
+            let stillLoading = app.activityIndicators["Albumist wird geladen"].exists
+            print("UI_FACT load after the relaunch: still loading \(stillLoading), state \(app.state.rawValue)")
+            shot("06-slow-load-after-relaunch")
+            let how = loaded ? "" : stillLoading ? " and was still loading" : " and showed no tabs (not loading either)"
+            XCTFail("Albumist needed \(Int(loadSeconds)) s to load after the relaunch\(how)")
+        }
+        return loaded
+    }
+
+    /// Every text on screen, one `UI_FACT` line each: what the screen said when a query missed.
+    /// Device test04 in UI run 46231233600 (job 141247987362): "Dokumente liegen nur in iCloud"
+    /// was missed although the screenshot right before the check showed it.
+    private func printSheetTexts(_ why: String) {
+        let labels = app.staticTexts.allElementsBoundByIndex.compactMap { try? $0.snapshot().label }
+        print("UI_FACT texts on screen (\(why)): \(labels.count)")
+        for label in labels.prefix(60) { print("UI_FACT text on screen: \(label)") }
+    }
 
     /// A launch on a prepared simulator: the onboarding counts as done.
     private func start(_ extra: [String] = []) {
@@ -1038,6 +1070,8 @@ final class DeviceConditionUITests: XCTestCase {
         // the next launch; no element shows what iOS still does with the ended app.
         sleep(2)
         start(["-AlbumistUITestSlowAnalysis", "-AlbumistUITestLaunchAnalysis"])
+        // The app's own start first, a finding of its own (`loadedAfterRelaunch`).
+        guard loadedAfterRelaunch() else { return }
         let restarted = waitStable("analysis runs by itself after relaunch", timeout: 60, stableChecks: 1) { analysisRunning || analysisIdle }
         XCTAssertTrue(restarted, "After the app was opened again the analysis did not go on")
         XCTAssertFalse(app.buttons["Fortsetzen"].exists, "After the app was opened again the analysis waits for a tap")
@@ -1095,8 +1129,12 @@ final class DeviceConditionUITests: XCTestCase {
         let unreadableNote = anything("7 Fotos konnten noch nicht gelesen werden")
         let icloudNote = anything("Dokumente liegen nur in iCloud")
         let placesNote = anything("Orte werden später genauer bestimmt")
-        _ = UITestWait.holds(timeout: 10) { unreadableNote.exists && icloudNote.exists && placesNote.exists }
+        let notesAsked = Date()
+        let notes = UITestWait.holds(timeout: 10) { unreadableNote.exists && icloudNote.exists && placesNote.exists }
+        print("UI_TIMING three notes of the sheet \"Analyse\" \(notes ? "seen" : "not all seen") after "
+              + "\(String(format: "%.1f", Date().timeIntervalSince(notesAsked))) s")
         shot("08-unreadable-offline")
+        if !notes { printSheetTexts("three notes not all seen") }
         let unreadable = unreadableNote.exists
         print(unreadable ? "UI_STEP_OK unreadable photos counted" : "UI_STEP_MISSING unreadable photos counted")
         XCTAssertTrue(unreadable, "The sheet \"Analyse\" does not say that 7 photos could not be read")

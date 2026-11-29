@@ -31,6 +31,19 @@ enum UITestLifecycle {
         return "UI_FACT app lifecycle \(parts[2]) at \(clock(seconds)) UTC"
     }
 
+    /// The steps of the app's start the app writes (`MainThreadWatch.noteLoadStep`, `AppModel.load`).
+    static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready", "failed"]
+
+    /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>",
+    /// nil for any other: where the app's start spent its time (device test03, UI run 46194213066).
+    static func loadFact(_ line: Substring) -> String? {
+        let parts = line.split(separator: " ")
+        guard parts.count == 3, parts[0] == "~", let seconds = Double(parts[1]), loadSteps.contains(String(parts[2])) else {
+            return nil
+        }
+        return "UI_FACT app load \(parts[2]) at \(clock(seconds)) UTC"
+    }
+
     /// When the app last entered the background at or after `since` (seconds since 1970), from the
     /// watch file's `text`; nil when it has not, or came back to the foreground since. In UI run
     /// 44880878362 (device test03) the first Home press reached the app (background 1.1 s after

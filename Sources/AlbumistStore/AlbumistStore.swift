@@ -24,6 +24,12 @@ public actor AlbumistStore: PlanJournal {
 
     /// - Parameter url: database file; `nil` creates an in-memory store (tests, previews).
     public init(url: URL?) throws {
+        // A damaged database fails here, at the start, where the app offers "Neu aufbauen"
+        // (the file is set aside, the decisions come back from the backup copy), instead of
+        // in the middle of an analysis or a plan. Checked before migrating: a migration must
+        // never build on a damaged file. Checked read-only, before the writing connection
+        // opens: a failed open leaves the file and its log as they were (S-12).
+        let checked = try url.map { try SQLiteDatabase.verifyIntegrity(ofFileAt: $0.path) } ?? true
         db = try SQLiteDatabase(path: url?.path)
         encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -37,11 +43,7 @@ public actor AlbumistStore: PlanJournal {
         // make a save throw: that ended the whole analysis run, every time.
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
         decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
-        // A damaged database fails here, at the start, where the app offers "Neu aufbauen"
-        // (the file is set aside, the decisions come back from the backup copy), instead of
-        // in the middle of an analysis or a plan. Checked before migrating: a migration must
-        // never build on a damaged file.
-        if url != nil { try db.verifyIntegrity() }
+        if !checked { try db.verifyIntegrity() }
         try Migrations.migrate(db)
         hasFullTextSearch = (try? db.query("SELECT 1 FROM sqlite_master WHERE name = 'text_fts'").isEmpty == false) ?? false
     }

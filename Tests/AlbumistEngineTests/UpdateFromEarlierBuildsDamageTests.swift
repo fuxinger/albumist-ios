@@ -57,12 +57,11 @@ struct UpdateFromEarlierBuildsDamageTests {
     /// are in the write-ahead log next to the database (`albumist.sqlite-wal`). The open that
     /// fails must leave both as they were, so "Neu aufbauen" sets both aside (`Quarantine`).
     ///
-    /// Finding of the update test (29.11.2026): it does not. The connection the failed check
-    /// opened is closed, and SQLite's close writes the log into the damaged file and deletes
-    /// the log (checkpoint on close); "Neu aufbauen" then finds the database without its log.
-    /// The decisions still come back from the backup copy; changes after the last copy are only
-    /// in the damaged file. Kept as a known issue until the open checks the file read-only first
-    /// (or turns the checkpoint on close off); it fails as soon as that is fixed.
+    /// Finding S-12 of the update test (29.11.2026): it did not. The writing connection the failed
+    /// check had opened wrote the log into the damaged file on close and deleted the log
+    /// (checkpoint on close). Now the check runs read-only before that connection opens
+    /// (`SQLiteDatabase.verifyIntegrity(ofFileAt:)`); the cases without a build are in
+    /// `DatabaseWithLogTests`.
     @Test func aDamagedDatabaseWithItsLogIsLeftAsItWasWhenItDoesNotOpen() async throws {
         let dir = try Update.installed("UpdateFromBuild48")
         let ended = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-ended-\(UUID().uuidString)", isDirectory: true)
@@ -83,11 +82,16 @@ struct UpdateFromEarlierBuildsDamageTests {
         let cut = try Data(contentsOf: url), logged = try Data(contentsOf: log)
         #expect(!logged.isEmpty)
         #expect(throws: SQLiteError.self) { _ = try AlbumistStore(url: url) }
-        withKnownIssue("A failed open writes the log into the damaged file and deletes it (checkpoint on close)") {
-            #expect((try? Data(contentsOf: url)) == cut)
-            #expect(FileManager.default.fileExists(atPath: log.path))
-            #expect((try? Data(contentsOf: log)) == logged)
-        }
+        #expect(try Data(contentsOf: url) == cut)
+        #expect(try Data(contentsOf: log) == logged)
+        // A second start right after: the same error, still nothing changed.
+        #expect(throws: SQLiteError.self) { _ = try AlbumistStore(url: url) }
+        #expect(try Data(contentsOf: url) == cut)
+        #expect(try Data(contentsOf: log) == logged)
+        // "Neu aufbauen" sets both aside as they were.
+        let aside = try #require(AlbumistStore.quarantineDatabase(at: url))
+        #expect(try Data(contentsOf: aside.appendingPathComponent(DatabaseFile.name)) == cut)
+        #expect(try Data(contentsOf: aside.appendingPathComponent(DatabaseFile.name + "-wal")) == logged)
     }
 
     /// The build's backup copy cut off: reading it fails out loud (never an empty copy that

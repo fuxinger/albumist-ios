@@ -49,15 +49,19 @@ final class SQLiteDatabase {
 
     private var isFile = false
 
-    init(path: String?) throws {
+    /// - Parameter readOnly: opens an existing file without changing it (`verifyIntegrity(ofFileAt:)`);
+    ///   no settings are written then.
+    init(path: String?, readOnly: Bool = false) throws {
         let target = path ?? ":memory:"
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
+        let access = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        let flags = access | SQLITE_OPEN_FULLMUTEX
         let rc = sqlite3_open_v2(target, &handle, flags, nil)
         guard rc == SQLITE_OK else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "open failed"
             sqlite3_close(handle)
             throw SQLiteError(code: rc, message: message)
         }
+        if readOnly { return }
         try execute("PRAGMA foreign_keys = ON")
         // Deleted content is overwritten with zeros, not only unlinked: text that must not be
         // stored (medical letters, ID cards, IBANs before a stricter mask) does not stay
@@ -197,6 +201,29 @@ final class SQLiteDatabase {
         let rows = try query("PRAGMA quick_check(1)")
         let result = rows.first?.values.first?.string
         guard result == "ok" else { throw SQLiteError(code: SQLITE_CORRUPT, message: result ?? "quick_check returned nothing") }
+    }
+
+    /// Checks the file at `path` before anything opens it for writing (finding S-12, 29.11.2026).
+    /// The last writing connection to close writes the write-ahead log into the file and deletes
+    /// the log (checkpoint on close): after a failed check that changed a damaged file and lost
+    /// the log, so "Neu aufbauen" set aside something other than what was there. A read-only
+    /// connection reads the log the same way but never checkpoints, so the file and its log stay
+    /// byte for byte as they were (SQLite writes only the shared memory index, `-shm`). Same on
+    /// iOS and Linux: plain `SQLITE_OPEN_READONLY`, no build options or URI parameters.
+    ///
+    /// No file yet: nothing to check (a new install). A read-only connection that cannot read
+    /// the file without writing (a hot rollback journal of an earlier build, `SQLITE_READONLY_*`)
+    /// leaves the check to the writing connection, as before; such a file has no log to lose.
+    /// - Returns: whether the check ran here.
+    @discardableResult
+    static func verifyIntegrity(ofFileAt path: String) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        do {
+            try SQLiteDatabase(path: path, readOnly: true).verifyIntegrity()
+            return true
+        } catch let error as SQLiteError where error.code & 0xff == SQLITE_READONLY {
+            return false
+        }
     }
 
     var userVersion: Int {

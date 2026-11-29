@@ -92,7 +92,13 @@ public struct DocumentAnalyzer: Sendable {
                     "health insurance card", "nhs number",
                     // The same in German, and the ICD codes doctors put next to a diagnosis.
                     "*entlassbrief", "*entlassungsbrief", "*entlassungsbericht", "*arztbericht", "*anamnese", "*medikation",
-                    "krankschreibung", "au-bescheinigung", "icd-10", "icd 10", "icd10", "icd-11", "icd 11", "icd11"]),
+                    "krankschreibung", "au-bescheinigung", "icd-10", "icd 10", "icd10", "icd-11", "icd 11", "icd11",
+                    // Lab values (security review S-10, 29.11.2026): the words of a lab sheet and blood
+                    // cells and values that stand on nothing else. Not "Cholesterin", "Eisen", "TSH" or
+                    // "CRP": nutrition labels, shop signs and abbreviations print them too.
+                    "*laborwerte", "*laborwert", "*laborergebnis", "*laborbericht", "*blutbild", "*blutwerte", "lab results",
+                    "lab values", "blood count", "blood work", "*leukozyten", "*erythrozyten", "*thrombozyten", "hämatokrit",
+                    "leukocytes", "erythrocytes", "thrombocytes", "hematocrit", "haematocrit", "hba1c", "kreatinin", "creatinine"]),
         (.financial, ["*kontoauszug", "iban", "bic$", "*lohnabrechnung", "*gehaltsabrechnung", "*kreditkarte", "*steuerbescheid", "*kontostand",
                       "bank statement", "salary"]),
     ]
@@ -171,7 +177,8 @@ public struct DocumentAnalyzer: Sendable {
         if sensitivity < .identity, Self.hasMachineReadableZone(rawText) { sensitivity = .identity }
         // The subject line is stored with these facts: masked like the text, and not kept at all
         // for an ID or a medical document (whose text is not stored either).
-        let subject = sensitivity >= .identity ? nil : Self.subject(in: rawText).map(TextMinimizer.masked)
+        // Nor for a text naming a secret (`TextMinimizer.namesSecret`, security review S-10).
+        let subject = sensitivity >= .identity || TextMinimizer.namesSecret(rawText) ? nil : Self.subject(in: rawText).map(TextMinimizer.masked)
 
         return DocumentInfo(
             type: best.key,
@@ -188,7 +195,7 @@ public struct DocumentAnalyzer: Sendable {
     }
 
     /// A hyphen at the end of a line between two letters: OCR's broken word.
-    private static let brokenWord = try! NSRegularExpression(pattern: #"(?<=\p{L})-[ \t]*\r?\n\s*(?=\p{L})"#)
+    static let brokenWord = try! NSRegularExpression(pattern: #"(?<=\p{L})-[ \t]*\r?\n\s*(?=\p{L})"#)
 
     /// The level the words of `sensitivityKeywords` in `rawText` point to. Case does not count;
     /// line breaks and runs of spaces count as one space (OCR splits "discharge summary" over

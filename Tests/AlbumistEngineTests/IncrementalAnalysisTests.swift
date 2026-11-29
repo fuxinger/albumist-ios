@@ -426,6 +426,72 @@ struct IncrementalAnalysisTests {
         #expect(analyzer.state.withLock { $0.textCalls }.isEmpty)
     }
 
+    /// Security review S-10: texts with a password, a recovery key, a PIN with its number or an
+    /// account number were stored as read. Mask version 6 removes them and their subject once,
+    /// without reading the photos again (also when no text is read any more); the next run
+    /// right after changes nothing.
+    @Test(arguments: [true, false])
+    func secretsStoredByMaskVersionFiveAreRemoved(readsText: Bool) async throws {
+        let (assets, ids) = screenshots(3)
+        let store = try AlbumistStore(url: nil)
+        _ = try await store.upsertAssets(assets)
+        try await store.setValue(5, forKey: AnalysisPipeline.Key.textMaskVersion)
+        let wifi = "Gäste-WLAN\nPasswort: Sonnenblume42\nBitte nicht weitergeben"
+        let letter = "Sehr geehrte Frau Muster,\nBetreff: Ihre neue Karte\nIhre PIN lautet 4711.\nMit freundlichen Grüßen"
+        let ordinary = "Sehr geehrte Frau Muster,\nBetreff: Gartenfest\nPinsel und Farbe bringen wir mit.\nMit freundlichen Grüßen"
+        for (id, (text, subject)) in zip(ids, [(wifi, nil), (letter, "Ihre neue Karte"), (ordinary, "Gartenfest")]) {
+            var result = TextResult(text: TextAnalysis(text: text, source: .original))
+            if let subject {
+                result.document = try JSONDecoder().decode(DocumentInfo.self, from: Data(#"""
+                    {"type":"letter","typeReliability":1,"subject":"\#(subject)","keywords":[],"sensitivity":"normal"}
+                    """#.utf8))
+            }
+            try await store.saveResult(result, kind: "text", asset: id, version: AnalysisPipeline.textVersion)
+            try await store.indexText(text, for: id)
+        }
+        let analyzer = ScriptedAnalyzer()
+        let pipeline = pipeline(store: store, reader: InMemoryLibraryReader(assets: assets), analyzer: analyzer, readsText: readsText)
+        _ = try await pipeline.run()
+        func check() async throws {
+            #expect(try await store.result(TextResult.self, kind: "text", asset: ids[0])?.text?.text == "")
+            let card = try await store.result(TextResult.self, kind: "text", asset: ids[1])
+            #expect(card?.text?.text == "")
+            #expect(card?.document?.subject == nil)
+            #expect(card?.document?.type == .letter, "the facts stay")
+            for word in ["Sonnenblume42", "4711", "Passwort", "Karte"] { #expect(try await store.searchText(word).isEmpty, "\(word)") }
+            let party = try await store.result(TextResult.self, kind: "text", asset: ids[2])
+            #expect(party?.text?.text == ordinary)
+            #expect(party?.document?.subject == "Gartenfest")
+            #expect(try await store.searchText("Pinsel") == [ids[2]])
+            #expect(try await store.value(Int.self, forKey: AnalysisPipeline.Key.textMaskVersion) == TextMinimizer.maskVersion)
+            #expect(analyzer.state.withLock { $0.textCalls }.isEmpty)
+        }
+        try await check()
+        // The second run right after: nothing is masked again, nothing comes back, nothing is read.
+        _ = try await pipeline.run()
+        try await check()
+    }
+
+    /// A photo read after the update: a text naming a secret is never stored, the analysis
+    /// still saw it in full (document facts), and an ordinary text is stored as read.
+    @Test func secretsReadAfterTheUpdateAreNotStored() async throws {
+        let (assets, ids) = screenshots(2)
+        let store = try AlbumistStore(url: nil)
+        let analyzer = ScriptedAnalyzer()
+        analyzer.state.withLock {
+            $0.original[ids[0]] = "Sehr geehrte Frau Muster,\nBetreff: Ihr Zugang\nRecovery Key: 7KQ2-PL9X-3MZD\nMit freundlichen Grüßen"
+            $0.original[ids[1]] = "Tango-Kurs am Freitag, Tankstelle an der Ecke"
+        }
+        _ = try await pipeline(store: store, reader: InMemoryLibraryReader(assets: assets), analyzer: analyzer).run()
+        let key = try await store.result(TextResult.self, kind: "text", asset: ids[0])
+        #expect(key?.text?.text == "")
+        #expect(key?.document?.type == .letter)
+        #expect(key?.document?.subject == nil)
+        #expect(try await store.searchText("7KQ2").isEmpty)
+        #expect(try await store.result(TextResult.self, kind: "text", asset: ids[1])?.text?.text == "Tango-Kurs am Freitag, Tankstelle an der Ecke")
+        #expect(try await store.searchText("Tango") == [ids[1]])
+    }
+
     /// Geocoder that runs a hook before it answers (the user changes a setting meanwhile).
     final class HookedGeocoder: ReverseGeocoding, @unchecked Sendable {
         let inner = FakeGeocoder()

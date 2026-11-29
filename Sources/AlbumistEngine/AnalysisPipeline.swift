@@ -2074,7 +2074,8 @@ public actor AnalysisPipeline {
             try Task.checkCancellation()
             guard let text = result.text?.text else { continue }
             let level = TextMinimizer.sensitivity(of: text)
-            let masked = text.isEmpty || level >= .identity ? "" : TextMinimizer.masked(text)
+            // Nothing of an ID, a medical paper or a secret (security review S-10) stays.
+            let masked = text.isEmpty ? "" : TextMinimizer.storable(text)
             // The subject line of a letter is stored with the document facts (review P2-04). An ID
             // or medical document keeps none: version 2 stored no text for it but its subject in
             // full, so it is cleared here even though there is no text to mask (second review).

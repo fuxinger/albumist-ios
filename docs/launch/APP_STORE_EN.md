@@ -149,6 +149,13 @@ a single tap or with Siri” promised more (senior review, 29 Nov) → “New ph
 too, and Siri can start the analysis for you.” Same in the press kit and the nomination (“checks
 for new photos”).
 
+Map (29 Nov): in 1.0, “Your World” is Apple’s flat map with pins (`App/Albumist/Map/World/`); the
+globe was only in the prototype (map thread, 29 Nov). So “A map of everywhere you’ve taken
+photos …” and ““Play Trip” shows a trip as a calm film” (“Play Trip” is the button’s English
+name in `Localizable.xcstrings`). “Stop by stop” and “share your world as an image” are gone:
+only the Travel Atlas can be shared as an image (`Views/Atlas.swift`), not the map. Same wording
+in the press kit and the nomination.
+
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for
 the first update, to be filled with real changes:

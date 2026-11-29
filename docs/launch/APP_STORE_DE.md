@@ -183,6 +183,11 @@ Nach dem Abgleich mit der App in `main` (29.11.):
   oder per Siri ein“ versprach mehr (Senior-Prüfung 29.11.) → „Auch neue Fotos bekommen
   Vorschläge, und Siri kann die Analyse für dich starten.“ Ebenso Pressemappe („sucht die App nach
   neuen Fotos“) und Featuring (“checks for new photos”).
+- Karte: In 1.0 zeigt „Deine Welt“ Apples flache Karte mit Stecknadeln (`App/Albumist/Map/World/`);
+  den Globus gab es nur im Prototyp (Karte-Strang 29.11.). Darum „Eine Karte mit allen Orten …“
+  und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
+  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reise-Atlas
+  (`Views/Atlas.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
 
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.
@@ -198,7 +203,8 @@ Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
       `defaultTripTemplate`).
 - [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
-- [ ] [KARTE] „mit deinen besten Fotos“ und „teile deine Welt als Bild“ am fertigen Build prüfen.
+- [ ] [KARTE] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
+      (englisch “Play Trip”) am fertigen Build prüfen.
 
 **Neuerungen:** Für die erste Version gibt es dieses Feld in App Store Connect nicht („This
 property isn’t available for the first version of the app“, App Store Connect Hilfe, Platform

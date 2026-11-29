@@ -2271,6 +2271,38 @@ def collect_console(udid: str, out: str, name: str, label: str, run=sh) -> str:
     return text
 
 
+def geometry_bursts(lines: list[str], gap: float = 2.0, limit: int = 40) -> list[str]:
+    """Z7: when SwiftUI's "Geometry action is cycling" came, to the tenth of a second, in bursts
+    (lines at most `gap` s apart). The minutes of UI_RUNTIME_WARNING could not place them: in
+    UI run 46223139395 the device group had 29 such lines, 7 in each minute with a launch, and
+    none of the app's 28 watched geometry actions logged a cycle. A burst's time beside the
+    tests' `UI_FACT clock` lines and launches names the screen it came on."""
+    bursts: list[list] = []
+    for line in lines:
+        if "Geometry action is cycling" not in line:
+            continue
+        match = re.match(r"\d{4}-\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+)", line)
+        if not match:
+            continue
+        hours, minutes, seconds = int(match.group(1)), int(match.group(2)), float(match.group(3))
+        at = hours * 3600 + minutes * 60 + seconds
+        if bursts and at < bursts[-1][1] - 43200:
+            at += 86400  # past midnight
+        if bursts and at - bursts[-1][1] <= gap:
+            bursts[-1][1] = at
+            bursts[-1][2] += 1
+        else:
+            bursts.append([at, at, 1])
+
+    def clock(at: float) -> str:
+        return f"{int(at // 3600) % 24:02d}:{int(at % 3600 // 60):02d}:{at % 60:04.1f}"
+
+    shown = [f"UI_GEOMETRY_BURST {clock(start)} to {clock(end)}: {count}x" for start, end, count in bursts[:limit]]
+    if len(bursts) > limit:
+        shown.append(f"UI_GEOMETRY_BURST ... {len(bursts) - limit} more")
+    return shown
+
+
 def swiftui_warnings(path: str) -> int:
     """Prints the app's unique runtime warnings; 1 when a navigation link leads nowhere."""
     try:
@@ -2296,6 +2328,8 @@ def swiftui_warnings(path: str) -> int:
         per = minutes.get(key, {})
         at = ", ".join(f"{m} {n}x" for m, n in sorted(per.items())[:12]) + (" ..." if len(per) > 12 else "")
         print(f"UI_RUNTIME_WARNING {count:>7} {key}" + (f" | at {at}" if at else ""))
+    for line in geometry_bursts(lines):
+        print(line)
     text = "\n".join(lines)
     if re.search(r"Publishing changes from within view updates|Modifying state during view update", text, re.I):
         print("::warning::SwiftUI state was changed during a view update (see UI_RUNTIME_WARNING)")

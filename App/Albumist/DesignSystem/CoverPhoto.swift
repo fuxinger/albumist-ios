@@ -48,6 +48,9 @@ struct CoverPhoto: View {
     @State private var width: CGFloat = 0
     @State private var loaded: CoverLoader.Loaded?
     @State private var latch = CoverOutcomeLatch()
+    /// This cover for the geometry cycle watch (finding Z7): two covers of the same photos at two
+    /// sizes are not one swinging cover.
+    @State private var watchToken = UUID()
 
     init(ids: [AssetID], aspectRatio: CGFloat = 4.0 / 3.0, cornerRadius: CGFloat = Theme.Radius.card, hidesPreview: Bool = false,
          placeholderSymbol: String? = nil, onOutcome: (@MainActor (CoverOutcome) -> Void)? = nil) {
@@ -84,12 +87,16 @@ struct CoverPhoto: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let request = self.request
+        let watchToken = self.watchToken // for the transform, off the main actor
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay { content }
             .clipShape(shape)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("CoverPhoto.width", of: watchToken, $0.size.width) } action: {
+                GeometryCycleWatch.note("CoverPhoto.width", of: watchToken, $0)
+                width = $0
+            }
             .task(id: request) {
                 guard let request else {
                     // No photo to try at all (only screenshots or documents): known at once.

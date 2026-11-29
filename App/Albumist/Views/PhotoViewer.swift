@@ -114,6 +114,10 @@ struct PhotoViewer: View {
     private func opened() {
         PhotoShare.removeLeftovers()
         LiveAudio.prepare()
+        // For a UI run's record (Z9): when the view appeared, before the first swipe.
+        if ProgressLineLog.isOn {
+            ProgressLineLog.mark("viewer gesture appeared on \(recordPlace(of: current)) of \(ids.count)")
+        }
     }
 
     /// The photo view closes by the button, a pull or VoiceOver's escape: a video stops at once,
@@ -125,6 +129,7 @@ struct PhotoViewer: View {
 
     /// The video stops, and the app's sound mixes with the user's again (DS-16).
     private func closed() {
+        if ProgressLineLog.isOn { ProgressLineLog.mark("viewer gesture closed") }
         leaveShare()
         PhotoShare.removeLeftovers()
         video.close()

@@ -18,8 +18,11 @@ final class AlbumistFlowUITests: XCTestCase {
     private func launch(_ extra: [String] = []) {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
-        // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
+        // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`);
+        // the record says what the photo view saw of a swipe without effect (`explainSwipe`).
+        try? FileManager.default.removeItem(atPath: Self.viewerRecord)
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
+                               "-AlbumistUITestProgressLog", Self.viewerRecord]
             + UITestStalls.arguments(besides: extra) + extra
         UITestAppEnd.launch(app)
     }
@@ -919,16 +922,47 @@ final class AlbumistFlowUITests: XCTestCase {
         print("UI_STEP_OK full flow reached its end")
     }
 
-    /// The swipes the photo viewer must follow (A12): XCTest's quick flick, and a finger's swipe
+    /// The swipes the photo viewer must follow (A12): XCTest's quick flick, a finger's swipe
     /// from the right edge to the left third at a finger's pace, drifting down a little as a
-    /// thumb does.
+    /// thumb does, and a thumb that rests 0.2 s first, under the Live Photo press's 0.3 s
+    /// (`LivePress`), then swipes quickly (Z9).
     private func viewerSwipes() -> [(String, () -> Void)] {
         let finger = {
             let from = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
             let to = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.53))
             from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
         }
-        return [("flick", { self.app.swipeLeft() }), ("finger", finger)]
+        let resting = {
+            let from = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            let to = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+            from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        return [("flick", { self.app.swipeLeft() }), ("finger", finger), ("resting", resting)]
+    }
+
+    /// The app's record of this class's launches (`-AlbumistUITestProgressLog`): in the runner's
+    /// temporary folder, which the simulator's app writes to, anew at each launch (`launch`).
+    static var viewerRecord: String { NSTemporaryDirectory() + "viewer-gesture-record.txt" }
+
+    /// What the photo view saw around a swipe without effect (Z9: the first flick of UI run
+    /// 46179044148 left photo 1 on screen, the next ones went through): the app's marks of the
+    /// last 10 s ("viewer gesture …": when the view appeared, the pull down and the Live Photo
+    /// press beginning and ending, the pages held still, each page change), each with its time
+    /// from the swipe's start on the app's clock. No mark of a page change says the pages never
+    /// followed the touch; a pull or a press that began says which gesture had it. XCTest waits
+    /// for the app to be idle before it touches, so the touch lies between the start and the
+    /// moment its call returned (`returnedAt`).
+    private func explainSwipe(_ swipe: String, swipedAt: Date, returnedAt: Date) {
+        guard let marks = UITestAppRecord.marks(at: Self.viewerRecord, since: swipedAt.addingTimeInterval(-10), prefix: "viewer gesture") else {
+            print("UI_FACT viewer \(swipe): no record of the app's gestures at \(Self.viewerRecord)")
+            return
+        }
+        print("UI_FACT viewer \(swipe): XCTest's swipe returned at " + String(format: "%+.2f", returnedAt.timeIntervalSince(swipedAt)) + " s")
+        if marks.isEmpty { print("UI_FACT viewer \(swipe): the app marked no gesture in the last 10 s") }
+        for mark in marks {
+            let offset = String(format: "%+.2f", mark.time - swipedAt.timeIntervalSince1970)
+            print("UI_FACT viewer \(swipe): the app saw '\(mark.text)' at \(offset) s")
+        }
     }
 
     /// Atlas, library, albums and search on the analysed demo library.
@@ -942,6 +976,8 @@ final class AlbumistFlowUITests: XCTestCase {
     /// swipes as a finger makes them (A12): slower, a little downwards; XCTest's own `swipeLeft`
     /// is a quick flick, and those always went through in the simulator while the iPhone missed
     /// every second or third swipe.
+    /// Then a thumb that rests a moment first (Z9). A swipe without effect prints what the app saw
+    /// of it (`explainSwipe`).
     private func swipesGoToTheNextPhoto() {
         let position = app.descendants(matching: .any)["viewer.position"]
         guard position.waitForExistence(timeout: 5) else {
@@ -974,9 +1010,13 @@ final class AlbumistFlowUITests: XCTestCase {
                 }
                 let swipedAt = Date()
                 swipe()
+                let returnedAt = Date()
                 let moved = UITestWait.holds(timeout: 2, interval: 0.1) { (number() ?? before) > before }
                 print("UI_FACT viewer \(kind) swipe \(index): \(before) -> \(number() ?? -1) after \(Int(Date().timeIntervalSince(swipedAt) * 1000)) ms")
-                if !moved { missed.append(index) }
+                if !moved {
+                    missed.append(index)
+                    explainSwipe("\(kind) swipe \(index)", swipedAt: swipedAt, returnedAt: returnedAt)
+                }
             }
             print(missed.isEmpty ? "UI_STEP_OK every \(kind) swipe goes to the next photo" : "UI_STEP_MISSING \(kind) swipes without effect: \(missed)")
             XCTAssertTrue(missed.isEmpty, "\(missed.count) of \(swipes) \(kind) swipes in the photo viewer did not go to the next photo: \(missed)")
@@ -1595,11 +1635,17 @@ final class AlbumistFlowUITests: XCTestCase {
             UITestWait.until("the video plays again", timeout: 5) { play.label == "Anhalten" }
         }
         let close = app.buttons["viewer.close"]
+        let pulledAt = Date()
         app.swipeDown(velocity: .slow)
+        let returnedAt = Date()
         let closed = waitGone(close, timeout: 5)
         print(closed ? "UI_STEP_OK pull down closes the video" : "UI_STEP_MISSING pull down closes the video")
         XCTAssertTrue(closed, "Pulling the video down did not close it")
-        if !closed { explainVideoPull() }
+        if !closed {
+            // What the app saw of the pull (Z9's record: began, how far, why it did not close).
+            explainSwipe("video pull", swipedAt: pulledAt, returnedAt: returnedAt)
+            explainVideoPull()
+        }
     }
 
     /// Evidence for a pull that did not close the video (UI run 46012910058, passed in the two

@@ -50,7 +50,10 @@ struct QuickCreateMomentLayer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Measured inside the area it ignores, where this frame covers the whole screen: what
         // `ignoresSafeArea()` itself reports is the safe frame (review E of design wave 2, finding 2).
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
+        .onGeometryChange(for: CGRect.self) { GeometryCycleWatch.noteTransform("QuickCreateMomentLayer.screen", $0.frame(in: .global)) } action: {
+            GeometryCycleWatch.note("QuickCreateMomentLayer.screen", $0)
+            screen = $0
+        }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -165,10 +168,14 @@ struct QuickCreateMomentBarProbe: ViewModifier {
     /// safe area's insets, while what `ignoresSafeArea()` itself reports is the safe frame (review
     /// E of design wave 2, finding 2).
     private var probe: some View {
-        Color.clear
+        // A copy for the transform, which runs off the main actor (`GeometryCycleWatch.noteTransform`).
+        let token = self.token
+        return Color.clear
             .onGeometryChange(for: QuickCreateMomentSources.Place.self) { proxy in
-                QuickCreateMomentSources.Place(frame: proxy.frame(in: .global), safeArea: proxy.safeAreaInsets)
+                GeometryCycleWatch.noteTransform("QuickCreateMomentLayer.barProbe", of: token,
+                                                QuickCreateMomentSources.Place(frame: proxy.frame(in: .global), safeArea: proxy.safeAreaInsets))
             } action: { place in
+                GeometryCycleWatch.note("QuickCreateMomentLayer.barProbe", of: token, place)
                 measured = place
                 QuickCreateMomentSources.shared.note(place, as: token)
             }
@@ -213,8 +220,12 @@ private struct QuickCreateMomentSource: ViewModifier {
     @State private var frame: CGRect?
 
     func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card in
+        let token = self.token // for the transform, off the main actor
+        return content
+            .onGeometryChange(for: CGRect.self) { proxy in
+                GeometryCycleWatch.noteTransform("QuickCreateMomentLayer.sourceCard", of: token, proxy.frame(in: .global))
+            } action: { card in
+                GeometryCycleWatch.note("QuickCreateMomentLayer.sourceCard", of: token, card)
                 frame = card
                 note(card)
             }
@@ -265,15 +276,17 @@ private struct QuickCreateMomentScrollTrail: ViewModifier {
     @State private var motion = QuickCreateMoment.ScrollMotion.other
 
     func body(content: Content) -> some View {
-        content
+        let token = self.token // for the transform, off the main actor
+        return content
             .onScrollPhaseChange { _, phase in
                 motion = Self.motion(phase)
             }
             .onScrollGeometryChange(for: QuickCreateMoment.ScrollSpot.self) { geometry in
-                QuickCreateMoment.ScrollSpot(
+                GeometryCycleWatch.noteTransform("QuickCreateMomentLayer.scrollSpot", of: token, QuickCreateMoment.ScrollSpot(
                     offset: Double(geometry.contentOffset.y), top: -Double(geometry.contentInsets.top),
-                    end: Double(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height))
+                    end: Double(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height)))
             } action: { _, now in
+                GeometryCycleWatch.note("QuickCreateMomentLayer.scrollSpot", of: token, now)
                 spot = now
                 guard onTab, place != nil else { return }
                 QuickCreateMomentSources.shared.scrolled(token, to: now, motion)

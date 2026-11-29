@@ -276,13 +276,17 @@ extension PhotoGridSourceTests {
     @Test func theScrollViewLetsTheGridMoveIt() throws {
         let host = Self.squeezed(try Self.body(["private struct PhotoGridScrollHost", "func body(content: Content)"], in: Self.scrolling))
         #expect(host.contains(".scrollPosition($scroller.position,anchor:scroller.anchor)"), "\(host)")
-        #expect(host.contains(".onScrollGeometryChange(for:ScrollGeometry.self){geometryingeometry}action:{_,geometryinscroller.reported(geometry)}"),
-                "\(host)")
+        // The transforms pass their values through the cycle watch unchanged (finding Z7).
+        #expect(host.contains("letwatched=ObjectIdentifier(scroller)"), "\(host)")
+        #expect(host.contains(".onScrollGeometryChange(for:ScrollGeometry.self){geometryin"
+                              + "GeometryCycleWatch.noteTransform(\"PhotoGridScrolling.scrollGeometry\",of:watched,geometry)"
+                              + "}action:{_,geometryinscroller.reported(geometry)}"), "\(host)")
         #expect(host.contains(".environment(\\.photoGridScroller,scroller)"), "\(host)")
         // Where the bars end, also on a page whose content reaches up under them (the
         // suggestion's cover): its scroll view has no content inset at the top.
         #expect(host.contains(".onGeometryChange(for:PhotoGridSafeEdges.self){proxyin"
-                              + "PhotoGridSafeEdges(top:proxy.safeAreaInsets.top,bottom:proxy.safeAreaInsets.bottom)"
+                              + "GeometryCycleWatch.noteTransform(\"PhotoGridScrolling.safeEdges\",of:watched,"
+                              + "PhotoGridSafeEdges(top:proxy.safeAreaInsets.top,bottom:proxy.safeAreaInsets.bottom))"
                               + "}action:{edgesinscroller.reported(safeArea:edges)}"), "\(host)")
         let seen = Self.squeezed(try Self.body(["final class PhotoGridScroller", "var seenArea:"], in: Self.scrolling))
         #expect(seen.contains("PhotoGridAutoScroll.seenArea(height:Double(geometry.containerSize.height),"), "\(seen)")
@@ -362,7 +366,8 @@ extension PhotoGridSourceTests {
         #expect(preparing.contains(".accessibilityIdentifier(\"library.preparing\")"))
         let more = Self.squeezed(try Self.body(["struct LibraryView", "private func moreComing("], in: Self.library))
         #expect(more.hasPrefix("{Text(\"WeitereFotoswerdengeladen\")"), "\(more)")
-        #expect(more.contains(".onScrollVisibilityChange(threshold:0.1){visibleinifvisible{shown=photos+Self.page}}"), "\(more)")
+        #expect(more.contains(".onScrollVisibilityChange(threshold:0.1){visiblein"
+                              + "GeometryCycleWatch.note(\"LibraryView.loadingMore\",visible)ifvisible{shown=photos+Self.page}}"), "\(more)")
         #expect(more.contains(".accessibilityIdentifier(\"library.loadingMore\")"))
     }
 

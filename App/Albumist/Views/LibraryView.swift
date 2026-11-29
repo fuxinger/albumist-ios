@@ -183,6 +183,7 @@ struct LibraryView: View {
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.vertical, Theme.Spacing.m)
             .onScrollVisibilityChange(threshold: 0.1) { visible in
+                GeometryCycleWatch.note("LibraryView.loadingMore", visible) // finding Z7: a visibility action is a geometry action too
                 if visible { shown = photos + Self.page }
             }
             .accessibilityIdentifier("library.loadingMore")

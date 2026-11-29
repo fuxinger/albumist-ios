@@ -787,7 +787,7 @@ struct ResultCard: View {
         let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
         // Where the new albums are, above the way to Photos (draft E3). Only after a run that
         // made new albums: a removal or an undo has none (N-07).
-        let way = ResultText.whereNewAlbums(headline, root: model.settings.rootFolderTitle)
+        let way = ResultText.whereNewAlbums(headline, folder: PlannedAlbumPreview.commonFolder(ofNew: plan.albumPreview(inventory: model.inventory)))
         // What "Rückgängig machen" does, below it; an undo is not taken back itself.
         let undoNote: String? = model.undonePlans.contains(plan.id) ? nil : headline.undoNote.map { ResultText.undoNote($0) }
         VStack(spacing: Self.spacing) {
@@ -1039,16 +1039,18 @@ enum ResultText {
         }
     }
 
-    /// Where the new albums are (draft E3: "Du findest sie in Fotos unter Sammlungen ›
-    /// Alben."), in Albumist's folder when it has one. Nil unless the run made new albums.
-    static func whereNewAlbums(_ headline: ResultHeadline, root: String) -> String? {
+    /// Where the new albums are (draft E3: "Du findest sie in Fotos unter Sammlungen › Alben."),
+    /// down to the folder they lie in (U-04, decision Fuchs 29.11.2026: "… › Reisen › 2024"; with
+    /// several folders the topmost they share, `PlannedAlbumPreview.commonFolder`). In Photos of
+    /// iOS 26 the albums are in the tab "Sammlungen". Nil unless the run made new albums.
+    static func whereNewAlbums(_ headline: ResultHeadline, folder: [String]) -> String? {
         guard headline.showsWhereNewAlbumsAre, case .newAlbums(let count) = headline.lead else { return nil }
-        let folder = root.trimmingCharacters(in: .whitespaces)
-        switch (count == 1, folder.isEmpty) {
+        let path = folder.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " › ")
+        switch (count == 1, path.isEmpty) {
         case (true, true): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben.")
-        case (true, false): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben, im Ordner „\(folder)“.")
+        case (true, false): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben › \(path).")
         case (false, true): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben.")
-        case (false, false): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben, im Ordner „\(folder)“.")
+        case (false, false): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben › \(path).")
         }
     }
 

@@ -18,6 +18,22 @@ public struct PlannedAlbumPreview: Hashable, Sendable, Identifiable {
     public var sourceID: AlbumistID?
 }
 
+extension PlannedAlbumPreview {
+    /// The folder the new albums lie in, from the top (U-04, decision Fuchs 29.11.2026: "In Fotos
+    /// unter … › Reisen › 2024"): the deepest folder that holds every new album, so with albums in
+    /// several folders the topmost one they share. Empty when there are none or they share none
+    /// (then they are found under "Alben" itself). Albums the plan only extends do not count.
+    public static func commonFolder(ofNew albums: [PlannedAlbumPreview]) -> [String] {
+        let paths = albums.filter(\.isNew).map(\.folderPath)
+        guard var common = paths.first else { return [] }
+        for path in paths.dropFirst() {
+            common = Array(zip(common, path).prefix { $0 == $1 }.map(\.0))
+            if common.isEmpty { break }
+        }
+        return common
+    }
+}
+
 extension ChangePlan {
     /// Every album the plan creates or extends, with its folder path. Albums follow `order`
     /// (suggestion ids, e.g. the order of the suggestions list) so the preview reads like the

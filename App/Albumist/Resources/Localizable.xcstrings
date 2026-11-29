@@ -1271,12 +1271,12 @@
         }
       }
     },
-    "Du findest es in Fotos unter Sammlungen › Alben, im Ordner „%@“." : {
+    "Du findest es in Fotos unter Sammlungen › Alben › %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ll find it in Photos under Collections › Albums, in the folder “%@”."
+            "value" : "You’ll find it in Photos under Collections › Albums › %@."
           }
         }
       }
@@ -1291,12 +1291,12 @@
         }
       }
     },
-    "Du findest sie in Fotos unter Sammlungen › Alben, im Ordner „%@“." : {
+    "Du findest sie in Fotos unter Sammlungen › Alben › %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ll find them in Photos under Collections › Albums, in the folder “%@”."
+            "value" : "You’ll find them in Photos under Collections › Albums › %@."
           }
         }
       }

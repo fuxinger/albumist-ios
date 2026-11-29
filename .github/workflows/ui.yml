@@ -39,7 +39,7 @@ run-name: >-
 #     fingerprint of the group: its test files, the shared helpers they use, its definition and
 #     the harness; .github/scripts/ui_groups.py). A test-only change runs the groups of the
 #     changed files, a change to a shared helper every group that uses it, any app change all.
-#   - all: every group; or group names (device flow-other accessibility contrast flow-full
+#   - all: every group; or group names (device flow-other contrast flow-full
 #     large-library). A pull request's run never has large-library (below).
 #   Each group job carries both fingerprints in its name ("[device app ... tests ...]"); that is
 #   where later runs and the TestFlight gate find the result again. A group whose result for

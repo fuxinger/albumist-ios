@@ -1,0 +1,235 @@
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+import AlbumistCore
+import AlbumistEngine
+import AlbumistTestSupport
+@testable import Albumist
+
+/// The main screens as image tests (rebuild stage S5, 29.11.2026): what the accessibility walk on
+/// the small iPhone looked at (`AccessibilityUITests` test1-5, 25-45 Mac minutes and the main
+/// source of false reds, finding A28), drawn here in the test host in seconds, in light and dark,
+/// at the largest text size, in English, on the small (375 pt) and the largest iPhone (440 pt)
+/// and with Increase Contrast (`ScreenVariant.all`).
+///
+/// Each screen is drawn twice: at the device's size for its picture (`PREVIEW_JPEG screen-…` in
+/// the CI log, for the owner to look at once; no pixel comparison yet), and as one tall page for
+/// the checks, so nothing needs scrolling and no screen is checked at a scrolled position. The
+/// checks read the accessibility elements back, as VoiceOver and the UI walk did, and fail on
+/// (`ScreenChecks`, its rules proven on Linux in `ScreenChecksTests`):
+/// - a button or link without a label, or labelled "-" or with an SF Symbol name
+/// - a format placeholder ("%lld", "%@"); in English a German interface word
+/// - text running off the side of the screen (outside a shelf that scrolls sideways)
+/// - text cut on one line (its frame one line high and narrower than the text needs)
+/// - the folder label of the settings cut (P3-17), a country row of the atlas at the largest size
+///   taller than its words need (P3-11), the mosaic's "+N" cut (P3-18), "Animation überspringen"
+///   out of reach during the sorting show (P3-18)
+/// Apple's own audit (contrast, hit regions, clipped text, descriptions) stays one short UI test:
+/// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
+///
+/// The German drawings take the words of `Text` from the environment's locale; a text the app
+/// makes with `String(localized:)` follows the test host's language (English on CI), so a German
+/// picture can show such a text in English. The English checks are exact: everything is English.
+@Suite("Screen images", .serialized)
+@MainActor
+struct ScreenImageTests {
+    enum Screen: String, CaseIterable {
+        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, library, albums, history, settings, search, sortingShow
+    }
+
+    /// The screen's view, in the app's tabs where the app shows it in them.
+    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country]) -> AnyView {
+        switch screen {
+        case .onboarding:
+            return AnyView(OnboardingView())
+        case .onboardingAccess:
+            return AnyView(OnboardingView(path: [.access]))
+        case .start:
+            return AnyView(ScreenTabs(selected: 0) { OverviewView() })
+        case .suggestions:
+            return AnyView(ScreenTabs(selected: 0) { ProposalListView(area: nil) })
+        case .suggestion:
+            let proposal = model.proposals.first ?? AlbumProposal(id: AlbumistID("none"), kind: .trip, title: "-", assetIDs: [])
+            return AnyView(ScreenTabs(selected: 0) { ProposalDetailView(proposal: proposal) })
+        case .atlas:
+            let atlas = AtlasRenderingTests.sampleAtlas()
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    AtlasContent(atlas: atlas, outlines: outlines, revealed: atlas.countryCodes.count)
+                        .padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Reise-Atlas")
+            })
+        case .library:
+            return AnyView(ScreenTabs(selected: 1) { LibraryView() })
+        case .albums:
+            return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
+        case .history:
+            return AnyView(ScreenTabs(selected: 2) { HistoryView() })
+        case .settings:
+            return AnyView(NavigationRoot { SettingsView() })
+        case .search:
+            let input = SearchInput()
+            return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
+        case .sortingShow:
+            // As the preview shows it while its plan runs (`PlanReviewView`).
+            let albums = ScreenFixture.showAlbums()
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                        SortingShow(albums: albums, screenPadding: Theme.Spacing.l) {}
+                    }
+                    .padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Vorschau")
+                .navigationBarTitleDisplayMode(.inline)
+            })
+        }
+    }
+
+    /// Tall enough for the longest page at the largest text size (the settings).
+    static let pageHeight: CGFloat = 7_000
+
+    /// Every main screen in one variant: its picture, and the checks on the whole page.
+    @Test(arguments: ScreenVariant.all)
+    func mainScreens(_ variant: ScreenVariant) async throws {
+        let outlines = await AtlasOutlines.shared.load(from: nil)
+        let fonts = ScreenRendering.lineFonts(variant)
+        for screen in Screen.allCases {
+            let model = ScreenFixture.model()
+            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines), variant, model: model)
+            ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)
+            if screen == .sortingShow { checkSkipInReach(shown) }
+            shown.close()
+
+            let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines), variant,
+                                                        height: Self.pageHeight, model: model)
+            defer { page.close() }
+            let elements = page.elements()
+            print("SCREEN_TREE \(screen.rawValue) \(variant.name): \(elements.count) elements")
+            // A screen whose tree reads back nothing passes unchecked: that is no pass.
+            #expect(elements.contains { !$0.label.isEmpty }, "\(screen.rawValue) \(variant.name): no accessibility element read back")
+            let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,
+                                                 shelves: page.shelves(), bars: page.bars(), fonts: fonts)
+            for finding in findings {
+                print("SCREEN_FAIL \(screen.rawValue) \(variant.name) | \(finding)")
+                Issue.record("\(screen.rawValue) \(variant.name): \(finding)")
+            }
+            if findings.isEmpty { print("SCREEN_OK \(screen.rawValue) \(variant.name)") }
+            switch screen {
+            case .settings: checkFolderLabel(elements, variant)
+            case .atlas where variant.largest: checkAtlasRows(elements, variant)
+            default: break
+            }
+        }
+    }
+
+    // MARK: The known single-line labels and rows
+
+    /// "Ordner für neue Alben" in full, not "Ordner für neue Al…" (P3-17), at every size: as wide
+    /// as it needs on one line, or wrapped (`checkFullyShown` of the UI walk).
+    func checkFolderLabel(_ elements: [ScreenChecks.Element], _ variant: ScreenVariant) {
+        let names = ["Ordner für neue Alben", "Folder for New Albums"]
+        guard let label = elements.first(where: { $0.identifier == "settings.rootFolder.label" || names.contains($0.label) }) else {
+            Issue.record("settings \(variant.name): the folder label was not found")
+            return
+        }
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: variant.sizeCategory))
+        let needed = Double((label.label as NSString).size(withAttributes: [.font: font]).width)
+        let frame = label.frame
+        let full = ScreenChecks.labelShownInFull(width: Double(frame.width), height: Double(frame.height), needed: needed,
+                                                 lineHeight: Double(font.lineHeight))
+        print("SCREEN_FACT settings \(variant.name): folder label \(Int(frame.width))x\(Int(frame.height)), needs \(Int(needed)) on one line")
+        #expect(full, "settings \(variant.name): the label '\(label.label)' is cut: \(Int(frame.width)) pt wide, needs \(Int(needed))")
+    }
+
+    /// At the largest size a country row holds its name in whole words and the year on one line
+    /// (P3-11 / G3-01, `checkAtlasRows` of the UI walk).
+    func checkAtlasRows(_ elements: [ScreenChecks.Element], _ variant: ScreenVariant) {
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let body = Double(UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight)
+        let flag = Double(UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits).lineHeight)
+        let rows = elements.filter { $0.identifier == "atlas.country" }
+        #expect(!rows.isEmpty, "atlas \(variant.name): no country row (atlas.country) read back")
+        for row in rows {
+            let allowed = ScreenChecks.atlasRowAllowedHeight(label: row.label, bodyLine: body, flagLine: flag)
+            #expect(Double(row.frame.height) <= allowed,
+                    "atlas \(variant.name): the row '\(row.label)' is \(Int(row.frame.height)) pt tall, more than \(Int(allowed)): broken mid-word")
+        }
+        print("SCREEN_FACT atlas \(variant.name): \(rows.count) country rows measured")
+    }
+
+    /// "Animation überspringen" on screen without scrolling, below the navigation bar and above
+    /// the tab bar (P3-18, `expectSkipInReach` of the UI walk), at the device's size.
+    func checkSkipInReach(_ shown: RenderedScreen) {
+        let elements = shown.elements()
+        guard let skip = elements.first(where: { $0.identifier == "show.skip" }) else {
+            Issue.record("sorting show \(shown.variant.name): no \"Animation überspringen\" (show.skip) read back")
+            return
+        }
+        let reach = ScreenChecks.inReach(skip.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
+        print("SCREEN_FACT sorting show \(shown.variant.name): skip button \(skip.frame), tab bar \(String(describing: shown.tabBar()))")
+        #expect(reach, "sorting show \(shown.variant.name): \"Animation überspringen\" out of reach at \(skip.frame)")
+    }
+
+    /// The mosaic's "+N" in full at the largest size, not "+…" (P3-18), a quarter of the small
+    /// iPhone's width: its width holds the count at half the size its line shows
+    /// (`reportMoreCount` of the UI walk, which could not see the count inside its button).
+    @Test func theMosaicsCountIsShownInFullAtTheLargestSize() async throws {
+        let variant = ScreenVariant.all[1]
+        let ids = (0..<12).map { AssetID("screen-fixture-mosaic-\($0)") }
+        let model = ScreenFixture.model()
+        let shown = try await ScreenRendering.render(ThumbnailGrid(ids: ids, total: 36).padding(Theme.Spacing.l), variant, model: model)
+        defer { shown.close() }
+        ScreenRendering.emit("screen-mosaic-\(variant.name)", shown)
+        let count = try #require(shown.elements().first { $0.identifier == "thumbnails.more" || $0.label.hasPrefix("+") },
+                                 "no \"+N\" (thumbnails.more) read back")
+        let unit = UIFont.systemFont(ofSize: 100, weight: .semibold)
+        let size = count.frame.height / unit.lineHeight * 100
+        let needed = (count.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size * 0.5, weight: .semibold)]).width
+        print("SCREEN_FACT mosaic count '\(count.label)' \(count.frame), needs \(Int(needed)) at \(Int(size * 0.5)) pt")
+        #expect(ScreenChecks.countShownInFull(width: Double(count.frame.width), neededAtHalfSize: Double(needed)),
+                "the mosaic's '\(count.label)' is cut: \(Int(count.frame.width)) pt for \(Int(needed))")
+    }
+
+    // MARK: The checks catch broken views
+
+    /// Proof on the Mac that the checks see what they are for, in the same drawing and tree
+    /// reading as the screens: each broken view below fails its rule, the fine one passes, and
+    /// the English variant really draws English (otherwise every English check would pass for the
+    /// wrong reason).
+    @Test func theChecksCatchBrokenViews() async throws {
+        let variant = ScreenVariant.all[2]
+        let broken = VStack(alignment: .leading, spacing: 16) {
+            Button {} label: { Color.red.frame(width: 44, height: 44) }
+            Button {} label: { Image(systemName: "gearshape") }.accessibilityLabel(Text(verbatim: "chevron.right"))
+            Text(verbatim: "%lld photos")
+            Text(verbatim: "Alle Fotos")
+            Text(verbatim: "A line that runs far off the side of the screen and on").fixedSize().offset(x: 260)
+            Text(verbatim: "Folder for New Albums").font(.body).lineLimit(1).frame(width: 90, alignment: .leading)
+            Text(verbatim: "See photos")
+            Text("Vorschläge")
+        }
+        .padding(Theme.Spacing.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        let shown = try await ScreenRendering.render(broken, variant, model: AppModel())
+        defer { shown.close() }
+        let elements = shown.elements()
+        print("SCREEN_TREE broken views: \(elements.map { "\($0.kind.rawValue) '\($0.label)' \($0.frame)" })")
+        let found = ScreenChecks.findings(in: elements, screen: shown.bounds, english: true, shelves: shown.shelves(),
+                                          bars: shown.bars(), fonts: ScreenRendering.lineFonts(variant))
+        print("SCREEN_PROOF \(found.map(\.description))")
+        func problems(of label: String) -> Set<ScreenChecks.Problem> { Set(found.filter { $0.label == label }.map(\.problem)) }
+        #expect(found.contains { $0.problem == .noLabel }, "an unlabelled button passed")
+        #expect(problems(of: "chevron.right").contains(.symbolName))
+        #expect(problems(of: "%lld photos").contains(.placeholder))
+        #expect(problems(of: "Alle Fotos").contains(.germanWord))
+        #expect(problems(of: "A line that runs far off the side of the screen and on").contains(.offSide))
+        #expect(problems(of: "Folder for New Albums").contains(.cutOnOneLine))
+        #expect(problems(of: "See photos").isEmpty)
+        #expect(elements.contains { $0.label == "Suggestions" }, "the English variant drew \"Vorschläge\" in German: the locale does not reach Text")
+    }
+}

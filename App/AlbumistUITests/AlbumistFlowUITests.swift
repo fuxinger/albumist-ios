@@ -1139,16 +1139,17 @@ final class AlbumistFlowUITests: XCTestCase {
                 }
                 swipesGoToTheNextPhoto()
                 let close = app.buttons["viewer.close"]
-                // A short, calm pull of 130 pt, as a thumb closes a photo in Photos (Z9): UI run
+                // A short, calm pull of 115 pt, as a thumb closes a photo in Photos (Z9): UI run
                 // 46245906671 pulled a video 140 pt and it sprang back, as the app lost the first
                 // 23 pt and asked for more than 120. XCTest's swipeDown is far longer than that.
+                // 115 pt closes only when the whole pull counts (100 pt), and never by the old rule.
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
                 let pulledAt = Date()
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 130)),
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 115)),
                            withVelocity: .slow, thenHoldForDuration: 0)
                 let closed = waitGone(close, timeout: 5)
                 print(closed ? "UI_STEP_OK pull down closes the photo" : "UI_STEP_MISSING pull down closes the photo")
-                XCTAssertTrue(closed, "Pulling the photo down 130 pt did not close it")
+                XCTAssertTrue(closed, "Pulling the photo down 115 pt did not close it")
                 if !closed { explainSwipe("photo pull", swipedAt: pulledAt, returnedAt: Date()) }
                 if !closed { closeViewerIfOpen() }
             }

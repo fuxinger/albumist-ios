@@ -144,7 +144,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Alles lässt sich rückgängig machen |
 
-Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Globus drehen, eine Reise abspielen); das
+Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Stecknadeln antippen, eine Reise abspielen); das
 Video darf dann 70 s lang sein, die Prüfnotiz hat keine Grenze.
 
 Danach: Video in App Store Connect bei der Prüfnotiz anhängen (oder als nicht gelisteten Link

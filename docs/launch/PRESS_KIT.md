@@ -52,7 +52,7 @@ Inhalt
 | Datenschutz | Analyse vollständig auf dem iPhone, kein Foto-Upload. Für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst, etwa einen pro Gegend: nur Koordinaten und die Sprache der Ortsnamen (abschaltbar). [KARTE] Kartenbilder kommen ebenfalls von Apple (abschaltbar). Kein Konto, kein Tracking, keine Werbung. | All analysis on the iPhone; no photo is ever uploaded. For place names, iOS sends a sample of photo locations to Apple’s map service, roughly one per area: only coordinates and the language for the names (can be turned off). [MAP] Map images also come from Apple (can be turned off). No account, no tracking, no ads. |
 | Vertrauen | Jede Änderung vorher sichtbar und rückgängig zu machen; vorhandene Alben werden ergänzt statt doppelt angelegt; Originalfotos werden nie verändert. | Every change is previewed and can be undone; existing albums are added to, not duplicated; original photos are never modified. |
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
-| Besonderheit | [KARTE] „Deine Welt“: Globus mit allen Aufnahmeorten, Reisen Station für Station abspielen. [OHNE KARTE] Reise-Atlas: alle Länder mit Fotos auf einer Weltkarte, als Bild zum Teilen. | [MAP] “Your World”: a globe of every place in the library, with trip replays. [NO MAP] Travel Atlas: every country with photos on one world map, ready to share as an image. |
+| Besonderheit | [KARTE] „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. [OHNE KARTE] Reise-Atlas: alle Länder mit Fotos auf einer Weltkarte, als Bild zum Teilen. | [MAP] “Your World”: a map of every place in the library as pins, with trips played as a calm film. [NO MAP] Travel Atlas: every country with photos on one world map, ready to share as an image. |
 | iOS | Hintergrundanalyse mit Fortschritt auf dem Sperrbildschirm, Siri-Kurzbefehl, Spotlight, VoiceOver, „Größerer Text“, Dunkelmodus, „Bewegung reduzieren“. | Background analysis with progress on the Lock Screen, Siri shortcut, Spotlight, VoiceOver, Larger Text, Dark Mode, and Reduce Motion. |
 | Preis | Download kostenlos, die ersten zehn Alben gratis, dann einmalig 6,99 € (bis einschließlich [ENDDATUM] 4,99 €). Kein Abo. | Free download, first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
 | System | iPhone, ab iOS 26. Deutsch und Englisch. | iPhone, iOS 26 or later. English and German. |
@@ -80,7 +80,7 @@ Albumist ändert nichts ohne Zustimmung. Vor dem Anlegen zeigt die App jedes Alb
 
 Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, für Orte, an denen man oft ist, für Screenshots wie Bestellungen, Tickets und Rezepte, für Dokumente wie Rechnungen und Kassenbons sowie für Themen, Monate und Jahre. Die Suche findet Fotos über Stichwörter wie „Hunde Italien 2023“; auf iPhone-Modellen mit Apple Intelligence versteht sie auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“.
 
-[KARTE] Ein Höhepunkt ist „Deine Welt“: ein Globus mit allen Orten, an denen man fotografiert hat. Jede Reise lässt sich Station für Station noch einmal abspielen, mit ihren besten Fotos, und die eigene Welt lässt sich als Bild teilen.
+[KARTE] Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
 
 [OHNE KARTE] Dazu kommt der Reise-Atlas: eine Weltkarte mit allen Ländern, in denen man fotografiert hat, als Bild zum Teilen.
 
@@ -125,7 +125,7 @@ Albumist doesn’t change anything without the user’s approval. Before anythin
 
 Beyond trips, Albumist can create albums for countries and cities, places people visit often, screenshots (orders, tickets, recipes), documents such as invoices and receipts, topics, and months and years. Search finds photos by keywords like “dogs Italy 2023”; on iPhone models with Apple Intelligence, it also understands natural-language searches like “barbecue at Grandma’s last summer.”
 
-[MAP] One highlight is “Your World,” a globe of every place where the user has taken photos. Any trip can be replayed stop by stop with its best shots, and the globe can be shared as an image.
+[MAP] One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” shows a trip as a calm film over the area.
 
 [NO MAP] There’s also the Travel Atlas, a world map of every country in the user’s photos, ready to share as an image.
 
@@ -178,7 +178,7 @@ Ich heiße [DEIN NAME], komme aus [ORT] und habe die iPhone-App Albumist allein 
 Was Albumist besonders macht:
 - Die Analyse läuft auf dem iPhone, kein Foto wird hochgeladen; nur für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst (abschaltbar). Es gibt kein Konto und kein Tracking.
 - Nichts passiert ohne Zustimmung: Jedes Album ist vorher zu sehen, vorhandene Alben werden ergänzt statt doppelt angelegt, und alles lässt sich rückgängig machen.
-- [KARTE] „Deine Welt“: ein Globus mit allen Orten, an denen man fotografiert hat; jede Reise lässt sich Station für Station noch einmal abspielen.
+- [KARTE] „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat; jede Reise lässt sich als ruhiger Film abspielen.
 - [OHNE KARTE] Der Reise-Atlas: alle Länder, in denen man fotografiert hat, als Bild zum Teilen.
 
 Albumist erscheint am [DATUM] für iPhone (ab iOS 26). Der Download und die ersten zehn Alben sind kostenlos; danach schaltet ein einmaliger Kauf unbegrenzt viele Alben frei: 6,99 €, bis einschließlich [ENDDATUM] 4,99 €. Kein Abo, keine Werbung.
@@ -228,7 +228,7 @@ I’m [YOUR NAME], an independent developer from [CITY], Germany. I built Albumi
 A few highlights:
 - All analysis happens on the iPhone, and no photo is ever uploaded. To look up place names, iOS sends a sample of photo locations to Apple’s map service, and you can turn that off. No account, no tracking.
 - Nothing changes without your approval: you preview every album, existing albums are added to instead of duplicated, and everything can be undone.
-- [MAP] “Your World”: a globe of everywhere you’ve taken photos, with trips you can replay stop by stop.
+- [MAP] “Your World”: a map of everywhere you’ve taken photos, with trips you can play as a calm film.
 - [NO MAP] The Travel Atlas: every country you’ve photographed in, ready to share.
 
 Albumist launches on [DATE] for iPhone (iOS 26 or later). It’s a free download with 10 free albums, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription, no ads.

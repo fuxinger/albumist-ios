@@ -85,7 +85,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.109 Zeichen mit Karte, 2.867 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 3.128 Zeichen mit Karte, 2.867 ohne):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -100,7 +100,7 @@ ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
 Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 [KARTE] DEINE WELT
-Ein Globus mit allen Orten, an denen du fotografiert hast. Spiel eine Reise noch einmal ab, Station für Station, mit deinen besten Fotos, und teile deine Welt als Bild.
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
 [OHNE KARTE] DEIN REISE-ATLAS
 Eine Weltkarte mit allen Ländern, in denen du fotografiert hast, mit Flagge und Fotozahl für jedes Land. Als Bild zum Teilen.
 

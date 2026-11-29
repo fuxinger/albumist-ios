@@ -55,7 +55,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,848 characters with the map, 2,673 without):
+**Description** (max 4,000; this version 2,868 characters with the map, 2,673 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -70,7 +70,7 @@ EVERYTHING CAN BE UNDONE
 A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
 [MAP] YOUR WORLD
-A globe showing everywhere you’ve taken photos. Replay a trip stop by stop with your best shots, and share your world as an image.
+A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm film over the area.
 [NO MAP] YOUR TRAVEL ATLAS
 A world map of every country you’ve taken photos in, with a flag and photo count for each. Ready to share as an image.
 

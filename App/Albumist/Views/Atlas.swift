@@ -250,7 +250,6 @@ struct AtlasView: View {
                     .disabled(order.isEmpty)
             }
         }
-        .mapPrototypeEntry()
         .onChange(of: year) {
             // Switching the year shows the result at once (no fill animation), also a year whose
             // atlas is still being made.
@@ -537,10 +536,12 @@ struct AtlasContent: View {
 struct AtlasTeaser: View {
     @Environment(AppModel.self) private var model
     @State private var outlines: [AtlasOutlines.Country] = []
-    /// Opens the atlas. The overview pushes it, so it stays open while the teaser goes away
+    /// Opens the map. The start page presents it, so it stays open while the teaser goes away
     /// for a moment (the atlas is worked out again during a run).
     var onOpen: () -> Void
 
+    // "Deine Welt" (A43, Fuchs 29.11.2026: "Ja, so bauen"): the card names the map and opens it
+    // with one tap; before, the map hid behind a globe without words in the atlas (U-05).
     var body: some View {
         let atlas = model.travelAtlas()
         if !atlas.countryCodes.isEmpty {
@@ -549,21 +550,41 @@ struct AtlasTeaser: View {
             } label: {
                 Card {
                     AtlasMap(outlines: outlines, highlighted: atlas.countryCodes)
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Dein Reise-Atlas").font(.headline)
-                            Text(Counted.join([String(localized: "\(atlas.countryCodes.count) Länder"), String(localized: "\(atlas.cityCount) Städte"),
-                                               String(localized: "\(atlas.tripCount) Reisen")]))
-                                .font(.subheadline).foregroundStyle(.noteText)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.Spacing.m) {
+                            words(atlas)
+                            Spacer(minLength: 0)
+                            openLabel
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                            words(atlas)
+                            openLabel
+                        }
                     }
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityHint(Text("Öffnet die Karte"))
             .task { outlines = await AtlasOutlines.shared.load(from: model.worldMap) }
         }
+    }
+
+    private func words(_ atlas: TravelAtlas) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Deine Welt").font(.headline)
+            Text(Counted.join([String(localized: "\(atlas.countryCodes.count) Länder"), String(localized: "\(atlas.cityCount) Städte"),
+                               String(localized: "\(atlas.tripCount) Reisen")]))
+                .font(.subheadline).foregroundStyle(.noteText)
+        }
+    }
+
+    private var openLabel: some View {
+        Text("Karte öffnen")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, Theme.Spacing.m)
+            .frame(minHeight: 44)
+            .background(Theme.accent, in: Capsule())
     }
 }
 

@@ -209,10 +209,11 @@ struct UITestHelperSourceTests {
     /// to the end of the page, its top under the bar "Vorschläge" (frame y 9), and a tap at its
     /// middle (y 116) met the bar's lower edge. The nightly runs 46134025743 and 46251085401 (A41)
     /// failed "atlas took 31 s" without the atlas ever opening. The tap goes to the middle of the
-    /// part between the navigation bar and the tab bar, and the log says where that was.
+    /// part between the navigation bar and the tab bar, and the log says where that was. Since A43
+    /// the card "Deine Welt" opens the map first (step "map"), the atlas follows from its list.
     @Test func theLargeAtlasIsTappedBetweenTheBars() throws {
         let source = try AppSource.read("App/AlbumistUITests/DeviceConditionUITests.swift")
-        let step = try #require(source.range(of: "timed(\"atlas\"").map { String(source[$0.lowerBound...].prefix(900)) })
+        let step = try #require(source.range(of: "timed(\"map\"").map { String(source[$0.lowerBound...].prefix(900)) })
         #expect(step.contains("visibleMiddle(of: atlas.frame"), "the atlas entry is tapped at its own middle again")
         #expect(!step.contains("atlas.tap()"), "the atlas entry is tapped at its own middle again")
         #expect(step.contains("tap at y"), "the log does not say where the tap went")

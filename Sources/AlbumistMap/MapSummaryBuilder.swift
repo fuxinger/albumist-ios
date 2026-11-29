@@ -39,6 +39,18 @@ public struct MapInput: Sendable {
         self.now = now
         self.analysisRunning = analysisRunning
     }
+
+    /// The trips' names on the map are their albums' names ("Kyoto, Oktober 2024"; A43, Fuchs
+    /// approved the draft on 29.11.2026), so a trip reads the same on the map and in Fotos. A trip
+    /// suggestion has its trip's id. The shown suggestions come first, then the dismissed ones:
+    /// a dismissed trip is still on the map, and its album's name is still its best name.
+    public static func tripTitles(shown: [AlbumProposal], dismissed: [AlbumProposal] = []) -> [AlbumistID: String] {
+        var titles: [AlbumistID: String] = [:]
+        for proposal in shown + dismissed where proposal.kind == .trip && !proposal.title.isEmpty {
+            if titles[proposal.id] == nil { titles[proposal.id] = proposal.title }
+        }
+        return titles
+    }
 }
 
 extension MapSummary {

@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// A43 (Fuchs approved the draft "Deine Welt" on 29.11.2026): the map for laypeople is in every
+/// build, the App Store build included, and the measuring page of wave 0 is gone. App Review runs
+/// its builds in the sandbox like TestFlight, so a test page left behind a TestFlight check would
+/// be seen by the reviewer. Read as source: the app builds only on a Mac.
+@Suite("World map in the release build")
+struct WorldMapReleaseSourceTests {
+    static let appFolder = "App/Albumist"
+
+    /// No gate, no measuring page, no camera probe and no "Messwerte" anywhere in the app.
+    @Test func theAppHasNoTestPageOfTheMap() throws {
+        let files = AppSource.swiftFiles(under: Self.appFolder)
+        #expect(files.count > 50)
+        for path in files {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true)
+            for gone in ["MapPrototypeGate", "MapPrototypeView", "mapPrototypeEntry", "CameraProbe", "worldmap.measure",
+                         "\"Messwerte\"", "-AlbumistUITestMapPrototype", "AppTransaction"] {
+                #expect(!code.contains(gone), "\(path): \(gone)")
+            }
+        }
+    }
+
+    /// The start page's card names the map and opens it with one tap; the start page presents it
+    /// (not the card, which goes away for a moment during a run), and the country list stays one
+    /// tap away on the map.
+    @Test func deineWeltOpensTheMapFromTheStartPage() throws {
+        let atlas = try AppSource.read("App/Albumist/Views/Atlas.swift")
+        let teaser = AppSource.code(try #require(AppSource.body(of: "struct AtlasTeaser", in: atlas)), keepStrings: true)
+        #expect(teaser.contains("Text(\"Deine Welt\")"))
+        #expect(teaser.contains("Text(\"Karte öffnen\")"))
+        #expect(teaser.contains("onOpen()"))
+        #expect(!teaser.contains("fullScreenCover"))
+        #expect(!teaser.contains("Dein Reise-Atlas"))
+
+        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
+        let page = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "var body: some View"], in: overview)))
+        #expect(page.contains("openMap: openMap"))
+        #expect(page.contains(".fullScreenCover(isPresented: $showMap"))
+        #expect(page.contains("WorldMapView(onCountryList:"))
+        #expect(page.contains("Navigator.push(.atlas, on: navigator)"))
+
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
+        #expect(sheet.contains("\"worldmap.countryList\""))
+        #expect(sheet.contains("Alle Länder als Liste"))
+    }
+
+    /// The map loads its map images from Apple: it follows the switch "Orte online genauer
+    /// bestimmen" (docs/PRIVACY.md). With it off, the card opens the atlas with its offline map.
+    @Test func theMapFollowsTheSwitchForOnlinePlaces() throws {
+        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
+        let open = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "private func openMap()"], in: overview)))
+        let squeezed = open.filter { !$0.isWhitespace }
+        #expect(squeezed == "{ifmodel.settings.privacy.allowOnlineGeocoding{showMap=true}else{Navigator.push(.atlas,on:navigator)}}", "\(open)")
+        let privacy = try AppSource.read("docs/PRIVACY.md")
+        #expect(privacy.contains("Apples Karte („Deine Welt“)"))
+        #expect(privacy.contains("Die Karte folgt demselben Schalter"))
+    }
+}

@@ -110,6 +110,19 @@ struct MapSummaryTests {
         #expect(portugal.days == 8)
     }
 
+    /// A43: a trip on the map is named like its album ("Kyoto, Oktober 2024", not the place with
+    /// the most photos). Only trip suggestions name trips; a shown name wins over a dismissed one.
+    @Test func tripsAreNamedLikeTheirAlbums() throws {
+        let album = AlbumProposal(id: World.iceland, kind: .trip, title: "Island, Juni 2024", assetIDs: [])
+        let place = AlbumProposal(id: World.portugal, kind: .placeCollection(.locality), title: "Lissabon und Umgebung", assetIDs: [])
+        let dismissed = AlbumProposal(id: World.iceland, kind: .trip, title: "Reykjavík, Juni 2024", assetIDs: [])
+        let gone = AlbumProposal(id: World.passauTrip, kind: .trip, title: "Passau, März 2025", assetIDs: [])
+        let titles = MapInput.tripTitles(shown: [album, place], dismissed: [dismissed, gone])
+        #expect(titles == [World.iceland: "Island, Juni 2024", World.passauTrip: "Passau, März 2025"])
+        let summary = MapSummary.build(Self.world.input(titles: titles))
+        #expect(summary.trips.map(\.title) == ["Island, Juni 2024", "Lissabon", "Passau, März 2025", "Straubing"])
+    }
+
     /// Concept §5: photos out of the plane window make no place, no country and no record.
     @Test func photosTakenInFlightCountForNothing() throws {
         let summary = Self.summary

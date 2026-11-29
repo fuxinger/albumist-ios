@@ -277,6 +277,13 @@ extension UITestScreens {
             app.descendants(matching: .any)["unlock.sheet"]
         }
 
+        /// A text with a price, its spaces as one kind: what is checked is the price, not which
+        /// space StoreKit's format or the launch argument kept before the euro sign. The sheet
+        /// and the unlock card both compare with it (U-06, A56).
+        static func spaced(_ text: String) -> String {
+            text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+
         /// The sheet offers what draft E6 shows: one button with the App Store's price
         /// (`unlock.buy`: "Preis wird geladen …" until StoreKit answers; no purchase in UI runs,
         /// the CI simulator has no App Store account), "Kauf wiederherstellen", "Code einlösen",
@@ -296,9 +303,6 @@ extension UITestScreens {
             if let price {
                 let buy = app.buttons["unlock.buy"]
                 let says = "Für \(price) freischalten"
-                // The spaces as one kind: what is checked is the price, not which space StoreKit's
-                // format or the launch argument kept before the euro sign.
-                let spaced = { (text: String) in text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ") }
                 let priced = UITestWait.holds(timeout: 5) { buy.exists && spaced(buy.label) == spaced(says) && buy.isEnabled } // text: U-06
                 let shown = buy.exists ? "'\(buy.label)' enabled \(buy.isEnabled)" : "no button"
                 print(priced ? "UI_STEP_OK \(what): \(says)" : "UI_STEP_MISSING \(what): \(says), shown \(shown)")

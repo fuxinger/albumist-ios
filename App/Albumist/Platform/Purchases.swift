@@ -338,6 +338,19 @@ final class Purchases {
         if product == nil { await loadProduct() }
     }
 
+    /// Loads the price until there is one, with growing pauses (`PurchaseRules.priceRetryDelay`):
+    /// offline when a price button appears, it says the price once the App Store answers. For the
+    /// views that show it in a `.task` (the purchase button, the unlock card of a plan).
+    func loadPriceUntilShown() async {
+        var attempt = 0
+        while displayPrice == nil, !Task.isCancelled {
+            await loadProductIfNeeded()
+            guard displayPrice == nil else { break }
+            try? await Task.sleep(for: .seconds(PurchaseRules.priceRetryDelay(attempt: attempt)))
+            attempt += 1
+        }
+    }
+
     /// A transaction that changed (approved, bought elsewhere, refunded, sharing ended). The
     /// update itself decides: right after it StoreKit may not list the change in
     /// `currentEntitlements` yet (in the Xcode test environment a purchase was missing there

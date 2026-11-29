@@ -256,6 +256,26 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
+    /// U-01 (decision Fuchs 29.11.2026): before the first album the first card names the open
+    /// suggestions ("N Vorschläge bereit · Ansehen", `overview.suggestionsReady`), no ring at
+    /// "0 %". "Ansehen" scrolls the suggestions below it to the top of the screen; then the page
+    /// goes back up for the steps after it.
+    private func expectSuggestionsReady() {
+        let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
+        let shown = ready.waitForExistence(timeout: 10)
+        print(shown ? "UI_STEP_OK suggestions ready: \(ready.label)" : "UI_STEP_MISSING suggestions ready card before the first album")
+        XCTAssertTrue(shown, "Before the first album the first card does not name the open suggestions (overview.suggestionsReady)")
+        guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
+        let suggestions = app.descendants(matching: .any)["overview.suggestions"]
+        let top = app.windows.firstMatch.frame.height / 3
+        let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < top }
+        let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
+        print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")
+        XCTAssertTrue(reached, "\"Ansehen\" did not bring the suggestions to the top of the screen (at \(at))")
+        shot("06a-suggestions-ready-scrolled")
+        app.swipeDown(); app.swipeDown()
+    }
+
     private func audit(_ screen: String) {
         UITestOnboarding.clock("audit start \(screen)")
         defer { UITestOnboarding.clock("audit end \(screen)") }
@@ -775,6 +795,7 @@ final class AlbumistFlowUITests: XCTestCase {
         sleep(1)
         shot("06b-overview-areas")
         app.swipeDown(); app.swipeDown()
+        expectSuggestionsReady()
 
         // Fuchs, 14.11.: looking at the starter set and going back must not make or select
         // anything. Since wave 1 a preview holds its own picks and Back gives them back; the

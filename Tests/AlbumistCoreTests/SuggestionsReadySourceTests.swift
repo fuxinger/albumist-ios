@@ -12,7 +12,15 @@ struct SuggestionsReadySourceTests {
     @Test func theCardGetsTheOpenSuggestions() throws {
         let code = AppSource.code(try AppSource.read(Self.file))
         let make = try #require(AppSource.calls(of: "SortedCountCard.make(", in: code).first)
-        #expect(make.contains("openSuggestions: model.openProposals.count"), "\(make)")
+        #expect(make.contains("openSuggestions: model.startOpenCount"), "\(make)")
+        #expect(make.contains("recounted: model.recountNote != nil"), "\(make)")
+        // The start page's count, from the same open suggestions and areas as its cards.
+        let start = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+        let count = try #require(AppSource.body(of: "var startOpenCount: Int", in: start))
+        #expect(count.contains("StartPage.openCount(proposals: proposals, open: startOpenIDs, areas: startAreas)"), "\(count)")
+        let page = try #require(AppSource.body(of: "func startPage(_ page: StartPageState) -> StartPage", in: start))
+        #expect(page.contains("open: startOpenIDs"), "\(page)")
+        #expect(page.contains("areas: startAreas"), "\(page)")
     }
 
     @Test func theRowNamesThemAndScrollsToThem() throws {
@@ -28,5 +36,9 @@ struct SuggestionsReadySourceTests {
         #expect(row.contains(".accessibilityIdentifier(\"overview.suggestionsReady\")"), "\(row)")
         #expect(code.contains("proxy.scrollTo(Self.suggestionsAnchor, anchor: .top)"))
         #expect(code.contains(".id(Self.suggestionsAnchor)"))
+        // VoiceOver goes with the scroll to the suggestions (review Fable 29.11., M2).
+        let change = try #require(AppSource.body(of: ".onChange(of: showSuggestions)", in: source))
+        #expect(change.contains("suggestionsFocused = true"), "\(change)")
+        #expect(code.contains(".accessibilityFocused($suggestionsFocused)"))
     }
 }

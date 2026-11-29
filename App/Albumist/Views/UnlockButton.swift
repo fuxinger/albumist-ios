@@ -43,14 +43,6 @@ struct UnlockButton: View {
         }
         .disabled(!state.isEnabled)
         .accessibilityIdentifier("unlock.buy")
-        .task {
-            var attempt = 0
-            while purchases.displayPrice == nil, !Task.isCancelled {
-                await purchases.loadProductIfNeeded()
-                guard purchases.displayPrice == nil else { break }
-                try? await Task.sleep(for: .seconds(PurchaseRules.priceRetryDelay(attempt: attempt)))
-                attempt += 1
-            }
-        }
+        .task { await purchases.loadPriceUntilShown() }
     }
 }

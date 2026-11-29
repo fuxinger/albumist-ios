@@ -32,8 +32,18 @@ struct PurchasePriceSourceTests {
         #expect(card.contains("Text(\"Freischalten · \\(price)\")"), "\(card)")
         #expect(card.contains("Text(\"Freischalten …\")"), "\(card)")
         #expect(!card.contains("purchases.product"), "\(card)")
+        // Offline when it appears, it tries again like the purchase button (review Fable 29.11., K4).
+        let cardCode = AppSource.code(try #require(AppSource.body(of: "struct UnlockCard", in: source)))
+        #expect(cardCode.contains(".task { await purchases.loadPriceUntilShown() }"), "\(cardCode)")
+        #expect(try Self.code("App/Albumist/Views/UnlockButton.swift").contains(".task { await purchases.loadPriceUntilShown() }"))
+        let purchases = AppSource.code(try AppSource.read("App/Albumist/Platform/Purchases.swift"))
+        let loop = try #require(AppSource.body(of: "func loadPriceUntilShown() async", in: purchases))
+        #expect(loop.contains("PurchaseRules.priceRetryDelay(attempt: attempt)"), "\(loop)")
         let tests = try Self.code("App/AlbumistUITests/AlbumistLockedUITests.swift")
         #expect(tests.contains("let says = \"Freischalten · \\(Self.price)\""))
+        // Compared as the sheet compares it: both sides with the same spaces, while it loads.
+        #expect(tests.contains("UITestWait.holds(timeout: 5) { open.exists && spaced(open.label) == spaced(says) }"))
+        #expect(tests.contains("spaced = UITestScreens.Purchase.spaced"))
     }
 
     /// The UI run's price is only shown: nothing but `displayPrice` reads it, `Purchases` reads
@@ -46,7 +56,12 @@ struct PurchasePriceSourceTests {
         }
         #expect(readers == ["Purchases.swift 1"], "\(readers)")
         let source = try AppSource.read("App/Albumist/Platform/Purchases.swift")
-        #expect(AppSource.code(source).components(separatedBy: "displayPrice").count - 1 == 2, "displayPrice is read inside Purchases")
+        // Its declaration and its comment; the loop that loads until there is a price reads it
+        // only to know whether to try again (K4).
+        let loop = try #require(AppSource.body(of: "func loadPriceUntilShown() async", in: source))
+        let outside = AppSource.code(source).replacingOccurrences(of: AppSource.code(loop), with: "")
+        #expect(outside.components(separatedBy: "displayPrice").count - 1 == 2, "displayPrice is read inside Purchases")
+        #expect(loop.components(separatedBy: "displayPrice").count - 1 == 2, "\(loop)")
         let purchase = AppSource.code(try #require(AppSource.body(of: "func purchase()", in: source)))
         #expect(purchase.contains("guard let product else"), "\(purchase)")
         #expect(!purchase.contains("UITestSupport"), "\(purchase)")

@@ -229,8 +229,8 @@ final class AlbumistLockedUITests: XCTestCase {
             // and "Schließen" back to the plan.
             let open = app.buttons["unlock.open"]
             XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten\" (unlock.open)")
-            let says = "Freischalten · \(Self.price)"
-            let priced = open.exists && open.label.replacingOccurrences(of: "\u{202F}", with: "\u{00A0}") == says // text: A56 checks the price
+            let says = "Freischalten · \(Self.price)", spaced = UITestScreens.Purchase.spaced
+            let priced = UITestWait.holds(timeout: 5) { open.exists && spaced(open.label) == spaced(says) } // text: A56 checks the price
             print(priced ? "UI_STEP_OK unlock card says \(says)" : "UI_STEP_MISSING unlock card says \(says), shown '\(open.exists ? open.label : "-")'")
             XCTAssertTrue(priced, "The unlock card's button does not say \"\(says)\"")
             if tap(open, "open the purchase sheet from the plan (locked)", timeout: 5) {

@@ -24,6 +24,9 @@ struct OverviewView: View {
     @State private var showAnalysis = false
     /// "Ansehen" on "16 Vorschläge bereit" (U-01): each tap scrolls to the suggestions below.
     @State private var showSuggestions = 0
+    /// VoiceOver follows "Ansehen" to the suggestions: without it the screen scrolls and the
+    /// focus stays on the button, so nothing seems to happen (review Fable 29.11., M2).
+    @AccessibilityFocusState private var suggestionsFocused: Bool
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
@@ -76,6 +79,9 @@ struct OverviewView: View {
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions)
                     .id(Self.suggestionsAnchor)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(Self.suggestionsAnchor)
+                    .accessibilityFocused($suggestionsFocused)
                 #if targetEnvironment(simulator)
                 if !DemoLibrary.shared.isDone {
                     DemoLibraryCard()
@@ -87,6 +93,7 @@ struct OverviewView: View {
             .padding(.bottom, Theme.Spacing.xl)
             .onChange(of: showSuggestions) {
                 withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(Self.suggestionsAnchor, anchor: .top) }
+                suggestionsFocused = true
             }
             }
         }
@@ -142,7 +149,8 @@ struct OverviewView: View {
             hasSuggestions: !model.proposals.isEmpty, analysisRunning: analysis.isRunning,
             analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
-            analysisCard: model.analysisCard, openSuggestions: model.openProposals.count))
+            analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
+            recounted: model.recountNote != nil))
     }
 
     /// Where "Ansehen" on "16 Vorschläge bereit" scrolls to: the suggestions below the card.
@@ -248,7 +256,7 @@ struct OverviewView: View {
                     .monospacedDigit()
                 }
             case .suggestionsReady(let count):
-                // Before the first album (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision): no "0 %"
+                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision): no "0 %"
                 // beside "Alle 247 Fotos analysiert", but what to do next, as Health and Fitness
                 // show while there is no data. The ring comes with the first sorted photo.
                 Button { showSuggestions += 1 } label: {

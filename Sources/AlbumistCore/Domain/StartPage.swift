@@ -218,6 +218,14 @@ public struct StartPage: Equatable, Sendable {
 
     public var showsStarterSet: Bool { starterSet != nil }
 
+    /// How many suggestions the page shows as open: open (`isOpen`) and in an area the user
+    /// turned on. "N Vorschläge bereit" on the overview says this number (U-01), so it counts
+    /// the cards below it, a pick for a preview or for "Anlegen" included.
+    public static func openCount(proposals: [AlbumProposal], open: Set<AlbumistID>, areas: [OrganizationArea]) -> Int {
+        let areas = Set(areas)
+        return proposals.reduce(0) { open.contains($1.id) && areas.contains($1.kind.area) ? $0 + 1 : $0 }
+    }
+
     public static func make(_ input: Input) -> StartPage {
         let visit = input.visit
         let areas = Set(input.areas)

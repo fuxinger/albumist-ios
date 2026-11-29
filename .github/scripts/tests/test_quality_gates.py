@@ -228,6 +228,19 @@ class GateTests(unittest.TestCase):
         self.assertIn("UI_RUNTIME_WARNING       3 " + cycling + " | at 23:56 2x, 23:58 1x", out.getvalue())
 
 
+    def test_geometry_warnings_are_placed_to_the_tenth_of_a_second_in_bursts(self):
+        cycling = "F  Albumist[1:2] [com.apple.SwiftUI:Invalid Configuration] Geometry action is cycling between duplicate values."
+        other = "F  Albumist[1:2] [com.apple.SwiftUI:Invalid Configuration] Something else."
+        lines = ["2026-11-26 23:56:20.100 " + cycling, "2026-11-26 23:56:21.900 " + cycling,
+                 "2026-11-26 23:56:21.950 " + other, "2026-11-26 23:59:59.000 " + cycling,
+                 "2026-11-27 00:00:00.500 " + cycling, "Filtering the log data using ..."]
+        self.assertEqual(ui_tests.geometry_bursts(lines),
+                         ["UI_GEOMETRY_BURST 23:56:20.1 to 23:56:21.9: 2x", "UI_GEOMETRY_BURST 23:59:59.0 to 00:00:00.5: 2x"])
+        many = [f"2026-11-26 10:00:{second:02d}.000 " + cycling for second in range(0, 50, 5)]
+        shown = ui_tests.geometry_bursts(many, limit=3)
+        self.assertEqual(len(shown), 4)
+        self.assertEqual(shown[-1], "UI_GEOMETRY_BURST ... 7 more")
+
 class MacSideTests(unittest.TestCase):
     def test_the_library_of_the_devices_runtime(self):
         devices = json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-0": [{"udid": "OTHER"}],

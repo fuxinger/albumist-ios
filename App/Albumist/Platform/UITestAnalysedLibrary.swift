@@ -1,5 +1,6 @@
 #if DEBUG && targetEnvironment(simulator)
 import Foundation
+import Photos
 import AlbumistCore
 
 /// `-AlbumistUITestAnalysedLibrary` (rebuild stage S4; debug builds on the simulator, UI runs
@@ -7,7 +8,8 @@ import AlbumistCore
 /// (`DemoAnalysis`) instead of Vision's, so a UI test that needs an analysed library but does not
 /// test the analysis waits seconds for it instead of minutes. The rest of the analysis runs as in
 /// any launch, so the analysed state is the current code's. Every other photo (the simulator's
-/// own, the video, a large library's) goes to `base`, Vision, as always.
+/// own, the video, a large library's) goes to `base`, Vision, as always. A photo with a demo file
+/// name that is no entry of the table ends the app (red, never a silent fallback to Vision).
 ///
 /// The UI tests pass the argument only in the launches that prepare the library
 /// (`UITestOnboarding.analysedLibrary`); a launch that tests the analysis itself (a rebuild under
@@ -15,11 +17,18 @@ import AlbumistCore
 struct AnalysedLibraryAnalyzer: ContentAnalyzing {
     private let base: any ContentAnalyzing
     private let table: DemoAnalysis.Table
-    private let fixed = UITestCounter()
+    /// The entries given a fixed result in this launch, for the line at the end of each image step.
+    private let fixed = FixedEntries()
 
     /// Where a launch with the fixed results leaves their stamp (`DemoAnalysis.Stamp`): format
     /// version, checksum and seal of the results the library on this simulator was analysed with.
-    static let stampKey = "uitest.analysedLibrary.stamp"
+    static let stampKey = DemoAnalysis.stampKey
+
+    /// Ends the app with the refusal: the UI test that launched it fails red.
+    static func refuse(_ refusal: DemoAnalysis.Refusal, _ what: String) -> Never {
+        NSLog("UITEST_ANALYSED_LIBRARY refused (%@): %@", what, "\(refusal)")
+        fatalError("UITEST_ANALYSED_LIBRARY refused (\(what)): \(refusal)")
+    }
 
     /// The analyzer, after the stamp a launch before left was checked against this build's
     /// results. A stamp of another format, another checksum or a damaged one ends the app
@@ -30,8 +39,7 @@ struct AnalysedLibraryAnalyzer: ContentAnalyzing {
         case .success(let stamp):
             NSLog("UITEST_ANALYSED_LIBRARY stamp %@", stamp.map { "v\($0.version) \($0.checksum) verified" } ?? "none yet")
         case .failure(let refusal):
-            NSLog("UITEST_ANALYSED_LIBRARY refused: %@", "\(refusal)")
-            fatalError("UITEST_ANALYSED_LIBRARY refused the analysed library on this simulator: \(refusal)")
+            refuse(refusal, "stamp")
         }
         return AnalysedLibraryAnalyzer(base: base, table: table)
     }
@@ -41,18 +49,33 @@ struct AnalysedLibraryAnalyzer: ContentAnalyzing {
         self.table = table
     }
 
-    func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
-        guard let entry = table.entry(for: asset) else { return try await base.analyzeContent(asset, request: request) }
-        if fixed.next() == 1 {
-            // Before the first fixed result is stored: the library now holds results of this stamp.
-            UserDefaults.standard.set(DemoAnalysis.Stamp(table: table).encoded(), forKey: Self.stampKey)
-            NSLog("UITEST_ANALYSED_LIBRARY fixed results for the demo library (%@ photos)", "\(table.entries.count)")
+    /// The entry `asset` is, nil for a photo Vision looks at; a photo with a demo file name that
+    /// matches no entry ends the app.
+    private func entry(for asset: AssetSnapshot) -> DemoAnalysis.Entry? {
+        switch table.required(for: asset) {
+        case .success(let entry)?: return entry
+        case .failure(let refusal)?: Self.refuse(refusal, "photo")
+        case nil: return nil
         }
+    }
+
+    /// Before the first fixed result of this launch is stored, content or text: the library now
+    /// holds results of this stamp.
+    private func noteFixed(_ entry: DemoAnalysis.Entry) {
+        guard fixed.insert(entry.index) else { return }
+        UserDefaults.standard.set(DemoAnalysis.Stamp(table: table).encoded(), forKey: Self.stampKey)
+        NSLog("UITEST_ANALYSED_LIBRARY fixed results for the demo library (%@ photos)", "\(table.entries.count)")
+    }
+
+    func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
+        guard let entry = entry(for: asset) else { return try await base.analyzeContent(asset, request: request) }
+        noteFixed(entry)
         return DemoAnalysis.content(for: entry, request: request)
     }
 
     func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
-        guard let entry = table.entry(for: asset) else { return try await base.recognizeText(asset, allowNetwork: allowNetwork) }
+        guard let entry = entry(for: asset) else { return try await base.recognizeText(asset, allowNetwork: allowNetwork) }
+        noteFixed(entry)
         return DemoAnalysis.text(for: entry)
     }
 
@@ -62,7 +85,82 @@ struct AnalysedLibraryAnalyzer: ContentAnalyzing {
     }
 
     func contentEnded() {
+        let count = fixed.count
+        if count > 0 { NSLog("UITEST_ANALYSED_LIBRARY fixed %@ of %@ demo photos in this launch", "\(count)", "\(table.entries.count)") }
         base.contentEnded()
+    }
+}
+
+/// The entries given a fixed result in one launch (a class: a lock cannot be copied with the struct).
+final class FixedEntries: @unchecked Sendable {
+    private let lock = NSLock()
+    private var found = Set<Int>()
+
+    /// Adds `index`; true when it is the first entry of the launch.
+    func insert(_ index: Int) -> Bool {
+        lock.withLock {
+            let first = found.isEmpty
+            found.insert(index)
+            return first
+        }
+    }
+
+    var count: Int { lock.withLock { found.count } }
+}
+
+/// Every launch of a UI run without the argument: a Vision result for a demo photo (a rebuilt
+/// database, "Analyse neu aufbauen", a catch-up) means the library no longer holds only fixed
+/// results, so the stamp goes (`AnalysedLibraryAnalyzer.stampKey`). The next launch with the
+/// argument then starts afresh instead of refusing a stamp of results that are gone.
+struct StampClearingAnalyzer: ContentAnalyzing {
+    let base: any ContentAnalyzing
+    let table: DemoAnalysis.Table
+
+    private func clear(_ asset: AssetSnapshot) {
+        guard table.entry(for: asset) != nil, UserDefaults.standard.data(forKey: AnalysedLibraryAnalyzer.stampKey) != nil else { return }
+        UserDefaults.standard.removeObject(forKey: AnalysedLibraryAnalyzer.stampKey)
+        NSLog("UITEST_ANALYSED_LIBRARY stamp cleared: Vision analysed a demo photo")
+    }
+
+    func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
+        let result = try await base.analyzeContent(asset, request: request)
+        clear(asset)
+        return result
+    }
+
+    func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
+        let result = try await base.recognizeText(asset, allowNetwork: allowNetwork)
+        clear(asset)
+        return result
+    }
+
+    func willAnalyze(_ upcoming: [AssetSnapshot]) async { await base.willAnalyze(upcoming) }
+
+    func contentEnded() { base.contentEnded() }
+}
+
+/// The library on this simulator against the table (`DemoAnalysis.Table.coverage`), once the demo
+/// library is there in a launch with the argument: every photo with a demo file name is an entry
+/// and every entry is in Photos once, so a seed that drifted from the table ends the app (red).
+/// Only the photos whose capture date is one of the table's are read with their file names.
+enum AnalysedLibraryCheck {
+    static func run(_ table: DemoAnalysis.Table) async {
+        let refusal = await Task.detached(priority: .utility) { () -> DemoAnalysis.Refusal? in
+            let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+            let result = PHAsset.fetchAssets(with: options)
+            var snapshots: [AssetSnapshot] = []
+            result.enumerateObjects { asset, _, _ in
+                guard let date = asset.creationDate else { return }
+                let second = Int(date.timeIntervalSince1970.rounded())
+                guard seconds.contains(second) || seconds.contains(second - 1) || seconds.contains(second + 1) else { return }
+                autoreleasepool { snapshots.append(PhotoKitLibrary.snapshot(asset, withResources: true)) }
+            }
+            return table.coverage(of: snapshots)
+        }.value
+        if let refusal { AnalysedLibraryAnalyzer.refuse(refusal, "library") }
+        NSLog("UITEST_ANALYSED_LIBRARY library holds every one of the %@ demo photos", "\(table.entries.count)")
     }
 }
 #endif

@@ -6,9 +6,11 @@ import AlbumistTestSupport
 /// simulator (rebuild stage S6, plan of 26.11.2026 section 4): how the plan's screen
 /// (`PlanReviewView`) wires the free albums, read from its code (`AppSource`). The numbers are
 /// AlbumistTests `AppModelPurchaseTests` (`Purchases`, `AppModel.keepFirst`) and on Linux
-/// `PurchaseRulesTests` (`FreeAlbumLedger`, `ChangePlan.freeAlbumUse`). That "Jetzt anlegen" is
-/// in reach without scrolling is AccessibilityUITests (`expectApplyInReach`); the purchase sheet
-/// is opened on the simulator by AlbumistLockedUITests.test8.
+/// `PurchaseRulesTests` (`FreeAlbumLedger`, `ChangePlan.freeAlbumUse`). That the unlock card is
+/// in reach without scrolling, and that "Freischalten …" opens the purchase sheet from the plan,
+/// fails AlbumistLockedUITests.test8 when not so (`expectInReach`, through `UITestWait.until`).
+/// AccessibilityUITests `expectApplyInReach` only logs where "Jetzt anlegen" stands and fails
+/// nothing.
 @Suite("A locked plan: the unlock card and the free albums as the plan's screen wires them")
 struct LockedPlanSourceTests {
     static let file = "App/Albumist/Views/PlanReviewView.swift"

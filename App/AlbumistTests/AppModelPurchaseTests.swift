@@ -69,7 +69,8 @@ struct AppModelPurchaseTests {
         // "Kostenlos. Danach hast du noch 0 von 10 kostenlosen Alben."
         #expect(purchases.remainingFreeAlbums - used == 0)
 
-        // The plan ran (`AppModel.finalize` records what it made): no free album is left.
+        // As if the plan ran: recorded here by hand, so this checks only what is left afterwards.
+        // That `AppModel.finalize` records it is AppModelFinalizeUsageTests (and FinalizeUsageSourceTests).
         purchases.recordUsage(plan: kept.id, albums: used)
         #expect(purchases.remainingFreeAlbums == 0)
         #expect(!purchases.allows(albums: 1))

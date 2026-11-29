@@ -3037,7 +3037,8 @@ final class AppModel {
     /// albums are counted once per plan, from what really changed. Returns whether the
     /// results were stored.
     @discardableResult
-    private func finalize(_ result: ChangePlan) async -> Bool {
+    /// Internal, not private: AlbumistTests `AppModelFinalizeUsageTests` calls it.
+    func finalize(_ result: ChangePlan) async -> Bool {
         guard let store else { return false }
         var undone: AlbumistID?
         var stored = false
@@ -3103,11 +3104,15 @@ final class AppModel {
     /// again after a crash, at launch or from `finalize` changes nothing.
     private func settleFreeAlbums(_ result: ChangePlan) async throws {
         if result.reverts == nil {
-            Purchases.shared.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))
+            freeAlbums.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))
         } else if let original = result.reverts, result.status == .completed, let executed = try await store?.plan(original) {
-            Purchases.shared.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
+            freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
         }
     }
+
+    /// The purchase state the end of a plan counts its free albums in: `Purchases.shared`;
+    /// AlbumistTests give one on defaults of their own (`AppModelFinalizeUsageTests`).
+    @ObservationIgnored var freeAlbums: Purchases = .shared
 
     private func setPendingFinalization(adding id: AlbumistID? = nil, removing gone: Set<AlbumistID> = []) async throws {
         guard let store else { return }

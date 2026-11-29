@@ -95,8 +95,9 @@ struct AnalysedLibrarySourceTests {
         #expect(!stress.contains(flag))
         let prepare = try #require(AppSource.body(of: "private func prepare(then extra: [String]? = nil, vision: Bool = false)", in: device))
         #expect(prepare.contains("start(vision ? [] : [\(flag)])"), "\(prepare)")
-        // A test's own arguments (a heat script, a slowed analysis, a full disk) never carry it.
-        for test in ["test01_", "test02_", "test03_", "test04_", "test06_"] {
+        // A test's own arguments (a slowed analysis, a relaunch) never carry it. test01, 02, 04 and 06
+        // left the UI tests in rebuild stage S6 (their checks are core and app tests now).
+        for test in ["test03_"] {
             let body = try #require(AppSource.body(of: "func \(test)", in: device))
             #expect(!body.contains(flag), "\(test) watches its analysis with Vision")
         }

@@ -54,7 +54,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,684 characters with the map, 2,589 without):
+**Description** (max 4,000; this version 2,668 characters with the map, 2,573 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -63,7 +63,7 @@ TRIPS BECOME ALBUMS
 Albumist automatically finds your trips — from long vacations to day trips, even ones from years ago — and tells them apart from everyday life at home. Each trip gets its own album with a clear name, like “Lake Garda, August 2026,” right in Apple’s Photos app and, with iCloud Photos, on your Mac and iPad too.
 
 PREVIEW FIRST, THEN CREATE
-Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you tap “Create Albums Now.”
+Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you confirm.
 
 EVERYTHING CAN BE UNDONE
 A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
@@ -140,6 +140,11 @@ After matching the wording check in the code (26 Nov):
 Same checks as the German page (Voice Control test, Family Sharing is off today, search examples
 "dogs Italy 2023" and "barbecue at Grandma’s last summer" tried with the English demo library, the
 second on an iPhone with Apple Intelligence; English date format of trip titles).
+
+After matching the app in `main` (29 Nov): there is no “Create Albums Now” button anymore. The
+preview says “Create Now”, and “Create” on a single suggestion card makes a new album right away
+(with “Undo”). So “Nothing changes until you confirm”: true for both ways, and still true if a
+button is renamed again.
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

@@ -58,9 +58,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       aufnehmen und in der Prüfnotiz verlinken oder als Anhang hochladen (K6).
 - [ ] Kategorie (Foto & Video), Untertitel, Schlüsselwörter, Bildschirmfotos und Video nach
       `SCREENSHOTS_VIDEO_PLAN.md`, Texte aus `APP_STORE_DE.md` / `APP_STORE_EN.md`; Copyright-Zeile.
-- [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Übersicht zeigt „Noch keine Fotos“
-      mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben anlegen, Beispielfotos wieder
-      entfernen (nur die Beispielfotos und ihre Alben verschwinden).
+- [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
+      zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
+      anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).
 - [ ] Ab dem ersten Update: „Phasenweise Veröffentlichung für automatische Updates“ einschalten, täglich
       Abstürze und Rezensionen ansehen, bei Problemen pausieren (`docs/launch/PHASED_RELEASE.md`). Die
       Bewertungsbitte kommt nur nach neuen Alben ohne Fehler, höchstens einmal je Version

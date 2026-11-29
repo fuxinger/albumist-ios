@@ -53,11 +53,11 @@ Legende: ✅ ankreuzen · 🔎 ankreuzen, wenn der kurze Test am iPhone (unten) 
 **Ergebnis heute:** 2 sichere Haken, 5 nach einem kurzen Test, 2 bleiben leer (gehören nicht zu
 Albumist). Klappen die Tests, sind es 7 von 7 möglichen.
 
-## Wichtig: Karte, „Reise abspielen“ und neues Design kommen noch
+## Wichtig: Karte und „Reise abspielen“ kommen noch
 
-Die Haken gelten für die Version, die live geht. Die neue Karte („Deine Welt“, Globus, „Reise
-abspielen“) und das neue Design sind noch nicht in `main`. Bevor du „Publish“ drückst, muss für
-sie dasselbe gelten. Das ist schon im Plan, hier als Abnahme-Liste:
+Die Haken gelten für die Version, die live geht. Das neue Design ist inzwischen in `main`; die
+neue Karte („Deine Welt“, Globus, „Reise abspielen“) gibt es bisher nur im TestFlight. Bevor du
+„Publish“ drückst, muss für beides dasselbe gelten. Das ist schon im Plan, hier als Abnahme-Liste:
 
 - **Bewegung reduzieren:** Der Globus dreht sich nicht von selbst; „Reise abspielen“ zeigt statt
   Flug und Kamerafahrt eine ruhige Bilderfolge mit Überblenden (die Diashow-Variante aus dem
@@ -78,20 +78,20 @@ So werden aus den 🔎 echte Haken. Was nicht klappt, schickst du mir als Bildsc
 wird ein Befund mit Test.
 
 1. **VoiceOver** (Einstellungen › Bedienungshilfen › VoiceOver, oder dreimal Seitentaste, wenn so
-   eingestellt): Albumist löschen und neu laden, dann nur mit Wischen und Doppeltippen:
-   Einrichten → Zugriff erlauben → Analyse starten → pausieren und weiter → einen Vorschlag öffnen
-   und ein Foto herausnehmen → Alben anlegen → rückgängig machen → Atlas öffnen → in der Suche
-   „Rom“ suchen und ein Foto groß ansehen → eine Reise teilen und wieder verbinden → einen
-   Albumnamen ändern → Einstellungen › Vollversion: Kaufblatt öffnen (im TestFlight kostenlos)
-   und „Wiederherstellen“ → Beispielfotos anlegen und wieder entfernen. Klappt jeder Schritt und wird alles verständlich
-   vorgelesen: Haken.
+   eingestellt): Albumist löschen und neu laden, dann nur mit Wischen und Doppeltippen: „Los geht’s“
+   → „Weiter“ → vollen Zugriff erlauben (die Analyse beginnt von selbst) → pausieren und weiter →
+   einen Vorschlag öffnen und ein Foto herausnehmen → Alben anlegen → rückgängig machen → Atlas
+   öffnen → in der Suche „Rom“ suchen und ein Foto groß ansehen → eine Reise aufteilen und wieder
+   zusammenlegen → einen Albumnamen ändern → Einstellungen › Vollversion: Kaufblatt öffnen (im
+   TestFlight kostenlos) und „Kauf wiederherstellen“ → Beispielfotos anlegen und wieder entfernen.
+   Klappt jeder Schritt und wird alles verständlich vorgelesen: Haken.
 2. **Voice Control** (Bedienungshilfen › Sprachsteuerung): erst unter Sprachsteuerung › Befehle
-   nachsehen, wie die deutschen Befehle heißen (etwa „Namen einblenden“, „Tippe …“), dann
-   denselben Weg wie bei VoiceOver per Sprache. Ein Feld per Sprache
-   ausfüllen (z. B. Namen für einen häufigen Ort diktieren). Klappt alles: Haken.
-3. **Ohne Farbe** (Bedienungshilfen › Anzeige & Textgröße › Farbfilter › Graustufen): Übersicht,
-   Vorschläge, Vorschau, Atlas ansehen. Ist überall klar, was neu, ergänzt, fertig oder besucht
-   ist: Haken.
+   nachsehen, wie die deutschen Befehle heißen (etwa „Namen einblenden“, „Tippe …“), dann denselben
+   Weg wie bei VoiceOver per Sprache. Ein Feld per Sprache ausfüllen (z. B. Namen für einen häufigen
+   Ort diktieren). Klappt alles: Haken.
+3. **Ohne Farbe** (Bedienungshilfen › Anzeige & Textgröße › Farbfilter › Graustufen): „Vorschläge“,
+   einen geöffneten Vorschlag, Vorschau, „Alben“ und Atlas ansehen. Ist überall klar, was neu,
+   ergänzt, fertig oder besucht ist: Haken.
 4. **Größte Schrift und Kontrast** (Anzeige & Textgröße › Größerer Text ganz nach rechts, dazu
    „Kontrast erhöhen“ an): denselben Weg kurz abgehen, besonders das Anlegen der Alben (Zahl in
    der Sortier-Schau). Alles lesbar, nichts überlappt: beide Haken.

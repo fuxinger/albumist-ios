@@ -39,7 +39,7 @@ run-name: >-
 #     fingerprint of the group: its test files, the shared helpers they use, its definition and
 #     the harness; .github/scripts/ui_groups.py). A test-only change runs the groups of the
 #     changed files, a change to a shared helper every group that uses it, any app change all.
-#   - all: every group; or group names (device flow-other accessibility contrast flow-full
+#   - all: every group; or group names (device flow-other contrast flow-full
 #     large-library). A pull request's run never has large-library (below).
 #   Each group job carries both fingerprints in its name ("[device app ... tests ...]"); that is
 #   where later runs and the TestFlight gate find the result again. A group whose result for
@@ -462,7 +462,8 @@ jobs:
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
           set +e
           cd App
-          xcodebuild test \
+          # English: the run's language decides the words of String(localized:) (S5, ScreenImageTests).
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -481,6 +482,27 @@ jobs:
           find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
+          exit $status
+      - name: Screen images in German
+        # S5 (29.11.2026): the German variants of ScreenImageTests in a run in German. A text the
+        # app makes with String(localized:) follows the run's language, not the view's locale:
+        # in the English run above a German picture showed it in English. Built by the step
+        # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        run: |
+          set +e
+          cd App
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:AlbumistTests/ScreenImageTests \
+            -testLanguage de -testRegion DE \
+            -resultBundlePath ../build/ScreenImagesGerman.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../screen-images-de.txt 2>&1
+          status=$?
+          grep -E "error:|SCREEN_|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../screen-images-de.txt | head -3000
           exit $status
       - name: StoreKit daemon log
         # As in CI's macOS job (ci.yml).
@@ -517,6 +539,8 @@ jobs:
           path: |
             build-log.txt
             build/TestResults.xcresult
+            screen-images-de.txt
+            build/ScreenImagesGerman.xcresult
             storekit-live.log
           if-no-files-found: ignore
           retention-days: 7

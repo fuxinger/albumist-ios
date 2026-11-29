@@ -1234,6 +1234,7 @@ struct ProposalDetailView: View {
         .accessibilityElement(children: .contain)
         .accessibilitySortPriority(1)
         .accessibilityIdentifier("proposal.bar")
+        .pinnedBar()
     }
 
     /// Takes only the suggestion away; its photos and albums stay as they are (Scheibe 2).
@@ -1255,6 +1256,7 @@ struct ProposalDetailView: View {
         .disabled(busy || !isCurrent)
         .accessibilityLabel(card.spokenNotNow)
         .accessibilityInputLabels([Text("Nicht jetzt"), card.spokenNotNow])
+        .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("proposal.notNow")
     }
 
@@ -1287,6 +1289,7 @@ struct ProposalDetailView: View {
         .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
         .accessibilityLabel(spoken)
         .accessibilityInputLabels([Text(word), named])
+        .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("proposal.create")
     }
 

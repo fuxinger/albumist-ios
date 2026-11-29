@@ -211,12 +211,15 @@ private struct OnboardingPage<Content: View, Footer: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(.center, for: .alignment)
         .safeAreaInset(edge: .bottom) {
+            // One button at a time (each page's footer), large on a long press.
             footer
+                .accessibilityShowsLargeContentViewer()
                 .frame(maxWidth: 560)
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.vertical, Theme.Spacing.m)
                 .frame(maxWidth: .infinity)
                 .background(Theme.background)
+                .pinnedBar()
         }
     }
 }

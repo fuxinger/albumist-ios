@@ -466,6 +466,7 @@ struct PlanReviewView: View {
         // accessibility test counts rows passing under the bar as cut, as under the tab bar.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plan.bar")
+        .pinnedBar()
     }
 
     /// Where room is short the bar holds the button and what explains it, nothing more: at the
@@ -518,6 +519,7 @@ struct PlanReviewView: View {
         // Not while a change in "Dein Zuhause" makes the suggestions again (the plan would
         // not start, after the fly animation).
         .disabled(facts.isBlocking || facts.hasNoSteps || model.homeChangeRunning)
+        .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("plan.apply")
     }
 

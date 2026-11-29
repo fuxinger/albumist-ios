@@ -319,6 +319,15 @@ extension View {
     func minimumHitTarget() -> some View {
         frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
+
+    /// A bar fixed at the bottom of a screen: its text grows only up to the first accessibility
+    /// size, as in Apple's own bars (tab bar, toolbars). At the largest size the button alone took
+    /// two lines of 53 pt and, with the tab bar, about 40 % of a small iPhone (finding U-02,
+    /// decision Fuchs 29.11.2026). Each button in it shows its words large on a long press
+    /// (`accessibilityShowsLargeContentViewer()`, `PinnedBarSourceTests`).
+    func pinnedBar() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
 }
 
 /// A menu picker squeezes its value into one line next to or under the label; at the

@@ -316,6 +316,131 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
         return set()
 
 
+# Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a test that hangs or fails twice
+# at the same place without a proven app fault is switched within an hour to "report only,
+# counted" by the strand itself, with a line in the findings, and investigated on; after the fix
+# the entry goes and the test is hard again. Real app faults always block. An entry names one test,
+# its exact failure text (at least REPORT_ONLY_MIN characters) and the two jobs it failed in.
+# Simplified after the second review (round 2 found a false green): every line of the log is
+# allowed only when it is one of these, otherwise the job stays red:
+#   - a line of a listed test: started, passed, failed, skipped, or its error line whose text is
+#     exactly the listed failure, after nothing or one of XCTest's prefixes (REPORT_ONLY_PREFIX);
+#   - the summary of failures (a failed suite, "Executed n tests, with m failures");
+#   - an A11Y_FAIL line that the entry names exactly (a11y_fail);
+#   - any line that ui_tests.py does not count as real (ui_tests.REAL), and is no crash report,
+#     no XCTest restart and no hang.
+# Every failed test needs at least one listed error line, and no test may start and never end.
+REPORT_ONLY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-report-only.json")
+REPORT_ONLY_MIN = 20
+REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "jobs", "since")
+REPORT_ONLY_TEST = re.compile(r"^\w+/\w+$")
+REPORT_ONLY_PREFIX = re.compile(r"^(?:failed - |Failed to launch <[^<>]*> )?")
+REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_HANG\b(?!_)")
+REPORT_ONLY_SUMMARY = re.compile(r"^Test Suite '[^']*' failed\b|^\s*Executed \d+ tests?, with [1-9]\d* failures? \(")
+GITHUB_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
+CASE_LINE = re.compile(r"^Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)\b")
+ERROR_LINE = re.compile(r"^\S*:\d*:? error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$")
+
+
+def report_only_entries(path: str | None = None) -> list[dict]:
+    """The entries of `path` (none when the file is missing). An entry without every field of
+    REPORT_ONLY_FIELDS, with a test that is not Class/test, a failure text shorter than
+    REPORT_ONLY_MIN or fewer than two different jobs is an error: a vague entry would turn real
+    reds into reports."""
+    path = path or REPORT_ONLY_FILE
+    try:
+        with open(path, encoding="utf-8") as file:
+            entries = json.load(file).get("entries", [])
+    except FileNotFoundError:
+        return []
+    for entry in entries:
+        missing = [f for f in REPORT_ONLY_FIELDS if not str(entry.get(f, "")).strip()]
+        jobs = entry.get("jobs")
+        a11y = entry.get("a11y_fail", [])
+        if (missing or len(str(entry["failure"]).strip()) < REPORT_ONLY_MIN
+                or not REPORT_ONLY_TEST.match(str(entry["test"]))
+                or not isinstance(jobs, list) or len({j for j in jobs if isinstance(j, int)}) < 2
+                or not isinstance(a11y, list) or any(len(str(a).strip()) < REPORT_ONLY_MIN for a in a11y)):
+            raise ValueError(f"{path}: entry {entry!r} needs {', '.join(REPORT_ONLY_FIELDS)}, a test "
+                             f"Class/test, a failure text of at least {REPORT_ONLY_MIN} characters and two "
+                             "different job ids in jobs (a11y_fail: a list of exact texts)")
+    return entries
+
+
+def reported_only(log: str, entries: list[dict]) -> list[dict]:
+    """The entries that cover every failure of `log`, or [] when anything is not covered (then
+    the job stays red): see the comment above REPORT_ONLY_FILE."""
+    if not entries:
+        return []
+    import ui_tests  # the same list of real failures that decides the group's own verdict
+    listed = {e["test"] for e in entries}
+    used: list[dict] = []
+    running: set[str] = set()
+    failed: set[str] = set()
+    explained: set[str] = set()
+    a11y_lines: list[str] = []
+    for raw in log.splitlines():
+        line = GITHUB_STAMP.sub("", raw).strip()
+        if line.startswith("UI_LIVE "):
+            line = line[len("UI_LIVE "):].strip()
+        if REPORT_ONLY_ALWAYS_RED.search(line):
+            return []
+        if case := CASE_LINE.match(line):
+            module, test, state = case.group(1), f"{case.group(2)}/{case.group(3)}", case.group(4)
+            if module != ui_tests.TARGET:
+                return []
+            if state == "started":
+                if test in running:
+                    return []  # started again before it ended
+                running.add(test)
+                continue
+            running.discard(test)
+            if state == "failed":
+                if test not in listed:
+                    return []
+                failed.add(test)
+            continue
+        if error := ERROR_LINE.match(line):
+            module, test, message = error.group(1), f"{error.group(2)}/{error.group(3)}", error.group(4).rstrip()
+            rest = REPORT_ONLY_PREFIX.sub("", message, count=1)
+            hit = next((e for e in entries if e["test"] == test and rest == e["failure"].strip()), None)
+            if module != ui_tests.TARGET or hit is None:
+                return []
+            explained.add(test)
+            if hit not in used:
+                used.append(hit)
+            continue
+        if REPORT_ONLY_SUMMARY.search(line):
+            continue
+        if line.startswith("A11Y_FAIL "):
+            a11y_lines.append(line[len("A11Y_FAIL "):].strip())
+            continue
+        if any(pattern.search(line) for pattern, _ in ui_tests.REAL):
+            return []
+    allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
+    if running or not failed or failed != explained or any(a not in allowed for a in a11y_lines):
+        return []
+    return used
+
+
+def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:
+    """The output of ui_tests.py that `job` kept as its artifact ui-out-<group>-attempt-<n>
+    (ui.yml, step "Upload test output"), downloaded by this run's verdict into `folder`
+    (UI_KEPT_LOGS). Only for a job of this run (GITHUB_RUN_ID): GitHub stored no job log for
+    accessibility job 141173061519 although the job kept its records (Z13, 29.11.). None when
+    there is no such file."""
+    folder = os.environ.get("UI_KEPT_LOGS", "") if folder is None else folder
+    run_id = os.environ.get("GITHUB_RUN_ID", "") if run_id is None else run_id
+    if not folder or not run_id or str(job.get("run_id")) != str(run_id):
+        return None
+    path = os.path.join(folder, f"ui-out-{group}-attempt-{job.get('run_attempt') or 1}", "ui-tests-out.txt")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            return file.read()
+    except OSError:
+        return None
+
+
 def results(runs_and_jobs, logs=None) -> list[dict]:
     """One entry per group job: group, app, tests (short), result, and where it ran. `logs`
     (job id -> log text or None) confirms a red; without it a red stays red."""
@@ -334,12 +459,18 @@ def results(runs_and_jobs, logs=None) -> list[dict]:
             limit = STRESS_TIMEOUT_MINUTES if stress else GROUP_TIMEOUT_MINUTES
             if result == "red" and logs is not None and not ran_out_of_time(job, limit):
                 text = late_log(logs, job)
+                if text is None:
+                    text = kept_log(job, match.group(1))
+                    log_state = "" if text is None else "kept by the job (GitHub has no log)"
                 if text is None and job.get("id") in approved_unreadable():
                     result, log_state = "none", "gone, approved as no result"
                 elif text is None:
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
                 elif not red_in_log(text, "stress" if stress else match.group(1)):
                     result = "none"  # stopped during the tests without a test result (a cancel)
+                elif not stress and (covered := reported_only(text, report_only_entries())):
+                    result = "reported"
+                    log_state = "reported only: " + "; ".join(f"{e['test']} ({e['finding']})" for e in covered)
             found.append({
                 "group": match.group(1), "app": match.group(2), "tests": match.group(3),
                 "result": result, "conclusion": job.get("conclusion"), "log": log_state,
@@ -541,7 +672,7 @@ def decide(group: str, app: str, tests: str, entries: list[dict], verifier, acce
     block = accept | {k[:short] for k in (block or [])}
     mine = [e for e in entries if e["group"] == group and e["app"] == app]
     reds = [e for e in mine if e["result"] == "red" and e["tests"] in block]
-    greens = [e for e in mine if e["result"] == "green" and e["tests"] in accept]
+    greens = [e for e in mine if e["result"] in ("green", "reported") and e["tests"] in accept]
     verified = [e for e in greens if verifier.matches(e)]
     unverified = [e for e in greens if e not in verified]
     older_reds = [e for e in mine if e["result"] == "red" and e["tests"] not in block]
@@ -613,6 +744,8 @@ def table(decisions: list[dict], running: set[str] | None = None) -> str:
             state = "runs now" + (" (red before for this key: its green will not count)" if d["state"] == "red" else "")
         else:
             state = {"green": "green", "red": "RED", "missing": "no result"}[d["state"]]
+            if d["evidence"] and d["evidence"]["result"] == "reported":
+                state = f"green, REPORTED ONLY ({d['evidence']['log']}; .github/ui-report-only.json)"
         evidence = where(d["evidence"]) if d["evidence"] else "-"
         if d["unverified"]:
             evidence += f"; {len(d['unverified'])} green job(s) whose name does not match its commit, not counted"
@@ -735,6 +868,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         for d in decisions:
             if d["group"] not in run and d["state"] == "green":
                 print(f"UI_PLAN reuse {d['group']}: green in {where(d['evidence'])}")
+                if d["evidence"]["result"] == "reported":
+                    print(f"UI_REPORT_ONLY {d['group']} {d['evidence']['job_id']} {d['evidence']['log']}")
         for text in cleared_notes(decisions, groups, verifier):
             print(earlier_attempts.command("warning", "UI red cleared by a shared change", text))
             md += [f"- Check: {text}"]
@@ -873,14 +1008,19 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
             if not here:
                 print(earlier_attempts.command("notice", f"UI {d['group']} reused",
                                                f"green for this app and test code in {e['url']}"))
+            if e["result"] == "reported":
+                print(f"UI_REPORT_ONLY {d['group']} {e['job_id']} {e['log']}")
+                print(earlier_attempts.command("warning", f"UI {d['group']} reported only",
+                                               f"{e['log']} in {e['url']} (owner's rule 29.11.: counted, not red; "
+                                               ".github/ui-report-only.json, fix and remove the entry)"))
         else:
             blocked = True
             gone = [e for e in d["reds"] if e.get("log") == "gone"]
             why = ("red for this app and this test code in " + ", ".join(e["url"] for e in d["reds"])
                    + ". A red test is never re-run to green: fix it (the test or the app changes) and start a new run."
-                   + (f" Of these, {', '.join(e['url'] for e in gone)}: its log is gone (GitHub deleted it), so whether "
-                      "a test failed there cannot be checked any more; it counts as red until the app or the test "
-                      "changes." if gone else "")
+                   + (f" Of these, {', '.join(e['url'] for e in gone)}: GitHub has no log of it (deleted or never stored) "
+                      "and the job kept no output, so whether a test failed there cannot be checked any more; it counts "
+                      "as red until the app or the test changes." if gone else "")
                    if d["state"] == "red" else f"no green {mode} result for this app and this test code")
             parts.append(f"{d['group']} {d['state']}")
             print(earlier_attempts.command("error", f"UI {d['group']}", why))

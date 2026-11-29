@@ -1451,6 +1451,16 @@
         }
       }
     },
+    "Freischalten · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock · %@"
+          }
+        }
+      }
+    },
     "Freischalten …" : {
       "localizations" : {
         "en" : {

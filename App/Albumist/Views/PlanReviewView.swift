@@ -1151,8 +1151,8 @@ struct FullAccessCard: View {
     }
 }
 
-/// Shown when a plan needs more albums than are still free: how many, and "Freischalten …",
-/// which opens the purchase sheet (design E6: the sheet "Anlegen" on a card opens too, with the
+/// Shown when a plan needs more albums than are still free: how many, and "Freischalten · 6,99 €"
+/// ("Freischalten …" while the price loads), which opens the purchase sheet (design E6: the sheet "Anlegen" on a card opens too, with the
 /// price, "Kauf wiederherstellen" and "Code einlösen"). Or the free albums first.
 struct UnlockCard: View {
     @Environment(Purchases.self) private var purchases
@@ -1168,9 +1168,19 @@ struct UnlockCard: View {
             Text("Für diese Auswahl brauchst du \(albumsInPlan) Alben. Kostenlos sind noch \(purchases.remainingFreeAlbums).")
                 .font(.subheadline).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)
-            // "…": the purchase sheet opens first. The one filled button here: the bar with
-            // "Jetzt anlegen" is not shown while the plan needs more albums than are free.
-            Button("Freischalten …") { buying = true }
+            // The purchase sheet opens first. The one filled button here: the bar with "Jetzt
+            // anlegen" is not shown while the plan needs more albums than are free. With the App
+            // Store's price once it is loaded ("Freischalten · 6,99 €", A56, decision Fuchs
+            // 29.11.2026), "Freischalten …" until then.
+            Button {
+                buying = true
+            } label: {
+                if let price = purchases.displayPrice {
+                    Text("Freischalten · \(price)")
+                } else {
+                    Text("Freischalten …")
+                }
+            }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("unlock.open")
             if let onLimit {

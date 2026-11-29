@@ -23,6 +23,19 @@ struct PurchasePriceSourceTests {
         #expect(purchases.contains("var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }"))
     }
 
+    /// The unlock card's button says the price once it is loaded (A56, decision Fuchs
+    /// 29.11.2026: "Freischalten · 6,99 €"), "Freischalten …" until then; the same one price.
+    @Test func theUnlockCardSaysThePrice() throws {
+        let source = try AppSource.read("App/Albumist/Views/PlanReviewView.swift")
+        let card = AppSource.code(try #require(AppSource.body(of: ["struct UnlockCard", "var body"], in: source)), keepStrings: true)
+        #expect(card.contains("if let price = purchases.displayPrice"), "\(card)")
+        #expect(card.contains("Text(\"Freischalten · \\(price)\")"), "\(card)")
+        #expect(card.contains("Text(\"Freischalten …\")"), "\(card)")
+        #expect(!card.contains("purchases.product"), "\(card)")
+        let tests = try Self.code("App/AlbumistUITests/AlbumistLockedUITests.swift")
+        #expect(tests.contains("let says = \"Freischalten · \\(Self.price)\""))
+    }
+
     /// The UI run's price is only shown: nothing but `displayPrice` reads it, `Purchases` reads
     /// `displayPrice` nowhere else (the button does), and buying still needs StoreKit's product.
     @Test func theUIRunsPriceIsOnlyShown() throws {

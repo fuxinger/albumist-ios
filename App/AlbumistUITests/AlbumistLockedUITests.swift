@@ -5,7 +5,7 @@ import UIKit
 /// when the test runs alone). The app starts with `-AlbumistUITestLocked`.
 ///
 /// - test7, one free album left: a plan with more albums shows the unlock card instead of
-///   "Jetzt anlegen", its "Freischalten …" opens the purchase sheet, "Die ersten 1 jetzt
+///   "Jetzt anlegen", its "Freischalten · 4,99 €" opens the purchase sheet, "Die ersten 1 jetzt
 ///   kostenlos anlegen" shrinks the plan to the free album, it runs, and afterwards no free
 ///   album is left.
 /// - test8, no free album left: "Anlegen" on a card opens the purchase sheet instead of making
@@ -224,11 +224,15 @@ final class AlbumistLockedUITests: XCTestCase {
             expectInReach(unlock, "unlock card (locked)")
             shot("74-locked-plan-unlock")
             XCTAssertFalse(app.buttons["plan.apply"].exists, "A plan over the free albums offered \"Jetzt anlegen\"")
-            // "Freischalten …" opens the purchase sheet (design E6): the price (or "Preis wird
-            // geladen …" until StoreKit has it, W7), "Kauf wiederherstellen", "Code einlösen",
+            // "Freischalten · 4,99 €" (A56; "Freischalten …" while the price loads) opens the
+            // purchase sheet (design E6): the price, "Kauf wiederherstellen", "Code einlösen",
             // and "Schließen" back to the plan.
             let open = app.buttons["unlock.open"]
-            XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten …\" (unlock.open)")
+            XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten\" (unlock.open)")
+            let says = "Freischalten · \(Self.price)"
+            let priced = open.exists && open.label.replacingOccurrences(of: "\u{202F}", with: "\u{00A0}") == says // text: A56 checks the price
+            print(priced ? "UI_STEP_OK unlock card says \(says)" : "UI_STEP_MISSING unlock card says \(says), shown '\(open.exists ? open.label : "-")'")
+            XCTAssertTrue(priced, "The unlock card's button does not say \"\(says)\"")
             if tap(open, "open the purchase sheet from the plan (locked)", timeout: 5) {
                 shot("74b-locked-purchase-sheet")
                 UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)", price: Self.price)

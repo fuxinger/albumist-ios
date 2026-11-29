@@ -318,7 +318,7 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 
 def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:
     """The output of ui_tests.py that `job` kept as its artifact ui-out-<group>-attempt-<n>
-    (ui.yml, step "Keep the test output"), downloaded by this run's verdict into `folder`
+    (ui.yml, step "Upload test output"), downloaded by this run's verdict into `folder`
     (UI_KEPT_LOGS). Only for a job of this run (GITHUB_RUN_ID): GitHub stored no job log for
     accessibility job 141173061519 although the job kept its records (Z13, 29.11.). None when
     there is no such file."""

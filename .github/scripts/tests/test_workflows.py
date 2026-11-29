@@ -485,6 +485,25 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn(f'--deadline "$((UI_JOB_START + ({limit} - 12) * 60))"', group)
         self.assertLess(group.index("UI_JOB_START=$(date +%s)"), group.index("- name: Run UI tests"))
 
+    def test_ui_groups_keep_their_test_output(self):
+        # Z13: the verdict reads build/ui-tests-out.txt when GitHub stored no job log. tee opens
+        # the file at once, so build/ must exist before the pipeline (review of d659da90); the
+        # upload is machinery, so a failed upload never blocks "Re-run failed jobs".
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        text = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        run = text.split("- name: Run UI tests\n", 1)[1].split("\n      - name: ", 1)[0]
+        self.assertIn("| tee build/ui-tests-out.txt", run)
+        self.assertLess(run.index("mkdir -p build\n"), run.index("| tee build/ui-tests-out.txt"))
+        self.assertIn("status=${PIPESTATUS[0]}", run)
+        upload = text.split("- name: Upload test output\n", 1)[1].split("\n      - name: ", 1)[0]
+        self.assertIn("path: build/ui-tests-out.txt", upload)
+        self.assertIn("if: always()", upload)
+        self.assertIn("continue-on-error: true", upload)
+        self.assertIn("name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}", upload)
+        self.assertTrue(earlier_attempts.is_machinery("Upload test output"))
+
     def test_ui_flow_checkouts_keep_no_token(self):
         for step in re.split(r"\n\s+- ", read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))):
             if "actions/checkout@" in step:

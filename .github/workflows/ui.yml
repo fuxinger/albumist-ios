@@ -668,9 +668,11 @@ jobs:
           [ "$INCREASE_CONTRAST" = "true" ] && flags+=(--increase-contrast)
           [ -n "$CONTRAST_ONLY" ] && flags+=(--contrast-only "$CONTRAST_ONLY")
           [ "$VIDEO" = "true" ] && flags+=(--video build/sorting-show.mp4)
-          # Also into build/ui-tests-out.txt, kept by the job (step "Keep the test output"): GitHub
+          # Also into build/ui-tests-out.txt, kept by the job (step "Upload test output"): GitHub
           # stored no job log for accessibility job 141173061519 (Z13, 29.11.), and the verdict then
           # had no result to read. PYTHONUNBUFFERED: the file gets every line as it is printed.
+          # tee opens the file at once, before ui_tests.py makes build/: the folder comes first.
+          mkdir -p build
           PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name "$GROUP" --xctestrun "$XCTESTRUN" \
             --only "$ONLY" --skip "$SKIP" --deadline "$((UI_JOB_START + (150 - 12) * 60))" \
             --budget-min "${BUDGET_MIN:-0}" "${flags[@]}" 2>&1 | tee build/ui-tests-out.txt
@@ -717,11 +719,12 @@ jobs:
           if-no-files-found: ignore
           # "Re-run failed jobs" uploads it again under the same name.
           overwrite: true
-      - name: Keep the test output
+      - name: Upload test output
         # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
         # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
         # 140302168847, 27.11.). The verdict reads it when the job log is missing
-        # (ui_evidence.py kept_log). Never fails the job.
+        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
+        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs".
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

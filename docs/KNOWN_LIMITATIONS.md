@@ -86,7 +86,8 @@
   „Kopenhagen“/„Copenhagen“, damit ihre Kennung nicht an der Sprache hängt. Dafür bräuchte eine
   Stadt einen festen Schlüssel wie die Regionen (Liste „Später / 1.1“). Bezirke ohne Buchstaben
   (Valby, Vanløse) und ausgeschriebene („Aalborg Øst“) bleiben eigene Orte, falls Apple sie so
-  liefert; ein Gerätebeleg fehlt.
+  liefert; ein Gerätebeleg fehlt. Einmal beim Update: Entscheidungen zu einem Vorschlag
+  „København V“ hängen an der alten Kennung, der Vorschlag „København“ kommt neu.
 
 ## Ortszeit (Tage, Monate, Jahre)
 

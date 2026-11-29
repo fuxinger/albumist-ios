@@ -253,6 +253,24 @@ struct OverviewNumbersTests {
         #expect(RecountState.forRebuild(held: labels, shown: nothing) == RecountState(fully: 40, total: 176))
         let rebuild = RecountState(fully: 40, total: 176)
         #expect(RecountState.forRebuild(held: rebuild, shown: some) == rebuild)
+        // A held 0 stored by an earlier version is no hold.
+        #expect(RecountState.forRebuild(held: RecountState(fully: 0, total: 176), shown: nothing) == nil)
+    }
+
+    /// What the card says after a rebuild with nothing sorted (second check of U-01): no ring,
+    /// no 0 %, also with a held 0 from an earlier version; "Wird gezählt" while the analysis
+    /// works, "Noch nicht gezählt" while it does not, as on a first run.
+    @Test func afterARebuildWithNothingSortedTheCardCountsAsOnAFirstRun() {
+        var nothing = OrganizationStatusResolver.Progress()
+        nothing.total = 176
+        for held in [nil, RecountState(fully: 0, total: 176)] {
+            let running = SortedCountCard.make(.init(progress: nothing, recount: held, settings: OrganizationSettings(),
+                                                     hasSuggestions: false, analysisRunning: true, analysedOnce: false))
+            #expect(running == .counting, "\(String(describing: held))")
+            let stopped = SortedCountCard.make(.init(progress: nothing, recount: held, settings: OrganizationSettings(),
+                                                     hasSuggestions: false, analysisRunning: false, analysedOnce: false))
+            #expect(stopped == .notCountedYet, "\(String(describing: held))")
+        }
     }
 
     @Test func everyCountedPhotoIgnoredIsNothingToSortNotZeroOfZero() async throws {

@@ -3906,6 +3906,10 @@ final class AppModel {
             // The count held while the analysis is made anew (`RecountState.forRebuild`).
             let hold = RecountState.forRebuild(held: recount, shown: progress)
             if hold != recount { recount = hold }
+            // The last run's report is of the analysis just reset: kept, it said "went through"
+            // until the new run began, and the overview showed "0 von 176" or "Nichts zu
+            // sortieren" meanwhile, once no count of 0 was held (second check of U-01, Fable).
+            analysis.lastReport = nil
         }
         do {
             // Through the pipeline: it waits for a run or a change in "Dein Zuhause" that is

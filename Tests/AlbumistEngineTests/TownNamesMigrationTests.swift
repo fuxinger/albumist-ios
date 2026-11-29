@@ -32,7 +32,8 @@ struct TownNamesMigrationTests {
         try await run.store.removeValue(forKey: AnalysisPipeline.Key.townNamesVersion)
         #expect(try await towns() == ["København V"])
 
-        try await run.pipeline.renameTowns()
+        // Through a run, as on a device after the update (not `renameTowns` alone).
+        #expect(try await run.pipeline.run().isComplete)
         #expect(try await towns() == ["København"])
         #expect(try await run.store.value(Int.self, forKey: AnalysisPipeline.Key.townNamesVersion) == TownNames.version)
 

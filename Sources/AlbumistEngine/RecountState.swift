@@ -78,7 +78,8 @@ public struct RecountState: Codable, Equatable, Sendable {
     /// "Wird neu gezählt · Zuletzt 0 von 176 sortiert" (U-01, usability review 28.11.); without
     /// a hold the card counts as on a first run.
     public static func forRebuild(held: RecountState?, shown: OrganizationStatusResolver.Progress) -> RecountState? {
-        if let held { return held.isForLabels ? RecountState(fully: held.fully, total: held.total) : held }
+        // A held 0 stored by an earlier version is no hold either (second check of U-01).
+        if let held, held.fully > 0 { return held.isForLabels ? RecountState(fully: held.fully, total: held.total) : held }
         guard shown.total > 0, shown.fully > 0 else { return nil }
         return RecountState(fully: shown.fully, total: shown.total)
     }

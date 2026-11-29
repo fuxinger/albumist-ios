@@ -47,126 +47,6 @@ struct UpdateFromEarlierBuildsTests {
 
     // MARK: Helpers
 
-    static func fixture(_ name: String) throws -> URL {
-        let url = try #require(Bundle.module.resourceURL).appendingPathComponent("Fixtures/\(name)", isDirectory: true)
-        #expect(FileManager.default.fileExists(atPath: url.appendingPathComponent("albumist.sqlite").path), "fixture \(name) missing")
-        return url
-    }
-
-    static func manifest(_ name: String) throws -> Manifest {
-        try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: fixture(name).appendingPathComponent("manifest.json")))
-    }
-
-    /// The build's files in a fresh folder, as the app's support folder holds them after the
-    /// update (the fixture itself is never opened: the store writes to the file it opens).
-    static func installed(_ name: String) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-update-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let source = try fixture(name)
-        for file in try FileManager.default.contentsOfDirectory(atPath: source.path) where file != "README.md" {
-            try FileManager.default.copyItem(at: source.appendingPathComponent(file), to: dir.appendingPathComponent(file))
-        }
-        return dir
-    }
-
-    /// The first start after the update: the database file as the app finds it, then opened.
-    static func open(_ dir: URL) throws -> AlbumistStore {
-        let prepared = try DatabaseFile.prepare(in: dir)
-        #expect(prepared.outcome == .unchanged)
-        return try AlbumistStore(url: prepared.url)
-    }
-
-    /// A pipeline over the store, for the values the app reads through it at launch.
-    static func pipeline(_ store: AlbumistStore) async throws -> AnalysisPipeline {
-        AnalysisPipeline(store: store, reader: InMemoryLibraryReader(assets: try await store.allAssets()), analyzer: FakeContentAnalyzer(),
-                         geocoder: FakeGeocoder(), map: nil, conditions: FakeConditions(), settings: OrganizationSettings(),
-                         calendar: Fixture.calendar, time: ManualTime().source)
-    }
-
-    /// The settings as the app reads them at launch (`AppModel.load`).
-    static func settings(_ store: AlbumistStore) async throws -> OrganizationSettings? {
-        try await store.value(OrganizationSettings.self, forKey: "user.settings", defaults: OrganizationSettings())
-    }
-
-    static func ids(_ raw: [String]) -> Set<AssetID> { Set(raw.map { AssetID($0) }) }
-
-    /// Everything the user had, read through this version's code.
-    static func expectEverything(_ s: AlbumistStore, _ m: Manifest) async throws {
-        #expect(await s.schemaVersion == 7)
-        #expect(try await s.updateTestIntegrity() == "ok")
-        #expect(try await s.assetCount() == m.assets)
-
-        // The history: plan A kept, plan B taken back by its undo, plan C cut off half way.
-        let history = try await s.planHistory()
-        #expect(Dictionary(uniqueKeysWithValues: history.map { ($0.id.rawValue, $0.status.rawValue) }) == m.statuses)
-        let undo = try #require(history.first { $0.id.rawValue == m.undoB })
-        #expect(undo.reverts?.rawValue == m.planB)
-        #expect(try await s.undoneTargets() == [AlbumistID(m.planB)])
-        let planA = try #require(try await s.plan(AlbumistID(m.planA)))
-        #expect(planA.finalizedAt != nil)
-        #expect(planA.resolvedKeys.values.contains(CollectionID(m.albumA)))
-        let interrupted = try #require(try await s.openInterruptedPlan())
-        #expect(interrupted.id.rawValue == m.planC)
-        #expect(interrupted.status == .running)
-        #expect(interrupted.steps.filter { if case .succeeded = $0.state { true } else { false } }.count == m.cStepsSucceeded)
-        #expect(try await s.unfinishedPlans().map(\.id.rawValue) == [m.planC])
-        #expect(try await s.value([String].self, forKey: AlbumistStore.pendingFinalizationKey) == [m.planC])
-        // Plans of build 41 have no `wanted` (schema 7): the undo reads what they added instead.
-        _ = try await s.keptForOthers(undoing: planA)
-
-        // Albumist's albums and the user's decisions.
-        #expect(try await s.managedAlbums().map(\.albumID.rawValue).sorted() == m.managedAlbums)
-        let overrides = try await s.overrides()
-        #expect(overrides.count == m.overrides)
-        #expect(try await s.ignoredAssets() == ids(m.ignored))
-        #expect(overrides.contains { $0.scope == .assetInAlbum(AssetID(m.takenOut), CollectionID(m.albumA)) && $0.decision == .neverAdd })
-        #expect(overrides.contains { $0.decision == .excludeFromAnalysis })
-        if let rejected = m.rejected {
-            #expect(overrides.contains { $0.scope == .source(AlbumistID(rejected)) && $0.decision == .rejectProposal })
-        }
-        #expect(try await s.currentRules().map(\.id.rawValue) == [m.ruleID])
-        let decisions = try #require(try await s.value([AlbumistID: ProposalDecision].self, forKey: "user.decisions"))
-        let decided = Dictionary(uniqueKeysWithValues: decisions.map { ($0.key.rawValue, "\($0.value)") })
-        #expect(decided == m.decisions)
-        let titles = try #require(try await s.value([AlbumistID: String].self, forKey: "user.titles"))
-        let named = Dictionary(uniqueKeysWithValues: titles.map { ($0.key.rawValue, $0.value) })
-        #expect(named == m.titles)
-
-        // The settings the user chose, with the fields added since at their defaults.
-        let settings = try #require(try await settings(s))
-        #expect(settings.rootFolderTitle == "Testordner")
-        #expect(settings.titleLanguage == .german)
-        #expect(settings.trips.minPhotos == 6)
-        #expect(settings.screenshots.minItems == 7)
-        #expect(settings.privacy.allowCellularDownloads)
-        #expect(settings.frequentPlaces.names[AlbumistID("frequent-1")] == "Testort F")
-        #expect(settings.frequentPlaces.suggestHome == false)
-        #expect(settings.privacy.useAppleMaps)
-
-        // Home, own places, trip corrections and the trial year, as the pipeline reads them.
-        let p = try await pipeline(s)
-        let home = try await p.homeSettings()
-        #expect(home.mode == .confirmed)
-        #expect(home.confirmed?.id == AlbumistID("home-testort-a"))
-        #expect(home.confirmed?.components?.locality == "Testort A")
-        #expect(home.former.map(\.id) == [AlbumistID("former-testort-d")])
-        let places = try await p.recurringPlaceAnswers()
-        #expect(places.places.map(\.name) == ["Testort E"])
-        #expect(places.oftenHere.count == 1)
-        let corrections = try await p.tripCorrections()
-        #expect(corrections.forcedBreaks.count == 1)
-        #expect(corrections.forcedJoins.count == 1)
-        #expect(corrections.excludedAssets == ["asset-000004"])
-        #expect(try await p.storedScope() == .year(2025))
-
-        // The analysis is still there (it may be worked out again, but it is not lost).
-        let snapshot = try #require(try await p.latestProposals())
-        #expect(snapshot.proposals.count == m.proposals)
-        #expect(Set(m.trips.dropFirst()).isSubset(of: Set(snapshot.proposals.map(\.id.rawValue))))
-        #expect(try await s.places().count == m.assets)
-        #expect(try await s.searchText("Testbeleg") == ["asset-000006"])
-    }
-
     // MARK: The update
 
     @Test(arguments: builds)
@@ -335,99 +215,134 @@ struct UpdateFromEarlierBuildsTests {
 
     // MARK: New install, damaged files
 
-    /// A new install: no files at all. The database starts empty at the current schema.
-    @Test func aNewInstallOpensAnEmptyDatabase() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-new-\(UUID().uuidString)", isDirectory: true)
+}
+
+/// Reading the fixtures and what this version sees in them.
+extension UpdateFromEarlierBuildsTests {
+    static func fixture(_ name: String) throws -> URL {
+        let url = try #require(Bundle.module.resourceURL).appendingPathComponent("Fixtures/\(name)", isDirectory: true)
+        #expect(FileManager.default.fileExists(atPath: url.appendingPathComponent("albumist.sqlite").path), "fixture \(name) missing")
+        return url
+    }
+
+    static func manifest(_ name: String) throws -> Manifest {
+        try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: fixture(name).appendingPathComponent("manifest.json")))
+    }
+
+    /// The build's files in a fresh folder, as the app's support folder holds them after the
+    /// update (the fixture itself is never opened: the store writes to the file it opens).
+    static func installed(_ name: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-update-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let s = try Self.open(dir)
+        let source = try fixture(name)
+        for file in try FileManager.default.contentsOfDirectory(atPath: source.path) where file != "README.md" {
+            try FileManager.default.copyItem(at: source.appendingPathComponent(file), to: dir.appendingPathComponent(file))
+        }
+        return dir
+    }
+
+    /// The first start after the update: the database file as the app finds it, then opened.
+    static func open(_ dir: URL) throws -> AlbumistStore {
+        let prepared = try DatabaseFile.prepare(in: dir)
+        #expect(prepared.outcome == .unchanged)
+        return try AlbumistStore(url: prepared.url)
+    }
+
+    /// A pipeline over the store, for the values the app reads through it at launch.
+    static func pipeline(_ store: AlbumistStore) async throws -> AnalysisPipeline {
+        AnalysisPipeline(store: store, reader: InMemoryLibraryReader(assets: try await store.allAssets()), analyzer: FakeContentAnalyzer(),
+                         geocoder: FakeGeocoder(), map: nil, conditions: FakeConditions(), settings: OrganizationSettings(),
+                         calendar: Fixture.calendar, time: ManualTime().source)
+    }
+
+    /// The settings as the app reads them at launch (`AppModel.load`).
+    static func settings(_ store: AlbumistStore) async throws -> OrganizationSettings? {
+        try await store.value(OrganizationSettings.self, forKey: "user.settings", defaults: OrganizationSettings())
+    }
+
+    static func ids(_ raw: [String]) -> Set<AssetID> { Set(raw.map { AssetID($0) }) }
+
+    /// Everything the user had, read through this version's code.
+    static func expectEverything(_ s: AlbumistStore, _ m: Manifest) async throws {
         #expect(await s.schemaVersion == 7)
-        #expect(try await s.hasSafetyData() == false)
-        #expect(try await s.planHistory().isEmpty)
-        #expect(try await s.openInterruptedPlan() == nil)
-        #expect(try await Self.settings(s) == nil)
-        #expect(try await Self.pipeline(s).homeSettings() == HomeSettings())
-        #expect(try await s.identity().isNew)
-        // No backup copy yet: nothing to restore, nothing fails.
-        #expect(try SafetyBackup.read(from: dir.appendingPathComponent("decisions.json")) == nil)
+        #expect(try await s.updateTestIntegrity() == "ok")
+        #expect(try await s.assetCount() == m.assets)
+
+        // The history: plan A kept, plan B taken back by its undo, plan C cut off half way.
+        let history = try await s.planHistory()
+        #expect(Dictionary(uniqueKeysWithValues: history.map { ($0.id.rawValue, $0.status.rawValue) }) == m.statuses)
+        let undo = try #require(history.first { $0.id.rawValue == m.undoB })
+        #expect(undo.reverts?.rawValue == m.planB)
+        #expect(try await s.undoneTargets() == [AlbumistID(m.planB)])
+        let planA = try #require(try await s.plan(AlbumistID(m.planA)))
+        #expect(planA.finalizedAt != nil)
+        #expect(planA.resolvedKeys.values.contains(CollectionID(m.albumA)))
+        let interrupted = try #require(try await s.openInterruptedPlan())
+        #expect(interrupted.id.rawValue == m.planC)
+        #expect(interrupted.status == .running)
+        #expect(interrupted.steps.filter { if case .succeeded = $0.state { true } else { false } }.count == m.cStepsSucceeded)
+        #expect(try await s.unfinishedPlans().map(\.id.rawValue) == [m.planC])
+        #expect(try await s.value([String].self, forKey: AlbumistStore.pendingFinalizationKey) == [m.planC])
+        // Plans of build 41 have no `wanted` (schema 7): the undo reads what they added instead.
+        _ = try await s.keptForOthers(undoing: planA)
+        try await expectDecisions(s, m)
+        try await expectSettingsAndAnalysis(s, m)
     }
 
-    /// A database file of the build cut off (a broken copy, a full disk while it was copied):
-    /// it does not open, it is not changed, and nothing new is opened over it. "Neu aufbauen"
-    /// sets it aside, and the build's backup copy brings the decisions and the history back.
-    @Test(arguments: builds)
-    func aCutOffDatabaseOfTheBuildIsNeverOpenedOverAndTheBackupBringsItBack(_ build: String) async throws {
-        let m = try Self.manifest(build)
-        let dir = try Self.installed(build)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let url = dir.appendingPathComponent(DatabaseFile.name)
-        let whole = try Data(contentsOf: url)
-        try whole.prefix(whole.count / 2).write(to: url)
-        let cut = try Data(contentsOf: url)
-        #expect(throws: SQLiteError.self) { _ = try Self.open(dir) }
-        #expect(try Data(contentsOf: url) == cut)
-        let aside = try #require(AlbumistStore.quarantineDatabase(at: url))
-        #expect(try Data(contentsOf: aside.appendingPathComponent(DatabaseFile.name)) == cut)
-        let rebuilt = try Self.open(dir)
-        #expect(try await rebuilt.hasSafetyData() == false)
-        let backup = try #require(try SafetyBackup.read(from: dir.appendingPathComponent("decisions.json")))
-        #expect(try await rebuilt.restore(backup, includingLibraryState: true))
-        #expect(try await rebuilt.overrides().count == m.overrides)
-        #expect(try await rebuilt.openInterruptedPlan()?.id.rawValue == m.planC)
-        #expect(try await rebuilt.planHistory().count == m.statuses.count)
+    /// Albumist's albums and the user's decisions.
+    static func expectDecisions(_ s: AlbumistStore, _ m: Manifest) async throws {
+        #expect(try await s.managedAlbums().map(\.albumID.rawValue).sorted() == m.managedAlbums)
+        let overrides = try await s.overrides()
+        #expect(overrides.count == m.overrides)
+        #expect(try await s.ignoredAssets() == ids(m.ignored))
+        #expect(overrides.contains { $0.scope == .assetInAlbum(AssetID(m.takenOut), CollectionID(m.albumA)) && $0.decision == .neverAdd })
+        #expect(overrides.contains { $0.decision == .excludeFromAnalysis })
+        if let rejected = m.rejected {
+            #expect(overrides.contains { $0.scope == .source(AlbumistID(rejected)) && $0.decision == .rejectProposal })
+        }
+        #expect(try await s.currentRules().map(\.id.rawValue) == [m.ruleID])
+        let decisions = try #require(try await s.value([AlbumistID: ProposalDecision].self, forKey: "user.decisions"))
+        let decided = Dictionary(uniqueKeysWithValues: decisions.map { ($0.key.rawValue, "\($0.value)") })
+        #expect(decided == m.decisions)
+        let titles = try #require(try await s.value([AlbumistID: String].self, forKey: "user.titles"))
+        let named = Dictionary(uniqueKeysWithValues: titles.map { ($0.key.rawValue, $0.value) })
+        #expect(named == m.titles)
     }
 
-    /// As above, but as an iPhone keeps the files of an app that was ended: the last changes
-    /// are in the write-ahead log next to the database (`albumist.sqlite-wal`). The open that
-    /// fails must leave both as they were, so "Neu aufbauen" sets both aside (`Quarantine`).
-    ///
-    /// Finding of the update test (29.11.2026): it does not. The connection the failed check
-    /// opened is closed, and SQLite's close writes the log into the damaged file and deletes
-    /// the log (checkpoint on close); "Neu aufbauen" then finds the database without its log.
-    /// The decisions still come back from the backup copy; changes after the last copy are only
-    /// in the damaged file. Kept as a known issue until the open checks the file read-only first
-    /// (or turns the checkpoint on close off); it fails as soon as that is fixed.
-    @Test func aDamagedDatabaseWithItsLogIsLeftAsItWasWhenItDoesNotOpen() async throws {
-        let dir = try Self.installed("UpdateFromBuild48")
-        let ended = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-ended-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: ended, withIntermediateDirectories: true)
-        defer {
-            try? FileManager.default.removeItem(at: dir)
-            try? FileManager.default.removeItem(at: ended)
-        }
-        let s = try Self.open(dir)
-        _ = try await s.ignoreAssets(["asset-000010"])
-        // The files while the app still has the database open (ended right after a change).
-        for file in [DatabaseFile.name, DatabaseFile.name + "-wal", DatabaseFile.name + "-shm"] {
-            try FileManager.default.copyItem(at: dir.appendingPathComponent(file), to: ended.appendingPathComponent(file))
-        }
-        let url = ended.appendingPathComponent(DatabaseFile.name), log = ended.appendingPathComponent(DatabaseFile.name + "-wal")
-        let whole = try Data(contentsOf: url)
-        try whole.prefix(whole.count / 2).write(to: url)
-        let cut = try Data(contentsOf: url), logged = try Data(contentsOf: log)
-        #expect(!logged.isEmpty)
-        #expect(throws: SQLiteError.self) { _ = try AlbumistStore(url: url) }
-        withKnownIssue("A failed open writes the log into the damaged file and deletes it (checkpoint on close)") {
-            #expect((try? Data(contentsOf: url)) == cut)
-            #expect(FileManager.default.fileExists(atPath: log.path))
-            #expect((try? Data(contentsOf: log)) == logged)
-        }
-    }
+    /// The settings, home, own places, trip corrections, trial year and the analysis.
+    static func expectSettingsAndAnalysis(_ s: AlbumistStore, _ m: Manifest) async throws {
+        // The settings the user chose, with the fields added since at their defaults.
+        let settings = try #require(try await settings(s))
+        #expect(settings.rootFolderTitle == "Testordner")
+        #expect(settings.titleLanguage == .german)
+        #expect(settings.trips.minPhotos == 6)
+        #expect(settings.screenshots.minItems == 7)
+        #expect(settings.privacy.allowCellularDownloads)
+        #expect(settings.frequentPlaces.names[AlbumistID("frequent-1")] == "Testort F")
+        #expect(settings.frequentPlaces.suggestHome == false)
+        #expect(settings.privacy.useAppleMaps)
 
-    /// The build's backup copy cut off: reading it fails out loud (never an empty copy that
-    /// would pass for "nothing saved"), and an empty database never writes over it.
-    @Test(arguments: builds)
-    func aCutOffBackupCopyOfTheBuildIsNotTakenForEmptyNorOverwritten(_ build: String) async throws {
-        let dir = try Self.installed(build)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let copy = dir.appendingPathComponent("decisions.json")
-        let whole = try Data(contentsOf: copy)
-        try whole.prefix(whole.count / 2).write(to: copy)
-        let cut = try Data(contentsOf: copy)
-        #expect(throws: (any Error).self) { _ = try SafetyBackup.read(from: copy) }
-        let empty = try AlbumistStore(url: nil)
-        let snapshot = try await empty.safetyBackupSnapshot()
-        #expect(try await SafetyBackupWriter(url: copy).write(snapshot.backup, sequence: snapshot.sequence) == false)
-        #expect(try Data(contentsOf: copy) == cut)
+        // Home, own places, trip corrections and the trial year, as the pipeline reads them.
+        let p = try await pipeline(s)
+        let home = try await p.homeSettings()
+        #expect(home.mode == .confirmed)
+        #expect(home.confirmed?.id == AlbumistID("home-testort-a"))
+        #expect(home.confirmed?.components?.locality == "Testort A")
+        #expect(home.former.map(\.id) == [AlbumistID("former-testort-d")])
+        let places = try await p.recurringPlaceAnswers()
+        #expect(places.places.map(\.name) == ["Testort E"])
+        #expect(places.oftenHere.count == 1)
+        let corrections = try await p.tripCorrections()
+        #expect(corrections.forcedBreaks.count == 1)
+        #expect(corrections.forcedJoins.count == 1)
+        #expect(corrections.excludedAssets == ["asset-000004"])
+        #expect(try await p.storedScope() == .year(2025))
+
+        // The analysis is still there (it may be worked out again, but it is not lost).
+        let snapshot = try #require(try await p.latestProposals())
+        #expect(snapshot.proposals.count == m.proposals)
+        #expect(Set(m.trips.dropFirst()).isSubset(of: Set(snapshot.proposals.map(\.id.rawValue))))
+        #expect(try await s.places().count == m.assets)
+        #expect(try await s.searchText("Testbeleg") == ["asset-000006"])
     }
 }

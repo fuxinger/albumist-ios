@@ -795,11 +795,14 @@ struct PurchaseStoreKitTests {
         try await purchaseStep(purchases, "purchase")
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         try await refund(store)
+        var reads = 0
         for _ in 0..<20 where purchases.isUnlocked {
+            reads += 1
             try await within("back on screen after the refund") { await purchases.becameActive() }
             if purchases.isUnlocked { try await Task.sleep(for: .milliseconds(500)) }
         }
-        try await traceRefundState(purchases, "back on screen after the refund")
+        // StoreKit already shows the refund here, so 1 is expected; more shows the app lagging.
+        try await traceRefundState(purchases, "back on screen after the refund (\(reads) reads)")
         #expect(!purchases.isUnlocked)
         await purchases.becameActive()
         #expect(!purchases.isUnlocked, "a second read back on screen unlocked again")
@@ -827,12 +830,15 @@ struct PurchaseStoreKitTests {
 
     /// Refunds the session's (only) purchase, then waits until StoreKit itself shows the refund in
     /// the unlock's latest transaction. Only then can any app know of it, so the app's checks start
-    /// from there. CI job 141294358606 (Mac load): after `refundTransaction` returned, StoreKit's
-    /// list and latest transaction showed the purchase unrevoked for all 11 s the test read, and
-    /// the run listener heard no refund; in the green runs before, the refund showed together with
-    /// its update, in 0.2-0.4 s, and in job 141111773431 only after more than 20 s. When StoreKit
-    /// does not show it within 45 s, the test stops red with that cause (test environment, not
-    /// app code), like a session purchase StoreKit does not list (`purchaseInSession`).
+    /// from there. Measured: CI job 141294358606, after `refundTransaction` returned, a read 11 s
+    /// later still found the list and the latest transaction unrevoked (20 reads of the app before
+    /// it did not lock either), and the run listener heard no refund; job 141111773431: no refund
+    /// within about 21 s; green runs: the refund showed with its update in 0.2-0.4 s. Whether it
+    /// comes late or never is open: 45 s is a chosen limit to find out, not a measured one. When
+    /// StoreKit does not show it in time, the test stops red with that cause (test environment, not
+    /// app code), like a session purchase StoreKit does not list (`purchaseInSession`). If the next
+    /// case says "not within 45000 ms", the refund is lost, not late: shorten the wait again and
+    /// look into the cause (the refund right after the app's `finish`; every session's id #0).
     func refund(_ store: PurchaseTestStore) async throws {
         let first = try await transactions(store).first
         let bought = try #require(first)
@@ -843,7 +849,7 @@ struct PurchaseStoreKitTests {
         let unlock = Purchases.unlockProductID
         let shown = try await within("StoreKit shows the refund", seconds: 60) { await Self.refundShown(unlock, seconds: 45) }
         let held = try await onSessionQueue("read the session's transactions after the refund") {
-            store.session.allTransactions().map { "#\($0.identifier) refunded \($0.revocationDate != nil)" }
+            store.session.allTransactions().map { "#\($0.identifier) cancelled \($0.cancelDate != nil)" }
         }
         // Its times count from the refund here ("after the buy" in its wording).
         let heard = StoreKitRunListener.shared.heard(since: heardBefore, afterBuyAt: refundedAt)

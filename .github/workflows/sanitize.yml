@@ -44,8 +44,10 @@ jobs:
   linux:
     name: Thread Sanitizer, core (Linux)
     runs-on: ubuntu-24.04
-    # Measured on a 4-core container (21.11.): build about 6 min, tests about 20-24 min.
-    timeout-minutes: 60
+    # Measured on a 4-core container (21.11.): build about 6 min, tests about 20-24 min. A slow
+    # runner takes about twice as long: TestFlight run 46262181663 (29.11.), the same 2830 tests
+    # 1.86 times slower (median) than on 28.11., the build 8 instead of 4.5 min (A39).
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,13 +63,20 @@ jobs:
         run: docker run -d --name swift -e TSAN_OPTIONS -v "$PWD:/work" -w /work swift:6.2-noble sleep infinity
       - name: Install SQLite headers
         run: docker exec swift bash .github/scripts/apt_install.sh libsqlite3-dev python3
+      - name: Build the core and its tests with Thread Sanitizer
+        # A step of its own, as in ci.yml and ui.yml since 26.11.: the watchdog counted the build,
+        # and on the slow runner of run 46262181663 its 45 min (build included) stopped tests that
+        # were all still moving (A39). The build cannot hang a test; the watchdog times the tests.
+        timeout-minutes: 25
+        run: docker exec swift swift build --build-tests --sanitize=thread
       - name: Core tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        timeout-minutes: 50
+        # About twice the slow runner's need (about 40 min there, 19-24 min on a normal one).
+        timeout-minutes: 62
         run: |
-          docker exec swift python3 .github/scripts/swift_test_watch.py --minutes 45 --log tsan-core.log -- \
-            swift test --sanitize=thread --parallel
+          docker exec swift python3 .github/scripts/swift_test_watch.py --minutes 60 --log tsan-core.log -- \
+            swift test --sanitize=thread --skip-build --parallel
       - name: Thread Sanitizer reports
         # Not when the tests never started (a cancelled job, a failed step before): no log, and
         # no finding to report; that failure shows in its own step.

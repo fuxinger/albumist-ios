@@ -697,6 +697,27 @@ class HangLimitTests(unittest.TestCase):
         for text in (ci, ui):
             self.assertIn("apt_install.sh libsqlite3-dev python3", text)
 
+    def test_the_thread_sanitizer_times_its_tests_alone(self):
+        # A39 (29.11.2026, TestFlight run 46262181663): the TSan step's 45 min counted the build too
+        # and on a slow runner stopped tests that were all still moving. Its build is a step of its
+        # own, the tests skip it, and the watchdog reports before the step's own limit.
+        text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
+        steps = job_steps(text, "linux")
+        names = [name for name, _, _ in steps]
+        runs = dict((name, run) for name, _, run in steps)
+        build, tests = "Build the core and its tests with Thread Sanitizer", "Core tests with Thread Sanitizer"
+        self.assertIn("swift build --build-tests --sanitize=thread", runs[build])
+        self.assertLess(names.index(build), names.index(tests))
+        self.assertIn("swift test --sanitize=thread --skip-build --parallel", runs[tests])
+        minutes = float(re.search(r"--minutes (\d+)", runs[tests]).group(1))
+        block = "\n" + text.split(f"- name: {tests}\n", 1)[1].split("\n      - ", 1)[0]
+        limit = int(re.search(r"\n        timeout-minutes: (\d+)", block).group(1))
+        self.assertLessEqual(minutes + 2, limit)
+        job = int(re.search(r"\n    timeout-minutes: (\d+)", job_blocks(text)["linux"]).group(1))
+        build_limit = int(re.search(r"\n        timeout-minutes: (\d+)",
+                                    "\n" + text.split(f"- name: {build}\n", 1)[1].split("\n      - ", 1)[0]).group(1))
+        self.assertLessEqual(build_limit + limit + 5, job, "setup, build and tests fit into the job's limit")
+
 
 class DraftAndReadyTests(unittest.TestCase):
     """Stage 1 (26.11.2026), evaluated: which verdict, mode and hard core tests each kind of run

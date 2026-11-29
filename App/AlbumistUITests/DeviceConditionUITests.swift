@@ -1038,6 +1038,21 @@ final class DeviceConditionUITests: XCTestCase {
         // the next launch; no element shows what iOS still does with the ended app.
         sleep(2)
         start(["-AlbumistUITestSlowAnalysis", "-AlbumistUITestLaunchAnalysis"])
+        // The app's own start first, a finding of its own with its time: in UI run 46194213066
+        // (job 141145919700) "Albumist wird geladen" stood about 80 s, the 60 s below ran out in
+        // it, and the test said the analysis did not go on, which it then did. The analysis
+        // starts only after the load (`AlbumistApp`); 15 s as every start (`startsAfterPlan` in
+        // AlbumistFlowUITests). The app's load steps are in the log (`UI_FACT app load …`).
+        let loadStarted = Date()
+        // The tabs, not only no spinner: right after the launch neither may be on screen yet.
+        let loaded = app.tabBars.firstMatch.waitForExistence(timeout: 120)
+        let loadSeconds = Date().timeIntervalSince(loadStarted)
+        print("UI_TIMING app loaded after the relaunch \(String(format: "%.1f", loadSeconds)) s (\(loaded ? "loaded" : "still loading"))")
+        if !loaded || loadSeconds > 15 {
+            print("UI_FACT load after the relaunch: still loading \(app.activityIndicators["Albumist wird geladen"].exists), state \(app.state.rawValue)")
+            shot("06-slow-load-after-relaunch")
+            XCTFail("Albumist needed \(Int(loadSeconds)) s to load after the relaunch\(loaded ? "" : " and was still loading")")
+        }
         let restarted = waitStable("analysis runs by itself after relaunch", timeout: 60, stableChecks: 1) { analysisRunning || analysisIdle }
         XCTAssertTrue(restarted, "After the app was opened again the analysis did not go on")
         XCTAssertFalse(app.buttons["Fortsetzen"].exists, "After the app was opened again the analysis waits for a tap")

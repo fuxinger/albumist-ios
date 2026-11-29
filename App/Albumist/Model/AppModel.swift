@@ -733,6 +733,9 @@ final class AppModel {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        // Each step's end in the UI test's watch file (`MainThreadWatch.noteLoadStep`).
+        let step = MainThreadWatch.shared.noteLoadStep
+        step("begin")
         do {
             // The folder is made and marked off the main thread: in UI run 45589509156 its file
             // calls (setResourceValues) held the main thread at launch.
@@ -747,6 +750,7 @@ final class AppModel {
             let url = UITestSupport.databaseURL(real)
             let store = try await Task.detached(priority: .userInitiated) { try AlbumistStore(url: url) }.value
             self.store = store
+            step("store")
             // Where the analysis got to (UserDefaults, restored by a device backup) belongs to
             // this database only; the database folder is not backed up (review of 9f0bc40).
             let identity = try await store.identity()
@@ -764,6 +768,7 @@ final class AppModel {
             access = await library.access()
             // A rebuilt (or newly restored) database gets the user's decisions back first.
             await restoreFromBackupIfNeeded(store)
+            step("restore")
             lastSafetyBackup = Self.safetyBackupDate()
             do {
                 // Fields added by an update come from the defaults (plugin review 15.11., K3).
@@ -782,6 +787,7 @@ final class AppModel {
             userTitles = try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:]
             let map = await Task.detached(priority: .userInitiated) { try? WorldMapResource.load() }.value
             worldMap = map
+            step("settings-map")
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
                 analyzer: UITestSupport.analyzer(VisionAnalyzer()),
@@ -798,8 +804,11 @@ final class AppModel {
             // A plan that finished right before the app was closed stores its results now,
             // before the album check in `refreshDerived` compares: what the plan changed is not
             // the user's doing (plugin review W2).
+            step("pipeline")
             await finishPendingFinalizations()
+            step("finalize")
             await refreshDerived()
+            step("derived")
             // A plan that stopped half way (app closed during "Jetzt umsetzen") is offered
             // on the overview: continue or take back.
             interruptedPlan = try? await store.openInterruptedPlan()
@@ -811,6 +820,7 @@ final class AppModel {
             case .noPhotoAccess: phase = .noAccess
             case .main: phase = .ready
             }
+            step("ready")
         } catch {
             phase = .failed(error.localizedDescription)
         }

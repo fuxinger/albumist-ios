@@ -335,6 +335,22 @@ final class MainThreadWatch: @unchecked Sendable {
         fileLock.unlock()
     }
 
+    /// "~ <seconds since 1970> <step>" in the runner's file (`UITestLifecycle.loadFact`): when each
+    /// step of the app's start (`AppModel.load`) was done. Device test03 in UI run 46194213066
+    /// (job 141145919700) showed "Albumist wird geladen" for about 80 s after the relaunch, with
+    /// the main thread free; which await took the time was not in the log. Without the file
+    /// (not a UI test) nothing is written.
+    func noteLoadStep(_ step: String) {
+        lock.lock()
+        let file = stressFile
+        lock.unlock()
+        guard let file else { return }
+        let line = "~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + "\n"
+        fileLock.lock()
+        file.write(Data(line.utf8))
+        fileLock.unlock()
+    }
+
     private func setActive(_ value: Bool) {
         lock.lock()
         active = value

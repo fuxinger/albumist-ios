@@ -36,7 +36,7 @@ enum UITestStalls {
                 print("UI_FACT main work \(line.dropFirst(2))")
                 continue
             }
-            if let fact = UITestLifecycle.fact(line) {
+            if let fact = UITestLifecycle.fact(line) ?? UITestLifecycle.loadFact(line) {
                 print(fact)
                 continue
             }

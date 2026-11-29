@@ -163,14 +163,15 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Tests
 
-    /// The one pass of Apple's audit (rebuild stage S5, 29.11.2026): every main screen once where
-    /// it opens, German, light, default text size, on the small iPhone with Reduce Motion: the
-    /// welcome (on a fresh simulator), the start page after the analysis, an area's suggestions
-    /// and one suggestion, the starter plan, the atlas, "Unsortiert", "Alben", the settings and
-    /// the search (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
+    /// Apple's audit of the calm main screens (rebuild stage S5, 29.11.2026), in two launches on
+    /// the small iPhone with Reduce Motion: German, light, default text size, and English, dark,
+    /// the largest accessibility size (as test1-3 audited them before S5). Each time the start
+    /// page after the analysis, an area's suggestions and one suggestion, the starter plan, the
+    /// atlas, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
+    /// simulator (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
     /// The audit's retry rule is the one of CLAUDE.md (`afterTwoHangs`, `contrastHangRetry`).
-    /// Dark mode, the largest text, English, the largest iPhone and Increase Contrast are image
-    /// tests (`ScreenImageTests`), with the checks of our own listed above.
+    /// Increase Contrast, the largest iPhone and the screens the short walk does not open are
+    /// image tests (`ScreenImageTests`), with the checks of our own listed above.
     func test6_MainScreensAuditedOnce() {
         continueAfterFailure = true
         launch()
@@ -178,12 +179,18 @@ final class AccessibilityUITests: XCTestCase {
         if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) { check("audit onboarding welcome") }
         onboardAndSeed(checking: false)
         walk("audit", .german, short: true)
-        if tap(searchTabButton(), "audit search tab") {
-            UITestWait.appears(app.searchFields.firstMatch, "audit search field shown", timeout: 10)
-            UITestWait.never("audit no keyboard before the search field is tapped", for: 1) { app.keyboards.firstMatch.exists }
-            check("audit search")
-        }
+        auditSearch("audit")
+        launch(english: true, textSize: Self.largestText, dark: true)
+        walk("audit en xxxl dark", .english, english: true, short: true)
+        auditSearch("audit en xxxl dark", english: true)
         finish("main screens audited once")
+    }
+
+    private func auditSearch(_ tag: String, english: Bool = false) {
+        guard tap(searchTabButton(), "\(tag) search tab") else { return }
+        UITestWait.appears(app.searchFields.firstMatch, "\(tag) search field shown", timeout: 10)
+        UITestWait.never("\(tag) no keyboard before the search field is tapped", for: 1) { app.keyboards.firstMatch.exists }
+        check("\(tag) search", english: english)
     }
 
     /// Onboarding, demo library and its analysis, when the app is at its first start. Test 1

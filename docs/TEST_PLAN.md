@@ -124,9 +124,9 @@ genannt), 2 📱, 1 ⛔, 39 ⚪. In Spalte 3 heißt „UI test…“ `AlbumistFl
 | A9 Offline | ✅ | PlaceResolution: offline…; AnalysisReliability: runInTheAppGoesOnWhenTheGeocoderRefuses; PurchaseStoreKit: offlineSaysSo…; UI: Gerät `test04_UnreadableICloudOfflineComplete` (Länder aus der Offline-Karte, Orte warten, keine Fehlerschleife) | — |
 | A10 Mitteilungen abgelehnt | ✅ | UI: `test1_FullFlow` (lehnt die Mitteilungsfrage ab, danach der ganze Ablauf bis zum Beleg), Gerät `test10_EmptyLibrary` (Einstieg mit „Nicht erlauben“) | — |
 | A11 Kleine/große Geräte, Querformat | ✅ | Bildtest: jeder Hauptbildschirm bei 375 und 440 pt; UI: Audit test6 auf dem kleinen iPhone (SE, 375 pt), alle übrigen UI-Tests auf dem iPhone 18 Pro (`.github/ui-groups.json`) | Querformat entfällt: Version 1 nur Hochformat (DECISIONS, `App/project.yml`, geprüft von `theAppIsPortraitOnlyOnIPhone`); das größte iPhone (Pro Max) läuft nicht im UI-Lauf |
-| A12 Dunkelmodus | ✅ | Bildtest: dunkel bei größter Schrift und dunkel mit erhöhtem Kontrast, Bilder im Log; ContrastTests (Farben); bis S5 AccessibilityUITests test1, test3, test5; Befunde lassen die Tests scheitern (vorher Flow-test2, entfernt 18.11.2026) | Lücke G5-06 (unten) |
+| A12 Dunkelmodus | ✅ | Apples Audit dunkel: `test6_MainScreensAuditedOnce`, zweiter Start (englisch, dunkel, größte Schrift) über die ruhigen Hauptbildschirme; Bildtest: jeder Bildschirm dunkel bei größter Schrift und dunkel mit erhöhtem Kontrast (eigene Prüfungen, Bilder im Log); `ContrastTests` (Farben, Linux); bis S5 AccessibilityUITests test1, test3, test5; Befunde lassen die Tests scheitern (vorher Flow-test2, entfernt 18.11.2026) | Lücke G5-06 (unten) |
 | A13 Sehr große Schrift | ⚪ | Bildtest (seit S5, vorher AccessibilityUITests test1 und test3): alle Hauptbildschirme bei der größten Schrift, deutsch und englisch, einzeiliger abgeschnittener Text und Text aus dem Bildschirm lassen ihn scheitern (vorher Flow-test2, entfernt 18.11.2026); der Bildtest misst die Länderzeilen im Atlas (`checkAtlasRows`, G3-01), `layout_rule.py` (Linux) lehnt feste Symbol-Breiten ab (G3-07) | offen: G3-01 und G3-07 sind behoben (19.11.), der Atlas-Test ist noch nicht am Mac gelaufen. Umbrochener Text, der unten abgeschnitten wird, fällt dem Test sonst weiter nicht auf (gleiches Muster wie G3-01: Albumzeilen im Tab „Alben“, nicht behoben). Sperrt nicht: nur Darstellung bei der größten Schrift |
-| A14 VoiceOver / Prüfung | ✅ | AccessibilityUITests test6 (Apples Audit einmal; Befunde lassen den Test scheitern, ebenso ein Bildschirm, dessen Prüfung zweimal nicht fertig wird); Etiketten und Symbolnamen im Bildtest; in den Ablauf-Tests nur protokolliert: ganzer Ablauf test1, 1b („Zu Album hinzufügen“, Ignorieren-Hinweis), 1d, test4–6, Suche | 📱 echter VoiceOver-Durchgang (unten); Lücke G5-06 (unten) |
+| A14 VoiceOver / Prüfung | ✅ | AccessibilityUITests test6 (Apples Audit in zwei Starts: deutsch hell normale Schrift, englisch dunkel größte Schrift; Befunde lassen den Test scheitern, ebenso ein Bildschirm, dessen Prüfung zweimal nicht fertig wird); Etiketten und Symbolnamen im Bildtest; in den Ablauf-Tests nur protokolliert: ganzer Ablauf test1, 1b („Zu Album hinzufügen“, Ignorieren-Hinweis), 1d, test4–6, Suche | 📱 echter VoiceOver-Durchgang (unten); Lücke G5-06 (unten) |
 | A15 Weniger Bewegung | ⚪ | AnalysisDisplay: mosaicMovesOnlyWhileWorking (das Mosaik steht mit „Bewegung reduzieren“); UI: die Gruppe `contrast` läuft mit „Bewegung reduzieren“; die Sortier-Show im Bildtest (bis S5 wendete `test3_LargestTextDarkModeReduceMotion` das Startpaket an) | offen: ob Sortier-Show, Atlas und Karte die Bewegung wirklich zurücknehmen, zeigen nur Bildschirmfotos, kein Assert. Sperrt nicht: Komfort, nichts an Fotos |
 | A16 Deutsch und Englisch | ✅ | appShipsEnglish; ProposalCuration: englishTitles; App: LocalizationTests; Bildtest englisch, normale und größte Schrift (übrig gebliebene deutsche Wörter und Platzhalter lassen ihn scheitern; bis S5 `test2_EnglishMainScreens`) | bekannte Grenze: Städtenamen bleiben nach einem Sprachwechsel in der alten Sprache (G1-03, KNOWN_LIMITATIONS) |
 | A17 Zeitzonen, Zeitumstellung | ✅ | TripTimeZone: 11 Tests (Reise über Zonen, Rückkehr ohne Foto); ProposalCuration: aTripEndsOnTheDateWhereItEnded; dayTripUsesDestinationCalendar…; Ortszeit der Fotos (P1-15): LocalTimeTests, CountryTimeZoneTests, LocalTimePipelineTests | — |
@@ -509,8 +509,9 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
 45–60 Mac-Minuten je vollem Lauf, häufigste Quelle falscher Rots) ist ersetzt durch:
 
 - **Bildtests** `App/AlbumistTests/ScreenImageTests.swift` (im Mac-Job von CI, Sekunden statt
-  Minuten): Willkommen, Zugriff, Startseite, Vorschläge, Vorschlag, Atlas, Land, Mediathek,
-  Foto-Ansicht, Alben, Verlauf, Einstellungen, Suche, Vorschau eines Plans, Sortier-Show,
+  Minuten): Willkommen, Zugriff, Startseite, Vorschläge, Vorschlag, Atlas, Teilen-Bild des
+  Atlas, Land, Mediathek, Foto-Ansicht, Alben, Verlauf, Einstellungen, Suche leer und mit
+  getippter Suche („Roma 2024 qwzx“: Chips, Treffer, „nicht erkannt“), Vorschau eines Plans, Sortier-Show,
   Ergebnis und Beleg (der Plan in einer Mediathek im Speicher ausgeführt, nichts erreicht Fotos),
   je in sieben Varianten (`ScreenVariant.all`):
   deutsch hell 375, deutsch dunkel 375 größte Schrift, englisch hell 375, englisch 375 größte
@@ -519,22 +520,29 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
   Pixelvergleich). Geprüft wird an einer hohen Seite (nichts gescrollt) über die
   Barrierefreiheits-Elemente; die Regeln stehen in `Sources/AlbumistTestSupport/ScreenChecks.swift`
   und sind auf Linux an kaputter Eingabe bewiesen (`ScreenChecksTests`); am Mac beweist
-  `theChecksCatchBrokenViews`, dass kaputte Ansichten durchfallen.
+  `theChecksCatchBrokenViews`, dass kaputte Ansichten durchfallen. Jeder Bildschirm muss etwas
+  nur von sich zeigen (`Screen.expected`: eine Kennung wie `plan.apply`, einen Titel oder einen
+  Reisenamen), sonst scheitert er: die Tab-Leiste allein besteht nicht. Läuft eine Seite über die
+  7.000 pt hinaus, scheitert sie (`RenderedScreen.overflow`), statt nur zum Teil geprüft zu werden.
 - **Sprache**: `Text` nimmt seine Wörter aus der Locale der Ansicht, `String(localized:)` aus der
   Sprache des Testlaufs. Deshalb zeichnet jeder Lauf nur die Varianten seiner Sprache
   (`ScreenVariant.forThisRun`): die App-Tests von CI (englisch, `ALBUMIST_SCREEN_LANGUAGE=en`)
   die englischen, ein zweiter Durchgang nur von `ScreenImageTests` mit `-testLanguage de
-  -testRegion DE` (Schritt „Screen images in German“ in `ci.yml` und `ui.yml`, geprüft von
-  `test_workflows.py` `ScreenImageLanguageTests`) die deutschen. Ein Bild in der falschen Sprache
+  -testRegion DE` (Schritt „Screen images in German“ in `ci.yml` und `ui.yml`, eigenes Limit
+  15 Minuten, rot, wenn er keine Zeile `SCREEN_LANGUAGE de`, keinen Bildschirm oder keinen Testfall
+  zeigt; geprüft von `test_workflows.py` `ScreenImageLanguageTests`) die deutschen. Ein Bild in der falschen Sprache
   besteht nie still: `theRunDrawsInItsOwnLanguage` lässt einen Durchgang scheitern, der nicht in
   der verlangten Sprache läuft, jeder deutsche Bildschirm scheitert an einem englischen
   Oberflächenwort (`ScreenChecksTests.anEnglishWordFailsOnlyInGerman`), jeder englische an einem
   deutschen, und `theChecksCatchBrokenViews` verlangt in jedem Durchgang beide Wege
   („Vorschläge“/„Einstellungen“ bzw. „Suggestions“/„Settings“).
-- **Apples Audit einmal**: `AccessibilityUITests.test6_MainScreensAuditedOnce` in der Gruppe
-  `contrast` (kleines iPhone, weniger Bewegung, nach dem Mac-Job von CI): Willkommen, ein kurzer
-  Rundgang (ohne die „… lower“-Stellen) und die Suche, deutsch, normale Schrift; die Regel „hängt
-  die Kontrastprüfung zweimal, einmal wiederholen“ bleibt (`confirmContrast`, `contrastHangRetry`).
+- **Apples Audit**: `AccessibilityUITests.test6_MainScreensAuditedOnce` in der Gruppe
+  `contrast` (kleines iPhone, weniger Bewegung, nach dem Mac-Job von CI), in zwei Starts: deutsch,
+  hell, normale Schrift (dazu einmal das Willkommen) und englisch, dunkel, größte Schrift (wie
+  vor S5 test1–3). Jedes Mal ein kurzer Rundgang (ohne die „… lower“-Stellen: Startseite,
+  Vorschläge, ein Vorschlag, Startpaket-Vorschau, Atlas, Unsortiert, Alben, Einstellungen) und die
+  leere Suche; die Regel „hängt die Kontrastprüfung zweimal, einmal wiederholen“ bleibt
+  (`confirmContrast`, `contrastHangRetry`).
   Die Gruppe `accessibility` gibt es nicht mehr.
 
 | Eigene Prüfung des Rundgangs | jetzt |
@@ -550,8 +558,10 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
 | „Animation überspringen“ in Reichweite (P3-18) | Bildtest `checkSkipInReach` (Sortier-Show auf Bildschirmgröße); `theSkipButtonIsInReach` |
 | „+N“ im Mosaik (P3-18) | Bildtest `theMosaicsCountIsShownInFullAtTheLargestSize` (jetzt ein Fehler statt nur `UI_FACT`); `theMosaicsCountIsShownInFull` |
 | Querformat (test4) | `ScreenChecksTests.theAppIsPortraitOnlyOnIPhone` (Info.plist nur Hochformat, nur iPhone) |
-| Apples Audit (Kontrast, Tippflächen, abgeschnittener Text, Beschreibungen) | `test6_MainScreensAuditedOnce` (deutsch, normale Schrift, ohne erhöhten Kontrast, Absatz unten); Farben: `ContrastTests`, `PhotoTintTests` (Linux) |
-| Vorschau, Ergebnis, Beleg, Land, Foto-Ansicht (bis S5 test1–3 deutsch, englisch, größte Schrift, dunkel) | Bildtest in allen sieben Varianten (eigene Prüfungen); Apples Audit deutsch bei normaler Schrift in test6 nur für die Vorschau (sein kurzer Rundgang öffnet Land, Foto, Ergebnis und Beleg nicht) |
+| Apples Audit (Kontrast, Tippflächen, abgeschnittener Text, Beschreibungen) | `test6_MainScreensAuditedOnce`: deutsch hell normale Schrift und englisch dunkel größte Schrift, ohne erhöhten Kontrast (Absatz unten); Farben: `ContrastTests`, `PhotoTintTests` (Linux) |
+| Vorschau, Ergebnis, Beleg, Land, Foto-Ansicht (bis S5 test1–3 deutsch, englisch, größte Schrift, dunkel) | Bildtest in allen sieben Varianten (eigene Prüfungen); Apples Audit in test6 nur für die Vorschau, in beiden Starts (sein kurzer Rundgang öffnet Land, Foto, Ergebnis und Beleg nicht) |
+| Getippte Suche: Chips, Treffer, „nicht erkannt“ (bis S5 test1–3 nach dem Tippen) | Bildtest `searchResults` in allen sieben Varianten, scheitert ohne Chip „nicht erkannt“ / „not recognized“; Apples Audit nur der leeren Suche (test6) |
+| Teilen-Bild des Atlas (bis S5 test1–3 „share sheet“) | Bildtest `atlasShare` (`ShareCardSheet`) in allen sieben Varianten; das Teilen-Blatt von iOS selbst prüft kein Test mehr (gehört Apple) |
 
 **Erhöhter Kontrast ohne Apples Audit.** Seit S5 läuft Apples Audit (`performAccessibilityAudit`)
 nicht mehr mit „Kontrast erhöhen“: die Gruppe `contrast` hat kein `increase_contrast` mehr, test6
@@ -563,7 +573,10 @@ prüft bei normalem Kontrast. Stattdessen:
   (`de-light-375-contrast`, `de-dark-375-contrast`) und prüfen dort Etiketten, Platzhalter,
   Sprache und abgeschnittenen Text; die Bilder sieht Fuchs einmal an.
 Nicht mehr abgedeckt ist Apples eigene Kontrastmessung an gezeichneten Pixeln bei erhöhtem
-Kontrast (z. B. Text auf der Fotofarbe, W7/W18): bei normalem Kontrast misst test6 sie weiter.
+Kontrast (z. B. Text auf der Fotofarbe, W7/W18): bei normalem Kontrast misst test6 sie weiter,
+hell (deutsch) und dunkel (englisch, größte Schrift), aber nur auf den Bildschirmen seines kurzen
+Rundgangs; Land, Foto-Ansicht, Ergebnis, Beleg, getippte Suche und das Teilen-Bild misst Apples
+Audit gar nicht mehr, dort gelten nur die eigenen Prüfungen der Bildtests.
 Zurückholen ließe sie sich mit `increase_contrast` an der Gruppe `contrast` (ein Neustart des
 Simulators, rund 5 Minuten).
 

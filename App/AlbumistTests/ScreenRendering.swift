@@ -108,6 +108,18 @@ final class RenderedScreen {
             .map { $0.convert($0.bounds, to: nil) }
     }
 
+    /// How far the tallest view that scrolls up and down runs past its frame (0: everything fits):
+    /// a page longer than the window is checked only in part, which must not pass quietly.
+    func overflow() -> CGFloat {
+        ScreenTree.views(in: window, of: UIScrollView.self)
+            .filter { !$0.isHidden && $0.bounds.height > 1 }
+            .map { $0.contentSize.height + $0.adjustedContentInset.top + $0.adjustedContentInset.bottom - $0.bounds.height }
+            .max().map { max(0, $0) } ?? 0
+    }
+
+    /// Whether the screen shows one of `expected` (`ScreenTree.shows`).
+    func shows(_ expected: [String]) -> Bool { ScreenTree.shows(elements(), expected) }
+
     func navigationBar() -> CGRect? { ScreenTree.views(in: window, of: UINavigationBar.self).first.map { $0.convert($0.bounds, to: nil) } }
     func tabBar() -> CGRect? { ScreenTree.views(in: window, of: UITabBar.self).first.map { $0.convert($0.bounds, to: nil) } }
 
@@ -121,8 +133,11 @@ final class RenderedScreen {
 enum ScreenRendering {
     /// Draws `view` in a window of the variant's size, or `height` tall (the whole page at once,
     /// for the checks: nothing needs scrolling, so no screen is checked at a scrolled position),
-    /// with the variant's traits, and waits until the screen stands still (at most about 2 s).
-    static func render(_ view: some View, _ variant: ScreenVariant, height: CGFloat? = nil, model: AppModel) async throws -> RenderedScreen {
+    /// with the variant's traits, waits until it shows one of `expecting` (its own content, at
+    /// most about 6 s: a search, a plan or a receipt is made after the first frame), and then until
+    /// it stands still (at most about 2 s).
+    static func render(_ view: some View, _ variant: ScreenVariant, height: CGFloat? = nil, model: AppModel,
+                       expecting: [String] = []) async throws -> RenderedScreen {
         let root = view
             .environment(model)
             .environment(Purchases.shared)
@@ -144,6 +159,12 @@ enum ScreenRendering {
         window.isHidden = false
         window.layoutIfNeeded()
         let rendered = RenderedScreen(window: window, variant: variant)
+        var waits = 0
+        while !expecting.isEmpty, waits < 30, !rendered.shows(expecting) {
+            try? await Task.sleep(for: .milliseconds(200))
+            window.layoutIfNeeded()
+            waits += 1
+        }
         await settle(rendered)
         return rendered
     }
@@ -269,6 +290,16 @@ enum ScreenTree {
         }
         guard object.responds(to: NSSelectorFromString("accessibilityIdentifier")) else { return "" }
         return object.value(forKey: "accessibilityIdentifier") as? String ?? ""
+    }
+
+    /// Whether `elements` hold one of `expected`: "x.y" an identifier, "x." any identifier that
+    /// starts with it, any other entry a label that contains it.
+    static func shows(_ elements: [ScreenChecks.Element], _ expected: [String]) -> Bool {
+        expected.contains { entry in
+            if entry.hasSuffix(".") { return elements.contains { $0.identifier.hasPrefix(entry) } }
+            if entry.contains("."), !entry.contains(" ") { return elements.contains { $0.identifier == entry } }
+            return elements.contains { $0.label.contains(entry) }
+        }
     }
 
     /// Every view of type `T` below `root`.

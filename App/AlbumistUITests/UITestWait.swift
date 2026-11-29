@@ -251,6 +251,34 @@ enum UITestWait {
         }
     }
 
+    /// One look at the app's screen right after a launch, where a missing accessibility server of
+    /// the app is no answer yet: device test01 in UI run 45552393361 (load over 300, the process
+    /// took two minutes to show) failed with "Failed to get matching snapshots: Error getting main
+    /// window kAXErrorServerNotFound" while waiting for the tab bar, with nothing wrong in the app.
+    /// Only that message is taken as expected (non-strict); the look then counts as "not yet",
+    /// the caller's wait looks again, and every such look is a counted flaky retry
+    /// (`UI_FLAKY_RETRY <Class.test>`), never silent. Any other failure stays a failure.
+    static func lookAfterLaunch(_ what: String, in test: XCTestCase, _ look: () -> Bool) -> Bool {
+        final class Seen: @unchecked Sendable { var serverMissing = false }
+        let seen = Seen()
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { issue in
+            let match = issue.compactDescription.contains("kAXErrorServerNotFound")
+            if match { seen.serverMissing = true }
+            return match
+        }
+        var answer = false
+        XCTExpectFailure("The app's accessibility server was not there yet on a busy simulator", options: options) {
+            answer = look()
+        }
+        guard !seen.serverMissing else {
+            print("UI_FLAKY_RETRY \(testID(test)) the app's accessibility server was not found \(what), looked again")
+            return false
+        }
+        return answer
+    }
+
     /// Brings `app` back to the front and waits until iOS has it there. On a starved CI Mac
     /// XCTest's `activate()` can fail on its own: device test03 in UI run 44582675590 (load 674)
     /// stopped with "Failed to activate application ... (current state: Running Background)"
@@ -266,6 +294,7 @@ enum UITestWait {
         let start = Date()
         for attempt in 1...3 {
             let seen = Seen()
+            let asked = Date()
             let options = XCTExpectedFailure.Options()
             options.isStrict = false
             options.issueMatcher = { issue in
@@ -276,7 +305,7 @@ enum UITestWait {
             XCTExpectFailure("XCTest could not activate the app on a busy simulator", options: options) {
                 app.activate()
             }
-            let front = app.wait(for: .runningForeground, timeout: 15)
+            let front = inForeground(app, since: asked, within: 15)
             if front {
                 if attempt > 1 || seen.failedActivation {
                     print("UI_TIMING wait app in the foreground \(why) \(Int(Date().timeIntervalSince(start) * 1000)) ms, attempt \(attempt)")
@@ -295,11 +324,20 @@ enum UITestWait {
         return false
     }
 
-    /// "DeviceConditionUITests.test03_…" for UI_FLAKY_RETRY (XCTest's name is "-[Module.Class test]").
-    static func testID(_ test: XCTestCase) -> String {
-        let parts = test.name.trimmingCharacters(in: CharacterSet(charactersIn: "-[]")).split(separator: " ")
-        let type = parts.first.flatMap { $0.split(separator: ".").last }.map(String.init) ?? String(describing: Swift.type(of: test))
-        return "\(type).\(parts.last.map(String.init) ?? "unknown")"
+    /// True once XCTest reads `app` in the foreground or the app wrote that it became active after
+    /// `since` (its watch file, `UITestLifecycle.inForeground`), whichever comes first; false
+    /// after `seconds`. In UI run 45552393361 (device test03) the app was active a second after
+    /// it was brought to the front while XCTest read state 3 for 15 s more: that stale state alone
+    /// made the counted retry, as the stale state 4 after a Home press did (`toBackground`).
+    private static func inForeground(_ app: XCUIApplication, since: Date, within seconds: TimeInterval) -> Bool {
+        holds(timeout: seconds, interval: 0.25) {
+            let state = app.state
+            if state == .runningForeground { return true }
+            guard let text = try? String(contentsOfFile: UITestStalls.path, encoding: .utf8),
+                  let active = UITestLifecycle.inForeground(text, since: since.timeIntervalSince1970) else { return false }
+            print("UI_FACT app reported active at \(UITestLifecycle.clock(active)) UTC, XCTest state \(state.rawValue)")
+            return true
+        }
     }
 
     /// `condition` never holds for `seconds` (checked every half second): the check that
@@ -338,5 +376,15 @@ enum UITestWait {
             print("UI_STEP_MISSING \(what) (timeout \(Int(timeout)) s)")
             XCTFail("Not within \(Int(timeout)) s: \(what)", file: file, line: line)
         }
+    }
+}
+
+@MainActor
+extension UITestWait {
+    /// "DeviceConditionUITests.test03_…" for UI_FLAKY_RETRY (XCTest's name is "-[Module.Class test]").
+    static func testID(_ test: XCTestCase) -> String {
+        let parts = test.name.trimmingCharacters(in: CharacterSet(charactersIn: "-[]")).split(separator: " ")
+        let type = parts.first.flatMap { $0.split(separator: ".").last }.map(String.init) ?? String(describing: Swift.type(of: test))
+        return "\(type).\(parts.last.map(String.init) ?? "unknown")"
     }
 }

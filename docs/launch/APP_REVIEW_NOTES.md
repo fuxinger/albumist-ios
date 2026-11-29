@@ -10,7 +10,10 @@ Demo-Zugangsdaten leer. Knopfnamen stehen in „…“, Satzzeichen außerhalb, 
 Punkt gehöre zum Knopf.
 
 Plugin-Prüfung 15.11.2026, K6: Prüfgeräte haben oft nur wenige Fotos ohne Ort, dann gibt es nichts
-vorzuschlagen. Seit 16.11. erklärt die Übersicht das und bietet Beispielfotos an.
+vorzuschlagen. Seit 16.11. erklärt die Startseite „Vorschläge“ das und bietet Beispielfotos an.
+Stand Design-Welle 1 (20.11.): Einführung ohne Bereiche und ohne Jahreswahl, Startseite mit Fotokarten,
+„Anlegen“ auf einer Karte legt ein neues Album sofort an (mit „Widerrufen“), der Knopf der Vorschau heißt
+„Jetzt anlegen“.
 
 ## Vor dem Einreichen (sonst droht Ablehnung)
 
@@ -22,8 +25,8 @@ vorzuschlagen. Seit 16.11. erklärt die Übersicht das und bietet Beispielfotos 
 - [ ] In-App-Kauf `app.albumist.ios.unlock` angelegt, mit Prüf-Screenshot, **an Version 1.0
       angehängt** (`LAUNCH_CHECKLIST.md`).
 - [ ] Bildschirmaufnahme nach dem Drehbuch unten gemacht, `[LINK-VIDEO]` im Block ersetzt.
-- [ ] Absatz „[MAP] Map“: nur mit Karte im Build; dann „[MAP] “ löschen und „[label from the
-      build]“ durch den Namen der Einstellung ersetzen. Ohne Karte den ganzen Absatz streichen.
+- [ ] Absatz „[MAP] Map“: nur mit Karte im Build (A43); dann „[MAP] “ löschen. Ohne Karte den
+      ganzen Absatz streichen. Der Schalter ist „Refine places online“ (wie für Ortsnamen, 29.11.).
 - [ ] Texte unten mit dem eingereichten Build abgleichen (Knopfnamen, Karte, Einstellungen).
       „Full Version“ (großes V) ist der Abschnittsname ab dem Design-Paket; im Build davor
       heißt er „Full version“.
@@ -35,11 +38,11 @@ vorzuschlagen. Seit 16.11. erklärt die Übersicht das und bietet Beispielfotos 
 Albumist finds the trips, places, and other themes in the user’s own photo library and, after showing a preview, creates real albums for them in the Photos app. Everything can be undone. All analysis happens on the device; there is no account and no developer server.
 
 See everything in about one minute:
-1. Launch the app, tap “Let’s Go”, keep the preselected areas, and tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). On “Try a test run first?”, keep “The whole library” and tap “Start Analysis”.
-2. If the device has only a few photos, or none with location data, there is nothing to suggest yet. The overview then says so (“Not Enough Photos Yet” or “No Photos Yet”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
-3. After a few seconds of analysis, the overview shows suggestions. Tap “Review N Suggestions” or the starter set “Create N Albums for Free”, look at the preview (nothing changes until you confirm), and tap “Create Albums Now”. The albums appear in Photos under Collections › Albums.
+1. Launch the app, tap “Let’s Go”, then “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
+2. If the device has only a few photos, or none with location data, there is nothing to suggest yet. The start page (“Suggestions”) then says so (“Not Enough Photos Yet” or “No Photos Yet”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
+3. After a few seconds of analysis, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, look at the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away and then shows “Undo”; anything that changes one of the user’s own albums always shows the preview first.
 4. “Undo” on the result card reverts everything. Settings › “History and Undo” lists exactly what was done.
-5. Settings › “Remove Sample Photos” deletes all of the app’s sample photos, including ones that were edited or added to other albums, plus the albums made only from them. The app finds these photos by their stored identifiers; iOS asks for confirmation before deleting, and the photos then stay in Recently Deleted for 30 days. All other photos and albums are never touched. Removing requires full photo access and isn’t possible while the app is applying changes; the app explains this if needed.
+5. Settings › “Remove Sample Photos” deletes all of the app’s sample photos, including ones that were edited or added to other albums, plus the albums made only from them. The app finds these photos by their stored identifiers; iOS asks for confirmation before deleting, and the photos then stay in Recently Deleted for 30 days. All other photos and albums are never touched. Removing requires full photo access and isn’t possible while the app is creating albums; the app explains this if needed.
 
 Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
@@ -47,7 +50,7 @@ Privacy: Photos are never uploaded, and all analysis happens on the device. If �
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
-[MAP] Map (“Your World”): The globe and trip replay use the photos’ own locations. Map images are loaded from Apple’s map service, only for the visible area; Settings › “[label from the build]” turns this off.
+[MAP] Map (“Your World”): The map and trip replay use the photos’ own locations. The map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips are sent. It follows the same setting as place names: with Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -61,28 +64,28 @@ einer Vorschau echte Alben in der Fotos-App an. Alles lässt sich rückgängig m
 läuft auf dem Gerät; es gibt kein Konto und keinen Server des Entwicklers.
 
 **Alles in etwa einer Minute sehen**
-1. App starten, auf „Los geht’s“ tippen, die vorausgewählten Bereiche unverändert lassen und auf
-   „Weiter“ tippen. Wenn iOS nach dem Fotozugriff fragt, „Vollen Zugriff erlauben“ wählen (Alben
-   lassen sich nur mit vollem Zugriff anlegen). Im Schritt „Erst ein Probelauf?“ die Auswahl „Die
-   ganze Mediathek“ beibehalten und auf „Analyse starten“ tippen.
+1. App starten, auf „Los geht’s“ und dann auf „Weiter“ tippen. Wenn iOS nach dem Fotozugriff fragt,
+   „Vollen Zugriff erlauben“ wählen (Alben lassen sich nur mit vollem Zugriff anlegen). Die Analyse
+   beginnt gleich.
 2. Hat das Gerät nur wenige Fotos oder keine mit Ortsangabe, gibt es noch nichts vorzuschlagen.
-   Die Übersicht sagt das („Noch zu wenige Fotos“ / „Noch keine Fotos“) und bietet **„Mit
+   Die Startseite „Vorschläge“ sagt das („Noch zu wenige Fotos“ / „Noch keine Fotos“) und bietet **„Mit
    Beispielfotos ausprobieren“** an. Vorher erklärt die App, dass die Beispielfotos wirklich in
    der Fotomediathek angelegt werden (nur dort kann sie Alben daraus anlegen). Die Bilder erzeugt
    die App selbst: 78 Bilder aus dem Alltag zu Hause und von vier Reisen (Rom, Dolomiten,
    Lissabon, Kopenhagen), jedes mit Datum und Ort.
-3. Nach wenigen Sekunden Analyse zeigt die Übersicht Vorschläge. Auf „Vorschläge prüfen“ oder
-   das Startpaket „… Alben kostenlos anlegen“ tippen, die Vorschau ansehen (vor dem Bestätigen
-   ändert sich nichts) und auf „Alben jetzt anlegen“ tippen. Die Alben stehen in Fotos unter
-   Sammlungen › Alben.
+3. Nach wenigen Sekunden Analyse zeigt die Startseite Vorschläge als Fotokarten. Auf das
+   Startpaket „… Alben kostenlos anlegen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert
+   sich nichts) und auf „Jetzt anlegen“ tippen. Die Alben stehen in Fotos unter Sammlungen › Alben.
+   „Anlegen“ auf einer einzelnen Karte legt dieses eine neue Album sofort an und zeigt danach
+   „Widerrufen“; was ein eigenes Album des Nutzers ändert, zeigt immer zuerst die Vorschau.
 4. „Rückgängig machen“ auf der Ergebniskarte nimmt alles zurück; Einstellungen › „Verlauf und
    Rückgängig“ zeigt genau, was passiert ist.
 5. Einstellungen › „Beispielfotos wieder entfernen“ löscht alle Beispielfotos der App, auch
    bearbeitete oder in andere Alben gelegte, sowie die Alben, die nur aus ihnen bestehen. Die App
    erkennt die Fotos an den gespeicherten Kennungen; iOS fragt vor dem Löschen nach, danach liegen
    sie 30 Tage unter „Zuletzt gelöscht“. Alle anderen Fotos und Alben bleiben unberührt. Das
-   Entfernen braucht vollen Fotozugriff und geht nicht, während die App gerade Änderungen
-   ausführt; sie weist dann darauf hin.
+   Entfernen braucht vollen Fotozugriff und geht nicht, während die App gerade Alben anlegt; sie
+   weist dann darauf hin.
 
 **Kauf:** Die ersten 10 Alben sind kostenlos. Ein einmaliger Kauf („Albumist freischalten“,
 Nicht-Verbrauchsartikel) hebt die Grenze auf; er wird mit dieser Version eingereicht. „Kauf
@@ -101,9 +104,11 @@ Bestätigung im iOS-Dialog (sie liegen dann 30 Tage unter „Zuletzt gelöscht�
 dabei den Fortschritt auf dem Sperrbildschirm und kann die Aufgabe jederzeit beenden. Die
 Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen für die App erlaubt sind.
 
-**[KARTE] Karte („Deine Welt“):** Globus und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
-Kartenbilder kommen von Apples Kartendienst, nur für den sichtbaren Ausschnitt; abschaltbar unter
-Einstellungen › „[Name aus dem Build]“.
+**[KARTE] Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
+Die Karte lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; Fotos,
+Albumnamen und Reisen gehen nicht dorthin. Sie folgt demselben Schalter wie die Ortsnamen: Ist
+Einstellungen › „Orte online genauer bestimmen“ aus, öffnet „Deine Welt“ den Reise-Atlas mit der
+Offline-Karte der Länder.
 
 **Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
 Spotlight findet Länder und offene Vorschläge.
@@ -131,13 +136,13 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 
 | Zeit | Bild | Was zu sehen sein muss |
 |---|---|---|
-| 0–8 s | Start, „Los geht’s“, Bereiche, „Weiter“ | Das Versprechen: Fotos werden nicht hochgeladen |
-| 8–15 s | Zugriff „Vollen Zugriff erlauben“, Probelauf, „Analyse starten“ | Der iOS-Dialog für vollen Zugriff |
-| 15–30 s | Übersicht während der Analyse | Fortschritt, die eigenen Fotos im Mosaik |
-| 30–40 s | „Vorschläge prüfen“, eine Reise öffnen, Fotos wischen | Echte Reisen mit Ort und Datum |
-| 40–50 s | Startpaket oder Auswahl, Vorschau, „Alben jetzt anlegen“ | Vorschau vor jeder Änderung, Fotos fliegen in Alben |
+| 0–8 s | Start mit App-Symbol und Versprechen, „Los geht’s“ | Das Versprechen: Fotos werden nicht hochgeladen |
+| 8–15 s | „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
+| 15–30 s | Startseite während der Analyse | Fortschritt, die eigenen Fotos im Mosaik, die ersten Reisen |
+| 30–40 s | Eine Reise-Karte öffnen, Fotos nach Tagen, Fotos wischen | Echte Reisen mit Ort und Datum |
+| 40–50 s | Startpaket, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
-| 55–60 s | Zurück, „Rückgängig machen“ | Alles lässt sich zurücknehmen |
+| 55–60 s | Zurück, „Rückgängig machen“ | Alles lässt sich rückgängig machen |
 
 Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Globus drehen, eine Reise abspielen); das
 Video darf dann 70 s lang sein, die Prüfnotiz hat keine Grenze.

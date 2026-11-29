@@ -299,8 +299,23 @@ class TestFlightWiringTests(unittest.TestCase):
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("python3 .github/scripts/ui_evidence.py gate", text)
         release = text.split("\n  release:\n", 1)[1].split("\n  tag:\n", 1)[0]
-        self.assertIn("needs: [check, tests, ui, stress, release-smoke, ui-gate]", release)
+        self.assertIn("needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]", release)
         self.assertIn("needs.ui-gate.result == 'success'", release)
+
+    def test_upload_needs_the_thread_sanitizer(self):
+        # Owner's decision 16.11.2026: Thread Sanitizer before every upload (the core on Linux).
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        tsan = text.split("\n  tsan:\n", 1)[1].split("\n\n  ", 1)[0]
+        self.assertIn("uses: ./.github/workflows/sanitize.yml", tsan)
+        release = text.split("\n  release:\n", 1)[1].split("\n  tag:\n", 1)[0]
+        self.assertIn("needs.tsan.result == 'success'", release)
+        sanitize = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
+        self.assertNotIn("pull_request", sanitize)
+        self.assertNotIn("push:", sanitize)
+        self.assertIn("swift test --sanitize=thread", sanitize)
+        self.assertIn("-enableThreadSanitizer YES", sanitize)
+        nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        self.assertIn("uses: ./.github/workflows/sanitize.yml", nightly)
 
     def test_nothing_skips_the_tests_before_an_upload(self):
         # G5-02/G6-02: the owner decided on 17.11. to remove the emergency input "force", which
@@ -325,38 +340,63 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true'")
         for job in ("ui", "stress"):
             self.assertIn("tests", [need.strip() for need in job_field(text, job, "needs").split(",")])
-        # The two gates (the owner's decision 10 of 18.11.2026) differ only in the UI groups: the
-        # stress pass runs before every upload, also before the daily build with the small gate
-        # (the owner's rule of 17.11. and decision 4), so it has no condition of its own and the
-        # UI gate and the upload need it green with either gate. The check job turns the input
-        # into big or small and stops on anything else.
-        self.assertEqual(job_field(text, "stress", "if"), "")
+        # Three gates. Big and small (the owner's decision 10 of 18.11.2026) differ only in the UI
+        # groups, and both have the stress pass (the owner's rule of 17.11. and decision 4). The
+        # fast gate (the owner's decision of 26.11.2026) has the UI smoke test (job ui-fast)
+        # instead of the UI flow and no stress pass; CI, Thread Sanitizer, the Release smoke test
+        # and the UI gate it has like the others. Evaluated for every gate and every result: the
+        # upload and the UI gate run only when exactly the jobs of that gate are green.
+        self.assertEqual(job_field(text, "stress", "if"), "${{ needs.check.outputs.gate != 'fast' }}")
+        self.assertEqual(job_field(text, "ui", "if"), "${{ needs.check.outputs.gate != 'fast' }}")
+        self.assertEqual(job_field(text, "ui-fast", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
         stress = job_blocks(text)["stress"]
-        self.assertNotIn("gate", stress)  # the same small pass with either gate
         self.assertIn("photos: '10000'", stress)
         self.assertIn("minutes: '15'", stress)
-        for job, needed in (("ui-gate", ("tests", "ui", "stress")), ("release", ("tests", "ui", "stress", "release-smoke", "ui-gate"))):
-            with self.subTest(job=job):
-                rule = job_field(text, job, "if")
-                self.assertNotIn("||", rule)
-                self.assertNotIn("inputs.", rule)
-                self.assertNotIn("gate", rule.replace("needs.ui-gate.result", ""))
-                self.assertIn("needs.check.outputs.ready == 'true'", rule)
-                for need in needed:
-                    self.assertIn(f"needs.{need}.result == 'success'", rule)
+        self.assertIn("smoke: true", job_blocks(text)["ui-fast"])
+        self.assertIn("quick: false", job_blocks(text)["ui-fast"])
+        always = ("tests", "release-smoke", "ui-gate", "tsan")
+        need_of = {"big": ("ui", "stress"), "small": ("ui", "stress"), "fast": ("ui-fast",)}
+        jobs = ("tests", "ui", "ui-fast", "stress", "release-smoke", "ui-gate", "tsan")
+        for job, own in (("ui-gate", ("tests",)), ("release", always)):
+            rule = job_field(text, job, "if")
+            self.assertTrue(rule.startswith("${{ ") and rule.endswith(" }}"), rule)
+            expr = rule[4:-3]
+            self.assertNotIn("inputs.", rule)
+            for gate in ("big", "small", "fast"):
+                for broken in (None,) + jobs:
+                    with self.subTest(job=job, gate=gate, red=broken):
+                        needs = {"check": {"outputs": {"ready": "true", "gate": gate}}}
+                        for j in jobs:
+                            needs[j] = {"result": "failure" if j == broken else "success"}
+                        # The jobs a gate does not have are skipped.
+                        for j in ("ui", "stress") if gate == "fast" else ("ui-fast",):
+                            if j != broken:
+                                needs[j] = {"result": "skipped"}
+                        required = set(own) | set(need_of[gate])
+                        expected = broken is None or broken not in required
+                        self.assertEqual(bool(gh_expr(expr.replace("!cancelled()", "true"), {"needs": needs})),
+                                         expected)
         check = job_blocks(text)["check"]
         self.assertIn("GATE: ${{ inputs.gate || 'big' }}", check)
         self.assertIn("big) groups=\"$UI_GROUPS\"; checked=\"\" ;;", check)
         self.assertIn("small) groups=\"$SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
-        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big or small)\"; exit 1 ;;", check)
+        self.assertIn("fast) groups=\"\"; checked=\"\" ;;", check)
+        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small or fast)\"; exit 1 ;;", check)
+        # The fast gate is refused for risky changes, in the check job before any Mac starts.
+        self.assertIn("python3 .github/scripts/fast_gate.py check", check)
+        self.assertIn("fetch-tags: true", check)
+        self.assertIn("gate --smoke-only", job_blocks(text)["ui-gate"])
 
-    def test_the_small_gate_is_the_two_short_ui_groups(self):
-        # docs/TESTFLIGHT.md ("Messung", "Zwei Tore"): flow-full and contrast, about 18 min each.
+    def test_the_small_gate_is_flow_full_and_the_small_iphone(self):
+        # docs/TESTFLIGHT.md ("Zwei Tore"): flow-full, accessibility and contrast (for some hours
+        # on 27.11. contrast was a second phase of accessibility), each shorter than the stress
+        # pass beside them.
         # The gate checks exactly the groups the UI flow ran.
         import json
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         small = re.search(r"\n          SMALL_GATE_GROUPS: (.+)\n", text).group(1).split()
-        self.assertEqual(small, ["flow-full", "contrast"])
+        self.assertEqual(small, ["flow-full", "accessibility", "contrast"])
         with open(os.path.join(ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             names = [g["group"] for g in json.load(f)["groups"]]
         self.assertLess(set(small), set(names))
@@ -395,13 +435,29 @@ class TestFlightWiringTests(unittest.TestCase):
     def test_ui_flow_ends_in_a_verdict_and_quick_never_uploads(self):
         text = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         verdict = text.split("\n  verdict:\n", 1)[1].split("\n  summary:\n", 1)[0]
-        quick = "(!inputs.release && (github.event_name == 'pull_request' || inputs.quick))"
-        # ci_gate.py looks for this name; the gate runs also when no group ran.
-        self.assertIn(f"name: UI verdict (${{{{ {quick} && 'quick' || 'full' }}}})", verdict)
+        quick = "(!inputs.release && github.event_name != 'pull_request' && inputs.quick)"
+        draft = "(github.event_name == 'pull_request' && github.event.pull_request.draft)"
+        # ci_gate.py and the merge look for "UI verdict (full)"; the gate runs also when no group
+        # ran. Since stage 1 (26.11.2026) a ready pull request's run is full, a draft's the smoke test.
+        # Since 27.11. the nightly run's verdict is "night" (ci_gate.py never takes it).
+        self.assertIn(f"name: UI verdict (${{{{ {draft} && 'smoke' || ({quick} && 'quick' || "
+                      f"(github.event_name == 'schedule' && 'night' || 'full')) }}}})", verdict)
         self.assertIn("if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}", verdict)
         self.assertIn("python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick}", verdict)
         self.assertIn(f"UI_QUICK: ${{{{ {quick} && 'true' || '' }}}}", text)
-        self.assertIn("plan --groups \"$UI_GROUPS\" ${UI_QUICK:+--quick}", text)
+        self.assertIn(f"UI_SMOKE: ${{{{ ({draft} || inputs.smoke) && 'true' || '' }}}}", text)
+        self.assertIn("plan --groups \"$UI_GROUPS\" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke}", text)
+        # A draft's verdict checks the smoke test only; every other run checks the groups.
+        self.assertIn("- name: Smoke test green (draft)", verdict)
+        gate_step = verdict.split("- name: UI groups green for this app and test code\n", 1)[1]
+        self.assertTrue(gate_step.startswith(f"        if: ${{{{ !{draft} }}}}\n"))
+        # The hard macOS core tests belong to every full run, a ready pull request's too.
+        core = text.split("\n  core-macos:\n", 1)[1].split("\n  build:\n", 1)[0]
+        # Not at night (27.11.): the nightly run tests large-library only.
+        self.assertIn(f"if: ${{{{ needs.plan.result == 'success' && !inputs.release && !inputs.quick && "
+                      f"github.event_name != 'schedule' && !{draft} }}}}", core)
+        self.assertIn("      ALBUMIST_TIMING: hard\n", core)
+        self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
         testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20).
@@ -591,7 +647,7 @@ class HangLimitTests(unittest.TestCase):
         ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         watched = 0
-        for text, job in ((ci, "core-linux"), (ci, "ios"), (ui, "core-linux")):
+        for text, job in ((ci, "core-linux"), (ci, "ios"), (ui, "core-linux"), (ui, "core-macos")):
             for name, _, run in job_steps(text, job):
                 if "swift test" not in run:
                     continue
@@ -604,10 +660,190 @@ class HangLimitTests(unittest.TestCase):
                     # The watchdog reports (and gives the backtrace a minute) before GitHub kills.
                     self.assertLessEqual(minutes + 2, int(limit.group(1)))
                     watched += 1
-        self.assertEqual(watched, 4)
+        # ci: core, load, macOS core; ui: core, load (merge gate), macOS core (merge gate).
+        self.assertEqual(watched, 6)
+        # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
+        # watchdog times the tests alone and a slow build never stops tests that passed.
+        for text in (ci, ui):
+            steps = job_steps(text, "core-linux")
+            names = [name for name, _, _ in steps]
+            runs = dict((name, run) for name, _, run in steps)
+            with self.subTest(file="ci" if text is ci else "ui"):
+                self.assertIn("swift build --build-tests", runs["Build the core and its tests"])
+                self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
+                self.assertIn("swift test --skip-build --parallel", runs["Build and test"])
         # The Linux container installs python3 for it.
         for text in (ci, ui):
             self.assertIn("apt_install.sh libsqlite3-dev python3", text)
+
+
+class DraftAndReadyTests(unittest.TestCase):
+    """Stage 1 (26.11.2026), evaluated: which verdict, mode and hard core tests each kind of run
+    gets (draft, ready pull request, by hand, by hand quick, from TestFlight)."""
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def expr(self, pattern):
+        return re.search(pattern, self.text, re.M).group(1)
+
+    def contexts(self):
+        ready, draft = pr_context(), pr_context(draft=True)
+        hand = dispatch_context("refs/heads/claude/x")
+        hand_quick = dispatch_context("refs/heads/claude/x")
+        hand_quick["inputs"] = {"quick": True}
+        release = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
+        return {"draft": draft, "ready": ready, "hand": hand, "hand quick": hand_quick, "release": release}
+
+    def test_each_kind_of_run(self):
+        verdict = self.expr(r"^    name: UI verdict \(\$\{\{ (.*) \}\}\)$")
+        quick = self.expr(r"^  UI_QUICK: \$\{\{ (.*) \}\}$")
+        smoke = self.expr(r"^  UI_SMOKE: \$\{\{ (.*) \}\}$")
+        core = self.text.split("\n  core-macos:\n", 1)[1]
+        core_if = re.search(r"^    if: \$\{\{ (.*) \}\}$", core, re.M).group(1)
+        expected = {  # verdict name, UI_QUICK, UI_SMOKE, core-macos runs (plan green)
+            "draft": ("smoke", "", "true", False),
+            "ready": ("full", "", "", True),
+            "hand": ("full", "", "", True),
+            "hand quick": ("quick", "true", "", False),
+            "release": ("full", "", "", False),
+        }
+        for kind, ctx in self.contexts().items():
+            with self.subTest(kind=kind):
+                ctx = dict(ctx, needs={"plan": {"result": "success"}})
+                got = (gh_expr(verdict, ctx), gh_expr(quick, ctx) or "", gh_expr(smoke, ctx) or "",
+                       bool(gh_expr(core_if, ctx)))
+                self.assertEqual(got, expected[kind])
+
+
+class ReadyPullRequestTests(unittest.TestCase):
+    """27.11.2026 evening (A31, coordinator's condition): CI's macOS job does not run on a pull
+    request that is ready for review, only because the full UI run of that push tests everything
+    it tests: the app's unit tests (AlbumistTests, StoreKit) and its build in "Core and app tests
+    hard (macOS)", the UI tests' build in "UI build", the macOS core tests there too. Drafts, main,
+    runs by hand and TestFlight keep CI's macOS job. A ready push asked for six Macs before (one
+    more than the account has; run 46048374332, the late group waited 22 min)."""
+
+    NOT_TESTS = {"Export strings for translation", "Upload strings", "Upload logs", "Job summary",
+                 "Time limits reported", "StoreKit daemon log"}
+
+    def setUp(self):
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    @staticmethod
+    def condition(text, job):
+        expr = job_field(text, job, "if").replace("${{", "").replace("}}", "")
+        return expr.replace("!cancelled() &&", "").strip()
+
+    def contexts(self):
+        main = dispatch_context("refs/heads/main", "CI", event="push")
+        hand = dispatch_context("refs/heads/claude/x", "CI")
+        release = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
+        return {"draft": pr_context(draft=True), "ready": pr_context(), "main": main, "hand": hand,
+                "release": release, "dependabot": pr_context(user="dependabot[bot]", draft=True)}
+
+    def test_ci_mac_job_skips_only_ready_pull_requests(self):
+        ios = self.condition(self.ci, "ios")
+        expected = {"draft": True, "ready": False, "main": True, "hand": True, "release": True, "dependabot": False}
+        green = {"changes": {"outputs": {"code": "true"}}, "lint": {"result": "success"},
+                 "core-linux": {"result": "success"}}
+        for kind, ctx in self.contexts().items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(ios, dict(ctx, needs=green))), expected[kind])
+        # Wherever CI's macOS job is left out, the full UI run's macOS job runs, and the verdict
+        # (the merge check) needs it green.
+        core = self.condition(self.ui, "core-macos")
+        ready = dict(pr_context(), needs={"plan": {"result": "success"}})
+        self.assertTrue(gh_expr(core, ready))
+        self.assertIn("core-macos", job_field(self.ui, "verdict", "needs"))
+        self.assertIn('[ "$CORE_MACOS" = success ]', job_blocks(self.ui)["verdict"])
+        # Both workflows start on the same pushes of a pull request (code, not only Markdown).
+        for text in (self.ci, self.ui):
+            self.assertIn("  pull_request:\n", text)
+        self.assertIn("    paths-ignore: ['**.md']\n", self.ui.split("  pull_request:\n", 1)[1][:200])
+
+    def test_every_test_of_the_ci_mac_job_is_in_the_full_run(self):
+        steps = job_steps(self.ci, "ios")
+        core = {name: (rule, run) for name, rule, run in job_steps(self.ui, "core-macos")}
+        build = "\n".join(run for _, _, run in job_steps(self.ui, "build"))
+        full = "\n".join(run for _, run in core.values())
+        covered = 0
+        for name, _, run in steps:
+            if not run or name in self.NOT_TESTS:
+                continue
+            with self.subTest(step=name):
+                flat = run.replace("\\\n", " ")
+                for action, scheme in re.findall(r"xcodebuild\s+([a-z-]+)\s.*?-scheme\s+(\S+)", flat, re.S):
+                    where = build if scheme == "AlbumistUI" else full
+                    self.assertRegex(where.replace("\\\n", " "), rf"xcodebuild\s+{action}\s[^\n]*?-scheme\s+{scheme}\b")
+                    covered += 1
+                for command in re.findall(r"swift test[^\n]*", run):
+                    self.assertIn(command, full)
+                    covered += 1
+        self.assertGreaterEqual(covered, 4)  # app build, UI build, core tests, app tests
+        # A test action without "run:" would slip past the loop above: only checkout and uploads.
+        actions = set(re.findall(r"\n\s+(?:- )?uses: ([\w./-]+)@", job_blocks(self.ci)["ios"]))
+        self.assertEqual(actions, {"actions/checkout", "actions/upload-artifact"})
+        # The app tests run exactly as in CI: the same erased and settled simulator (StoreKit,
+        # CI 44383157858) and the same test command; only the step conditions differ.
+        ci_runs = {name: run for name, _, run in steps}
+        for name in ("Fresh simulator (erased and booted)", "Build and test app", "Build app and its tests", "App icon compiled"):
+            with self.subTest(same=name):
+                self.assertIn(name, core)
+                self.assertEqual(core[name][1], ci_runs[name])
+        # The strings export is the one step left out (no test; main's CI uploads it).
+        left_out = {name for name, _, run in steps if run and name not in core and name not in self.NOT_TESTS}
+        self.assertEqual(left_out, {"Build UI tests", "Core tests (macOS)"})
+        self.assertIn("Core tests (macOS), hard limits", core)
+        self.assertIn("ALBUMIST_TIMING: hard", job_blocks(self.ui)["core-macos"])
+        # Second review 27.11.: a red load test does not hide the app tests (as in CI).
+        for name in ("Fresh simulator (erased and booted)", "Build and test app"):
+            with self.subTest(independent_of_load=name):
+                self.assertNotIn("load", core[name][0])
+
+    def test_a_red_core_or_app_test_is_never_re_run_to_green(self):
+        # Second review 27.11.: "Re-run failed jobs" of core-macos must not make the verdict green.
+        name = re.search(r"\n    name: (.*)\n", job_blocks(self.ui)["core-macos"]).group(1)
+        self.assertEqual(name, "Core and app tests hard (macOS)")
+        verdict = job_blocks(self.ui)["verdict"]
+        self.assertIn(f'earlier_attempts.py --attempt "$ATTEMPT" --job "{name}" "${{answers[@]}}"', verdict)
+        self.assertIn("ATTEMPT: ${{ github.run_attempt }}", verdict)
+        self.assertIn("/attempts/$n/jobs?per_page=100", verdict)
+
+
+class StressEveryNightTests(unittest.TestCase):
+    """Rebuild stage 1 (the owner's decision of 26.11.2026): the 10,000-photo pass is no merge
+    check any more; it runs before each TestFlight build and every night on main (Monday to
+    Saturday small and reused when main has a green one, Sunday the full 50,000)."""
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "ui-stress.yml"))
+
+    def env_expr(self, key):
+        return re.search(rf"^  {key}: \$\{{\{{ (.*) \}}\}}$", self.text, re.M).group(1)
+
+    def context(self, schedule=None, photos=None):
+        event = "schedule" if schedule else "workflow_dispatch"
+        return {"github": {"event_name": event, "event": {"schedule": schedule} if schedule else {}},
+                "inputs": {"photos": photos, "minutes": None} if photos else {}}
+
+    def test_two_schedules_and_their_sizes(self):
+        self.assertIn("    - cron: '40 0 * * 0'\n", self.text)
+        self.assertIn("    - cron: '40 0 * * 1-6'\n", self.text)
+        photos, minutes = self.env_expr("STRESS_PHOTOS"), self.env_expr("STRESS_MINUTES")
+        reuse = re.search(r"REUSE: \$\{\{ (.*) \}\}", self.text).group(1)
+        cases = {"40 0 * * 0": ("50000", "45", ""), "40 0 * * 1-6": ("10000", "15", "yes"), None: ("10000", "15", "yes")}
+        for schedule, (p, m, r) in cases.items():
+            with self.subTest(schedule=schedule):
+                ctx = self.context(schedule)
+                self.assertEqual((gh_expr(photos, ctx), gh_expr(minutes, ctx), gh_expr(reuse, ctx)), (p, m, r))
+        self.assertEqual(gh_expr(photos, self.context(photos="50000")), "50000")
+
+    def test_the_merge_needs_no_stress_pass(self):
+        ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.assertNotIn("UI stress verdict' and 'UI verdict (full)' must be green", ui)
+        self.assertIn("The 10,000-photo stress pass is no longer a merge check", ui)
 
 
 class StressBeforeMergeTests(unittest.TestCase):
@@ -620,8 +856,8 @@ class StressBeforeMergeTests(unittest.TestCase):
         self.assertEqual(list(jobs)[:3], ["plan", "stress", "verdict"])
         plan = {n: r for n, _, r in job_steps(text, "plan")}["Key of this pass and whether it runs"]
         self.assertIn('ui_evidence.py stress-plan --photos "$STRESS_PHOTOS" --minutes "$STRESS_MINUTES" ${REUSE:+--reuse}', plan)
-        # The weekly pass never reuses.
-        self.assertIn("REUSE: ${{ github.event_name != 'schedule' && 'yes' || '' }}", jobs["plan"])
+        # The weekly full pass never reuses; the nightly small one does (stage 1, 26.11.2026).
+        self.assertIn("REUSE: ${{ !(github.event.schedule == '40 0 * * 0') && 'yes' || '' }}", jobs["plan"])
         self.assertIn("fetch-depth: 0", jobs["plan"])
         # The key in the job's name, where the gate and later plans find it.
         self.assertIn("[${{ needs.plan.outputs.group }} app ${{ needs.plan.outputs.app }} tests ${{ needs.plan.outputs.tests }}]",
@@ -683,7 +919,11 @@ class ReleaseSkipTests(unittest.TestCase):
                     self.assertRegex(build, rf"-scheme\s+{re.escape(scheme)}\b")
         # ui.yml's build runs in release mode (Linux core tests skipped there) and the TestFlight
         # run calls the UI flow after CI.
-        self.assertIn("(inputs.release && needs.core-linux.result == 'skipped')", job_field(ui, "build", "if"))
+        # Since 27.11. the build does not wait for the Linux core tests (9.5 min); the verdict
+        # needs them green instead.
+        self.assertNotIn("core-linux", job_field(ui, "build", "needs"))
+        self.assertIn("core-linux", job_field(ui, "verdict", "needs"))
+        self.assertIn('[ "$CORE_LINUX" = success ]', job_blocks(ui)["verdict"])
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("tests", [need.strip() for need in job_field(tf, "ui", "needs").split(",")])
         self.assertIn("release: true", job_blocks(tf)["ui"])
@@ -720,9 +960,10 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertIn("TEST_RUNNER_ALBUMIST_RELEASE_SMOKE: '1'", smoke)
         # A skipped test is no pass (the test skips itself without the variable).
         self.assertIn("Test Case '-[AlbumistUITests.ReleaseSmokeUITests test1_ReleaseBuildOnboardsAnalysesAndApplies]' passed", run)
-        # Beside the UI flow and the stress pass, not after them: it needs the tests only.
-        self.assertEqual([n.strip() for n in job_field(text, "release-smoke", "needs").split(",")], ["tests"])
-        self.assertEqual(job_field(text, "release-smoke", "if"), "")
+        # Beside CI, the UI flow and the stress pass (since 26.11.2026, fast gate): it needs the
+        # check only; a red CI still blocks the upload.
+        self.assertEqual([n.strip() for n in job_field(text, "release-smoke", "needs").split(",")], ["check"])
+        self.assertEqual(job_field(text, "release-smoke", "if"), "${{ needs.check.outputs.ready == 'true' }}")
         # The upload needs it green, with either gate.
         self.assertIn("release-smoke", [n.strip() for n in job_field(text, "release", "needs").split(",")])
         self.assertIn("needs.release-smoke.result == 'success'", job_field(text, "release", "if"))
@@ -737,15 +978,19 @@ class ReleaseSmokeTests(unittest.TestCase):
         # before the groups.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
-        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 5 }}")
+        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
         in_release, otherwise = int(found.group(1)), int(found.group(2))
-        # Outside TestFlight five groups (tempo plan 20.11.; beside CI's Mac job GitHub queues one).
-        self.assertEqual(otherwise, 5)
+        # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit.
+        self.assertEqual(otherwise, 4)
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        beside = [job for job in ("stress", "release-smoke")
-                  if [n.strip() for n in job_field(tf, job, "needs").split(",")] == ["tests"]]
-        self.assertEqual(beside, ["stress", "release-smoke"])
-        self.assertLessEqual(in_release + len(beside), 5)
+        # After CI: the groups, the stress pass and the Release smoke test (it starts with CI
+        # since 26.11. and may still run). During CI: CI's Mac job, the Release smoke test and,
+        # with the fast gate, the UI smoke test (one Mac; the UI flow and the stress pass skip).
+        after_ci = [job for job in ("stress", "release-smoke")
+                    if set(n.strip() for n in job_field(tf, job, "needs").split(",")) & {"tests", "check"}]
+        self.assertEqual(after_ci, ["stress", "release-smoke"])
+        self.assertLessEqual(in_release + len(after_ci), 5)
+        self.assertEqual([n.strip() for n in job_field(tf, "ui-fast", "needs").split(",")], ["check"])
 
     def test_the_smoke_test_runs_only_there_and_as_a_user_would(self):
         path = os.path.join(ROOT, "App", "AlbumistUITests", "ReleaseSmokeUITests.swift")
@@ -834,10 +1079,11 @@ def concurrency_group(text):
     return " ".join(strip_comment(line) for line in found.group(1).split("\n")).replace("${{", "").replace("}}", "")
 
 
-def pr_context(user="someone", fork=False):
+def pr_context(user="someone", fork=False, draft=False):
     return {"github": {"event_name": "pull_request", "workflow": "UI flow", "run_id": 7,
                        "ref": "refs/pull/8/merge",
-                       "event": {"pull_request": {"user": {"login": user}, "head": {"repo": {"fork": fork}}}}},
+                       "event": {"pull_request": {"user": {"login": user}, "head": {"repo": {"fork": fork}},
+                                                  "draft": draft, "number": 8}}},
             "inputs": {}}
 
 
@@ -861,15 +1107,20 @@ class MacQueueTests(unittest.TestCase):
         for name, text in (("ui", self.ui), ("ui-stress", self.stress)):
             group = concurrency_group(text)
             with self.subTest(workflow=name):
-                self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main")), "mac-queue-main")
-                # The stress pass before the merge runs beside the branch's full UI pass (the
-                # owner's decision of 20.11.2026, 17:20): a group per branch, not the Mac queue.
+                self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main")),
+                                 "stress-main" if name == "ui-stress" else "mac-queue-main")
+                # 26.11.2026: a group per branch and kind; no run of another strand or kind can
+                # replace a waiting one (GitHub keeps one waiting run per group).
                 self.assertEqual(gh_expr(group, dispatch_context("refs/heads/feature")),
-                                 "stress-branch" if name == "ui-stress" else "mac-queue")
+                                 "stress-branch-refs/heads/feature" if name == "ui-stress" else "ui-branch-refs/heads/feature")
 
     def test_no_pull_request_joins_the_queue_of_main(self):
         group = concurrency_group(self.ui)
-        self.assertEqual(gh_expr(group, pr_context()), "mac-queue")
+        # Each pull request its own group (26.11.2026): another strand's run never replaces it.
+        self.assertEqual(gh_expr(group, pr_context()), "ui-pr-8")
+        # A draft's smoke test never waits in (and never replaces a run of) the Mac queue.
+        self.assertEqual(gh_expr(group, pr_context(draft=True)), "ui-smoke-8")
+        self.assertEqual(gh_expr(group, pr_context(draft=True, fork=True)), "ui-fork")
         self.assertEqual(gh_expr(group, pr_context(fork=True)), "ui-fork")
         self.assertEqual(gh_expr(group, pr_context(user="dependabot[bot]")), "ui-dependabot")
 
@@ -879,7 +1130,7 @@ class MacQueueTests(unittest.TestCase):
         group = concurrency_group(self.stress)
         self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")),
                          "testflight-stress-7")
-        self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main", "UI stress", event="schedule")), "stress-weekly")
+        self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main", "UI stress", event="schedule")), "stress-night")
 
     def test_a_dependabot_pull_request_starts_no_mac(self):
         bot, person = pr_context(user="dependabot[bot]"), pr_context()
@@ -897,3 +1148,19 @@ class MacQueueTests(unittest.TestCase):
         self.assertEqual(gh_expr("a.b == 'x' && 'yes' || 'no'", {"a": {"b": "x"}}), "yes")
         self.assertEqual(gh_expr("a.b == 'x' && 'yes' || 'no'", {"a": {"b": "y"}}), "no")
         self.assertEqual(gh_expr("!a && format('q-{0}', n)", {"n": 3}), "q-3")
+
+
+class PinnedActionTests(unittest.TestCase):
+    """Every action runs at a fixed commit, not a tag its owner can move (ChatGPT's pipeline
+    review 27.11. found four floating tags in pages.yml)."""
+
+    def test_every_action_is_pinned_to_a_commit(self):
+        floating = []
+        for path in WORKFLOWS:
+            for number, line in enumerate(read(path).splitlines(), 1):
+                found = re.search(r"\buses:\s*([^\s#]+)", strip_comment(line))
+                if not found or found.group(1).startswith("./"):
+                    continue
+                if not re.search(r"@[0-9a-f]{40}$", found.group(1)):
+                    floating.append(f"{os.path.basename(path)}:{number} {found.group(1)}")
+        self.assertEqual(floating, [])

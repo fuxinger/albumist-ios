@@ -18,47 +18,51 @@ final class AlbumistFlowUITests: XCTestCase {
     private func launch(_ extra: [String] = []) {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
-        // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
+        // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`);
+        // the record says what the photo view saw of a swipe without effect (`explainSwipe`).
+        try? FileManager.default.removeItem(atPath: Self.viewerRecord)
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
+                               "-AlbumistUITestProgressLog", Self.viewerRecord]
             + UITestStalls.arguments(besides: extra) + extra
         UITestAppEnd.launch(app)
     }
 
-    /// The first suggestion row of a list ("57 Fotos" is in every row, never in a button).
+    /// The first card of a list of suggestions (`suggestion.row`, design wave 1: photo cards two
+    /// in a row instead of list rows).
     private func suggestionRow() -> XCUIElement {
-        app.collectionViews.cells.containing(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).element(boundBy: 0)
+        UITestScreens.SuggestionList.cards(app).firstMatch
     }
 
     private func button(_ text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// "16 Vorschläge prüfen", or "1 Vorschlag prüfen" once a single suggestion is left open
-    /// (UI run 43796844064: the locked run after a complete flow found only the singular).
-    private func reviewSuggestionsButton() -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9.]+ Vorschl(ag|äge) prüfen.*")).firstMatch
+    /// The start page "Vorschläge" at the root of its tab: its gear "Einstellungen" is only there
+    /// (the list of all suggestions has the same title). Goes back from a list, a suggestion or
+    /// a preview pushed on it, at most four steps.
+    @discardableResult
+    private func backToStartPage() -> Bool {
+        let tab = app.tabBars.buttons["Vorschläge"]
+        if tab.exists && !tab.isSelected { tabButton("Vorschläge").tap() }
+        let settings = app.buttons["Einstellungen"]
+        var steps = 0
+        while !UITestWait.holds(timeout: 2, { app.navigationBars["Vorschläge"].exists && settings.exists }) && steps < 4 {
+            back()
+            steps += 1
+        }
+        return app.navigationBars["Vorschläge"].exists && settings.exists
     }
 
-    /// The search tab (`Tab(role: .search)`) carries the system's own label.
+    /// The search tab (`MainTabs.searchRole`): the round button at the bar's end
+    /// (`UITestScreens.Search`), never another tab.
     private func searchTabButton() -> XCUIElement {
-        for label in ["Suchen", "Suche", "Search"] where app.tabBars.buttons[label].exists {
-            return tabButton(label)
-        }
-        return app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1)
+        UITestScreens.Search.button(app)
     }
 
-    /// A tab bar button; the iOS 26 tab bar shrinks while scrolling, so it is expanded first.
+    /// A tab bar button (`UITestScreens.tabButton`: leaves an active search first, brings a bar
+    /// that scrolled away back).
     private func tabButton(_ name: String) -> XCUIElement {
-        let button = app.tabBars.buttons[name]
-        var tries = 0
-        while !(button.exists && button.isHittable) && tries < 3 {
-            // Minimized bar: scroll back up first, then tap the bar itself to expand it.
-            if tries < 2 { app.swipeDown() } else if app.tabBars.firstMatch.exists { app.tabBars.firstMatch.tap() }
-            // The tab bar has expanded (at most the second the fixed pause gave it); the loop checks.
-            _ = UITestWait.holds(timeout: 1) { button.exists && button.isHittable }
-            tries += 1
-        }
-        return button
+        UITestScreens.tabButton(app, name)
     }
 
     /// The tab bar can be tapped (it is hidden while photos are selected, as in Photos).
@@ -69,8 +73,7 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// The actions of a suggestion besides its two buttons ("Album anlegen", "Nicht jetzt"): in
     /// the "…" menu at the top right since review P3-06.
-    private static let menuActions = ["Anpassen", "Auswählen und später anlegen", "Reise teilen oder zusammenlegen",
-                                      "Keine Reise, hier bin ich öfter"]
+    private static let menuActions = ["Anpassen", "Reise aufteilen oder zusammenlegen", "Keine Reise, hier bin ich öfter"]
 
     /// The "…" button at the top right of a suggestion, by its identifier or, where the toolbar
     /// does not pass that on, by its name.
@@ -99,20 +102,34 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Closes the dialog that shows `title` without an answer: its "Abbrechen", or where iOS shows
-    /// none (a dialog as a popover), the region around the popover or a tap at the top of the
-    /// screen, which only closes it.
+    /// none (a dialog as a popover), the region around the popover, or a tap on the half of the
+    /// screen away from the dialog, which only closes it. Never the status bar: "Keine Reise?"
+    /// hangs from the "…" at the top, and the old tap at 4 % of the height lands on the status
+    /// bar, not around it (Z11, UI run 46187668736: still open 5 s later, which way was not
+    /// logged). Which way it closed, and what was still there when it did not, goes to the log.
     @discardableResult
     private func closeDialog(_ title: XCUIElement, _ what: String) -> Bool {
         let cancel = app.buttons["Abbrechen"]
         let around = app.otherElements["PopoverDismissRegion"]
+        let way: String
         if cancel.exists && cancel.isHittable {
+            way = "Abbrechen"
             cancel.tap()
         } else if around.exists {
+            way = "the region around the popover"
             around.tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+            let upper = title.exists && title.frame.midY < app.frame.midY
+            way = upper ? "a tap low on the screen" : "a tap high on the screen"
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: upper ? 0.7 : 0.2)).tap()
         }
-        return UITestWait.disappears(title, what, timeout: 5)
+        print("UI_FACT \(what): closed by \(way)")
+        let closed = UITestWait.disappears(title, what, timeout: 5)
+        if !closed {
+            print("UI_FACT \(what): still there: title \(title.exists), Abbrechen \(cancel.exists), region \(around.exists)")
+            shot("x-dialog-stays")
+        }
+        return closed
     }
 
     /// Taps an item of the open menu where it is: `tap(_:_:)` swipes to bring an element into
@@ -142,7 +159,9 @@ final class AlbumistFlowUITests: XCTestCase {
         // Hittable once the pushed page has come to rest, not in the first look after the push.
         let menu = UITestWait.until("\(what) has the \"…\" menu to tap", timeout: 5) { more.exists && more.isHittable }
         let onPage = Self.menuActions.filter { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch.exists }
-        let notNow = app.buttons.matching(NSPredicate(format: "label == %@", "Nicht jetzt")).firstMatch.exists
+        // By its identifier: VoiceOver hears it with the album it sets aside ("Nicht jetzt:
+        // „Kyoto, Oktober 2024“", review B of design wave 1).
+        let notNow = app.buttons["proposal.notNow"].exists
         let shown = onPage.isEmpty && menu && notNow
         print(shown ? "UI_STEP_OK \(what) shows two actions and the menu"
                     : "UI_STEP_MISSING \(what) shows two actions and the menu (on the page \(onPage), menu \(menu), Nicht jetzt \(notNow))")
@@ -288,7 +307,8 @@ final class AlbumistFlowUITests: XCTestCase {
                     return true
                 }
             }
-            return button("Analyse starten").exists // access was already granted
+            // Access was granted already: the app went on (the tabs, or "Analyse starten").
+            return app.tabBars.firstMatch.exists || app.buttons["onboarding.start"].exists
         }
         if done || answered { return }
         print("UI_STEP_MISSING system photo alert")
@@ -330,15 +350,14 @@ final class AlbumistFlowUITests: XCTestCase {
         return false
     }
 
-    /// The overview says the analysis is done ("Alle 412 Fotos analysiert", or "Analyse fertig"
-    /// right after a long run) and nothing runs (no "Pause").
-    /// The Pause button first: while the analysis runs it is there, and one query answers.
-    /// Every other query reads the whole screen, and during the analysis such a read held the
-    /// app's main thread for 16 to 48 s (UI run 43979263666: each long stall began within half
-    /// a second of a check of this wait).
+    /// The start page says the analysis is done ("Alle 412 Fotos analysiert", or "Analyse
+    /// fertig" right after a long run: its line `analysis.summary` or `analysis.finished`) and
+    /// nothing runs (no "Pause"). The Pause button first: while the analysis runs it is there,
+    /// and one query answers. Queries that read the whole screen held the app's main thread for
+    /// 16 to 48 s during the analysis (UI run 43979263666: each long stall began within half a
+    /// second of a check of this wait); these two ask for one element each.
     private var analysisIdle: Bool {
-        !app.buttons["Pause"].exists
-            && (anything("Fotos analysiert").exists || anything("Analyse aktuell").exists || anything("Analyse fertig").exists)
+        UITestScreens.Analysis.isIdle(app)
     }
 
     /// The card's progress element (one element, B1): value "120 von 412 Fotos, fertig gegen
@@ -387,17 +406,42 @@ final class AlbumistFlowUITests: XCTestCase {
     /// Every test except test1 may be the first on a fresh simulator: the onboarding counts as
     /// done (`-AlbumistUITestFastStart`), the demo library is created and analysed. On a
     /// simulator where that already happened this only waits until nothing runs.
-    private func prepare() {
+    ///
+    /// `test`: the test's name when a cut-off test 1 may have left the app unfinished
+    /// (`completeOnboardingIfCutOff`). `extra`: the test's own launch arguments when the app is
+    /// to run with them afterwards; nil leaves it as the fast start. Once a `prepare` on this
+    /// simulator found the library ready (`UITestOnboarding.preparedLibrary`, bundle C 27.11.),
+    /// the test's own launch comes first and is only looked at (`preparedInOwnLaunch`): nothing
+    /// is tapped or repaired in it, so no onboarding, demo library or "Neu prüfen" ever runs
+    /// under a test's switches or in the launch the test then uses. When anything is missing,
+    /// that launch is ended and everything goes as before: the cut-off check in a launch without
+    /// switches, the fast start's repair and wait, then the test's own launch. Before (full UI
+    /// run 45865545486, flow-other) each of tests 3-7 launched three times: for the cut-off
+    /// check (about 12 s), for `prepare` (16-25 s) and with its own arguments.
+    private func prepare(_ test: String? = nil, then extra: [String]? = nil) {
         let started = Date()
-        launch(["-AlbumistUITestFastStart"])
+        let fastStart = ["-AlbumistUITestFastStart"]
+        if UITestOnboarding.preparedLibrary.reachedItsEnd {
+            let cutOffCheck = test != nil && !UITestOnboarding.fullFlowReachedItsEnd
+            if preparedInOwnLaunch(extra ?? fastStart, checkingCutOff: cutOffCheck) {
+                print("UI_STEP_OK prepared")
+                print("UI_FACT prepared in the test's own launch (at rest at every check), no second launch")
+                print("UI_TIMING prepare \(Int(Date().timeIntervalSince(started))) s")
+                return
+            }
+            print("UI_FACT prepare: the test's own launch was not ready at rest, prepared without its switches first")
+        }
+        if let test { completeOnboardingIfCutOff(test) }
+        launch(fastStart)
         let noAccess = app.buttons["access.continue"]
-        // The first screen: the overview, "Kein Zugriff" or the welcome screen, within the 5 s
+        let welcome = app.buttons["onboarding.letsGo"]
+        // The first screen: the start page, "Kein Zugriff" or the welcome screen, within the 5 s
         // the wait for "Kein Zugriff" alone had. The app picks it once when it has loaded
-        // (`AppModel.phase`), so the overview never turns into one of the others and the wait
+        // (`AppModel.phase`), so the start page never turns into one of the others and the wait
         // ends when it shows: the 5 s for "Kein Zugriff" alone ran out in every test that found
-        // the overview (all but the group's first).
+        // the start page (all but the group's first).
         _ = UITestWait.holds(timeout: 5) {
-            app.tabBars.firstMatch.exists || noAccess.exists || button("Los geht").exists
+            app.tabBars.firstMatch.exists || noAccess.exists || welcome.exists
         }
         if noAccess.exists {
             // Photo access is not granted (the CI grant did not hold, or a test took it away):
@@ -405,19 +449,13 @@ final class AlbumistFlowUITests: XCTestCase {
             noAccess.tap()
             allowPhotosIfAsked()
             // Opened once more, so the fast start runs as with access (demo library, if missing).
-            launch(["-AlbumistUITestFastStart"])
-        } else if button("Los geht").exists {
-            // A first start without the fast start's introduction: the real onboarding.
-            tap(button("Los geht"), "welcome (prepare)")
-            // The areas step is pushed: its "Weiter" (the welcome screen has none) can be tapped.
-            // Not asserted: the tap below says it.
-            let areasNext = app.buttons["Weiter"]
-            _ = UITestWait.holds(timeout: 10) { areasNext.exists && areasNext.isHittable }
-            tap(app.buttons["Weiter"], "areas (prepare)")
-            if noAccess.waitForExistence(timeout: 5) { noAccess.tap(); allowPhotosIfAsked() }
-            if app.buttons["Weiter"].waitForExistence(timeout: 3) { app.buttons["Weiter"].tap() }
-            tap(button("Analyse starten"), "start analysis (prepare)", timeout: 20)
-            declineNotificationsIfAsked()
+            launch(fastStart)
+        } else if welcome.exists {
+            // A first start without the fast start's introduction: the real onboarding, the
+            // welcome and the access page (design wave 1).
+            tap(welcome, "welcome (prepare)")
+            let passed = UITestOnboarding.passAccessPage(app)
+            print(passed ? "UI_STEP_OK access page (prepare)" : "UI_STEP_MISSING access page (prepare)")
         }
         // "Beispiel-Mediathek anlegen" is tapped (once) when it shows in the first 3 s of the
         // wait below (its checks at about 0 and 2 s), the 3 s its own wait had, instead of that
@@ -430,30 +468,104 @@ final class AlbumistFlowUITests: XCTestCase {
         let ready = waitStable("demo library analysed", timeout: 900) {
             if !demoTapped, Date() < demoUntil, demo.exists, !anything("Beispielfotos werden angelegt").exists {
                 demoTapped = true
-                demo.tap()
+                tapDemoUnlessSeeded(demo)
                 return false
             }
-            return anything("Fotos analysiert").exists && !app.buttons["Pause"].exists && !anything("Beispielfotos werden angelegt").exists
-                && !demo.exists
+            return preparedLibraryReady(demo)
         }
         print(ready ? "UI_STEP_OK prepared" : "UI_STEP_MISSING prepared")
         XCTAssertTrue(ready, "The demo library was not created and analysed")
+        if ready { UITestOnboarding.preparedLibrary.ends() }
+        // Every test starts with the whole library: a trial year left on by a test before (test6
+        // takes its year back at its end; when that step failed, every later test of the group
+        // found "Keine Fotos aus 2026" and nothing to sort, UI run 44852630315).
+        let trialYear = UITestScreens.TrialYear.shown(app)
+        if trialYear.exists, tap(UITestScreens.TrialYear.allYearsButton(app), "take in all years (prepare)", timeout: 5) {
+            print("UI_FACT a trial year was still on: all years taken in")
+            _ = waitGone(trialYear, timeout: 20)
+            _ = waitStable("analysis idle after all years (prepare)", timeout: 300) { analysisIdle }
+        }
         print("UI_TIMING prepare \(Int(Date().timeIntervalSince(started))) s")
+        if let extra { launch(extra) }
     }
 
-    /// Two photos from the library into a new album: opens its plan ("Umsetzen").
+    /// The fast start seeds the demo library by itself once the model has loaded
+    /// (`UITestSwitches.didLaunch`), so the button can go between its look and the tap: UI run
+    /// 46081123330 (device, load 560-780) failed test1c with "Failed to tap Button ... No matches
+    /// found ... Beispiel-Mediathek anlegen" while the seeding it would have started had started.
+    /// Only that miss of this button is taken as expected (non-strict) and counted as a flaky
+    /// retry; the wait in `prepare` still asserts that the library is created and analysed.
+    private func tapDemoUnlessSeeded(_ demo: XCUIElement) {
+        final class Seen: @unchecked Sendable { var gone = false }
+        let seen = Seen()
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { issue in
+            let text = issue.compactDescription
+            let match = text.contains("Failed to tap") && text.contains("No matches found") && text.contains("Beispiel-Mediathek anlegen")
+            if match { seen.gone = true }
+            return match
+        }
+        XCTExpectFailure("The fast start's own seeding took the demo button away before the tap", options: options) {
+            demo.tap()
+        }
+        if seen.gone { print("UI_FLAKY_RETRY \(UITestWait.testID(self)) the demo button went before its tap (the fast start seeds by itself)") }
+    }
+
+    /// What `prepare` waits for: the demo library is created and analysed and nothing runs.
+    private func preparedLibraryReady(_ demo: XCUIElement) -> Bool {
+        analysisIdle && !anything("Beispielfotos werden angelegt").exists && !demo.exists
+    }
+
+    /// The test's own launch (`arguments`), only looked at: the overview shows (no welcome, no
+    /// "Kein Zugriff"), with `checkingCutOff` no partial count (a cut-off analysis or unreadable
+    /// photos: `completeOnboardingIfCutOff` repairs or fails it in a launch without switches),
+    /// and `preparedLibraryReady` holds at all three checks (a failed check ends the wait after
+    /// three checks, about 4 s). Nothing is tapped. False: `prepare` goes the way of before.
+    private func preparedInOwnLaunch(_ arguments: [String], checkingCutOff: Bool) -> Bool {
+        launch(arguments)
+        let noAccess = app.buttons["access.continue"]
+        let welcome = app.buttons["onboarding.letsGo"]
+        _ = UITestWait.holds(timeout: 10) {
+            app.tabBars.firstMatch.exists || noAccess.exists || welcome.exists
+        }
+        guard app.tabBars.firstMatch.exists, !noAccess.exists, !welcome.exists else { return false }
+        // A trial year a test before left on: `prepare` takes in all years in its own launch.
+        if UITestScreens.TrialYear.shown(app).exists { return false }
+        if checkingCutOff, UITestOnboarding.partialAnalysis(app) != nil { return false }
+        let demo = button("Beispiel-Mediathek anlegen")
+        var unmet = false
+        _ = waitStable("demo library analysed in the test's own launch", timeout: 30) {
+            // With `checkingCutOff` a partial count fails every check too: the headline can draw
+            // after the 3 s look above, and "180 von 246 Fotos analysiert" still says "Fotos
+            // analysiert" (blind review 27.11.).
+            if !unmet, !preparedLibraryReady(demo)
+                || (checkingCutOff && UITestOnboarding.partialAnalysis(app, wait: 0) != nil) { unmet = true }
+            // A failed check ends the wait (three checks in a row "done") instead of its time.
+            return true
+        }
+        return !unmet
+    }
+
+    /// Two photos from the tab "Unsortiert" into a new album: opens its plan ("Anlegen").
     private func openManualPlan(_ title: String) -> Bool {
-        guard tap(tabButton("Mediathek"), "library for \(title)") else { return false }
+        guard tap(tabButton("Unsortiert"), "unsorted photos for \(title)") else { return false }
         let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
         // The first pass over the library comes before the photos (`library.preparing`): up to
         // the two seconds the fixed pause gave it, then the five below, as before.
         _ = UITestWait.holds(timeout: 2) { photos.firstMatch.exists }
         if !photos.firstMatch.waitForExistence(timeout: 5) {
-            tap(app.buttons["Alle"], "all photos for \(title)", timeout: 5)
-            // Every photo of the library (not asserted: the count below is).
+            // Everything sorted: the uncertain photos (the tab has no "Alle" since wave 1).
+            UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "uncertain photos for \(title)")
+            // Not asserted: the count below is.
             _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
         }
-        guard tap(app.buttons["Auswählen"], "select photos for \(title)"), photos.count >= 2 else { return false }
+        guard photos.count >= 2 else {
+            // Everything sorted (the full flow before it, UI run 46063808963): a photo of an album.
+            print("UI_FACT \(photos.count) photos left in Unsortiert and Unsicher for \(title): a photo of an album instead")
+            return UITestScreens.Albums.planNewAlbumFromAnAlbum(app, titled: title, "plan for \(title)")
+        }
+        guard tap(app.buttons["Auswählen"], "select photos for \(title)") else { return false }
         photos.element(boundBy: 0).tap()
         photos.element(boundBy: 1).tap()
         guard tap(button("Zu Album hinzufügen"), "add to album for \(title)") else { return false }
@@ -461,42 +573,19 @@ final class AlbumistFlowUITests: XCTestCase {
         if !field.waitForExistence(timeout: 5) { field = app.textFields.firstMatch }
         guard tap(field, "name for \(title)") else { return false }
         field.typeText(title)
-        guard tap(app.buttons["Anlegen"], "create \(title)") else { return false }
+        guard tap(UITestScreens.Unsorted.createAlbum(app), "create \(title)") else { return false }
         return app.navigationBars["Vorschau"].waitForExistence(timeout: 20)
     }
 
-    /// Opens the plan of the recommended suggestions (or of what is selected already); a new
-    /// album of two photos when nothing is recommended.
+    /// Opens the plan of several suggestions as the start page offers them ("Dein Startpaket",
+    /// or the ticks of an area's list: "Alle auswählen", "N Alben anlegen"); a new album of two
+    /// photos when nothing is left to tick.
     private func openRecommendedPlan(_ what: String) -> Bool {
-        var apply = button("ausgewählte Alben anlegen")
-        // "16 Vorschläge prüfen", or "1 Vorschlag prüfen" when one is left.
-        let open = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Vorschl(ag|äge) prüfen")).firstMatch
-        if !apply.waitForExistence(timeout: 5), open.waitForExistence(timeout: 10), tap(open, "open suggestions for \(what)") {
-            let list = app.navigationBars["Vorschläge"]
-            let recommended = button("empfohlene auswählen")
-            // The list is pushed; its "empfohlene auswählen" (when something is recommended) is
-            // looked for below, and tapped once it can be.
-            _ = UITestWait.holds(timeout: 10) { list.exists }
-            if recommended.waitForExistence(timeout: 5) {
-                _ = UITestWait.holds(timeout: 5) { recommended.isHittable }
-                recommended.tap()
-                // The list offers "N ausgewählte Alben anlegen" once something is selected;
-                // whether it is, the wait for it after going back says.
-                _ = button("ausgewählte Alben anlegen").waitForExistence(timeout: 5)
-            }
-            back()
-            // pacing: kept, the list has its own "ausgewählte Alben anlegen" at the bottom and
-            // the one below must be the overview's; the bar swaps when the pop starts, so its
-            // end is not seen (review), and the second lets the list leave.
-            sleep(1)
-            apply = button("ausgewählte Alben anlegen")
-        }
-        if apply.waitForExistence(timeout: 5) {
-            guard tap(apply, "open plan for \(what)", timeout: 20) else { return false }
-            // The plan's screen, not a fixed 3 s (the callers tap "Jetzt umsetzen" on it next).
-            return UITestWait.appears(app.navigationBars["Vorschau"], "plan screen for \(what)", timeout: 30)
-        }
-        print("UI_FACT nothing recommended for \(what): a new album of two photos instead")
+        backToStartPage()
+        if UITestScreens.StartPage.openPlan(app, "plan for \(what)", timeout: 10) { return true }
+        print("UI_FACT nothing to tick for \(what): a new album of two photos instead")
+        // Out of a list that had nothing to tick, so the tab "Vorschläge" shows its start page later.
+        backToStartPage()
         return openManualPlan("Testalbum \(what)")
     }
 
@@ -520,27 +609,47 @@ final class AlbumistFlowUITests: XCTestCase {
         // shows; no element says it is written, and the launch below ends the app.
         sleep(2)
         launch(extra)
+        startsAfterPlan(what)
         return done
+    }
+
+    /// The start right after a plan: the tabs within 15 s, as every other start. UI run
+    /// 44862187776 still showed "Albumist wird geladen" 56 s after the start in test 1c, and the
+    /// tests after it found the trips made that 1c takes back. The wait goes on up to 120 s, so a
+    /// slow start is a finding of its own with its time and picture, and the test still takes
+    /// back what it made.
+    private func startsAfterPlan(_ what: String) {
+        let started = Date()
+        let ready = app.tabBars.firstMatch.waitForExistence(timeout: 120)
+        let seconds = Date().timeIntervalSince(started)
+        print("UI_TIMING tabs after the start following the plan for \(what) \(String(format: "%.1f", seconds)) s")
+        guard !ready || seconds > 15 else { return }
+        let loading = app.activityIndicators["Albumist wird geladen"].exists
+        print("UI_FACT start after the plan for \(what): tabs \(ready), still loading \(loading), state \(app.state.rawValue)")
+        shot("x-slow-start-after-plan-for-" + what.replacingOccurrences(of: " ", with: "-"))
+        XCTFail("Albumist needed \(Int(seconds)) s to start after the plan for \(what)\(ready ? "" : " and did not start")")
     }
 
     // MARK: Tests
 
-    /// The demo library is fully readable: the analysis card says "Alle N Fotos analysiert"
-    /// and no photo counts as unreadable. UI runs reported "0 von 246 Fotos analysiert" and
-    /// "246 Fotos konnten noch nicht gelesen werden" for weeks without failing.
+    /// The demo library is fully readable: the start page says "Alle N Fotos analysiert" (or
+    /// "Analyse fertig" with that count in the sheet "Analyse") and no photo counts as
+    /// unreadable. UI runs reported "0 von 246 Fotos analysiert" and "246 Fotos konnten noch
+    /// nicht gelesen werden" for weeks without failing.
     private func assertEveryPhotoAnalysed(_ when: String, file: StaticString = #filePath, line: UInt = #line) {
-        let card = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Alle ", "Fotos analysiert")).firstMatch
-        _ = card.waitForExistence(timeout: 10)
-        // Any other analysis line (e.g. "0 von 246 Fotos analysiert") is printed for the log.
-        let other = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fotos analysiert")).firstMatch
-        print("UI_FACT analysis card \(when): \(card.exists ? card.label : "not found (\(other.exists ? other.label : "-"))") | \(card.exists ? (card.value as? String ?? "-") : "-")")
-        let unreadable = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "konnten noch nicht gelesen")).firstMatch
-        if unreadable.exists { print("UI_FACT unreadable \(when): \(unreadable.label)") }
-        let all = card.exists && card.label.hasPrefix("Alle ")
-        print(all && !unreadable.exists ? "UI_STEP_OK every photo analysed \(when)" : "UI_STEP_MISSING every photo analysed \(when)")
-        XCTAssertTrue(card.exists, "No analysis card \(when)", file: file, line: line)
-        XCTAssertTrue(all, "Not every demo photo analysed \(when): \(card.label)", file: file, line: line)
-        XCTAssertFalse(unreadable.exists, "Demo photos unreadable \(when): \(unreadable.label)", file: file, line: line)
+        let counts = UITestScreens.Analysis.counts(app, wait: 10)
+        print("UI_FACT analysis \(when): \(counts.map { "'\($0.label)' | \($0.loads)" } ?? "no line on the start page")")
+        if let counts, counts.unreadable > 0 { print("UI_FACT unreadable \(when): \(counts.unreadableText)") }
+        let all = counts?.complete == true && (counts?.photos ?? 0) > 0
+        print(all ? "UI_STEP_OK every photo analysed \(when)" : "UI_STEP_MISSING every photo analysed \(when)")
+        guard let counts else {
+            XCTFail("No analysis line on the start page \(when)", file: file, line: line)
+            return
+        }
+        XCTAssertFalse(counts.readFailed, "The analysis count could not be read \(when): \(counts.label)", file: file, line: line)
+        XCTAssertGreaterThan(counts.photos, 0, "No photo counted \(when): \(counts.label)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(counts.analyzed, counts.photos, "Not every demo photo analysed \(when): \(counts.label)", file: file, line: line)
+        XCTAssertEqual(counts.unreadable, 0, "Demo photos unreadable \(when): \(counts.unreadableText)", file: file, line: line)
     }
 
     /// Set by test 1 at its start and its end; the runner keeps them for the later tests.
@@ -570,45 +679,39 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         launch()
 
-        // Onboarding: a fresh simulator always starts at the welcome screen.
-        let welcome = button("Los geht").waitForExistence(timeout: 20)
+        // Onboarding: a fresh simulator always starts at the welcome screen. After "Los geht’s"
+        // only the access page (design wave 1, 1A: no areas page, no trial step and no question
+        // about notifications; with access the analysis starts by itself).
+        let letsGo = app.buttons["onboarding.letsGo"]
+        let welcome = letsGo.waitForExistence(timeout: 20)
+        let welcomeAt = Date()
         if !welcome {
             print("UI_STEP_MISSING welcome screen")
             XCTFail("test1_FullFlow must start on a fresh simulator: no welcome screen, so the onboarding checks did not run")
         }
         if welcome {
+            // The button is there from the start, the icon, the headline and the promises come in
+            // one after the other (`WelcomePage`, about 1.2 s; no frame shows the end): at least
+            // 2 s for the screenshot (UI run 45567033486 showed an empty page above the button).
+            UITestWait.atLeast(2, since: welcomeAt)
             shot("01-welcome"); audit("welcome")
-            tap(button("Los geht"), "welcome")
-            shot("02-areas")
-            // Cities can be chosen right at the start (off by default).
-            let cities = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Städte")).firstMatch
-            print(cities.waitForExistence(timeout: 3) ? "UI_STEP_OK cities switch in onboarding" : "UI_STEP_MISSING cities switch in onboarding")
-            tap(button("Weiter"), "areas")
+            tap(letsGo, "welcome")
             shot("03-access")
-            // Design review W13: every step after the welcome screen has the system way back.
+            // Design review W13: the access page has the system way back to the welcome.
             if app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5) {
                 back()
-                let areasAgain = app.staticTexts["Was soll Albumist sortieren?"].waitForExistence(timeout: 5)
-                print(areasAgain ? "UI_STEP_OK onboarding back to areas" : "UI_STEP_MISSING onboarding back to areas")
-                XCTAssertTrue(areasAgain, "Back from the access step did not return to the areas")
-                tap(button("Weiter"), "areas again")
+                let welcomeAgain = letsGo.waitForExistence(timeout: 5)
+                print(welcomeAgain ? "UI_STEP_OK onboarding back to the welcome" : "UI_STEP_MISSING onboarding back to the welcome")
+                XCTAssertTrue(welcomeAgain, "Back from the access page did not return to the welcome")
+                tap(letsGo, "welcome again")
             } else {
                 print("UI_STEP_MISSING onboarding back button")
-                XCTFail("The access step has no back button")
+                XCTFail("The access page has no back button")
             }
-            if app.buttons["access.continue"].waitForExistence(timeout: 5) {
-                app.buttons["access.continue"].tap()
-                allowPhotosIfAsked()
-            }
-            // With access granted the app moves on by itself; "Weiter" only appears when
-            // access had been granted before.
-            if button("Weiter").waitForExistence(timeout: 3) { button("Weiter").tap() }
-            let trial = button("Analyse starten").waitForExistence(timeout: 20)
-            print(trial ? "UI_STEP_OK access granted" : "UI_STEP_MISSING access granted")
-            XCTAssertTrue(trial, "Onboarding did not reach the trial step")
-            shot("04-trial"); audit("trial")
-            tap(button("Analyse starten"), "start analysis")
-            declineNotificationsIfAsked()
+            audit("access")
+            let started = UITestOnboarding.passAccessPage(app)
+            print(started ? "UI_STEP_OK access granted" : "UI_STEP_MISSING access granted")
+            XCTAssertTrue(started, "The onboarding did not reach the tabs after the access page")
         }
 
         // Demo library
@@ -628,10 +731,19 @@ final class AlbumistFlowUITests: XCTestCase {
             shot("05-overview-empty")
             tap(demo, "seed demo library")
             let started = Date()
-            // The demo card disappears from the overview once every photo is in the library.
+            // The demo card disappears from the start page once every photo is in the library.
             let seeded = UITestOnboarding.demoLibraryCreated(app)
             XCTAssertTrue(seeded, "Demo library not created")
             print("UI_TIMING seed \(Int(Date().timeIntervalSince(started))) s")
+            // A10: iOS asks about notifications only after "Bescheid sagen, wenn fertig" (3B) on
+            // a long analysis. The question is declined; the app must work just the same.
+            let notify = app.buttons["analysis.notify"]
+            if notify.waitForExistence(timeout: 15), tap(notify, "Bescheid sagen, wenn fertig") {
+                declineNotificationsIfAsked()
+                shot("05b-notify-declined")
+            } else {
+                print("UI_FACT no \"Bescheid sagen, wenn fertig\" during the analysis of the demo library")
+            }
         } else {
             print("UI_STEP_MISSING demo button")
             XCTFail("No \"Beispiel-Mediathek anlegen\" on a fresh simulator: the empty-library checks and the seeding did not run")
@@ -641,14 +753,14 @@ final class AlbumistFlowUITests: XCTestCase {
         XCTAssertTrue(waitStable("analysis finished", timeout: 1200) { analysisIdle }, "Analysis did not finish")
         print("UI_TIMING analysis \(Int(Date().timeIntervalSince(analysed))) s")
         assertEveryPhotoAnalysed("after seeding")
-        // With every photo readable the suggestions reach the overview a little after the
-        // analysis card says done (run 43774578089: the overview changed during its audit,
-        // which ended test1 there). The audit waits for them.
+        // With every photo readable the suggestions reach the start page a little after the
+        // analysis line says done (run 43774578089: the page changed during its audit, which
+        // ended test1 there). The audit waits for them: "Dein Startpaket" or the cards.
         let offers = Date()
-        let ready = waitStable("suggestions on the overview", timeout: 180) {
-            app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ (Vorschläge|Vorschlag) prüfen|[0-9]+ Alben (kostenlos )?anlegen")).firstMatch.exists
+        let ready = waitStable("suggestions on the start page", timeout: 180) {
+            UITestScreens.StartPage.starterSet(app).exists || UITestScreens.Cards.cards(app).firstMatch.exists
         }
-        print("UI_FACT suggestions on the overview \(ready) after \(Int(Date().timeIntervalSince(offers))) s")
+        print("UI_FACT suggestions on the start page \(ready) after \(Int(Date().timeIntervalSince(offers))) s")
         // The demo library holds 12 trips; "1 Reisen" was a real detection bug.
         let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dein Reise-Atlas")).firstMatch
         if teaser.waitForExistence(timeout: 10) {
@@ -664,9 +776,12 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("06b-overview-areas")
         app.swipeDown(); app.swipeDown()
 
-        // Fuchs, 14.11.: looking at the starter set and going back must not select anything.
-        let starter = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ Alben (kostenlos )?anlegen")).firstMatch
+        // Fuchs, 14.11.: looking at the starter set and going back must not make or select
+        // anything. Since wave 1 a preview holds its own picks and Back gives them back; the
+        // start page offers its starter set as long as nothing is made.
+        let starter = UITestScreens.StartPage.starterSet(app)
         if starter.waitForExistence(timeout: 5) {
+            let offered = starter.label
             tap(starter, "open starter set")
             let preview = app.navigationBars["Vorschau"].waitForExistence(timeout: 20)
             print(preview ? "UI_STEP_OK starter preview opened" : "UI_STEP_MISSING starter preview opened")
@@ -676,117 +791,80 @@ final class AlbumistFlowUITests: XCTestCase {
             if preview { expectPlanStartInReach("starter preview") }
             shot("06c-starter-plan")
             back()
-            // pacing: kept, the check below says nothing got selected, and it looks after the
-            // old two seconds (a wait for the overview would look sooner).
+            // pacing: kept, the check below says nothing was made, and it looks after the old
+            // two seconds (a wait for the start page would look sooner).
             sleep(2)
-            let leftover = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ausgewählte")).firstMatch.exists
-            print(leftover ? "UI_STEP_MISSING nothing selected after starter preview" : "UI_STEP_OK nothing selected after starter preview")
-            XCTAssertFalse(leftover, "Going back from the starter preview left suggestions selected")
+            let again = starter.waitForExistence(timeout: 5)
+            print(again ? "UI_STEP_OK starter set offered again after its preview ('\(offered)' → '\(starter.label)')"
+                        : "UI_STEP_MISSING starter set offered again after its preview")
+            XCTAssertTrue(again, "Going back from the starter preview took the starter set away (was something made?)")
             shot("06d-back-from-starter")
         } else {
             print("UI_STEP_MISSING starter set card")
         }
 
-        // Suggestions
-        if tap(reviewSuggestionsButton(), "open suggestions", timeout: 20) {
+        // Suggestions: the trips behind "Alle N" (the start page's row shows a few of them), as
+        // photo cards (`suggestion.row`). Reported before wave 1: rows not tappable, a warning
+        // triangle on back.
+        var planOpened = false
+        if UITestScreens.StartPage.openList(app, area: "trips", "open suggestions") {
             let openedAt = Date()
-            let suggestionsBar = app.navigationBars["Vorschläge"]
-            // The list with its rows (the audit then waits for a still tree itself). Not
-            // asserted: the row is tapped below. The push moves no frame at its end: at least
-            // the old second for the screenshot (review).
-            _ = UITestWait.holds(timeout: 10) { suggestionsBar.exists && suggestionRow().exists }
+            // The push moves no frame at its end: at least the old second for the screenshot.
             UITestWait.atLeast(1, since: openedAt)
             shot("07-suggestions"); audit("suggestions")
-            // Rows live in a List (collection view), not a scroll view. The first cell can be
-            // the "N empfohlene auswählen" button, so pick the first real suggestion row.
             let first = suggestionRow()
-            if tap(first, "open first suggestion", timeout: 10) {
+            if UITestScreens.Cards.open(first, in: app, "open first suggestion") {
                 // Up to the second of the old pause, then the five below, as before.
-                _ = UITestWait.holds(timeout: 1) { app.navigationBars["Vorschlag"].exists }
-                let opened = app.navigationBars["Vorschlag"].waitForExistence(timeout: 5)
+                _ = UITestWait.holds(timeout: 1) { UITestScreens.SuggestionPage.isShown(app) }
+                let opened = UITestWait.holds(timeout: 5) { UITestScreens.SuggestionPage.isShown(app) }
                 print(opened ? "UI_STEP_OK suggestion detail opened" : "UI_STEP_MISSING suggestion detail opened")
                 XCTAssertTrue(opened, "Tapping a suggestion did not open its detail")
                 shot("08-suggestion-detail"); audit("suggestion detail")
-                // Design review D3: every photo of a suggestion is a named button (its date),
-                // so VoiceOver and Voice Control can pick photos to take out.
-                let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alle ")).firstMatch
-                if tap(all, "open all photos of the suggestion", timeout: 5) {
-                    let photo = app.buttons["proposalPhotos.photo"].firstMatch
-                    let named = photo.waitForExistence(timeout: 5) && photo.label.range(of: "20[0-9][0-9]", options: .regularExpression) != nil
-                    print(named ? "UI_STEP_OK suggestion photos are named buttons (\(photo.label))" : "UI_STEP_MISSING suggestion photos are named buttons")
-                    XCTAssertTrue(named, "The photos of a suggestion are not buttons named by their date")
-                    if tap(button("Auswählen"), "select photos of the suggestion", timeout: 5) {
-                        photo.tap()
-                        XCTAssertTrue(photo.isSelected, "A selected photo does not report the selected trait")
-                        shot("08a-suggestion-photos"); audit("suggestion photos")
-                        tap(button("Fertig"), "end photo selection")
-                    }
-                    back()
-                    // Back on the detail: the photos of that screen are gone (not asserted).
-                    _ = UITestWait.holds(timeout: 5) { !photo.exists }
-                }
-                // "Album anlegen" opens a preview; back without creating selects nothing.
-                let create = app.buttons["Album anlegen"]
-                if create.exists {
-                    create.tap()
-                    let singlePreview = app.navigationBars["Vorschau"]
-                    if singlePreview.waitForExistence(timeout: 20) {
-                        // The preview's content, as a user sees it before going back (not asserted).
-                        _ = UITestWait.holds(timeout: 10) { planContentShown() }
-                        back()
-                        // Back on the detail: its "Album anlegen" can be tapped again (not
-                        // asserted: the way back goes on).
-                        _ = UITestWait.holds(timeout: 5) { create.exists && create.isHittable }
-                    }
+                checkTwoActionsAndMenu("suggestion")
+                // The page's one filled button ("Album anlegen", "N Fotos ergänzen", …). Not
+                // tapped: for a new album it makes the album at once since wave 1 (7B).
+                let main = app.buttons["proposal.create"]
+                print(main.exists ? "UI_FACT suggestion's main button '\(main.label)'" : "UI_STEP_MISSING suggestion's main button")
+                XCTAssertTrue(main.exists, "The suggestion's page has no main button (proposal.create)")
+                // Design review D3: every photo of a suggestion is a named button (its date), so
+                // VoiceOver and Voice Control can pick photos to take out. On the page itself by
+                // day since wave 1, below the cover: built once they come near.
+                let photo = UITestScreens.SuggestionPage.photoInReach(app)
+                let named = photo.map { $0.label.range(of: "20[0-9][0-9]", options: .regularExpression) != nil } ?? false
+                print(named ? "UI_STEP_OK suggestion photos are named buttons (\(photo?.label ?? ""))" : "UI_STEP_MISSING suggestion photos are named buttons")
+                XCTAssertTrue(named, "The photos of a suggestion are not buttons named by their date")
+                if let photo, named, tap(UITestScreens.SuggestionPage.selectPhotos(app), "select photos of the suggestion", timeout: 5) {
+                    // The bottom bar with "N aus Vorschlag entfernen" took the place of the page's bar.
+                    let picked = UITestScreens.SuggestionPage.photoInReach(app) ?? photo
+                    picked.tap()
+                    XCTAssertTrue(picked.isSelected, "A selected photo does not report the selected trait")
+                    shot("08a-suggestion-photos"); audit("suggestion photos")
+                    tap(UITestScreens.SuggestionPage.endSelection(app), "end photo selection")
                 }
                 back()
-                // pacing: kept, the check below says nothing got selected, and it looks after the
-                // old second (a wait for the list would look sooner).
-                sleep(1)
-                let selected = suggestionRow().label.contains("Ausgewählt")
-                print(selected ? "UI_STEP_MISSING nothing selected after single preview" : "UI_STEP_OK nothing selected after single preview")
-                XCTAssertFalse(selected, "Going back from a single preview left the suggestion selected")
-                let list = app.navigationBars["Vorschläge"].waitForExistence(timeout: 5)
+                let list = suggestionRow().waitForExistence(timeout: 5)
                 print(list ? "UI_STEP_OK back to suggestions" : "UI_STEP_MISSING back to suggestions")
                 XCTAssertTrue(list, "Back from a suggestion did not return to the list")
                 shot("08b-back-to-list")
             }
-            if tap(button("empfohlene auswählen"), "accept recommended") {
-                // The list offers "N ausgewählte Alben anlegen" once something is selected (not
-                // asserted: the plan below needs it and says so).
-                _ = button("ausgewählte Alben anlegen").waitForExistence(timeout: 5)
+            // "Auswählen" as in Photos (decision 9 of 18.11., in place of the basket): ticks,
+            // "Alle auswählen", then "N Alben anlegen" opens the preview of the ticked ones.
+            let selecting = UITestScreens.SuggestionList.select(app, "select suggestions")
+            print(selecting ? "UI_STEP_OK select suggestions" : "UI_STEP_MISSING select suggestions")
+            XCTAssertTrue(selecting, "The list of trips offers no \"Auswählen\" with \"Alle auswählen\"")
+            if selecting, tap(app.buttons["suggestions.selectAll"], "accept all trips") {
+                let create = UITestScreens.SuggestionList.createSelected(app)
+                UITestWait.until("\"N Alben anlegen\" offered for the ticked trips", timeout: 5) { create.exists && create.isEnabled }
                 shot("09-accepted")
+                planOpened = tap(create, "open plan", timeout: 20)
             }
-            back()
-        }
-
-        // Area list: open a suggestion and come back (reported: rows not tappable, warning triangle on back)
-        let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reisen")).firstMatch
-        // Back on the overview: its travel area can be tapped (not asserted: the tap below is).
-        _ = UITestWait.holds(timeout: 10) { travel.exists && travel.isHittable }
-        if tap(travel, "open travel area", timeout: 10) {
-            // The area's list is pushed (the overview has no list rows); its first row can be
-            // tapped. Not asserted: the tap below says it.
-            _ = UITestWait.holds(timeout: 10) { suggestionRow().exists && suggestionRow().isHittable }
-            if tap(suggestionRow(), "open trip suggestion", timeout: 10) {
-                let opened = app.navigationBars["Vorschlag"].waitForExistence(timeout: 5)
-                print(opened ? "UI_STEP_OK trip detail opened" : "UI_STEP_MISSING trip detail opened")
-                XCTAssertTrue(opened, "Tapping a trip suggestion did not open its detail")
-                shot("08c-trip-detail")
-                checkTwoActionsAndMenu("trip")
-                back()
-                // pacing: kept, the pop ends before the screenshot (the bar swaps when it starts)
-                sleep(1)
-                shot("08d-back-to-trips")
-            }
-            back()
-            // pacing: kept, the trip list has its own "ausgewählte Alben anlegen", and the tap
-            // below must find the overview's; the second lets the list leave the screen.
-            sleep(1)
+        } else {
+            print("UI_STEP_MISSING open suggestions")
+            XCTFail("Missing: open suggestions (\"Alle N\" of the trips on the start page)")
         }
 
         // Apply
-        if tap(button("ausgewählte Alben anlegen"), "open plan", timeout: 20) {
+        if planOpened {
             let shownAt = Date()
             // The plan names every album it will make, not only the counts.
             let list = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Diese Alben werden")).firstMatch
@@ -802,7 +880,7 @@ final class AlbumistFlowUITests: XCTestCase {
             if list.exists {
                 app.swipeUp()
                 // pacing: kept, the scroll comes to rest before the screenshot, and after the
-                // swipe back before the tap on "Jetzt umsetzen" measures its place.
+                // swipe back before the tap on "Jetzt anlegen" measures its place.
                 sleep(1)
                 shot("10a-plan-albums")
                 app.swipeDown()
@@ -846,9 +924,8 @@ final class AlbumistFlowUITests: XCTestCase {
                     _ = UITestWait.holds(timeout: 5) { receipt.exists && receipt.isHittable }
                 }
             }
-            back()
-            // Back on the overview (not asserted: test 1 ends here).
-            _ = UITestWait.holds(timeout: 10) { app.navigationBars["Übersicht"].exists }
+            // Back past the list of trips to the start page (not asserted: test 1 ends here).
+            backToStartPage()
         }
 
         print("UI_FACT notifications declined, the app went on: \(app.state == .runningForeground)")
@@ -859,10 +936,115 @@ final class AlbumistFlowUITests: XCTestCase {
         print("UI_STEP_OK full flow reached its end")
     }
 
+    /// The swipes the photo viewer must follow (A12): XCTest's quick flick, a finger's swipe
+    /// from the right edge to the left third at a finger's pace, drifting down a little as a
+    /// thumb does, and a thumb that rests 0.2 s first, under the Live Photo press's 0.3 s
+    /// (`LivePress`), then swipes quickly (Z9).
+    private func viewerSwipes() -> [(String, () -> Void)] {
+        let finger = {
+            let from = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            let to = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.53))
+            from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        let resting = {
+            let from = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            let to = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+            from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        return [("flick", { self.app.swipeLeft() }), ("finger", finger), ("resting", resting)]
+    }
+
+    /// The app's record of this class's launches (`-AlbumistUITestProgressLog`): in the runner's
+    /// temporary folder, which the simulator's app writes to, anew at each launch (`launch`).
+    static var viewerRecord: String { NSTemporaryDirectory() + "viewer-gesture-record.txt" }
+
+    /// What the photo view saw around a swipe without effect (Z9: the first flick of UI run
+    /// 46179044148 left photo 1 on screen, the next ones went through): the app's marks of the
+    /// last 10 s ("viewer gesture …": when the view appeared, the pull down and the Live Photo
+    /// press beginning and ending, the pages held still, each page change), each with its time
+    /// from the swipe's start on the app's clock. No mark of a page change says the pages never
+    /// followed the touch; a pull or a press that began says which gesture had it. XCTest waits
+    /// for the app to be idle before it touches, so the touch lies between the start and the
+    /// moment its call returned (`returnedAt`).
+    private func explainSwipe(_ swipe: String, swipedAt: Date, returnedAt: Date) {
+        guard let marks = UITestAppRecord.marks(at: Self.viewerRecord, since: swipedAt.addingTimeInterval(-10), prefix: "viewer gesture") else {
+            print("UI_FACT viewer \(swipe): no record of the app's gestures at \(Self.viewerRecord)")
+            return
+        }
+        print("UI_FACT viewer \(swipe): XCTest's swipe returned at " + String(format: "%+.2f", returnedAt.timeIntervalSince(swipedAt)) + " s")
+        if marks.isEmpty { print("UI_FACT viewer \(swipe): the app marked no gesture in the last 10 s") }
+        for mark in marks {
+            let offset = String(format: "%+.2f", mark.time - swipedAt.timeIntervalSince1970)
+            print("UI_FACT viewer \(swipe): the app saw '\(mark.text)' at \(offset) s")
+        }
+    }
+
     /// Atlas, library, albums and search on the analysed demo library.
     /// No audits of atlas, country, share card, library, photo, albums and search here: their
     /// audit here only printed findings, and `AccessibilityUITests` audits the same screens and
     /// fails on findings (docs/TEST_PLAN.md, "UI-Tests: Dauer und Verlagerung").
+    /// Every swipe in the photo viewer goes to the next photo (iPhone, Build 41, 26.11.: "reagiert
+    /// teilweise nicht auf Weiterwischen, erst beim 3.–4. Mal"). Four swipes, each must move the
+    /// position ("viewer.position", its value "n von m") within 2 s; a swipe without effect is counted and
+    /// fails the test, never repeated. Back to the first photo afterwards. Then the same with
+    /// swipes as a finger makes them (A12): slower, a little downwards; XCTest's own `swipeLeft`
+    /// is a quick flick, and those always went through in the simulator while the iPhone missed
+    /// every second or third swipe.
+    /// Then a thumb that rests a moment first (Z9). A swipe without effect prints what the app saw
+    /// of it (`explainSwipe`).
+    private func swipesGoToTheNextPhoto() {
+        let position = app.descendants(matching: .any)["viewer.position"]
+        guard position.waitForExistence(timeout: 5) else {
+            XCTFail("The photo viewer shows no position")
+            return
+        }
+        func number() -> Int? {
+            UITestScreens.viewerPosition(position).flatMap { Int($0.replacingOccurrences(of: ".", with: "").prefix { $0.isNumber }) }
+        }
+        let label = UITestScreens.viewerPosition(position) ?? ""
+        let total = Int(label.components(separatedBy: " von ").last?.replacingOccurrences(of: ".", with: "") ?? "") ?? 0
+        let began = Date()
+        defer { print("UI_TIMING viewer swipes \(String(format: "%.1f", Date().timeIntervalSince(began))) s") }
+        let swipes = min(4, max(total - (number() ?? 1), 0))
+        XCTAssertGreaterThan(swipes, 0, "No photo to swipe to in the viewer ('\(label)')")
+        // The position of a page whose photo shows; a page still loading carries none, so wait
+        // for it instead of reading "no number" as photo 0.
+        func shown() -> Int? {
+            var value: Int?
+            _ = UITestWait.holds(timeout: 3, interval: 0.1) { value = number(); return value != nil }
+            return value
+        }
+        let start = shown() ?? 1
+        for (kind, swipe) in viewerSwipes() {
+            var missed: [Int] = []
+            for index in stride(from: 1, through: swipes, by: 1) {
+                guard let before = shown() else {
+                    XCTFail("The photo viewer shows no position before \(kind) swipe \(index)")
+                    return
+                }
+                let swipedAt = Date()
+                swipe()
+                let returnedAt = Date()
+                let moved = UITestWait.holds(timeout: 2, interval: 0.1) { (number() ?? before) > before }
+                print("UI_FACT viewer \(kind) swipe \(index): \(before) -> \(number() ?? -1) after \(Int(Date().timeIntervalSince(swipedAt) * 1000)) ms")
+                if !moved {
+                    missed.append(index)
+                    explainSwipe("\(kind) swipe \(index)", swipedAt: swipedAt, returnedAt: returnedAt)
+                }
+            }
+            print(missed.isEmpty ? "UI_STEP_OK every \(kind) swipe goes to the next photo" : "UI_STEP_MISSING \(kind) swipes without effect: \(missed)")
+            XCTAssertTrue(missed.isEmpty, "\(missed.count) of \(swipes) \(kind) swipes in the photo viewer did not go to the next photo: \(missed)")
+            // Back to where the swipes began, so the next kind has as many photos to go to. Not
+            // what is tested: a back swipe may be tried again.
+            for _ in 0..<(swipes * 2) {
+                guard let now = shown(), now > start else { break }
+                app.swipeRight()
+                _ = UITestWait.holds(timeout: 2, interval: 0.1) { (number() ?? now) < now }
+            }
+            XCTAssertEqual(shown(), start, "The photo viewer did not come back to photo \(start) after the \(kind) swipes")
+        }
+    }
+
     func test1b_AtlasLibrarySearch() {
         continueAfterFailure = true
         prepare()
@@ -909,24 +1091,25 @@ final class AlbumistFlowUITests: XCTestCase {
                 sleep(2)
             }
             back()
-            // Back on the overview: the library tab can be tapped (not asserted: the tab below
-            // is looked for either way).
-            let libraryTab = app.tabBars.buttons["Mediathek"]
+            // Back on the start page: the tab "Unsortiert" can be tapped (not asserted: the tab
+            // below is looked for either way).
+            let libraryTab = app.tabBars.buttons["Unsortiert"]
             _ = UITestWait.holds(timeout: 10) { libraryTab.exists && libraryTab.isHittable }
         }
 
-        // Library
-        if tap(tabButton("Mediathek"), "library tab") {
+        // The tab "Unsortiert" (6B: the library's tab of before)
+        if tap(tabButton("Unsortiert"), "library tab") {
             let photo = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")).firstMatch
             // pacing: kept, the thumbnails draw into their places before the screenshot; the
             // first button is there before them (review).
             sleep(2)
             shot("14-library")
-            // After the plan ran, "Nicht sortiert" can be empty: show the sorted photos instead.
-            if !photo.waitForExistence(timeout: 3), tap(button("Sortiert"), "sorted photos") {
+            // After the plan ran, "Unsortiert" can be empty: the uncertain photos instead (the tab
+            // shows no sorted photos since wave 1, those are in Photos' albums).
+            if !photo.waitForExistence(timeout: 3), UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "uncertain photos") {
                 let sortedAt = Date()
-                // The sorted photos (not asserted: the tap on one below is), and their thumbnails
-                // drawn for the screenshot: at least the old two seconds.
+                // The uncertain photos (not asserted: the tap on one below is), and their
+                // thumbnails drawn for the screenshot: at least the old two seconds.
                 _ = UITestWait.holds(timeout: 5) { photo.exists }
                 UITestWait.atLeast(2, since: sortedAt)
                 shot("14b-library-sorted")
@@ -968,11 +1151,20 @@ final class AlbumistFlowUITests: XCTestCase {
                     // viewer's close is).
                     _ = UITestWait.holds(timeout: 10) { !detailClose.exists }
                 }
+                swipesGoToTheNextPhoto()
                 let close = app.buttons["viewer.close"]
-                app.swipeDown(velocity: .slow)
+                // A short, calm pull of 115 pt, as a thumb closes a photo in Photos (Z9): UI run
+                // 46245906671 pulled a video 140 pt and it sprang back, as the app lost the first
+                // 23 pt and asked for more than 120. XCTest's swipeDown is far longer than that.
+                // 115 pt closes only when the whole pull counts (100 pt), and never by the old rule.
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                let pulledAt = Date()
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 115)),
+                           withVelocity: .slow, thenHoldForDuration: 0)
                 let closed = waitGone(close, timeout: 5)
                 print(closed ? "UI_STEP_OK pull down closes the photo" : "UI_STEP_MISSING pull down closes the photo")
-                XCTAssertTrue(closed, "Pulling the photo down did not close it")
+                XCTAssertTrue(closed, "Pulling the photo down 115 pt did not close it")
+                if !closed { explainSwipe("photo pull", swipedAt: pulledAt, returnedAt: Date()) }
                 if !closed { closeViewerIfOpen() }
             }
             if tap(button("Auswählen"), "select mode") {
@@ -1031,143 +1223,144 @@ final class AlbumistFlowUITests: XCTestCase {
             }
         }
 
-        // Search (the system names the search tab itself)
+        // Search (DS-12a), as the owner chose it on 25.11.2026 ("Runder Knopf, Suche bleibt"):
+        // the round button shows the page and its field, and the keyboard comes only when the
+        // field is tapped. What the search understands is SearchUITests'.
         if tap(searchTabButton(), "search tab") {
             let field = app.searchFields.firstMatch
-            // The field with the keyboard that comes with it, up to the second of the old pause
-            // (then the five below, as before).
-            _ = UITestWait.holds(timeout: 1) { field.exists && app.keyboards.firstMatch.exists }
+            UITestWait.appears(field, "search field shown", timeout: 10)
+            UITestWait.never("no keyboard before the search field is tapped", for: 1) { app.keyboards.firstMatch.exists }
             shot("19-search-empty")
-            if field.waitForExistence(timeout: 5) {
+            if field.exists {
                 field.tap()
                 field.typeText("Rom")
-                // pacing: the results before the screenshot; nothing is asserted on them here
-                // (SearchUITests checks the results)
-                sleep(3)
+                // The search's answer before the screenshot: its chips, results or empty state
+                // (SearchView sets them together), then the screen at rest.
+                let answer = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "identifier IN %@", ["search.token", "search.ignored", "search.result", "search.empty"])).firstMatch
+                UITestWait.appears(answer, "search answered 'Rom'", timeout: 10)
+                UITestWait.screenAtRest(app, "search 'Rom' at rest")
                 shot("20-search-rom")
-                // Close the keyboard: it covers the tab bar, and a tap on "Übersicht" would hit it.
-                field.typeText("\n")
-                // The keyboard has gone (not asserted: the test ends here).
-                _ = UITestWait.holds(timeout: 5) { !app.keyboards.firstMatch.exists }
+                videoPlaysInThePhotoView(searchingIn: field)
             }
         }
     }
 
-    /// Undo of a plan from the history in the settings: one question from iOS, everything gone.
+    /// Undo of a plan from "Verlauf und Rückgängig" (in the tab "Alben" since 5C, no longer in
+    /// the settings): one question from iOS, everything gone.
     func test1c_UndoFromHistory() {
         continueAfterFailure = true
         prepare()
         applyRecommended("undo")
-        // Settings and undo
-        if tap(tabButton("Übersicht"), "overview tab") {
-            if tap(app.buttons["Einstellungen"], "settings") {
-                let settingsAt = Date()
-                let historyButton = app.buttons["settings.history"]
-                // The settings sheet with its first row free to tap (not asserted: the tap is),
-                // and at least the old second for the sheet to slide up for the screenshot.
-                _ = UITestWait.holds(timeout: 10) { historyButton.exists && historyButton.isHittable }
-                UITestWait.atLeast(1, since: settingsAt)
-                shot("21-settings")
-                // Design review W16: history and undo are the first row, on their own screen.
-                let history = tap(historyButton, "open history and undo", timeout: 5)
-                let row = app.buttons["history.row"].firstMatch
-                if history {
-                    let historyAt = Date()
-                    // The history with its newest row free to tap (not asserted: the tap is), and
-                    // at least the old second for the push to end for the screenshot.
-                    _ = UITestWait.holds(timeout: 10) { row.exists && row.isHittable }
-                    UITestWait.atLeast(1, since: historyAt)
-                    shot("21h-history")
+        // History and undo
+        if tap(tabButton("Alben"), "albums tab") {
+            let albumsAt = Date()
+            let historyButton = UITestScreens.Albums.historyRow(app)
+            // The tab with its row "Verlauf und Rückgängig" (not asserted: the tap is), and
+            // at least the old second for the tab to draw for the screenshot.
+            _ = UITestWait.holds(timeout: 10) { historyButton.exists }
+            UITestWait.atLeast(1, since: albumsAt)
+            shot("21-albums")
+            // Design review W16: history and undo on their own screen.
+            let history = tap(historyButton, "open history and undo", timeout: 5)
+            let row = app.buttons["history.row"].firstMatch
+            if history {
+                let historyAt = Date()
+                // The history with its newest row free to tap (not asserted: the tap is), and
+                // at least the old second for the push to end for the screenshot.
+                _ = UITestWait.holds(timeout: 10) { row.exists && row.isHittable }
+                UITestWait.atLeast(1, since: historyAt)
+                shot("21h-history")
+            }
+            // A history row opens the plan's change receipt; undo lives there.
+            let opened = history && tap(row, "history row opens receipt", timeout: 10)
+            let undo = app.buttons["receipt.undo"]
+            if opened {
+                let receiptAt = Date()
+                // The receipt loads after the screen opens (an empty list until then): its
+                // share button comes with it. Not asserted: the undo below is. At least the
+                // old two seconds for the push to end for the screenshot.
+                _ = UITestWait.holds(timeout: 20) { app.buttons["Liste teilen"].exists || undo.exists }
+                UITestWait.atLeast(2, since: receiptAt)
+                shot("21a-history-receipt")
+            }
+            if opened && !undo.exists {
+                // Up to 10 swipes: since design wave 3 (DS-15) each album row has a 72 pt cover,
+                // about 36 pt more per row, and the demo plan lists 12 albums.
+                var more = 0
+                while !undo.exists && more < 10 { app.swipeUp(); more += 1 }
+            }
+            if opened, tap(undo, "undo in receipt", timeout: 10) {
+                // Another "Rückgängig machen" (the result card further back) can exist in
+                // the hierarchy; tap the one in the dialog that is really on screen.
+                let dialog = app.staticTexts["Diese Änderungen rückgängig machen?"].waitForExistence(timeout: 5)
+                print(dialog ? "UI_STEP_OK undo dialog" : "UI_STEP_MISSING undo dialog")
+                shot("21b-undo-dialog")
+                let confirms = app.buttons.matching(identifier: "Rückgängig machen").allElementsBoundByIndex
+                print("UI_FACT undo confirm buttons \(confirms.count), hittable \(confirms.filter(\.isHittable).count)")
+                if let confirm = confirms.first(where: \.isHittable) {
+                    confirm.tap()
+                    print("UI_STEP_OK confirm undo")
+                } else {
+                    print("UI_STEP_MISSING confirm undo")
                 }
-                // A history row opens the plan's change receipt; undo lives there.
-                let opened = history && tap(row, "history row opens receipt", timeout: 10)
-                let undo = app.buttons["receipt.undo"]
-                if opened {
-                    let receiptAt = Date()
-                    // The receipt loads after the screen opens (an empty list until then): its
-                    // share button comes with it. Not asserted: the undo below is. At least the
-                    // old two seconds for the push to end for the screenshot.
-                    _ = UITestWait.holds(timeout: 20) { app.buttons["Liste teilen"].exists || undo.exists }
-                    UITestWait.atLeast(2, since: receiptAt)
-                    shot("21a-history-receipt")
-                }
-                if opened && !undo.exists {
-                    var more = 0
-                    while !undo.exists && more < 6 { app.swipeUp(); more += 1 }
-                }
-                if opened, tap(undo, "undo in receipt", timeout: 10) {
-                    // Another "Rückgängig machen" (the result card further back) can exist in
-                    // the hierarchy; tap the one in the dialog that is really on screen.
-                    let dialog = app.staticTexts["Diese Änderungen rückgängig machen?"].waitForExistence(timeout: 5)
-                    print(dialog ? "UI_STEP_OK undo dialog" : "UI_STEP_MISSING undo dialog")
-                    shot("21b-undo-dialog")
-                    let confirms = app.buttons.matching(identifier: "Rückgängig machen").allElementsBoundByIndex
-                    print("UI_FACT undo confirm buttons \(confirms.count), hittable \(confirms.filter(\.isHittable).count)")
-                    if let confirm = confirms.first(where: \.isHittable) {
-                        confirm.tap()
-                        print("UI_STEP_OK confirm undo")
-                    } else {
-                        print("UI_STEP_MISSING confirm undo")
-                    }
-                    // iOS asks before an app deletes albums. All albums go in one request, so
-                    // this must be one question, not one per album.
-                    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-                    var questions = 0
-                    let end = Date().addingTimeInterval(40)
-                    while Date() < end {
-                        let alert = springboard.alerts.firstMatch
-                        if alert.waitForExistence(timeout: 3) {
-                            if questions == 0 { shot("22-delete-question") }
-                            let delete = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Delete", "Löschen"])).firstMatch
-                            if delete.exists {
-                                delete.tap()
-                                questions += 1
-                                // pacing: kept, the count of questions looks for a second one
-                                // after the old two seconds (the check is that there is none).
-                                sleep(2)
-                            } else { break }
-                        } else if app.staticTexts["Rückgängig gemacht"].exists {
-                            break
-                        }
-                    }
-                    print("UI_FACT undo questions \(questions)")
-                    XCTAssertLessThanOrEqual(questions, 1, "Undo asked more than once before deleting albums")
-                    let undone = app.staticTexts["Rückgängig gemacht"].waitForExistence(timeout: 30)
-                    print(undone ? "UI_STEP_OK undo finished" : "UI_STEP_MISSING undo finished")
-                    if !undone {
-                        for alert in app.alerts.allElementsBoundByIndex { print("UI_FACT app alert \(alert.label)") }
-                        shot("22-undo-not-finished")
-                    }
-                    XCTAssertTrue(undone, "Undo did not finish")
-                    // The receipt now ends with what the undo removed.
-                    app.swipeUp(); app.swipeUp()
-                    // pacing: kept, the scroll comes to rest before the screenshot, and the reloaded
-                    // receipt's rows are read right after it (one of them must not be there).
-                    sleep(1)
-                    shot("22-after-undo")
-                    // "Rückgängig gemacht" is also the section title of a partial undo; on the
-                    // first real iPhone nothing was taken back and the test would not have
-                    // noticed (15.11.). Everything must be gone.
-                    let partial = anything("Nicht alles ließ sich zurücknehmen").exists || anything("teilweise rückgängig").exists
-                    let removedRow = anything("Entfernte Alben und Ordner").exists
-                    print(!partial && removedRow ? "UI_STEP_OK undo took back everything" : "UI_STEP_MISSING undo took back everything (partial \(partial), removed row \(removedRow))")
-                    XCTAssertFalse(partial, "Undo was only partial")
-                    XCTAssertTrue(removedRow, "Undo removed no albums or folders")
-                }
-                if opened {
-                    back()
-                    // Back on the history: its row can be tapped (not asserted: the way back goes on).
-                    _ = UITestWait.holds(timeout: 5) { row.exists && row.isHittable }
-                }
-                let done = button("Fertig")
-                if history {
-                    back()
-                    // Back on the settings, with "Fertig" free to tap (not asserted: the tap is).
-                    _ = UITestWait.holds(timeout: 10) {
-                        !app.navigationBars["Verlauf und Rückgängig"].exists && done.exists && done.isHittable
+                // iOS asks before an app deletes albums. All albums go in one request, so
+                // this must be one question, not one per album.
+                let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                var questions = 0
+                let end = Date().addingTimeInterval(40)
+                while Date() < end {
+                    let alert = springboard.alerts.firstMatch
+                    if alert.waitForExistence(timeout: 3) {
+                        if questions == 0 { shot("22-delete-question") }
+                        let delete = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Delete", "Löschen"])).firstMatch
+                        if delete.exists {
+                            delete.tap()
+                            questions += 1
+                            // pacing: kept, the count of questions looks for a second one
+                            // after the old two seconds (the check is that there is none).
+                            sleep(2)
+                        } else { break }
+                    } else if app.staticTexts["Rückgängig gemacht"].exists {
+                        break
                     }
                 }
-                tap(done, "close settings")
+                print("UI_FACT undo questions \(questions)")
+                XCTAssertLessThanOrEqual(questions, 1, "Undo asked more than once before deleting albums")
+                let undone = app.staticTexts["Rückgängig gemacht"].waitForExistence(timeout: 30)
+                print(undone ? "UI_STEP_OK undo finished" : "UI_STEP_MISSING undo finished")
+                if !undone {
+                    for alert in app.alerts.allElementsBoundByIndex { print("UI_FACT app alert \(alert.label)") }
+                    shot("22-undo-not-finished")
+                }
+                XCTAssertTrue(undone, "Undo did not finish")
+                // The receipt now ends with what the undo removed: swiped down to it, up to 6
+                // times (the rows are taller since DS-15; two swipes were enough before).
+                let removedSection = anything("Entfernte Alben und Ordner")
+                var down = 0
+                while !removedSection.exists && down < 6 { app.swipeUp(); down += 1 }
+                // pacing: kept, the scroll comes to rest before the screenshot, and the reloaded
+                // receipt's rows are read right after it (one of them must not be there).
+                sleep(1)
+                shot("22-after-undo")
+                // "Rückgängig gemacht" is also the section title of a partial undo; on the
+                // first real iPhone nothing was taken back and the test would not have
+                // noticed (15.11.). Everything must be gone.
+                let partial = anything("Nicht alles ließ sich rückgängig machen").exists || anything("teilweise rückgängig").exists
+                let removedRow = anything("Entfernte Alben und Ordner").exists
+                print(!partial && removedRow ? "UI_STEP_OK undo took back everything" : "UI_STEP_MISSING undo took back everything (partial \(partial), removed row \(removedRow))")
+                XCTAssertFalse(partial, "Undo was only partial")
+                XCTAssertTrue(removedRow, "Undo removed no albums or folders")
+            }
+            if opened {
+                back()
+                // Back on the history: its row can be tapped (not asserted: the way back goes on).
+                _ = UITestWait.holds(timeout: 5) { row.exists && row.isHittable }
+            }
+            if history {
+                back()
+                // Back on the tab "Alben" (not asserted: the test ends here).
+                _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
             }
         }
     }
@@ -1177,17 +1370,20 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1d_TripWorkshop() {
         continueAfterFailure = true
         prepare()
-        let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reisen")).firstMatch
         let trips = app.navigationBars["Reisen"]
-        if tap(travel, "open travel area for workshop", timeout: 10) {
-            // The trips list with its rows (the overview has none), before the workshop scrolls
-            // it. Not asserted: the workshop's taps are.
+        // The trips behind "Alle N" of their row on the start page.
+        if UITestScreens.StartPage.openList(app, area: "trips", "open travel area for workshop", timeout: 10) {
+            // The trips list with its cards, before the workshop scrolls it. Not asserted: the
+            // workshop's taps are.
             _ = UITestWait.holds(timeout: 10) { trips.exists && suggestionRow().exists }
             tripWorkshop()
-            back()
-            // Back on the overview: its settings button can be tapped (not asserted: the tap is).
+            // Back on the start page: its settings button can be tapped (not asserted: the tap is).
+            backToStartPage()
             let settingsButton = app.buttons["Einstellungen"]
             _ = UITestWait.holds(timeout: 10) { settingsButton.exists && settingsButton.isHittable }
+        } else {
+            print("UI_STEP_MISSING open travel area for workshop")
+            XCTFail("Missing: open travel area for workshop (\"Alle N\" of the trips on the start page)")
         }
         // The trip changes from the workshop can be taken back in the settings.
         if tap(app.buttons["Einstellungen"], "settings for trip reset") {
@@ -1225,6 +1421,11 @@ final class AlbumistFlowUITests: XCTestCase {
     /// ("Widerrufen") and later in "Ignoriert" ("Nicht mehr ignorieren"). Runs in the library.
     private func ignoreAndUndo() {
         let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
+        // The filter the photos come from ("Unsortiert", or "Unsicher" once everything is
+        // sorted): the way back from "Ignoriert" (the tab has no "Alle" since wave 1).
+        let from = UITestScreens.Unsorted.filters.first { UITestScreens.Unsorted.filter(app, $0).isSelected } ?? "unorganized"
+        let fromFilter = UITestScreens.Unsorted.filter(app, from)
+        let ignoredFilter = UITestScreens.Unsorted.filter(app, "ignored")
         func ignoreTwo(_ step: String) -> Bool {
             guard tap(button("Auswählen"), "select mode for \(step)") else { return false }
             guard photos.count >= 2 else { print("UI_STEP_MISSING two photos for \(step)"); return false }
@@ -1250,16 +1451,16 @@ final class AlbumistFlowUITests: XCTestCase {
             // 44592357899: "Missing: undo ignore", the same test green an hour earlier).
             if tap(app.buttons["ignore.undo"], "undo ignore") {
                 XCTAssertTrue(waitGone(note, timeout: 5), "The ignore note stayed after Widerrufen")
-                tap(app.buttons["Ignoriert"], "ignored area after undo")
-                // "Keine Fotos" shows only in an empty area other than "Nicht sortiert": up to the
+                tap(ignoredFilter, "ignored area after undo")
+                // "Keine Fotos" shows only in an empty area other than "Unsortiert": up to the
                 // two seconds of the old pause, then the five below, as before.
                 let noPhotos = anything("Keine Fotos")
                 _ = UITestWait.holds(timeout: 2) { noPhotos.exists }
                 let empty = noPhotos.waitForExistence(timeout: 5)
                 print(empty ? "UI_STEP_OK undo restored the photos" : "UI_STEP_MISSING undo restored the photos")
                 XCTAssertTrue(empty, "Widerrufen left photos in Ignoriert")
-                tap(app.buttons["Alle"], "all photos")
-                // Every photo again ("Ignoriert" was empty), two of them selected next (not
+                tap(fromFilter, "photos of \(from) again")
+                // The photos again ("Ignoriert" was empty), two of them selected next (not
                 // asserted: `ignoreTwo` checks the count).
                 _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
             }
@@ -1281,7 +1482,7 @@ final class AlbumistFlowUITests: XCTestCase {
             }
             // pacing: kept, the library counts again after the note has ended
             sleep(2)
-            tap(app.buttons["Ignoriert"], "ignored area")
+            tap(ignoredFilter, "ignored area")
             // pacing: kept, the area's photos: the grid and its count show in every area, so no
             // element says it is "Ignoriert" that shows; the count below is asserted after the
             // old time.
@@ -1336,7 +1537,7 @@ final class AlbumistFlowUITests: XCTestCase {
                     XCTAssertTrue(empty, "Nicht mehr ignorieren in the detail did not bring the photo back")
                 }
             }
-            tap(app.buttons["Alle"], "all photos after unignore")
+            tap(fromFilter, "photos of \(from) after unignore")
         }
     }
 
@@ -1348,6 +1549,140 @@ final class AlbumistFlowUITests: XCTestCase {
             // The info sheet is up (its close button; not asserted: the callers' taps are).
             _ = UITestWait.holds(timeout: 10) { app.buttons["detail.close"].exists }
         }
+    }
+
+    /// Design wave 3 (DS-16): the demo library's one video (at home, 14 March 2021, 4 s, a day
+    /// of its own) is found by the search's word "Videos": it lies outside the main areas, so
+    /// "Unsortiert" and "Unsicher" never show it (UI run 45567033486 looked there in vain). It
+    /// says its length to VoiceOver in its cell (the thumbnail's value), plays by itself in the
+    /// photo view (Reduce Motion off here), and its controls answer: "Anhalten"/"Abspielen", the
+    /// position slider, "Ton an"/"Ton aus". Audited while paused (the tree stands still), which
+    /// covers the controls' tap areas; a pull down closes it as it closes a photo.
+    /// - Parameter field: The search field, focused, with a query typed.
+    private func videoPlaysInThePhotoView(searchingIn field: XCUIElement) {
+        let typed = (field.value as? String) ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count + 2) + "Videos")
+        // The answer for "Videos", not the one for the query before: its chip, results and count
+        // come in one update (SearchView).
+        let chip = app.descendants(matching: .any).matching(identifier: "search.token")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Video")).firstMatch
+        let results = app.descendants(matching: .any).matching(identifier: "search.result")
+        let answered = UITestWait.until("the search's results for 'Videos'", timeout: 15) { chip.exists && results.firstMatch.exists }
+        print("UI_FACT search 'Videos': \(results.count) results, "
+              + "\(results.allElementsBoundByIndex.prefix(4).map { "\($0.label) | \(($0.value as? String) ?? "")" })")
+        guard answered else {
+            shot("x-no-video-in-the-search")
+            return
+        }
+        // The cell VoiceOver hears as a video, else the first result (the library's one video),
+        // so a cell without its length fails its own check below, not the playback's.
+        let named = results.matching(NSPredicate(format: "value BEGINSWITH %@", "Video, ")).firstMatch
+        let video = named.exists ? named : results.firstMatch
+        // The keyboard away, so the cell is free to tap.
+        field.typeText("\n")
+        _ = UITestWait.holds(timeout: 5) { !app.keyboards.firstMatch.exists }
+        let value = (video.value as? String) ?? ""
+        print("UI_FACT video cell: label \(video.label), value \(value)")
+        // Its own length, rounded to the second (the clip has 120 frames at 30 a second), as the
+        // thumbnail's value: second review F, F5.
+        XCTAssertTrue(value.hasPrefix("Video, 4 Sekunden"), "VoiceOver does not hear the video's length of 4 seconds in its cell: \"\(value)\"")
+        shot("14v-search-video")
+        // Clear of the navigation bar and its field, where a tap would land on the bar (one
+        // video: its cell is among the first results).
+        let free = UITestWait.until("the video's cell free to tap", timeout: 5) {
+            video.isHittable && !UITestWait.underNavigationBar(video, app.navigationBars.firstMatch)
+        }
+        guard free else { return }
+        video.tap()
+        print("UI_STEP_OK open the video")
+        // While the video comes, its page waits with the grid's thumbnail or black, never with
+        // "Dieses Video ist gerade nicht verfügbar" (verification review of H11, V1: a small
+        // still flashed the note before the player came). A smoke check only: the demo clip's
+        // still is sharp on every iPhone, so the note could not show here even without that fix;
+        // the rule's teeth are the core's `LoadingPlaceholderTests` (verification V, X8). Asked by
+        // the video's own words, so a neighbour photo's note ("Dieses Foto …") does not count.
+        let unavailable = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Dieses Video ist gerade nicht verfügbar"))
+            .firstMatch
+        UITestWait.never("the video's page never says it is not available while it comes", for: 2) { unavailable.exists }
+        // The controls are the viewer's own; pressed in place (the scrolling taps of `tap`
+        // would page or close the viewer).
+        func press(_ element: XCUIElement, _ step: String) -> Bool {
+            guard element.waitForExistence(timeout: 5) else {
+                print("UI_STEP_MISSING \(step)")
+                XCTFail("Missing: \(step)")
+                return false
+            }
+            element.tap()
+            print("UI_STEP_OK \(step)")
+            return true
+        }
+        let controls = app.descendants(matching: .any)["viewer.video"]
+        guard UITestWait.appears(controls, "the video's controls", timeout: 15) else {
+            shot("x-no-video-controls")
+            closeViewerIfOpen()
+            return
+        }
+        let play = app.buttons["viewer.video.play"]
+        // It starts by itself 0.35 s after the page comes to rest.
+        UITestWait.until("the video plays by itself", timeout: 10) { play.exists && play.label == "Anhalten" }
+        XCTAssertFalse(unavailable.exists, "The playing video's page says \"Dieses Video ist gerade nicht verfügbar\"")
+        if press(play, "pause the video") {
+            UITestWait.until("the video pauses", timeout: 5) { play.label == "Abspielen" }
+        }
+        let position = app.sliders["viewer.video.position"]
+        let spoken = #/^[0-9]+ Sekunden? von [0-9]+ Sekunden?$/#
+        if UITestWait.appears(position, "the video's position", timeout: 5) {
+            let before = (position.value as? String) ?? ""
+            print("UI_FACT video position \(before)")
+            XCTAssertNotNil(before.wholeMatch(of: spoken), "The position does not say where the video is: \"\(before)\"")
+            position.adjust(toNormalizedSliderPosition: 0.5)
+            let moved = UITestWait.holds(timeout: 5) {
+                let now = (position.value as? String) ?? ""
+                return now.wholeMatch(of: spoken) != nil && (now != before || now.hasPrefix("2 "))
+            }
+            print("UI_FACT video position after the slider \((position.value as? String) ?? "")")
+            XCTAssertTrue(moved, "The slider did not move the video")
+        }
+        let sound = app.buttons["viewer.video.sound"]
+        if press(sound, "turn the video's sound on") {
+            UITestWait.until("the video's sound is on", timeout: 5) { sound.label == "Ton aus" }
+            shot("15v-video")
+            audit("video in the photo view")
+            if press(sound, "turn the video's sound off") {
+                UITestWait.until("the video's sound is off", timeout: 5) { sound.label == "Ton an" }
+            }
+        }
+        if press(play, "play the video again") {
+            UITestWait.until("the video plays again", timeout: 5) { play.label == "Anhalten" }
+        }
+        let close = app.buttons["viewer.close"]
+        let pulledAt = Date()
+        app.swipeDown(velocity: .slow)
+        let returnedAt = Date()
+        let closed = waitGone(close, timeout: 5)
+        print(closed ? "UI_STEP_OK pull down closes the video" : "UI_STEP_MISSING pull down closes the video")
+        XCTAssertTrue(closed, "Pulling the video down did not close it")
+        if !closed {
+            // What the app saw of the pull (Z9's record: began, how far, why it did not close).
+            explainSwipe("video pull", swipedAt: pulledAt, returnedAt: returnedAt)
+            explainVideoPull()
+        }
+    }
+
+    /// Evidence for a pull that did not close the video (UI run 46012910058, passed in the two
+    /// runs before): what was on screen, and whether a second, quicker pull closes it, which tells
+    /// a pull the viewer missed once from one it never takes. The test stays red either way.
+    private func explainVideoPull() {
+        shot("x-video-pull")
+        let play = app.buttons["viewer.video.play"]
+        let frame = app.frame
+        let controls = play.exists ? "\(Int(play.frame.minY))-\(Int(play.frame.maxY))" : "none"
+        print("UI_FACT video pull: screen \(Int(frame.height)) pt, play button at y \(controls), swipe from the middle")
+        app.swipeDown(velocity: .fast)
+        let second = waitGone(app.buttons["viewer.close"], timeout: 5)
+        print("UI_FACT video pull: a second, quick pull \(second ? "closed it" : "did not close it either")")
+        if !second { closeViewerIfOpen() }
     }
 
     private func closeViewerIfOpen() {
@@ -1368,8 +1703,9 @@ final class AlbumistFlowUITests: XCTestCase {
     /// scrolled past it); after the split the parts may carry two different places.
     private func tripWorkshop() {
         let iceland = "August 2023"
+        // The trips' cards (`suggestion.row`) whose name says `text`.
         func tripRows(_ text: String) -> XCUIElementQuery {
-            app.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS %@", text))
+            UITestScreens.SuggestionList.cards(app).containing(NSPredicate(format: "label CONTAINS %@", text))
         }
         func tripRow(_ text: String) -> XCUIElement { tripRows(text).element(boundBy: 0) }
         func openWorkshop(_ row: XCUIElement, _ step: String) -> Bool {
@@ -1380,10 +1716,11 @@ final class AlbumistFlowUITests: XCTestCase {
                 // pacing: kept, the scroll comes to rest before the tap measures the element's place
                 sleep(1)
             }
-            guard tap(row, "open trip for " + step, timeout: 10) else { return false }
+            // The card's body opens it (its one action button would make or add instead).
+            guard tap(row.buttons["photoCard.body"], "open trip for " + step, timeout: 10) else { return false }
             // Review P3-06: the workshop is in the "…" menu at the top right of the trip.
             guard tap(moreActionsButton(), "more actions of the trip for " + step, timeout: 5) else { return false }
-            let reshape = menuItem("proposal.reshapeTrip", "Reise teilen oder zusammenlegen")
+            let reshape = menuItem("proposal.reshapeTrip", "Reise aufteilen oder zusammenlegen")
             if step == "split" {
                 // The open menu holds the trip's other actions too: "Anpassen" is in every
                 // suggestion's. Both can be tapped before the picture is taken.
@@ -1434,7 +1771,9 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("60-trip-workshop"); audit("trip workshop")
         let day = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "workshop.day", "5. August")).firstMatch
         var swipes = 0
-        while !(day.exists && day.isHittable) && swipes < 4 {
+        // Up to 8 swipes: since design wave 3 (DS-14) a day shows three photos, about 160 pt
+        // instead of 60.
+        while !(day.exists && day.isHittable) && swipes < 8 {
             app.swipeUp()
             swipes += 1
             // pacing: kept, the scroll comes to rest before the tap measures the element's place
@@ -1469,8 +1808,9 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("64-workshop-after-split")
         let after = app.buttons["workshop.merge.after"], before = app.buttons["workshop.merge.before"]
         swipes = 0
-        // Rows of a List exist only once they are on screen.
-        while !((after.exists && after.isHittable) || (before.exists && before.isHittable)) && swipes < 4 {
+        // Rows of a List exist only once they are on screen. Since DS-14 the merge rows sit at
+        // the ends of the timeline, under taller days: up to 8 swipes.
+        while !((after.exists && after.isHittable) || (before.exists && before.isHittable)) && swipes < 8 {
             app.swipeUp()
             swipes += 1
             // pacing: kept, the scroll comes to rest before the tap measures the element's place
@@ -1521,18 +1861,22 @@ final class AlbumistFlowUITests: XCTestCase {
     /// without an answer: "Keine Reise" would turn the stays there into an album of the place and
     /// plan the trips anew.
     private func noTripQuestion() {
-        let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reisen")).firstMatch
-        guard tap(travel, "open travel area for Keine Reise", timeout: 10) else { return }
+        backToStartPage()
+        guard UITestScreens.StartPage.openList(app, area: "trips", "open travel area for Keine Reise", timeout: 10) else {
+            print("UI_STEP_MISSING open travel area for Keine Reise")
+            XCTFail("Missing: open travel area for Keine Reise (\"Alle N\" of the trips on the start page)")
+            return
+        }
         defer { back() }
         guard UITestWait.appears(app.navigationBars["Reisen"], "trips for Keine Reise", timeout: 10) else { return }
-        // Rows of a List exist only once they are on screen: one swipe per look.
-        let row = app.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS %@", "August 2023")).element(boundBy: 0)
+        // The list builds its cards only once they come near: one swipe per look.
+        let row = UITestScreens.SuggestionList.cards(app).containing(NSPredicate(format: "label CONTAINS %@", "August 2023")).element(boundBy: 0)
         UITestWait.until("Iceland trip in the list for Keine Reise", timeout: 20) {
             if row.exists && row.isHittable { return true }
             app.swipeUp()
             return false
         }
-        guard tap(row, "open trip for Keine Reise", timeout: 5) else { return }
+        guard tap(row.buttons["photoCard.body"], "open trip for Keine Reise", timeout: 5) else { return }
         defer { back() }
         guard tap(moreActionsButton(), "more actions of the trip for Keine Reise", timeout: 5) else { return }
         let noTrip = menuItem("proposal.oftenHere", "Keine Reise, hier bin ich öfter")
@@ -1555,7 +1899,7 @@ final class AlbumistFlowUITests: XCTestCase {
         settled(title, "Keine Reise? at rest", tappable: false)
         shot("66b-no-trip-question")
         if closeDialog(title, "Keine Reise? closed without an answer") {
-            let kept = app.navigationBars["Vorschlag"].exists
+            let kept = UITestScreens.SuggestionPage.isShown(app)
             print(kept ? "UI_STEP_OK the trip stays after Keine Reise? was closed" : "UI_STEP_MISSING the trip stays after Keine Reise? was closed")
             XCTAssertTrue(kept, "Closing \"Keine Reise?\" without an answer left the trip")
         }
@@ -1570,38 +1914,34 @@ final class AlbumistFlowUITests: XCTestCase {
         if UITestOnboarding.completeIfNeeded(app, in: test) { shot("x-onboarded-again-\(test)") }
     }
 
-    /// Creates albums once if "Verlauf und Rückgängig" is empty: the starter set, else the
-    /// suggestions already selected.
+    /// Creates albums once if "Verlauf und Rückgängig" (in the tab "Alben" since 5C) is empty:
+    /// several suggestions as one plan, as the start page offers them ("Dein Startpaket", or the
+    /// ticks of an area's list).
     private func ensureHistory() {
-        guard tap(app.buttons["Einstellungen"], "settings before backup"),
-              tap(app.buttons["settings.history"], "history before backup", timeout: 5) else { return }
+        guard tap(tabButton("Alben"), "albums tab before backup"),
+              UITestScreens.Albums.openHistory(app, "history before backup") else { return }
         let noChanges = app.staticTexts["Noch keine Änderungen"]
         // The history shows its rows or says it has none (both come from the app's memory).
         _ = UITestWait.holds(timeout: 10) { noChanges.exists || app.buttons["history.row"].firstMatch.exists }
         let empty = noChanges.exists
         print("UI_FACT history empty before backup \(empty)")
         back()
-        let closeSettings = button("Fertig")
-        // Back on the settings, with "Fertig" free to tap (not asserted: the tap is).
-        _ = UITestWait.holds(timeout: 10) {
-            !app.navigationBars["Verlauf und Rückgängig"].exists && closeSettings.exists && closeSettings.isHittable
-        }
-        tap(closeSettings, "close settings before backup")
-        // The settings sheet has gone (not asserted: the overview's buttons are looked for below).
-        _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Einstellungen"].exists }
+        // Back on the tab "Alben" (not asserted: the start page is looked for below).
+        _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
+        backToStartPage()
         guard empty else { return }
-        let starter = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ Alben (kostenlos )?anlegen")).firstMatch
-        let selected = button("ausgewählte Alben anlegen")
-        let open = starter.waitForExistence(timeout: 10) ? starter : selected
-        guard tap(open, "open a plan for the backup", timeout: 10),
-              app.navigationBars["Vorschau"].waitForExistence(timeout: 20),
-              tap(app.buttons["plan.apply"], "apply a plan for the backup", timeout: 30) else { return }
+        guard UITestScreens.StartPage.openPlan(app, "open a plan for the backup", timeout: 10) else {
+            print("UI_STEP_MISSING open a plan for the backup")
+            XCTFail("Missing: open a plan for the backup (no \"Dein Startpaket\", no \"Alle N\" to tick)")
+            return
+        }
+        guard tap(app.buttons["plan.apply"], "apply a plan for the backup", timeout: 30) else { return }
         let done = button("Rückgängig machen").waitForExistence(timeout: 900)
         print(done ? "UI_STEP_OK plan for the backup applied" : "UI_STEP_MISSING plan for the backup applied")
         XCTAssertTrue(done, "The plan for the backup did not finish")
-        back()
+        backToStartPage()
         // pacing: kept, the analysis after the plan starts on its own time; the idle wait
-        // below must not see the overview before it started.
+        // below must not see the start page before it started.
         sleep(2)
         _ = waitStable("analysis before backup", timeout: 180) { analysisIdle }
     }
@@ -1612,7 +1952,10 @@ final class AlbumistFlowUITests: XCTestCase {
     private let sweepSkip = ["Pause", "Neu prüfen", "jetzt anlegen", "jetzt einsortieren", "jetzt ausführen", "zurücknehmen", "Rest anlegen",
                              "Erledigtes behalten", "ignorieren", "Widerrufen", "Rückgängig", "Fotos-App öffnen", "Alle Jahre", "Ganze Mediathek dazunehmen", "arbeitet mit", "Nur 20", "Löschen", "Entfernen", "Anlegen",
                              "Übernehmen", "Nicht jetzt", "ergänzen", "so lassen", "Fortsetzen", "Beispiel", "Ignorieren", "Auswählen",
-                             "aufheben", "gleichen Fotos"]
+                             "aufheben", "gleichen Fotos",
+                             // Design wave 1: "Bescheid sagen, wenn fertig" asks iOS about
+                             // notifications; "Jetzt ändern" applies a change of home.
+                             "Bescheid", "Jetzt ändern"]
 
     private func isSafe(_ label: String) -> Bool {
         !label.isEmpty && !sweepSkip.contains { label.localizedCaseInsensitiveContains($0) }
@@ -1623,7 +1966,8 @@ final class AlbumistFlowUITests: XCTestCase {
         return bar.exists ? bar.identifier : "-"
     }
 
-    /// Closes a sheet or popover if one is open; returns true if it did.
+    /// Closes a sheet or popover if one is open; returns true if it did. A popover without a
+    /// button of its own ("Was heißt sortiert?" at the ring) closes with a tap around it.
     @discardableResult
     private func closeSheet() -> Bool {
         for label in ["Fertig", "Abbrechen", "Schließen"] {
@@ -1634,6 +1978,13 @@ final class AlbumistFlowUITests: XCTestCase {
                 _ = UITestWait.holds(timeout: 5) { !b.exists }
                 return true
             }
+        }
+        let around = app.otherElements["PopoverDismissRegion"]
+        if around.exists {
+            around.tap()
+            // The popover has gone (not asserted: the sweep goes on).
+            _ = UITestWait.holds(timeout: 5) { !around.exists }
+            return true
         }
         return false
     }
@@ -1686,7 +2037,10 @@ final class AlbumistFlowUITests: XCTestCase {
         for i in 0..<min(query.count, 8) {
             let element = query.element(boundBy: i)
             let label = rowLabel(element)
-            if label.isEmpty {
+            if element.identifier.hasPrefix("library.filter.") {
+                // The filters of "Unsortiert" change what the tab shows, not the screen.
+                print("UI_SWEEP_SKIP \(screen) › \(label) (filter)")
+            } else if label.isEmpty {
                 print("UI_SWEEP_SKIP \(screen) row \(i) (no label, no text)")
             } else if element.label.isEmpty && !looksLikeRow(element) {
                 print("UI_SWEEP_SKIP \(screen) › \(label) (section header or footer text)")
@@ -1782,16 +2136,12 @@ final class AlbumistFlowUITests: XCTestCase {
         } else {
             print("UI_SWEEP_SKIP Suchen › \(label) › photo (not hittable)")
         }
-        // Leave the search: "Abbrechen", or on iOS 26 the field's "Schließen" (UI run
-        // 43964816778: the search stayed open with its keyboard, and the tap on the
-        // "Übersicht" tab after the sweep left the app on "Suchen").
-        for label in ["Abbrechen", "Schließen"] where app.buttons[label].exists && app.buttons[label].isHittable {
-            let leave = app.buttons[label]
-            leave.tap()
-            // The search is left: its button has gone (not asserted: the caller checks the overview).
-            _ = UITestWait.holds(timeout: 5) { !leave.exists }
-            break
-        }
+        // Leave the search: the field's "Schließen" (or "Abbrechen"), so the other tabs are back
+        // (UI run 43964816778: the search stayed open with its keyboard, and the tap on the tab
+        // "Vorschläge" after the sweep left the app on "Suchen"; since DS-12a iOS folds the
+        // other tabs into one button while the search is active). Not asserted here: the caller
+        // checks the start page.
+        UITestScreens.Search.leave(app, "sweep")
         return reached
     }
 
@@ -1839,8 +2189,8 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_FACT album plan for \(purpose) interrupted by the restart \(cut)")
             XCTAssertFalse(cut, "The album plan for \(purpose) shows as interrupted after the restart")
         }
-        tap(tabButton("Übersicht"), "overview before \(purpose)")
-        _ = app.navigationBars["Übersicht"].waitForExistence(timeout: 10)
+        tap(tabButton("Vorschläge"), "start page before \(purpose)")
+        _ = app.navigationBars["Vorschläge"].waitForExistence(timeout: 10)
         guard made else { return }
         // After a plan the analysis starts again on its own time: up to 2 s for its "Pause",
         // then the overview idle over three checks (as in ensureHistory, without a fixed pause).
@@ -1851,12 +2201,11 @@ final class AlbumistFlowUITests: XCTestCase {
     /// Third run: every tab, every row, one level deep.
     func test3_TapThroughSweep() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("test3")
         let prepared = Date()
-        prepare()
+        prepare("test3")
         UITestWait.appears(app.tabBars.firstMatch, "tab bar before the sweep", timeout: 60)
         ensureAlbumForSweep()
-        // The old 5 s at least (second review of C2): the overview settles before the sweep.
+        // The old 5 s at least (second review of C2): the start page settles before the sweep.
         UITestWait.atLeast(5, since: prepared)
         // A sweep that reaches nothing proves nothing: every tab and the suggestions list must
         // lead somewhere, the albums tab too (the test made an album above when it had none).
@@ -1864,8 +2213,8 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_SWEEP_TAB \(tab) \(reached)")
             if reached == 0 { XCTFail("The sweep reached no screen from \(tab)") }
         }
-        check("Übersicht", sweep("Übersicht", depth: 0))
-        for tab in ["Mediathek", "Alben", "Suchen"] {
+        check("Vorschläge", sweep("Vorschläge", depth: 0))
+        for tab in ["Unsortiert", "Alben", "Suchen"] {
             let button = tab == "Suchen" ? searchTabButton() : tabButton(tab)
             guard button.waitForExistence(timeout: 5) else {
                 print("UI_STEP_MISSING sweep tab \(tab)")
@@ -1885,33 +2234,34 @@ final class AlbumistFlowUITests: XCTestCase {
                 check(tab, sweep(tab, depth: 0))
             }
         }
-        // Suggestions list, the screen that had dead rows.
-        // Back on the overview before looking for its button: a tab tap while the search is
-        // still active can leave the app on "Suchen" (UI run 43964816778).
-        let overview = app.navigationBars["Übersicht"]
+        // A list of suggestions, the screen that had dead rows: the trips behind "Alle N".
+        // Back on the start page before looking for it: a tab tap while the search is still
+        // active can leave the app on "Suchen" (UI run 43964816778). The list of all suggestions
+        // has the same title; only the start page has the gear "Einstellungen".
+        let startPage = app.navigationBars["Vorschläge"]
+        let gear = app.buttons["Einstellungen"]
         var tries = 0
+        UITestScreens.Search.leave(app, "sweep, back to the start page")
         repeat {
-            tabButton("Übersicht").tap()
+            tabButton("Vorschläge").tap()
             // Up to the second of the old pause, then the three of the loop's check, as before.
-            _ = UITestWait.holds(timeout: 1) { overview.exists }
+            _ = UITestWait.holds(timeout: 1) { startPage.exists && gear.exists }
             tries += 1
-        } while !overview.waitForExistence(timeout: 3) && tries < 3
-        let suggestions = reviewSuggestionsButton()
-        if suggestions.waitForExistence(timeout: 5) {
-            suggestions.tap()
+        } while !(startPage.waitForExistence(timeout: 3) && gear.exists) && tries < 3
+        if UITestScreens.StartPage.openList(app, area: "trips", "suggestions for the sweep", timeout: 5) {
             // pacing: kept, the sweep reads the list's title as its start right after; read
-            // during the push it would take the overview's and fail "back".
+            // during the push it would take the start page's and fail "back".
             sleep(2)
-            check("Vorschläge", sweep("Vorschläge", depth: 0))
+            check("Reisen", sweep("Reisen", depth: 0))
             back()
         } else {
             print("UI_STEP_MISSING sweep suggestions")
-            // What the overview showed instead (UI runs 43930271358, 43930277920, 43949880264
-            // left no picture of it): screen title, buttons and the analysis card.
+            // What the start page showed instead (UI runs 43930271358, 43930277920, 43949880264
+            // left no picture of it): screen title, buttons and the analysis line.
             let buttons = app.buttons.allElementsBoundByIndex.prefix(30).map(\.label).filter { !$0.isEmpty }
-            print("UI_FACT sweep overview: \(screenTitle) | \(buttons.joined(separator: " | "))")
+            print("UI_FACT sweep start page: \(screenTitle) | \(buttons.joined(separator: " | "))")
             shot("x-sweep-no-suggestions")
-            XCTFail("No \"Vorschläge prüfen\" on the overview for the sweep")
+            XCTFail("No \"Alle N\" of the trips on the start page for the sweep")
         }
         print("UI_SWEEP_DONE")
     }
@@ -1923,10 +2273,8 @@ final class AlbumistFlowUITests: XCTestCase {
     /// must bring the decisions and the history back and say so.
     func test4_DecisionsComeBackAfterRebuild() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("test4")
-        prepare()
         // Decisions and a plan in the history, made in a run that keeps the backup copy.
-        launch(["-AlbumistUITestBackup"])
+        prepare("test4", then: ["-AlbumistUITestBackup"])
         applyRecommended("backup", relaunchWith: ["-AlbumistUITestBackup"])
         UITestWait.appears(app.tabBars.firstMatch, "app back after the backup plan", timeout: 60)
         // The copy must hold a history to bring back: when the earlier tests left none (test 1
@@ -1948,9 +2296,9 @@ final class AlbumistFlowUITests: XCTestCase {
         print("UI_FACT restore included history \(withHistory)")
         shot("40-restored-card"); audit("restored card")
 
-        // The history is back and the settings say when the copy was made.
-        if tap(app.buttons["Einstellungen"], "settings after restore"),
-           tap(app.buttons["settings.history"], "history after restore", timeout: 5) {
+        // The history is back (in the tab "Alben" since 5C) and says when the copy was made.
+        if tap(tabButton("Alben"), "albums tab after restore"),
+           UITestScreens.Albums.openHistory(app, "history after restore", timeout: 5) {
             // Up to the second of the old pause for a history row: the check below says the
             // history is not empty, so "Noch keine Änderungen" does not end this wait early.
             _ = UITestWait.holds(timeout: 1) { app.buttons["history.row"].firstMatch.exists }
@@ -1961,18 +2309,15 @@ final class AlbumistFlowUITests: XCTestCase {
                 (list.exists ? list : app).swipeUp()
                 swipes += 1
             }
-            print(saved.exists ? "UI_STEP_OK backup date in settings" : "UI_STEP_MISSING backup date in settings")
+            print(saved.exists ? "UI_STEP_OK backup date in the history" : "UI_STEP_MISSING backup date in the history")
             let empty = app.staticTexts["Noch keine Änderungen"].exists
             print("UI_FACT history empty after restore \(empty)")
             XCTAssertFalse(empty, "The history is empty after the restore")
-            shot("41-settings-backup")
+            shot("41-history-backup")
             back()
-            let done = button("Fertig")
-            // Back on the settings, with "Fertig" free to tap (not asserted: the tap is).
-            _ = UITestWait.holds(timeout: 10) {
-                !app.navigationBars["Verlauf und Rückgängig"].exists && done.exists && done.isHittable
-            }
-            tap(done, "close settings after restore")
+            // Back on the tab "Alben" (not asserted: the start page is tapped next).
+            _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
+            tap(tabButton("Vorschläge"), "start page after restore")
         }
         if tap(app.buttons["overview.restoredFromBackup.ok"], "dismiss restored card") {
             // The card goes (asserted right after, within the old second).
@@ -1989,11 +2334,9 @@ final class AlbumistFlowUITests: XCTestCase {
     /// (Fortsetzen and Rückgängig: DeviceConditionUITests.test07.)
     func test5_InterruptedPlanCanBeLeftAndRetried() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("test5")
-        prepare()
         // The first change in Photos goes through at once, every later one waits 30 s, so the
         // app is always closed half way.
-        launch(["-AlbumistUITestSlowPlan"])
+        prepare("test5", then: ["-AlbumistUITestSlowPlan"])
         _ = waitStable("analysis idle before interruption", timeout: 120) { analysisIdle }
         // Something to apply: the selection of earlier runs, else the recommended ones, else a
         // new album of two photos. Tests 1c and 4 apply the recommended suggestions on this
@@ -2052,12 +2395,10 @@ final class AlbumistFlowUITests: XCTestCase {
         sleep(2)
         shot("50b-after-keep")
 
-        // The kept plan is the newest history row; its receipt says what is missing.
-        guard tap(app.buttons["Einstellungen"], "settings after keep") else { return }
-        let historyButton = app.buttons["settings.history"]
-        // The settings sheet with its first row free to tap (not asserted: the tap is).
-        _ = UITestWait.holds(timeout: 10) { historyButton.exists && historyButton.isHittable }
-        guard tap(historyButton, "history after keep", timeout: 5) else { return }
+        // The kept plan is the newest history row (in the tab "Alben" since 5C); its receipt
+        // says what is missing.
+        guard tap(tabButton("Alben"), "albums tab after keep"),
+              UITestScreens.Albums.openHistory(app, "history after keep", timeout: 5) else { return }
         let row = app.buttons["history.row"].firstMatch
         // The history with its newest row free to tap (not asserted: the tap is).
         _ = UITestWait.holds(timeout: 10) { row.exists && row.isHittable }
@@ -2065,7 +2406,7 @@ final class AlbumistFlowUITests: XCTestCase {
         // The receipt loads after the screen opens (an empty list until then): its share button
         // comes with it. Not asserted: the check below is.
         _ = UITestWait.holds(timeout: 20) { app.buttons["Liste teilen"].exists }
-        let partial = anything("Teilweise umgesetzt").waitForExistence(timeout: 5)
+        let partial = anything("Teilweise angelegt").waitForExistence(timeout: 5)
         print(partial ? "UI_STEP_OK kept plan is partial" : "UI_STEP_MISSING kept plan is partial")
         XCTAssertTrue(partial, "The kept plan does not say it is partial")
         shot("51-kept-receipt"); audit("kept receipt")
@@ -2081,7 +2422,7 @@ final class AlbumistFlowUITests: XCTestCase {
         print(plan ? "UI_STEP_OK retry plan opened" : "UI_STEP_MISSING retry plan opened")
         XCTAssertTrue(plan, "\"Fehlendes erneut versuchen\" did not open a plan")
         // The plan's content, not only its bar (the audit then waits for a still tree itself).
-        // Not asserted: the tap on "Jetzt umsetzen" below is.
+        // Not asserted: the tap on "Jetzt anlegen" below is.
         _ = UITestWait.holds(timeout: 30) { planContentShown() }
         shot("53-retry-plan"); audit("retry plan")
         if tap(app.buttons["plan.apply"], "apply retry plan", timeout: 30) {
@@ -2102,8 +2443,9 @@ final class AlbumistFlowUITests: XCTestCase {
     /// year: choosing one shows it on the overview, "Alle Jahre" takes it back.
     func test6_AnalysisKeepsGoingThroughBackgroundAndTabs() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("test6")
-        prepare()
+        prepare("test6")
+        // A launch of its own, not `prepare`'s: the slowed analysis must not be the one that
+        // finishes a cut-off analysis there.
         launch(["-AlbumistUITestSlowAnalysis"])
         _ = waitStable("analysis idle before rebuild", timeout: 300) { analysisIdle }
         // A full run from scratch: "Analyse neu aufbauen" in the settings.
@@ -2120,9 +2462,22 @@ final class AlbumistFlowUITests: XCTestCase {
         // tapped, and the rest of the test ran under the settings sheet: every later step missed.
         // Now the dialog has 20 s, and the settings must close, both said by name when they do not.
         UITestWait.disappears(confirmRebuild, "rebuild dialog closed", timeout: 20)
+        // The rebuild is a run the user started, so the app asks for notifications now; that
+        // system question took the "Fertig" tap in full UI run 45567316233 (flow-other): its
+        // screenshot 60 shows the settings open under "“Albumist” Would Like to Send You
+        // Notifications", still there 58 s after the rebuild (`system alert in front before the Home press`). As for the trial year (1c1f39d): answer it first,
+        // and tap once more, with a screenshot, when the settings did not close within 10 s.
+        UITestWait.clearSystemAlert("after the rebuild, before closing the settings")
         let settingsDone = app.buttons["Fertig"]
+        let settingsBar = app.navigationBars["Einstellungen"]
         if settingsDone.exists { settingsDone.tap() }
-        UITestWait.disappears(app.navigationBars["Einstellungen"], "settings closed after the rebuild", timeout: 20)
+        if !UITestWait.holds(timeout: 10, { !settingsBar.exists }) {
+            print("UI_FLAKY_RETRY \(UITestWait.testID(self)) settings still open 10 s after \"Fertig\" after the rebuild, tapped again")
+            UITestWait.clearSystemAlert("after a \"Fertig\" that closed nothing")
+            shot("x-settings-not-closed-rebuild")
+            if settingsDone.exists { settingsDone.tap() }
+        }
+        UITestWait.disappears(settingsBar, "settings closed after the rebuild", timeout: 20)
 
         var seen: [(step: Int, done: Int, total: Int)] = []
         func record(_ moment: String) {
@@ -2170,13 +2525,13 @@ final class AlbumistFlowUITests: XCTestCase {
         record("after background")
         shot("61-after-background")
 
-        // Switch tabs while it runs, then back to the overview.
-        for name in ["Mediathek", "Alben"] {
+        // Switch tabs while it runs, then back to the start page.
+        for name in ["Unsortiert", "Alben"] {
             // pacing: a while on each tab during the analysis (the test's design); the tap is checked
             if tap(tabButton(name), "tab \(name) during analysis") { sleep(3) }
         }
-        tap(tabButton("Übersicht"), "back to overview during analysis")
-        // pacing: kept, the overview's card is read once after the old time: each look for it
+        tap(tabButton("Vorschläge"), "back to the start page during analysis")
+        // pacing: kept, the start page's card is read once after the old time: each look for it
         // reads the whole tree, which held the app's main thread during the analysis (UI run
         // 43979263666), so it is not polled here.
         sleep(2)
@@ -2196,18 +2551,61 @@ final class AlbumistFlowUITests: XCTestCase {
         assertEveryPhotoAnalysed("after background and tabs")
         shot("63-analysis-done"); audit("analysis done")
 
-        // "Neu prüfen" finds nothing new and says so.
-        if tap(app.buttons["Neu prüfen"], "check again") {
-            let said = waitStable("check result shown", timeout: 120) { analysisIdle && anything("keine neuen Fotos").exists }
+        // "Neu prüfen" (in the sheet "Analyse" since wave 1) finds nothing new, and the sheet
+        // says so once the check has ended.
+        if UITestScreens.Analysis.checkAgain(app, "check again") {
+            let idle = waitStable("check finished", timeout: 120) { analysisIdle }
+            // Said as what it is: the check did not end, so no sheet was asked for (review T8 of
+            // H14's round 2: the failure read "The sheet is not open").
+            XCTAssertTrue(idle, "The check did not finish within 120 s after \"Neu prüfen\"")
+            let opened = idle && UITestScreens.Analysis.openSheet(app)
+            // Sheets in a fitting size (DS-12b): at the standard text size a short sheet like
+            // "Analyse" opens half high, its "Fertig" in the lower part of the screen. Measured
+            // as soon as the sheet is open, whatever its line says (review S6 of H14: waiting for
+            // the line skipped the check without a word when the line came late).
+            let sheetDone = app.buttons["analysis.summary.done"]
+            if idle {
+                XCTAssertTrue(sheetDone.exists, "The sheet \"Analyse\" is not open with its \"Fertig\" after \"Neu prüfen\" (opened: \(opened))")
+            }
+            if sheetDone.exists {
+                // Once the sheet stands still: two equal reads half a second apart, so a sheet
+                // still sliding up is not measured on its way (review T8).
+                var last: CGFloat?
+                let still = UITestWait.holds(timeout: 5) {
+                    let now = sheetDone.frame.minY
+                    defer { last = now }
+                    return now == last
+                }
+                let top = last ?? sheetDone.frame.minY
+                print("UI_FACT sheet Analyse: Fertig at y \(Int(top)) of \(Int(app.frame.height)) (still \(still))")
+                XCTAssertTrue(still, "The sheet \"Analyse\" was still moving after 5 s")
+                XCTAssertGreaterThan(top, app.frame.height * 0.4, "The sheet \"Analyse\" does not open half high at the standard text size")
+            }
+            let said = opened && anything("keine neuen Fotos").waitForExistence(timeout: 5)
             print(said ? "UI_STEP_OK check says no new photos" : "UI_STEP_MISSING check says no new photos")
             shot("64-check-again")
+            UITestScreens.Analysis.closeSheet(app)
         }
 
         // Trial year: chosen in the settings, shown on the overview, taken back there.
         let year = Calendar.current.component(.year, from: Date())
+        // A system alert can be in front here: "Neu prüfen" is a run the user started, and that is
+        // when the app asks for notifications. In UI runs 44886315629 and 44897908649 (flow-other)
+        // the tap on "Einstellungen" opened nothing for 20 s while the Mac was not busy; the
+        // notification question is answered here as everywhere ("Nicht erlauben"), any other
+        // alert is named in the log, and a tap that opened nothing is tried once more.
+        UITestWait.clearSystemAlert("before the trial-year settings")
         if tap(app.buttons["Einstellungen"], "settings for trial year") {
+            let settingsBar = app.navigationBars["Einstellungen"]
+            if !UITestWait.holds(timeout: 10, { settingsBar.exists }) {
+                print("UI_FLAKY_RETRY \(UITestWait.testID(self)) settings did not open 10 s after the tap for the trial year, tapped again")
+                UITestWait.clearSystemAlert("after a settings tap that opened nothing")
+                shot("x-settings-not-open-trial-year")
+                if app.buttons["Einstellungen"].exists { app.buttons["Einstellungen"].tap() }
+            }
+            UITestWait.appears(settingsBar, "settings open for the trial year", timeout: 20)
             let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Albumist arbeitet mit")).firstMatch
-            if tap(picker, "trial year picker") {
+            if tap(picker, "trial year picker", timeout: 30) {
                 let onlyYear = app.buttons["Nur \(year)"]
                 tap(onlyYear, "choose \(year)")
                 // The menu has closed (not asserted: the overview's note below is).
@@ -2215,15 +2613,20 @@ final class AlbumistFlowUITests: XCTestCase {
             }
             shot("65-settings-trial-year")
             if app.buttons["Fertig"].exists { app.buttons["Fertig"].tap() }
-            let note = app.descendants(matching: .any)["analysis.trial"]
+            UITestWait.disappears(app.navigationBars["Einstellungen"], "settings closed after the trial year", timeout: 20)
+            // Its note, or the card of a year without photos (the demo library has none of this year).
+            let note = UITestScreens.TrialYear.shown(app)
             let shown = note.waitForExistence(timeout: 20)
             print(shown ? "UI_STEP_OK trial year on overview" : "UI_STEP_MISSING trial year on overview")
             XCTAssertTrue(shown, "The chosen year is not shown on the overview")
             _ = waitStable("analysis idle with trial year", timeout: 300) { analysisIdle }
             shot("66-overview-trial-year")
-            if tap(button("Alle Jahre"), "take in all years") {
+            // "Alle Jahre" beside the note or "Ganze Mediathek dazunehmen" under it, as the line fits.
+            if tap(UITestScreens.TrialYear.allYearsButton(app), "take in all years") {
                 let gone = waitGone(note, timeout: 20)
                 print(gone ? "UI_STEP_OK trial year taken back" : "UI_STEP_MISSING trial year taken back")
+                // prepare() repairs a year left on for the tests after this one; here it fails.
+                XCTAssertTrue(gone, "The trial year did not go after taking in all years")
                 _ = waitStable("analysis idle after all years", timeout: 300) { analysisIdle }
                 shot("67-overview-all-years")
             }
@@ -2241,25 +2644,36 @@ final class AlbumistFlowUITests: XCTestCase {
     /// missing there). The test goes back before creating anything: nothing is stored.
     func test7_PersonalPlaceAsksForName() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("test7")
-        prepare()
-        guard tap(reviewSuggestionsButton(), "open suggestions for a personal place", timeout: 30) else { return }
-        // The list with its rows before it is scrolled (the overview has none). Not asserted:
-        // the row is looked for below.
-        _ = UITestWait.holds(timeout: 10) { app.navigationBars["Vorschläge"].exists && suggestionRow().exists }
-        // The demo library's second frequent place (`DemoLibrary.grandma`) has no name. Its
-        // section comes after the countries and trips, and the list only makes the rows on
-        // screen, so the list is scrolled until the row is there.
-        let row = app.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS %@", "Häufiger Ort")).firstMatch
+        prepare("test7")
+        // The demo library's second frequent place (`DemoLibrary.grandma`) has no name: its card
+        // says "Häufiger Ort" and "Benennen …". With more than one frequent place open they are
+        // behind "Alle N" of their row on the start page; with one, its card stands there.
+        let all = app.buttons["startPage.all.frequentPlaces"]
+        let alone = UITestScreens.Cards.cards(app).containing(NSPredicate(format: "label CONTAINS %@", "Häufiger Ort")).firstMatch
+        _ = UITestWait.holds(timeout: 10) { all.exists || alone.exists || analysisIdle }
         var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 12 {
+        while !all.exists && !alone.exists && swipes < 8 {
             app.swipeUp()
-            // pacing: kept, the scroll comes to rest before the tap measures the element's place
-            sleep(1)
             swipes += 1
+            // The page comes to rest; the next look follows at once when the row is there.
+            _ = UITestWait.holds(timeout: 1) { all.exists || alone.exists }
         }
-        guard tap(row, "open personal place suggestion", timeout: 5) else { return }
-        let opened = app.navigationBars["Vorschlag"].waitForExistence(timeout: 5)
+        var found: XCUIElement?
+        if all.exists {
+            if UITestScreens.StartPage.openList(app, area: "frequentPlaces", "open suggestions for a personal place") {
+                found = UITestScreens.SuggestionList.card(app, containing: "Häufiger Ort", swipes: 12)
+            }
+        } else if alone.exists {
+            found = alone
+        }
+        guard let row = found else {
+            print("UI_STEP_MISSING personal place suggestion")
+            shot("x-missing-personal-place")
+            XCTFail("No suggestion \"Häufiger Ort\" on the start page or behind \"Alle N\" of the frequent places")
+            return
+        }
+        guard UITestScreens.Cards.open(row, in: app, "open personal place suggestion") else { return }
+        let opened = UITestWait.holds(timeout: 5) { UITestScreens.SuggestionPage.isShown(app) }
         print(opened ? "UI_STEP_OK personal place detail opened" : "UI_STEP_MISSING personal place detail opened")
         XCTAssertTrue(opened, "Tapping the personal place did not open its detail")
 
@@ -2292,10 +2706,13 @@ final class AlbumistFlowUITests: XCTestCase {
         XCTAssertTrue(focused, "\"Namen eingeben\" did not put the keyboard in the name field")
         guard focused else { return }
         field.typeText("Bei Oma")
-        let create = app.buttons["Album anlegen"]
-        let ready = create.waitForExistence(timeout: 5) && create.isEnabled
-        print(ready ? "UI_STEP_OK named place offers Album anlegen" : "UI_STEP_MISSING named place offers Album anlegen")
-        XCTAssertTrue(ready, "With a name the suggestion does not offer an enabled \"Album anlegen\"")
+        // The main button (`proposal.create`) shows "Album anlegen" now; VoiceOver hears the
+        // album with it ("Album „Bei Oma“ anlegen", review B of design wave 1).
+        let create = app.buttons["proposal.create"]
+        let ready = UITestWait.holds(timeout: 5) { create.exists && create.isEnabled && create.label == "Album „Bei Oma“ anlegen" }
+        print(ready ? "UI_STEP_OK named place offers Album anlegen"
+                    : "UI_STEP_MISSING named place offers Album anlegen (\(create.exists ? create.label : "no main button"))")
+        XCTAssertTrue(ready, "With a name the suggestion does not offer an enabled \"Album anlegen\" (spoken \"Album „Bei Oma“ anlegen\")")
         XCTAssertFalse(app.buttons["Namen eingeben"].exists, "\"Namen eingeben\" stayed although a name was typed")
         shot("71-personal-place-named")
 
@@ -2304,7 +2721,7 @@ final class AlbumistFlowUITests: XCTestCase {
         // pacing: kept, the check below says Return opened nothing, and it looks after the old
         // two seconds.
         sleep(2)
-        let stayed = app.navigationBars["Vorschlag"].exists && !app.navigationBars["Vorschau"].exists
+        let stayed = UITestScreens.SuggestionPage.isShown(app) && !app.navigationBars["Vorschau"].exists
         print(stayed ? "UI_STEP_OK return creates nothing" : "UI_STEP_MISSING return creates nothing")
         XCTAssertTrue(stayed, "Return in the name field left the suggestion")
 
@@ -2342,21 +2759,22 @@ final class AlbumistFlowUITests: XCTestCase {
             shot("73-name-back-from-adjust")
         }
 
-        // Back without creating: the row still waits for its name and is not selected.
+        // Back without creating: the card still waits for its name ("Name fehlt", "Benennen …").
         back()
-        // pacing: kept, the check below says the row is not selected, and it looks after the old
+        // pacing: kept, the check below says the card is untouched, and it looks after the old
         // second (a wait for the list would look sooner).
         sleep(1)
-        let list = app.navigationBars["Vorschläge"].waitForExistence(timeout: 5)
+        let list = UITestWait.holds(timeout: 5) { !UITestScreens.SuggestionPage.isShown(app) }
         print(list ? "UI_STEP_OK back to suggestions without creating" : "UI_STEP_MISSING back to suggestions without creating")
         XCTAssertTrue(list, "Back from the personal place did not return to the list")
         func rowSays(_ text: String) -> Bool {
             row.label.contains(text)
                 || row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
         }
-        let untouched = row.waitForExistence(timeout: 5) && rowSays("Name fehlt") && !rowSays("Ausgewählt")
+        let untouched = row.waitForExistence(timeout: 5) && rowSays("Name fehlt")
+            && UITestScreens.Cards.button(UITestScreens.Cards.action(of: row), says: "benennen")
         print(untouched ? "UI_STEP_OK personal place untouched" : "UI_STEP_MISSING personal place untouched")
-        XCTAssertTrue(untouched, "Going back from the named place stored the name or selected the suggestion")
+        XCTAssertTrue(untouched, "Going back from the named place stored the name (the card no longer says \"Name fehlt\" and \"Benennen …\")")
     }
 
     // MARK: Taking a photo out of a suggestion
@@ -2364,30 +2782,42 @@ final class AlbumistFlowUITests: XCTestCase {
     /// Review P3-01 = G3-04 (18.11.): "N aus Vorschlag entfernen" sat in the bottom bar behind
     /// the tab bar (screenshot ui-08a-suggestion-photos), and test1 only selected a photo and
     /// never tapped the button. Here a photo is selected, the button is tapped and confirmed,
-    /// and the suggestion has one photo less: in the title of its photos and in "Alle N Fotos
-    /// ansehen". While selecting, the tab bar is hidden (as in Photos); afterwards it is back.
+    /// and the suggestion has one photo less in the facts line under its name ("16 Fotos ·
+    /// 12. bis 16. Oktober"). Since wave 1 the photos are on the suggestion's page, whose tab
+    /// bar is hidden for good: while selecting, the system's bottom bar holds the button;
+    /// afterwards the page's own bar ("Nicht jetzt" and the filled button) is back, and still
+    /// no tab bar.
     func testRemovePhotoFromSuggestion() {
         continueAfterFailure = true
-        completeOnboardingIfCutOff("testRemovePhotoFromSuggestion")
-        prepare()
-        guard tap(reviewSuggestionsButton(), "open suggestions to remove a photo", timeout: 30),
-              tap(suggestionRow(), "open a suggestion to remove a photo", timeout: 10),
-              UITestWait.appears(app.navigationBars["Vorschlag"], "suggestion detail", timeout: 5) else { return }
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alle ")).firstMatch
-        guard tap(all, "open all photos of the suggestion", timeout: 5) else { return }
-        let photo = app.buttons["proposalPhotos.photo"].firstMatch
-        guard UITestWait.appears(photo, "photos of the suggestion", timeout: 5) else { return }
-
-        // "31 Fotos": the title of the suggestion's photos is their number.
-        func count() -> Int? {
-            let bar = app.navigationBars.firstMatch
-            let titled = bar.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).firstMatch
-            let title = bar.identifier.contains("Foto") ? bar.identifier : (titled.exists ? titled.label : "")
-            return title.firstMatch(of: #/([0-9.]+) Fotos?/#).flatMap { Int($0.1.replacingOccurrences(of: ".", with: "")) }
+        prepare("testRemovePhotoFromSuggestion")
+        // The last test of its group in flow-other: the flows before it made nearly every
+        // suggestion, no area has two open and so no "Alle N" (every UI run of design waves 1
+        // to 3, the last 44878163259; test7 found its personal place alone on the page). The
+        // newest plans are taken back then, as the locked tests do (four: the newest need not
+        // come from suggestions), and the app starts again on the suggestions they gave back.
+        var listed = UITestScreens.StartPage.openList(app, area: "trips", "open suggestions to remove a photo", timeout: 10)
+        if !listed {
+            print("UI_FACT remove a photo: no \"Alle N\" on the start page, taking back the newest plans")
+            if UITestScreens.Albums.takeBackNewestPlans(app, limit: 4, "remove a photo") > 0 {
+                let offered = UITestWait.holds(timeout: 120) {
+                    app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "startPage.all.")).firstMatch.exists
+                }
+                print("UI_FACT remove a photo: \"Alle N\" after taking back: \(offered)")
+                prepare()
+                listed = UITestScreens.StartPage.openList(app, area: "trips", "open suggestions to remove a photo", timeout: 30)
+            }
         }
+        guard listed else {
+            shot("x-no-list-to-remove-a-photo")
+            XCTFail("Missing: the list of suggestions (\"Alle N\" of an area on the start page), not even after taking plans back")
+            return
+        }
+        guard UITestScreens.Cards.open(suggestionRow(), in: app, "open a suggestion to remove a photo"),
+              UITestWait.until("suggestion page", timeout: 5, { UITestScreens.SuggestionPage.isShown(app) }) else { return }
+
         var seen: Int?
         UITestWait.until("number of the suggestion's photos", timeout: 5) {
-            seen = count()
+            seen = UITestScreens.SuggestionPage.photoCount(app)
             return seen != nil
         }
         guard let before = seen else { return }
@@ -2397,35 +2827,81 @@ final class AlbumistFlowUITests: XCTestCase {
             return
         }
 
-        guard tap(button("Auswählen"), "select a photo to take out", timeout: 5) else { return }
-        photo.tap()
+        guard takeOnePhotoOut() else { return }
         let remove = app.buttons["proposalPhotos.remove"]
-        // The button names one photo and is not behind the tab bar: the tab bar is hidden.
-        let free = UITestWait.until("remove button free to tap", timeout: 5) {
-            remove.exists && remove.isEnabled && remove.label.hasPrefix("1 ") && remove.isHittable && !tabBarHittable()
-        }
-        shot("08e-remove-from-suggestion")
-        guard free else { return }
-        remove.tap()
-        let confirm = app.buttons["Entfernen"]
-        guard tap(confirm, "confirm taking the photo out", timeout: 5) else { return }
 
         var after: Int?
         let fewer = UITestWait.until("suggestion has one photo less", timeout: 15) {
-            after = count()
+            after = UITestScreens.SuggestionPage.photoCount(app)
             return after == before - 1
         }
         print("UI_FACT suggestion photos after \(after.map { String($0) } ?? "-")")
         XCTAssertEqual(after, before - 1, "Taking one photo out of the suggestion did not lower its count by one")
         guard fewer else { return }
-        // Selecting ended: the tab bar is back, the bottom bar gone.
-        UITestWait.until("tab bar back after taking the photo out", timeout: 5) { tabBarHittable() && !remove.exists }
+        // Selecting ended: the page's own bar is back and in reach; the tab bar stays hidden.
+        XCTAssertTrue(pageBarCameBack(after: remove), "After taking a photo out, the page's bar (\"Nicht jetzt\" and the filled button) did not come back")
+        XCTAssertFalse(tabBarHittable(), "The tab bar shows on the suggestion's page after taking a photo out (it is hidden there for good)")
         shot("08f-photo-taken-out")
+        // In reach: a tap on "Nicht jetzt" sets the suggestion aside and leaves its page.
+        app.buttons["proposal.notNow"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let left = UITestWait.until("the suggestion's page left by \"Nicht jetzt\"", timeout: 5) { !UITestScreens.SuggestionPage.isShown(app) }
+        XCTAssertTrue(left, "After taking a photo out, a tap on \"Nicht jetzt\" did not leave the suggestion's page")
+    }
 
-        back()
-        // "Alle 2 Fotos ansehen", or "1 Foto ansehen" when one photo is left (the singular has no "Alle").
-        let detailSays = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
-                                                          "Alle \(before - 1) Foto", "\(before - 1) Foto ")).firstMatch
-        UITestWait.appears(detailSays, "suggestion says \(before - 1) photos", timeout: 5)
+    /// `testRemovePhotoFromSuggestion`: the selection ended and the page's own bar is back and in
+    /// reach within 5 s. The selection ends as the photo leaves (UI run 45567033486: it waited for
+    /// the suggestion to be matched again, over 5 s); when the bar is not back, what stood in the
+    /// way is said.
+    private func pageBarCameBack(after remove: XCUIElement) -> Bool {
+        let notNow = app.buttons["proposal.notNow"]
+        let create = app.buttons["proposal.create"]
+        let back = UITestWait.until("the page's bar back after taking the photo out", timeout: 5) {
+            // Shown on the screen; XCTest's `isHittable` says no for it before picking too (a
+            // toolbar as large as the screen in front, UI run 45695824722): the test taps it.
+            !remove.exists && notNow.exists && notNow.isEnabled && create.exists
+                && app.windows.firstMatch.frame.contains(notNow.frame)
+        }
+        if !back {
+            print("UI_FACT the page's bar after taking the photo out: remove \(remove.exists) (hittable \(remove.exists && remove.isHittable)), "
+                  + "\"Nicht jetzt\" \(notNow.exists) (hittable \(notNow.exists && notNow.isHittable), enabled \(notNow.exists && notNow.isEnabled)), "
+                  + "main button \(create.exists), \"Auswählen\" \(app.buttons["proposalPhotos.select"].exists); "
+                  + "\"Nicht jetzt\" at \(notNow.exists ? "\(notNow.frame)" : "-"), bars \(barsForRecord())")
+        }
+        return back
+    }
+
+    /// The toolbars XCTest sees, for the record of `testRemovePhotoFromSuggestion`: frame,
+    /// identifier, whether hittable, and the identifiers of their buttons (UI run 45640160193:
+    /// one as large as the screen stood over "Nicht jetzt", none visible on its picture).
+    private func barsForRecord() -> String {
+        app.toolbars.allElementsBoundByIndex.map { bar in
+            let buttons = bar.buttons.allElementsBoundByIndex.map { $0.identifier.isEmpty ? $0.label : $0.identifier }
+            return "\(bar.frame) id '\(bar.identifier)' hittable \(bar.isHittable) buttons \(buttons)"
+        }.description
+    }
+
+    /// `testRemovePhotoFromSuggestion`: selects one photo of the suggestion in reach, taps
+    /// "1 aus Vorschlag entfernen" once it is free to tap and confirms. False when a step failed.
+    private func takeOnePhotoOut() -> Bool {
+        // Before anything was picked: whether "Nicht jetzt" is in reach already, and the bars
+        // XCTest sees, to compare with after (UI run 45640160193).
+        let notNow = app.buttons["proposal.notNow"]
+        print("UI_FACT before picking: \"Nicht jetzt\" \(notNow.exists) (hittable \(notNow.exists && notNow.isHittable)), bars \(barsForRecord())")
+        guard tap(UITestScreens.SuggestionPage.selectPhotos(app), "select a photo to take out", timeout: 5) else { return false }
+        guard let photo = UITestScreens.SuggestionPage.photoInReach(app) else {
+            print("UI_STEP_MISSING a photo of the suggestion in reach")
+            XCTFail("No photo of the suggestion came clear of the bars to be picked")
+            return false
+        }
+        photo.tap()
+        let remove = app.buttons["proposalPhotos.remove"]
+        // The button names one photo and is in reach: no tab bar over it (the page hides it).
+        let free = UITestWait.until("remove button free to tap", timeout: 5) {
+            remove.exists && remove.isEnabled && remove.label.hasPrefix("1 ") && remove.isHittable && !tabBarHittable()
+        }
+        shot("08e-remove-from-suggestion")
+        guard free else { return false }
+        remove.tap()
+        return tap(app.buttons["Entfernen"], "confirm taking the photo out", timeout: 5)
     }
 }

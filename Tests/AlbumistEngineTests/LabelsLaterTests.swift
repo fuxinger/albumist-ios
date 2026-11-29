@@ -19,18 +19,18 @@ struct LabelsLaterTests {
 
     /// Labels from the id: every third photo a receipt, the others a dog. Records each request.
     final class Analyzer: ContentAnalyzing, @unchecked Sendable {
-        let requests = Mutex<[(AssetID, ContentAnalysisRequest)]>([])
-        let textCalls = Mutex<[AssetID]>([])
-        let unreadable = Mutex<Set<AssetID>>([])
+        let requests = Locked<[(AssetID, ContentAnalysisRequest)]>([])
+        let textCalls = Locked<[AssetID]>([])
+        let unreadable = Locked<Set<AssetID>>([])
         /// Photos the analyzer itself fails on (not `AnalysisError`): counted against a photo only
         /// once a photo after it works.
-        let failing = Mutex<Set<AssetID>>([])
+        let failing = Locked<Set<AssetID>>([])
         /// Photos Photos does not hand over in time (`PhotosNotResponding`).
-        let quiet = Mutex<Set<AssetID>>([])
+        let quiet = Locked<Set<AssetID>>([])
         /// Photos whose text Photos does not hand over in time.
-        let textQuiet = Mutex<Set<AssetID>>([])
+        let textQuiet = Locked<Set<AssetID>>([])
         /// How often the image step said it ended (`contentEnded`).
-        let contentEnds = Mutex(0)
+        let contentEnds = Locked(0)
         struct VisionFailed: Error {}
         let delay: Duration
         init(delay: Duration = .zero) { self.delay = delay }
@@ -103,8 +103,8 @@ struct LabelsLaterTests {
 
     /// The content step's reports of one run, in order.
     final class Recorder: @unchecked Sendable {
-        let content = Mutex<[(completed: Int, total: Int)]>([])
-        let overall = Mutex<[Double]>([])
+        let content = Locked<[(completed: Int, total: Int)]>([])
+        let overall = Locked<[Double]>([])
         var onProgress: @Sendable (AnalysisPipeline.Progress) -> Void {
             { p in
                 if p.stage == .content { self.content.withLock { $0.append((p.completed, p.total)) } }
@@ -266,7 +266,7 @@ struct LabelsLaterTests {
         let start = clock.now
         let rest = try await s.pipeline.run(onProgress: second.onProgress)
         #expect(rest.isComplete)
-        #expect(clock.now - start < .seconds(10))
+        #expect(TimingLimit.holds(clock.now - start, under: .seconds(10), "labels later"))
         second.expectMonotonic()
         let resumed = try #require(second.content.withLock { $0.first })
         #expect(resumed.completed == reached.completed)
@@ -677,7 +677,7 @@ struct LabelsLaterTests {
             return resolver.progress(states.values).total
         }
         let control = AnalysisRunControl()
-        let reached = Mutex(0)
+        let reached = Locked(0)
         _ = try await s.pipeline.run(control: control, onProgress: { p in
             if p.stage == .content, p.completed >= 14 { reached.withLock { $0 = p.completed }; control.pause() }
         })
@@ -780,8 +780,9 @@ struct LabelsLaterTests {
             ], kind: "content", version: AnalysisPipeline.contentVersion, markingAnalyzed: [withLabels, without, noResult, givenUp])
         }
         do {
-            // Back to schema 4 (without version 6's column too).
+            // Back to schema 4 (without version 6's column and version 7's table too).
             let old = try SQLiteDatabase(path: url.path)
+            try old.execute("DROP TABLE plan_wanted")
             try old.execute("DROP INDEX idx_assets_out_of_view")
             try old.execute("ALTER TABLE assets DROP COLUMN out_of_view")
             try old.execute("DROP INDEX idx_assets_labels")
@@ -789,7 +790,7 @@ struct LabelsLaterTests {
             try old.setUserVersion(4)
         }
         let store = try AlbumistStore(url: url)
-        #expect(await store.schemaVersion == 6)
+        #expect(await store.schemaVersion == 7)
         let versions = try await store.labelsVersions()
         #expect(versions == [withLabels: 1, without: 0, noResult: 0, givenUp: 0, fresh: 0])
         #expect(try await store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion) == 1)
@@ -835,8 +836,8 @@ struct LabelsLaterFollowUpTests {
 
     /// The workloads and the image step's counts of one run.
     final class Reports: Sendable {
-        let workloads = Mutex<[AnalysisWorkload]>([])
-        let content = Mutex<[(completed: Int, total: Int)]>([])
+        let workloads = Locked<[AnalysisWorkload]>([])
+        let content = Locked<[(completed: Int, total: Int)]>([])
         var onProgress: @Sendable (AnalysisPipeline.Progress) -> Void {
             { p in
                 if let w = p.workload { self.workloads.withLock { $0.append(w) } }
@@ -911,7 +912,7 @@ struct LabelsLaterFollowUpTests {
     @Test func turnedOnDuringARunTheRunAfterItGivesTheLabels() async throws {
         let s = try T.setup(photos: 12, screenshots: 0, labels: false)
         let on = T.settings(labels: true)
-        final class Change: Sendable { let task = Mutex<Task<OrganizationSettings, Never>?>(nil) }
+        final class Change: Sendable { let task = Locked<Task<OrganizationSettings, Never>?>(nil) }
         let change = Change()
         let pipeline = s.pipeline
         let report = try await pipeline.run(onProgress: { p in

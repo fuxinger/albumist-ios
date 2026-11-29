@@ -30,20 +30,86 @@ enum UITestAppEnd {
     /// is given a new `XCUIApplication` without arguments: the first launch of every test ended
     /// the app of the test before that way, with `simctl terminate` by bundle id. Callers do
     /// not end the app themselves before: a second end would wait again for an app still
-    /// running. `justBefore`: runs after the end, right before the launch (the device tests'
-    /// "UI_FACT clock … launch", which `ui_tests.py` compares with the process start).
+    /// running. `justBefore`: runs after the end, right before the launch; then the launch clock
+    /// ("UI_FACT clock … launch", which `ui_tests.py` compares with the process start), every test.
     static func launch(_ app: XCUIApplication, justBefore: () -> Void = {}) {
+        reportAtEveryTestEnd()
         end(app)
+        if let took = lastEnd, took >= slowEnd { settleAfterSlowEnd(took) }
         app.launchArguments += UITestStalls.arguments(besides: app.launchArguments)
+        mainThreadChecker(app)
         UITestLaunchRecord.shared.launching(app.launchArguments)
         justBefore()
+        // Every test's launch clock (28.11., contrast job 141071110442: AccessibilityUITests had
+        // none, so a launch the simulator started 2 min late was not seen as late), compared by
+        // `ui_tests.py` with the app's process start; taken after the end and its wait.
+        UITestOnboarding.clock("launch")
         app.launch()
+    }
+
+    /// Prints the app's process line and stalls (`UITestStalls.report`) at the end of every test,
+    /// not only in the test files that report in their teardown (device, accessibility, map): a
+    /// flow test's first launch that the simulator started late had its launch clock but no process
+    /// line, so `late_launch` in ui_tests.py could not judge it (PR #41, job 141129784070,
+    /// test1d_TripWorkshop, 28.11.). A teardown report removes the file first, so nothing is
+    /// printed twice. Registered with the first launch, before the test it belongs to ends.
+    static func reportAtEveryTestEnd() {
+        guard endReport == nil else { return }
+        let observer = StallReportAtTestEnd()
+        endReport = observer
+        XCTestObservationCenter.shared.addTestObserver(observer)
+    }
+
+    /// Kept for the whole run, whether or not the center keeps its observers.
+    private static var endReport: StallReportAtTestEnd?
+
+    /// Xcode's Main Thread Checker in the app (owner's decision 16.11.2026): `ui_tests.py` finds
+    /// the simulator's copy of the library on the Mac and hands its path over as
+    /// TEST_RUNNER_ALBUMIST_MTC_DYLIB (with ALBUMIST_MTC_PROBE=1 for the app's deliberate report,
+    /// `MainThreadCheckerProbe`). Its reports go to the app's console file, which `ui_tests.py`
+    /// reads after the pass. Without the variable (a run in Xcode, which inserts the checker
+    /// itself) nothing changes.
+    static func mainThreadChecker(_ app: XCUIApplication) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let dylib = environment["ALBUMIST_MTC_DYLIB"], !dylib.isEmpty else { return }
+        app.launchEnvironment["DYLD_INSERT_LIBRARIES"] = dylib
+        // Report and go on (no stop at a report): the test keeps running and every report counts.
+        app.launchEnvironment["MTC_CRASH_ON_REPORT"] = "0"
+        if environment["ALBUMIST_MTC_PROBE"] == "1" { app.launchEnvironment["ALBUMIST_MTC_PROBE"] = "1" }
+    }
+
+    /// Seconds the last `end` took from the request until the app was gone; nil when there was
+    /// nothing to end.
+    private(set) static var lastEnd: TimeInterval?
+    /// An end this slow means the Mac is starved right now (Z4, 27.11.): in each of the four
+    /// launches XCTest lost although the app came up ("does not have a process ID" 3-4 min later;
+    /// device test02 in jobs 140195305412 and 140208691916, test07 in job 139048797216), the end
+    /// before took 11-21 s; of 115 other ends only 4 took 8 s or more (median 1.8 s).
+    static let slowEnd: TimeInterval = 8
+
+    /// After a slow end: the Mac waits until the simulator answers quickly again, up to 60 s
+    /// (UI_HOST_SETTLE, `settle` in ui_tests.py), and answers into a file; then the launch goes
+    /// on, settled or not. Without the CI helper (a run in Xcode) nothing changes.
+    static func settleAfterSlowEnd(_ took: TimeInterval) {
+        let answer = NSTemporaryDirectory() + "uitest-host-answer-\(UUID().uuidString)"
+        guard ProcessInfo.processInfo.environment["ALBUMIST_HOST_HELPER"] == "1", !answer.contains(where: \.isWhitespace) else { return }
+        defer { try? FileManager.default.removeItem(atPath: answer) }
+        let start = Date()
+        print("UI_HOST_SETTLE \(answer)")
+        // 60 s of the Mac's wait plus its last probe and process list (up to 30 s each) and the
+        // 2 s it reads the log: up to about 125 s.
+        _ = UITestWait.holds(timeout: 150, interval: 1) { FileManager.default.fileExists(atPath: answer) }
+        let reply = (try? String(contentsOfFile: answer, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        print("UI_TIMING simulator settle after an end of \(Int(took)) s: \(Int(Date().timeIntervalSince(start))) s, "
+              + "the Mac answered '\(reply ?? "nothing")'")
     }
 
     /// `when`: what the log lines say ("before the next launch", "during the plan").
     static func end(_ app: XCUIApplication, _ when: String = "before the next launch") {
+        lastEnd = nil
         guard app.state != .notRunning else { return }
         let asked = Date()
+        defer { lastEnd = Date().timeIntervalSince(asked) }
         UITestOnboarding.clock("end the app \(when)")
         var way = "XCTest"
         if ProcessInfo.processInfo.environment["ALBUMIST_HOST_HELPER"] == "1" {
@@ -52,17 +118,70 @@ enum UITestAppEnd {
             // access is taken away) let the test launch it again, and the Mac's late end hit
             // that new launch (test09, PR #9 UI run 44464687545).
             let pid = processID(of: app)
-            print("UI_HOST_TERMINATE_APP \(Int(asked.timeIntervalSince1970))" + (pid.map { " \($0)" } ?? ""))
-            if app.wait(for: .notRunning, timeout: 60) {
+            // The Mac answers "ended" or "not ended" into this file once its end is done
+            // (`HostGrants` in ui_tests.py); a path with a space could not be named in the line.
+            let answer = NSTemporaryDirectory() + "uitest-host-answer-\(UUID().uuidString)"
+            let answered = !answer.contains(where: \.isWhitespace)
+            defer { try? FileManager.default.removeItem(atPath: answer) }
+            print("UI_HOST_TERMINATE_APP \(Int(asked.timeIntervalSince1970))" + (pid.map { " \($0)" } ?? "")
+                  + (answered ? " \(answer)" : ""))
+            switch waitForEnd(app, answer: answered ? answer : nil) {
+            case .gone:
                 print("UI_TIMING app ended \(when) \(Int(Date().timeIntervalSince(asked))) s (by the Mac, ended)")
                 return
+            case .staleAfterMacEnd:
+                let since = Int(Date().timeIntervalSince(asked))
+                print("UI_FACT the Mac ended the app, XCTest still reads it running \(since) s after the request: XCTest ends it")
+                way = "by XCTest after the Mac ended it"
+            case .running:
+                print("UI_FACT app still running \(Int(Date().timeIntervalSince(asked))) s after asking the Mac to end it: XCTest ends it")
+                way = "by XCTest after the Mac"
             }
-            print("UI_FACT app still running \(Int(Date().timeIntervalSince(asked))) s after asking the Mac to end it: XCTest ends it")
-            way = "by XCTest after the Mac"
         }
         app.terminate()
         let gone = app.wait(for: .notRunning, timeout: 60)
         print("UI_TIMING app ended \(when) \(Int(Date().timeIntervalSince(asked))) s (\(way), \(gone ? "ended" : "still running"))")
+    }
+
+    /// How long the test waits for the Mac's end (TERMINATE_WAIT in ui_tests.py).
+    static let macEndWait: TimeInterval = 60
+    /// XCTest's least time to see the app gone after the Mac answered "ended" (the rest of
+    /// `macEndWait` when that is longer).
+    static let staleStateWait: TimeInterval = 5
+
+    /// What `waitForEnd` saw.
+    enum MacEnd {
+        /// XCTest reads the app as not running.
+        case gone
+        /// The Mac answered that the process is gone, and XCTest still read it as running at
+        /// the end of the whole wait.
+        case staleAfterMacEnd
+        /// Still running after `macEndWait` s, and the Mac did not say it ended it.
+        case running
+    }
+
+    /// Waits up to `macEndWait` s until XCTest reads `app` as not running, as the single wait
+    /// before did. When the Mac answered "ended" into `answer` it still waits out the whole wait
+    /// (at least `staleStateWait` s) and says `.staleAfterMacEnd` if XCTest never saw it gone:
+    /// then XCTest ends it, as it did after the whole wait. Device test07 in the full UI run 45865545486 (job 140074115643): the Mac ended
+    /// the app 12 s after the request ("ended by SIGTERM (10 s)"), XCTest read it as running for
+    /// 60 s and its own terminate then took 17 s (77 s for the end).
+    private static func waitForEnd(_ app: XCUIApplication, answer: String?) -> MacEnd {
+        let start = Date()
+        while true {
+            let left = macEndWait - Date().timeIntervalSince(start)
+            guard left > 0 else { return .running }
+            // Short slices of the same wait, so the answer is read in between.
+            if app.wait(for: .notRunning, timeout: min(2, left)) { return .gone }
+            guard let answer, let text = try? String(contentsOfFile: answer, encoding: .utf8),
+                  text.trimmingCharacters(in: .whitespacesAndNewlines) == "ended" else { continue }
+            // The rest of the whole wait, not a short one: XCTest can read the app as running
+            // for half a minute after the Mac ended it, and its own terminate then fails ("Failed
+            // to terminate app.albumist.ios:0", flow-full test1b in UI run 45927648277, 29 s
+            // after the request with 5 s here). The answer only names the case in the log.
+            let rest = macEndWait - Date().timeIntervalSince(start)
+            return app.wait(for: .notRunning, timeout: max(rest, staleStateWait)) ? .gone : .staleAfterMacEnd
+        }
     }
 
     /// The process id the app of the last launch wrote first thing ("@ <pid> <start> <now>")
@@ -73,5 +192,12 @@ enum UITestAppEnd {
     static func processID(of app: XCUIApplication) -> Int32? {
         let fallback = UITestLaunchRecord.watchFile(in: app.launchArguments) ?? UITestStalls.path
         return UITestLaunchRecord.shared.processID(fallback: fallback) { try? String(contentsOfFile: $0, encoding: .utf8) }
+    }
+}
+
+/// `UITestAppEnd.reportAtEveryTestEnd`: after the test's teardown, so a teardown report came first.
+final class StallReportAtTestEnd: NSObject, XCTestObservation {
+    nonisolated func testCaseDidFinish(_ testCase: XCTestCase) {
+        UITestStalls.report()
     }
 }

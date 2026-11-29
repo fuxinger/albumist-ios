@@ -391,10 +391,67 @@ struct PurchaseRulesTests {
         #expect(known.unlocking.isEmpty)
     }
 
+    /// CI job 141111773431 (PR #39): the refund update never reached the listener, and a read
+    /// right after it still said "unlocked". The refund takes the purchase out of StoreKit's
+    /// list, and the transaction the app saw bought counted on, as for a list that lags behind
+    /// a purchase. StoreKit's latest transaction carries the refund and ends it.
+    @Test func refundTheListenerMissedLocksThroughTheLatestTransaction() {
+        typealias Entry = PurchaseRules.Entitlement
+        var known = PurchaseRules.SessionKnowledge()
+        known.saw(transactionID: 0, productID: unlock, isRevoked: false, unlockProductID: unlock)
+        // The failure as it was: without the latest transaction the empty list stays unlocked.
+        var without = known
+        let before = without.isUnlocked(listed: [], productID: unlock)
+        #expect(before)
+        // The list may also still show it unrevoked right after the refund: locked all the same.
+        let ended = known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        #expect(ended)
+        let lagging = known.isUnlocked(listed: [Entry(productID: unlock, transactionID: 0)], productID: unlock)
+        #expect(!lagging)
+        let empty = known.isUnlocked(listed: [], productID: unlock)
+        #expect(!empty)
+        // A later purchase (a new transaction) unlocks again, also before the list shows it.
+        known.saw(transactionID: 1, productID: unlock, isRevoked: false, unlockProductID: unlock)
+        let again = known.isUnlocked(listed: [], productID: unlock)
+        #expect(again)
+        // The old refund read again is not new (no read may lock because of it) and does not lock
+        // the new purchase.
+        let readAgain = known.saw(latest: Entry(productID: unlock, isRevoked: true, transactionID: 0), unlockProductID: unlock)
+        #expect(!readAgain)
+        let stillAgain = known.isUnlocked(listed: [], productID: unlock)
+        #expect(stillAgain)
+    }
+
+    /// The latest transaction only ever locks: one that is not revoked, unverified, of another
+    /// product, without an id, or missing (nothing bought, offline) changes nothing.
+    @Test func latestTransactionOnlyEndsAVerifiedRefundOfTheUnlock() {
+        typealias Entry = PurchaseRules.Entitlement
+        let others: [Entry?] = [
+            nil,
+            Entry(productID: unlock, transactionID: 7),
+            Entry(productID: unlock, isVerified: false, isRevoked: true, transactionID: 7),
+            Entry(productID: "app.albumist.ios.other", isRevoked: true, transactionID: 7),
+            Entry(productID: unlock, isRevoked: true, transactionID: nil),
+        ]
+        for latest in others {
+            var known = PurchaseRules.SessionKnowledge()
+            known.saw(transactionID: 7, productID: unlock, isRevoked: false, unlockProductID: unlock)
+            let ended = known.saw(latest: latest, unlockProductID: unlock)
+            #expect(!ended, "\(String(describing: latest))")
+            let unlocked = known.isUnlocked(listed: [], productID: unlock)
+            #expect(unlocked, "\(String(describing: latest))")
+        }
+        // Nothing bought: a non-revoked latest transaction alone never unlocks.
+        var fresh = PurchaseRules.SessionKnowledge()
+        fresh.saw(latest: Entry(productID: unlock, transactionID: 3), unlockProductID: unlock)
+        let unlocked = fresh.isUnlocked(listed: [], productID: unlock)
+        #expect(!unlocked)
+    }
+
     // MARK: Price
 
-    /// The price shown is always StoreKit's (`product.displayPrice`): 2,99 € in the launch
-    /// week and 4,99 € after are set in App Store Connect. No price may be written into the
+    /// The price shown is always StoreKit's (`product.displayPrice`): 4,99 € in the launch week
+    /// and 6,99 € after (owner's decisions 25.11.) are set in App Store Connect. No price may be written into the
     /// app's code or strings, or the launch week would show the wrong one.
     @Test func noPriceIsWrittenIntoTheApp() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

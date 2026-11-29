@@ -30,6 +30,11 @@ env:
   # brew would otherwise update itself first (about a minute per macOS job).
   HOMEBREW_NO_AUTO_UPDATE: 1
   HOMEBREW_NO_INSTALL_CLEANUP: 1
+  # Wall-clock time limits of the Swift tests (AlbumistTestSupport/TimingLimit): only reported
+  # (TIMING_OVER lines, counted by timing_report.py) in runs on a pull request; hard in every
+  # other run (merge gate by hand, main, TestFlight, nightly). Rule of 26.11. (coordinator for
+  # Fuchs): exceeded limits on the overloaded CI Macs are findings, not red runs, until merge.
+  ALBUMIST_TIMING: ${{ (!inputs.release && github.event_name == 'pull_request') && 'report' || 'hard' }}
 
 # A new push to the same branch or PR cancels the run of the previous one. Called by
 # testflight.yml, CI has a group of its own for that TestFlight run, so a push to main never
@@ -63,6 +68,12 @@ jobs:
         # Small grey text (footnote, caption, subheadline) uses .noteText (Theme.noteText, 4.6:1
         # and more), not the system grey .secondary (3.4:1 on a white card; review P3-14).
         run: python3 .github/scripts/secondary_text_rule.py .
+      - name: One filled main button per page
+        # Design rule 3 (DS-04b): at most one filled main button (PrimaryButtonStyle,
+        # .borderedProminent, .glassProminent, a toolbar's confirmation action) can show on a page at
+        # a time; card actions are tinted. Reads what a page shows across files; sheets and pushed
+        # screens are pages of their own. Places the code cannot read: TAKE_TURNS in the script.
+        run: python3 .github/scripts/filled_button_rule.py .
       - name: Every UI string has English
         run: python3 .github/scripts/check_strings.py .
       - name: Code map lists every Swift file
@@ -153,12 +164,12 @@ jobs:
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30), from the
     # green jobs since 16.11. (fourth review: at least the longest seen + 50 % and twice the 95th
     # percentile): this job (97 in CI) p95 9.7, longest 18.9 min (11.6 of it apt during the mirror
-    # outage), so 30 for the container, apt's retries and both test steps; "Build and test" (158
+    # outage), so 30 for the container, apt's retries and both test steps (45 since 26.11.: apt 11.6 + build step 20 + watchdog 10 + summary, so the watchdog still reports before the job limit); "Build and test" (158
     # jobs) p95 4.7, longest 5.8: watchdog 10, step 12; load test p95 3.2, longest 3.3: watchdog
     # 7, step 9. swift_test_watch.py stops a step's tests before its timeout-minutes and names the
     # tests still running (TEST_HANG), so the log says which test hung; a hang is red like any
     # failing test, never re-run.
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -166,9 +177,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install SQLite headers
         run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
+      - name: Build the core and its tests
+        # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and
+        # 45906029051): the watchdog counted the build, which takes 5-7 min since the boundary
+        # tests, and on a slow runner stopped tests that all passed. The build cannot hang a
+        # test; the watchdog below now times the tests alone (153-228 s measured).
+        timeout-minutes: 20
+        run: swift build --build-tests
       - name: Build and test
         timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log core-linux.log -- swift test --parallel
+        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log core-linux.log -- swift test --skip-build --parallel
       - name: Load test (20,000 and 100,000 photos, time and memory limits)
         timeout-minutes: 9
         run: |
@@ -178,6 +196,9 @@ jobs:
           status=$?
           grep -E "LOAD_|passed|failed|error" load.log
           exit $status
+      - name: Time limits reported
+        if: ${{ always() }}
+        run: python3 .github/scripts/timing_report.py core-linux.log load.log >> "$GITHUB_STEP_SUMMARY"
       - name: Job summary
         if: always()
         run: |
@@ -189,14 +210,23 @@ jobs:
     # Fast first, then expensive (Fuchs 15.11.): the Mac job starts only when the Linux core
     # tests and the app rules passed. It still runs unless the changes job positively found a
     # docs-only change (also when that job failed).
-    # Not in the Mac queue ("mac-queue", ui.yml) on purpose: this is the quick verdict of every
-    # push (one Mac, ~20 min). In the queue it would wait behind the UI run of its own commit
-    # (about an hour), and since GitHub keeps only one waiting run per group, the next run to
-    # join would cancel it. Per branch only the newest CI run goes on (concurrency above).
+    # The quick verdict of every push to main, of every push to a draft pull request, of a run
+    # by hand and of a TestFlight run. Per branch only the newest CI run goes on (concurrency).
+    # Not on a pull request that is ready for review (27.11. evening, A31, coordinator's
+    # condition): there the full UI run (ui.yml) tests everything this job tests, in its jobs
+    # "UI build" (app and UI tests built) and "Core and app tests hard (macOS)" (app build, core
+    # tests, fresh simulator, app tests with StoreKit), and its verdict is the merge check. With
+    # this job as well a ready push asked for six Macs, one more than the account has, and the
+    # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
+    # ReadyPullRequestTests checks that every test step here has its counterpart there. The
+    # strings export below is no test; main's CI still uploads it after every merge.
     needs: [changes, lint, core-linux]
     # Not for a Dependabot pull request: a version bump uses no Mac by itself; its UI run by hand
     # before the merge builds and tests the app (ui.yml, "concurrency").
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success' && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success'
+      && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]'
+      && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: xcode-27
     # 64 green jobs since 16.11.: p95 28.6, longest 32.4 min; the longest + 50 % is 49 (fourth
     # review of the tempo plan; was 45, entry "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md).
@@ -245,6 +275,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1 \
             || { grep -E "error:" -A3 ../build-log.txt | grep -v "/SourcePackages/" | head -80; echo "--- last 30 lines of the build log"; tail -30 ../build-log.txt; exit 1; }
           tail -2 ../build-log.txt
+      - name: App icon compiled
+        # DS-20: the icon is one Icon Composer file (App/Albumist/Resources/AppIcon.icon), written by
+        # hand without a Mac. A file actool does not take leaves the app without an icon and only
+        # warns, and App Store Connect would refuse the upload later. The app just built must name
+        # its icon "AppIcon" and carry it in its asset catalog; warnings about the icon are shown.
+        if: steps.appbuild.outcome == 'success'
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -type d -path "*/Build/Products/Debug-iphonesimulator/Albumist.app" | head -1)
+          test -n "$APP" || { echo "::error::No built Albumist.app in DerivedData"; exit 1; }
+          grep -iE "warning: .*(AppIcon|\.icon\b)" build-log.txt | head -20 || true
+          NAME=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$APP/Info.plist" 2>/dev/null || true)
+          test "$NAME" = "AppIcon" || { echo "::error::The built app names no icon AppIcon (CFBundleIconName: '$NAME')"; exit 1; }
+          xcrun assetutil --info "$APP/Assets.car" > build-assets-info.json
+          COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
+          test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
+          echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
       - name: Build UI tests
         # The UI tests run in their own workflow (ui.yml); building them here finds a compile
         # error in them within minutes of this job instead of after the long simulator setup
@@ -279,6 +325,9 @@ jobs:
         run: |
           mkdir -p build
           python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+      - name: Time limits reported
+        if: ${{ always() && steps.core.outcome != 'skipped' }}
+        run: python3 .github/scripts/timing_report.py build/core-macos.log >> "$GITHUB_STEP_SUMMARY"
       - name: Fresh simulator (erased and booted)
         # 18.11.: StoreKit listed no product for 300 s in four runs from ~16:00 UTC on, with no
         # error, also on claude/next at 3dfda45 (CI 44369338871), whose code was green in every

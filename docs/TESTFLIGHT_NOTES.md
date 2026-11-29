@@ -17,6 +17,58 @@ Buildnummer und der Commit werden automatisch angehängt.
   (Beschluss 17.11.).
 
 <!-- testflight:start -->
+Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große Fotos statt Listen, nah an Apple Fotos. Bitte achte besonders auf:
+
+- Startseite „Vorschläge“: Deine Vorschläge sind jetzt Fotokarten. „Anlegen“ legt das Album sofort an, der Hinweis unten bietet „Widerrufen“. Fliegt das Titelbild dabei zum Tab „Alben“?
+- Ein offener Vorschlag zeigt ein großes Titelbild und darunter seine Fotos nach Tagen.
+- Langes Drücken auf eine Karte oder ein Foto zeigt eine Vorschau mit Menü, wie in Fotos.
+- Foto-Ansicht: Tag und Ort stehen oben. Videos spielen von selbst ohne Ton, Live Photos bewegen sich kurz. „Teilen“ gibt ein Foto über iOS weiter.
+- „Unsortiert“ ist nach Tagen geordnet wie in Fotos. Mit zwei Fingern zoomst du das Raster, durch Ziehen wählst du mehrere Fotos aus. Fühlt sich das an wie in Fotos?
+- Alben: Titelbilder, Ordner und „Verlauf und Rückgängig“, auch dort mit Titelbildern.
+- Suche: Der runde Knopf am Ende der Tab-Leiste öffnet sie. Ohne Eingabe zeigt sie Vorschläge mit Fotos. Wechselst du den Tab und kommst zurück, steht deine Suche noch da. Die Tastatur kommt erst, wenn du ins Feld tippst.
+- Reise-Werkstatt: eine Zeitleiste mit Bildern für jeden Tag.
+- Sortier-Show nach „Jetzt anlegen“: größere Fotos, und jedes Album kommt mit seinem Titelbild.
+- Einmal: Wird die erste Analyse fertig, während Albumist offen ist, zeigt die Karte kurz 100 %.
+- Neues App-Symbol im Stil von iOS 26. Wie sieht es auf deinem Home-Bildschirm aus, hell, dunkel und getönt?
+- Foto-Ansicht: Wischen geht durch alle Fotos der Liste, auch in großen Mediatheken, nicht nur durch die ersten 3.000. Reagiert es beim ersten Wischen?
+- Zuhause: Deine Wohnung wird nicht mehr als „Häufiger Ort in …“ vorgeschlagen. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
+- Karte „Deine Welt“ (Reise-Atlas, oben rechts die Weltkugel): Funktioniert sie mit dem neuen Aussehen wie im letzten Build?
+- Größte Schrift und VoiceOver: Ist alles lesbar und jeder Knopf erreichbar?
+
+Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+<!-- testflight:end -->
+
+## Frühere Builds
+
+### Build vom 27.11.2026 (Karte „Deine Welt“)
+
+Danke fürs Testen! Dieser Build bringt die neue, einfache Karte „Deine Welt“. Sie gibt es vorerst nur in TestFlight: Reise-Atlas, oben rechts die Weltkugel. Bitte achte besonders auf:
+
+- Antippen: Tippe Länder, Reisen und Orte an. Fliegt die Karte hin, und siehst du unten die passenden Fotos? Tut irgendein Punkt beim Antippen nichts?
+- Reise abspielen: Gibt es nur bei Reisen mit mindestens 3 Stationen. Orte, die näher als 25 km beieinander liegen, sind ein Punkt. Wirkt der Film ruhig, und zeigt er die Gegend statt nur einer Stadt?
+- Kurze Reisen: Reisen mit 1 oder 2 Stationen zeigen „Fotos ansehen“ als Fotogeschichte. Passt das?
+- Die alte Messseite liegt jetzt in der Karte unter „…“ › „Messwerte“.
+- Foto-Ansicht: Öffne in „Nicht sortiert“ ein Foto. Oben steht jetzt „1 von …“ mit derselben Zahl wie in der Liste, nicht mehr 3.000. Wisch ein paar Fotos weiter: Reagiert es beim ersten Wischen?
+- Zuhause: Deine Wohnung sollte nicht mehr als „Häufiger Ort in …“ vorgeschlagen werden. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
+- Alles andere sollte genau wie im letzten Build funktionieren.
+
+Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+
+### Build vom 26.11.2026 (Karten-Testseite, Foto-Ansicht ohne 3.000-Grenze)
+
+Danke fürs Testen! Dieser Build bringt eine Testseite für die kommende Karte „Deine Welt“. Sie gibt es nur in TestFlight, nicht in der App-Store-Version. Bitte achte besonders auf:
+
+- Kamera-Probe: Öffne die Testseite der Karte, dann „Reise abspielen“ und „Kamera-Probe“. Sieh dir zuerst den Flug an, dann tippe „Nochmal fliegen“, einmal im WLAN und einmal im Mobilfunk. Geh danach mit „Weiter“ durch die 16 Kamera-Blicke und mach Bildschirmfotos von den tiefen Blicken und von Rom.
+- Werte: Tippe am Ende auf „Werte kopieren“ und schick den Text mit. Er enthält das Gerät und Messwerte, keine Fotos und keine Koordinaten.
+- Ruckelt der Flug, bleiben Kartenteile leer oder wird das iPhone warm? Schreib kurz, was du gesehen hast.
+- Foto-Ansicht: Öffne in „Nicht sortiert“ ein Foto. Oben steht jetzt „1 von …“ mit derselben Zahl wie in der Liste, nicht mehr 3.000. Wisch ein paar Fotos weiter: Reagiert es beim ersten Wischen?
+- Zuhause: Deine Wohnung sollte nicht mehr als „Häufiger Ort in …“ vorgeschlagen werden. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
+- Alles andere sollte genau wie im letzten Build funktionieren.
+
+Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+
+### Build 41 (21.11.2026)
+
 Danke fürs Testen! Dieser Build macht die App bei großen Mediatheken ruhiger. Bitte achte besonders auf:
 
 - Update ohne Verlust: Die Daten der App ziehen beim ersten Start in eine Datei mit dem neuen Namen um. Danach sollten deine Analyse, deine Vorschläge, deine Alben von Albumist und „Rückgängig“ genau wie vorher da sein. Fängt die App von vorn an zu analysieren oder fehlt etwas, melde das bitte sofort.
@@ -25,9 +77,6 @@ Danke fürs Testen! Dieser Build macht die App bei großen Mediatheken ruhiger. 
 - „Seit wann wohnst du dort?“: Der gewählte Ort zeigt einen Kreisel, solange das Datum vorgeschlagen wird.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
-<!-- testflight:end -->
-
-## Frühere Builds
 
 ### Build 40 (20.11.2026)
 

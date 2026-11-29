@@ -98,6 +98,10 @@ public struct FrequentPlaceSettings: Hashable, Sendable, Codable {
     public var advanced = FrequentPlaceDetector.Configuration()
     /// User-given names keyed by frequent place id.
     public var names: [AlbumistID: String] = [:]
+    /// "Album fürs Zuhause": the user's own home is suggested like any frequent place. Off by
+    /// default (review P1-10, decision 7): the home is no place one makes an album of
+    /// (`ProposalEngine.withoutHome`).
+    public var suggestHome = false
     public init() {}
 }
 
@@ -164,6 +168,11 @@ public struct PrivacySettings: Hashable, Sendable, Codable {
     public var allowCellularDownloads = false
     /// Reverse geocoding uses Apple's service; can be turned off (then only offline data).
     public var allowOnlineGeocoding = true
+    /// "Apples Karte verwenden" (map concept 2.0, decision Fuchs 20.11.2026: on by default): a
+    /// trip and its playback show Apple's map, which loads map images of the area on screen from
+    /// Apple's map service (Apple sees which area and the IP address, never a photo). Off: the
+    /// trip shows Albumist's own map and plays as a slideshow; the globe never needs the network.
+    public var useAppleMaps = true
     public var excludedAlbumIDs: Set<CollectionID> = []
     public init() {}
 }

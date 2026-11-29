@@ -111,7 +111,7 @@ struct LoadTests {
             print("LOAD_PROFILE upsert1 \(t1) upsert2 \(t2) remove \(t3) inventory1 \(t4) inventory2 \(t5) allAssets \(t6)")
         }
         var report: AnalysisPipeline.Report?
-        let firstMarks = Mutex<[(String, ContinuousClock.Instant)]>([(String, ContinuousClock.Instant)]())
+        let firstMarks = Locked<[(String, ContinuousClock.Instant)]>([(String, ContinuousClock.Instant)]())
         let started = ContinuousClock.now
         let full = try await clock.measure {
             report = try await pipeline.run { progress in
@@ -124,7 +124,7 @@ struct LoadTests {
         let fm = firstMarks.withLock { $0 }
         print("LOAD_STAGES first run (end of stage): " + fm.map { "\($0.0)@\(($0.1 - started).components.seconds * 1000 + ($0.1 - started).components.attoseconds / 1_000_000_000_000_000)ms" }.joined(separator: " "))
         #expect(report?.isComplete == true)
-        let marks = Mutex<[(String, ContinuousClock.Instant)]>([])
+        let marks = Locked<[(String, ContinuousClock.Instant)]>([])
         let again = try await clock.measure {
             _ = try await pipeline.run { progress in
                 let now = ContinuousClock.now
@@ -164,8 +164,9 @@ struct LoadTests {
         let peak = Self.peakMemoryMB()
         print("LOAD_MEMORY photos \(assets.count) peak \(peak.map { "\($0) MB" } ?? "unknown")")
         #expect(atlas.tripCount >= 25)
-        #expect(full < limits.first)
-        #expect(again < limits.second) // 20,000 photos: was 44 s before the grid DBSCAN
+        #expect(TimingLimit.holds(full, under: limits.first, "first run"), "first run took \(full)")
+        // 20,000 photos: was 44 s before the grid DBSCAN
+        #expect(TimingLimit.holds(again, under: limits.second, "second run"), "second run took \(again)")
         if let limit = limits.peakMB, let peak { #expect(peak < limit) }
     }
 
@@ -246,8 +247,8 @@ struct LoadTests {
                                         geocoder: OfflineGeocoder(), map: try WorldMapResource.load(), conditions: FakeConditions(),
                                         settings: OrganizationSettings(), foregroundOnlineBudget: 60)
         let control = AnalysisRunControl()
-        let reports = Mutex<[(at: ContinuousClock.Instant, progress: AnalysisPipeline.Progress)]>([])
-        let refreshed = Mutex<ContinuousClock.Instant?>(nil)
+        let reports = Locked<[(at: ContinuousClock.Instant, progress: AnalysisPipeline.Progress)]>([])
+        let refreshed = Locked<ContinuousClock.Instant?>(nil)
         let report = try await pipeline.run(control: control) { progress in
             guard progress.stage == .content else { return }
             let count = reports.withLock { $0.append((.now, progress)); return $0.count }
@@ -277,10 +278,12 @@ struct LoadTests {
         print("LOAD_IMAGE_STEP " + seen.map { "\(ms($0.at - start.at)) ms \($0.progress.completed)\($0.progress.earlyProposals ? " early" : "")" }.joined(separator: " | "))
         let firstCount = try #require(seen.first { $0.progress.completed > start.progress.completed })
         let early = try #require(seen.first { $0.progress.earlyProposals })
-        #expect(early.at - start.at < .seconds(5), "early suggestions \(ms(early.at - start.at)) ms after the step began")
-        #expect(firstCount.at - start.at < .seconds(2), "first count \(ms(firstCount.at - start.at)) ms after the step began")
+        #expect(TimingLimit.holds(early.at - start.at, under: .seconds(5), "early suggestions after the step began"),
+                "early suggestions \(ms(early.at - start.at)) ms after the step began")
+        #expect(TimingLimit.holds(firstCount.at - start.at, under: .seconds(2), "first count after the step began"),
+                "first count \(ms(firstCount.at - start.at)) ms after the step began")
         let gaps = zip(seen, seen.dropFirst()).map { $1.at - $0.at }
-        #expect(gaps.allSatisfy { $0 < .seconds(3) }, "longest gap \(ms(gaps.max() ?? .zero)) ms")
+        #expect(TimingLimit.holds(gaps.max() ?? .zero, under: .seconds(3), "longest gap between reports"), "longest gap \(ms(gaps.max() ?? .zero)) ms")
     }
 
     /// Review of 9ff0dfc: Pause while the early suggestions are made (2.8 s over these 50,000
@@ -297,8 +300,8 @@ struct LoadTests {
                                         geocoder: OfflineGeocoder(), map: try WorldMapResource.load(), conditions: FakeConditions(),
                                         settings: OrganizationSettings(), foregroundOnlineBudget: 60)
         let control = AnalysisRunControl()
-        let pausedAt = Mutex<(at: ContinuousClock.Instant, completed: Int)?>(nil)
-        let start = Mutex<Int?>(nil)
+        let pausedAt = Locked<(at: ContinuousClock.Instant, completed: Int)?>(nil)
+        let start = Locked<Int?>(nil)
         let report = try await pipeline.run(control: control) { progress in
             guard progress.stage == .content, pausedAt.withLock({ $0 }) == nil else { return }
             let first = start.withLock { s -> Int in
@@ -315,7 +318,7 @@ struct LoadTests {
         let took = ended - paused.at
         print("LOAD_PAUSE_EARLY \(atFirstCount ? "first count" : "step start") at \(paused.completed): \(took), early \(report.earlyProposals)")
         #expect(report.pausedBecause == .userPaused)
-        #expect(took < .seconds(1), "Pause took \(took)")
+        #expect(TimingLimit.holds(took, under: .seconds(1), "Pause"), "Pause took \(took)")
         await pipeline.waitForEarlyLeftBehind()
         if !report.earlyProposals { #expect(try await pipeline.latestProposals() == nil) }
     }

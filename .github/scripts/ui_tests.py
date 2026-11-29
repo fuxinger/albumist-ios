@@ -25,11 +25,13 @@ Every UI job (ui.yml) uses this script, so all of them treat a failure the same 
       the photo access (the CI simulator then answers "denied" without asking) prints
       UI_HOST_GRANT_PHOTOS [<answer file>], and the access is given back (`simctl privacy grant`;
       then "granted" or "failed" is written to the test's answer file, `write_host_answer`); a device
-      test about to launch the app again prints "UI_HOST_TERMINATE_APP <epoch second> [<pid>]",
-      and the running app is ended by the Mac instead of XCTest's terminate, which failed on an
+      test about to launch the app again prints "UI_HOST_TERMINATE_APP <epoch second> [<pid>]
+      [<answer file>]", and the running app is ended by the Mac instead of XCTest's terminate, which failed on an
       idle app in UI run 44446270757 (test07): with the app's process id exactly that process
-      (SIGTERM, then SIGKILL; `end_app_process`), without it with `simctl terminate`. The test only reads the app's state
-      meanwhile and ends it through XCTest itself after 60 s; a request older than 30 s (or
+      (SIGTERM, then SIGKILL; `end_app_process`), without it with `simctl terminate`, and
+      "ended" or "not ended" is written to the answer file. The test only reads the app's state
+      meanwhile and ends it through XCTest itself after 60 s, or soon after "ended" when XCTest
+      still reads the app as running; a request older than 30 s (or
       without its second) is not answered any more, and a call that timed out is not repeated
       (`terminate_app`), so the Mac's end does not land on the next launch.
   settle --udid U [--limit S]
@@ -86,13 +88,19 @@ pass in which a test has started (the log is read again right before the stop, s
 started while simctl was being asked counts too).
 Anything else is never repeated: a real failure stays red. That includes XCTest losing the
 app at a launch ("Application ... does not have a process ID", device test 04 of UI run
-44066730498): it is never repeated, but the verdict says which side it points at
-(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device
-tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
+44066730498): it is not repeated (one exception below), but the verdict says which side it points at
+(`lost_app_at_launch`), from the crash reports and the app's own launch record (the device,
+accessibility and map tests print "UI_FACT app process P started T UTC" from the file the app writes at launch):
 a crash report means the app crashed; a process that started 30 s or more after the test's
 "UI_FACT clock T launch" means the simulator began the launch late (simulator/XCTest side);
 a process that started at once means the app itself did not come up in time (app side);
-without a record of a new process the cause stays open. A pass that ran no test at all
+without a record of a new process the cause stays open. The exception (Z4, 27.11.,
+`lost_while_up`): when that loss is the pass's only failure, no crash report was written and the
+app's own record shows it in the foreground within 60 s of the launch request, without a long
+stall, staying there until the next test's end of the app ended that same process, XCTest lost
+an app that had come up; the pass is repeated once on a fresh simulator, counted,
+and a red repeat is red. After an end of the app that took 8 s or more, the test also asks the
+Mac to wait for the simulator before the launch (UI_HOST_SETTLE). A pass that ran no test at all
 fails (a renamed test would otherwise make an empty, green selection), and so does a group in
 which no test passed because every test skipped itself (XCTSkip; G5-08), and a repeat whose
 selection would be empty is not started (only possible when every --only entry is a single
@@ -119,7 +127,7 @@ BUNDLE_ID = "app.albumist.ios"
 
 # Lines of the xcodebuild log that go into the job log. PREVIEW_JPEG lines carry the
 # screenshots (the gallery is built from them), A11Y_ lines the accessibility findings.
-REPORT = re.compile(r"error:|UI_STEP|UI_SWEEP|UI_TIMING|UI_FACT|UI_HOST|UI_STRESS|UI_FLAKY|A11Y_|PREVIEW_JPEG|Test Case|Executed|\*\* |"
+REPORT = re.compile(r"error:|UI_STEP|UI_SWEEP|UI_TIMING|UI_PERF|UI_FACT|UI_HOST|UI_STRESS|UI_FLAKY|A11Y_|PREVIEW_JPEG|Test Case|Executed|\*\* |"
                     r"Testing failed|Fatal error|crashed|Restarting after|unexpected exit|encountered an error")
 REPORT_LIMIT = 15000
 
@@ -138,6 +146,10 @@ INFRA = [
     # SIGTERM to a runner that had not started a test yet (the simulator was going away).
     (re.compile(r"Test crashed with signal term (?:before establishing connection|while preparing to run tests)"),
      "test runner stopped before the tests"),
+    # Put in by `runner_hung` (decide): XCTest waited RUNNER_HUNG_AFTER s or more for a runner
+    # that never started a test and then stopped it with SIGABRT (flow-other, job 141057598167,
+    # load 687: "Running tests..." then 900 s nothing). Only then; any other abrt stays real.
+    (re.compile(r"test runner hung before its first test \(XCTest stopped it\)"), "test runner hung before the tests"),  # RUNNER_HUNG_REASON
     # Written by this script's watchdog (run_pass): the simulator left "Booted" before the first
     # test started, so the pass was stopped instead of waiting for xcodebuild to notice.
     (re.compile(r"^UI_WATCHDOG simulator \S+ left Booted"), "simulator shut down before the tests (watchdog)"),
@@ -290,6 +302,61 @@ LOST_APP = re.compile(r"does not have a process ID")
 LAUNCH_CLOCK = re.compile(r"UI_FACT clock (\d\d):(\d\d):(\d\d(?:\.\d)?) launch\b")
 APP_PROCESS = re.compile(r"UI_FACT app process (\d+) started (\d\d):(\d\d):(\d\d(?:\.\d)?) UTC")
 LATE_START = 30.0
+# The app's own record of reaching the screen (UITestLifecycle, read from the file the app writes).
+APP_UP = re.compile(r"UI_FACT app lifecycle (?:foreground|active) at (\d\d):(\d\d):(\d\d(?:\.\d)?) UTC")
+MAIN_STALL = re.compile(r"UI_FACT main stall (\d+(?:\.\d+)?) s from")
+# A stall that never ended leaves only these (the app writes "main stall" when one ends).
+MAIN_STACK = re.compile(r"UI_FACT main stack after (\d+(?:\.\d+)?) s of the stall")
+APP_LEFT = re.compile(r"UI_FACT app lifecycle (?:resign-active|background)\b")
+# A step of the test between the launch and the loss: then it was not lost at the launch.
+TEST_STEP = re.compile(r"UI_STEP|UI_FACT clock \S+ wait (?:start|end)")
+# Z4 (27.11.): the app came up this soon after the launch request, its main thread never stalled
+# this long, and XCTest still lost it minutes later. Seen: up after 15-30 s, stalls of 2.1-2.2 s.
+UP_WITHIN = 60.0
+UP_STALL_LIMIT = 5.0
+
+
+def clock_seconds(match: re.Match, first: int) -> float:
+    return int(match.group(first)) * 3600 + int(match.group(first + 1)) * 60 + float(match.group(first + 2))
+
+
+def app_came_up(lines: list[str], index: int) -> tuple[float, float] | None:
+    """For the lost app of lines[index]: (s from the launch request to the new process, s to the
+    app's first foreground/active) when the app's own record shows that it came up within
+    UP_WITHIN s and its main thread never stalled UP_STALL_LIMIT s or more (also a stall that
+    never ended, seen only as "main stack after N s"), it never left the screen afterwards, and
+    the next test's end of the app (UI_HOST_TERMINATE_APP ... <pid>) ended that same process;
+    else None.
+
+    The record is printed after the failure, up to the next test's start; the launch request
+    must come right before the failure in the same test, with no test step between them."""
+    launch = process = up = None
+    for earlier in reversed(lines[:index]):
+        if STARTED.search(earlier) or TEST_STEP.search(earlier):
+            break
+        if launch := LAUNCH_CLOCK.search(earlier):
+            break
+    ended = False
+    for number, later in enumerate(lines[index + 1:]):
+        if STARTED.search(later):
+            # The same process stayed until the next test's end of the app ended it.
+            ended = bool(process) and any(
+                (term := HOST_TERMINATE.search(line)) and term.group(2) == process.group(1)
+                for line in lines[index + 1 + number:index + 1 + number + 40])
+            break
+        stall = MAIN_STALL.search(later) or MAIN_STACK.search(later)
+        if stall and float(stall.group(1)) >= UP_STALL_LIMIT:
+            return None
+        process = process or APP_PROCESS.search(later)
+        if process and not up:
+            up = APP_UP.search(later)
+        elif up and APP_LEFT.search(later):
+            return None
+    if not (launch and process and up and ended):
+        return None
+    start = (clock_seconds(process, 2) - clock_seconds(launch, 1)) % 86_400
+    shown = (clock_seconds(up, 1) - clock_seconds(launch, 1)) % 86_400
+    return (start, shown) if start <= shown <= UP_WITHIN else None
 
 
 def lost_app_at_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
@@ -316,6 +383,9 @@ def lost_app_at_launch(log: str, crash_reports: list[str] | None = None) -> list
             process = process or APP_PROCESS.search(later)
         if crash_reports:
             reason = "XCTest lost the app at a launch, and a crash report was written (app side)"
+        elif up := app_came_up(lines, index):
+            reason = (f"XCTest lost the app at a launch although the app came up: process after {up[0]:.0f} s, "
+                      f"on screen after {up[1]:.0f} s, no crash report (XCTest side)")
         elif launch and process:
             late = (seconds(process, 2) - seconds(launch, 1)) % 86_400
             if late >= LATE_START:
@@ -329,6 +399,93 @@ def lost_app_at_launch(log: str, crash_reports: list[str] | None = None) -> list
         if reason not in reasons:
             reasons.append(reason)
     return reasons
+
+
+LAUNCH_FAIL = re.compile(r"Failed to launch <XCUIApplication|Timed out while launching application")
+LATE_LAUNCH_REASON = "launch timed out:"
+
+
+def late_launch(log: str, crash_reports: list[str] | None = None) -> list[str]:
+    """A launch that XCTest gave up on because the simulator started the app process late
+    (rule of 26.11., coordinator for Fuchs): every failure of the pass is a launch failure, no
+    crash report was written, and for each the app process started LATE_START s or more after
+    the launch request (UI_FACT clock ... launch, UI_FACT app process ... started). The delay
+    then lies before any code of the app ran. Stress run 45722861565: 110 s to the process, 44 s
+    more to the app's first code, at load 700-804; in green runs 4-8 s. Such a pass is repeated
+    once on a fresh simulator, counted like every repeat; a red repeat is a real finding.
+    [] when the picture is not this one."""
+    if crash_reports:
+        return []
+    lines = [line for line in log.splitlines() if not DATA_LINE.search(line)]
+    errors = [index for index, line in enumerate(lines) if strong_real(line)]
+    if not errors or not all(LAUNCH_FAIL.search(lines[index]) or AGGREGATE.search(lines[index])
+                             or FAILED_CASE.search(lines[index]) for index in errors):
+        return []
+    launches = [index for index in errors if LAUNCH_FAIL.search(lines[index])]
+    if not launches:
+        return []
+
+    def seconds(match: re.Match, first: int) -> float:
+        return int(match.group(first)) * 3600 + int(match.group(first + 1)) * 60 + float(match.group(first + 2))
+
+    reasons = []
+    for index in launches:
+        launch = process = None
+        for earlier in reversed(lines[:index]):
+            if STARTED.search(earlier):
+                break
+            launch = LAUNCH_CLOCK.search(earlier) if launch is None else launch
+        for later in lines[index + 1:]:
+            # The next launch's process is not this launch's (second review of PR #40: a launch
+            # that started none, then a good one, read as one launch 303 s late).
+            if STARTED.search(later) or LAUNCH_CLOCK.search(later):
+                break
+            process = process or APP_PROCESS.search(later)
+        if not (launch and process):
+            return []
+        late = (seconds(process, 2) - seconds(launch, 1)) % 86_400
+        if late < LATE_START:
+            return []
+        reasons.append(f"{LATE_LAUNCH_REASON} the simulator started the app process {late:.0f} s after the launch "
+                       f"request, no crash report (simulator side, repeated once)")
+    return reasons[:1]
+
+
+LOST_UP_REASON = "app up, XCTest lost it:"
+RUNNER_HUNG_REASON = "test runner hung before the tests"
+# Reasons for which a pass is repeated once only; a repeat that is not green is red, never "no result".
+# A runner that hangs before its first test again is a finding too (second review of PR #40: a hang
+# in the test bundle's own start would hang every time, and "no result" would invite a third run).
+ONE_REPEAT = (LATE_LAUNCH_REASON, LOST_UP_REASON, RUNNER_HUNG_REASON)
+
+
+def lost_while_up(log: str, crash_reports: list[str] | None = None) -> list[str]:
+    """XCTest lost the app at a launch ("does not have a process ID") although the app came up
+    (Z4, 27.11.): every failure of the pass is such a loss, no crash report was written, and for
+    each the app's own record shows its new process and its first foreground/active within
+    UP_WITHIN s of the launch request, without a main-thread stall of UP_STALL_LIMIT s
+    (`app_came_up`). The app was then on screen for minutes while XCTest still waited for it:
+    device test02 in jobs 140195305412 and 140208691916 (PR #29, 26.11.), test07 in job
+    139048797216 (25.11.): on screen after 15-30 s, the failure 3-4 min later, load 290-740.
+    Each came right after an end of the app that took 11-21 s (median 1.8 s). Such a pass is
+    repeated once on a fresh simulator, counted like every repeat; a red repeat is a real
+    finding. [] when the picture is not this one."""
+    if crash_reports:
+        return []
+    lines = [line for line in log.splitlines() if not DATA_LINE.search(line)]
+    errors = [index for index, line in enumerate(lines) if strong_real(line)]
+    lost = [index for index in errors if LOST_APP.search(lines[index]) and ERROR_OF.search(lines[index])]
+    if not lost or not all(index in lost or AGGREGATE.search(lines[index]) or FAILED_CASE.search(lines[index])
+                           for index in errors):
+        return []
+    reasons = []
+    for index in lost:
+        up = app_came_up(lines, index)
+        if up is None:
+            return []
+        reasons.append(f"{LOST_UP_REASON} the app's process started {up[0]:.0f} s and its screen {up[1]:.0f} s "
+                       f"after the launch request, no crash report (XCTest side, repeated once)")
+    return reasons[:1]
 
 
 def daemon_crash_tests(log: str) -> set[tuple[str, str]]:
@@ -367,6 +524,30 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
     return "\n".join(kept), [b for b in bundle if not DAEMON_LOST.search(b)], reasons
 
 
+RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
+RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
+RUNNER_HUNG_AFTER = 600
+# A test class's suite that started (its class setUp is test code); "All tests" and the bundle's
+# own suite start before any test code runs.
+SUITE_STARTED = re.compile(r"Test Suite '(?!All tests'|Selected tests'|AlbumistUITests\.xctest')[^']+' started")
+RUNNER_HUNG_LINE = "test runner hung before its first test (XCTest stopped it)"
+
+
+def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
+    """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
+    line), only when no test or test class started and XCTest's testing had run RUNNER_HUNG_AFTER s
+    or more (its "elapsed -- Testing started completed") before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
+    while preparing to run tests"). No app code ran then. Unchanged otherwise: an abrt after a
+    short wait, or once a test started, is a crash and stays red."""
+    if STARTED.search(log) or SUITE_STARTED.search(log) or not RUNNER_ABRT.search(log):
+        return log, bundle
+    waits = [float(m.group(1)) for m in RUNNER_WAIT.finditer(log)]
+    if not waits or max(waits) < RUNNER_HUNG_AFTER:
+        return log, bundle
+    # The bundle's finding for it is the same stop: left out (an infrastructure line, like in the log).
+    return RUNNER_ABRT.sub(RUNNER_HUNG_LINE, log), [f for f in bundle if not RUNNER_ABRT.search(f)]
+
+
 def decide(status: int, log: str, crash_reports: list[str] | None = None, probe: str = "",
            bundle: list[str] | None = None, earlier: str = "") -> tuple[str, list[str]]:
     """("pass" | "retry" | "fail", reasons) for one finished pass.
@@ -391,11 +572,25 @@ def decide(status: int, log: str, crash_reports: list[str] | None = None, probe:
             return "fail", [f"no test passed: {skipped} skipped themselves (XCTSkip), so the group tested nothing"]
         return "pass", []
     log, bundle, daemon = daemon_crash(log, list(bundle or []))
+    log, bundle = runner_hung(log, bundle)
     real, infra = scan(log)
     infra[:0] = daemon
-    real += [reason for reason in lost_app_at_launch(log, crash_reports) if reason not in real]
+    up = lost_while_up(log, crash_reports)
+    if not up:
+        real += [reason for reason in lost_app_at_launch(log, crash_reports) if reason not in real]
     if crash_reports:
         real.append("crash report " + ", ".join(os.path.basename(p) for p in crash_reports))
+    late = late_launch(log, crash_reports) or up
+    if late and all(LAUNCH_FAIL.search(finding) or LOST_APP.search(finding) for finding in bundle or []):
+        # Every reason the log gives must come from the launch failure and the lines XCTest
+        # writes around any failure; anything else (an accessibility finding, a hang, a Fatal
+        # error, a recorded issue) keeps it red (second review 26.11.).
+        launch_lines = [line for line in log.splitlines()
+                        if LAUNCH_FAIL.search(line) or (up and LOST_APP.search(line)) or FAILED_CASE.search(line)
+                        or AGGREGATE.search(line) or "TEST EXECUTE FAILED" in line or "Executed " in line]
+        explained = scan("\n".join(launch_lines))[0]
+        if all(reason in explained for reason in real):
+            return "retry", late
     real += list(bundle or [])
     if real:
         return "fail", real
@@ -673,10 +868,164 @@ def settle(probe, load=lambda: os.getloadavg()[0], sleep=time.sleep, top=None,
             sleep(min(step, limit - waited))
 
 
+SIM_RUNTIME_MARKS = ("/CoreSimulator/Profiles/Runtimes/", "SimulatorRuntime")
+
+
+def short_command(command: str) -> str:
+    """A process of SIM_TOP and PASS_TOP by a name that fits the line: a process inside the
+    simulator as "sim <name>". Its whole path is longer than the 160 characters a line keeps,
+    so before 21.11. the name was cut off ("…/CoreSimulator/Profiles/Run", UI run 44890874093)."""
+    if any(mark in command for mark in SIM_RUNTIME_MARKS):
+        return "sim " + command.rstrip("/").rsplit("/", 1)[-1]
+    return command
+
+
+def top_lines(ps_output: str, count: int = 8) -> list[str]:
+    """The first `count` lines of `ps -Ao pcpu=,state=,comm= -r` with short process names."""
+    lines = []
+    for line in ps_output.splitlines()[:count]:
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            line = f"{parts[0]:>5} {parts[1]:<3} {short_command(parts[2])}"
+        lines.append(line[:160])
+    return lines
+
+
 def busiest() -> list[str]:
-    """The busiest processes on the Mac (for SIM_TOP)."""
+    """The busiest processes on the Mac (for SIM_TOP and PASS_TOP)."""
     code, out = sh(["ps", "-Ao", "pcpu=,state=,comm=", "-r"], timeout=30, quiet=True)
-    return [line[:160] for line in out.splitlines()[:8]] if code == 0 else []
+    return top_lines(out) if code == 0 else []
+
+
+class LoadSampler(threading.Thread):
+    """During a pass: the Mac's 1-minute load and its five busiest processes every `interval` s
+    (PASS_LOAD, PASS_TOP), and at the end one PASS_LOAD_SUMMARY line with the median and the
+    highest load. Report only.
+
+    Why (Fuchs 21.11.: "Gegen die Überlastung muss was gemacht werden"): the load was measured
+    only while the simulator settled (SIM_SETTLE, 200-850 on 3 cores), never during the tests,
+    so what keeps the Mac busy while a test waits was a guess. These lines say which processes
+    (the simulator's, the Mac's own services such as siriknowledged) to switch off or move."""
+
+    def __init__(self, name: str, interval: float = 120, load=lambda: os.getloadavg()[0], top=None, out=None):
+        super().__init__(daemon=True)
+        self.name_, self.interval, self.load, self.top = name, interval, load, top or busiest
+        self.out = out or (lambda line: print(line, flush=True))
+        self.stopped = threading.Event()
+        self.samples: list[float] = []
+        self.done = False
+
+    def sample(self) -> None:
+        if self.done:
+            return
+        value = self.load()
+        self.samples.append(value)
+        self.out(f"PASS_LOAD {self.name_} load(1m)={value:.2f}")
+        for line in self.top()[:5]:
+            self.out(f"PASS_TOP {line}")
+
+    def run(self) -> None:
+        while not self.stopped.wait(self.interval):
+            self.sample()
+
+    def summary(self) -> str:
+        if not self.samples:
+            return f"PASS_LOAD_SUMMARY {self.name_}: no sample (pass shorter than {self.interval:.0f} s)"
+        ordered = sorted(self.samples)
+        median = ordered[len(ordered) // 2]
+        return (f"PASS_LOAD_SUMMARY {self.name_}: {len(ordered)} samples, median load(1m) {median:.0f}, "
+                f"highest {ordered[-1]:.0f}")
+
+    def halt(self) -> None:
+        """No new sample from now on (right after xcodebuild ended)."""
+        self.stopped.set()
+
+    def finish(self, timeout: float = 10) -> None:
+        """Waits briefly for a sample in flight (`ps` can take its 30 s on a starved Mac), then
+        the summary; a sample that is still running prints nothing after it."""
+        self.stopped.set()
+        self.join(timeout=timeout)
+        self.done = True
+        self.out(self.summary())
+
+    def stop(self) -> None:
+        self.halt()
+        self.finish()
+
+
+# The Mac's own services that compete with the simulator on a 3-core runner and that no job needs.
+# Switched off before the simulator boots (`quiet-host`), each one best effort and logged; a
+# service that cannot be switched off changes nothing else. Measured 21.11. (UI run 44890874093,
+# device, SIM_TOP right after the boot): siriknowledged 30.9 % CPU at load 520.
+QUIET_HOST = (
+    ("Spotlight indexing", [["sudo", "-n", "mdutil", "-a", "-i", "off"]]),
+    ("Siri knowledge (siriknowledged)", [["launchctl", "bootout", "gui/{uid}/com.apple.siriknowledged"],
+                                         ["sudo", "-n", "launchctl", "bootout", "system/com.apple.siriknowledged"]]),
+)
+
+
+# What quiet-host left behind, logged so the next run's load numbers can be trusted (second review
+# of PR #20: exit 0 alone does not show that indexing was on before or that the process is gone).
+QUIET_CHECKS = (
+    ("Spotlight on /", ["mdutil", "-s", "/"]),
+    ("siriknowledged running", ["pgrep", "-x", "siriknowledged"]),
+)
+
+
+def quiet_host(run=None, uid: int | None = None) -> list[str]:
+    """Switches off QUIET_HOST; returns one HOST_QUIET line per service (switched off by which
+    command, or not). Never fails: these are hosted Macs whose services can change with an image."""
+    run = run or (lambda command: sh(command, timeout=60, quiet=True))
+    uid = os.getuid() if uid is None else uid
+    lines = []
+    for what, commands in QUIET_HOST:
+        tried = []
+        for command in commands:
+            command = [part.format(uid=uid) for part in command]
+            code, out = run(command)
+            if code == 0:
+                lines.append(f"HOST_QUIET {what}: off ({' '.join(command)})")
+                break
+            tried.append(f"{' '.join(command)}: exit {code} {' '.join(out.split())[:80]}".rstrip())
+        else:
+            lines.append(f"HOST_QUIET {what}: still on ({'; '.join(tried)})")
+    checks = []
+    for what, command in QUIET_CHECKS:
+        code, out = run(command)
+        if command[0] == "pgrep":
+            checks.append(f"{what}: {'yes' if code == 0 else 'no'}")
+        else:
+            found = [line.strip() for line in out.splitlines() if line.strip() and not line.strip().endswith(":")]
+            checks.append(f"{what}: {found[0] if found else f'exit {code}'}")
+    lines.append("HOST_QUIET check: " + "; ".join(checks))
+    return lines
+
+
+def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
+    """quiet_host for `boot`: in its own thread, at most `limit` s, and nothing it does can stop
+    the boot. `sh`'s timeout cannot kill a child that runs as root (sudo), and an exception there
+    (output that is not UTF-8) would end `boot` before the simulator starts (second review of
+    PR #20); either way the boot goes on and one HOST_QUIET line says why."""
+    quiet = quiet or quiet_host
+    out = out or (lambda line: print(line, flush=True))
+    result: dict = {}
+
+    def work() -> None:
+        try:
+            result["lines"] = quiet()
+        except Exception as error:  # noqa: BLE001 - report only, the boot must go on
+            result["error"] = f"{type(error).__name__}: {error}"
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(timeout=limit)
+    if worker.is_alive():
+        out(f"HOST_QUIET gave up after {limit:.0f} s; the boot goes on")
+    elif "error" in result:
+        out(f"HOST_QUIET failed ({result['error'][:160]}); the boot goes on")
+    else:
+        for line in result.get("lines", []):
+            out(line)
 
 
 def boot(udid: str) -> bool:
@@ -838,8 +1187,18 @@ class Recorder(threading.Thread):
 # "UI_HOST_GRANT_PHOTOS [<answer file>]": with a file (DeviceConditionUITests.grantFromHost) the
 # Mac writes its answer there once the grant has ended (`write_host_answer`).
 HOST_GRANT = re.compile(r"(?:^|\s)UI_HOST_GRANT_PHOTOS(?: (/\S+))?\s*$")
-# UITestAppEnd.end: "UI_HOST_TERMINATE_APP <epoch second of the request> [<app process id>]".
-HOST_TERMINATE = re.compile(r"(?:^|\s)UI_HOST_TERMINATE_APP(?: (\d+))?(?: (\d+))?\s*$")
+# UITestAppEnd.end: "UI_HOST_TERMINATE_APP <epoch second of the request> [<app process id>]
+# [<answer file>]". With a file the Mac writes "ended" or "not ended" there once its end is
+# done: XCTest can read the app as running long after its process is gone (device test07 in
+# the full UI run 45865545486: the Mac ended it 12 s after the request, XCTest still read it
+# running 60 s later and only its own terminate, 17 s, ended the wait).
+HOST_TERMINATE = re.compile(r"(?:^|\s)UI_HOST_TERMINATE_APP(?: (\d+))?(?: (\d+))?(?: (/\S+))?\s*$")
+# UITestAppEnd.launch after an end that took SLOW_END s or more: "UI_HOST_SETTLE <answer file>".
+# The Mac waits until the simulator answers quickly again (`settle`, at most LAUNCH_SETTLE_LIMIT
+# s) and writes "settled" or "busy" there; the test launches then (Z4, 27.11.).
+HOST_SETTLE = re.compile(r"(?:^|\s)UI_HOST_SETTLE (/\S+)\s*$")
+LAUNCH_SETTLE_LIMIT = 60
+LAUNCH_SETTLE_STEP = 5
 
 
 def host_grant_requests(text: str) -> int:
@@ -849,15 +1208,20 @@ def host_grant_requests(text: str) -> int:
 
 def host_requests(text: str) -> list[tuple[str, float | None, int | str | None]]:
     """The requests to the Mac in the complete lines of `text`, in log order: ("grant", None,
-    answer file or None) for UI_HOST_GRANT_PHOTOS, ("terminate", epoch second or None, process id
-    or None) for UI_HOST_TERMINATE_APP."""
+    answer file or None) for UI_HOST_GRANT_PHOTOS, ("settle", None, answer file) for
+    UI_HOST_SETTLE, ("terminate", epoch second or None, process id or None) for
+    UI_HOST_TERMINATE_APP, followed by ("ended", None, answer file) when that line names one."""
     found: list[tuple[str, float | None, int | str | None]] = []
     for line in text.split("\n"):
         if match := HOST_GRANT.search(line):
             found.append(("grant", None, match.group(1)))
+        elif match := HOST_SETTLE.search(line):
+            found.append(("settle", None, match.group(1)))
         elif match := HOST_TERMINATE.search(line):
             found.append(("terminate", float(match.group(1)) if match.group(1) else None,
                           int(match.group(2)) if match.group(2) else None))
+            if match.group(3):
+                found.append(("ended", None, match.group(3)))
     return found
 
 
@@ -901,7 +1265,7 @@ SIMULATOR_DEVICES = "~/Library/Developer/CoreSimulator/Devices"
 
 
 def write_host_answer(udid: str, path: str, answer: str) -> bool:
-    """Writes `answer` ("granted" or "failed") to the test's answer file `path`; True when written."""
+    """Writes `answer` ("granted"/"failed", "settled"/"busy" or "ended"/"not ended") to the test's answer file `path`; True when written."""
     folder, name = os.path.split(path)
     device = os.path.realpath(os.path.join(os.path.expanduser(SIMULATOR_DEVICES), udid))
     real_folder = os.path.realpath(folder) if folder else ""
@@ -1004,13 +1368,24 @@ PID_KILL_WAIT = 5
 APP_PATH = "/Albumist.app/Albumist"
 
 
-def app_process(udid: str, pid: int, run=sh) -> str:
+# What `app_process` says when `ps` itself failed (a timeout, an error text): the process may
+# still be there, so it never counts as gone (review of bundle C, 27.11.: the Mac now answers
+# "ended" to the test, which then stops waiting for XCTest's state).
+PS_FAILED = "?"
+
+
+def app_process(udid: str, pid: int, run=sh) -> str | None:
     """The command line of process `pid` when it is this simulator's app, "" when there is no
-    such process, None when it is another process."""
+    such process (ps answered and listed nothing: exit 0 or 1 without output), PS_FAILED when
+    ps gave no answer to go by, None when it is another process."""
     code, output = run(["ps", "-o", "command=", "-p", str(pid)], timeout=10, quiet=True)
     command = output.strip()
-    if code != 0 or not command:
+    if code not in (0, 1):
+        return PS_FAILED
+    if not command:
         return ""
+    if code != 0:
+        return PS_FAILED
     return command if f"/Devices/{udid}/" in command and (APP_PATH + " " in command + " ") else None
 
 
@@ -1024,6 +1399,10 @@ def end_app_process(udid: str, pid: int, run=sh, sleep=time.sleep) -> bool:
     if found == "":
         print(f"UI_HOST app process {pid} had ended already", flush=True)
         return True
+    if found == PS_FAILED:
+        # No signal to an id nobody checked; the test ends the app through XCTest after its wait.
+        print(f"UI_HOST app end skipped: ps could not check process {pid}", flush=True)
+        return False
     for signal_name, wait in (("TERM", PID_TERM_WAIT), ("KILL", PID_KILL_WAIT)):
         run(["kill", f"-{signal_name}", str(pid)], timeout=10, quiet=True)
         for _ in range(int(wait * 2)):
@@ -1040,14 +1419,17 @@ class HostGrants(threading.Thread):
     """Answers the tests' requests to the Mac, in log order, each time a test asks: gives the
     photo access back (UI_HOST_GRANT_PHOTOS, DeviceConditionUITests.grantFromHost; the CI
     simulator shows no iOS question after an access reset, and Settings opens on its first page,
-    not on Albumist's) and ends the app before the next launch (UI_HOST_TERMINATE_APP,
-    UITestAppEnd.end; `terminate_app`)."""
+    not on Albumist's), ends the app before the next launch (UI_HOST_TERMINATE_APP,
+    UITestAppEnd.end; `terminate_app`) and, after a slow end, waits for the simulator before the
+    launch (UI_HOST_SETTLE, UITestAppEnd.launch; `settle`)."""
 
-    def __init__(self, udid: str, log_path: str, interval: float = 2, grant=None, terminate=None, answer=None):
+    def __init__(self, udid: str, log_path: str, interval: float = 2, grant=None, terminate=None, answer=None,
+                 calm=None):
         super().__init__(daemon=True)
         self.udid, self.log_path, self.interval = udid, log_path, interval
         self.grant = grant or self.grant_photos
         self.terminate = terminate or self.terminate_app
+        self.calm = calm or self.settle_simulator
         self.answer = answer or (lambda path, text: write_host_answer(self.udid, path, text))
         self.stopped = threading.Event()
         self.offset = 0
@@ -1056,13 +1438,16 @@ class HostGrants(threading.Thread):
     def grant_photos(self) -> bool:
         return grant_photos(self.udid)
 
-    def terminate_app(self, asked: float | None, pid: int | None = None) -> None:
+    def settle_simulator(self) -> bool:
+        return settle(lambda: simulator_probe(self.udid), limit=LAUNCH_SETTLE_LIMIT, step=LAUNCH_SETTLE_STEP,
+                      going_on="the launch goes on")
+
+    def terminate_app(self, asked: float | None, pid: int | None = None) -> bool:
         # With the app's process id: exactly that process (`end_app_process`); without (a
-        # launch that wrote no id yet), by bundle id as before.
+        # launch that wrote no id yet), by bundle id as before. True when the app is gone.
         if pid is not None:
-            end_app_process(self.udid, pid)
-        else:
-            terminate_app(self.udid, asked)
+            return end_app_process(self.udid, pid)
+        return terminate_app(self.udid, asked)
 
     def check(self) -> None:
         """Reads what was added to the log since the last call; one answer per complete request line."""
@@ -1074,14 +1459,23 @@ class HostGrants(threading.Thread):
         except OSError:
             chunk = ""
         complete, _, self.tail = (self.tail + chunk).rpartition("\n")
+        # Whether the end of the request just before an "ended" one left the app gone.
+        ended = False
         for kind, asked, detail in host_requests(complete):
             if kind == "grant":
                 granted = self.grant()
                 # The test waits for this answer instead of a fixed 190 s (`write_host_answer`).
                 if isinstance(detail, str):
                     self.answer(detail, "granted" if granted else "failed")
+            elif kind == "settle":
+                if isinstance(detail, str):
+                    self.answer(detail, "settled" if self.calm() else "busy")
+            elif kind == "ended":
+                # The test stops waiting for XCTest's state on "ended" (UITestAppEnd.end).
+                if isinstance(detail, str):
+                    self.answer(detail, "ended" if ended else "not ended")
             else:
-                self.terminate(asked, detail)
+                ended = self.terminate(asked, detail) is True
         # A failure shows in the job log at once, not only when the pass ends: a run cancelled
         # (or a runner lost) after it is still red for ui_evidence.py.
         for line in complete.splitlines():
@@ -1168,13 +1562,45 @@ def runner_env(base: dict | None = None) -> dict:
     """The environment of xcodebuild for a pass: the job's own plus HOST_HELPER=1."""
     env = dict(os.environ if base is None else base)
     env[HOST_HELPER] = "1"
+    if MTC_DYLIB:
+        env["TEST_RUNNER_ALBUMIST_MTC_DYLIB"] = MTC_DYLIB
+        if MTC_PROBE_ON:
+            env["TEST_RUNNER_ALBUMIST_MTC_PROBE"] = "1"
     return env
+
+
+# Set by run_group (mtc_dylib, the gate's probe): the Main Thread Checker for every app launch.
+MTC_DYLIB = ""
+MTC_PROBE_ON = False
+CONSOLES: list[str] = []
+
+
+def swiftui_stream_command(udid: str) -> list[str]:
+    """The live system log of a pass (`<name>-swiftui.txt`): SwiftUI's runtime warnings, the
+    app's faults (UI_MAIN_HANG, UI_MAIN_STALL and the main thread checker line are faults,
+    UITestSupport `note`) and navigation warnings.
+
+    At the default level, not `--level debug` (until 25.11.): streaming at debug level makes
+    every process of the simulator hand its debug and info messages to diagnosticd, which
+    then filters them by the predicate. In the full UI run 45662948348 the simulator's
+    diagnosticd was the second largest process after the app (PASS_TOP, about a quarter of
+    a core on average in the device group), and every line the gates read from this file was
+    a fault (UI_RUNTIME_WARNING type `F`). The default level keeps default, error and fault
+    messages, so no line the gates use is lost.
+
+    Not proven by a run: that SwiftUI's navigation warning ("no matching navigationDestination")
+    and "Publishing changes from within view updates" arrive as faults too. They are Xcode
+    runtime issues, which SwiftUI logs as faults, but run 45662948348 was green and had none
+    (second review 25.11.). The first run that shows one settles it."""
+    return ["xcrun", "simctl", "spawn", udid, "log", "stream", "--style", "compact",
+            "--predicate", 'process == "Albumist" AND (subsystem == "com.apple.SwiftUI" OR messageType == fault '
+                           'OR eventMessage CONTAINS[c] "navigationDestination")']
 
 
 def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str, str, float, bool]:
     """One xcodebuild run; returns (status, log text, result bundle path, start time, whether
     the watchdog stopped it)."""
-    suffix = "" if label == "first" else "-retry"
+    suffix = "" if label == "first" else f"-{label}"
     log_path = os.path.join(args.out, f"{args.name}{suffix}-log.txt")
     result = os.path.join(args.out, f"{args.name}{suffix}.xcresult")
     if args.xctestrun:
@@ -1182,6 +1608,10 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
     else:
         command = ["xcodebuild", "test" if build else "test-without-building", "-project", args.project,
                    "-scheme", args.scheme, "CODE_SIGNING_ALLOWED=NO"]
+    # One simulator, one test at a time, said explicitly: a scheme or Xcode default that turned
+    # parallel testing on would clone the simulator on a 3-core, 7 GB runner (ChatGPT's pipeline
+    # review 27.11.); every timing and repeat rule here assumes a single test process.
+    command += ["-parallel-testing-enabled", "NO"]
     command += ["-destination", f"id={args.udid}", "-resultBundlePath", result] + chosen
     settled = time.monotonic()
     settle(lambda: simulator_probe(args.udid), limit=settle_limit(getattr(args, "deadline", 0) or 0, time.time()))
@@ -1190,11 +1620,7 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
     # SwiftUI reports broken navigation (link without destination) and similar runtime problems
     # only in the system log, so it is recorded during the whole pass.
     with open(os.path.join(args.out, f"{args.name}-swiftui.txt"), "a") as swiftui:
-        stream = subprocess.Popen(
-            ["xcrun", "simctl", "spawn", args.udid, "log", "stream", "--style", "compact", "--level", "debug",
-             "--predicate", 'process == "Albumist" AND (subsystem == "com.apple.SwiftUI" OR messageType == fault '
-                            'OR eventMessage CONTAINS[c] "navigationDestination")'],
-            stdout=swiftui, stderr=subprocess.STDOUT)
+        stream = subprocess.Popen(swiftui_stream_command(args.udid), stdout=swiftui, stderr=subprocess.STDOUT)
     recorder = None
     if args.video and not os.path.exists(args.video):
         recorder = Recorder(args.udid, log_path, args.video)
@@ -1206,10 +1632,14 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         watchdog.start()
         grants = HostGrants(args.udid, log_path)
         grants.start()
+        sampler = LoadSampler(f"{args.name} {label}")
+        sampler.start()
         status, hung = wait_until(process, getattr(args, "deadline", 0) or 0)
+        sampler.halt()
         grants.stop()
         watchdog.stop()
         watchdog.join(timeout=90)
+        sampler.finish()
     if hung:
         with open(log_path, encoding="utf-8", errors="replace") as log:
             test = running_test(log.read())
@@ -1231,6 +1661,8 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
     stream.terminate()
     if recorder:
         recorder.stop()
+    # Before a repeat erases the simulator: the Main Thread Checker writes only to this file.
+    CONSOLES.append(collect_console(args.udid, args.out, args.name, label))
     print(f"UI_PASS_TIME {args.name} {label} {int(time.time() - started)} s (exit {status})", flush=True)
     with open(log_path, encoding="utf-8", errors="replace") as log:
         text = log.read()
@@ -1291,15 +1723,76 @@ def report(text: str, status: int, label: str) -> None:
         print(f"UI_RESTART_CONTEXT {label} {line}")
 
 
+CRASH_FRAMES = 25
+
+
+def crash_summary(text: str) -> list[str]:
+    """`crash_lines`, never raising: a damaged or foreign report must not end the group without
+    its retry and result (second review of 976b084)."""
+    try:
+        return crash_lines(text)
+    except Exception:  # noqa: BLE001 - only a report: the run goes on without its summary
+        return []
+
+
+def crash_lines(text: str) -> list[str]:
+    """The decisive part of an .ips crash report (a JSON header line, then a JSON body): the
+    exception, the termination, the faulting thread with its name, queue and first CRASH_FRAMES
+    frames (image and symbol), the app's last exception backtrace and `asi`. Device test03 in UI
+    run 46231233600 (job 141247987362): SIGSEGV on thread 21, but the first 6000 characters
+    printed only part of the main thread, and the result bundle's upload failed, so the crash
+    could be placed neither in the app nor in the system. [] when the text is no such report."""
+    _, _, rest = text.partition("\n")
+    try:
+        body = json.loads(rest)
+    except ValueError:
+        return []
+    if not isinstance(body, dict) or not isinstance(body.get("threads"), list):
+        return []
+    images = [image.get("name") or image.get("path") or "?" for image in body.get("usedImages") or [] if isinstance(image, dict)]
+
+    def frame(entry: dict) -> str:
+        index = entry.get("imageIndex")
+        image = images[index] if isinstance(index, int) and 0 <= index < len(images) else "?"
+        symbol = entry.get("symbol") or f"+{entry.get('imageOffset', '?')}"
+        return f"{image} {symbol}" + (f" + {entry['symbolLocation']}" if "symbolLocation" in entry else "")
+
+    lines = []
+    exception = body.get("exception") or {}
+    if exception:
+        lines.append("exception " + " ".join(str(exception.get(key)) for key in ("type", "signal", "subtype") if exception.get(key)))
+    termination = body.get("termination") or {}
+    if termination:
+        lines.append("termination " + " ".join(str(termination.get(key)) for key in ("namespace", "indicator") if termination.get(key)))
+    if body.get("asi"):
+        lines.append(f"asi {json.dumps(body['asi'], ensure_ascii=False)[:600]}")
+    threads = body["threads"]
+    faulting = body.get("faultingThread")
+    if isinstance(faulting, int) and 0 <= faulting < len(threads) and isinstance(threads[faulting], dict):
+        thread = threads[faulting]
+        lines.append(f"faulting thread {faulting}" + "".join(f" {key} {thread[key]}" for key in ("name", "queue") if thread.get(key)))
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate((thread.get("frames") or [])[:CRASH_FRAMES])
+                  if isinstance(entry, dict)]
+    backtrace = body.get("lastExceptionBacktrace") or []
+    if backtrace:
+        lines.append("last exception backtrace")
+        lines += [f"  {number} {frame(entry)}" for number, entry in enumerate(backtrace[:CRASH_FRAMES]) if isinstance(entry, dict)]
+    return lines
+
+
 def print_crash_reports(paths: list[str], label: str) -> None:
     for path in paths:
         print(f"UI_CRASH_REPORT {label} {path}")
         try:
             with open(path, encoding="utf-8", errors="replace") as report_file:
-                head = report_file.read(6000)
+                text = report_file.read()
         except OSError as error:
-            head = str(error)
-        for line in head.splitlines()[:150]:
+            text = str(error)
+        # The decisive lines first (the faulting thread need not be the main thread), then the
+        # head of the report as before.
+        for line in crash_summary(text):
+            print(f"UI_CRASH_SUMMARY {line}")
+        for line in text[:6000].splitlines()[:150]:
             print(f"UI_CRASH {line}")
 
 
@@ -1333,13 +1826,16 @@ def budget_check(name: str, seconds: float, budget_min: float) -> bool:
     return within
 
 
-def run_group(args) -> int:
-    os.makedirs(args.out, exist_ok=True)
-    chosen = selection(args.only, args.skip)
-    if args.increase_contrast:
-        prepare(args.udid, increase_contrast=True, basics=False)
-    status, text, bundle_path, started, stopped = run_pass(args, "first", chosen, build=True)
-    report(text, status, "first")
+def run_phase(args, only: list[str], skip: list[str], increase_contrast: bool, first: str = "first") -> dict:
+    """One selection of the group on the prepared simulator: its pass and, after a simulator
+    failure, the repeat on an erased one (prepared again with `increase_contrast`). `first` names
+    the pass ("first", or "contrast" for the second phase of a group with --contrast-only); its
+    repeat is "retry" or "contrast-retry". Returns its passes, its flaky record (without the boot
+    retries), its logs, whether its last pass failed and whether only on the simulator or XCTest."""
+    again_label = "retry" if first == "first" else f"{first}-retry"
+    chosen = selection(only, skip)
+    status, text, bundle_path, started, stopped = run_pass(args, first, chosen, build=True)
+    report(text, status, first)
     crashes = crash_reports(started) if status else []
     # Whether the simulator is still there after a failed pass ("device is not booted").
     probe = sh(["xcrun", "simctl", "spawn", args.udid, "launchctl", "getenv", "HOME"], timeout=60, quiet=True)[1] if status else ""
@@ -1347,14 +1843,14 @@ def run_group(args) -> int:
     if stopped:
         bundle = watchdog_bundle(bundle)
     verdict, reasons = decide(status, text, crashes, probe[:4000], bundle)
-    print(f"UI_VERDICT {args.name} first: {verdict}" + (f" ({'; '.join(reasons)})" if reasons else ""), flush=True)
-    print_crash_reports(crashes + other_crash_reports(started) if status else [], "first")
-    passes = [("first", 0 if verdict == "pass" else (status or 1), verdict, reasons, text)]
+    print(f"UI_VERDICT {args.name} {first}: {verdict}" + (f" ({'; '.join(reasons)})" if reasons else ""), flush=True)
+    print_crash_reports(crashes + other_crash_reports(started) if status else [], first)
+    passes = [(first, 0 if verdict == "pass" else (status or 1), verdict, reasons, text)]
     first_log, retry_reasons, retry_log, retry_result = text, [], None, None
     stays_red = False
     if verdict == "retry":
         retry_reasons = reasons
-        retry = retry_arguments(args.only, args.skip, text)
+        retry = retry_arguments(only, skip, text)
         if retry is None:
             stays_red = True
             print(f"UI_VERDICT {args.name}: every selected test passed, nothing to repeat; the failed pass stays red")
@@ -1366,7 +1862,7 @@ def run_group(args) -> int:
                 print(f"UI_VERDICT retry skipped: {max(0, deadline - time.time()) / 60:.0f} min left before the job's "
                       "deadline, too little for an erase and a repeat")
                 retry_result = "not started (too little time before the deadline)"
-            elif not reset(args.udid, args.reduce_motion, args.increase_contrast):
+            elif not reset(args.udid, args.reduce_motion, increase_contrast):
                 print("UI_VERDICT retry impossible: the simulator did not come back after the erase")
                 retry_result = "not started (simulator did not come back)"
             elif deadline and deadline - time.time() < RETRY_AFTER_RESET:
@@ -1374,14 +1870,23 @@ def run_group(args) -> int:
                       "before the job's deadline")
                 retry_result = "not started (too little time before the deadline)"
             else:
-                status, text, bundle_path, started, stopped = run_pass(args, "retry", retry, build=False)
-                report(text, status, "retry")
+                status, text, bundle_path, started, stopped = run_pass(args, again_label, retry, build=False)
+                report(text, status, again_label)
                 crashes = crash_reports(started) if status else []
                 bundle = read_bundle(bundle_path) if status else []
                 verdict, reasons = decide(status, text, crashes, bundle=watchdog_bundle(bundle) if stopped else bundle,
                                           earlier=first_log)
                 # "infra": the repeat failed on the simulator or XCTest alone again.
                 final = {"pass": "pass", "retry": "infra"}.get(verdict, "fail")
+                if final == "infra" and any(r.startswith(ONE_REPEAT) for r in retry_reasons):
+                    # Rule of 26.11.: one repeat for a late launch (and, Z4, for an app XCTest lost
+                    # although it came up); a repeat that is not green is a real finding (second
+                    # review: "no result" would hide it).
+                    final = "fail"
+                    cause = "a late launch" if any(r.startswith(LATE_LAUNCH_REASON) for r in retry_reasons) \
+                        else "a runner that hung before its first test" if RUNNER_HUNG_REASON in retry_reasons \
+                        else "an app XCTest lost although it came up"
+                    reasons = [f"the repeat after {cause} was not green either (counted as red)"] + reasons
                 again = daemon_crash_tests(first_log) & daemon_crash_tests(text)
                 if final == "infra" and again:
                     # The daemon crashed again in the same test: likely caused by what the test
@@ -1389,23 +1894,104 @@ def run_group(args) -> int:
                     final = "fail"
                     reasons = ["testmanagerd crashed again in the same test: "
                                + ", ".join(f"{c}/{t}" for c, t in sorted(again)) + " (likely app-caused)"] + reasons
-                print(f"UI_VERDICT {args.name} retry: {final}" + (f" ({'; '.join(reasons)})" if reasons else ""), flush=True)
-                print_crash_reports(crashes + other_crash_reports(started) if status else [], "retry")
-                passes.append(("retry", 0 if final == "pass" else (status or 1), final, reasons, text))
+                print(f"UI_VERDICT {args.name} {again_label}: {final}" + (f" ({'; '.join(reasons)})" if reasons else ""), flush=True)
+                print_crash_reports(crashes + other_crash_reports(started) if status else [], again_label)
+                passes.append((again_label, 0 if final == "pass" else (status or 1), final, reasons, text))
                 retry_log, retry_result = text, final
         if retry is None:
             retry_reasons = []
-    record = flaky_record(args.name, first_log, retry_reasons, retry_log, retry_result, boot_retries(args.out))
-    record["sweep_skips"] = sweep_skips(first_log + "\n" + (retry_log or ""))
-    write_flaky(args, record)
+    record = flaky_record(args.name, first_log, retry_reasons, retry_log, retry_result)
     # The result is the last pass: the first one when nothing was repeated, else the repeat
     # (which ran every test that had not passed in the first one).
     failed = passes[-1][1] != 0
     infra_only = failed and passes[-1][2] in ("retry", "infra") and not stays_red
-    if swiftui_warnings(os.path.join(args.out, f"{args.name}-swiftui.txt")) != 0:
+    return {"passes": passes, "record": record, "log": first_log + "\n" + (retry_log or ""),
+            "failed": failed, "infra_only": infra_only}
+
+
+# The second phase of a group with --contrast-only (the small iPhone group "accessibility" since
+# 27.11.: AccessibilityUITests test5 left its own job "contrast", so that the groups of a full UI
+# run and CI's macOS job fit the account's five Macs at once). After the first phase the
+# simulator is shut down, erased, booted and prepared again with Reduce Motion as before and
+# Increase Contrast and Reduce Transparency on (reset), so test5 meets the same fresh simulator
+# as in its own job: the welcome screen, no library, the switches on before the app's first
+# launch. Too little time before the job's deadline (before the erase, or after it, as for a
+# repeat) or a simulator that does not come back: no result for the group (infra), never a green
+# and never a red cut off by the deadline. A phase that did not start is no repeat: the flaky
+# record keeps it out of "retries".
+def contrast_phase(args, only: list[str]) -> dict:
+    def left() -> float:
+        deadline = getattr(args, "deadline", 0) or 0
+        return deadline - time.time() if deadline else float("inf")
+    print(f"UI_PHASE {args.name} contrast: erase, Increase Contrast on, then {' '.join(only)}", flush=True)
+    started = time.monotonic()
+    why = ""
+    if left() < RETRY_BEFORE_RESET:
+        why = f"{max(0, left()) / 60:.0f} min left before the job's deadline"
+    elif not reset(args.udid, args.reduce_motion, True):
+        why = "the simulator did not come back after the erase"
+    elif left() < RETRY_AFTER_RESET:
+        why = f"the erase took until {max(0, left()) / 60:.0f} min before the job's deadline"
+    timing("contrast phase: simulator erased and prepared", started)
+    if why:
+        reasons = [f"contrast phase not started ({why})"]
+        print(f"::warning title=UI {args.name}::{reasons[0]}: no result for this group", flush=True)
+        print(f"UI_VERDICT {args.name} contrast: infra ({reasons[0]})", flush=True)
+        return {"passes": [("contrast", 1, "infra", reasons, "")], "log": "", "failed": True, "infra_only": True,
+                "record": {"retries": [], "flaky": []}}
+    return run_phase(args, only, [], True, first="contrast")
+
+
+def run_group(args) -> int:
+    global MTC_DYLIB, MTC_PROBE_ON
+    os.makedirs(args.out, exist_ok=True)
+    gate = load_gate()
+    MTC_DYLIB = ""
+    if gate["main_thread_checker"].get("inject", True):
+        found = mtc_dylib(args.udid)
+        if not found:
+            print("::warning title=UI Main Thread Checker::library of the simulator runtime not found: "
+                  "this group runs without the checker", flush=True)
+        elif not mtc_preflight(args.udid, found):
+            print(f"::warning title=UI Main Thread Checker::{found} stopped a test launch: this group runs without "
+                  "the checker", flush=True)
+        else:
+            MTC_DYLIB = found
+    MTC_PROBE_ON = bool(gate["main_thread_checker"].get("probe"))
+    print(f"UI_MTC_DYLIB {MTC_DYLIB or 'none (the app runs without the Main Thread Checker)'}", flush=True)
+    CONSOLES.clear()
+    if args.increase_contrast:
+        prepare(args.udid, increase_contrast=True, basics=False)
+    phases = [run_phase(args, args.only, args.skip, args.increase_contrast)]
+    contrast_only = getattr(args, "contrast_only", None) or []
+    if contrast_only:
+        phases.append(contrast_phase(args, contrast_only))
+    passes = [p for phase in phases for p in phase["passes"]]
+    record = phases[0]["record"]
+    for phase in phases[1:]:
+        record["retries"] += phase["record"]["retries"]
+        record["flaky"] += phase["record"]["flaky"]
+    record["boot"] = boot_retries(args.out)
+    record["sweep_skips"] = sweep_skips("\n".join(phase["log"] for phase in phases))
+    write_flaky(args, record)
+    # A test that failed in any phase makes the group red; otherwise a phase without a result
+    # (the simulator or XCTest failed in every pass of it, or it could not start) leaves the
+    # group without one (never green).
+    failed = any(phase["failed"] for phase in phases)
+    infra_only = failed and not any(phase["failed"] and not phase["infra_only"] for phase in phases)
+    system_log_path = os.path.join(args.out, f"{args.name}-swiftui.txt")
+    if swiftui_warnings(system_log_path) != 0:
         failed, infra_only = True, False
+    # The video first: its base64 lines are most of the job log, and the reports below are read
+    # from the log's end (a tail of 350 lines held only video in UI run 44870948643).
     if args.video:
         video_to_log(args.video)
+    if quality_gates(args.name, system_log_path, "\n".join(CONSOLES), gate) and not infra_only:
+        failed = True
+    try:
+        perf_report(args.name, "\n".join(p[4] for p in passes))
+    except Exception as error:  # noqa: BLE001 - a report must not hide the test result
+        print(f"::warning title=UI {args.name}::speed report failed: {error!r}", flush=True)
     if args.a11y_summary:
         joined = "\n".join(p[4] for p in passes)
         print(f"A11Y_SUMMARY {args.name} fails {joined.count('A11Y_FAIL ')} warnings {joined.count('A11Y_WARN ')}")
@@ -1426,6 +2012,297 @@ def run_group(args) -> int:
     return 1 if failed else 0
 
 
+# --- Hang watch and Main Thread Checker (owner's decision 16.11.2026) -----------------------------
+
+GATE_FILE = ".github/hang-gate.json"
+CONSOLE_FILE = "albumist-console.log"
+MAIN_HANG = re.compile(r"\bUI_MAIN_HANG (\d+) ms (\w+) in \[(.*?)\]: (.*?)\s*$")
+MTC_STATE = re.compile(r"\bUI_FACT main thread checker (active|not active)\b")
+MTC_START = re.compile(r"Main Thread Checker: (.+?)\s*$")
+MTC_FRAME = re.compile(r"^\s*\d+\s+(\S+)\s+0x[0-9a-fA-F]+\s+(.*?)\s*$")
+MTC_PROBE = "MainThreadCheckerProbe"
+OWN_IMAGES = ("Albumist", "Albumist.debug.dylib")
+HANG_KINDS = ("app", "test", "start", "inactive", "starved", "system", "unknown")
+# The app's ping goes out up to one watch tick (50 ms, MainThreadWatch.tick) after the main thread
+# last answered, so a wait is measured up to 50 ms short: a line from limit - 50 ms counts.
+MAIN_HANG_SLACK_MS = 50
+# A system app the preflight launches with the checker inserted (always on the simulator).
+PREFLIGHT_APP = "com.apple.Preferences"
+
+
+def load_gate(path: str = "") -> dict:
+    """The gate settings (GATE_FILE in the checkout this script belongs to, whatever the working
+    directory); a missing or broken file means 'report' for both (never red by accident)."""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", GATE_FILE)
+    default = {"hangs": {"mode": "report", "limit_ms": 250, "known": []},
+               "main_thread_checker": {"mode": "report", "inject": True, "probe": True, "known": []}}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or not all(isinstance(data.get(k, {}), dict) for k in default):
+            raise ValueError("not an object of objects")
+    except (OSError, ValueError) as error:
+        print(f"::warning::{path} not readable ({error}): hang watch and Main Thread Checker only report", flush=True)
+        return default
+    for key, value in default.items():
+        data.setdefault(key, {})
+        for field, fallback in value.items():
+            data[key].setdefault(field, fallback)
+    return data
+
+
+def known_entry(known: list[dict], *texts: str) -> dict | None:
+    """The 'known' entry whose place is part of one of the texts."""
+    for entry in known:
+        places = [entry.get(k) for k in ("stack", "api") if entry.get(k)]
+        if places and any(place in text for place in places for text in texts):
+            return entry
+    return None
+
+
+def parse_hangs(text: str, limit_ms: int) -> list[dict]:
+    hangs = []
+    for line in text.splitlines():
+        match = MAIN_HANG.search(line)
+        if match and int(match.group(1)) >= limit_ms:
+            hangs.append({"ms": int(match.group(1)), "kind": match.group(2),
+                          "sections": match.group(3), "stack": match.group(4)})
+    return hangs
+
+
+def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None) -> tuple[int, int]:
+    """The group's hangs of 250 ms or more (UI_MAIN_HANG lines of the app, from the system log of
+    every pass): UI_HANG_COUNT per kind, UI_HANG_APP per place of Albumist's code (count, longest,
+    sections), a table in the job summary. Returns (new app hangs, all app hangs); new = not in
+    the gate's 'known' list."""
+    settings = gate["hangs"]
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as f:
+            hangs = parse_hangs(f.read(), int(settings["limit_ms"]) - MAIN_HANG_SLACK_MS)
+    except OSError:
+        hangs = []
+    kinds: dict[str, list[int]] = {}
+    for hang in hangs:
+        kinds.setdefault(hang["kind"], []).append(hang["ms"])
+    for kind in HANG_KINDS:
+        values = kinds.get(kind, [])
+        print(f"UI_HANG_COUNT {name} {kind} {len(values)}" + (f" (longest {max(values)} ms, total {sum(values)} ms)" if values else ""),
+              flush=True)
+    places: dict[str, dict] = {}
+    for hang in hangs:
+        if hang["kind"] != "app":
+            continue
+        place = places.setdefault(hang["stack"], {"count": 0, "longest": 0, "sections": set()})
+        place["count"] += 1
+        place["longest"] = max(place["longest"], hang["ms"])
+        place["sections"].add(hang["sections"])
+    new = 0
+    rows = []
+    for stack, place in sorted(places.items(), key=lambda kv: (-kv[1]["longest"], -kv[1]["count"])):
+        entry = known_entry(settings["known"], stack)
+        if entry is None:
+            new += place["count"]
+        label = f"known: {entry.get('why', '')}" if entry else "new"
+        print(f"UI_HANG_APP {name} {place['count']}x longest {place['longest']} ms ({label}) "
+              f"in [{', '.join(sorted(place['sections']))}]: {stack}", flush=True)
+        rows.append(f"| {place['count']} | {place['longest']} ms | {label} | "
+                    f"{', '.join(sorted(place['sections']))} | `{stack.replace('|', '¦')}` |")
+    total = len(kinds.get("app", []))
+    if total and settings["mode"] == "fail" and new:
+        print(f"::error title=UI {name} hangs::{new} hang(s) of {settings['limit_ms']} ms or more in Albumist's own "
+              "code (UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
+    elif new:
+        print(f"::warning title=UI {name} hangs::{new} hang(s) of {settings['limit_ms']} ms or more in Albumist's own "
+              "code (report only; UI_HANG_APP lines)", flush=True)
+    path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        counts = ", ".join(f"{k} {len(kinds.get(k, []))}" for k in HANG_KINDS)
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(f"\n**Hangs ≥ {settings['limit_ms']} ms ({name}, mode {settings['mode']}; measured up to "
+                      f"{MAIN_HANG_SLACK_MS} ms short, so counted from {settings['limit_ms'] - MAIN_HANG_SLACK_MS} ms):** {counts}\n")
+            if rows:
+                out.write("\n| Count | Longest | Status | Sections | Albumist frames |\n|---|---|---|---|---|\n")
+                out.write("\n".join(rows[:25]) + "\n")
+    return new, total
+
+
+def parse_mtc(text: str) -> list[dict]:
+    """The Main Thread Checker's reports in the app's console file: the API it names and the
+    frames of its backtrace."""
+    reports: list[dict] = []
+    current = None
+    for line in text.splitlines():
+        start = MTC_START.search(line)
+        if start:
+            current = {"api": start.group(1), "frames": []}
+            reports.append(current)
+            continue
+        if current is None:
+            continue
+        frame = MTC_FRAME.match(line)
+        if frame:
+            current["frames"].append(f"{frame.group(1)} {frame.group(2)}")
+        elif current["frames"] and not line.strip().startswith(("PID:", "Backtrace:")):
+            current = None
+    return reports
+
+
+def mtc_place(report: dict) -> str:
+    """Albumist's frames of a report (at most 5), else its first 3 frames."""
+    own = [f for f in report["frames"] if f.split(" ", 1)[0] in OWN_IMAGES][:5]
+    return " | ".join(own or report["frames"][:3])
+
+
+def main_thread_checker_report(name: str, console_text: str, system_log: str, gate: dict,
+                               summary: str | None = None) -> int:
+    """The checker's reports of the group (UI_MTC lines, one per place) and whether it watched:
+    every launch logs 'UI_FACT main thread checker active|not active', and with the probe every
+    launch makes one deliberate report. Returns the number of new reports (not the probe, not
+    'known')."""
+    settings = gate["main_thread_checker"]
+    states = MTC_STATE.findall(system_log)
+    reports = parse_mtc(console_text)
+    probes = [r for r in reports if any(MTC_PROBE in f for f in r["frames"])]
+    real = [r for r in reports if r not in probes]
+    print(f"UI_MTC_STATE {name} launches with the checker {states.count('active')}, without {states.count('not active')}, "
+          f"probe reports {len(probes)}, other reports {len(real)}", flush=True)
+    warnings = []
+    if states.count("not active"):
+        warnings.append(f"{states.count('not active')} launch(es) without the Main Thread Checker")
+    if settings.get("probe") and len(probes) < states.count("active"):
+        warnings.append(f"only {len(probes)} of {states.count('active')} launches' deliberate probe reports reached the console "
+                        "file: reports of the other launches may be lost")
+    places: dict[str, dict] = {}
+    for r in real:
+        place = places.setdefault(f"{r['api']} @ {mtc_place(r)}", {"count": 0, "api": r["api"], "stack": mtc_place(r)})
+        place["count"] += 1
+    new = 0
+    rows = []
+    for key, place in sorted(places.items(), key=lambda kv: -kv[1]["count"]):
+        entry = known_entry(settings["known"], place["api"], place["stack"])
+        if entry is None:
+            new += place["count"]
+        label = f"known: {entry.get('why', '')}" if entry else "new"
+        print(f"UI_MTC {name} {place['count']}x ({label}) {key}", flush=True)
+        rows.append(f"| {place['count']} | {label} | {place['api']} | `{place['stack'].replace('|', '¦')}` |")
+    for warning in warnings:
+        print(f"::warning title=UI {name} Main Thread Checker::{warning}", flush=True)
+    if new:
+        level = "error" if settings["mode"] == "fail" else "warning"
+        print(f"::{level} title=UI {name} Main Thread Checker::{new} report(s) of UI work off the main thread (UI_MTC lines)",
+              flush=True)
+    path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(f"\n**Main Thread Checker ({name}, mode {settings['mode']}):** {len(real)} report(s), "
+                      f"{states.count('active')} launch(es) watched, probe {'seen' if probes else 'not seen'}"
+                      + (f"; {'; '.join(warnings)}" if warnings else "") + "\n")
+            if rows:
+                out.write("\n| Count | Status | API | Frames |\n|---|---|---|---|\n" + "\n".join(rows[:25]) + "\n")
+    return new
+
+
+def mtc_dylib(udid: str, run=sh, exists=os.path.exists) -> str:
+    """The Main Thread Checker library of the simulator runtime `udid` runs on ('' when there is
+    none): <runtimeRoot>/usr/lib/libMainThreadChecker.dylib, the copy Xcode itself inserts into a
+    simulator app (the macOS one in Xcode's usr/lib would stop every launch)."""
+    status, devices = run(["xcrun", "simctl", "list", "devices", "-j"], timeout=60, quiet=True)
+    status2, runtimes = run(["xcrun", "simctl", "list", "runtimes", "-j"], timeout=60, quiet=True)
+    if status or status2:
+        return ""
+    try:
+        runtime = next(key for key, items in json.loads(devices).get("devices", {}).items()
+                       if any(d.get("udid") == udid for d in items))
+        root = next(r.get("runtimeRoot", "") for r in json.loads(runtimes).get("runtimes", [])
+                    if r.get("identifier") == runtime)
+    except (ValueError, StopIteration, AttributeError):
+        return ""
+    candidate = f"{root}/usr/lib/libMainThreadChecker.dylib" if root else ""
+    return candidate if candidate and exists(candidate) else ""
+
+
+def mtc_preflight(udid: str, dylib: str, run=sh, sleep=time.sleep, retried: bool = False) -> bool:
+    """Launches a system app with the checker inserted and sees it still running after 5 s: a
+    library that cannot load stops every process it is inserted into, and the UI tests would
+    then fail at every launch, looking like a simulator failure. False: run without it."""
+    env_name = "SIMCTL_CHILD_DYLD_INSERT_LIBRARIES"
+    previous = os.environ.get(env_name)
+    os.environ[env_name] = dylib
+    try:
+        status, out = run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, PREFLIGHT_APP],
+                          timeout=90, quiet=True)
+    finally:
+        if previous is None:
+            os.environ.pop(env_name, None)
+        else:
+            os.environ[env_name] = previous
+    match = re.search(r":\s*(\d+)\s*$", out.strip())
+    if (status or not match) and not retried:
+        # A simulator still settling after its boot: once more after a pause.
+        print(f"UI_MTC_PREFLIGHT launch failed, again in 30 s ({out.strip()[-200:]})", flush=True)
+        sleep(30)
+        return mtc_preflight(udid, dylib, run, sleep, retried=True)
+    if status or not match:
+        print(f"UI_MTC_PREFLIGHT launch failed ({out.strip()[-300:]})", flush=True)
+        return False
+    sleep(5)
+    alive, _ = run(["ps", "-p", match.group(1)], timeout=30, quiet=True)
+    run(["xcrun", "simctl", "terminate", udid, PREFLIGHT_APP], timeout=60, quiet=True)
+    print(f"UI_MTC_PREFLIGHT {PREFLIGHT_APP} with the checker {'kept running' if alive == 0 else 'ended at once'}", flush=True)
+    return alive == 0
+
+
+def collect_console(udid: str, out: str, name: str, label: str, run=sh) -> str:
+    """Copies the app's console file (all launches of the pass) next to the logs and empties it
+    for the next pass; returns its text ('' when the app never ran)."""
+    status, container = run(["xcrun", "simctl", "get_app_container", udid, BUNDLE_ID, "data"], timeout=60, quiet=True)
+    container = container.strip().splitlines()[-1] if status == 0 and container.strip() else ""
+    if not container:
+        return ""
+    source = os.path.join(container, "tmp", CONSOLE_FILE)
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        os.remove(source)
+    except OSError:
+        return ""
+    with open(os.path.join(out, f"{name}-console-{label}.txt"), "w", encoding="utf-8") as copy:
+        copy.write(text)
+    return text
+
+
+def geometry_bursts(lines: list[str], gap: float = 2.0, limit: int = 40) -> list[str]:
+    """Z7: when SwiftUI's "Geometry action is cycling" came, to the tenth of a second, in bursts
+    (lines at most `gap` s apart). The minutes of UI_RUNTIME_WARNING could not place them: in
+    UI run 46223139395 the device group had 29 such lines, 7 in each minute with a launch, and
+    none of the app's 28 watched geometry actions logged a cycle. A burst's time beside the
+    tests' `UI_FACT clock` lines and launches names the screen it came on."""
+    bursts: list[list] = []
+    for line in lines:
+        if "Geometry action is cycling" not in line:
+            continue
+        match = re.match(r"\d{4}-\d\d-\d\d (\d\d):(\d\d):(\d\d\.\d+)", line)
+        if not match:
+            continue
+        hours, minutes, seconds = int(match.group(1)), int(match.group(2)), float(match.group(3))
+        at = hours * 3600 + minutes * 60 + seconds
+        if bursts and at < bursts[-1][1] - 43200:
+            at += 86400  # past midnight
+        if bursts and at - bursts[-1][1] <= gap:
+            bursts[-1][1] = at
+            bursts[-1][2] += 1
+        else:
+            bursts.append([at, at, 1])
+
+    def clock(at: float) -> str:
+        return f"{int(at // 3600) % 24:02d}:{int(at % 3600 // 60):02d}:{at % 60:04.1f}"
+
+    shown = [f"UI_GEOMETRY_BURST {clock(start)} to {clock(end)}: {count}x" for start, end, count in bursts[:limit]]
+    if len(bursts) > limit:
+        shown.append(f"UI_GEOMETRY_BURST ... {len(bursts) - limit} more")
+    return shown
+
+
 def swiftui_warnings(path: str) -> int:
     """Prints the app's unique runtime warnings; 1 when a navigation link leads nowhere."""
     try:
@@ -1434,13 +2311,25 @@ def swiftui_warnings(path: str) -> int:
     except OSError:
         return 0
     counts: dict[str, int] = {}
+    minutes: dict[str, dict[str, int]] = {}
     for line in lines:
-        if re.search(r"^Filtering|^Timestamp|SwiftUI:Scenes|_UIHostingView|renderbox", line):
+        if re.search(r"^Filtering|^Timestamp|SwiftUI:Scenes|_UIHostingView|renderbox|UI_MAIN_HANG|UI_FACT main thread checker", line):
             continue
         key = line[24:]
         counts[key] = counts.get(key, 0) + 1
+        # The minute of the line (compact style: "2026-11-21 05:01:02.123 ..."), so a warning is
+        # placed beside the screen the tests checked then (`UI_FACT clock`); A28: "Geometry action
+        # is cycling" came 84 times in a pass without saying on which screen.
+        stamp = line[11:16] if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d", line) else ""
+        if stamp:
+            per = minutes.setdefault(key, {})
+            per[stamp] = per.get(stamp, 0) + 1
     for key, count in sorted(counts.items(), key=lambda kv: -kv[1])[:40]:
-        print(f"UI_RUNTIME_WARNING {count:>7} {key}")
+        per = minutes.get(key, {})
+        at = ", ".join(f"{m} {n}x" for m, n in sorted(per.items())[:12]) + (" ..." if len(per) > 12 else "")
+        print(f"UI_RUNTIME_WARNING {count:>7} {key}" + (f" | at {at}" if at else ""))
+    for line in geometry_bursts(lines):
+        print(line)
     text = "\n".join(lines)
     if re.search(r"Publishing changes from within view updates|Modifying state during view update", text, re.I):
         print("::warning::SwiftUI state was changed during a view update (see UI_RUNTIME_WARNING)")
@@ -1450,25 +2339,121 @@ def swiftui_warnings(path: str) -> int:
     return 0
 
 
+# The largest copy of the video printed into a job log. The log is read through the GitHub
+# API, which hands out a job's log in one piece: with a 20 MB video in it (the sorting show
+# of design wave 3, UI run 44878163259) nothing before the video could be read, not even the
+# failing test. Under this size the log of the full flow stays readable with its screenshots.
+VIDEO_LOG_LIMIT = 3_000_000
+
+# Smaller copies first tried, largest first: the simulator records portrait, so each preset's
+# box gives a copy about half its height wide.
+VIDEO_LOG_PRESETS = ("Preset960x540", "Preset640x480")
+# "Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' measured [Duration (AppLaunch), s]
+# average: 1.234, relative standard deviation: 3.210%, values: [...]" (newer xcodebuild: "Test case
+# 'PerformanceUITests.test1_LaunchTime()' measured ...").
+PERF_MEASURED = re.compile(r"Test [Cc]ase '([^']+)' measured \[([^\]]+)\] average: ([\d.]+)"
+                           r"(?:, relative standard deviation: ([\d.]+)%)?")
+PERF_OWN = re.compile(r"UI_PERF (\w+) ([\d.]+) (\w+)")
+
+
+def perf_values(text: str) -> list[dict]:
+    """The speed measurements of a group's log (PerformanceUITests): XCTest's "measured [...]
+    average" lines and the tests' own UI_PERF lines. A value measured in two passes counts
+    from the last one."""
+    found: dict[tuple[str, str], dict] = {}
+    for m in PERF_MEASURED.finditer(text):
+        test = re.findall(r"test\w+", m.group(1))
+        test = test[-1] if test else m.group(1)
+        found[(test, m.group(2))] = {"test": test, "metric": m.group(2), "value": float(m.group(3)),
+                                     "rsd": float(m.group(4)) if m.group(4) else None}
+    for m in PERF_OWN.finditer(text):
+        key = ("own", m.group(1))
+        found[key] = {"test": "own", "metric": f"{m.group(1)} ({m.group(3)})", "value": float(m.group(2)), "rsd": None}
+    return list(found.values())
+
+
+def perf_report(name: str, text: str, summary: str | None = None) -> list[dict]:
+    """UI_PERF_VALUE lines and a table in the job summary. Report only (owner 16.11.: generous
+    limits or none): nothing here makes the run red."""
+    values = perf_values(text)
+    ran = re.search(r"Test [Cc]ase '[^']*PerformanceUITests[ .]test", text)
+    if ran and not any(v["test"] != "own" for v in values):
+        # XCTest's own values were not recognised (UI run 44875998902: only the analysis time
+        # came through): the raw lines, so the next run shows their format.
+        raw = [line.strip() for line in text.splitlines() if " measured " in line or "XCTMetric" in line][:12]
+        print(f"UI_PERF_RAW {name} no XCTest values recognised; {len(raw)} line(s) with 'measured':", flush=True)
+        for line in raw:
+            print(f"UI_PERF_RAW {line[:400]}", flush=True)
+    for v in values:
+        rsd = f", spread {v['rsd']:.1f} %" if v["rsd"] is not None else ""
+        print(f"UI_PERF_VALUE {name} {v['test']} {v['metric']}: {v['value']:g}{rsd}", flush=True)
+    path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
+    if path and values:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(f"\n**Speed ({name}, report only; CI simulator, for trends between runs):**\n\n"
+                      "| Test | Metric | Average | Spread |\n|---|---|---|---|\n")
+            for v in values:
+                spread = f"{v['rsd']:.1f} %" if v["rsd"] is not None else "one run"
+                out.write(f"| {v['test']} | {v['metric'].replace('|', '¦')} | {v['value']:g} | {spread} |\n")
+    return values
+
+
+def quality_gates(name: str, system_log_path: str, console: str, gate: dict) -> bool:
+    """Hang watch and Main Thread Checker for the group; True when a gate in mode 'fail' found
+    something new. Never raises: a report that cannot be made is a warning, not a red run."""
+    try:
+        new_hangs, _ = hang_report(name, system_log_path, gate)
+        try:
+            with open(system_log_path, encoding="utf-8", errors="replace") as f:
+                system_log = f.read()
+        except OSError:
+            system_log = ""
+        new_mtc = main_thread_checker_report(name, console, system_log, gate)
+    except Exception as error:  # noqa: BLE001 - a broken report must not hide the test result
+        print(f"::warning title=UI {name}::hang and Main Thread Checker report failed: {error!r}", flush=True)
+        return False
+    checker = gate["main_thread_checker"]
+    # A group that ran without the checker (its library not found, or the preflight launch failed
+    # twice on a settling simulator) has no verdict on it. Loud, but not red: making it red let a
+    # simulator hiccup block a TestFlight upload through release-smoke and stress, which run the
+    # same groups code (second review 21.11.). UI_MTC_UNCHECKED counts such groups.
+    if checker["mode"] == "fail" and checker.get("inject", True) and not MTC_DYLIB:
+        print(f"UI_MTC_UNCHECKED {name}", flush=True)
+        print(f"::warning title=UI {name} Main Thread Checker::the group ran WITHOUT the checker (UI_MTC_DYLIB): "
+              "its launches were not checked", flush=True)
+    red = (gate["hangs"]["mode"] == "fail" and new_hangs > 0) or (checker["mode"] == "fail" and new_mtc > 0)
+    if red:
+        print(f"UI_QUALITY_GATE {name} red (hangs {new_hangs}, Main Thread Checker {new_mtc})", flush=True)
+    return red
+
+
 def video_to_log(video: str) -> None:
     """Artifact downloads are not reachable from every reviewer's machine, so a smaller copy
-    of the video is also printed into the log (base64 chunks, like the screenshots)."""
+    of the video is also printed into the log (base64 chunks, like the screenshots), when one
+    is small enough for the log to stay readable (`VIDEO_LOG_LIMIT`); else a line says why
+    not, and the artifact keeps the whole video."""
     if not os.path.exists(video):
         print("UI_VIDEO missing (the plan was not applied in this run)")
         return
     print(f"UI_VIDEO {os.path.basename(video)}")
     small = video[:-4] + "-small.mp4"
-    if sh(["avconvert", "--source", video, "--output", small, "--preset", "Preset1920x1080", "--replace"],
-          timeout=300, quiet=True)[0] != 0:
-        with open(video, "rb") as source, open(small, "wb") as target:
-            target.write(source.read())
-    size = os.path.getsize(small)
-    print(f"UI_VIDEO_SIZE {size}")
-    if size < 25_000_000:
-        import base64
-        data = base64.b64encode(open(small, "rb").read()).decode()
-        for index in range(0, len(data), 60000):
-            print(f"UI_VIDEO_B64 {index // 60000 + 1} {data[index:index + 60000]}")
+    size = None
+    for preset in VIDEO_LOG_PRESETS:
+        if sh(["avconvert", "--source", video, "--output", small, "--preset", preset, "--replace"],
+              timeout=300, quiet=True)[0] != 0 or not os.path.exists(small):
+            continue
+        size = os.path.getsize(small)
+        print(f"UI_VIDEO_SIZE {size} ({preset})")
+        if size <= VIDEO_LOG_LIMIT:
+            break
+    if size is None or size > VIDEO_LOG_LIMIT:
+        print(f"UI_VIDEO_NOT_PRINTED no copy of at most {VIDEO_LOG_LIMIT} bytes "
+              f"(smallest {size if size is not None else 'none'}): the artifact sorting-show-video has it")
+        return
+    import base64
+    data = base64.b64encode(open(small, "rb").read()).decode()
+    for index in range(0, len(data), 60000):
+        print(f"UI_VIDEO_B64 {index // 60000 + 1} {data[index:index + 60000]}")
 
 
 def boot_retries(out: str) -> list[str]:
@@ -1545,6 +2530,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--skip", action="append", default=[])
     r.add_argument("--reduce-motion", action="store_true")
     r.add_argument("--increase-contrast", action="store_true")
+    r.add_argument("--contrast-only", action="append", default=[],
+                   help="tests of a second phase after the first: erased simulator, Increase Contrast on")
     r.add_argument("--video")
     r.add_argument("--a11y-summary", action="store_true")
     r.add_argument("--budget-min", type=float, default=0,
@@ -1552,6 +2539,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default="build")
     r.add_argument("--deadline", type=float, default=0,
                    help="epoch second by which a pass must end (the job's limit minus a margin); 0: none")
+    sub.add_parser("quiet-host")
     w = sub.add_parser("settle")
     w.add_argument("--udid", required=True)
     w.add_argument("--limit", type=float, default=SETTLE_LIMIT)
@@ -1563,7 +2551,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--earlier", help="for a repeat: the log of the group's first pass")
     args = parser.parse_args(argv)
     # Space-separated lists are allowed too (matrix values in ui.yml).
-    for key in ("only", "skip"):
+    for key in ("only", "skip", "contrast_only"):
         if hasattr(args, key):
             setattr(args, key, [t for value in getattr(args, key) for t in value.split()])
 
@@ -1574,7 +2562,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(udid)
         return 0
+    if args.command == "quiet-host":
+        quiet_host_bounded()
+        return 0
     if args.command == "boot":
+        # Before the boot, in every job that boots a simulator this way (ui.yml, ui-stress.yml,
+        # testflight.yml): the boot is when the Mac is most starved (SIM_SETTLE).
+        quiet_host_bounded()
         ok = boot(args.udid)
         if BOOT_RETRIES:
             os.makedirs(args.out, exist_ok=True)

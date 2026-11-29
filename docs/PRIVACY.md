@@ -121,7 +121,12 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   Einstellungen unter „Datenschutz“. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
-- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des Geräts. Fotos, Albumnamen, Reisen und Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über die Kartenbilder. Die Karte folgt demselben Schalter „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der Offline-Karte der Länder (A43, 29.11.2026).
+- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den
+  Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
+  Geräts. Fotos, Albumnamen, Reisen und Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und
+  Zahlen zeichnet das iPhone selbst über die Kartenbilder. Die Karte folgt demselben Schalter
+  „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
+  Offline-Karte der Länder (A43, 29.11.2026).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über
   Apples Fotosystem geladen.
 - **App Store (StoreKit):** einmaliger Kauf, abgewickelt von Apple.

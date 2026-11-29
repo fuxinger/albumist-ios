@@ -577,6 +577,31 @@ class CompileFirstTests(unittest.TestCase):
         self.assertFalse(earlier_attempts.is_machinery("Build UI tests"))
 
 
+class ScreenImageLanguageTests(unittest.TestCase):
+    """S5 (29.11.2026): String(localized:) follows the run's language, not the view's locale, so
+    the image tests draw the English variants in the English app test run and the German ones in
+    a second pass in German. Both Mac jobs that run the app tests have both passes."""
+
+    def test_both_languages_are_drawn_in_their_own_run(self):
+        for workflow, job in (("ci.yml", "ios"), ("ui.yml", "core-macos")):
+            text = read(os.path.join(ROOT, ".github", "workflows", workflow))
+            runs = {name: (rule, run) for name, rule, run in job_steps(text, job)}
+            with self.subTest(workflow=workflow):
+                self.assertIn("TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test \\", runs["Build and test app"][1])
+                rule, german = runs["Screen images in German"]
+                self.assertIn("TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building", german)
+                self.assertIn("-only-testing:AlbumistTests/ScreenImageTests", german)
+                self.assertIn("-testLanguage de -testRegion DE", german)
+                self.assertTrue(german.rstrip().endswith("exit $status"), "a red German pass is red")
+                self.assertEqual(rule, runs["Build and test app"][0])
+                self.assertNotIn("|| true", german)
+        source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
+        self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
+        tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
+        self.assertIn("@Test(arguments: ScreenVariant.forThisRun)", tests)
+        self.assertIn('ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"]', tests)
+
+
 class KnownRedTests(unittest.TestCase):
     """Tempo plan 20.11.: a group already red for this app and test code shows as a red check at
     minute one (ui.yml "UI known red"), the groups still run and the verdict decides as before."""

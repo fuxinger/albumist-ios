@@ -50,7 +50,7 @@ struct ScreenChecksTests {
     @Test func aFormatPlaceholderFailsInEveryLanguage() {
         let frame = CGRect(x: 16, y: 200, width: 200, height: 22)
         for broken in ["%lld Fotos", "%@ von %@", "Seit %1$@", "%ld photos"] {
-            #expect(findings([.init(.text, broken, frame: frame)]) == [.placeholder], "\(broken)")
+            #expect(findings([.init(.text, broken, frame: frame)], english: broken.hasSuffix("photos")) == [.placeholder], "\(broken)")
         }
         for fine in ["12 Fotos", "50 % der Welt", "100%", "3 von 7"] {
             #expect(ScreenChecks.placeholder(in: fine) == nil, "\(fine)")
@@ -67,6 +67,21 @@ struct ScreenChecksTests {
         #expect(ScreenChecks.germanWord(in: "Folder, Länder") == nil)
         #expect(ScreenChecks.germanWord(in: "Albumist › Reisen › 2024") == nil)
         #expect(ScreenChecks.germanWord(in: "Trips, Reisen werden angelegt") == "Reisen")
+    }
+
+    /// A German picture showing English (a `String(localized:)` text in a run in English) fails.
+    @Test func anEnglishWordFailsOnlyInGerman() {
+        let frame = CGRect(x: 16, y: 200, width: 300, height: 22)
+        #expect(findings([.init(.text, "See all photos", frame: frame)]) == [.englishWord])
+        #expect(findings([.init(.button, "Settings", frame: frame)]) == [.englishWord])
+        #expect(findings([.init(.text, "See all photos", frame: frame)], english: true).isEmpty)
+        for fine in ["Alle Fotos ansehen", "Roma 2024", "København 2025", "Albumist", "Albumist › Reisen › Trips"] {
+            #expect(ScreenChecks.englishWord(in: fine) == nil, "\(fine)")
+        }
+        // In a system bar too: the bar's words are the run's language.
+        let bar = CGRect(x: 0, y: 584, width: 375, height: 83)
+        let tab = ScreenChecks.Element(.button, "Suggestions", frame: CGRect(x: 10, y: 600, width: 80, height: 44))
+        #expect(ScreenChecks.findings(in: [tab], screen: screen, english: false, bars: [bar]).map(\.problem) == [.englishWord])
     }
 
     /// The system's bars: their buttons and titles are the system's, but a placeholder or a German
@@ -92,7 +107,7 @@ struct ScreenChecksTests {
         #expect(findings([.init(.text, "Roma", frame: peeking)], shelves: [shelf]).isEmpty)
         #expect(findings([.init(.text, "Roma", frame: peeking)], shelves: [CGRect(x: 0, y: 500, width: 375, height: 100)]) == [.offSide])
         // Wider than the screen from its left edge.
-        #expect(findings([.init(.text, "A line wider than the screen", frame: CGRect(x: 16, y: 300, width: 420, height: 22))]) == [.offSide])
+        #expect(findings([.init(.text, "Eine Zeile breiter als der Bildschirm", frame: CGRect(x: 16, y: 300, width: 420, height: 22))]) == [.offSide])
         // Off screen altogether (scrolled away) is no finding.
         #expect(findings([.init(.text, "Roma", frame: CGRect(x: 400, y: 300, width: 80, height: 22))]).isEmpty)
     }

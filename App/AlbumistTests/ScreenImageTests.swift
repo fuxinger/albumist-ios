@@ -11,7 +11,7 @@ import AlbumistTestSupport
 /// the small iPhone looked at (`AccessibilityUITests` test1-5, 25-45 Mac minutes and the main
 /// source of false reds, finding A28), drawn here in the test host in seconds, in light and dark,
 /// at the largest text size, in English, on the small (375 pt) and the largest iPhone (440 pt)
-/// and with Increase Contrast (`ScreenVariant.all`).
+/// and with Increase Contrast (`ScreenVariant.all`), the same seven for every screen.
 ///
 /// Each screen is drawn twice: at the device's size for its picture (`PREVIEW_JPEG screen-…` in
 /// the CI log, for the owner to look at once; no pixel comparison yet), and as one tall page for
@@ -28,18 +28,26 @@ import AlbumistTestSupport
 /// Apple's own audit (contrast, hit regions, clipped text, descriptions) stays one short UI test:
 /// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
 ///
-/// The German drawings take the words of `Text` from the environment's locale; a text the app
-/// makes with `String(localized:)` follows the test host's language (English on CI), so a German
-/// picture can show such a text in English. The English checks are exact: everything is English.
+/// The screens: welcome and access, start, suggestions, a suggestion, atlas and a country, the
+/// library and the photo viewer, albums, history, settings, search, the preview of a plan, its
+/// sorting show, its result and its receipt (the plan carried out on a library in memory).
+///
+/// Language: `Text` takes its words from the view's locale, `String(localized:)` from the run's
+/// language (the test host's). So each run draws only the variants of its own language
+/// (`ScreenVariant.forThisRun`): CI's app tests the English ones, a second pass with
+/// `-testLanguage de` the German ones (step "Screen images in German"). `theRunDrawsInItsOwnLanguage`
+/// fails a pass that came up in the wrong language, and every German screen fails on an English
+/// interface word, every English one on a German word.
 @Suite("Screen images", .serialized)
 @MainActor
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
-        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, library, albums, history, settings, search, sortingShow
+        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, country, library, photoViewer, albums, history,
+             settings, search, plan, sortingShow, result, receipt
     }
 
     /// The screen's view, in the app's tabs where the app shows it in them.
-    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country]) -> AnyView {
+    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) -> AnyView {
         switch screen {
         case .onboarding:
             return AnyView(OnboardingView())
@@ -62,8 +70,15 @@ struct ScreenImageTests {
                 .background(Theme.background)
                 .navigationTitle("Reise-Atlas")
             })
+        case .country:
+            return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT", year: nil) })
         case .library:
             return AnyView(ScreenTabs(selected: 1) { LibraryView() })
+        case .photoViewer:
+            // As a grid opens it (full screen, its own bar); no photo is in Photos, so it shows
+            // what it shows while a photo cannot load.
+            let ids = ScreenFixture.photoIDs(trip: 0)
+            return AnyView(PhotoViewer(ids: ids, current: ids[0], showsInfo: true))
         case .albums:
             return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
         case .history:
@@ -73,6 +88,23 @@ struct ScreenImageTests {
         case .search:
             let input = SearchInput()
             return AnyView(ScreenTabs(selected: 3, search: input) { SearchView(input: input) })
+        case .plan:
+            // The preview of the first two trips, as "Anlegen" on their suggestions opens it.
+            return AnyView(ScreenTabs(selected: 0) { PlanReviewView(prebuilt: plans.draft) })
+        case .result:
+            model.inventory = plans.inventory
+            // The result as the preview shows it once the plan ran (`PlanReviewView.resultCard`).
+            return AnyView(ScreenTabs(selected: 0) {
+                ScrollView {
+                    ResultCard(plan: plans.done, screenPadding: Theme.Spacing.l).padding(Theme.Spacing.l)
+                }
+                .background(Theme.background)
+                .navigationTitle("Ergebnis")
+                .navigationBarTitleDisplayMode(.inline)
+            })
+        case .receipt:
+            model.inventory = plans.inventory
+            return AnyView(ScreenTabs(selected: 2) { PlanReceiptView(plan: plans.done) })
         case .sortingShow:
             // As the preview shows it while its plan runs (`PlanReviewView`).
             let albums = ScreenFixture.showAlbums()
@@ -94,18 +126,19 @@ struct ScreenImageTests {
     static let pageHeight: CGFloat = 7_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
-    @Test(arguments: ScreenVariant.all)
+    @Test(arguments: ScreenVariant.forThisRun)
     func mainScreens(_ variant: ScreenVariant) async throws {
         let outlines = await AtlasOutlines.shared.load(from: nil)
         let fonts = ScreenRendering.lineFonts(variant)
         for screen in Screen.allCases {
             let model = ScreenFixture.model()
-            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines), variant, model: model)
+            let plans = try await ScreenFixture.plans(model)
+            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model)
             ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)
             if screen == .sortingShow { checkSkipInReach(shown) }
             shown.close()
 
-            let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines), variant,
+            let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant,
                                                         height: Self.pageHeight, model: model)
             defer { page.close() }
             let elements = page.elements()
@@ -179,7 +212,7 @@ struct ScreenImageTests {
     /// iPhone's width: its width holds the count at half the size its line shows
     /// (`reportMoreCount` of the UI walk, which could not see the count inside its button).
     @Test func theMosaicsCountIsShownInFullAtTheLargestSize() async throws {
-        let variant = ScreenVariant.all[1]
+        let variant = try #require(ScreenVariant.forThisRun.first { $0.largest })
         let ids = (0..<12).map { AssetID("screen-fixture-mosaic-\($0)") }
         let model = ScreenFixture.model()
         let shown = try await ScreenRendering.render(ThumbnailGrid(ids: ids, total: 36).padding(Theme.Spacing.l), variant, model: model)
@@ -199,37 +232,59 @@ struct ScreenImageTests {
 
     /// Proof on the Mac that the checks see what they are for, in the same drawing and tree
     /// reading as the screens: each broken view below fails its rule, the fine one passes, and
-    /// the English variant really draws English (otherwise every English check would pass for the
-    /// wrong reason).
+    /// the run really draws its language (otherwise every language check would pass for the
+    /// wrong reason). In the English run the German word fails, in the German run the English one.
     @Test func theChecksCatchBrokenViews() async throws {
-        let variant = ScreenVariant.all[2]
+        let variant = try #require(ScreenVariant.forThisRun.first)
+        let english = variant.english
+        let foreign = english ? "Alle Fotos" : "See all photos"
+        let fine = english ? "See photos" : "Fotos ansehen"
+        let folder = english ? "Folder for New Albums" : "Ordner für neue Alben"
+        let wide = english ? "A line that runs far off the side of the screen and on" : "Eine Zeile, die weit über den Rand des Bildschirms hinaus läuft"
         let broken = VStack(alignment: .leading, spacing: 16) {
             Button {} label: { Color.red.frame(width: 44, height: 44) }
             Button {} label: { Image(systemName: "gearshape") }.accessibilityLabel(Text(verbatim: "chevron.right"))
-            Text(verbatim: "%lld photos")
-            Text(verbatim: "Alle Fotos")
-            Text(verbatim: "A line that runs far off the side of the screen and on").fixedSize().offset(x: 260)
-            Text(verbatim: "Folder for New Albums").font(.body).lineLimit(1).frame(width: 90, alignment: .leading)
-            Text(verbatim: "See photos")
+            Text(verbatim: english ? "%lld photos" : "%lld Fotos")
+            Text(verbatim: foreign)
+            Text(verbatim: wide).fixedSize().offset(x: 260)
+            Text(verbatim: folder).font(.body).lineLimit(1).frame(width: 90, alignment: .leading)
+            Text(verbatim: fine)
             Text("Vorschläge")
+            Text(verbatim: String(localized: "Einstellungen"))
         }
         .padding(Theme.Spacing.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         let shown = try await ScreenRendering.render(broken, variant, model: AppModel())
         defer { shown.close() }
         let elements = shown.elements()
-        print("SCREEN_TREE broken views: \(elements.map { "\($0.kind.rawValue) '\($0.label)' \($0.frame)" })")
-        let found = ScreenChecks.findings(in: elements, screen: shown.bounds, english: true, shelves: shown.shelves(),
+        print("SCREEN_TREE broken views \(variant.name): \(elements.map { "\($0.kind.rawValue) '\($0.label)' \($0.frame)" })")
+        let found = ScreenChecks.findings(in: elements, screen: shown.bounds, english: english, shelves: shown.shelves(),
                                           bars: shown.bars(), fonts: ScreenRendering.lineFonts(variant))
-        print("SCREEN_PROOF \(found.map(\.description))")
+        print("SCREEN_PROOF \(variant.name) \(found.map(\.description))")
         func problems(of label: String) -> Set<ScreenChecks.Problem> { Set(found.filter { $0.label == label }.map(\.problem)) }
         #expect(found.contains { $0.problem == .noLabel }, "an unlabelled button passed")
         #expect(problems(of: "chevron.right").contains(.symbolName))
-        #expect(problems(of: "%lld photos").contains(.placeholder))
-        #expect(problems(of: "Alle Fotos").contains(.germanWord))
-        #expect(problems(of: "A line that runs far off the side of the screen and on").contains(.offSide))
-        #expect(problems(of: "Folder for New Albums").contains(.cutOnOneLine))
-        #expect(problems(of: "See photos").isEmpty)
-        #expect(elements.contains { $0.label == "Suggestions" }, "the English variant drew \"Vorschläge\" in German: the locale does not reach Text")
+        #expect(problems(of: english ? "%lld photos" : "%lld Fotos").contains(.placeholder))
+        #expect(problems(of: foreign).contains(english ? .germanWord : .englishWord))
+        #expect(problems(of: wide).contains(.offSide))
+        #expect(problems(of: folder).contains(.cutOnOneLine))
+        #expect(problems(of: fine).isEmpty)
+        // Both ways a text gets its words: `Text` from the view's locale, `String(localized:)` from the run.
+        let words = english ? ["Suggestions", "Settings"] : ["Vorschläge", "Einstellungen"]
+        for word in words {
+            #expect(elements.contains { $0.label == word }, "\(variant.name) did not draw '\(word)': a picture in the wrong language")
+        }
+    }
+
+    /// The run draws in the language it was started in: CI's app tests in English, the second
+    /// pass in German (`ALBUMIST_SCREEN_LANGUAGE`, `-testLanguage de`). A German pass that came up
+    /// in English fails here instead of drawing nothing German.
+    @Test func theRunDrawsInItsOwnLanguage() {
+        let language = ScreenVariant.runLanguage
+        let asked = ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"]
+        print("SCREEN_LANGUAGE \(language) (asked: \(asked ?? "-")): \(ScreenVariant.forThisRun.map(\.name).joined(separator: " "))")
+        if let asked { #expect(language == asked, "the screen images were asked for in '\(asked)' and run in '\(language)'") }
+        #expect(String(localized: "Einstellungen") == (language == "en" ? "Settings" : "Einstellungen"))
+        #expect(!ScreenVariant.forThisRun.isEmpty)
     }
 }

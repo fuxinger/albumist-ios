@@ -39,6 +39,20 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
         ScreenVariant(name: "de-light-375-contrast", increaseContrast: true),
         ScreenVariant(name: "de-dark-375-contrast", dark: true, increaseContrast: true),
     ]
+
+    /// The language this test run draws in: the app's own (`Bundle.main`, the test host), which
+    /// every `String(localized:)` follows, whatever the view's locale says. CI's app tests run
+    /// in English; a second pass of `ScreenImageTests` runs in German (`-testLanguage de`, the
+    /// step "Screen images in German" in ci.yml and ui.yml).
+    static var runLanguage: String {
+        (Bundle.main.preferredLocalizations.first ?? "de").hasPrefix("en") ? "en" : "de"
+    }
+
+    /// The variants in the run's language: a German variant is never drawn in a run in English
+    /// (its `String(localized:)` texts would be English), nor an English one in German.
+    static var forThisRun: [ScreenVariant] {
+        all.filter { $0.english == (runLanguage == "en") }
+    }
 }
 
 /// A window whose safe area is the device's, not the test host's: the host simulator is another
@@ -321,6 +335,32 @@ enum ScreenFixture {
         model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: proposals, matches: [:])
         model.phase = .ready
         return model
+    }
+
+    /// The photos of one trip, in the order they were taken.
+    static func photoIDs(trip: Int) -> [AssetID] {
+        (0..<trips[trip].photos).map { AssetID("screen-fixture-\(trip)-\($0)") }
+    }
+
+    /// The plan of the preview, the same plan carried out, and the albums afterwards.
+    struct Plans {
+        var draft: ChangePlan
+        var done: ChangePlan
+        var inventory: CollectionInventory
+    }
+
+    /// The first two trips as new albums in the folder "Albumist", as the preview shows them,
+    /// then carried out on a library in memory (nothing reaches Photos) for the result and the
+    /// receipt, with that library's albums afterwards.
+    static func plans(_ model: AppModel) async throws -> Plans {
+        let confirmed = model.proposals.prefix(2).map { ConfirmedProposal(proposal: $0, decision: .createNew(title: nil, folderPath: nil)) }
+        let draft = OrganizationPlanner(rootFolderTitle: "Albumist").makePlan(from: Array(confirmed), inventory: CollectionInventory())
+        var confirmedPlan = draft
+        confirmedPlan.confirmedAt = .now
+        confirmedPlan.status = .confirmed
+        let library = InMemoryPhotoLibrary(assets: Set(model.facts.map(\.asset.id)))
+        let done = try await ChangeExecutor(library: library, store: InMemoryPlanStore()).execute(confirmedPlan)
+        return Plans(draft: draft, done: done, inventory: await library.inventory)
     }
 
     /// The sorting show's albums (the trips).

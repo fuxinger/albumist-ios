@@ -13,7 +13,8 @@ import CoreGraphics
 /// They are the checks of our own that the accessibility walk (`AccessibilityUITests`) made on
 /// the simulator's accessibility tree, now made in seconds instead of in 25-45 Mac minutes:
 /// - a button or link without a label, or labelled "-" or with an SF Symbol name ("chevron.right")
-/// - a format placeholder ("%lld", "%@") anywhere, a German interface word in English
+/// - a format placeholder ("%lld", "%@") anywhere, a German interface word in English and an
+///   English one in German (a picture in the wrong language never passes quietly)
 /// - text running off the side of the screen, unless it lies in a shelf that scrolls sideways
 /// - text cut on one line: its frame is one line high and narrower than the text needs
 /// - the known single-line labels and rows: the folder label of the settings (P3-17), a country
@@ -45,6 +46,7 @@ public enum ScreenChecks {
         case symbolName = "SF Symbol name as label"
         case placeholder = "format placeholder"
         case germanWord = "German word in English"
+        case englishWord = "English word in German"
         case offSide = "text runs off the side of the screen"
         case cutOnOneLine = "text cut on one line"
     }
@@ -94,6 +96,7 @@ public enum ScreenChecks {
             }
             if let token = placeholder(in: label) { add(.placeholder, token) }
             if english, let word = germanWord(in: label) { add(.germanWord, word) }
+            if !english, !looksLikeSymbolName(label), let word = englishWord(in: label) { add(.englishWord, word) }
             if bars.contains(where: { $0.intersects(frame) }) { continue }
             switch element.kind {
             case .button, .link:
@@ -151,6 +154,22 @@ public enum ScreenChecks {
             .filter { !$0.contains("›") && !germanFolderNames.contains($0) }.joined(separator: " ")
         let words = interface.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
         return words.first(where: germanWords.contains)
+    }
+
+    /// Words that only an English interface shows (the German rendering must show none of them:
+    /// a text made with `String(localized:)` follows the language of the test run, not the
+    /// locale of the view, and was English in German pictures before the German run, S5).
+    public static let englishWords: Set<String> = [
+        "the", "and", "with", "your", "Your", "you", "You", "Suggestions", "Suggestion", "Unsorted", "Albums",
+        "Settings", "Search", "Done", "Cancel", "Close", "Back", "Undo", "photos", "Photos", "Create",
+        "Continue", "Skip", "History", "Changes", "Preview",
+    ]
+
+    /// The first English interface word of a label, nil if none; folder names as in `germanWord(in:)`.
+    public static func englishWord(in label: String) -> String? {
+        let interface = label.components(separatedBy: ", ").filter { !$0.contains("›") }.joined(separator: " ")
+        let words = interface.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
+        return words.first(where: englishWords.contains)
     }
 
     // MARK: Layout

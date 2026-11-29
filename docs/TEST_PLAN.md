@@ -509,8 +509,10 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
 45–60 Mac-Minuten je vollem Lauf, häufigste Quelle falscher Rots) ist ersetzt durch:
 
 - **Bildtests** `App/AlbumistTests/ScreenImageTests.swift` (im Mac-Job von CI, Sekunden statt
-  Minuten): Willkommen, Zugriff, Startseite, Vorschläge, Vorschlag, Atlas, Mediathek, Alben,
-  Verlauf, Einstellungen, Suche, Sortier-Show, je in sieben Varianten (`ScreenVariant.all`):
+  Minuten): Willkommen, Zugriff, Startseite, Vorschläge, Vorschlag, Atlas, Land, Mediathek,
+  Foto-Ansicht, Alben, Verlauf, Einstellungen, Suche, Vorschau eines Plans, Sortier-Show,
+  Ergebnis und Beleg (der Plan in einer Mediathek im Speicher ausgeführt, nichts erreicht Fotos),
+  je in sieben Varianten (`ScreenVariant.all`):
   deutsch hell 375, deutsch dunkel 375 größte Schrift, englisch hell 375, englisch 375 größte
   Schrift, deutsch hell 440 (größtes iPhone), deutsch hell und dunkel 375 mit erhöhtem Kontrast.
   Jedes Bild steht als `PREVIEW_JPEG screen-…` im Log (für Fuchs zum einmaligen Ansehen, kein
@@ -518,6 +520,17 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
   Barrierefreiheits-Elemente; die Regeln stehen in `Sources/AlbumistTestSupport/ScreenChecks.swift`
   und sind auf Linux an kaputter Eingabe bewiesen (`ScreenChecksTests`); am Mac beweist
   `theChecksCatchBrokenViews`, dass kaputte Ansichten durchfallen.
+- **Sprache**: `Text` nimmt seine Wörter aus der Locale der Ansicht, `String(localized:)` aus der
+  Sprache des Testlaufs. Deshalb zeichnet jeder Lauf nur die Varianten seiner Sprache
+  (`ScreenVariant.forThisRun`): die App-Tests von CI (englisch, `ALBUMIST_SCREEN_LANGUAGE=en`)
+  die englischen, ein zweiter Durchgang nur von `ScreenImageTests` mit `-testLanguage de
+  -testRegion DE` (Schritt „Screen images in German“ in `ci.yml` und `ui.yml`, geprüft von
+  `test_workflows.py` `ScreenImageLanguageTests`) die deutschen. Ein Bild in der falschen Sprache
+  besteht nie still: `theRunDrawsInItsOwnLanguage` lässt einen Durchgang scheitern, der nicht in
+  der verlangten Sprache läuft, jeder deutsche Bildschirm scheitert an einem englischen
+  Oberflächenwort (`ScreenChecksTests.anEnglishWordFailsOnlyInGerman`), jeder englische an einem
+  deutschen, und `theChecksCatchBrokenViews` verlangt in jedem Durchgang beide Wege
+  („Vorschläge“/„Einstellungen“ bzw. „Suggestions“/„Settings“).
 - **Apples Audit einmal**: `AccessibilityUITests.test6_MainScreensAuditedOnce` in der Gruppe
   `contrast` (kleines iPhone, weniger Bewegung, nach dem Mac-Job von CI): Willkommen, ein kurzer
   Rundgang (ohne die „… lower“-Stellen) und die Suche, deutsch, normale Schrift; die Regel „hängt
@@ -529,6 +542,7 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
 | Knopf ohne Etikett, „-“, SF-Symbol-Name | Bildtest (alle Varianten); Regel `ScreenChecksTests.aButtonWithoutALabelFails`, `aSymbolNameAsLabelFails`; im Audit-Test weiter die Baum-Prüfung |
 | Platzhalter „%lld“/„%@“ | Bildtest (alle Varianten); `aFormatPlaceholderFailsInEveryLanguage` |
 | Deutsches Wort im Englischen | Bildtest (englische Varianten); `aGermanWordFailsOnlyInEnglish`, `whatIsInASystemBarIsCheckedOnlyForItsWords` |
+| Englisches Wort im Deutschen (neu) | Bildtest (deutsche Varianten, deutscher Durchgang); `anEnglishWordFailsOnlyInGerman`, `theRunDrawsInItsOwnLanguage` |
 | Text aus dem Bildschirm (außer Regal) | Bildtest; `textOffTheSideFailsUnlessInAShelf` |
 | Einzeiliger abgeschnittener Text | Bildtest (gerenderte gegen nötige Breite je Textstil); `textCutOnOneLineFails`, `theOneLineCheckFollowsTheTextSize` |
 | `checkFullyShown` „Ordner für neue Alben“ (P3-17) | Bildtest `checkFolderLabel` (alle Varianten); `theFolderLabelIsShownInFull` |
@@ -536,12 +550,26 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
 | „Animation überspringen“ in Reichweite (P3-18) | Bildtest `checkSkipInReach` (Sortier-Show auf Bildschirmgröße); `theSkipButtonIsInReach` |
 | „+N“ im Mosaik (P3-18) | Bildtest `theMosaicsCountIsShownInFullAtTheLargestSize` (jetzt ein Fehler statt nur `UI_FACT`); `theMosaicsCountIsShownInFull` |
 | Querformat (test4) | `ScreenChecksTests.theAppIsPortraitOnlyOnIPhone` (Info.plist nur Hochformat, nur iPhone) |
-| Apples Audit (Kontrast, Tippflächen, abgeschnittener Text, Beschreibungen) | `test6_MainScreensAuditedOnce` (deutsch, normale Schrift); Kontrast der Farben hell, dunkel, erhöht: `ContrastTests` (Linux) |
+| Apples Audit (Kontrast, Tippflächen, abgeschnittener Text, Beschreibungen) | `test6_MainScreensAuditedOnce` (deutsch, normale Schrift, ohne erhöhten Kontrast, Absatz unten); Farben: `ContrastTests`, `PhotoTintTests` (Linux) |
+| Vorschau, Ergebnis, Beleg, Land, Foto-Ansicht (bis S5 test1–3 deutsch, englisch, größte Schrift, dunkel) | Bildtest in allen sieben Varianten (eigene Prüfungen); Apples Audit deutsch bei normaler Schrift in test6 nur für die Vorschau (sein kurzer Rundgang öffnet Land, Foto, Ergebnis und Beleg nicht) |
 
-Offen (am Mac zu beweisen): der erste Lauf der Bildtests (Bilder ansehen; `theChecksCatchBrokenViews`
-muss grün sein, sonst fangen die Regeln am Gerät nichts). Nicht mehr bei größter Schrift oder auf
-Englisch geprüft, nur noch im Audit-Test deutsch bei normaler Schrift: Vorschau, Ergebnis und Beleg,
-Land und Foto-Ansicht; nächster Schritt: sie als Bildtest dazunehmen.
+**Erhöhter Kontrast ohne Apples Audit.** Seit S5 läuft Apples Audit (`performAccessibilityAudit`)
+nicht mehr mit „Kontrast erhöhen“: die Gruppe `contrast` hat kein `increase_contrast` mehr, test6
+prüft bei normalem Kontrast. Stattdessen:
+- `ContrastTests` (`.github/scripts/tests/test_secondary_text_rule.py`, Linux) rechnet
+  `Theme.noteText` aus `Theme.swift` nach, hell, dunkel und mit erhöhtem Kontrast, und scheitert
+  unter 4,5:1 (P3-14); `PhotoTintTests` (Linux) die Fotofarbe mit Akzent und Schild, hell und dunkel;
+- die Bildtests zeichnen jeden Bildschirm mit erhöhtem Kontrast hell und dunkel
+  (`de-light-375-contrast`, `de-dark-375-contrast`) und prüfen dort Etiketten, Platzhalter,
+  Sprache und abgeschnittenen Text; die Bilder sieht Fuchs einmal an.
+Nicht mehr abgedeckt ist Apples eigene Kontrastmessung an gezeichneten Pixeln bei erhöhtem
+Kontrast (z. B. Text auf der Fotofarbe, W7/W18): bei normalem Kontrast misst test6 sie weiter.
+Zurückholen ließe sie sich mit `increase_contrast` an der Gruppe `contrast` (ein Neustart des
+Simulators, rund 5 Minuten).
+
+Offen (am Mac zu beweisen): der erste Lauf der Bildtests in beiden Sprachen (Bilder ansehen;
+`theChecksCatchBrokenViews` und `theRunDrawsInItsOwnLanguage` müssen in beiden Durchgängen grün
+sein, sonst fangen die Regeln am Gerät nichts).
 
 ## Befunde der Prüfungen vom 18.11. (Stand 19.11.2026)
 Jede Zeile ein Befund aus `docs/BEFUNDE-STATUS.md`, jeder mit einem Test, der vor der Behebung rot war.

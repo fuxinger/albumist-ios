@@ -417,6 +417,35 @@ class RedFromTheLogTests(unittest.TestCase):
         self.assertEqual((entry["result"], entry["log"]), ("red", "gone"))
         self.assertEqual(len(waits), ui_evidence.LOG_LATE_TRIES)
 
+    def test_a_job_of_this_run_without_a_log_is_read_from_the_output_it_kept(self):
+        """Z13, 29.11.: GitHub stored no log for accessibility job 141173061519, though the job
+        kept its records. The output of ui_tests.py the job kept (ui-out-<group>-attempt-<n>)
+        stands in for the log, only for a job of this run."""
+        with tempfile.TemporaryDirectory() as folder:
+            def keep(group, attempt, text):
+                os.makedirs(os.path.join(folder, f"ui-out-{group}-attempt-{attempt}"))
+                with open(os.path.join(folder, f"ui-out-{group}-attempt-{attempt}", "ui-tests-out.txt"), "w") as f:
+                    f.write(text)
+            keep("small", 1, "UI_PASS small first\nUI_RESULT small fail\n")
+            keep("device", 2, "UI_PASS device first\nThe operation was canceled.\n")
+            red = dict(job("small", "cancelled", "cancelled", job_id=21), run_id=7, run_attempt=1)
+            stopped = dict(job("device", "cancelled", "cancelled", job_id=22), run_id=7, run_attempt=2)
+            earlier = dict(job("small", "cancelled", "cancelled", job_id=23), run_id=6, run_attempt=1)
+            env = {"UI_KEPT_LOGS": folder, "GITHUB_RUN_ID": "7"}
+            with mock.patch.dict(os.environ, env), mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                entries = ui_evidence.results([run(7, "a" * 40, [red, stopped]), run(6, "a" * 40, [earlier])],
+                                              logs=lambda job_id: None)
+            found = {e["job_id"]: (e["result"], e["log"]) for e in entries}
+            # A red result in the kept output stays red, now with its evidence.
+            self.assertEqual(found[21], ("red", "kept by the job (GitHub has no log)"))
+            # Stopped without a result: no result, the group runs again (never green).
+            self.assertEqual(found[22], ("none", "kept by the job (GitHub has no log)"))
+            # A job of another run is not read from this run's files: red as before.
+            self.assertEqual(found[23], ("red", "gone"))
+            # Without the folder (or another attempt's file) nothing changes.
+            self.assertIsNone(ui_evidence.kept_log(dict(red, run_attempt=3), "small", folder=folder, run_id="7"))
+            self.assertIsNone(ui_evidence.kept_log(red, "small", folder="", run_id="7"))
+
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
         push, GitHub never stored its log. Listed, it counts as no result (never green); any other
@@ -826,7 +855,7 @@ class CommandTests(unittest.TestCase):
                                     verifier=VERIFIER, tree=TEST_ONLY, now=NOW)
         self.assertEqual(code, 1)
         self.assertIn("::error title=UI device::red for this app and this test code", log.getvalue())
-        self.assertIn("its log is gone", log.getvalue())
+        self.assertIn("GitHub has no log of it", log.getvalue())
         self.assertIn("log gone", self.read(self.summary))
         # The API did not answer for the log: no verdict, and the gate says to run it again.
         with contextlib.redirect_stdout(io.StringIO()) as log:

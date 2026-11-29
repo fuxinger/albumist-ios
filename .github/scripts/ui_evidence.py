@@ -316,6 +316,24 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
         return set()
 
 
+def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:
+    """The output of ui_tests.py that `job` kept as its artifact ui-out-<group>-attempt-<n>
+    (ui.yml, step "Keep the test output"), downloaded by this run's verdict into `folder`
+    (UI_KEPT_LOGS). Only for a job of this run (GITHUB_RUN_ID): GitHub stored no job log for
+    accessibility job 141173061519 although the job kept its records (Z13, 29.11.). None when
+    there is no such file."""
+    folder = os.environ.get("UI_KEPT_LOGS", "") if folder is None else folder
+    run_id = os.environ.get("GITHUB_RUN_ID", "") if run_id is None else run_id
+    if not folder or not run_id or str(job.get("run_id")) != str(run_id):
+        return None
+    path = os.path.join(folder, f"ui-out-{group}-attempt-{job.get('run_attempt') or 1}", "ui-tests-out.txt")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            return file.read()
+    except OSError:
+        return None
+
+
 def results(runs_and_jobs, logs=None) -> list[dict]:
     """One entry per group job: group, app, tests (short), result, and where it ran. `logs`
     (job id -> log text or None) confirms a red; without it a red stays red."""
@@ -334,6 +352,9 @@ def results(runs_and_jobs, logs=None) -> list[dict]:
             limit = STRESS_TIMEOUT_MINUTES if stress else GROUP_TIMEOUT_MINUTES
             if result == "red" and logs is not None and not ran_out_of_time(job, limit):
                 text = late_log(logs, job)
+                if text is None:
+                    text = kept_log(job, match.group(1))
+                    log_state = "" if text is None else "kept by the job (GitHub has no log)"
                 if text is None and job.get("id") in approved_unreadable():
                     result, log_state = "none", "gone, approved as no result"
                 elif text is None:
@@ -878,9 +899,9 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
             gone = [e for e in d["reds"] if e.get("log") == "gone"]
             why = ("red for this app and this test code in " + ", ".join(e["url"] for e in d["reds"])
                    + ". A red test is never re-run to green: fix it (the test or the app changes) and start a new run."
-                   + (f" Of these, {', '.join(e['url'] for e in gone)}: its log is gone (GitHub deleted it), so whether "
-                      "a test failed there cannot be checked any more; it counts as red until the app or the test "
-                      "changes." if gone else "")
+                   + (f" Of these, {', '.join(e['url'] for e in gone)}: GitHub has no log of it (deleted or never stored) "
+                      "and the job kept no output, so whether a test failed there cannot be checked any more; it counts "
+                      "as red until the app or the test changes." if gone else "")
                    if d["state"] == "red" else f"no green {mode} result for this app and this test code")
             parts.append(f"{d['group']} {d['state']}")
             print(earlier_attempts.command("error", f"UI {d['group']}", why))

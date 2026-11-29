@@ -362,7 +362,13 @@ final class DeviceConditionUITests: XCTestCase {
     /// In the full UI run 45865545486 the wait held at its first check in all 9 tests after a
     /// group's first, and the second launch cost each of them 12-15 s (end, launch, first screen).
     /// Not for a switch that starts work at launch (the large library, a rebuilt database).
-    private func prepare(then extra: [String]? = nil) {
+    ///
+    /// The launch without switches is the analysed library's (`UITestOnboarding.analysedLibrary`,
+    /// rebuild stage S4: fixed results for the demo library, seconds instead of minutes): every
+    /// test that tests the analysis starts its own run in its own launch ("Analyse neu aufbauen"
+    /// under a heat script, a slowed analysis) with Vision. `vision`: the stress test (test12)
+    /// keeps the real analysis here too.
+    private func prepare(then extra: [String]? = nil, vision: Bool = false) {
         let started = Date()
         if let extra, UITestOnboarding.preparedLibrary.reachedItsEnd {
             if preparedInOwnLaunch(extra) {
@@ -373,7 +379,7 @@ final class DeviceConditionUITests: XCTestCase {
             }
             print("UI_FACT prepare: the test's own launch was not ready at rest, prepared without its switches first")
         }
-        start()
+        start(vision ? [] : [UITestOnboarding.analysedLibrary])
         onboardIfNeeded()
         // "Beispiel-Mediathek anlegen" is tapped (once) when it shows in the first 3 s of the
         // wait below (its checks at about 0 and 2 s). It used to get a wait of its own of the
@@ -1661,7 +1667,8 @@ final class DeviceConditionUITests: XCTestCase {
             throw XCTSkip("Stress run only (ALBUMIST_STRESS_PHOTOS)")
         }
         continueAfterFailure = true
-        prepare()
+        // The real analysis of the demo library too (rebuild stage S4: only test1 and this test).
+        prepare(vision: true)
         func elapsed(_ since: Date) -> Int { Int(Date().timeIntervalSince(since)) }
 
         // 1. Creating. The app writes how far it is into a file of ours, then `done`, and ends

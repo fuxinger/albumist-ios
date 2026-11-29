@@ -1,4 +1,5 @@
 #if targetEnvironment(simulator)
+import AlbumistCore
 import AVFoundation
 import CoreLocation
 import ImageIO
@@ -84,7 +85,7 @@ final class DemoLibrary {
         total = specs.count + 1
 
         let sources = SourceImages(images: await Self.sampleImages())
-        var number = 1000
+        var number = Self.numberBeforeFirst
         for start in stride(from: 0, to: specs.count, by: 15) {
             // Cropping, drawing and JPEG encoding take seconds per batch. Off the main actor,
             // so the app stays responsive while the demo library is written: on the main actor
@@ -126,6 +127,36 @@ final class DemoLibrary {
         UserDefaults.standard.set(true, forKey: "demo.seeded")
         model.startAnalysis(cause: .tap)
     }
+
+    /// The number before the first photo's (`IMG_1001`): each photo takes the next one.
+    nonisolated static let numberBeforeFirst = 1000
+
+    /// A photo's file name in Photos (`Item.name`): its number, PNG for a screenshot.
+    nonisolated static func name(number: Int, of spec: Spec) -> String {
+        if case .screenshot = spec { return "IMG_\(number).PNG" }
+        return "IMG_\(number).JPG"
+    }
+
+    #if DEBUG
+    /// The photos `seed` writes, with their names, dates and what they show, for the fixed
+    /// analysis results of the UI tests (`-AlbumistUITestAnalysedLibrary`, `DemoAnalysis`): the
+    /// same specs from the same seed, so the table is the library. The video is not in it.
+    static func analysisTable() -> DemoAnalysis.Table {
+        var rng = SeededRandom(seed: 2026)
+        let entries = specs(&rng).enumerated().map { index, spec in
+            let name = name(number: numberBeforeFirst + 1 + index, of: spec)
+            switch spec {
+            case let .photo(_, _, date):
+                return DemoAnalysis.Entry(index: index, name: name, date: date, kind: .photo)
+            case let .screenshot(lines, date):
+                return DemoAnalysis.Entry(index: index, name: name, date: date, kind: .screenshot(lines))
+            case let .document(lines, date):
+                return DemoAnalysis.Entry(index: index, name: name, date: date, kind: .document(lines))
+            }
+        }
+        return DemoAnalysis.Table(entries)
+    }
+    #endif
 
     /// The photos of the example library, in order: the trips, everyday life at home, the visits
     /// to the same place, the screenshots and the paper documents.

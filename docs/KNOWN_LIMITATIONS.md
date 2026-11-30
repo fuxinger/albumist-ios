@@ -5,6 +5,10 @@
 - Hintergrundarbeit ist nicht garantiert; iOS entscheidet über `BGContinuedProcessingTask`
   und `BGProcessingTask`, wie lange Albumist im Hintergrund rechnen darf. Endet die Zeit,
   hält iOS die App an, und die Analyse geht beim nächsten Öffnen an derselben Stelle weiter.
+- Hintergrundzeit fragt Albumist nur für Analysen an, die du selbst gestartet hast (Apples Regel,
+  Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
+  Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
+  der Sperrbildschirm zeigt sie nicht.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,

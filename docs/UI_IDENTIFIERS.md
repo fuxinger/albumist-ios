@@ -64,13 +64,3 @@ same through all of these.
 4. Run `python3 -m unittest discover -s .github/scripts/tests` and lower `CEILING` for the file.
 5. The UI run of the pull request then shows that the test still finds everything (smoke test
    on the draft, the full run on "Ready for review").
-
-## Preparing a test: the analysed demo library
-
-A test that needs the analysed demo library but does not test the analysis passes
-`UITestOnboarding.analysedLibrary` (`-AlbumistUITestAnalysedLibrary`) in the launch that prepares
-it (rebuild stage S4). The demo library's photos then get fixed results instead of Vision's and
-the rest of the analysis runs as always, so the preparation takes seconds. Never pass it in
-`AlbumistFlowUITests.test1_FullFlow`, in the stress test or in a launch whose analysis the test
-watches; `AnalysedLibrarySourceTests` (Linux) checks both. Details: `docs/TEST_PLAN.md`, section
-"Analysierte Demo-Mediathek".

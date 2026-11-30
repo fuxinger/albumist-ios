@@ -100,9 +100,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
     /// tests).
     func prepare(_ test: String, _ extra: [String] = []) {
         let started = Date()
-        // The analysed library (rebuild stage S4): test1 watches its full analyses in launches
-        // of their own (a rebuilt database, Vision), the other tests do not test the analysis.
-        launch(["-AlbumistUITestFastStart", UITestOnboarding.analysedLibrary] + extra)
+        launch(["-AlbumistUITestFastStart"] + extra)
         UITestOnboarding.completeIfNeeded(app, in: test)
         let seeding = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beispielfotos werden angelegt")).firstMatch
         let ready = steadily("\(test): demo library analysed", timeout: 900) {

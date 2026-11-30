@@ -32,14 +32,13 @@ extension DemoLibrary {
 
     /// Draws and encodes one batch. Runs off the main actor; returns the generator's state
     /// so the next batch continues the same sequence.
-    nonisolated static func items(_ photos: [DemoLibraryPlan.Planned], sources: SourceImages,
+    nonisolated static func items(_ specs: [Spec], sources: SourceImages, firstNumber: Int,
                                   rng start: SeededRandom) -> (items: [Item], rng: SeededRandom) {
         var rng = start
+        var number = firstNumber
         var chunk: [Item] = []
-        for planned in photos {
-            // The name the plan gave it (`DemoLibraryPlan.plan`): the fixed analysis results of the
-            // UI tests find each photo by it.
-            let spec = planned.spec, name = planned.name
+        for spec in specs {
+            number += 1
             // Each photo's bitmaps (a 1600 × 1200 rendering, its source crop) are freed before
             // the next one; without a pool a batch kept all of them until the task ended.
             autoreleasepool {
@@ -51,13 +50,12 @@ extension DemoLibrary {
                         altitude: 0, horizontalAccuracy: 8, verticalAccuracy: 8, timestamp: day)
                     let source = sources.images.isEmpty ? Self.fallbackImage() : sources.images[Int(rng.next(in: 0...999)) % sources.images.count]
                     let image = Self.crop(source, rng: &rng)
-                    chunk.append(Item(data: image.jpegData(compressionQuality: 0.85)!, type: .jpeg, name: name,
-                                      date: day, location: location))
+                    chunk.append(Item(data: image.jpegData(compressionQuality: 0.85)!, type: .jpeg, name: "IMG_\(number).JPG", date: day, location: location))
                 case let .screenshot(lines, day):
-                    chunk.append(Item(data: Self.screenshotPNG(lines), type: .png, name: name, date: day, location: nil))
+                    chunk.append(Item(data: Self.screenshotPNG(lines), type: .png, name: "IMG_\(number).PNG", date: day, location: nil))
                 case let .document(lines, day):
                     chunk.append(Item(data: Self.documentPhoto(lines).jpegData(compressionQuality: 0.85)!, type: .jpeg,
-                                      name: name, date: day, location: nil))
+                                      name: "IMG_\(number).JPG", date: day, location: nil))
                 }
             }
         }

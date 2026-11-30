@@ -459,7 +459,7 @@ struct PurchaseRulesTests {
         let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)?.allObjects as? [URL])
         let checked = files.filter { ["swift", "xcstrings", "plist"].contains($0.pathExtension) }
             // Text drawn into the demo photos (a receipt shows "89,90 €"), not a price of Albumist.
-            .filter { !["DemoLibrary.swift", "DemoLibraryPlan.swift"].contains($0.lastPathComponent) }
+            .filter { $0.lastPathComponent != "DemoLibrary.swift" }
         #expect(checked.count > 20)
         let price = try Regex(#"[0-9]+[,.][0-9]{2}\s?(€|EUR)|€\s?[0-9]|\b[0-9][,.]99\b"#)
         var found: [String] = []

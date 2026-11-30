@@ -15,9 +15,8 @@ import UIKit
 final class MapPrototypeUITests: XCTestCase {
     private var app = XCUIApplication()
     private var stallsReportedAtEnd = false
-    /// The fast start (onboarding done, the demo library created and analysed, with the fixed
-    /// results of the analysed library: this test does not test the analysis) and the entry.
-    private let extra = ["-AlbumistUITestFastStart", UITestOnboarding.analysedLibrary, "-AlbumistUITestMapPrototype"]
+    /// The fast start (onboarding done, the demo library created and analysed) and the entry.
+    private let extra = ["-AlbumistUITestFastStart", "-AlbumistUITestMapPrototype"]
 
     // MARK: Helpers (as in SearchUITests)
 

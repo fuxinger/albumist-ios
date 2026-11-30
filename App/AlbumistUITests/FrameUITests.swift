@@ -14,20 +14,19 @@ final class FrameUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(english: Bool = false, _ extra: [String] = []) {
+    private func launch(english: Bool = false) {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
         let language = english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
-        app.launchArguments = language + ["-AlbumistUITestUnlocked"] + UITestStalls.arguments(besides: extra) + extra
+        app.launchArguments = language + ["-AlbumistUITestUnlocked"] + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
     /// An onboarded demo library whose analysis is done (made here when no test before made
     /// it), in German, with the start page at rest.
     private func prepare(_ test: String) {
-        // The analysed library (rebuild stage S4): these tests do not test the analysis.
-        launch([UITestOnboarding.analysedLibrary])
+        launch()
         UITestOnboarding.completeIfNeeded(app, in: test)
         let idle = UITestWait.holds(timeout: 120) { UITestScreens.Analysis.isIdle(app) }
         print(idle ? "UI_STEP_OK \(test): start page at rest" : "UI_STEP_MISSING \(test): start page at rest")

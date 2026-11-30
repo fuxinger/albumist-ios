@@ -1544,9 +1544,7 @@ final class AccessibilityUITests: XCTestCase {
             addTeardownBlock { UITestStalls.report() }
         }
         app = XCUIApplication()
-        // The analysed library (rebuild stage S4) in every launch: no accessibility test tests the
-        // analysis; test1 and test5 audit the screens around it, which the fixed results leave alike.
-        var arguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary] + UITestStalls.arguments(besides: [])
+        var arguments = ["-AlbumistUITestUnlocked"] + UITestStalls.arguments(besides: [])
         arguments += english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if let textSize { arguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         accessibilitySize = textSize?.contains("Accessibility") ?? false

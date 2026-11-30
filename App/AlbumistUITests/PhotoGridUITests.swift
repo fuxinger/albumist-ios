@@ -19,14 +19,14 @@ final class PhotoGridUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(_ extra: [String] = []) {
+    private func launch() {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`);
         // the record says what the app saw of each pinch (`explainPinch`), from this launch on.
         try? FileManager.default.removeItem(atPath: Self.pinchRecord)
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
-                               "-AlbumistUITestProgressLog", Self.pinchRecord] + UITestStalls.arguments(besides: extra) + extra
+                               "-AlbumistUITestProgressLog", Self.pinchRecord] + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
@@ -34,8 +34,7 @@ final class PhotoGridUITests: XCTestCase {
     /// it), with every year taken in: a trial year left on by a test before shows nothing in
     /// "Unsortiert" ("Alles sortiert", the demo library has no photos of this year).
     private func prepare(_ test: String) {
-        // The analysed library (rebuild stage S4): these tests do not test the analysis.
-        launch([UITestOnboarding.analysedLibrary])
+        launch()
         UITestOnboarding.completeIfNeeded(app, in: test)
         let idle = UITestWait.holds(timeout: 120) { UITestScreens.Analysis.isIdle(app) }
         print(idle ? "UI_STEP_OK \(test): start page at rest" : "UI_STEP_MISSING \(test): start page at rest")

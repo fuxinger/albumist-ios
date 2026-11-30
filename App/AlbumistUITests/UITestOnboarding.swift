@@ -39,16 +39,6 @@ enum UITestOnboarding {
         }
     }
 
-    /// The launch argument of the analysed demo library (rebuild stage S4,
-    /// `AnalysedLibraryAnalyzer` in the app): the demo library's photos get fixed analysis results
-    /// instead of Vision's, the rest of the analysis runs as always, so the library is analysed
-    /// in seconds instead of 2-5 minutes. Only in the launches that prepare the library for a
-    /// test that does not test the analysis (`prepare`, `completeIfNeeded`'s caller); never in
-    /// AlbumistFlowUITests.test1_FullFlow, in the stress test (DeviceConditionUITests.test12) or
-    /// in a launch whose analysis a test watches (a rebuild under a heat script, the speed
-    /// measurement), which keep Vision. `AnalysedLibrarySourceTests` (Linux) checks both sides.
-    static let analysedLibrary = "-AlbumistUITestAnalysedLibrary"
-
     /// AlbumistFlowUITests.test1_FullFlow.
     static let fullFlow = Markers("full-flow")
     /// AccessibilityUITests.test1_OnboardingAtLargestTextInDarkMode (run 43823834271: a UI
@@ -80,8 +70,7 @@ enum UITestOnboarding {
     /// Onboarding, demo library and first analysis, when the app still shows its welcome
     /// screen, or only the demo library and its analysis when the app is past the onboarding
     /// but still offers it (as `onboardAndSeed` in AccessibilityUITests). Returns true when it
-    /// had to do either. The caller's launch passes `analysedLibrary` where its test does not
-    /// test the analysis (rebuild stage S4): the analysis it waits for then takes seconds.
+    /// had to do either.
     ///
     /// UI run 43893790053 (group "flow-other"): the runner ended in test 2 right after it tapped
     /// "Beispiel-Mediathek anlegen"; tests 3 to 7 found the app past its welcome screen and ran

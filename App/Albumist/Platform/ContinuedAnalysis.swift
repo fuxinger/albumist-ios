@@ -38,6 +38,8 @@ private struct ContinuedTaskShared: Sendable {
     /// Where the run stands, for "Öffne Albumist, dann geht es bei 2.431 von 5.683 Fotos
     /// weiter." (M4, T10) when iOS ends the time.
     var waitBody = ""
+    /// The latest run's number (`BackgroundTimeGate.run`): a task shows only the run it was asked for.
+    var run = 0
 }
 
 /// Completes the system task exactly once (the loop and the expiration may race).
@@ -74,6 +76,9 @@ enum ContinuedAnalysis {
     static var isActive: Bool { status == .running }
     /// The last request, so a refused or pending one is not repeated with every progress step.
     private static var lastRequest: Date?
+    /// Why the latest run started, and whether it may ask (only a run the user started: App
+    /// Store review 29.11.2026, 2.5.4; `BackgroundTimeGate`).
+    private(set) static var gate = BackgroundTimeGate()
 
     /// A new identifier for every request, under the prefix Info.plist permits.
     nonisolated static func makeIdentifier() -> String {
@@ -88,6 +93,7 @@ enum ContinuedAnalysis {
     static func publish(_ analysis: AppModel.AnalysisState, finish: FinishEstimate?) {
         // Every run counts for the battery use, the overnight refinement too.
         BatteryLog.analysisChanged(analysis)
+        if !analysis.isRunning { gate.runEnded() }
         // The overnight refinement seen in the app is not the run a task shows: a task of a run
         // in the app that has not seen its end yet must not take over its bar (review of d744b74).
         guard !analysis.refining else { return }
@@ -110,28 +116,47 @@ enum ContinuedAnalysis {
         }
     }
 
+    /// A run starts (`AppModel.startAnalysisNow`; the overnight refinement with `.automatic`),
+    /// right after `isRunning` is set: its cause decides whether it may ask for background time.
+    static func runStarted(cause: AnalysisStartCause) {
+        let run = gate.runStarted(cause: cause)
+        shared.withLock { $0.run = run }
+        logRunStart()
+    }
+
+    /// The diagnostic report's "last run start" (kept across launches).
+    private static func logRunStart() {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        BackgroundRunLog.update { $0.lastRunStart = "\(stamp) \(gate.summary)" }
+    }
+
     /// Called with every scene change (`AlbumistApp`).
     static func sceneChanged(onScreen: Bool) {
         shared.withLock { $0.onScreen = onScreen }
         BatteryLog.sceneChanged(onScreen: onScreen)
     }
 
-    /// Asks for background time for the running analysis. Only while the app is on screen
-    /// (iOS starts these tasks from the foreground); repeated calls do nothing while a task
-    /// runs or a request was made less than a minute ago.
+    /// Asks for background time for the running analysis. Only for a run the user started
+    /// (`BackgroundTimeGate`: Apple asks for a person's action) and only while the app is on
+    /// screen (iOS starts these tasks from the foreground); repeated calls do nothing while a
+    /// task runs or a request was made less than a minute ago.
     static func begin() {
         MainThreadWatch.shared.section("background time request") { beginNow() }
     }
 
     private static func beginNow() {
+        let analysis = AppModel.shared.analysis
+        guard gate.mayAsk(running: analysis.isRunning, refining: analysis.refining) else { return }
         guard !isActive, UIApplication.shared.applicationState == .active else { return }
         if let lastRequest, Date().timeIntervalSince(lastRequest) < 60 { return }
         lastRequest = Date()
+        let run = gate.asked()
+        logRunStart()
         // A new request: what iOS said to an earlier one no longer holds for the card.
         if status == .refused { status = .idle }
         let identifier = makeIdentifier()
         BackgroundRunLog.update { $0.requested += 1 }
-        guard registerHandler(for: identifier) else {
+        guard registerHandler(for: identifier, run: run) else {
             BackgroundRunLog.update { $0.refused += 1; $0.lastRefusal = "not registered" }
             status = .refused
             return
@@ -159,9 +184,9 @@ enum ContinuedAnalysis {
     /// registered only once per identifier, and only a registered one is started).
     /// Nonisolated on purpose: iOS calls the handler on a background queue, and a closure
     /// made on the main actor would be checked for the main thread there and stop the app.
-    nonisolated private static func registerHandler(for identifier: String) -> Bool {
+    nonisolated private static func registerHandler(for identifier: String, run taskRun: Int) -> Bool {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
-            run(task)
+            run(task, for: taskRun)
         }
     }
 
@@ -192,8 +217,9 @@ enum ContinuedAnalysis {
         }
     }
 
-    /// Nonisolated: the system calls the handler on a background queue.
-    nonisolated private static func run(_ task: BGTask) {
+    /// Nonisolated: the system calls the handler on a background queue. `taskRun`: the run the
+    /// request was for; a run that starts after it is not shown on this task.
+    nonisolated private static func run(_ task: BGTask, for taskRun: Int) {
         guard let continued = task as? BGContinuedProcessingTask else {
             task.setTaskCompleted(success: false)
             return
@@ -206,10 +232,11 @@ enum ContinuedAnalysis {
             var shownSubtitle = ""
             while !Task.isCancelled {
                 let state = shared.withLock { $0 }
-                switch heartbeat.step(now: Date(), running: state.running, fraction: state.fraction) {
+                let shows = BackgroundTimeGate.taskShows(run: taskRun, current: state.run, running: state.running)
+                switch heartbeat.step(now: Date(), running: shows, fraction: state.fraction) {
                 case .report(let units):
                     box.task.progress.completedUnitCount = units
-                    if !state.subtitle.isEmpty, state.subtitle != shownSubtitle {
+                    if shows, !state.subtitle.isEmpty, state.subtitle != shownSubtitle {
                         shownSubtitle = state.subtitle
                         box.task.updateTitle(title, subtitle: state.subtitle)
                     }
@@ -240,7 +267,8 @@ enum ContinuedAnalysis {
             // Posted here, before the task is handed back: right after it, iOS may hold the
             // app, and work queued for the main thread would wait until Albumist is opened.
             let state = shared.withLock { $0 }
-            if state.running, !state.onScreen { postPausedNotification(body: state.waitBody) }
+            let shows = BackgroundTimeGate.taskShows(run: taskRun, current: state.run, running: state.running)
+            if shows, !state.onScreen { postPausedNotification(body: state.waitBody) }
             if box.complete(success: true) {
                 Task { @MainActor in ended("expired", fraction: state.fraction) }
             }

@@ -80,8 +80,8 @@ struct ScreenImageTests {
     static let typedSearch = "Roma 2024 qwzx"
 
     /// Tall enough for the longest page at the largest text size (the settings, about 10,800 pt
-    /// in Mac proof 7); a page that
-    /// does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
+    /// in Mac proof 7); a page that does not fit fails (`RenderedScreen.overflow`), as it would
+    /// be checked only in part.
     static let pageHeight: CGFloat = 12_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.

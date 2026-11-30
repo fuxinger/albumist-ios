@@ -766,12 +766,31 @@ jobs:
       - name: Upload video of the sorting show
         if: always() && matrix.video && hashFiles('build/sorting-show.mp4') != ''
         timeout-minutes: 5
+        # A slow upload of the video never makes a green group red (second review of S5).
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sorting-show-video
           path: build/sorting-show.mp4
           retention-days: 14
           # "Re-run failed jobs" uploads it again under the same name.
+          overwrite: true
+      - name: Upload test output
+        # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
+        # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
+        # 140302168847, 27.11.). The verdict reads it when the job log is missing
+        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
+        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs". Before the
+        # result bundles (up to 15 min, Z24), so the job's limit cannot cut it off (second review).
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          path: build/ui-tests-out.txt
+          retention-days: 14
+          if-no-files-found: ignore
           overwrite: true
       - name: Upload results
         # Crash logs, screens and attachments of a failed test are in the result bundles.
@@ -791,22 +810,6 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           # "Re-run failed jobs" uploads it again under the same name.
-          overwrite: true
-      - name: Upload test output
-        # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
-        # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
-        # 140302168847, 27.11.). The verdict reads it when the job log is missing
-        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
-        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs".
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 5
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
-          path: build/ui-tests-out.txt
-          retention-days: 14
-          if-no-files-found: ignore
           overwrite: true
       - name: Keep the retry record for the run summary
         # build/flaky-*.json: repeats after a simulator failure and the tests that passed only

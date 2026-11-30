@@ -59,7 +59,7 @@ struct ScreenImageTests {
             case .suggestions, .suggestion: return trips
             case .atlas: return ["atlas.country"]
             case .atlasShare: return ["Vorschau des Teilen-Bilds", "Preview of the share image"]
-            case .country: return ["Italien", "Italy"]
+            case .country: return ["2024"] // a year heading of its photos: the title alone shows on an empty page
             case .library: return ["library.photo"]
             case .photoViewer: return ["viewer.close"]
             case .albums: return ["album.", "albums.", "Albumist"]

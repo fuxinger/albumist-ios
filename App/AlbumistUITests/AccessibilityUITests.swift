@@ -176,7 +176,11 @@ final class AccessibilityUITests: XCTestCase {
         continueAfterFailure = true
         launch()
         // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
-        if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) { check("audit onboarding welcome") }
+        if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) {
+            check("audit onboarding welcome")
+        } else {
+            print("UI_FACT audit onboarding welcome not shown: the app was past it (a repeat), not audited here")
+        }
         onboardAndSeed(checking: false)
         walk("audit", .german, short: true)
         auditSearch("audit")
@@ -261,7 +265,8 @@ final class AccessibilityUITests: XCTestCase {
         }
         // Sheets in a fitting size (DS-12b): at the largest text size every sheet opens full
         // height (half a screen would show two lines); "Analyse" from the start page's line.
-        if tag == "xxxl" {
+        // test6 walks the largest text as "audit en xxxl dark" (second review of S5: "xxxl" alone never matched).
+        if tag.contains("xxxl") {
             if UITestScreens.Analysis.openSheet(app) {
                 let done = app.buttons["analysis.summary.done"]
                 let top = done.exists ? done.frame.minY : -1
@@ -308,11 +313,13 @@ final class AccessibilityUITests: XCTestCase {
             backOnStartPage(w, "\(tag) suggestions")
         }
 
-        // "Dein Startpaket" opens the plan; going back gives its picks back. Once a starter set
-        // has been applied (test 3) the page no longer offers it.
+        // "Dein Startpaket" opens the plan; going back gives its picks back. Nothing is applied
+        // any more before (test 3 went to the image tests, S5), so a start page without it means
+        // the plan's preview goes unaudited: red (second review of S5).
         let starter = UITestScreens.StartPage.starterSet(app)
         if !starter.waitForExistence(timeout: 8) {
-            print("UI_STEP_SKIPPED \(tag) starter plan (no starter set on the start page)")
+            print("UI_STEP_MISSING \(tag) starter plan (no starter set on the start page)")
+            XCTFail("\(tag): no starter set on the start page, the plan's preview was not audited")
         } else if tap(starter, "\(tag) open starter plan", timeout: 10) {
             let planShown = app.navigationBars[w.planTitle].waitForExistence(timeout: 20)
             // A tap on the clear part of a row (largest text) that missed would otherwise pass

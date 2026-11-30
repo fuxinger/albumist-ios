@@ -62,6 +62,16 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Boot simulator
+        # As ui.yml's "Fresh simulator" (booted and settled before the first launch): on a cold
+        # simulator the first launch of a UI test timed out (run 46504132086: the app process
+        # started 83 s after the launch, XCUITest gave up after 190 s).
+        timeout-minutes: 15
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
+          perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$UDID" -b > /dev/null
+          python3 .github/scripts/ui_tests.py settle --udid "$UDID"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Build and run the proof
         run: |

@@ -717,8 +717,10 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
   roten Kerntests seinen Lauf. Hat eine Prüfung mehrere Läufe auf dem Commit (CIs und der eigene Kerntest-Job von
   `ui.yml`, ein neu geöffneter Pull Request, ein Neustart), zählt der neueste mit Ergebnis: ein noch laufender
   neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Rauchtests hält auch den vollen Lauf
-  desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). Fehlend oder unlesbar
-  hält nie auf; höchstens 4 Min. plus ein Lesen. Belegt mit den echten Prüfergebnissen von sechs Commits (rot:
+  desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). War das Rot kein
+  Test, sondern Technik (apt in „Install SQLite headers“, ein Download, der Runner; am 19.11. viermal), wird dieser
+  Linux-Job einmal neu gestartet; sein neuer Lauf ist dann der neueste und zählt, danach der UI-Lauf (Zweitprüfung
+  von A71, Runde 2, M1). Fehlend oder unlesbar hält nie auf; höchstens 4 Min. plus ein Lesen. Belegt mit den echten Prüfergebnissen von sechs Commits (rot:
   13725a99, 4a10b6f5, be07af56; grün: 87828a0b, 7bd7f2a7, dc4d82b7); die Verdrahtung prüft `test_workflows.py`
   `LinuxGateWiringTests`. Der Mac-Job von CI (Entwürfe, main, von Hand) wartet seit A71 auch auf SwiftLint.
 - **Prüfzeilen als Skript mit echten Ausgaben**: Der deutsche Bildlauf zählt mit `screen_pass.py`, getestet an

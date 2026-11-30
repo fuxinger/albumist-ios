@@ -81,7 +81,8 @@ def gate(read, wait=WAIT, sleep=time.sleep, clock=time.monotonic, poll=POLL):
             names = ", ".join(red)
             return 1, [f"LINUX_GATE red: {names}",
                        f"::error title=Linux checks red::{names} failed on this commit: no Mac run "
-                       "(fix it on Linux first, A71)"]
+                       "(fix it on Linux first, A71; if it failed on the machinery, not a test, e.g. apt or a "
+                       "download: re-run that job once, then this run)"]
         waited = clock() - start
         if not pending or waited >= wait:
             note = f", still running after {waited:.0f} s: {', '.join(pending)}" if pending else ""

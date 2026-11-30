@@ -75,6 +75,8 @@ class LinuxGateTests(unittest.TestCase):
                 self.assertEqual(status, 1)
                 self.assertEqual(out[0], f"LINUX_GATE red: {name}")
                 self.assertIn("no Mac run", out[1])
+                # M1 (second review, round 2): a red of the machinery is re-run once, not fixed in a commit.
+                self.assertIn("re-run that job once, then this run", out[1])
                 self.assertEqual(clock.slept, [])
 
     def test_the_green_commits_run_at_once(self):

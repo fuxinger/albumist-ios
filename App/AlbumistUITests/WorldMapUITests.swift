@@ -215,6 +215,9 @@ final class WorldMapUITests: XCTestCase {
                 if tap(page("worldmap.sheet.close"), "back to the trips \(look)"),
                    tap(page("worldmap.countryList"), "atlas \(look)", timeout: 10),
                    UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas \(look)", timeout: 30) {
+                    // At the largest text the map and the number fill the screen: up to the tiles first.
+                    let tile = page("atlas.tile.trips")
+                    for _ in 0..<4 where !(tile.exists && tile.isHittable) { app.swipeUp() }
                     shot("w9-atlas-\(look)")
                 }
             }

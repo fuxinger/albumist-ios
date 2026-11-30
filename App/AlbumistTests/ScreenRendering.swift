@@ -276,6 +276,8 @@ enum ScreenTree {
             kind = .button
         } else if traits.contains(.link) {
             kind = .link
+        } else if traits.contains(.header) {
+            kind = .header
         } else if traits.contains(.staticText) {
             kind = .text
         } else if traits.contains(.image) {

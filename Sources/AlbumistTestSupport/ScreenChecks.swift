@@ -23,7 +23,9 @@ import CoreGraphics
 public enum ScreenChecks {
     /// What an element of the accessibility tree is, from its traits.
     public enum Kind: String, Sendable {
-        case text, button, link, image, other
+        /// A section header: its frame is the header's row with padding (343 x 40 on a small
+        /// iPhone, PR #53 core run 46393720937), not one line of its text.
+        case text, header, button, link, image, other
     }
 
     /// One element of the accessibility tree: what VoiceOver reads and where it is on the screen.
@@ -124,6 +126,9 @@ public enum ScreenChecks {
                 return [(.offSide, "screen \(Int(screen.minX))-\(Int(screen.maxX))")]
             }
             return cutOnOneLine(label, frame: element.frame, fonts: fonts).map { [(.cutOnOneLine, $0)] } ?? []
+        case .header:
+            // A section header wraps; its frame's height names no text style, so no one-line check.
+            return runsOffSide(element.frame, screen: screen, shelves: shelves) ? [(.offSide, "screen \(Int(screen.minX))-\(Int(screen.maxX))")] : []
         case .image, .other:
             return []
         }

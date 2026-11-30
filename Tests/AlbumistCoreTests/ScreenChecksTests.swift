@@ -131,6 +131,18 @@ struct ScreenChecksTests {
         #expect(cut == "needs 191 pt in subheadline on one line, has 120")
     }
 
+    /// "Das hat Albumist geändert" over the receipt's changes (PR #53, core run 46393720937): the
+    /// header's frame is its padded row, 343 x 40, near one largeTitle line; the picture showed it whole.
+    @Test func aSectionHeaderIsNotJudgedByItsRowHeight() {
+        let row = CGRect(x: 16, y: 271, width: 343, height: 40)
+        let label = "Das hat Albumist geändert"  // 25 characters: 466 pt in the fake largeTitle
+        #expect(findings([.init(.header, label, frame: row)]).isEmpty)
+        #expect(findings([.init(.text, label, frame: row)]) == [.cutOnOneLine])
+        // Off the side is still a finding, and so is a German word in English.
+        #expect(findings([.init(.header, "Roma", frame: CGRect(x: 366, y: 271, width: 140, height: 40))]) == [.offSide])
+        #expect(findings([.init(.header, label, frame: row)], english: true).contains(.germanWord))
+    }
+
     /// At the largest size the lines are taller; a two-line caption is no single title line.
     @Test func theOneLineCheckFollowsTheTextSize() {
         let fonts = Self.fonts(scale: 2.9)

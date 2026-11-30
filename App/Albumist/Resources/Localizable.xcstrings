@@ -1041,6 +1041,16 @@
         }
       }
     },
+    "Albumist ist sich hier nicht sicher. Du entscheidest, nichts passiert von selbst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is not sure about these. You decide; nothing happens by itself."
+          }
+        }
+      }
+    },
     "Albumist kann Alben nur anlegen, wenn du alle Fotos freigibst." : {
       "localizations" : {
         "en" : {
@@ -1687,6 +1697,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puts the photos back into the album."
+          }
+        }
+      }
+    },
+    "Noch in keinem passenden Album." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in a matching album yet."
+          }
+        }
+      }
+    },
+    "Offen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "Zählen nicht mit. Du kannst sie jederzeit zurückholen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They do not count. You can bring them back at any time."
           }
         }
       }

@@ -41,4 +41,19 @@ struct UsabilityRestSourceTests {
         let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
         #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
     }
+
+    /// U-11: the tab "Unsortiert" does not say "Unsortiert" twice; the chosen filter says in a
+    /// sentence what it shows, "Unsicher" too.
+    @Test func theUnsortedTabsFiltersSayWhatTheyShow() throws {
+        let words = try Self.code("App/Albumist/DesignSystem/Presentation.swift")
+        let label = try #require(AppSource.body(of: ["extension InboxBucket", "var label: LocalizedStringKey"], in: words))
+        #expect(label.contains("case .unorganized: \"Offen\""), "\(label)")
+        let note = try #require(AppSource.body(of: ["extension InboxBucket", "var filterNote: LocalizedStringKey?"], in: words))
+        for filter in [".unorganized: \"", ".uncertain: \"", ".ignored: \""] {
+            #expect(note.contains("case \(filter)"), "\(filter): \(note)")
+        }
+        let library = try Self.code("App/Albumist/Views/LibraryView.swift")
+        #expect(library.contains("if let note = bucket.filterNote { Text(note) }"))
+        #expect(library.contains(".navigationTitle(\"Unsortiert\")"))
+    }
 }

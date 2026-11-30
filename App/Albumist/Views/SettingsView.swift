@@ -364,6 +364,65 @@ struct HistoryRow: View {
             .padding(.vertical, Theme.Spacing.xs)
         }
         .accessibilityIdentifier("history.row")
+        .modifier(HistoryRowUndo(plan: plan))
+    }
+}
+
+/// "Rückgängig machen" on a history row itself (usability review U-12: four steps to it, its
+/// button at the end of the receipt): a swipe from the trailing edge and the row's long press,
+/// as Apple's lists offer their frequent action. Asked first with the receipt's question
+/// (`PlanReceiptView`), whether iOS asks too, after full access is checked; nothing changes
+/// without the confirmation. Only where the receipt offers it (`PlanReceipt.offersUndo`).
+struct HistoryRowUndo: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var plan: ChangePlan
+    @State private var asking = false
+    @State private var confirm = false
+    @State private var deletes = false
+
+    private var offered: Bool {
+        PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if offered {
+                    Button(role: .destructive) { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                    .accessibilityIdentifier("history.row.undo")
+                }
+            }
+            .contextMenu {
+                if offered {
+                    Button(role: .destructive) { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                }
+            }
+            .confirmationDialog("Diese Änderungen rückgängig machen?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Rückgängig machen", role: .destructive) {
+                    Task {
+                        await model.undo(plan)
+                        await model.refreshDerived()
+                    }
+                }
+            } message: {
+                DeleteQuestionNote.message(Text("Alben und Zuordnungen von Albumist werden entfernt."), deletes: deletes)
+            }
+    }
+
+    /// As the receipt's `askUndo`: full access first, then whether iOS will ask as well.
+    private func ask() {
+        guard !asking else { return }
+        asking = true
+        Task {
+            guard await model.changesHaveFullAccess() else { asking = false; return }
+            deletes = await model.undoDeletesCollections(plan)
+            asking = false
+            confirm = true
+        }
     }
 }
 

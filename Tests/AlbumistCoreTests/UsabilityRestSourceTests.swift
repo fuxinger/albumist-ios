@@ -1,0 +1,44 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// The rest of the usability review of 28.11.2026 (U-07 to U-14, draft for Fuchs 30.11.): what
+/// only the App's screens show. The App does not build on Linux, so these read its code; the
+/// rules behind them have their own tests in the core.
+@Suite("Usability review, U-07 to U-14")
+struct UsabilityRestSourceTests {
+    static func code(_ path: String) throws -> String {
+        AppSource.code(try AppSource.read(path), keepStrings: true)
+    }
+
+    /// U-14: without access, "Weiter" is as big as a main button and says what comes next.
+    @Test func noAccessSaysWhatWeiterDoes() throws {
+        let view = AppSource.code(try #require(AppSource.body(of: "struct NoPhotoAccessView",
+                                                              in: try AppSource.read("App/Albumist/Views/RootView.swift"))),
+                                  keepStrings: true)
+        let button = try #require(view.range(of: ".accessibilityIdentifier(\"access.continue\")"))
+        let before = String(view[..<button.lowerBound])
+        #expect(before.contains(".controlSize(.large)"), "\(before)")
+        #expect(before.contains("Text(\"Weiter\").frame(maxWidth: .infinity)"), "\(before)")
+        #expect(view.contains("Text(\"Danach fragt iOS, ob Albumist deine Fotos lesen darf.\")"))
+    }
+
+    /// U-12: a history row offers "Rückgängig machen" by swipe and long press, by the receipt's
+    /// rule and with the receipt's question; the receipt's button asks the same rule.
+    @Test func aHistoryRowTakesAChangeBack() throws {
+        let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
+        let row = try #require(AppSource.body(of: "struct HistoryRow: View", in: settings))
+        #expect(row.contains(".modifier(HistoryRowUndo(plan: plan))"), "\(row)")
+        let undo = try #require(AppSource.body(of: "struct HistoryRowUndo: ViewModifier", in: settings))
+        #expect(undo.contains("PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id))"))
+        #expect(undo.contains(".swipeActions(edge: .trailing, allowsFullSwipe: false)"))
+        #expect(undo.contains(".contextMenu"))
+        #expect(undo.contains(".confirmationDialog(\"Diese Änderungen rückgängig machen?\""))
+        #expect(undo.contains("await model.changesHaveFullAccess()"))
+        #expect(undo.contains("deletes = await model.undoDeletesCollections(plan)"))
+        // The undo itself only from the dialog's button.
+        #expect(undo.components(separatedBy: "await model.undo(plan)").count - 1 == 1)
+        let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
+        #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
+    }
+}

@@ -371,8 +371,7 @@ struct PlanReceiptView: View {
                     Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
                 }
             }
-        } else if !receipt.isUndo && !model.undonePlans.contains(plan.id)
-                    && (plan.status == .completed || plan.status == .completedWithErrors) {
+        } else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {
             Section {
                 Button(role: .destructive) { askUndo() } label: {
                     Text("Rückgängig machen").checkingBeside(askingUndo)

@@ -1181,6 +1181,16 @@
         }
       }
     },
+    "Danach fragt iOS, ob Albumist deine Fotos lesen darf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next, iOS asks whether Albumist may read your photos."
+          }
+        }
+      }
+    },
     "Das Album konnte nicht angelegt werden. Versuch es gleich noch einmal." : {
       "localizations" : {
         "en" : {

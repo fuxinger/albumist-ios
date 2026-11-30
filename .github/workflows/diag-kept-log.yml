@@ -1,0 +1,31 @@
+name: Diagnose kept log (temporary)
+
+# Temporary, removed before the pull request: prints the failing lines of a UI group's kept
+# output (artifact ui-out-*) when GitHub stored no job log (PR #49, accessibility job
+# 141649364186, 30.11.). Linux only.
+on:
+  push:
+    branches: ['claude/mac-proof-**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-out-accessibility-attempt-1
+          run-id: 46358257049
+          github-token: ${{ github.token }}
+          path: kept
+      - name: Failing lines
+        run: |
+          f=kept/ui-tests-out.txt
+          wc -l "$f"
+          grep -nE "UI_RESULT|UI_LIVE|A11Y_FAIL|UI_FLAKY|failed|Timed out|hung|Restarting|UI_VERDICT|crash" "$f" | cut -c1-400 | head -150
+          echo "---- tail"
+          tail -60 "$f" | cut -c1-400

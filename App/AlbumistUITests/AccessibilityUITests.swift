@@ -420,7 +420,11 @@ final class AccessibilityUITests: XCTestCase {
         }
 
         // Travel atlas and the share image
-        if tap(button(w.atlas), "\(tag) open atlas", timeout: 20), opened(app.navigationBars[w.atlas], "\(tag) atlas") {
+        // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
+        // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
+        if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
+           tap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
+           opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
             sleep(3)
             check("\(tag) atlas", english: english)

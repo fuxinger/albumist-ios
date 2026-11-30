@@ -31,6 +31,8 @@ struct StartSections: View {
     var rebuilding: Bool
     /// An analysis runs that may bring suggestions (`AppModel.analysisMayBringSuggestions`).
     var analysing: Bool
+    /// Opens the map from "Deine Welt" (`OverviewView` presents it).
+    var openMap: () -> Void
 
     @State private var visit = StartVisit()
     /// The suggestion whose preview ("Ergänzen …") is being made.
@@ -161,8 +163,8 @@ struct StartSections: View {
         case .row(let row):
             self.row(row, page: page, proposals: proposals)
         case .atlas:
-            // "Deine Welt" under the trips; the map strand draws the entry itself.
-            AtlasTeaser(onOpen: { Navigator.push(.atlas, on: navigator) })
+            // "Deine Welt" under the trips: opens the map; its list of countries is the atlas.
+            AtlasTeaser(onOpen: openMap)
                 .accessibilityIdentifier("startPage.atlas")
                 .padding(.horizontal, Theme.Spacing.l)
         case .caughtUp:

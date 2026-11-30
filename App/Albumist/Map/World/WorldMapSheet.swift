@@ -10,6 +10,8 @@ struct WorldMapSheet: View {
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
     let onPlay: (MapTrip) -> Void
+    /// "Alle Länder als Liste" (A43): the atlas list stays one tap away. Hidden when nil.
+    var onCountryList: (() -> Void)?
     @State private var story: WorldPhotoStory?
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
@@ -161,6 +163,18 @@ struct WorldMapSheet: View {
         if trips.isEmpty && data.loaded {
             ContentUnavailableView("Noch keine Reisen", systemImage: "map",
                                    description: Text("Sobald Albumist Reisen in deinen Fotos findet, stehen sie hier und auf der Karte."))
+        }
+        // Under the title, not after the trips: with twenty trips the end of the list is far
+        // below the sheet's 42 %, and the list is how people found their countries before.
+        if let onCountryList {
+            Button(action: onCountryList) {
+                Label("Alle Länder als Liste", systemImage: "list.bullet").font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityIdentifier("worldmap.countryList")
         }
         LazyVStack(spacing: Theme.Spacing.s) {
             ForEach(trips) { tripRow($0) }

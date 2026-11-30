@@ -1398,7 +1398,7 @@ final class DeviceConditionUITests: XCTestCase {
         timed("scroll library", limit: 20, { for _ in 0..<6 { app.swipeUp() } }, until: { libraryPhotos.firstMatch.exists })
         shot("24-large-library")
         timed("start page tab", limit: 10, { tabButton("Vorschläge").tap() }, until: { UITestScreens.Analysis.line(app).exists })
-        let atlas = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "startPage.atlas", "Reise-Atlas")).firstMatch
+        let atlas = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "startPage.atlas", "Deine Welt")).firstMatch
         // Found and brought clear of the tab bar before the clock starts: the time is how long
         // the atlas takes to open, not how long XCTest takes to read the busy start page (UI run
         // 45759464360: the start page with 3,000 photos showed the card, yet no swipe and no tap
@@ -1413,13 +1413,25 @@ final class DeviceConditionUITests: XCTestCase {
         // its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
         // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
         // opened in 31 s. So the tap goes to the middle of the part between the bars.
-        timed("atlas", limit: 15, {
+        // Since A43 the card "Deine Welt" opens the map ("map"); its "Alle Länder als Liste"
+        // opens the atlas ("atlas", the list of countries the step measured before).
+        let worldMap = app.buttons["worldmap.all"]
+        timed("map", limit: 15, {
             guard found else { return }
             UITestScreens.Cards.reach(atlas, in: app)
             let point = Self.visibleMiddle(of: atlas.frame, below: app.navigationBars.firstMatch, above: app.tabBars.firstMatch)
             print("UI_FACT large atlas entry at the tap: hittable \(atlas.isHittable), frame \(atlas.frame), "
                   + "bar ends at y \(Int(app.navigationBars.firstMatch.frame.maxY)), tap at y \(Int(point.y))")
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+        }, until: { worldMap.exists })
+        // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
+        // "atlas" stays the time from the tap to the atlas (second review of A43).
+        let countryList = app.buttons["worldmap.countryList"]
+        timed("map sheet", limit: 15, {}, until: { countryList.exists })
+        shot("25a-large-map")
+        timed("atlas", limit: 15, {
+            guard countryList.exists else { return }
+            countryList.tap()
         }, until: { app.navigationBars["Reise-Atlas"].exists })
         // pacing: kept, the atlas map draws its tiles before the screenshot (no element shows it)
         sleep(2)

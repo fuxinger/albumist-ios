@@ -3,7 +3,7 @@ import Testing
 
 /// An error is said once for each time it happened, on a screen that shows it (senior review 4,
 /// V-04; Fable round 1, M2). The App wires it in `ErrorNote` and `ErrorAnnouncer`
-/// (`VoiceOverEscapeAndAnnouncementSourceTests`).
+/// (`VoiceOverAnnouncementSourceTests`).
 @Suite("Error announcement")
 struct ErrorAnnouncementTests {
     @Test func aNewErrorOnScreenIsSaid() {

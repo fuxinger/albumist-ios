@@ -7,7 +7,7 @@ import AlbumistTestSupport
 /// VoiceOver says. What only a device shows (the words heard, the focus) is on the review's list
 /// for an iPhone with VoiceOver.
 @Suite("VoiceOver: escape, waiting and announcements")
-struct VoiceOverEscapeAndAnnouncementSourceTests {
+struct VoiceOverAnnouncementSourceTests {
     private static let world = "App/Albumist/Map/World/"
 
     private func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }

@@ -16,7 +16,9 @@ extension DecisionLifecycleTests {
 
     /// Applies the recommended English suggestions, then gives every album Albumist made the name
     /// an earlier version would have given it (also in Albumist's records, as that version left them).
-    func madeUnderOldNames() async throws -> (World, [ConfirmedProposal], [CollectionID: String]) {
+    struct Made { let world: World, items: [ConfirmedProposal], oldNames: [CollectionID: String] }
+
+    func madeUnderOldNames() async throws -> Made {
         let w = try await world(language: .english)
         _ = try await w.pipeline.run()
         let items = acceptSafe(try #require(try await w.pipeline.latestProposals()))
@@ -33,7 +35,7 @@ extension DecisionLifecycleTests {
         #expect(oldNames.count >= 1)
         try await w.store.saveManagedAlbums(states)
         await w.reader.set(inventory: try await w.library.currentInventory())
-        return (w, items, oldNames)
+        return Made(world: w, items: items, oldNames: oldNames)
     }
 
     /// Nothing planned, every album keeps its old name, and no album was added.
@@ -54,7 +56,8 @@ extension DecisionLifecycleTests {
     }
 
     @Test func anAlbumMadeUnderAnOlderEnglishNameStaysItsSuggestionsAlbum() async throws {
-        let (w, items, oldNames) = try await madeUnderOldNames()
+        let made = try await madeUnderOldNames()
+        let w = made.world, items = made.items, oldNames = made.oldNames
         // The new names differ from the old ones: the names alone could not find the albums.
         #expect(!items.contains { $0.proposal.title == Self.oldEnglishName })
         let states = try await w.store.managedAlbums()
@@ -65,7 +68,8 @@ extension DecisionLifecycleTests {
     /// Without Albumist's records (lost with the database, before a restore): the photos in the
     /// album still find it, so no album is made twice under the new name.
     @Test func withoutRecordsTheContentStillFindsTheOldNamedAlbum() async throws {
-        let (w, items, oldNames) = try await madeUnderOldNames()
+        let made = try await madeUnderOldNames()
+        let w = made.world, items = made.items, oldNames = made.oldNames
         try await w.store.saveManagedAlbums([])
         try await expectKept(w, items, oldNames, albumCount: try await w.library.currentInventory().albums.count)
     }

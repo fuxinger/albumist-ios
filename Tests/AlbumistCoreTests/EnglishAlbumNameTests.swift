@@ -60,18 +60,19 @@ struct EnglishAlbumNameTests {
 
     /// German names are byte for byte what they were before the English change.
     @Test func germanNamesAreUnchanged() {
-        let cases: [(String, String, Bool, String)] = [
-            ("2026-07-12 09:00", "2026-07-12 18:00", false, "12. Juli 2026"),
-            ("2025-05-03", "2025-05-05", true, "3.–5. Mai 2025"),
-            ("2025-05-03", "2025-05-05", false, "Mai 2025"),
-            ("2026-06-30", "2026-07-02", true, "30. Juni – 2. Juli 2026"),
-            ("2026-06-30", "2026-07-02", false, "Juni–Juli 2026"),
-            ("2024-12-29", "2025-01-04", true, "29. Dezember 2024 – 4. Januar 2025"),
-            ("2024-12-29", "2025-01-04", false, "Dezember 2024 – Januar 2025"),
+        struct Case { let start: String, end: String, precise: Bool, expected: String }
+        let cases = [
+            Case(start: "2026-07-12 09:00", end: "2026-07-12 18:00", precise: false, expected: "12. Juli 2026"),
+            Case(start: "2025-05-03", end: "2025-05-05", precise: true, expected: "3.–5. Mai 2025"),
+            Case(start: "2025-05-03", end: "2025-05-05", precise: false, expected: "Mai 2025"),
+            Case(start: "2026-06-30", end: "2026-07-02", precise: true, expected: "30. Juni – 2. Juli 2026"),
+            Case(start: "2026-06-30", end: "2026-07-02", precise: false, expected: "Juni–Juli 2026"),
+            Case(start: "2024-12-29", end: "2025-01-04", precise: true, expected: "29. Dezember 2024 – 4. Januar 2025"),
+            Case(start: "2024-12-29", end: "2025-01-04", precise: false, expected: "Dezember 2024 – Januar 2025"),
         ]
-        for (start, end, precise, expected) in cases {
-            let name = de.period(start: Fixture.date(start), end: Fixture.date(end), precise: precise)
-            #expect(Array(name.utf8) == Array(expected.utf8), "\(start)…\(end): \(name)")
+        for c in cases {
+            let name = de.period(start: Fixture.date(c.start), end: Fixture.date(c.end), precise: c.precise)
+            #expect(Array(name.utf8) == Array(c.expected.utf8), "\(c.start)…\(c.end): \(name)")
         }
         let values = NamingTemplate.Values(place: Labels(.german).roadTrip("Island"), start: Fixture.date("2026-07-12"),
                                            end: Fixture.date("2026-07-12"))

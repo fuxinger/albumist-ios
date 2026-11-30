@@ -3,7 +3,7 @@ import Testing
 
 /// What VoiceOver says as the result of a run shows (senior review 4, V-03): the result's own
 /// phrases in the screen's order, after "Jetzt anlegen" as after "Rückgängig machen", partly
-/// done included. The words are the App's (`ResultText.spoken`, `VoiceOverEscapeAndAnnouncementSourceTests`).
+/// done included. The words are the App's (`ResultText.spoken`, `VoiceOverAnnouncementSourceTests`).
 @Suite("Result announcement")
 struct ResultAnnouncementTests {
     private func headline(_ kind: PlanReceipt.Kind, _ lead: ResultHeadline.Lead, _ detail: ResultHeadline.Detail?) -> ResultHeadline {

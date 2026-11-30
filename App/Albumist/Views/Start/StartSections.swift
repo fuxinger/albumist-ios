@@ -93,7 +93,8 @@ struct StartSections: View {
                 wasInBackground = true
             case .active where wasInBackground:
                 wasInBackground = false
-                if navigator?.path.isEmpty != false { beginVisit() }
+                // Not for the accessibility audit's contrast retry (`UITestSupport.keepsStartVisit`).
+                if navigator?.path.isEmpty != false, !UITestSupport.keepsStartVisit { beginVisit() }
             default:
                 break
             }

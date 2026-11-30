@@ -984,8 +984,8 @@ final class AccessibilityUITests: XCTestCase {
             let asked = Date()
             return (try? app.snapshot()) != nil && Date().timeIntervalSince(asked) < 2
         }
-        // The same screen, or no retry: coming back can rebuild a page (the start page begins a
-        // visit) or take a keyboard away (second review of 27.11.).
+        // The same screen, or no retry: coming back can take a keyboard away (second review of
+        // 27.11.). The start page keeps its visit (`-AlbumistUITestKeepVisit`, BEFUNDE A70-K10).
         let after = screenSignature()
         guard let before, let after, before == after else {
             let changed = (before ?? []).symmetricDifference(after ?? []).sorted().prefix(5)
@@ -1541,7 +1541,10 @@ final class AccessibilityUITests: XCTestCase {
         app = XCUIApplication()
         // The analysed library (rebuild stage S4) in every launch: no accessibility test tests the
         // analysis; test1 and test5 audit the screens around it, which the fixed results leave alike.
-        var arguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary] + UITestStalls.arguments(besides: [])
+        // The start page keeps its visit over the background: the contrast retry needs the same
+        // screen after it (`contrastHangRetry`, BEFUNDE A70-K10).
+        var arguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary, "-AlbumistUITestKeepVisit"]
+            + UITestStalls.arguments(besides: [])
         arguments += english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if let textSize { arguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         accessibilitySize = textSize?.contains("Accessibility") ?? false

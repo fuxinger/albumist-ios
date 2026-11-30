@@ -93,6 +93,13 @@ extension UITestSupport {
     /// time away); coming back must continue without a tap.
     static let expiresInBackground = flag("-AlbumistUITestExpireInBackground")
 
+    /// `-AlbumistUITestKeepVisit`: coming back from the background keeps the start page's visit
+    /// (`StartSections`), so the page stays as it was. Only for the one contrast retry of the
+    /// accessibility audit (`AccessibilityUITests.contrastHangRetry`): it sends the app to the
+    /// background and needs the same screen after it; a new visit made the start page 56 pt
+    /// taller and the retry could never run there (BEFUNDE A70-K10, PR #54, 30.11.2026).
+    static let keepsStartVisit = flag("-AlbumistUITestKeepVisit")
+
     // MARK: Photos
 
     /// `-AlbumistUITestUnreadable 7`: seven photos have no readable preview yet (still syncing

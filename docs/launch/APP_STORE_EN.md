@@ -55,7 +55,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,871 characters with the map, 2,696 without):
+**Description** (max 4,000; this version 2,993 characters with the map, 2,696 without):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -89,7 +89,7 @@ You also get albums for:
 
 PRIVATE BY DESIGN
 All analysis happens on your iPhone. No photo is ever uploaded, and there’s no account, no tracking, and no ads. A photo leaves the app only when you share it yourself. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service; you can turn this off in Settings.
-[MAP] The “Your World” map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips go to Apple. The same setting turns this off, too.
+[MAP] The “Your World” map loads its map images from Apple, only for the area it’s showing. Because it shows your trips, that area is usually around the places you’ve traveled: Apple learns roughly the region, as with place names. No photos or names are sent. The same setting turns this off, too.
 
 KEEPS WORKING IN THE BACKGROUND
 Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.

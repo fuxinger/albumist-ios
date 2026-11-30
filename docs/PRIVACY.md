@@ -123,8 +123,10 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
 - **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den
   Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
-  Geräts. Fotos, Albumnamen, Reisen und Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und
-  Zahlen zeichnet das iPhone selbst über die Kartenbilder. Die Karte folgt demselben Schalter
+  Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele: Apple
+  erfährt daraus ungefähr die Gegend, wie beim Geocoder. Fotos, Album- und Ortsnamen und die
+  Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über
+  die Kartenbilder. Die Karte folgt demselben Schalter
   „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
   Offline-Karte der Länder (A43, 29.11.2026).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über

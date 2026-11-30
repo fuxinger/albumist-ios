@@ -63,6 +63,12 @@ struct PromiseWordingTests {
     static let mapImagesEN = "loads its map images from Apple, only for the area it’s showing"
     static let mapDE = "Die Karte „Deine Welt“ \(mapImagesDE)"
     static let mapEN = "The “Your World” map \(mapImagesEN)"
+    /// The map shows the user's trips, so the area asked for tells Apple roughly where they went
+    /// (second review of A43, 29.11.: "no trips go to Apple" was too strong).
+    static let mapAreaDE = "Weil sie deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:"
+        + " Apple erfährt daraus ungefähr die Gegend, wie bei den Ortsnamen. Fotos und Namen gehen nicht dorthin."
+    static let mapAreaEN = "Because it shows your trips, that area is usually around the places you’ve traveled:"
+        + " Apple learns roughly the region, as with place names. No photos or names are sent."
 
     /// Whitespace folded, so a sentence wrapped across lines in Markdown is still found.
     static func flat(_ path: String) throws -> String {
@@ -168,11 +174,11 @@ struct PromiseWordingTests {
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und nicht deinen Namen", "IP-Adresse",
                                                "Einstellungen › Datenschutz › „Orte online genauer bestimmen“", "<li>\(sharingDE)",
                                                "<p>\(sharingDE)", "<li>\(mapDE). Auch das schaltest du mit demselben Schalter aus.</li>",
-                                               "<p>\(mapDE). Wie bei jedem Internetdienst", "Derselbe Schalter gilt auch für die Karte (2.4)."]),
+                                               "<p>\(mapDE). Wie bei jedem Internetdienst", "liegt dieser Ausschnitt meist um deine Reiseziele", "Derselbe Schalter gilt auch für die Karte (2.4)."]),
         ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesAppEN). This is on by default",
                                            "only coordinates and the language for place names, no photos and not your name", "IP address",
                                            "<li>\(sharingEN)", "<p>\(sharingEN)", "<li>\(mapEN). The same setting turns this off, too.</li>",
-                                           "<p>\(mapEN). As with any internet service", "The same setting also applies to the map (2.4)."]),
+                                           "<p>\(mapEN). As with any internet service", "that area is usually around the places you’ve traveled", "The same setting also applies to the map (2.4)."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesAppDE) – das kannst du in der App ausschalten.",
                                          "<h3>Länder, auf Wunsch auch Städte</h3>", sharingDE,
                                          "\(mapDE); auch das kannst du ausschalten."]),
@@ -184,9 +190,9 @@ struct PromiseWordingTests {
         ("website/pages/en/support.html", ["No. {{APP_NAME}} never uploads your photos.", "\(placeNamesAppEN); you can turn this off in the app under",
                                            sharingEN, "\(mapEN); the same setting turns this off, too."]),
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(sharingDE) \(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten",
-                                         "\(mapDE); Fotos, Albumnamen und Reisen gehen dabei nicht an Apple. Derselbe Schalter schaltet auch das aus."]),
+                                         "\(mapDE). \(mapAreaDE) Derselbe Schalter schaltet auch das aus."]),
         ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(sharingEN) \(placeNamesAppEN); you can turn this off in Settings.",
-                                         "\(mapEN); no photos, album names, or trips go to Apple. The same setting turns this off, too."]),
+                                         "\(mapEN). \(mapAreaEN) The same setting turns this off, too."]),
         // The system's question for photo access (review of bundle-i, 19.11.).
         ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert."]),
         ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed."]),

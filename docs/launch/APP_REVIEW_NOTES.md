@@ -52,7 +52,7 @@ Privacy: Photos are never uploaded, and all analysis happens on the device. If �
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
-[MAP] Map (“Your World”): The map and trip replay use the photos’ own locations. The map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips are sent. It follows the same setting as place names: with Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries.
+[MAP] Map (“Your World”): The map and trip replay use the photos’ own locations. The map loads its map images from Apple, only for the area it’s showing. As the map shows the user’s trips, that area is usually around the trip destinations, so Apple learns roughly the region, as with the geocoder; no photos, album or place names, or pins are sent. It follows the same setting as place names: with Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -106,8 +106,9 @@ dabei den Fortschritt auf dem Sperrbildschirm und kann die Aufgabe jederzeit bee
 Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen für die App erlaubt sind.
 
 **[KARTE] Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
-Die Karte lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; Fotos,
-Albumnamen und Reisen gehen nicht dorthin. Sie folgt demselben Schalter wie die Ortsnamen: Ist
+Die Karte lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Weil
+sie die Reisen zeigt, liegt dieser Ausschnitt meist um die Reiseziele, Apple erfährt also ungefähr die
+Gegend wie beim Geocoder; Fotos, Album- und Ortsnamen und die Stecknadeln gehen nicht dorthin. Sie folgt demselben Schalter wie die Ortsnamen: Ist
 Einstellungen › „Orte online genauer bestimmen“ aus, öffnet „Deine Welt“ den Reise-Atlas mit der
 Offline-Karte der Länder.
 

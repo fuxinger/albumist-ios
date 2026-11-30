@@ -85,7 +85,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.116 Zeichen mit Karte, 2.874 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 3.241 Zeichen mit Karte, 2.874 ohne):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -119,7 +119,7 @@ Dazu kommen Alben für:
 
 PRIVAT VON ANFANG AN
 Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Ein Foto verlässt die App nur, wenn du es selbst teilst. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
-[KARTE] Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; Fotos, Albumnamen und Reisen gehen dabei nicht an Apple. Derselbe Schalter schaltet auch das aus.
+[KARTE] Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Weil sie deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele: Apple erfährt daraus ungefähr die Gegend, wie bei den Ortsnamen. Fotos und Namen gehen nicht dorthin. Derselbe Schalter schaltet auch das aus.
 
 LÄUFT IM HINTERGRUND WEITER
 Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.

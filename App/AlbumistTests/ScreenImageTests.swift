@@ -110,7 +110,9 @@ struct ScreenImageTests {
             }
             #expect(shows, "\(screen.rawValue) \(variant.name): none of \(screen.expected) read back, the screen did not draw")
             let overflow = page.overflow()
-            if overflow > 1 { print("SCREEN_OVERFLOW \(screen.rawValue) \(variant.name): \(Int(overflow)) pt past \(Int(Self.pageHeight))") }
+            if overflow > 1 {
+                print("SCREEN_OVERFLOW \(screen.rawValue) \(variant.name): \(Int(overflow)) pt past \(Int(Self.pageHeight))")
+            }
             #expect(overflow <= 1, "\(screen.rawValue) \(variant.name): the page runs \(Int(overflow)) pt past \(Int(Self.pageHeight)), checked only in part")
             let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,
                                                  shelves: page.shelves(), bars: page.bars(), fonts: fonts)

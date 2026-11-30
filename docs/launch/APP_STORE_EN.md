@@ -3,8 +3,8 @@
 As of 26 Nov 2026: copyedited for native US English and checked against Apple's limits and
 spellings; every claim re-checked against the code; then an independent second review by a US
 copy editor was worked in. Replaces the version of 21 Nov.
-Lines marked **[MAP]** only once the "Your World" map is in the submitted build; until then use
-**[NO MAP]**. Same rules as the German page (`APP_STORE_DE.md`): Albumist works *for* the Photos
+Since 30 Nov the "Your World" map is in every build (#51), so the no-map lines are gone.
+Same rules as the German page (`APP_STORE_DE.md`): Albumist works *for* the Photos
 app, never against it; no absolute claims; "your photos" instead of "never a photo"; the developer
 speaks as "I"; button names exactly as in the app.
 
@@ -55,7 +55,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,993 characters with the map, 2,696 without):
+**Description** (max 4,000; this version 3,062 characters):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -69,10 +69,8 @@ Albumist shows you every album and its photos up front. Remove photos, rename al
 EVERYTHING CAN BE UNDONE
 A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
-[MAP] YOUR WORLD
-A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm film over the area.
-[NO MAP] YOUR TRAVEL ATLAS
-A world map of every country you’ve taken photos in, with a flag and photo count for each. Ready to share as an image.
+YOUR WORLD
+A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm film over the area. Plus your Travel Atlas of every country, ready to share as an image.
 
 SEARCHES BECOME ALBUMS
 Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “barbecue at Grandma’s last summer.” Turn any search into an album.
@@ -89,7 +87,7 @@ You also get albums for:
 
 PRIVATE BY DESIGN
 All analysis happens on your iPhone. No photo is ever uploaded, and there’s no account, no tracking, and no ads. A photo leaves the app only when you share it yourself. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service; you can turn this off in Settings.
-[MAP] The “Your World” map loads its map images from Apple, only for the area it’s showing. Because it shows your trips, that area is usually around the places you’ve traveled: Apple learns roughly the region, as with place names. No photos or names are sent. The same setting turns this off, too.
+The “Your World” map loads its map images from Apple, only for the area it’s showing. Because it shows your trips, that area is usually around the places you’ve traveled: Apple learns roughly the region, as with place names. No photos or names are sent. The same setting turns this off, too.
 
 KEEPS WORKING IN THE BACKGROUND
 Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
@@ -155,6 +153,12 @@ photos …” and ““Play Trip” shows a trip as a calm film” (“Play Tri
 name in `Localizable.xcstrings`). “Stop by stop” and “share your world as an image” are gone:
 only the Travel Atlas can be shared as an image (`Views/Atlas.swift`), not the map. Same wording
 in the press kit and the nomination.
+
+Map for everyone (30 Nov, #51): “Your World” opens the map in every build, so there are no
+no-map lines or markers anymore. The Travel Atlas is now one sentence under YOUR WORLD: it opens
+from “All Countries as a List” on the map, and it is the one that can be shared as an image. The
+old no-map line promised “a flag and photo count for each” country; the atlas now shows the flag
+and the year of the first visit (`Atlas.swift`, `countryRow`), so that detail is gone.
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

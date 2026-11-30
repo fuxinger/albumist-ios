@@ -53,12 +53,12 @@ Legende: ✅ ankreuzen · 🔎 ankreuzen, wenn der kurze Test am iPhone (unten) 
 **Ergebnis heute:** 2 sichere Haken, 5 nach einem kurzen Test, 2 bleiben leer (gehören nicht zu
 Albumist). Klappen die Tests, sind es 7 von 7 möglichen.
 
-## Wichtig: Karte und „Reise abspielen“ kommen noch
+## Wichtig: Karte und „Reise abspielen“
 
-Die Haken gelten für die Version, die live geht. Das neue Design ist inzwischen in `main`. Die Karte
-„Deine Welt“ (Apples flache Karte mit Stecknadeln, kein Globus) und „Reise abspielen“ gibt es bisher
-nur im TestFlight; vor „Publish“ müssen sie dasselbe erfüllen. Stand am Code laut Karte-Strang
-(29.11., `App/Albumist/Map/World/`):
+Die Haken gelten für die Version, die live geht. Das neue Design und die Karte „Deine Welt“ (Apples
+flache Karte mit Stecknadeln, kein Globus) mit „Reise abspielen“ sind seit 30.11. in `main` (#51),
+also in jeder Fassung; vor „Publish“ müssen sie dasselbe erfüllen wie der Rest. Stand am Code laut
+Karte-Strang (29.11., `App/Albumist/Map/World/`):
 
 - **Bewegung reduzieren:** Die Karte dreht und bewegt sich nie von selbst. Ist „Bewegung
   reduzieren“ an, springt sie beim Antippen einer Stecknadel, beim Start von „Reise abspielen“

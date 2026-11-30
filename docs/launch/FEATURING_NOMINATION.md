@@ -53,12 +53,11 @@ Many iPhone libraries hold thousands of photos and hardly any albums. Albumist s
 
 Trust comes first. Before anything changes, people see each album with its photos and can remove photos or rename trips. Everything can be undone, existing albums are added to rather than duplicated, and people’s photos are never edited or deleted.
 
-“Your World” puts every country, trip, and place from a library on a map and plays any trip as a calm film. [MAP]
+“Your World” puts every country, trip, and place from a library on a map and plays any trip as a calm film.
 
 Albumist feels like part of iOS: Siri checks for new photos, Spotlight finds countries, on-device Apple Intelligence understands searches like “barbecue at Grandma’s last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
 ```
-(985 Zeichen mit dem Kartenabsatz, ohne die Marke „[MAP]“; ohne Karte den dritten Absatz
-streichen: 876.)
+(985 Zeichen; die Karte ist seit 30.11. in jeder Fassung, #51.)
 
 Warum so formuliert (Zweitprüfung 26.11.): „without uploading a single photo“ statt „without a
 single photo leaving the device“, weil ab Werk Koordinaten für Ortsnamen an Apple gehen und

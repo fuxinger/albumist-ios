@@ -99,14 +99,22 @@ struct SettingsView: View {
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
                 Toggle("Orte online genauer bestimmen", isOn: $model.settings.privacy.allowOnlineGeocoding)
-                Toggle("Screenshots aus iCloud laden", isOn: $model.settings.privacy.allowNetworkForAnalysis)
+                // What it loads, under the switch it belongs to (U-08: nine lines in the footer).
+                Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Screenshots aus iCloud laden")
+                        Text("Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN.")
+                            .font(.footnote)
+                            .foregroundStyle(.noteText)
+                    }
+                }
                 if model.settings.privacy.allowNetworkForAnalysis {
                     Toggle("Auch über Mobilfunk", isOn: $model.settings.privacy.allowCellularDownloads)
                 }
             } header: {
                 Text("Datenschutz")
             } footer: {
-                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Aus iCloud lädt Albumist nur Screenshots und Dokumente, nie Videos, und nur, wenn du es einschaltest (dann standardmäßig nur im WLAN).")
+                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
             }
 
             if rejectedCount > 0 {
@@ -385,7 +393,9 @@ struct HistoryRowUndo: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // The swipe's button and the menu go at the tap: the row itself shows the moment of checking.
         content
+            .checkingBeside(asking)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if offered {
                     Button(role: .destructive) { ask() } label: {

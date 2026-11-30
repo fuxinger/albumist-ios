@@ -1041,6 +1041,16 @@
         }
       }
     },
+    "Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist needs full access to analyze your library and create albums."
+          }
+        }
+      }
+    },
     "Albumist bringt zurück, was es entfernt hat." : {
       "localizations" : {
         "en" : {
@@ -1291,6 +1301,26 @@
         }
       }
     },
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo."
+          }
+        }
+      }
+    },
+    "Die Analyse passiert nur auf diesem Gerät." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The analysis happens only on this device."
+          }
+        }
+      }
+    },
     "Die Fotos bleiben in deiner Mediathek." : {
       "localizations" : {
         "en" : {
@@ -1497,6 +1527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unlock…"
+          }
+        }
+      }
+    },
+    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service; you can turn this off in Settings."
           }
         }
       }
@@ -1717,6 +1757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not in a matching album yet."
+          }
+        }
+      }
+    },
+    "Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only screenshots and documents, never videos. Over Wi‑Fi by default."
           }
         }
       }
@@ -8091,16 +8141,6 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Aus iCloud lädt Albumist nur Screenshots und Dokumente, nie Videos, und nur, wenn du es einschaltest (dann standardmäßig nur im WLAN)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. Albumist downloads only screenshots and documents from iCloud, never videos, and only if you turn this on (then over Wi‑Fi by default)."
-          }
-        }
-      }
-    },
     "Rückgängig gemacht" : {
       "localizations" : {
         "en" : {
@@ -8297,16 +8337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paused because the device is warm"
-          }
-        }
-      }
-    },
-    "Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen. Die Analyse passiert nur auf diesem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist needs full access to analyze your library and create albums. The analysis happens only on this device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service; you can turn this off in Settings."
           }
         }
       }

@@ -69,4 +69,20 @@ struct UsabilityRestSourceTests {
         #expect(name.contains("Text(verbatim: albums[current].title)"), "\(name)")
         #expect(show.contains("focused: index == current && !namesAbove"))
     }
+
+    /// U-08: the privacy sentences one per line with a symbol (access page) and under the switch
+    /// they belong to (settings), in the same words (`PromiseWordingTests` checks those).
+    @Test func thePrivacySentencesStandApart() throws {
+        let onboarding = try Self.code("App/Albumist/Views/OnboardingView.swift")
+        let access = try #require(AppSource.body(of: "private var access: some View", in: onboarding))
+        for symbol in ["lock.iphone", "mappin.and.ellipse", "checkmark.shield"] {
+            #expect(access.contains("Image(systemName: \"\(symbol)\")"), "\(symbol)")
+        }
+        #expect(access.contains("Text(\"Die Analyse passiert nur auf diesem Gerät.\").fontWeight(.semibold)"))
+        let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
+        let icloud = try #require(settings.range(of: "Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis)"))
+        let below = String(settings[icloud.upperBound...].prefix(400))
+        #expect(below.contains("Text(\"Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN.\")"), "\(below)")
+        #expect(!settings.contains("Aus iCloud lädt Albumist nur Screenshots"))
+    }
 }

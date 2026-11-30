@@ -103,8 +103,12 @@ struct ScreenImageTests {
             let elements = page.elements()
             print("SCREEN_TREE \(screen.rawValue) \(variant.name): \(elements.count) elements")
             // A screen that did not draw its own content passes unchecked: that is no pass.
-            #expect(ScreenTree.shows(elements, screen.expected),
-                    "\(screen.rawValue) \(variant.name): none of \(screen.expected) read back, the screen did not draw")
+            let shows = ScreenTree.shows(elements, screen.expected)
+            if !shows {
+                // What it did read, so the cause is in the log (Mac proof, no result bundle).
+                print("SCREEN_DUMP \(screen.rawValue) \(variant.name): \(elements.prefix(40).map { "\($0.kind.rawValue) '\($0.label)' #\($0.identifier)" })")
+            }
+            #expect(shows, "\(screen.rawValue) \(variant.name): none of \(screen.expected) read back, the screen did not draw")
             let overflow = page.overflow()
             #expect(overflow <= 1, "\(screen.rawValue) \(variant.name): the page runs \(Int(overflow)) pt past \(Int(Self.pageHeight)), checked only in part")
             let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,

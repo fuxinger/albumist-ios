@@ -1425,15 +1425,18 @@ final class AccessibilityUITests: XCTestCase {
         }
         // No fixed sleep after a swipe (SleepRuleTests): XCTest waits for the app to be idle,
         // and only the width and height of the label are measured, not its position. Called
-        // below the label's section, so on down first, then back up. Down first went to the top
+        // below the label's section. Down first went to the top
         // and then up 6 times, which fell short once at the largest text size on a busy Mac
         // (UI run 46049560731, xxxl settings; 5 runs before found it): now 10 each way, and how
-        // many swipes it took is logged, to see the margin.
-        var swipes = 0
-        while !visible() && swipes < 10 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        // many swipes it took is logged, to see the margin. Back towards the top first since PR #50:
+        // the settings' label sits in their second section, and "down first, to the end" took
+        // 10 on and 9 back on main (UI run 46389299135) and missed by one once the iCloud switch
+        // got its own line (U-08, UI run 46448183516). Back first finds it in a few swipes.
         var back = 0
-        while !visible() && back < 10 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
-        print("UI_FACT \(screen) label '\(text)' after \(swipes) swipes on and \(back) back")
+        while !visible() && back < 12 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        var swipes = 0
+        while !visible() && swipes < 12 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        print("UI_FACT \(screen) label '\(text)' after \(back) swipes back and \(swipes) on")
         guard visible() else {
             print("UI_STEP_MISSING \(screen) label '\(text)' on screen")
             XCTFail("\(screen): the label '\(text)' was not found on screen")

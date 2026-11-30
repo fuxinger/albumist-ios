@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.11. Bedienbarkeit (Entwürfe von Fuchs freigegeben 29. und 30.11., noch in keinem Build): Vor dem ersten
+  sortierten Foto nennt die Startseite die offenen Vorschläge statt „0 von N“ oder „Nichts zu sortieren“ (A54);
+  das Ergebnis nennt den Ordner der neuen Alben (A55); der Freischalt-Knopf zeigt den Preis aus dem App Store (A56);
+  untere Leisten begrenzen die Schrift ab der ersten Bedienungshilfen-Größe (U-02). Ohne Fotozugriff ein großer
+  „Weiter“-Knopf (U-14); Rückgängig direkt in der Verlaufszeile (U-12); Filter „Offen“ mit Erklärsatz (U-11);
+  Fertig-Zeit auch ohne Hintergrundzeit (U-09); Albumname in der Sortier-Show bei größter Schrift (U-13);
+  Datenschutzsätze je eigene Zeile (U-08); „Städte als eigene Alben“ wirkt sofort (U-15).
 - Karte „Deine Welt“ für Laien (Entwurf von Fuchs freigegeben am 26.11.2026, vorerst nur TestFlight):
   jede Stecknadel lässt sich antippen (`MapTapAction`), ein Blatt mit einem Hauptknopf,
   „Reise abspielen“ als ruhiger Film über die Gegend nur ab 3 Stationen; Orte unter 25 km sind eine

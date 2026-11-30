@@ -82,7 +82,8 @@ Secrets kann bis dahin jeder Workflow auf jedem Zweig lesen. Sobald die Umgebung
    Schlüssel liest ab dem Start auch die Diagnose der App-Store-Versionen (`asc_diagnostics.py`).
    Meldet der erste Lauf danach eine Warnung zur Rolle (HTTP 403), entscheidet der Besitzer: dem
    Schlüssel unter „Benutzer und Zugriff › Integrationen“ eine Rolle mit Zugriff auf die
-   App-Analyse geben (darf dann mehr als lesen) oder die Diagnose aus lassen (`--no-diagnostics`).
+   App-Analyse geben (darf dann mehr als lesen) oder die Warnung stehen lassen (der Lauf bleibt
+   grün, nur die Diagnose fehlt).
 2. https://github.com/fuxinger/albumist-ios/settings/environments > **New environment**, Name
    genau `asc-feedback`, **Configure environment**. Keine „Required reviewers“.
 3. Unter „Deployment branches and tags“ **Selected branches and tags**, genau eine Regel `main`

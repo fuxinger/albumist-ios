@@ -201,14 +201,15 @@ class FetchDiagnosticsTests(unittest.TestCase):
     def test_a_403_names_the_role_and_stops(self):
         fake = FakeAPI([(f"{API}/v1/apps/123/appStoreVersions", (403, {"errors": [{"detail": "forbidden"}]}))])
         result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True)
-        self.assertEqual(len(result["errors"]), 1)
-        self.assertIn("role", result["errors"][0])
-        self.assertIn("Users and Access", result["errors"][0])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(len(result["access_errors"]), 1)
+        self.assertIn("role", result["access_errors"][0])
+        self.assertIn("Users and Access", result["access_errors"][0])
 
     def test_a_403_on_the_logs_stops_without_more_calls(self):
         fake = FakeAPI(routes(logs=(403, {"errors": []})))
         result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True)
-        self.assertEqual(len(result["errors"]), 1)
+        self.assertEqual(len(result["access_errors"]), 1)
         self.assertEqual(len(fake.urls("/logs")), 1)
         self.assertEqual(fake.urls("perfPowerMetrics"), [])
 
@@ -237,8 +238,9 @@ class FetchDiagnosticsTests(unittest.TestCase):
     def test_a_401_has_no_role_hint(self):
         fake = FakeAPI([(f"{API}/v1/apps/123/appStoreVersions", (401, {"errors": []}))])
         result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True)
-        self.assertTrue(result["access"])
-        self.assertNotIn(asc_diagnostics.ROLE_HINT, result["errors"][0])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(len(result["access_errors"]), 1)
+        self.assertNotIn(asc_diagnostics.ROLE_HINT, result["access_errors"][0])
 
     def test_no_metrics_yet_is_not_reported_as_no_regression(self):
         result = asc_diagnostics.fetch_diagnostics(client(FakeAPI(routes(metrics=(200, {"productData": []})))),
@@ -352,6 +354,35 @@ class FeedbackRunTests(unittest.TestCase):
         with mock.patch.object(asc_diagnostics, "fetch_diagnostics", side_effect=TypeError("odd answer")):
             result = asc_feedback.run_diagnostics(None, "123", self.base, True)
         self.assertEqual(result["errors"], ["Diagnose: TypeError"])          # type only: text may quote Apple
+
+    def test_a_403_beside_a_real_failure_still_gives_exit_1(self):
+        # Signatures of 1.1 fail (Apple), the metrics are forbidden (role): the role is a warning,
+        # the failure stays an error. Counts mode asks for no metrics, so check the result itself.
+        fake = FakeAPI([(f"{API}/v1/builds/b110/", (404, {"errors": []}))]
+                       + routes(metrics=(403, {"errors": []})))
+        out = os.path.join(self.base, "content")
+        os.makedirs(out)
+        result = asc_feedback.run_diagnostics(client(fake), "123", out, True)
+        self.assertEqual(len(result["access_errors"]), 1)
+        self.assertEqual(len(result["errors"]), 1)
+        code = self.run_main([(f"{API}/v1/builds/b110/", (404, {"errors": []}))]
+                             + routes(versions=VERSIONS, metrics=(403, {"errors": []})))
+        self.assertEqual(code, 1)
+
+    def test_the_retries_come_back_after_an_exception(self):
+        c = client(FakeAPI(routes()))
+        with mock.patch.object(asc_diagnostics, "fetch_diagnostics", side_effect=KeyError("x")):
+            asc_feedback.run_diagnostics(c, "123", self.base, True)
+        self.assertEqual(c.retries, 4)
+
+    def test_one_odd_log_costs_only_itself(self):
+        out = os.path.join(self.base, "content")
+        os.makedirs(out)
+        result = asc_diagnostics.fetch_diagnostics(client(FakeAPI(routes(logs=(200, {"productData": ["x"]})))),
+                                                   "123", out, details=True)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["versions"][0]["counts"]["HANGS"], 1)
+        self.assertIn("nicht lesbar", " ".join(result["versions"][0]["problems"]))
 
     def test_apple_failing_gives_exit_1(self):
         code = self.run_main([(f"{API}/v1/apps/123/appStoreVersions", (404, {"errors": []}))])   # no retry sleeps

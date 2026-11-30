@@ -30,8 +30,9 @@ access error (403 names the key's role); asc_feedback.py reports it as a warning
 the run is unaffected.
 
 The diagnostics run before the feedback is encrypted, so they have a time budget (BUDGET
-seconds, checked before every request) and stop asking for call stacks after the first failure
-that is not a 404: a slow or failing Apple endpoint costs minutes, never the feedback upload.
+seconds, checked before every request; a request already started may still run with its one
+retry) and stop asking for a version's call stacks after its first failure that is not a 404:
+a slow or failing Apple endpoint costs minutes, never the feedback upload.
 """
 import hashlib
 import json
@@ -192,10 +193,10 @@ def regressions(metrics):
 def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=MAX_VERSIONS, max_logs=MAX_LOGS,
                       budget=BUDGET, clock=time.monotonic):
     """Returns {"versions": [...], "metrics": dict|None, "metrics_note": str, "errors": [...],
-    "access": bool, "note": str}. With details, also writes diagnostics/*.json under out_dir and
+    "access_errors": [...], "note": str}. With details, also writes diagnostics/*.json under out_dir and
     fetches call stacks and metrics; without, only the signatures are counted and nothing is
-    written. access is True when an error was a 401/403 (the key, not Apple's service)."""
-    result = {"versions": [], "metrics": None, "metrics_note": "", "errors": [], "note": "", "access": False}
+    written. access_errors are the 401/403 (the key, not Apple's service), kept apart from errors."""
+    result = {"versions": [], "metrics": None, "metrics_note": "", "errors": [], "note": "", "access_errors": []}
     failures = (LookupError, RuntimeError, ValueError, OSError)
     folder = os.path.join(out_dir, "diagnostics") if details and out_dir else None
     if folder:
@@ -217,8 +218,7 @@ def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_
         in_time("appStoreVersions")
         versions = live_versions(client, app_id, max_versions)
     except AccessError as error:
-        result["access"] = True
-        result["errors"].append(f"Diagnose: {access_text(error)}")
+        result["access_errors"].append(f"Diagnose: {access_text(error)}")
         return result
     except failures as error:
         result["errors"].append(f"Diagnose (appStoreVersions): {one_line(error, 400)}")
@@ -236,8 +236,7 @@ def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_
                 {"fields[diagnosticSignatures]": "diagnosticType,signature,weight,insight", "limit": "200"},
                 "diagnosticSignatures", MAX_SIGNATURES)
         except AccessError as error:
-            result["access"] = True
-            result["errors"].append(f"Diagnose: {access_text(error)}")
+            result["access_errors"].append(f"Diagnose: {access_text(error)}")
             return result
         except failures as error:
             entry["problems"].append(f"Signaturen: {one_line(error, 300)}")
@@ -270,8 +269,7 @@ def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_
                     f"/v1/diagnosticSignatures/{urllib.parse.quote(signature['id'], safe='')}/logs",
                     {"limit": "10"}, "diagnosticLogs", accept=LOGS_ACCEPT)
             except AccessError as error:
-                result["access"] = True
-                result["errors"].append(f"Diagnose: {access_text(error)}")
+                result["access_errors"].append(f"Diagnose: {access_text(error)}")
                 return result
             except LookupError as error:          # 404: this signature has no log; the next may
                 entry["problems"].append(f"Protokoll {signature['id']}: {one_line(error, 300)}")
@@ -284,8 +282,11 @@ def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_
             name = log_file_name(signature["id"])
             with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
                 json.dump(document, handle, ensure_ascii=True, indent=1)
-            entry["logs"][signature["id"]] = {"file": f"diagnostics/{name}", "frames": call_stack_lines(document),
-                                              "meta": log_meta(document)}
+            try:
+                entry["logs"][signature["id"]] = {"file": f"diagnostics/{name}",
+                                                  "frames": call_stack_lines(document), "meta": log_meta(document)}
+            except Exception as error:        # noqa: BLE001  (one odd log costs only itself)
+                entry["problems"].append(f"Protokoll {signature['id']}: nicht lesbar ({type(error).__name__})")
     if folder:
         try:
             in_time("perfPowerMetrics")
@@ -294,11 +295,15 @@ def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_
             result["metrics"] = metrics
             with open(os.path.join(folder, "metrics.json"), "w", encoding="utf-8") as handle:
                 json.dump(metrics, handle, ensure_ascii=True, indent=1)
-            if not metric_rows(metrics):
+            try:
+                rows = metric_rows(metrics)
+            except Exception as error:        # noqa: BLE001  (odd numbers cost only the metrics)
+                result["metrics"], rows = None, []
+                result["errors"].append(f"Kennzahlen: nicht lesbar ({type(error).__name__})")
+            if not rows and result["metrics"] is not None:
                 result["metrics_note"] = "Apple hat noch keine Kennzahlen (braucht einige Tage und genug Nutzer)."
         except AccessError as error:
-            result["access"] = True
-            result["errors"].append(f"Kennzahlen: {access_text(error)}")
+            result["access_errors"].append(f"Kennzahlen: {access_text(error)}")
         except LookupError:
             result["metrics_note"] = "Apple hat noch keine Kennzahlen (braucht einige Tage und genug Nutzer)."
         except failures as error:
@@ -312,7 +317,7 @@ def render_summary(result):
     out = ["## Diagnose der App-Store-Versionen", ""]
     if result.get("note"):
         out += [md_inline(result["note"], 300), ""]
-    for message in result.get("errors") or []:
+    for message in (result.get("access_errors") or []) + (result.get("errors") or []):
         out += [f"**Fehler:** {md_inline(message, 600)}", ""]
     if result.get("versions"):
         out += ["| Version | Build | Hänger | Schreiben | Start | Mehr Last |", "|---|---|---|---|---|---|"]
@@ -351,7 +356,7 @@ def render_report(result, generated=""):
         out += [f"Abgeholt: {md_inline(generated, 40)}", ""]
     if result.get("note"):
         out += [md_inline(result["note"], 300), ""]
-    for message in result.get("errors") or []:
+    for message in (result.get("access_errors") or []) + (result.get("errors") or []):
         out += [f"**Fehler:** {md_inline(message, 600)}", ""]
     for v in result.get("versions") or []:
         out += [f"## Version {md_inline(v['version'], 30)} (Build {md_inline(v['build'], 30)}, {md_inline(v['state'], 40)})", ""]

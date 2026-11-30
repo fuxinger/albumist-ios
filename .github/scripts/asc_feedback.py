@@ -1121,12 +1121,11 @@ def run(args, out_dir, work, cert_der):
     # A 401/403 is the key's role (the owner's decision in App Store Connect, before the launch
     # perhaps not yet needed): a warning, so the daily run does not turn red for it every day.
     # Apple failing, the time budget and anything else: an error.
+    for message in (diagnostics or {}).get("access_errors") or []:
+        print(f"::warning title=App Store Connect diagnostics::{one_line(message, 900)}")
     diagnostic_errors = (diagnostics or {}).get("errors") or []
-    level = "warning" if (diagnostics or {}).get("access") else "error"
     for message in diagnostic_errors:
-        print(f"::{level} title=App Store Connect diagnostics::{one_line(message, 900)}")
-    if level == "warning":
-        diagnostic_errors = []
+        print(f"::error title=App Store Connect diagnostics::{one_line(message, 900)}")
     if encrypted and not sealed:
         return 5
     if denied:
@@ -1170,7 +1169,7 @@ def run_diagnostics(client, app_id, out_dir, full, generated=""):
     except Exception as error:            # noqa: BLE001  (the feedback must still be encrypted and sent)
         known = (LookupError, RuntimeError, OSError, subprocess.CalledProcessError)
         text = one_line(error, 400) if isinstance(error, known) else type(error).__name__
-        return {"versions": [], "metrics": None, "metrics_note": "", "note": "", "access": False,
+        return {"versions": [], "metrics": None, "metrics_note": "", "note": "", "access_errors": [],
                 "errors": [f"Diagnose: {text}"]}
     finally:
         if retries is not None:

@@ -211,7 +211,10 @@ struct ScreenImageTests {
             Button {} label: { Image(systemName: "gearshape") }.accessibilityLabel(Text(verbatim: "chevron.right"))
             Text(verbatim: english ? "%lld photos" : "%lld Fotos")
             Text(verbatim: foreign)
-            Text(verbatim: wide).fixedSize().offset(x: 260)
+            // In a narrow frame of its own: the whole width of the fixed text would widen the stack,
+            // and SwiftUI centres the wider stack, every other view 23 pt off the left edge (Mac
+            // proof run 46343623710: all of them "off the side", the cut folder name too).
+            Text(verbatim: wide).fixedSize().frame(width: 60, alignment: .leading).offset(x: 260)
             Text(verbatim: folder).font(.body).lineLimit(1).frame(width: 90, alignment: .leading)
             Text(verbatim: fine)
             Text("Vorschläge")

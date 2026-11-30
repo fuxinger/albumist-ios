@@ -45,9 +45,13 @@ extension UITestScreens {
         }
 
         /// The sheet's headline: "Alle N Fotos analysiert", "N von M Fotos analysiert" or
-        /// "Analyse aktuell" (the line on the page is a button, never a text).
+        /// "Analyse aktuell", in English "All N photos analyzed", "N of M photos analyzed" or
+        /// "Analysis up to date" (test6 opens it in its English largest-text walk; second review
+        /// of S5). The line on the page is a button, never a text.
         static func headline(_ app: XCUIApplication) -> XCUIElement {
-            app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@ OR label == %@", "Fotos analysiert", "Analyse aktuell")).firstMatch
+            let format = "label ENDSWITH %@ OR label == %@ OR label ENDSWITH %@ OR label == %@"
+            return app.staticTexts.matching(NSPredicate(format: format, "Fotos analysiert", "Analyse aktuell",
+                                                        "photos analyzed", "Analysis up to date")).firstMatch
         }
 
         /// A snapshot of `element`, tried three times half a second apart: the count changes

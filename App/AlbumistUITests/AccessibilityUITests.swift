@@ -278,6 +278,8 @@ final class AccessibilityUITests: XCTestCase {
                 UITestWait.screenAtRest(app, "\(tag) start page back at the top after the sheet")
             } else {
                 XCTFail("\(tag): the sheet \"Analyse\" did not open from the start page")
+                // An open sheet would cover the start page for the rest of the walk.
+                UITestScreens.Analysis.closeSheet(app)
             }
         }
 

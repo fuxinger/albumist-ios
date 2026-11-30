@@ -1271,6 +1271,16 @@
         }
       }
     },
+    "Den Rest rückgängig machen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo the rest?"
+          }
+        }
+      }
+    },
     "Der Vorschlag bleibt offen und läuft dir nicht weg." : {
       "localizations" : {
         "en" : {
@@ -1776,7 +1786,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open"
+            "value" : "To sort"
           }
         }
       }

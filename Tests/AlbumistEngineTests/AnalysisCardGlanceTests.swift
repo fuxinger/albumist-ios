@@ -169,6 +169,12 @@ struct AnalysisCardGlanceTests {
         let spoken = try Self.code(["struct AnalysisProgressCard", "private var accessibilityValue: String"], keepStrings: true)
         let spokenChain = #/(?s)if\s+runsOnlyWhileOpen\s*\{\s*if\s+let\s+finish\s*=\s*model\.analysisFinish\s*\{\s*parts\.append\(\s*AnalysisText\.finishWhileOpen\(\s*finish\s*\)\s*\)\s*\}\s*else\s*\{\s*parts\.append\(\s*String\(\s*localized:\s*"Läuft, solange Albumist offen ist"\s*\)\s*\)\s*\}\s*\}\s*else\s+if\s+case\s+\.running\s*=\s*state\s*,\s*let\s+finish\s*=\s*model\.analysisFinish/#
         #expect(spoken.contains(spokenChain), "\(spoken)")
+        // The tip is heard too, last, only beside the finish time (second check of U-09).
+        let percent = try #require(spoken.range(of: "% fertig"))
+        let tip = try #require(spoken.range(of: "Tipp: iPhone ans Ladekabel legen und Albumist offen lassen."), "\(spoken)")
+        #expect(percent.upperBound < tip.lowerBound, "last")
+        let beside = try #require(spoken.range(of: "if runsOnlyWhileOpen, model.analysisFinish != nil {"), "\(spoken)")
+        #expect(beside.upperBound < tip.lowerBound && spoken[beside.upperBound..<tip.lowerBound].count < 60)
 
         // Said nowhere else on the card, and the background read nowhere else.
         let card = try Self.code(["struct AnalysisProgressCard"], keepStrings: true)

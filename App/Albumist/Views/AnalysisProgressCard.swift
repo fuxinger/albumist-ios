@@ -406,6 +406,10 @@ struct AnalysisProgressCard: View {
         }
         parts.append(stepLine)
         parts.append(String(localized: "Analyse zu \(AnalysisPercent.percent(model.analysis.shownOverall, isComplete: model.analysis.isComplete)) % fertig"))
+        // The tip under the finish time, last (second check of U-09: VoiceOver never heard it).
+        if runsOnlyWhileOpen, model.analysisFinish != nil {
+            parts.append(String(localized: "Tipp: iPhone ans Ladekabel legen und Albumist offen lassen."))
+        }
         return parts.joined(separator: ", ")
     }
 

@@ -615,6 +615,9 @@ final class AppModel {
     /// An analysis was asked for while a change in "Dein Zuhause" was applied: it starts after,
     /// with what was asked for.
     @ObservationIgnored private var analysisAfterHomeChange: QueuedAnalysis?
+    /// A change of the settings that only changes the suggestions was saved while they could not
+    /// be made again (`remakeSuggestionsForSettings`): made at the end of the next analysis.
+    @ObservationIgnored private var suggestionsAfterSettingsChange = false
     struct QueuedAnalysis {
         var scope: OrganizationScope?
         var mode: AnalysisPipeline.Mode
@@ -1136,19 +1139,46 @@ final class AppModel {
                 runAfterSettingsChange(from: previous, to: settings)
                 // "Album fürs Zuhause vorschlagen" and "Städte als eigene Alben" need no run, only
                 // the suggestions again (review P1-10, finding U-15): the home or the cities come
-                // or go at once. The choices as they are now are stored first, as before a home
-                // change. A run in progress, or one the change started, makes them anyway.
+                // or go at once. A run the change started makes them itself.
                 if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
-                   !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings), !analysis.isRunning, let pipeline {
-                    do {
-                        try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
-                        _ = try await pipeline.resuggest(always: true)
-                    } catch {
-                        message = .failure(error.localizedDescription)
-                    }
+                   !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings) {
+                    await remakeSuggestionsForSettings()
                 }
             }
             await refreshDerived()
+        }
+    }
+
+    /// The suggestions made again for a change of the settings that needs no run (finding U-15),
+    /// under the same guard as a change in "Dein Zuhause": the choices as they are now are stored
+    /// first, and no analysis, plan or rebuild starts meanwhile (one asked for starts after).
+    /// While one of them is busy, it is noted and done once the analysis after it has ended
+    /// (second check of U-15: a run past reading the settings missed the switch, and a plan
+    /// writing its choices must not see the suggestions change under it).
+    private func remakeSuggestionsForSettings() async {
+        guard canChangeHome, let pipeline else {
+            suggestionsAfterSettingsChange = true
+            return
+        }
+        suggestionsAfterSettingsChange = false
+        homeChangeRunning = true
+        defer {
+            homeChangeRunning = false
+            startAnalysisAfterHomeChange()
+        }
+        do {
+            try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
+            _ = try await pipeline.resuggest(always: true)
+        } catch {
+            message = .failure(error.localizedDescription)
+        }
+    }
+
+    /// An analysis asked for while the suggestions were made again starts now, with what was asked for.
+    private func startAnalysisAfterHomeChange() {
+        if let queued = analysisAfterHomeChange {
+            analysisAfterHomeChange = nil
+            startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
         }
     }
 
@@ -1360,6 +1390,9 @@ final class AppModel {
             // library and the settings anew (before: "Analyse fertig", and the next run about
             // 20 s later, in the background only once the app was opened again).
             if end.next == .followUp { startAnalysis() }
+            // Suggestions owed to a change of the settings saved while this run, a plan or a
+            // rebuild was busy (U-15): made now, or after the next run if one started.
+            if suggestionsAfterSettingsChange { await remakeSuggestionsForSettings() }
             if reason == .accessRevoked {
                 // Shown as it is now (limited or none), so the overview offers the way back.
                 access = await library.access()
@@ -1998,6 +2031,8 @@ final class AppModel {
         analysis.waiting = nil
         analysisBar = barBefore
         updateCard()
+        // Suggestions owed to a change of the settings saved meanwhile (U-15), as after a run in the app.
+        if suggestionsAfterSettingsChange { await remakeSuggestionsForSettings() }
         guard let ran = report else {
             tripChangeLedger.runSettled(generation)
             return (false, end.next, generation)
@@ -2657,10 +2692,7 @@ final class AppModel {
         defer {
             assertion.end()
             homeChangeRunning = false
-            if let queued = analysisAfterHomeChange {
-                analysisAfterHomeChange = nil
-                startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
-            }
+            startAnalysisAfterHomeChange()
         }
         do {
             // The choices as they are now, before the change: a suggestion chosen a moment ago is
@@ -3573,6 +3605,13 @@ final class AppModel {
             (PlanReceipt(plan: plan, inventory: inventory, ranks: previewRanks),
              undos.map { PlanReceipt(plan: $0, inventory: inventory, ranks: previewRanks) })
         }
+    }
+
+    /// The plan was taken back in part before: what is offered now is the rest (the receipt's
+    /// "Rest rückgängig machen"; second check of U-12).
+    func undoneInPart(_ plan: ChangePlan) async -> Bool {
+        guard !undonePlans.contains(plan.id) else { return false }
+        return !((try? await store?.reverts(of: plan.id)) ?? []).isEmpty
     }
 
     /// "Ältere anzeigen" in the history.

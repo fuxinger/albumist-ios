@@ -387,6 +387,8 @@ struct HistoryRowUndo: ViewModifier {
     @State private var asking = false
     @State private var confirm = false
     @State private var deletes = false
+    /// Taken back in part before: the question is about the rest, as on the receipt.
+    @State private var rest = false
 
     private var offered: Bool {
         PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
@@ -411,15 +413,19 @@ struct HistoryRowUndo: ViewModifier {
                     }
                 }
             }
-            .confirmationDialog("Diese Änderungen rückgängig machen?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Rückgängig machen", role: .destructive) {
+            .confirmationDialog(rest ? Text("Den Rest rückgängig machen?") : Text("Diese Änderungen rückgängig machen?"), isPresented: $confirm,
+                                titleVisibility: .visible) {
+                Button(role: .destructive) {
                     Task {
                         await model.undo(plan)
                         await model.refreshDerived()
                     }
+                } label: {
+                    rest ? Text("Rest rückgängig machen") : Text("Rückgängig machen")
                 }
             } message: {
-                DeleteQuestionNote.message(Text("Alben und Zuordnungen von Albumist werden entfernt."), deletes: deletes)
+                DeleteQuestionNote.message(rest ? Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
+                                                : Text("Alben und Zuordnungen von Albumist werden entfernt."), deletes: deletes)
             }
     }
 
@@ -430,6 +436,7 @@ struct HistoryRowUndo: ViewModifier {
         Task {
             guard await model.changesHaveFullAccess() else { asking = false; return }
             deletes = await model.undoDeletesCollections(plan)
+            rest = await model.undoneInPart(plan)
             asking = false
             confirm = true
         }

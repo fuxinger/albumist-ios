@@ -326,8 +326,16 @@ struct AnalysisProgressCard: View {
                             .accessibilityIdentifier("analysis.appleWait")
                     }
                 } else if runsOnlyWhileOpen {
-                    Text("Läuft, solange Albumist offen ist")
-                        .accessibilityIdentifier("analysis.onlyWhileOpen")
+                    // With the finish time all the same, on the condition it needs, and what helps
+                    // (usability review U-09: at 30.000 photos no idea whether 10 min or 3 h).
+                    if let finish = model.analysisFinish {
+                        Text(AnalysisText.finishWhileOpen(finish))
+                            .accessibilityIdentifier("analysis.onlyWhileOpen")
+                        Text("Tipp: iPhone ans Ladekabel legen und Albumist offen lassen.")
+                    } else {
+                        Text("Läuft, solange Albumist offen ist")
+                            .accessibilityIdentifier("analysis.onlyWhileOpen")
+                    }
                 } else if let finish = model.analysisFinish {
                     Text(AnalysisText.finish(finish))
                         .accessibilityIdentifier("analysis.finishTime")
@@ -388,7 +396,11 @@ struct AnalysisProgressCard: View {
             parts.append(AnalysisText.mapChecked(pass))
         }
         if runsOnlyWhileOpen {
-            parts.append(String(localized: "Läuft, solange Albumist offen ist"))
+            if let finish = model.analysisFinish {
+                parts.append(AnalysisText.finishWhileOpen(finish))
+            } else {
+                parts.append(String(localized: "Läuft, solange Albumist offen ist"))
+            }
         } else if case .running = state, let finish = model.analysisFinish {
             parts.append(AnalysisText.finish(finish))
         }

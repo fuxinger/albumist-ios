@@ -356,6 +356,13 @@ enum AnalysisText {
         }
     }
 
+    /// "Fertig gegen 23:40, wenn Albumist offen bleibt": the finish time when iOS refused the
+    /// background time, so the analysis runs only while Albumist is open (U-09).
+    static func finishWhileOpen(_ estimate: FinishEstimate, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let finish = finish(estimate, now: now, calendar: calendar)
+        return String(localized: "\(finish), wenn Albumist offen bleibt")
+    }
+
     /// The Lock Screen while running (point 5): "2.431 von 5.683 Fotos · fertig gegen 23:40";
     /// without a time to trust only the count.
     static func lockScreen(_ position: AnalysisCardState.Position, finish: FinishEstimate?, now: Date = Date()) -> String {

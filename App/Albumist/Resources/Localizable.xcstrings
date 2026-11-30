@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@, wenn Albumist offen bleibt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ if Albumist stays open"
+          }
+        }
+      }
+    },
     "%lld %@ Treffer" : {
       "localizations" : {
         "de" : {
@@ -1717,6 +1727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open"
+          }
+        }
+      }
+    },
+    "Tipp: iPhone ans Ladekabel legen und Albumist offen lassen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tip: connect your iPhone to power and keep Albumist open."
           }
         }
       }

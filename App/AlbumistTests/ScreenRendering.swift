@@ -138,6 +138,8 @@ enum ScreenRendering {
     /// it stands still (at most about 2 s).
     static func render(_ view: some View, _ variant: ScreenVariant, height: CGFloat? = nil, model: AppModel,
                        expecting: [String] = []) async throws -> RenderedScreen {
+        // Without it SwiftUI builds no accessibility tree in the test host (BEFUNDE Z19).
+        guard AccessibilityHost.enabled else { throw RenderError.noAccessibility }
         let root = view
             .environment(model)
             .environment(Purchases.shared)
@@ -169,7 +171,7 @@ enum ScreenRendering {
         return rendered
     }
 
-    enum RenderError: Error { case noScene }
+    enum RenderError: Error { case noScene, noAccessibility }
 
     /// Until two small pictures a moment apart are the same (fades, loaded outlines), at most
     /// about 2 s: a screen that keeps moving (the sorting show) is drawn as it is then.

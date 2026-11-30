@@ -16,10 +16,10 @@ on:
     inputs:
       only_testing:
         description: The test class to run (-only-testing)
-        default: AlbumistTests/AccessibilityHostExperimentTests
+        default: AlbumistTests/ScreenImageTests
       marker:
         description: The log lines of the proof (grep -E)
-        default: SCREEN_AX_EXPERIMENT
+        default: SCREEN_
 
 permissions:
   contents: read
@@ -30,8 +30,8 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/AccessibilityHostExperimentTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_AX_EXPERIMENT' }}
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
+  MARKER: ${{ inputs.marker || 'SCREEN_' }}
 
 jobs:
   proof:

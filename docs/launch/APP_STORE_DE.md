@@ -3,8 +3,8 @@
 Stand 26.11.2026: Lektorat und App-Store-Prüfung (Sprache, Apples Grenzen und Schreibweisen,
 jede Aussage am Code gegengeprüft), danach unabhängige Zweitprüfung eingearbeitet. Ersetzt die
 Fassung vom 21.11.
-Zeilen mit **[KARTE]** erst übernehmen, wenn die Karte „Deine Welt“ im eingereichten Build ist;
-bis dahin gilt die Zeile **[OHNE KARTE]**. Alle Zeichenzahlen mit Python nachgezählt.
+Die Karte „Deine Welt“ ist seit 30.11. in jeder Fassung (#51); die Ersatzzeilen ohne Karte sind
+gestrichen. Alle Zeichenzahlen mit Python nachgezählt.
 
 ## Leitgedanke (nur intern)
 
@@ -84,7 +84,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 2.941 Zeichen mit Karte, 2.774 ohne):
+**Beschreibung** (max. 4.000; diese Fassung 3.003 Zeichen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -98,10 +98,8 @@ Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ände
 ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
 Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
-[KARTE] DEINE WELT
-Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
-[OHNE KARTE] DEIN REISE-ATLAS
-Eine Weltkarte mit allen Ländern, in denen du fotografiert hast, mit Flagge und Fotozahl für jedes Land. Als Bild zum Teilen.
+DEINE WELT
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reise-Atlas mit allen Ländern, als Bild zum Teilen.
 
 AUS SUCHTREFFERN WERDEN ALBEN
 Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
@@ -118,7 +116,7 @@ Dazu kommen Alben für:
 
 PRIVAT VON ANFANG AN
 Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
-[KARTE] Kartenbilder kommen von Apple, nur für den Ausschnitt, den du gerade ansiehst. Auch das kannst du ausschalten.
+Kartenbilder kommen von Apple, nur für den Ausschnitt, den du gerade ansiehst. Auch das kannst du ausschalten.
 
 LÄUFT IM HINTERGRUND WEITER
 Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
@@ -187,6 +185,11 @@ Nach dem Abgleich mit der App in `main` (29.11.):
   und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
   deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reise-Atlas
   (`Views/Atlas.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
+- Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Karte, darum keine
+  Ersatzzeilen und keine Marken mehr. Der Reise-Atlas steht jetzt als Satz unter DEINE WELT: Er
+  öffnet sich über „Alle Länder als Liste“ auf der Karte, und nur er lässt sich als Bild teilen.
+  Die alte Ersatzzeile versprach „Flagge und Fotozahl für jedes Land“; der Atlas zeigt heute Flagge
+  und Jahr des ersten Besuchs (`Atlas.swift`, `countryRow`), darum ohne diese Angabe.
 
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.
@@ -202,7 +205,7 @@ Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
       `defaultTripTemplate`).
 - [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
-- [ ] [KARTE] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
+- [ ] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
       (englisch “Play Trip”) am fertigen Build prüfen.
 
 **Neuerungen:** Für die erste Version gibt es dieses Feld in App Store Connect nicht („This

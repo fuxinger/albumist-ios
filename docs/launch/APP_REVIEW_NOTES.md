@@ -2,7 +2,7 @@
 
 Stand 29.11.2026 (Ablauf und Knopfnamen mit der App in `main` abgeglichen; Englisch lektoriert
 und unabhängig zweitgeprüft am 26.11.). In App Store Connect unter „App Review Information →
-Notes“ **nur den englischen Block** einfügen: mit Karte 3.803 Zeichen, ohne 3.452, Grenze 4.000
+Notes“ **nur den englischen Block** einfügen: 3.803 Zeichen, Grenze 4.000
 (der Video-Link ersetzt noch `[LINK-VIDEO]`; vor dem Einfügen nachzählen). Das Feld ist reiner
 Text: Darum steht der Block ohne Fettdruck, ohne Code-Schrift und ohne Zeilenumbrüche mitten im
 Satz; mit der Kopieren-Taste des Blocks kopieren. Der deutsche Teil ist die Übersetzung zum
@@ -19,16 +19,12 @@ Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startse
 
 ## Vor dem Einreichen (sonst droht Ablehnung)
 
-- [ ] **Karten-Prototyp entfernen.** Die Prototyp-Seite der Karte erscheint, wenn
-      `AppTransaction.environment == .sandbox` ist (TestFlight). Apples Prüfung läuft ebenfalls in
-      der Sandbox, der Prüfer würde also eine unfertige Seite sehen (Ablehnung nach 2.1/2.2).
-      `MapPrototypeGate`/`MapPrototypeView` in `App/Albumist/Map/Prototype` müssen vor der ersten
-      Einreichung raus (steht auch im Kartenstrang).
+- [x] **Karten-Prototyp entfernt** (#51, 30.11.). Die Prototyp-Seite erschien in der Sandbox, also
+      auch bei Apples Prüfung. Jetzt öffnet „Deine Welt“ in jeder Fassung die Karte; vor dem
+      Einreichen einmal antippen (`LAUNCH_CHECKLIST.md`, „Karte ohne Testseite“).
 - [ ] In-App-Kauf `app.albumist.ios.unlock` angelegt, mit Prüf-Screenshot, **an Version 1.0
       angehängt** (`LAUNCH_CHECKLIST.md`).
 - [ ] Bildschirmaufnahme nach dem Drehbuch unten gemacht, `[LINK-VIDEO]` im Block ersetzt.
-- [ ] Absatz „[MAP] Map“: nur mit Karte im Build (A43); dann „[MAP] “ löschen. Ohne Karte den
-      ganzen Absatz streichen. Der Schalter ist „Refine places online“ (wie für Ortsnamen, 29.11.).
 - [ ] Texte unten mit dem eingereichten Build abgleichen (Knopfnamen, Karte, Einstellungen).
       „Full Version“ (großes V) ist der Abschnittsname ab dem Design-Paket; im Build davor
       heißt er „Full version“.
@@ -52,7 +48,7 @@ Privacy: Photos are never uploaded, and all analysis happens on the device. If �
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
-[MAP] Map (“Your World”): The map and trip replay use the photos’ own locations. The map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips are sent. It follows the same setting as place names: with Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries.
+Map (“Your World”): The map and trip replay use the photos’ own locations. The map loads its map images from Apple, only for the area it’s showing; no photos, album names, or trips are sent. It follows the same setting as place names: with Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -105,7 +101,7 @@ sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
 dabei den Fortschritt auf dem Sperrbildschirm und kann die Aufgabe jederzeit beenden. Die
 Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen für die App erlaubt sind.
 
-**[KARTE] Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
+**Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
 Die Karte lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt; Fotos,
 Albumnamen und Reisen gehen nicht dorthin. Sie folgt demselben Schalter wie die Ortsnamen: Ist
 Einstellungen › „Orte online genauer bestimmen“ aus, öffnet „Deine Welt“ den Reise-Atlas mit der
@@ -136,7 +132,11 @@ Einstellungen (Schritt 4); die Einstellungen öffnet das Zahnrad oben rechts auf
 Datenschutz-Absatz sind kürzer (der Absatz verweist auf Schritt 5), damit mit Karte und Video-Link
 Luft bis zur Grenze von 4.000 Zeichen bleibt.
 
-## Drehbuch für die Bildschirmaufnahme (ca. 60 Sekunden, echte Mediathek)
+Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Karte, die Prototyp-Seite
+ist weg. Darum keine Marke „[MAP]“ und keine Zählung ohne Karte mehr; das Video zeigt die Karte am
+Ende (70 s).
+
+## Drehbuch für die Bildschirmaufnahme (ca. 70 Sekunden, echte Mediathek)
 
 Aufnahme mit der iOS-Bildschirmaufnahme (Kontrollzentrum), Hochformat, ohne Ton oder mit kurzem
 Sprechertext. Ein iPhone mit echter Mediathek (einige Hundert Fotos mit Reisen). Vorher: Albumist
@@ -152,9 +152,9 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 40–50 s | Startpaket, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Alles lässt sich rückgängig machen |
+| 60–70 s | Startseite, auf „Deine Welt“ tippen („Karte öffnen“), eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
 
-Mit Karte: nach 50 s zusätzlich 10 s „Deine Welt“ (Stecknadeln antippen, eine Reise abspielen); das
-Video darf dann 70 s lang sein, die Prüfnotiz hat keine Grenze.
+Für das Video bei der Prüfnotiz gibt es keine Längengrenze.
 
 Danach: Video in App Store Connect bei der Prüfnotiz anhängen (oder als nicht gelisteten Link
 eintragen) und `[LINK-VIDEO]` im englischen Block ersetzen.

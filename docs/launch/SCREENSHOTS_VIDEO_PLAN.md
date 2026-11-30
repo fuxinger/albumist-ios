@@ -35,17 +35,18 @@ ist, (3) der Wow-Moment.**
 ## Die sieben Bildschirmfotos
 
 Sieben starke statt zehn mittelmäßige (Zweitprüfung: Zugriffsseite und Einstellungen sind keine
-Bilder, die verkaufen). Spalte „ohne Karte“ gilt, falls die Karte nicht rechtzeitig fertig ist.
+Bilder, die verkaufen). Die Karte ist seit 30.11. in jeder Fassung (#51); die Spalte „ohne Karte“
+ist gestrichen.
 
-| # | Satz DE | Satz EN | Bildschirm | Ohne Karte |
-|---|---|---|---|---|
-| 1 | Jede Reise wird ein Album. | Every trip becomes an album. | Vorschläge-Liste im neuen Foto-Look: 4–5 Reisen mit großen Titelfotos, Ort und Monat | gleich |
-| 2 | Echte Alben in deiner Fotos-App. | Real albums in your Photos app. | Ergebnis nach dem Anlegen als Raster der neuen Alben mit Titelfoto und Namen, Knopf „Fotos-App öffnen“ | gleich |
-| 3 | Deine Welt auf einer Karte. | Your world on a map. | Karte mit Stecknadeln, unten das Blatt einer Reise (dunkel) | Reise-Atlas: „Alle Länder auf einen Blick.“ / “Every country at a glance.” |
-| 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Jetzt anlegen“ | gleich |
-| 5 | Nichts ist endgültig. | Change your mind? Undo it all. | Liste der angelegten Alben mit „Rückgängig machen“ | gleich |
-| 6 | Erlebe jede Reise noch einmal. | Relive every trip. | Bild aus „Reise abspielen“: Route über Gelände, bestes Foto groß (dunkel) | Suche, Zeile DE: Such einfach „Hunde Italien 2023“. EN: Just search “dogs Italy 2023.” |
-| 7 | Auf deinem iPhone analysiert. Nie hochgeladen. | Analyzed on your iPhone. Never uploaded. | Echter Bildschirm: Startseite „Vorschläge“ während der Analyse mit Mosaik, darunter klein „Kein Konto · Keine Werbung · Kein Tracking“ / “No account · No ads · No tracking”. Kein Bild nur aus Symbol und Text (Apple 2.3.3: Bildschirmfotos zeigen die App im Einsatz) | gleich |
+| # | Satz DE | Satz EN | Bildschirm |
+|---|---|---|---|
+| 1 | Jede Reise wird ein Album. | Every trip becomes an album. | Vorschläge-Liste im neuen Foto-Look: 4–5 Reisen mit großen Titelfotos, Ort und Monat |
+| 2 | Echte Alben in deiner Fotos-App. | Real albums in your Photos app. | Ergebnis nach dem Anlegen als Raster der neuen Alben mit Titelfoto und Namen, Knopf „Fotos-App öffnen“ |
+| 3 | Deine Welt auf einer Karte. | Your world on a map. | Karte mit Stecknadeln, unten das Blatt einer Reise (dunkel) |
+| 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Jetzt anlegen“ |
+| 5 | Nichts ist endgültig. | Change your mind? Undo it all. | Liste der angelegten Alben mit „Rückgängig machen“ |
+| 6 | Erlebe jede Reise noch einmal. | Relive every trip. | Bild aus „Reise abspielen“: die Route mit ihren Stationen, unten die Fotos einer Station (dunkel) |
+| 7 | Auf deinem iPhone analysiert. Nie hochgeladen. | Analyzed on your iPhone. Never uploaded. | Echter Bildschirm: Startseite „Vorschläge“ während der Analyse mit Mosaik, darunter klein „Kein Konto · Keine Werbung · Kein Tracking“ / “No account · No ads · No tracking”. Kein Bild nur aus Symbol und Text (Apple 2.3.3: Bildschirmfotos zeigen die App im Einsatz) |
 
 Bild 1–3 sind, was die Suche zeigt: **was passiert, dass es echt ist, das Wow.**
 
@@ -93,8 +94,6 @@ Aufnahme am iPhone mit der Demo-Mediathek (Bildschirmaufnahme), geschnitten auf 
 | 19–27 s | Karte „Deine Welt“ mit Stecknadeln, dann „Reise abspielen“: Route über Island, Fotos der Reise | Erlebe deine Reisen noch einmal. / Relive your trips. |
 | 27–30 s | Zurück zu den Vorschlägen (Schleife wirkt nahtlos) | Albumist |
 
-Ohne Karte: 19–27 s Reise-Atlas und Suche „Hunde Italien 2023“, Einblendung „Alle Länder auf
-einen Blick.“ / “Every country at a glance.” (wie Bild 3 ohne Karte).
 Die ersten Sekunden zeigen die eigentliche Veränderung, nicht die Karte: In der Suche spielt
 Apple nur den Anfang stumm ab.
 

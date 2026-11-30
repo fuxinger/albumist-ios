@@ -31,6 +31,8 @@ struct WorldMapReleaseSourceTests {
         let teaser = AppSource.code(try #require(AppSource.body(of: "struct AtlasTeaser", in: atlas)), keepStrings: true)
         #expect(teaser.contains("Text(\"Deine Welt\")"))
         #expect(teaser.contains("Text(\"Karte öffnen\")"))
+        // With the switch off the card opens the atlas, and says so.
+        #expect(teaser.contains("Text(\"Atlas öffnen\")") && teaser.contains("model.settings.privacy.allowOnlineGeocoding"))
         #expect(teaser.contains("onOpen()"))
         #expect(!teaser.contains("fullScreenCover"))
         #expect(!teaser.contains("Dein Reise-Atlas"))
@@ -57,5 +59,8 @@ struct WorldMapReleaseSourceTests {
         let privacy = try AppSource.read("docs/PRIVACY.md")
         #expect(privacy.contains("Apples Karte („Deine Welt“)"))
         #expect(privacy.contains("Die Karte folgt demselben Schalter"))
+        // Honest about what the map images tell (second review of A43): the part shown is mostly
+        // around the user's trips.
+        #expect(privacy.contains("meist um deine Reiseziele"))
     }
 }

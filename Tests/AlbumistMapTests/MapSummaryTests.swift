@@ -123,6 +123,30 @@ struct MapSummaryTests {
         #expect(summary.trips.map(\.title) == ["Island, Juni 2024", "Lissabon", "Passau, März 2025", "Straubing"])
     }
 
+    /// Second review of A43: the name the user gave a trip comes first, then the user's own album
+    /// that holds it (complete or to be completed); a possible match does not name it.
+    @Test func aTripTakesTheUsersNameOrTheirAlbumsName() {
+        func match(_ id: AlbumistID, _ status: MatchStatus, _ title: String) -> MatchResult {
+            MatchResult(proposalID: id, status: status,
+                        best: MatchCandidate(albumID: CollectionID("own-\(title)"), albumTitle: title,
+                                             metrics: OverlapMetrics(proposalCount: 10, albumCount: 10, intersection: 10),
+                                             relation: .equivalent, nameSimilarity: 0, score: 1, isEditable: true),
+                        alternatives: [], sameNameAlbums: [], reasons: [])
+        }
+        let shown = [World.iceland, World.portugal, World.passauTrip, World.straubingTrip].map {
+            AlbumProposal(id: $0, kind: .trip, title: "Vorschlag \($0.rawValue)", assetIDs: [])
+        }
+        let titles = MapInput.tripTitles(
+            shown: shown, userTitles: [World.iceland: "Island mit Freunden", World.straubingTrip: ""],
+            matches: [World.iceland: match(World.iceland, .alreadyComplete, "Island 2024"),
+                      World.portugal: match(World.portugal, .extendable, "Portugal"),
+                      World.passauTrip: match(World.passauTrip, .possibleMatch, "Bayern")])
+        #expect(titles[World.iceland] == "Island mit Freunden")
+        #expect(titles[World.portugal] == "Portugal")
+        #expect(titles[World.passauTrip] == "Vorschlag \(World.passauTrip.rawValue)")
+        #expect(titles[World.straubingTrip] == "Vorschlag \(World.straubingTrip.rawValue)")
+    }
+
     /// Concept §5: photos out of the plane window make no place, no country and no record.
     @Test func photosTakenInFlightCountForNothing() throws {
         let summary = Self.summary

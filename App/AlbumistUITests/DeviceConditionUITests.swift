@@ -1630,11 +1630,15 @@ final class DeviceConditionUITests: XCTestCase {
                   + "bar ends at y \(Int(app.navigationBars.firstMatch.frame.maxY)), tap at y \(Int(point.y))")
             app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
         }, until: { worldMap.exists })
+        // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
+        // "atlas" stays the time from the tap to the atlas (second review of A43).
         let countryList = app.buttons["worldmap.countryList"]
+        timed("map sheet", limit: 15, {}, until: { countryList.exists })
         timed("atlas", limit: 15, {
-            guard countryList.waitForExistence(timeout: 10) else { return }
+            guard countryList.exists else { return }
             countryList.tap()
         }, until: { app.navigationBars["Reise-Atlas"].exists })
+        shot("25a-large-map")
         // pacing: kept, the atlas map draws its tiles before the screenshot (no element shows it)
         sleep(2)
         shot("25-large-atlas")

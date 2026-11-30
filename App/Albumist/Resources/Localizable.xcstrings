@@ -1981,16 +1981,6 @@
         }
       }
     },
-    "Karte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Map"
-          }
-        }
-      }
-    },
     "Karte öffnen" : {
       "localizations" : {
         "en" : {
@@ -2011,6 +2001,26 @@
         }
       }
     },
+    "Atlas öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Atlas"
+          }
+        }
+      }
+    },
+    "Öffnet den Reise-Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the travel atlas"
+          }
+        }
+      }
+    },
     "Karte wird geladen" : {
       "localizations" : {
         "en" : {
@@ -2027,26 +2037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Photos Found"
-          }
-        }
-      }
-    },
-    "Mehr" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
-          }
-        }
-      }
-    },
-    "Messwerte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Measurements"
           }
         }
       }
@@ -3727,16 +3717,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacy"
-          }
-        }
-      }
-    },
-    "Dein Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Travel Atlas"
           }
         }
       }

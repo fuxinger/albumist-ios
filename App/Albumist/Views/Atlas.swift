@@ -564,7 +564,7 @@ struct AtlasTeaser: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint(Text("Öffnet die Karte"))
+            .accessibilityHint(opensMap ? Text("Öffnet die Karte") : Text("Öffnet den Reise-Atlas"))
             .task { outlines = await AtlasOutlines.shared.load(from: model.worldMap) }
         }
     }
@@ -578,8 +578,12 @@ struct AtlasTeaser: View {
         }
     }
 
+    /// With "Orte online genauer bestimmen" off the start page opens the travel atlas instead
+    /// (`OverviewView.openMap`): the card says so (second review of A43).
+    private var opensMap: Bool { model.settings.privacy.allowOnlineGeocoding }
+
     private var openLabel: some View {
-        Text("Karte öffnen")
+        (opensMap ? Text("Karte öffnen") : Text("Atlas öffnen"))
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, Theme.Spacing.m)

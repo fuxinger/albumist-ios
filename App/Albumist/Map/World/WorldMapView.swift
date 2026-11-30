@@ -270,6 +270,9 @@ struct WorldMapView: View {
         if case .trip(let id) = selection, let trip = data.trip(id) {
             let film = data.film(trip)
             move(to: WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size), seconds: 0.8)
+        } else if selection == .home {
+            // Played from the list (A69): the map goes back to all trips, as the sheet shows them.
+            showAll(animated: true)
         }
     }
 }

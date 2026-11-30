@@ -447,16 +447,16 @@ struct AtlasContent: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.m), GridItem(.flexible())], spacing: Theme.Spacing.m) {
                 tile("building.2.fill", atlas.cityCount.formatted(), atlas.cityCount == 1 ? "Stadt" : "Städte")
                 tile("airplane", atlas.tripCount.formatted(), atlas.tripCount == 1 ? "Reise" : "Reisen",
-                     opens: atlas.tripCount > 0 ? (.home, "Zeigt deine Reisen auf der Karte") : nil)
+                     opens: atlas.tripCount > 0 ? (.home, "Zeigt deine Reisen auf der Karte", "atlas.tile.trips") : nil)
                 if atlas.year == nil, let year = atlas.sinceYear {
                     tile("calendar", String(year), "unterwegs seit",
-                         opens: atlas.firstTrip?.tripID.map { (.trip($0), "Zeigt deine erste Reise auf der Karte") })
+                         opens: atlas.firstTrip?.tripID.map { (.trip($0), "Zeigt deine erste Reise auf der Karte", "atlas.tile.first") })
                 }
                 if let days = atlas.longestTripDays {
                     let longest = atlas.longestTrip.flatMap { $0.days == days ? $0 : nil }
                     tile("clock.fill", "\(days)", days == 1 ? "Tag längste Reise" : "Tage längste Reise",
                          detail: longest.flatMap { AtlasStyle.tripCountry($0) },
-                         opens: longest?.tripID.map { (.trip($0), "Zeigt diese Reise auf der Karte, zum Abspielen") })
+                         opens: longest?.tripID.map { (.trip($0), "Zeigt diese Reise auf der Karte", "atlas.tile.longest") })
                 }
             }
 
@@ -539,10 +539,11 @@ struct AtlasContent: View {
     }
 
     /// A number of the atlas. With `opens` (where it leads on the map, and its VoiceOver hint) and the
-    /// map at hand, the whole tile is a button with an arrow; "Städte" stays a number (1.1).
+    /// map at hand, the whole tile is a button with an arrow; "Städte" stays a number (1.1). A year's atlas
+    /// opens the map of all years (docs/KNOWN_LIMITATIONS.md).
     @ViewBuilder
     private func tile(_ symbol: String, _ value: String, _ label: LocalizedStringKey, detail: String? = nil,
-                      opens: (start: WorldMapView.Start, hint: LocalizedStringKey)? = nil) -> some View {
+                      opens: (start: WorldMapView.Start, hint: LocalizedStringKey, identifier: String)? = nil) -> some View {
         if let opens, let openMap {
             Button {
                 openMap(opens.start)
@@ -551,7 +552,7 @@ struct AtlasContent: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text(opens.hint))
-            .accessibilityIdentifier("atlas.tile.map")
+            .accessibilityIdentifier(opens.identifier)
         } else {
             tileContent(symbol, value, label, detail: detail, chevron: false)
         }

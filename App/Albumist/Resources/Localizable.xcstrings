@@ -15931,12 +15931,12 @@
         }
       }
     },
-    "Zeigt diese Reise auf der Karte, zum Abspielen" : {
+    "Zeigt diese Reise auf der Karte" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows this trip on the map, ready to play"
+            "value" : "Shows this trip on the map"
           }
         }
       }

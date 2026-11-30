@@ -7,7 +7,7 @@ import AlbumistCore
 /// country name and no country code: what leaves the device says nothing about where the user
 /// lives or travels.
 public enum MapDiagnostics {
-    /// Three lines: the summary's state, what it holds, its pins and routes. `buildMilliseconds`
+    /// Four lines: the summary's state, what it holds, its pins and routes, how its trips play. `buildMilliseconds`
     /// is how long `MapSummary.build` took; "?" when not measured (or negative, a clock set back),
     /// as the report writes what it does not know.
     public static func lines(for summary: MapSummary, buildMilliseconds: Int?) -> [String] {
@@ -19,7 +19,7 @@ public enum MapDiagnostics {
         for pin in summary.pins { pinsPerLevel[pin.level, default: 0] += 1 }
         let pins = MapPinLevel.allCases.map { "\(name($0)) \(pinsPerLevel[$0] ?? 0)" }
         let build = buildMilliseconds.map { $0 >= 0 ? "\($0) ms" : "?" } ?? "?"
-        // How each trip plays (A70): a film over the map, or its photos as a story.
+        // How each trip plays (A69): a film over the map, or its photos as a story.
         let films = trips.filter { TripFilm(geometry: $0.geometry).kind == .film }.count
         return [
             "map summary format \(summary.formatVersion), build \(build), preliminary \(summary.numbers.isPreliminary)",

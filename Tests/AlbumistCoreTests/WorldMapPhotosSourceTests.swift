@@ -88,9 +88,9 @@ struct WorldMapPlayFromListSourceTests {
         #expect(atlas.contains("openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil"))
         #expect(atlas.contains("WorldMapView(start: opening.start)"))
         let content = try #require(AppSource.body(of: "struct AtlasContent", in: atlas))
-        #expect(content.contains("opens: atlas.tripCount > 0 ? (.home,"))
-        #expect(content.contains("opens: atlas.firstTrip?.tripID.map { (.trip($0),"))
-        #expect(content.contains("opens: longest?.tripID.map { (.trip($0),"))
+        #expect(content.contains("opens: atlas.tripCount > 0 ? (.home, \"Zeigt deine Reisen auf der Karte\", \"atlas.tile.trips\")"))
+        #expect(content.contains("opens: atlas.firstTrip?.tripID.map { (.trip($0), \"Zeigt deine erste Reise auf der Karte\", \"atlas.tile.first\")"))
+        #expect(content.contains("opens: longest?.tripID.map { (.trip($0), \"Zeigt diese Reise auf der Karte\", \"atlas.tile.longest\")"))
         // "Städte" stays a number (1.1).
         #expect(content.contains("tile(\"building.2.fill\", atlas.cityCount.formatted(), atlas.cityCount == 1 ? \"Stadt\" : \"Städte\")\n"))
         let tile = try #require(AppSource.body(of: "private func tile(", in: atlas))
@@ -103,5 +103,9 @@ struct WorldMapPlayFromListSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"), keepStrings: true)
         #expect(view.contains("var start: Start = .home"))
         #expect(view.contains("if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }"))
+        // After a film played from the list the map shows all trips again, as the sheet does.
+        let stop = try #require(AppSource.body(of: "private func stopFilm", in: view))
+        #expect(stop.contains("} else if selection == .home {"))
+        #expect(stop.contains("showAll(animated: true)"))
     }
 }

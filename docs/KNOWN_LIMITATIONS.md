@@ -415,3 +415,4 @@ mit eingeschränkten Rechten: nur lesend.
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
 - Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
+- Im Reise-Atlas eines Jahres öffnet die Kachel „Reisen“ die Karte mit den Reisen aller Jahre: Die Karte hat keinen Jahresfilter (A69, 30.11.2026; ein Filter wäre neuer Umfang, Liste „Später / 1.1“).

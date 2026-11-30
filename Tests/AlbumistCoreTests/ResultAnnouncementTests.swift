@@ -35,10 +35,27 @@ struct ResultAnnouncementTests {
     }
 
     @Test func theCountIsTheResultCardsCount() {
+        // All eight leads (Fable round 1, M3).
         #expect(ResultHeadline.Lead.newAlbums(4).count == 4)
+        #expect(ResultHeadline.Lead.addedPhotos(12).count == 12)
+        #expect(ResultHeadline.Lead.extendedAlbums(3).count == 3)
+        #expect(ResultHeadline.Lead.sortedPhotos(342).count == 342)
+        #expect(ResultHeadline.Lead.removedAlbums(1).count == 1)
         #expect(ResultHeadline.Lead.takenOutPhotos(12).count == 12)
         #expect(ResultHeadline.Lead.undone.count == nil)
         #expect(ResultHeadline.Lead.plain.count == nil)
+    }
+
+    /// Only a preview on screen says its result, once as it comes (Fable round 1, M1).
+    @Test func onlyAPreviewOnScreenSaysItsResult() {
+        #expect(ResultAnnouncement.saysResult(old: nil, new: 7, onScreen: true))
+        #expect(ResultAnnouncement.saysResult(old: 6, new: 7, onScreen: true))
+        // Covered (another preview above it, the receipt, another tab): nothing.
+        #expect(!ResultAnnouncement.saysResult(old: nil, new: 7, onScreen: false))
+        // The result leaving (a new run, the sorting show), or staying: nothing.
+        #expect(!ResultAnnouncement.saysResult(old: 7, new: nil, onScreen: true))
+        #expect(!ResultAnnouncement.saysResult(old: 7, new: 7, onScreen: true))
+        #expect(!ResultAnnouncement.saysResult(old: Int?.none, new: nil, onScreen: true))
     }
 
     @Test func thePhrasesBecomeOneSentenceWithPauses() {

@@ -62,7 +62,7 @@ struct UnlockSheet: View {
                         .accessibilityIdentifier("unlock.redeem")
                     }
                     if let error = purchases.lastError {
-                        ErrorNote(text: error)
+                        ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
                     }
                     if reason == .quickCreate {
                         Text("Der Vorschlag bleibt offen und läuft dir nicht weg.")

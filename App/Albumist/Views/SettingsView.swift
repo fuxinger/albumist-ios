@@ -171,7 +171,7 @@ struct SettingsView: View {
                         .disabled(purchases.isPurchasing)
                     Button("Code einlösen") { redeeming = true }
                     if let error = purchases.lastError {
-                        ErrorNote(text: error)
+                        ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
                     }
                 }
             }

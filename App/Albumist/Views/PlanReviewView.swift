@@ -739,30 +739,36 @@ private struct ExecutionHaptics: ViewModifier {
 /// "Nicht alles hat geklappt" with the reason when the run stopped. Before, only the start was
 /// said ("Fotos werden einsortiert") and the end came as a vibration. With high priority, so a
 /// focus that moves as the screen changes does not cut it off. Only said, nothing else changes.
+///
+/// Only while this preview is on screen (Fable round 1, M1): the run's state is the app's, and a
+/// preview under another one ("Fehlendes erneut versuchen"), under the receipt or on another tab
+/// spoke over the screen the user sees. A failure is said once, by whichever screen shows it
+/// (`ErrorAnnouncer`, the start page's `ErrorNote`).
 private struct ExecutionAnnouncements: ViewModifier {
     @Environment(AppModel.self) private var model
     /// The plan whose result is on screen (`PlanReviewView.shownResult`).
     var shown: AlbumistID?
+    @State private var onScreen = false
 
     func body(content: Content) -> some View {
         content
+            .onAppear { onScreen = true }
+            .onDisappear { onScreen = false }
             .onChange(of: shown) { old, new in
-                guard let new, new != old, let plan = model.execution.finished, plan.id == new else { return }
+                guard ResultAnnouncement.saysResult(old: old, new: new, onScreen: onScreen),
+                      let plan = model.execution.finished, plan.id == new else { return }
                 // Counted as the result card counts (`ResultCard`): the receipt's numbers.
                 let receipt = PlanReceipt(plan: plan, inventory: model.inventory)
                 let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
-                Self.say(ResultText.spoken(headline, failed: receipt.failedSteps))
+                var spoken = AttributedString(ResultText.spoken(headline, failed: receipt.failedSteps))
+                spoken.accessibilitySpeechAnnouncementPriority = .high
+                AccessibilityNotification.Announcement(spoken).post()
             }
-            .onChange(of: model.execution.failure) { old, new in
-                guard old == nil, let new else { return }
-                Self.say(ResultAnnouncement.sentence([String(localized: "Nicht alles hat geklappt"), new]))
+            .onChange(of: model.executionFailures) { _, event in
+                guard let failure = model.execution.failure else { return }
+                ErrorAnnouncer.say(ResultAnnouncement.sentence([String(localized: "Nicht alles hat geklappt"), failure]),
+                                   event: event, of: .execution, onScreen: onScreen)
             }
-    }
-
-    private static func say(_ text: String) {
-        var spoken = AttributedString(text)
-        spoken.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(spoken).post()
     }
 }
 

@@ -109,8 +109,13 @@ struct PhotoStoryView: View {
     /// A tap on the left goes back, on the right on. For VoiceOver the photo is one adjustable
     /// image with its place, date and position as its value (read again after each swipe), and
     /// "Nächstes Foto" and "Vorheriges Foto" as actions; its next never closes the story.
+    ///
+    /// Place and date stand in the value, not the label: after a swipe on an adjustable element
+    /// VoiceOver reads only the value again, and the next photo may be at another place (Fable
+    /// round 1, K5). Voice Control taps it with "Nächstes Foto" (K4).
     private func taps(_ page: WorldPhotoStory.Page) -> some View {
-        HStack(spacing: 0) {
+        let position = String(localized: "Foto \(index + 1) von \(story.pages.count)")
+        return HStack(spacing: 0) {
             Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity)
                 .onTapGesture { go(PhotoStoryStep.back(from: index, count: story.pages.count)) }
             Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).layoutPriority(1)
@@ -119,7 +124,8 @@ struct PhotoStoryView: View {
         .ignoresSafeArea()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Foto"))
-        .accessibilityValue(Text(verbatim: "\(page.title), \(page.subtitle), ") + Text("Foto \(index + 1) von \(story.pages.count)"))
+        .accessibilityValue(Text(verbatim: "\(page.title), \(page.subtitle), \(position)"))
+        .accessibilityInputLabels([Text("Nächstes Foto"), Text("Foto")])
         .accessibilityAddTraits(.isImage)
         .accessibilityAdjustableAction { direction in
             switch direction {

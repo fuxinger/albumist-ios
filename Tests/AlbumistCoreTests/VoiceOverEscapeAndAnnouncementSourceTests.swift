@@ -28,7 +28,12 @@ struct VoiceOverEscapeAndAnnouncementSourceTests {
         // The photo: one adjustable image named by its page, and the bars say nothing of their own.
         let taps = AppSource.code(try #require(AppSource.body(of: ["struct PhotoStoryView", "private func taps("], in: source)),
                                   keepStrings: true)
-        #expect(taps.contains(".accessibilityValue(Text(verbatim: \"\\(page.title), \\(page.subtitle), \") + Text(\"Foto \\(index + 1) von"))
+        // Place and date in the value, read again after each swipe (Fable round 1, K5); one Text, no `Text + Text` (K3).
+        #expect(taps.contains("let position = String(localized: \"Foto \\(index + 1) von \\(story.pages.count)\")"))
+        #expect(taps.contains(".accessibilityValue(Text(verbatim: \"\\(page.title), \\(page.subtitle), \\(position)\"))"))
+        #expect(!AppSource.code(source).contains(") + Text("))
+        // Voice Control (K4).
+        #expect(taps.contains(".accessibilityInputLabels([Text(\"Nächstes Foto\"), Text(\"Foto\")])"))
         #expect(taps.contains(".accessibilityAddTraits(.isImage)"))
         #expect(taps.contains(".accessibilityAdjustableAction"))
         #expect(taps.contains("\"worldmap.story.photo\""))
@@ -81,13 +86,26 @@ struct VoiceOverEscapeAndAnnouncementSourceTests {
         #expect(said.contains("ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)"))
         #expect(said.contains("PlanReceipt(plan: plan, inventory: model.inventory)"))
         #expect(said.contains("ResultText.spoken(headline, failed: receipt.failedSteps)"))
-        #expect(said.contains(".onChange(of: model.execution.failure)"))
-        #expect(said.contains("String(localized: \"Nicht alles hat geklappt\"), new"))
         #expect(said.contains("accessibilitySpeechAnnouncementPriority = .high"))
         #expect(said.contains("AccessibilityNotification.Announcement(spoken).post()"))
-        // Nothing but saying: no write to the model, no run, no undo.
-        for change in ["model.execution.finished =", "model.execution.failure =", "await model.", "Task {"] {
-            #expect(!said.contains(change), "\(change)")
+        // Only while on screen (Fable round 1, M1), by the rule tested in `ResultAnnouncementTests`.
+        let squeezedSaid = squeezed(said)
+        #expect(squeezedSaid.contains(".onAppear{onScreen=true}.onDisappear{onScreen=false}"))
+        #expect(squeezedSaid.contains("guardResultAnnouncement.saysResult(old:old,new:new,onScreen:onScreen)"))
+        // A failure once per event, by whichever screen shows it (M2, `ErrorAnnouncer`).
+        #expect(squeezedSaid.contains(".onChange(of:model.executionFailures)"))
+        #expect(squeezedSaid.contains("ErrorAnnouncer.say(ResultAnnouncement.sentence([String(localized:\"Nichtalleshatgeklappt\"),failure]),"
+                                      + "event:event,of:.execution,onScreen:onScreen)"))
+        // Nothing but saying (M3): the model is only read, and only these.
+        let read: Set<String> = ["model.execution.finished", "model.execution.failure", "model.executionFailures", "model.inventory",
+                                 "model.albumistAlbums"]
+        let uses = AppSource.code(said).matches(of: /model(\s*\.\s*[A-Za-z_]+)+/).map { String($0.output.0).filter { !$0.isWhitespace } }
+        #expect(!uses.isEmpty)
+        for use in uses { #expect(read.contains(use), "\(use)") }
+        // A call on the model shows as another name above; a write would be one of these.
+        #expect(AppSource.code(said).matches(of: /model[.A-Za-z_\s]*(=[^=]|\+=|-=)/).isEmpty)
+        for change in ["await ", "Task {", "Task.detached", "$model"] {
+            #expect(!AppSource.code(said).contains(change), "\(change)")
         }
 
         // The words are the result's own (`ResultLead`, the note below it).
@@ -102,15 +120,41 @@ struct VoiceOverEscapeAndAnnouncementSourceTests {
         #expect(lead.contains("Text(\"Teilweise fertig\")"))
     }
 
-    /// V-04: an error note says its words as it comes and as they change, as its label.
-    @Test func anErrorNoteIsSaid() throws {
+    /// V-04 with Fable round 1, M2: an error note says each error once, as it happens, while on
+    /// screen; not an old one when a screen opens again, and the same words again when the error
+    /// came again. The rule is `ErrorAnnouncement` (`ErrorAnnouncementTests`).
+    @Test func anErrorNoteSaysEachErrorOnce() throws {
         let source = try AppSource.read("App/Albumist/DesignSystem/Theme.swift")
         let note = AppSource.code(try #require(AppSource.body(of: "struct ErrorNote", in: source)), keepStrings: true)
         #expect(note.contains(".accessibilityLabel(Text(\"Fehler: \\(text)\"))"))
-        #expect(note.contains(".onAppear { Self.say(text) }"))
-        #expect(note.contains(".onChange(of: text) { _, new in Self.say(new) }"))
-        #expect(note.contains("String(localized: \"Fehler: \\(text)\")"))
-        #expect(note.contains("accessibilitySpeechAnnouncementPriority = .high"))
-        #expect(note.contains("AccessibilityNotification.Announcement(spoken).post()"))
+        let squeezedNote = squeezed(note)
+        #expect(squeezedNote.contains(".onAppear{onScreen=truesay(onScreen:true)}.onDisappear{onScreen=false}.onChange(of:event){say(onScreen:onScreen)}"))
+        #expect(squeezedNote.contains("ErrorAnnouncer.say(String(localized:\"Fehler:\\(text)\"),event:event,of:source,onScreen:onScreen)"))
+        #expect(!note.contains("onChange(of: text)"))
+
+        let announcer = squeezed(AppSource.code(try AppSource.read("App/Albumist/DesignSystem/ErrorAnnouncer.swift")))
+        #expect(announcer.contains("guardErrorAnnouncement.says(event:event,lastSaid:lastSaid[source],onScreen:onScreen)else{return}lastSaid[source]=event"))
+        #expect(announcer.contains("spoken.accessibilitySpeechAnnouncementPriority=.high"))
+
+        // Each place passes the count of its source.
+        for (path, call) in [("App/Albumist/Views/Frame/UnlockSheet.swift", "ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)"),
+                             ("App/Albumist/Views/SettingsView.swift", "ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)"),
+                             ("App/Albumist/Views/OverviewView.swift", "ErrorNote(text: failure, event: model.executionFailures, source: .execution)")] {
+            #expect(AppSource.code(try AppSource.read(path)).contains(call), "\(path)")
+        }
+        // The counts follow the errors and nothing else (display only: nothing that buys, runs or undoes reads them).
+        let purchases = squeezed(AppSource.code(try AppSource.read("App/Albumist/Platform/Purchases.swift")))
+        #expect(purchases.contains("varlastError:String?{didSet{letnext=ErrorAnnouncement.afterSet(errorEvents,new:lastError)"
+                                   + "ifnext!=errorEvents{errorEvents=next}}}"))
+        let model = squeezed(AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift")))
+        #expect(model.contains("varexecution=ExecutionState(){didSet{letnext=ErrorAnnouncement.afterChange(executionFailures,"
+                               + "old:oldValue.failure,new:execution.failure)ifnext!=executionFailures{executionFailures=next}}}"))
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let code = AppSource.code(try AppSource.read(path))
+            let readers = code.components(separatedBy: "errorEvents").count + code.components(separatedBy: "executionFailures").count - 2
+            guard readers > 0 else { continue }
+            let allowed = ["Purchases.swift", "AppModel.swift", "UnlockSheet.swift", "SettingsView.swift", "OverviewView.swift", "PlanReviewView.swift"]
+            #expect(allowed.contains { path.hasSuffix("/" + $0) }, "\(path) reads an announcement count")
+        }
     }
 }

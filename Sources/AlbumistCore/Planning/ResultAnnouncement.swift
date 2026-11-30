@@ -36,6 +36,15 @@ public enum ResultAnnouncement {
         return phrases
     }
 
+    /// Whether a preview says the result of the plan now `shown` (it was `old`): only when it
+    /// changed to a result, and only while the preview is on screen (second check by Fable,
+    /// round 1, M1: the run's state is the app's, and a preview covered by another one, by the
+    /// receipt or on another tab spoke over the screen that the user sees).
+    public static func saysResult<ID: Equatable>(old: ID?, new: ID?, onScreen: Bool) -> Bool {
+        guard onScreen, let new else { return false }
+        return new != old
+    }
+
     /// The phrases said as one announcement: each ends with a full stop (a pause for VoiceOver)
     /// unless it already ends a sentence; empty phrases are left out.
     public static func sentence(_ phrases: [String]) -> String {

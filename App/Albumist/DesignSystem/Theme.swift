@@ -418,11 +418,16 @@ struct StatusBadge: View {
 /// graphic only needs 3:1; VoiceOver hears "Fehler" first. Same pattern as the
 /// "Nicht alles hat geklappt" card of the preview.
 ///
-/// It says its words to VoiceOver as it comes and as they change (senior review 4, V-04: a
+/// It says its words to VoiceOver once for each time the error happened (senior review 4, V-04: a
 /// failed purchase, "Kein Kauf gefunden" after "Kauf wiederherstellen" and the error of an
-/// interrupted plan stood there in silence), with high priority, in the words of its label.
+/// interrupted plan stood there in silence), with high priority, in the words of its label; not
+/// again when a screen with an old error opens, and only while on screen (`ErrorAnnouncer`).
 struct ErrorNote: View {
     var text: String
+    /// The count of errors of `source` (`Purchases.errorEvents`, `AppModel.executionFailures`).
+    var event: Int
+    var source: ErrorAnnouncer.Source
+    @State private var onScreen = false
 
     var body: some View {
         Label {
@@ -435,14 +440,16 @@ struct ErrorNote: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Fehler: \(text)"))
         .accessibilityIdentifier("error.note")
-        .onAppear { Self.say(text) }
-        .onChange(of: text) { _, new in Self.say(new) }
+        .onAppear {
+            onScreen = true
+            say(onScreen: true)
+        }
+        .onDisappear { onScreen = false }
+        .onChange(of: event) { say(onScreen: onScreen) }
     }
 
-    private static func say(_ text: String) {
-        var spoken = AttributedString(String(localized: "Fehler: \(text)"))
-        spoken.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(spoken).post()
+    private func say(onScreen: Bool) {
+        ErrorAnnouncer.say(String(localized: "Fehler: \(text)"), event: event, of: source, onScreen: onScreen)
     }
 }
 

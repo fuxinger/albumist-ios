@@ -13,8 +13,17 @@ import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 NOTES = REPO / "docs/launch/APP_REVIEW_NOTES.md"
-CATALOG = REPO / "App/Albumist/Resources/Localizable.xcstrings"
-NOT_THE_APPS = {"Zuletzt gelöscht", "Recently Deleted", "Alle Fotos erlauben", "App-Prüfung → Notizen"}
+CATALOGS = [REPO / "App/Albumist/Resources/" / name
+            for name in ("Localizable.xcstrings", "AppShortcuts.xcstrings", "InfoPlist.xcstrings")]
+# Apple's own screens and buttons, App Store Connect fields, and quoted words of the notes'
+# prose that name no control of the app.
+NOT_THE_APPS = {"Zuletzt gelöscht", "Recently Deleted", "Alle Fotos erlauben", "App-Prüfung → Notizen",
+                "Allow Full Access", "Vollen Zugriff erlauben", "Allow access to all photos",
+                "App Review Information → Notes", "Contact Information", "Sign-in required",
+                "Apples Kartendienst", "Apple’s map service", "Karte ohne Testseite", "[MAP]", "…",
+                "nur eigene Alben", "the change receipt", "Review devices usually have …",
+                # The section's name in the build before the design package (the notes say so).
+                "Full version"}
 
 
 def catalog_texts():
@@ -25,18 +34,22 @@ def catalog_texts():
             for key, value in node.items():
                 if key == "value" and isinstance(value, str):
                     texts.add(value)
+                elif key == "values" and isinstance(value, list):
+                    texts.update(v for v in value if isinstance(v, str))
                 else:
                     walk(value)
 
-    for key, entry in json.loads(CATALOG.read_text(encoding="utf-8"))["strings"].items():
-        texts.add(key)
-        walk(entry)
-    return texts
+    for catalog in CATALOGS:
+        for key, entry in json.loads(catalog.read_text(encoding="utf-8"))["strings"].items():
+            texts.add(key)
+            walk(entry)
+    # Siri phrases name the app as a placeholder.
+    return {text.replace("${applicationName}", "Albumist") for text in texts}
 
 
 def pattern(name):
-    """A quoted name as a pattern: "…" for a number placeholder, any whitespace for a line break."""
-    parts = [re.escape(part) for part in re.split(r"\s*…\s*", " ".join(name.split()))]
+    """A quoted name as a pattern: "…" or "N" for a number placeholder, any whitespace for a line break."""
+    parts = [re.escape(part) for part in re.split(r"\s*(?:…|\bN\b)\s*", " ".join(name.split()))]
     return re.compile(r"^" + r"\s*%(?:lld|d|@)\s*".join(parts) + r"$" if len(parts) > 1 else r"^" + parts[0] + r"$")
 
 
@@ -54,6 +67,7 @@ class ReviewNotesNamesTests(unittest.TestCase):
 
     def test_a_number_and_a_line_break_are_read_as_such(self):
         self.assertTrue(pattern("Create … Albums for Free").match("Create %lld Albums for Free"))
+        self.assertTrue(pattern("Create N Albums for Free").match("Create %lld Albums for Free"))
         self.assertTrue(pattern("Mit Beispielfotos\n   ausprobieren").match("Mit Beispielfotos ausprobieren"))
         self.assertFalse(pattern("Alben jetzt anlegen").match("Jetzt anlegen"))
 

@@ -8,11 +8,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Simulator only (browser testing on Appetize, App Store screenshots): fills the empty
-/// simulator library with a realistic example library. Travel photos are crops of the
-/// simulator's own sample photos with dates and GPS of real trips; screenshots and
-/// paper documents are rendered text; one short video at home (`clip`). Never part of a
-/// device build.
+/// Simulator only (UI tests, App Store screenshots): fills the empty simulator library with a
+/// realistic example library. Travel photos are crops of the simulator's own sample photos with
+/// dates and GPS of real trips; screenshots and paper documents are rendered text; one short video
+/// at home (`clip`). The App Store pictures never show those crops (their rights in the store are
+/// unclear, F-10): their launches pass `-AlbumistUITestStoreLibrary` and get free travel photos
+/// with a checked licence each instead (`storePhotos`, A83). Never part of a device build.
 @MainActor
 @Observable
 final class DemoLibrary {
@@ -45,12 +46,15 @@ final class DemoLibrary {
         defer { isSeeding = false }
         created = 0
         // The plan (names, dates, places), then the drawing goes on with its generator.
-        let (specs, first) = DemoLibraryPlan.plan()
+        let (specs, first) = Self.currentPlan()
         var rng = first
-        // The photos, then one video (`clip`).
-        total = specs.count + 1
+        // The photos, then one video (`clip`; none in the store library).
+        let store = Self.storePhotos != nil
+        total = specs.count + (store ? 0 : 1)
 
-        let sources = SourceImages(images: await Self.sampleImages())
+        var images: [UIImage] = []
+        if !store { images = await Self.sampleImages() }
+        let sources = SourceImages(images: images, folder: UITestSupport.storeLibrary)
         for start in stride(from: 0, to: specs.count, by: 15) {
             // Cropping, drawing and JPEG encoding take seconds per batch. Off the main actor,
             // so the app stays responsive while the demo library is written: on the main actor
@@ -79,7 +83,7 @@ final class DemoLibrary {
         // length, the photo view plays it, and the UI tests and screenshots have a video too.
         // Written off the main actor. A simulator that cannot encode it leaves the library
         // without it, as before.
-        if let clip = await Task.detached(operation: { await Self.clip(from: sources) }).value {
+        if !store, let clip = await Task.detached(operation: { await Self.clip(from: sources) }).value {
             do {
                 try await Self.save(video: clip, date: DemoLibraryPlan.date(2021, 3, 14, hour: 16, minute: 20), at: Self.home)
                 created += 1
@@ -106,9 +110,30 @@ final class DemoLibrary {
     /// The fixed analysis results' table of the UI tests, from the plan `seed` writes
     /// (`DemoLibraryPlan.analysisTable`, `DemoAnalysis`).
     static func analysisTable() -> DemoAnalysis.Table {
-        DemoLibraryPlan.analysisTable()
+        DemoLibraryPlan.analysisTable(currentPlan().photos)
     }
     #endif
+
+    /// The plan `seed` writes: the store library's when this launch asks for it, else the example
+    /// library's.
+    nonisolated static func currentPlan() -> (photos: [DemoLibraryPlan.Planned], rng: SeededRandom) {
+        storePhotos.map { DemoLibraryPlan.storePlan($0) } ?? DemoLibraryPlan.plan()
+    }
+
+    /// The free photos of the App Store pictures (`-AlbumistUITestStoreLibrary`), nil without it.
+    /// A folder without a readable licence list ends the app: pictures for the store are never
+    /// made from photos whose licence is not on record (E30-14).
+    nonisolated static let storePhotos: [DemoLibraryPlan.StorePhoto]? = {
+        guard let folder = UITestSupport.storeLibrary else { return nil }
+        do {
+            let data = try Data(contentsOf: folder.appending(path: "LICENSES.json"))
+            let photos = try JSONDecoder().decode([DemoLibraryPlan.StorePhoto].self, from: data)
+            guard !photos.isEmpty else { fatalError("Store library: LICENSES.json in \(folder.path) lists no photo") }
+            return photos
+        } catch {
+            fatalError("Store library: no licence list in \(folder.path): \(error)")
+        }
+    }()
 
     /// Nonisolated on purpose: PhotoKit runs the change block on its own queue, and a
     /// main-actor closure there traps at runtime (Swift 6 isolation check).

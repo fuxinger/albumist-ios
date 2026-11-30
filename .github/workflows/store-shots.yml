@@ -1,0 +1,135 @@
+name: Store shots
+
+# The App Store screenshots (A83, docs/launch/SCREENSHOTS_VIDEO_PLAN.md): StoreShotsUITests on
+# the store library of free travel photos (Fuchs E30-14 of 1.12.2026, design/store-photos/photos
+# in Git LFS, each licence in LICENSES.json), one PNG per motif at the simulator's size, pushed
+# back to the branch under design/store-shots/raw/ (Git LFS). By hand only: a dispatch, or a push
+# that changes design/store-shots/request.json (a branch before the workflow is on main). One Mac,
+# never part of a pull request's checks or of any verdict.
+on:
+  workflow_dispatch:
+    inputs:
+      motifs:
+        description: 'Motifs 1-7, separated by spaces, or "all"'
+        default: all
+      languages:
+        description: 'Languages, "en de" or one of them'
+        default: en de
+  push:
+    branches: ['claude/**']
+    paths: ['design/store-shots/request.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+
+jobs:
+  shots:
+    name: Store shots (iPhone Pro)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      # Push the pictures back to the branch they were made for.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The free photos are in Git LFS (.gitattributes).
+          lfs: true
+      - name: Request
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          MOTIFS="${{ inputs.motifs }}"
+          LANGUAGES="${{ inputs.languages }}"
+          if [ -z "$MOTIFS" ] && [ -f design/store-shots/request.json ]; then
+            MOTIFS=$(python3 -c 'import json; print(json.load(open("design/store-shots/request.json"))["motifs"])')
+            LANGUAGES=$(python3 -c 'import json; print(json.load(open("design/store-shots/request.json"))["languages"])')
+          fi
+          echo "MOTIFS=${MOTIFS:-all}" >> "$GITHUB_ENV"
+          echo "LANGUAGES=${LANGUAGES:-en de}" >> "$GITHUB_ENV"
+          echo "motifs ${MOTIFS:-all}, languages ${LANGUAGES:-en de}"
+      - name: Every photo licensed
+        # Pictures for the store are never made from a photo whose licence is not on record.
+        run: python3 tools/store_photos.py check design/store-photos/photos
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Generate Xcode project
+        run: cd App && xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role pro)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build for testing
+        run: |
+          cd App
+          xcodebuild build-for-testing \
+            -project Albumist.xcodeproj -scheme AlbumistUI \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath ../dd \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1 || { grep -E "error:" ../build-log.txt | head -40; tail -30 ../build-log.txt; exit 1; }
+          echo "BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Pictures
+        run: |
+          set +e
+          UDID=${{ steps.sim.outputs.udid }}
+          OUT="$PWD/design/store-shots/raw"
+          mkdir -p "$OUT"
+          status=0
+          for LANG in $LANGUAGES; do
+            # A fresh simulator per language: place names and months are written in the language of
+            # the analysis that made them.
+            xcrun simctl shutdown "$UDID" 2>/dev/null
+            xcrun simctl erase "$UDID"
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b > /dev/null
+            xcrun simctl privacy "$UDID" grant photos app.albumist.ios
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
+              --cellularBars 4 --wifiBars 3 --operatorName ''
+            REGION=$([ "$LANG" = de ] && echo DE || echo US)
+            TEST_RUNNER_ALBUMIST_STORE_SHOTS="$MOTIFS" \
+            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE="$LANG" \
+            TEST_RUNNER_ALBUMIST_STORE_SHOTS_OUT="$OUT" \
+            TEST_RUNNER_ALBUMIST_STORE_PHOTOS="$PWD/design/store-photos/photos" \
+            xcodebuild test-without-building \
+              -project App/Albumist.xcodeproj -scheme AlbumistUI \
+              -destination "id=$UDID" -derivedDataPath dd \
+              -only-testing:AlbumistUITests/StoreShotsUITests \
+              -testLanguage "$LANG" -testRegion "$REGION" > "shots-$LANG.txt" 2>&1
+            code=$?
+            [ "$code" != 0 ] && status=$code
+            grep -E "STORESHOT_(RUN|TIME|FILE)|error:|✘|recorded an issue|Test Case .* (passed|failed|skipped)|\*\* TEST|Fatal error|crashed" \
+              "shots-$LANG.txt" | cut -c1-400 | head -80
+            [ "$code" != 0 ] && tail -40 "shots-$LANG.txt"
+            echo "SHOTS_END_$LANG=$(date +%s)" >> "$GITHUB_ENV"
+          done
+          ls -la "$OUT"
+          exit $status
+      - name: Minutes
+        if: always()
+        run: |
+          END=$(date +%s)
+          {
+            echo "## Store shots: motifs $MOTIFS, languages $LANGUAGES"
+            echo "Setup and build $(( (${BUILD_END:-$END} - START) / 60 )) min, pictures $(( (END - ${BUILD_END:-$END}) / 60 )) min, whole job $(( (END - START) / 60 )) min."
+            echo "STORE_SHOTS_SECONDS build $(( ${BUILD_END:-$END} - START )) pictures $(( END - ${BUILD_END:-$END} )) total $(( END - START ))"
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep STORE_SHOTS_SECONDS "$GITHUB_STEP_SUMMARY" || true
+      - name: Push the pictures back
+        if: always()
+        run: |
+          ls design/store-shots/raw/*.png > /dev/null 2>&1 || { echo "no pictures"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/store-shots/raw
+          git commit -m "Store-Bildschirmfotos aus dem Simulator (automatisch) [skip ci]" || exit 0
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

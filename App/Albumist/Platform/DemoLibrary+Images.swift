@@ -28,7 +28,11 @@ extension DemoLibrary {
     }
 
     /// The images a batch of the demo library is drawn from (they are only read).
-    struct SourceImages: @unchecked Sendable { let images: [UIImage] }
+    struct SourceImages: @unchecked Sendable {
+        let images: [UIImage]
+        /// The store library's folder (`storePhotos`), nil for the example library.
+        var folder: URL?
+    }
 
     /// Draws and encodes one batch. Runs off the main actor; returns the generator's state
     /// so the next batch continues the same sequence.
@@ -49,6 +53,15 @@ extension DemoLibrary {
                         coordinate: CLLocationCoordinate2D(latitude: spot.lat + rng.next(in: -spread...spread),
                                                            longitude: spot.lon + rng.next(in: -spread...spread)),
                         altitude: 0, horizontalAccuracy: 8, verticalAccuracy: 8, timestamp: day)
+                    if let file = planned.file, let folder = sources.folder {
+                        // A free photo of the store library, as it is (its licence was checked for
+                        // exactly this file, `tools/store_photos.py check`).
+                        guard let data = try? Data(contentsOf: folder.appending(path: file)) else {
+                            fatalError("Store library: \(file) is missing in \(folder.path)")
+                        }
+                        chunk.append(Item(data: data, type: .jpeg, name: name, date: day, location: location))
+                        return
+                    }
                     let source = sources.images.isEmpty ? Self.fallbackImage() : sources.images[Int(rng.next(in: 0...999)) % sources.images.count]
                     let image = Self.crop(source, rng: &rng)
                     chunk.append(Item(data: image.jpegData(compressionQuality: 0.85)!, type: .jpeg, name: name,

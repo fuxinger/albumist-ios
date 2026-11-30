@@ -128,12 +128,18 @@ struct AnalysedLibrarySourceTests {
     @Test func theSeedWritesThePlan() throws {
         let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
         let seed = try #require(AppSource.body(of: "func seed(then model:", in: demo))
-        #expect(seed.contains("DemoLibraryPlan.plan()") && seed.contains("Self.items(part, sources: sources, rng: rng)"))
+        #expect(seed.contains("Self.currentPlan()") && seed.contains("Self.items(part, sources: sources, rng: rng)"))
+        // The plan is the example library's, or the store library's for the App Store pictures (A83).
+        let current = try #require(AppSource.body(of: "static func currentPlan()", in: demo))
+        #expect(current.contains("DemoLibraryPlan.plan()") && current.contains("DemoLibraryPlan.storePlan("))
+        let table = try #require(AppSource.body(of: "static func analysisTable()", in: demo))
+        #expect(table.contains("currentPlan().photos"), "the fixed results follow the plan the seed writes")
         #expect(!AppSource.code(demo).contains("func specs("), "the specs live in the plan only")
         let images = try AppSource.read("App/Albumist/Platform/DemoLibrary+Images.swift")
         let items = try #require(AppSource.body(of: "nonisolated static func items(", in: images))
         #expect(items.contains("name = planned.name"))
-        #expect(AppSource.code(items).components(separatedBy: "name: name").count - 1 == 3, "every photo takes the plan's name")
+        // A store photo, a crop, a screenshot, a paper document: every one takes the plan's name.
+        #expect(AppSource.code(items).components(separatedBy: "name: name").count - 1 == 4, "every photo takes the plan's name")
         #expect(!AppSource.code(items, keepStrings: true).contains("IMG_"))
     }
 

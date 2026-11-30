@@ -24,10 +24,12 @@ enum DemoLibraryPlan {
         }
     }
 
-    /// One photo of the plan: the name it gets in Photos and what it is.
+    /// One photo of the plan: the name it gets in Photos and what it is. `file` is set for a photo
+    /// of the App Store pictures' library (`storePlan`): the free photo it is drawn from.
     struct Planned: Sendable {
         var name: String
         var spec: Spec
+        var file: String?
     }
 
     static let home = Spot(lat: 48.1374, lon: 11.5755)          // München
@@ -105,6 +107,91 @@ enum DemoLibraryPlan {
         return DemoAnalysis.Table(entries)
     }
     #endif
+
+    // MARK: The App Store pictures' library (A83, Fuchs E30-14 of 1.12.2026)
+
+    /// One free photo of the App Store pictures (`design/store-photos/photos/LICENSES.json`, written
+    /// by `tools/store_photos.py`): its file, its trip and, when the file on Wikimedia Commons said
+    /// so, where it was taken.
+    struct StorePhoto: Sendable, Decodable {
+        var file: String
+        var trip: String
+        var lat: Double?
+        var lon: Double?
+    }
+
+    /// A trip of the store library: its days, and a place for its photos that have none of their
+    /// own (or one further than `radius` kilometres away, which is not this trip).
+    struct StoreTrip: Sendable {
+        var name: String
+        var spot: Spot
+        var radius: Double
+        var year: Int, month: Int, day: Int, days: Int
+    }
+
+    /// The trips of the store library. "zuhause" is everyday life at home (`home`), spread over
+    /// the years between the trips.
+    static let storeTrips: [StoreTrip] = [
+        StoreTrip(name: "kopenhagen", spot: Spot(lat: 55.6761, lon: 12.5683), radius: 60, year: 2022, month: 6, day: 24, days: 3),
+        StoreTrip(name: "wien", spot: Spot(lat: 48.2082, lon: 16.3738), radius: 60, year: 2022, month: 12, day: 9, days: 3),
+        StoreTrip(name: "paris", spot: Spot(lat: 48.8566, lon: 2.3522), radius: 60, year: 2023, month: 4, day: 14, days: 3),
+        StoreTrip(name: "dolomiten", spot: Spot(lat: 46.5405, lon: 12.1357), radius: 120, year: 2023, month: 9, day: 9, days: 7),
+        StoreTrip(name: "japan", spot: Spot(lat: 35.0116, lon: 135.7681), radius: 600, year: 2024, month: 4, day: 2, days: 10),
+        StoreTrip(name: "lissabon", spot: Spot(lat: 38.7223, lon: -9.1393), radius: 60, year: 2024, month: 10, day: 4, days: 5),
+        StoreTrip(name: "newyork", spot: Spot(lat: 40.7128, lon: -74.0060), radius: 60, year: 2024, month: 12, day: 5, days: 6),
+        StoreTrip(name: "toskana", spot: Spot(lat: 43.3188, lon: 11.3308), radius: 150, year: 2025, month: 5, day: 17, days: 7),
+        StoreTrip(name: "island", spot: Spot(lat: 64.1466, lon: -21.9426), radius: 450, year: 2025, month: 8, day: 2, days: 8),
+    ]
+
+    /// The name of everyday life at home in the store library.
+    static let storeHome = "zuhause"
+
+    /// What `DemoLibrary.seed` writes for the App Store pictures (`-AlbumistUITestStoreLibrary`):
+    /// each free photo with the date of its trip and its own place, then the screenshots and
+    /// paper documents of the example library. No video. Photos of unknown trips are left out.
+    static func storePlan(_ photos: [StorePhoto]) -> (photos: [Planned], rng: SeededRandom) {
+        var rng = SeededRandom(seed: seed)
+        var planned: [(spec: Spec, file: String?)] = []
+        for trip in storeTrips {
+            let files = photos.filter { $0.trip == trip.name }.sorted { $0.file < $1.file }
+            for (i, photo) in files.enumerated() {
+                let day = date(trip.year, trip.month, trip.day, plusDays: i * trip.days / max(files.count, 1),
+                               hour: 9 + Int(rng.next(in: 0...10)), minute: Int(rng.next(in: 0...59)))
+                planned.append((.photo(storeSpot(photo, near: trip.spot, radius: trip.radius), spread: 0.002, date: day), photo.file))
+            }
+        }
+        let everyday = photos.filter { $0.trip == storeHome }.sorted { $0.file < $1.file }
+        for (i, photo) in everyday.enumerated() {   // between the trips, a few each year
+            let day = date(2022 + i % 4, 1 + (i * 5) % 12, 1 + (i * 7) % 27, hour: 10 + i % 9, minute: (i * 13) % 60)
+            planned.append((.photo(storeSpot(photo, near: home, radius: 80), spread: 0.002, date: day), photo.file))
+        }
+        for (i, lines) in screenshots.enumerated() {
+            planned.append((.screenshot(lines, date: date(2025, 1 + i, 3 + i, hour: 18, minute: 2 * i)), nil))
+        }
+        for (i, lines) in documents.enumerated() {
+            planned.append((.document(lines, date: date(2025, 2 + 2 * i, 10, hour: 20, minute: 15)), nil))
+        }
+        let named = planned.enumerated().map { index, item in
+            Planned(name: name(number: numberBeforeFirst + 1 + index, of: item.spec), spec: item.spec, file: item.file)
+        }
+        return (named, rng)
+    }
+
+    /// Where a store photo was taken: its own place when the file has one near its trip, else the
+    /// trip's place (the seed spreads such photos a little round it).
+    static func storeSpot(_ photo: StorePhoto, near spot: Spot, radius: Double) -> Spot {
+        guard let lat = photo.lat, let lon = photo.lon else { return spot }
+        let own = Spot(lat: lat, lon: lon)
+        return kilometres(own, spot) <= radius ? own : spot
+    }
+
+    /// Great-circle distance in kilometres.
+    static func kilometres(_ a: Spot, _ b: Spot) -> Double {
+        let rad = Double.pi / 180
+        let dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad
+        let h = sin(dLat / 2) * sin(dLat / 2) + cos(a.lat * rad) * cos(b.lat * rad) * sin(dLon / 2) * sin(dLon / 2)
+        return 2 * 6371 * asin(min(1, sqrt(h)))
+    }
 
     /// The photos of the example library, in order: the trips, everyday life at home, the visits
     /// to the same place, the screenshots and the paper documents.

@@ -37,6 +37,12 @@ extension UITestSupport {
     static let analysedLibrary = AnalysedLibraryGate.isOn(debugBuild: isDebugBuild, simulator: isSimulator, uiTestRun: isRunning,
                                                           arguments: ProcessInfo.processInfo.arguments)
 
+    /// `-AlbumistUITestStoreLibrary <folder>` (A83, App Store pictures): the demo library is made of
+    /// the free travel photos in the folder (`design/store-photos/photos`, each licence in its
+    /// LICENSES.json) instead of crops of the simulator's sample photos (`DemoLibraryPlan.storePlan`).
+    /// The simulator reads the folder on the Mac that runs it. Only the StoreShots UI test passes it.
+    static let storeLibrary: URL? = value("-AlbumistUITestStoreLibrary").map { URL(fileURLWithPath: $0, isDirectory: true) }
+
     /// Compiled in every configuration, so the release answer of `AnalysedLibraryGate` is built
     /// in every build (as `MapPrototypeGate.isDebugBuild`).
     static var isDebugBuild: Bool {

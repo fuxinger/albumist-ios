@@ -616,8 +616,8 @@ final class AppModel {
     /// with what was asked for.
     @ObservationIgnored private var analysisAfterHomeChange: QueuedAnalysis?
     /// A change of the settings that only changes the suggestions was saved while they could not
-    /// be made again (`remakeSuggestionsForSettings`): made at the end of the next analysis.
-    @ObservationIgnored private var suggestionsAfterSettingsChange = false
+    /// be made again (`remakeSuggestionsForSettings`): made when what held them back ends.
+    @ObservationIgnored private var owedSuggestions = OwedSuggestions()
     struct QueuedAnalysis {
         var scope: OrganizationScope?
         var mode: AnalysisPipeline.Mode
@@ -1152,15 +1152,23 @@ final class AppModel {
     /// The suggestions made again for a change of the settings that needs no run (finding U-15),
     /// under the same guard as a change in "Dein Zuhause": the choices as they are now are stored
     /// first, and no analysis, plan or rebuild starts meanwhile (one asked for starts after).
-    /// While one of them is busy, it is noted and done once the analysis after it has ended
-    /// (second check of U-15: a run past reading the settings missed the switch, and a plan
-    /// writing its choices must not see the suggestions change under it).
+    /// While one of them is busy, they are owed (`OwedSuggestions`) and made when it ends
+    /// (second check of U-15: a run past reading the settings missed the switch, a plan writing
+    /// its choices must not see the suggestions change under it, and a second switch during a
+    /// remake was left out).
     private func remakeSuggestionsForSettings() async {
-        guard canChangeHome, let pipeline else {
-            suggestionsAfterSettingsChange = true
-            return
-        }
-        suggestionsAfterSettingsChange = false
+        guard owedSuggestions.saved(free: canChangeHome && pipeline != nil), let pipeline else { return }
+        await remakeSuggestions(pipeline)
+    }
+
+    /// The suggestions owed to a change of the settings (`OwedSuggestions`), once what held
+    /// them back has ended: an analysis, a plan, a remake or a change in "Dein Zuhause".
+    private func makeOwedSuggestions() async {
+        guard owedSuggestions.ended(free: canChangeHome && pipeline != nil), let pipeline else { return }
+        await remakeSuggestions(pipeline)
+    }
+
+    private func remakeSuggestions(_ pipeline: AnalysisPipeline) async {
         homeChangeRunning = true
         defer {
             homeChangeRunning = false
@@ -1174,11 +1182,14 @@ final class AppModel {
         }
     }
 
-    /// An analysis asked for while the suggestions were made again starts now, with what was asked for.
+    /// An analysis asked for while the suggestions were made again starts now, with what was
+    /// asked for (its end makes what is owed); without one, suggestions owed meanwhile are made.
     private func startAnalysisAfterHomeChange() {
         if let queued = analysisAfterHomeChange {
             analysisAfterHomeChange = nil
             startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
+        } else if owedSuggestions.owed {
+            Task { await makeOwedSuggestions() }
         }
     }
 
@@ -1392,7 +1403,7 @@ final class AppModel {
             if end.next == .followUp { startAnalysis() }
             // Suggestions owed to a change of the settings saved while this run, a plan or a
             // rebuild was busy (U-15): made now, or after the next run if one started.
-            if suggestionsAfterSettingsChange { await remakeSuggestionsForSettings() }
+            await makeOwedSuggestions()
             if reason == .accessRevoked {
                 // Shown as it is now (limited or none), so the overview offers the way back.
                 access = await library.access()
@@ -2032,7 +2043,7 @@ final class AppModel {
         analysisBar = barBefore
         updateCard()
         // Suggestions owed to a change of the settings saved meanwhile (U-15), as after a run in the app.
-        if suggestionsAfterSettingsChange { await remakeSuggestionsForSettings() }
+        await makeOwedSuggestions()
         guard let ran = report else {
             tripChangeLedger.runSettled(generation)
             return (false, end.next, generation)
@@ -2892,7 +2903,11 @@ final class AppModel {
     /// due; a try that came due during the plan starts here.
     private func releaseExecution() {
         executionClaimed = false
-        guard analysis.needsResume, !analysis.isRunning, runMayStartNow, retry.startsOnRelease(now: .now) else { return }
+        guard analysis.needsResume, !analysis.isRunning, runMayStartNow, retry.startsOnRelease(now: .now) else {
+            // No run after the plan: suggestions owed to a change of the settings meanwhile (U-15).
+            if owedSuggestions.owed { Task { await makeOwedSuggestions() } }
+            return
+        }
         startAnalysis()
     }
 

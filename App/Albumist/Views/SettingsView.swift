@@ -413,19 +413,17 @@ struct HistoryRowUndo: ViewModifier {
                     }
                 }
             }
-            .confirmationDialog(rest ? Text("Den Rest rückgängig machen?") : Text("Diese Änderungen rückgängig machen?"), isPresented: $confirm,
-                                titleVisibility: .visible) {
+            .confirmationDialog(UndoQuestion.title(rest: rest), isPresented: $confirm, titleVisibility: .visible) {
                 Button(role: .destructive) {
                     Task {
                         await model.undo(plan)
                         await model.refreshDerived()
                     }
                 } label: {
-                    rest ? Text("Rest rückgängig machen") : Text("Rückgängig machen")
+                    UndoQuestion.button(rest: rest)
                 }
             } message: {
-                DeleteQuestionNote.message(rest ? Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
-                                                : Text("Alben und Zuordnungen von Albumist werden entfernt."), deletes: deletes)
+                DeleteQuestionNote.message(UndoQuestion.note(rest: rest), deletes: deletes)
             }
     }
 

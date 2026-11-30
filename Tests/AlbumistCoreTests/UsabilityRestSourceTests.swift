@@ -33,15 +33,22 @@ struct UsabilityRestSourceTests {
         #expect(undo.contains("PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id))"))
         #expect(undo.contains(".swipeActions(edge: .trailing, allowsFullSwipe: false)"))
         #expect(undo.contains(".contextMenu"))
-        #expect(undo.contains(".confirmationDialog(rest ? Text(\"Den Rest rückgängig machen?\") : Text(\"Diese Änderungen rückgängig machen?\")"))
-        // Taken back in part before: the rest, in the receipt's words (second check of U-12).
+        // The receipt's question, also for the rest of a plan taken back in part (second check of U-12).
+        #expect(undo.contains(".confirmationDialog(UndoQuestion.title(rest: rest)"))
+        #expect(undo.contains("UndoQuestion.button(rest: rest)"))
+        #expect(undo.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: rest), deletes: deletes)"))
         #expect(undo.contains("rest = await model.undoneInPart(plan)"))
-        #expect(undo.contains("rest ? Text(\"Rest rückgängig machen\") : Text(\"Rückgängig machen\")"))
+        let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
+        #expect(receipt.contains(".confirmationDialog(UndoQuestion.title(rest: partlyUndone)"))
+        #expect(receipt.contains("UndoQuestion.button(rest: partlyUndone)"))
+        #expect(receipt.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: partlyUndone), deletes: undoDeletes)"))
+        let question = try #require(AppSource.body(of: "enum UndoQuestion", in: receipt))
+        #expect(question.contains("rest ? Text(\"Den Rest rückgängig machen?\") : Text(\"Diese Änderungen rückgängig machen?\")"))
+        #expect(question.contains("rest ? Text(\"Rest rückgängig machen\") : Text(\"Rückgängig machen\")"))
         #expect(undo.contains("await model.changesHaveFullAccess()"))
         #expect(undo.contains("deletes = await model.undoDeletesCollections(plan)"))
         // The undo itself only from the dialog's button.
         #expect(undo.components(separatedBy: "await model.undo(plan)").count - 1 == 1)
-        let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
         #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
     }
 
@@ -102,18 +109,25 @@ struct UsabilityRestSourceTests {
         #expect(!save.contains("resuggest("), "only through the guarded path")
 
         // Second check of U-15: the guard of a change in "Dein Zuhause" (no analysis, plan or
-        // rebuild busy, none starting meanwhile); while one is busy it is noted and made at the
-        // end of the next analysis, in the app and in the background.
-        let remake = try #require(AppSource.body(of: "private func remakeSuggestionsForSettings()", in: model))
-        #expect(remake.contains("guard canChangeHome, let pipeline else {"), "\(remake)")
-        #expect(remake.contains("suggestionsAfterSettingsChange = true"))
+        // rebuild busy, none starting meanwhile); while one is busy they are owed.
+        // The rule is `OwedSuggestions` (core tests); here only that the app follows it.
+        let saved = try #require(AppSource.body(of: "private func remakeSuggestionsForSettings()", in: model))
+        #expect(saved.contains("guard owedSuggestions.saved(free: canChangeHome && pipeline != nil), let pipeline else { return }"), "\(saved)")
+        let owed = try #require(AppSource.body(of: "private func makeOwedSuggestions()", in: model))
+        #expect(owed.contains("guard owedSuggestions.ended(free: canChangeHome && pipeline != nil), let pipeline else { return }"), "\(owed)")
+        let remake = try #require(AppSource.body(of: "private func remakeSuggestions(_ pipeline: AnalysisPipeline)", in: model))
         #expect(remake.contains("homeChangeRunning = true"))
         #expect(remake.contains("startAnalysisAfterHomeChange()"))
         let stored = try #require(remake.range(of: "storedDecisions(decisions)"))
         let resuggest = try #require(remake.range(of: "pipeline.resuggest(always: true)"))
         #expect(stored.lowerBound < resuggest.lowerBound, "the choices as they are now first")
-        #expect(model.components(separatedBy: "if suggestionsAfterSettingsChange { await remakeSuggestionsForSettings() }").count - 1 == 2,
-                "at the end of a run in the app and of one in the background")
+        // Made when what held them back ends: a run in the app, one in the background, a plan
+        // without a run after it, a remake or a change in "Dein Zuhause" without a queued run.
+        #expect(model.components(separatedBy: "await makeOwedSuggestions()").count - 1 == 4, "two run ends, the plan's release, the queue")
+        let release = try #require(AppSource.body(of: "private func releaseExecution()", in: model))
+        #expect(release.contains("if owedSuggestions.owed { Task { await makeOwedSuggestions() } }"))
+        let queue = try #require(AppSource.body(of: "private func startAnalysisAfterHomeChange()", in: model))
+        #expect(queue.contains("} else if owedSuggestions.owed {"))
         let guardRule = try #require(AppSource.body(of: "var canChangeHome: Bool", in: model))
         for busy in ["!analysis.isRunning", "!execution.isRunning", "!executionClaimed", "!homeChangeRunning", "!analysisResetting"] {
             #expect(guardRule.contains(busy), "\(busy)")

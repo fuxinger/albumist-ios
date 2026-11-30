@@ -101,15 +101,17 @@ struct PlanReceiptView: View {
             guard !Task.isCancelled else { return }
             covers = made
         }
-        .confirmationDialog("Diese Änderungen rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {
-            Button("Rückgängig machen", role: .destructive) {
+        .confirmationDialog(UndoQuestion.title(rest: partlyUndone), isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button(role: .destructive) {
                 Task {
                     await model.undo(plan)
                     await model.refreshDerived()
                 }
+            } label: {
+                UndoQuestion.button(rest: partlyUndone)
             }
         } message: {
-            DeleteQuestionNote.message(Text("Alben und Zuordnungen von Albumist werden entfernt."), deletes: undoDeletes)
+            DeleteQuestionNote.message(UndoQuestion.note(rest: partlyUndone), deletes: undoDeletes)
         }
         .alert("Nichts mehr zu tun", isPresented: $nothingToRetry) {
             Button("OK", role: .cancel) {}
@@ -599,5 +601,22 @@ enum ReceiptText {
             lines.append(String(localized: "Rückgängig gemacht: \(undo.startedAt.formatted(date: .long, time: .shortened))"))
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// The question before an undo, the same on the receipt and on a history row (second check of
+/// U-12). `rest`: the plan was taken back in part before, so the rest is taken back.
+enum UndoQuestion {
+    static func title(rest: Bool) -> Text {
+        rest ? Text("Den Rest rückgängig machen?") : Text("Diese Änderungen rückgängig machen?")
+    }
+
+    static func button(rest: Bool) -> Text {
+        rest ? Text("Rest rückgängig machen") : Text("Rückgängig machen")
+    }
+
+    static func note(rest: Bool) -> Text {
+        rest ? Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
+            : Text("Alben und Zuordnungen von Albumist werden entfernt.")
     }
 }

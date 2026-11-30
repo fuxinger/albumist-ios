@@ -355,7 +355,7 @@ class MainEncryptedTests(Identity):
             found["id"] = "123"
             return self.fake_fetch(client, bundle_id, out_dir, max_items, full=full, since=since)
 
-        def diagnostics(client, app_id, out_dir, full):
+        def diagnostics(client, app_id, out_dir, full, generated):
             self.assertEqual((app_id, full), ("123", True))
             os.makedirs(os.path.join(out_dir, "diagnostics"))
             with open(os.path.join(out_dir, "diagnostics.md"), "w", encoding="utf-8") as handle:

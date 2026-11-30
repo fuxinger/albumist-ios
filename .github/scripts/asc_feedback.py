@@ -64,8 +64,9 @@ hangs, disk writes and slow launches Apple found at customers (signatures), thei
 Apple's power and performance metrics of the newest live versions. Counts only in mode counts and
 in the job summary; in modes full and encrypted also diagnostics.md and diagnostics/*.json beside
 report.md (so inside the artifact or the encrypted file). The API has no crash logs of App Store
-builds. Before the first version is live: one line, no error. Their errors (for example 403 for
-the key's role) give exit 1, never touch the feedback part.
+builds. Before the first version is live: one line, no error. They run before the encryption with a
+time budget and one retry per request, and never touch the feedback part. A 401/403 (the key's
+role) is a warning; Apple failing, the budget running out or odd data give exit 1.
 API calls never follow redirects (a 3xx is an error), so the JWT and the GitHub token cannot be
 passed on to another URL; network errors, 429 and 5xx are retried.
 
@@ -1068,7 +1069,7 @@ def run(args, out_dir, work, cert_der):
             handle.write(report)
     diagnostics = None
     if found.get("id") and not getattr(args, "no_diagnostics", False):
-        diagnostics = run_diagnostics(client, found["id"], out_dir, full)
+        diagnostics = run_diagnostics(client, found["id"], out_dir, full, generated)
     sealed = ""
     if encrypted:
         with open(os.path.join(out_dir, "submissions.json"), "w", encoding="utf-8") as handle:
@@ -1093,7 +1094,11 @@ def run(args, out_dir, work, cert_der):
         summary = render_counts(app, screenshots, crashes, errors, generated, totals, args.max_items,
                                 details="full" if full else None)
     if diagnostics is not None:
-        summary += "\n\n" + diagnostics_module().render_summary(diagnostics)
+        try:
+            summary += "\n\n" + diagnostics_module().render_summary(diagnostics)
+        except Exception as error:        # noqa: BLE001  (odd data from Apple must not cost the summary)
+            diagnostics["errors"].append(f"Diagnose-Zusammenfassung: {type(error).__name__}")
+            summary += "\n\n## Diagnose der App-Store-Versionen\n\nZusammenfassung nicht erstellt.\n"
     if args.summary:
         with open(args.summary, "a", encoding="utf-8", errors="replace") as handle:
             handle.write(summary[:SUMMARY_LIMIT] + "\n")
@@ -1107,14 +1112,21 @@ def run(args, out_dir, work, cert_der):
     print(f"ASC_FEEDBACK mode={args.mode} screenshots={len(screenshots)} "
           f"screenshot_files={sum(len(e['files']) for e in screenshots)} crashes={len(crashes)} "
           f"crash_logs={sum(1 for e in crashes if e['file'])} errors={len(errors)}"
-          + (f" encrypted={sealed}" if encrypted else "") + diagnostics_counts(diagnostics))
+          + (f" encrypted={sealed}" if encrypted else "")
+          + diagnostics_counts(diagnostics, getattr(args, "no_diagnostics", False)))
     if client.rate_limit:
         print(f"ASC rate limit: {one_line(client.rate_limit, 120)}")
     for message in errors:
         print(f"::error title=App Store Connect::{one_line(message, 900)}")
+    # A 401/403 is the key's role (the owner's decision in App Store Connect, before the launch
+    # perhaps not yet needed): a warning, so the daily run does not turn red for it every day.
+    # Apple failing, the time budget and anything else: an error.
     diagnostic_errors = (diagnostics or {}).get("errors") or []
+    level = "warning" if (diagnostics or {}).get("access") else "error"
     for message in diagnostic_errors:
-        print(f"::error title=App Store Connect diagnostics::{one_line(message, 900)}")
+        print(f"::{level} title=App Store Connect diagnostics::{one_line(message, 900)}")
+    if level == "warning":
+        diagnostic_errors = []
     if encrypted and not sealed:
         return 5
     if denied:
@@ -1134,32 +1146,41 @@ def diagnostics_module():
     return asc_diagnostics
 
 
-def run_diagnostics(client, app_id, out_dir, full):
+def run_diagnostics(client, app_id, out_dir, full, generated=""):
     """Signature counts of the live App Store versions; with full (modes full and encrypted) also call
     stacks, metrics and diagnostics.md in out_dir, so they travel inside the same artifact or
-    encrypted file as the feedback. Any failure becomes an error of the result, never of the feedback."""
-    module = diagnostics_module()
+    encrypted file as the feedback. They run before the encryption: one retry per request instead of
+    four (plus the module's time budget), and any failure, of whatever kind, becomes an error of the
+    result (its type name only: the text could quote Apple's data), never of the feedback."""
+    retries = getattr(client, "retries", None)
     try:
+        if retries is not None:
+            client.retries = 1
+        module = diagnostics_module()
         result = module.fetch_diagnostics(client, app_id, out_dir if full else None, details=full)
-    except (LookupError, RuntimeError, ValueError, TypeError, AttributeError, OSError,
-            subprocess.CalledProcessError) as error:
-        return {"versions": [], "metrics": None, "metrics_note": "", "note": "",
-                "errors": [f"Diagnose: {one_line(error, 400)}"]}
-    if full:
-        try:
-            report = module.render_report(result)
-        except (KeyError, TypeError, ValueError, AttributeError) as error:
-            report = "# Diagnose der App-Store-Versionen\n\n**Fehler:** Bericht nicht erstellt.\n"
-            result["errors"].append(f"diagnostics.md: {one_line(error, 300)}")
-        with open(os.path.join(out_dir, "diagnostics.md"), "w", encoding="utf-8", errors="replace") as handle:
-            handle.write(report + "\n")
-    return result
+        if full:
+            try:
+                report = module.render_report(result, generated)
+            except Exception as error:    # noqa: BLE001
+                report = "# Diagnose der App-Store-Versionen\n\n**Fehler:** Bericht nicht erstellt.\n"
+                result["errors"].append(f"diagnostics.md: {type(error).__name__}")
+            with open(os.path.join(out_dir, "diagnostics.md"), "w", encoding="utf-8", errors="replace") as handle:
+                handle.write(report + "\n")
+        return result
+    except Exception as error:            # noqa: BLE001  (the feedback must still be encrypted and sent)
+        known = (LookupError, RuntimeError, OSError, subprocess.CalledProcessError)
+        text = one_line(error, 400) if isinstance(error, known) else type(error).__name__
+        return {"versions": [], "metrics": None, "metrics_note": "", "note": "", "access": False,
+                "errors": [f"Diagnose: {text}"]}
+    finally:
+        if retries is not None:
+            client.retries = retries
 
 
-def diagnostics_counts(result):
+def diagnostics_counts(result, switched_off=False):
     """Counts for the log line (never signature text)."""
     if result is None:
-        return " diagnostics=skipped"
+        return " diagnostics=off" if switched_off else " diagnostics=no-app"
     versions = result.get("versions") or []
     return (f" diagnostic_versions={len(versions)} "
             f"diagnostic_signatures={sum(len(v.get('signatures') or []) for v in versions)} "

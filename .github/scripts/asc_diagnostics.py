@@ -14,8 +14,9 @@ in the App Store (not TestFlight), a few days after a release and only with enou
 Checked against Apple's OpenAPI specification 4.6.1 on 30.11.2026. diagnosticType is HANGS,
 DISK_WRITES or LAUNCHES: the API has NO crash signatures and no crash logs of App Store builds
 (Xcode's Organizer shows those; TestFlight crash logs come through betaFeedbackCrashSubmissions
-in asc_feedback.py). The terminations metric (TERMINATION) and MetricKit in the app (A58) are
-what is left for crashes of live versions.
+in asc_feedback.py). For crashes of live versions this leaves the terminations metric
+(TERMINATION), MetricKit in the app (A58), crash counts in App Store Connect > App Analytics, and
+later perhaps the Analytics Reports API (analyticsReportRequests; list "Später / 1.1").
 
 The job summary only shows counts per version (summaries are public and kept ~90 days). The
 signatures, call stacks and metrics go into diagnostics.md and diagnostics/*.json inside the
@@ -25,14 +26,21 @@ encrypted anyway, like the feedback.
 
 No live version yet (before the launch): one line saying so, no error. 404 from the metrics
 endpoint means Apple has no numbers yet: a note, no error. 401/403 end the diagnostics with an
-error naming the key's role (the rest of the run is unaffected).
+access error (403 names the key's role); asc_feedback.py reports it as a warning, the rest of
+the run is unaffected.
+
+The diagnostics run before the feedback is encrypted, so they have a time budget (BUDGET
+seconds, checked before every request) and stop asking for call stacks after the first failure
+that is not a 404: a slow or failing Apple endpoint costs minutes, never the feedback upload.
 """
+import hashlib
 import json
 import os
 import re
+import time
 import urllib.parse
 
-from asc_feedback import AccessError, md_inline, no_surrogates, one_line, safe_id  # noqa: E402
+from asc_feedback import AccessError, code_block, md_inline, no_surrogates, one_line, safe_id  # noqa: E402
 
 DIAGNOSTIC_TYPES = ("HANGS", "DISK_WRITES", "LAUNCHES")
 TYPE_NAMES = {"HANGS": "Hänger", "DISK_WRITES": "Schreiben", "LAUNCHES": "Start"}
@@ -47,6 +55,7 @@ MAX_VERSIONS = 3          # the live version and the two before it: enough to co
 MAX_LOGS = 10             # call stacks for the heaviest signatures of each version
 MAX_SIGNATURES = 1000
 FRAMES = 6
+BUDGET = 300              # seconds for all diagnostics requests of one run (job timeout 15 min)
 PERCENTILES = {"percentile.fifty": "p50", "percentile.ninety": "p90"}
 ROLE_HINT = ("Power and performance data need a team key whose role may read App Store "
              "analytics (Admin, App Manager or Developer according to Apple's role table; if 403 stays, "
@@ -59,9 +68,22 @@ def file_part(value):
     return FILE_NAME.sub("_", str(value or "x"))[:60] or "x"
 
 
+class OutOfTime(Exception):
+    pass
+
+
 def access_text(error):
-    """The HTTP part of a 401/403 from asc_feedback.Client, without its hint for the TestFlight feedback."""
-    return one_line(str(error).split(" TestFlight feedback and crash logs need")[0], 300)
+    """The HTTP part of a 401/403 from asc_feedback.Client, without its hint for the TestFlight
+    feedback; ROLE_HINT only for a 403 (a 401 means the key itself is not accepted)."""
+    text = one_line(str(error).split(" TestFlight feedback and crash logs need")[0], 300)
+    return f"{text} {ROLE_HINT}" if "HTTP 403" in text else text
+
+
+def log_file_name(signature_id):
+    """log-<readable part>-<hash>.json: short (the inbox allows 120 characters) and unique even
+    when safe_id maps two ids to the same text."""
+    digest = hashlib.sha256(str(signature_id).encode("utf-8", "replace")).hexdigest()[:12]
+    return f"log-{safe_id(signature_id)[:40]}-{digest}.json"
 
 
 def _attributes(item):
@@ -158,25 +180,45 @@ def metric_rows(metrics):
 def regressions(metrics):
     """Apple's regression insights: [(category, metric, latest version, summary)]."""
     out = []
-    for insight in ((metrics or {}).get("insights") or {}).get("regressions") or []:
+    insights = (metrics or {}).get("insights") if isinstance(metrics, dict) else None
+    for insight in (insights.get("regressions") if isinstance(insights, dict) else None) or []:
+        if not isinstance(insight, dict):
+            continue
         out.append((str(insight.get("metricCategory") or "?"), str(insight.get("metric") or "?"),
                     str(insight.get("latestVersion") or "?"), str(insight.get("summaryString") or "")))
     return out
 
 
-def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=MAX_VERSIONS, max_logs=MAX_LOGS):
+def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=MAX_VERSIONS, max_logs=MAX_LOGS,
+                      budget=BUDGET, clock=time.monotonic):
     """Returns {"versions": [...], "metrics": dict|None, "metrics_note": str, "errors": [...],
-    "note": str}. With details, also writes diagnostics/*.json under out_dir and fetches call
-    stacks and metrics; without, only the signatures are counted and nothing is written."""
-    result = {"versions": [], "metrics": None, "metrics_note": "", "errors": [], "note": ""}
+    "access": bool, "note": str}. With details, also writes diagnostics/*.json under out_dir and
+    fetches call stacks and metrics; without, only the signatures are counted and nothing is
+    written. access is True when an error was a 401/403 (the key, not Apple's service)."""
+    result = {"versions": [], "metrics": None, "metrics_note": "", "errors": [], "note": "", "access": False}
     failures = (LookupError, RuntimeError, ValueError, OSError)
     folder = os.path.join(out_dir, "diagnostics") if details and out_dir else None
     if folder:
         os.makedirs(folder, exist_ok=True)
+    deadline = clock() + budget
+
+    def in_time(what):
+        if clock() > deadline:
+            raise OutOfTime(f"Diagnose: Zeitbudget von {budget} s erschöpft vor {what}; der Rest fehlt in diesem Lauf.")
     try:
+        return _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_time)
+    except OutOfTime as error:
+        result["errors"].append(str(error))
+        return result
+
+
+def _fetch(client, app_id, folder, max_versions, max_logs, result, failures, in_time):
+    try:
+        in_time("appStoreVersions")
         versions = live_versions(client, app_id, max_versions)
     except AccessError as error:
-        result["errors"].append(f"Diagnose: {access_text(error)} {ROLE_HINT}")
+        result["access"] = True
+        result["errors"].append(f"Diagnose: {access_text(error)}")
         return result
     except failures as error:
         result["errors"].append(f"Diagnose (appStoreVersions): {one_line(error, 400)}")
@@ -188,12 +230,14 @@ def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=
         entry = dict(version, counts={t: 0 for t in DIAGNOSTIC_TYPES}, signatures=[], logs={}, problems=[])
         result["versions"].append(entry)
         try:
+            in_time("diagnosticSignatures")
             items, _ = client.pages(
                 f"/v1/builds/{urllib.parse.quote(version['build_id'], safe='')}/diagnosticSignatures",
                 {"fields[diagnosticSignatures]": "diagnosticType,signature,weight,insight", "limit": "200"},
                 "diagnosticSignatures", MAX_SIGNATURES)
         except AccessError as error:
-            result["errors"].append(f"Diagnose: {access_text(error)} {ROLE_HINT}")
+            result["access"] = True
+            result["errors"].append(f"Diagnose: {access_text(error)}")
             return result
         except failures as error:
             entry["problems"].append(f"Signaturen: {one_line(error, 300)}")
@@ -204,7 +248,7 @@ def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=
             kind = str(a.get("diagnosticType") or "?")
             entry["counts"][kind] = entry["counts"].get(kind, 0) + 1
             weight = a.get("weight")
-            insight = a.get("insight") or {}
+            insight = a.get("insight") if isinstance(a.get("insight"), dict) else {}
             entry["signatures"].append({"id": str(item.get("id") or ""), "type": kind,
                                         "signature": no_surrogates(a.get("signature") or ""),
                                         "weight": weight if isinstance(weight, (int, float)) else 0,
@@ -212,29 +256,39 @@ def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=
         entry["signatures"].sort(key=lambda s: s["weight"], reverse=True)
         if not folder:
             continue
-        stem = f"{file_part(version['version'])}-{file_part(version['build'])}"
+        stem = f"{file_part(version['version'])[:30]}-{file_part(version['build'])[:30]}"
         with open(os.path.join(folder, f"signatures-{stem}.json"), "w", encoding="utf-8") as handle:
             json.dump(items, handle, ensure_ascii=True, indent=1)
-        for signature in entry["signatures"][:max_logs]:
-            if not signature["id"]:
-                continue
+        wanted = [s for s in entry["signatures"][:max_logs] if s["id"]]
+        entry["logs_wanted"] = len(wanted)
+        for signature in wanted:
+            if entry.get("logs_stopped"):
+                break
             try:
+                in_time("diagnosticLogs")
                 document = client.get(
                     f"/v1/diagnosticSignatures/{urllib.parse.quote(signature['id'], safe='')}/logs",
                     {"limit": "10"}, "diagnosticLogs", accept=LOGS_ACCEPT)
             except AccessError as error:
-                result["errors"].append(f"Diagnose: {access_text(error)} {ROLE_HINT}")
+                result["access"] = True
+                result["errors"].append(f"Diagnose: {access_text(error)}")
                 return result
-            except failures as error:
+            except LookupError as error:          # 404: this signature has no log; the next may
                 entry["problems"].append(f"Protokoll {signature['id']}: {one_line(error, 300)}")
                 continue
-            name = f"log-{safe_id(signature['id'])}.json"
+            except failures as error:             # Apple's service failing: no more call stacks this run
+                entry["problems"].append(f"Protokoll {signature['id']}: {one_line(error, 300)}; "
+                                         "weitere Aufrufstapel dieser Version übersprungen")
+                entry["logs_stopped"] = True
+                continue
+            name = log_file_name(signature["id"])
             with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
                 json.dump(document, handle, ensure_ascii=True, indent=1)
             entry["logs"][signature["id"]] = {"file": f"diagnostics/{name}", "frames": call_stack_lines(document),
                                               "meta": log_meta(document)}
     if folder:
         try:
+            in_time("perfPowerMetrics")
             metrics = client.get(f"/v1/apps/{urllib.parse.quote(str(app_id), safe='')}/perfPowerMetrics",
                                  {"filter[platform]": "IOS"}, "perfPowerMetrics", accept=METRICS_ACCEPT)
             result["metrics"] = metrics
@@ -243,7 +297,8 @@ def fetch_diagnostics(client, app_id, out_dir=None, details=False, max_versions=
             if not metric_rows(metrics):
                 result["metrics_note"] = "Apple hat noch keine Kennzahlen (braucht einige Tage und genug Nutzer)."
         except AccessError as error:
-            result["errors"].append(f"Kennzahlen: {access_text(error)} {ROLE_HINT}")
+            result["access"] = True
+            result["errors"].append(f"Kennzahlen: {access_text(error)}")
         except LookupError:
             result["metrics_note"] = "Apple hat noch keine Kennzahlen (braucht einige Tage und genug Nutzer)."
         except failures as error:
@@ -268,23 +323,32 @@ def render_summary(result):
         out.append("")
         out += ["Zahlen = wiederkehrende Muster (Signaturen), die Apple bei Nutzern gefunden hat; "
                 "„Mehr Last“ = Muster, die laut Apple zunehmen. Abstürze liefert diese Schnittstelle nicht.", ""]
-    if result.get("metrics") is not None:
+        wanted = sum(v.get("logs_wanted", 0) for v in result["versions"])
+        if wanted:
+            got = sum(len(v["logs"]) for v in result["versions"])
+            out += [f"Aufrufstapel: {got} von {wanted} abgeholt (in der verschlüsselten Datei).", ""]
+    if result.get("metrics_note"):
+        out += [md_inline(result["metrics_note"], 300), ""]
+    elif result.get("metrics") is not None:
         count = len(regressions(result["metrics"]))
         out += [f"Kennzahlen: {count} Verschlechterung(en) laut Apple." if count else "Kennzahlen: keine Verschlechterung laut Apple.", ""]
-    elif result.get("metrics_note"):
-        out += [md_inline(result["metrics_note"], 300), ""]
     return "\n".join(out)
 
 
 def _number(value):
-    if isinstance(value, (int, float)):
-        return f"{value:.4g}"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            return f"{float(value):.4g}"
+        except (OverflowError, ValueError):
+            return "?"
     return "?"
 
 
-def render_report(result):
+def render_report(result, generated=""):
     """diagnostics.md: everything, escaped (inside the encrypted file or the private artifact)."""
     out = ["# Diagnose der App-Store-Versionen", ""]
+    if generated:
+        out += [f"Abgeholt: {md_inline(generated, 40)}", ""]
     if result.get("note"):
         out += [md_inline(result["note"], 300), ""]
     for message in result.get("errors") or []:
@@ -306,7 +370,7 @@ def render_report(result):
                 if facts:
                     out += [facts, ""]
                 if log["frames"]:
-                    out += ["```"] + [line.replace("```", "'''")[:300] for line in log["frames"]] + ["```", ""]
+                    out += [code_block("\n".join(line[:300] for line in log["frames"])), ""]
                 out += [f"Protokoll: `{log['file']}`", ""]
     if result.get("metrics") is not None:
         out += ["## Kennzahlen (Apple, Nutzer mit geteilten Analysedaten)", ""]

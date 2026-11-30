@@ -179,7 +179,7 @@ class FetchDiagnosticsTests(unittest.TestCase):
         self.assertEqual(log["meta"]["event"], "Hang")
         names = sorted(os.listdir(os.path.join(self.out, "diagnostics")))
         self.assertIn("signatures-1.1-110.json", names)
-        self.assertIn("log-sig-heavy.json", names)
+        self.assertIn(asc_diagnostics.log_file_name("sig-heavy"), names)
         self.assertIn("metrics.json", names)
         for name in names:
             self.assertRegex(f"diagnostics/{name}", feedback_inbox.ALLOWED)
@@ -224,6 +224,47 @@ class FetchDiagnosticsTests(unittest.TestCase):
         result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True)
         self.assertEqual(len(result["errors"]), 1)
         self.assertEqual(result["versions"][1]["counts"]["HANGS"], 1)
+
+    def test_the_time_budget_ends_the_diagnostics(self):
+        ticks = iter(range(0, 10_000, 4))
+        fake = FakeAPI(routes())
+        result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True, budget=10,
+                                                   clock=lambda: next(ticks))
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("Zeitbudget von 10 s", result["errors"][0])
+        self.assertLessEqual(len(fake.calls), 3)
+
+    def test_a_401_has_no_role_hint(self):
+        fake = FakeAPI([(f"{API}/v1/apps/123/appStoreVersions", (401, {"errors": []}))])
+        result = asc_diagnostics.fetch_diagnostics(client(fake), "123", self.out, details=True)
+        self.assertTrue(result["access"])
+        self.assertNotIn(asc_diagnostics.ROLE_HINT, result["errors"][0])
+
+    def test_no_metrics_yet_is_not_reported_as_no_regression(self):
+        result = asc_diagnostics.fetch_diagnostics(client(FakeAPI(routes(metrics=(200, {"productData": []})))),
+                                                   "123", self.out, details=True)
+        summary = asc_diagnostics.render_summary(result)
+        self.assertIn("noch keine Kennzahlen", summary)
+        self.assertNotIn("keine Verschlechterung", summary)
+
+    def test_odd_numbers_and_odd_insights_do_not_break_the_report(self):
+        self.assertEqual(asc_diagnostics._number(10 ** 400), "?")
+        self.assertEqual(asc_diagnostics._number(True), "?")
+        self.assertEqual(asc_diagnostics.regressions({"insights": {"regressions": ["x", None]}}), [])
+        self.assertEqual(asc_diagnostics.regressions({"insights": ["x"]}), [])
+
+    def test_long_names_still_pass_the_inbox(self):
+        data = {"data": [version("v", "9" * 200, "READY_FOR_DISTRIBUTION", "2026-12-01T08:00:00Z", "b")],
+                "included": [{"type": "builds", "id": "b", "attributes": {"version": "8" * 200}}], "links": {}}
+        signatures = {"data": [{"type": "diagnosticSignatures", "id": "x" * 300 + "/..", "attributes": {
+            "diagnosticType": "HANGS", "signature": "s", "weight": 1}}], "links": {}}
+        asc_diagnostics.fetch_diagnostics(client(FakeAPI(routes(versions=data, signatures=(200, signatures)))),
+                                          "123", self.out, details=True)
+        names = os.listdir(os.path.join(self.out, "diagnostics"))
+        self.assertEqual(len(names), 3)
+        for name in names:
+            self.assertRegex(f"diagnostics/{name}", feedback_inbox.ALLOWED)
+        self.assertNotEqual(asc_diagnostics.log_file_name("a/b"), asc_diagnostics.log_file_name("a_b"))
 
     def test_the_summary_shows_counts_only(self):
         result = asc_diagnostics.fetch_diagnostics(client(FakeAPI(routes())), "123", self.out, details=True)
@@ -283,17 +324,19 @@ class FeedbackRunTests(unittest.TestCase):
         self.assertEqual(self.fake.urls("/logs"), [])
         self.assertFalse(os.path.exists(os.path.join(self.base, "feedback")))   # counts writes no folder
 
-    def test_a_diagnostics_error_gives_exit_1_and_leaves_the_feedback_alone(self):
+    def test_a_403_is_a_warning_and_leaves_the_feedback_alone(self):
         code = self.run_main([(f"{API}/v1/apps/123/appStoreVersions", (403, {"errors": []}))])
-        self.assertEqual(code, 1)
-        self.assertIn("::error title=App Store Connect diagnostics::", self.log)
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=App Store Connect diagnostics::", self.log)
+        self.assertNotIn("::error", self.log)
+        self.assertIn("role", self.summary_text)
         self.assertIn("# TestFlight-Feedback", self.summary_text)    # the feedback part is still there
         self.assertNotIn("TestFlight feedback and crash logs need", self.summary_text)
 
     def test_no_diagnostics_skips_them(self):
         self.assertEqual(self.run_main([], ["--no-diagnostics"]), 0, self.log)
         self.assertEqual(self.fake.urls("appStoreVersions"), [])
-        self.assertIn("diagnostics=skipped", self.log)
+        self.assertIn("diagnostics=off", self.log)
         self.assertNotIn("Diagnose", self.summary_text)
 
     def test_full_details_land_beside_report_md(self):
@@ -308,7 +351,44 @@ class FeedbackRunTests(unittest.TestCase):
     def test_an_unexpected_failure_becomes_a_diagnostics_error(self):
         with mock.patch.object(asc_diagnostics, "fetch_diagnostics", side_effect=TypeError("odd answer")):
             result = asc_feedback.run_diagnostics(None, "123", self.base, True)
-        self.assertEqual(result["errors"], ["Diagnose: odd answer"])
+        self.assertEqual(result["errors"], ["Diagnose: TypeError"])          # type only: text may quote Apple
+
+    def test_apple_failing_gives_exit_1(self):
+        code = self.run_main([(f"{API}/v1/apps/123/appStoreVersions", (404, {"errors": []}))])   # no retry sleeps
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=App Store Connect diagnostics::", self.log)
+
+    def test_before_the_launch_the_run_is_green_with_one_line(self):
+        code = self.run_main(routes(versions={"data": [], "links": {}}))
+        self.assertEqual(code, 0, self.log)
+        self.assertIn("Noch keine Version im App Store", self.summary_text)
+        self.assertNotIn("::", self.log)
+
+    def test_a_failing_summary_costs_only_the_diagnostics_lines(self):
+        with mock.patch.object(asc_diagnostics, "render_summary", side_effect=AttributeError("x")):
+            code = self.run_main(routes())
+        self.assertEqual(code, 1)
+        self.assertIn("# TestFlight-Feedback", self.summary_text)
+        self.assertIn("Zusammenfassung nicht erstellt", self.summary_text)
+
+    def test_failing_logs_stop_after_one_retry_and_the_retries_come_back(self):
+        sleeps = []
+        fake = FakeAPI(routes(logs=(503, b"busy"), metrics=(503, b"busy")))
+        c = asc_feedback.Client(lambda: "TOKEN", transport=fake, mask=lambda token: None, sleep=sleeps.append)
+        out = os.path.join(self.base, "content")
+        os.makedirs(out)
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = asc_feedback.run_diagnostics(c, "123", out, True, "2026-12-01 06:00 UTC")
+        self.assertEqual(len(fake.urls("/logs")), 4)            # first log of each version, 2 attempts each
+        self.assertEqual(len(fake.urls("perfPowerMetrics")), 2)
+        self.assertLessEqual(sum(sleeps), 20)
+        self.assertEqual(c.retries, 4)
+        self.assertEqual(len(result["errors"]), 1)               # the metrics; logs are problems
+        self.assertIn("Aufrufstapel: 0 von 6", asc_diagnostics.render_summary(result))
+        with open(os.path.join(out, "diagnostics.md"), encoding="utf-8") as handle:
+            report = handle.read()
+        self.assertIn("weitere Aufrufstapel dieser Version übersprungen", report)
+        self.assertIn("Abgeholt: 2026", report)
 
     def test_run_as_a_script_shares_one_access_error(self):
         # When asc_feedback.py runs as a script it is __main__; asc_diagnostics must catch the

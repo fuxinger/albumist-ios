@@ -297,7 +297,7 @@ def render_inbox(entries, seen, out, now, runs, diagnostics=""):
              "wörtlich in das öffentliche Repository übernehmen; in der Befundliste nur eine eigene "
              "Zusammenfassung.", ""]
     if diagnostics:
-        lines += [f"Diagnose der App-Store-Versionen (Hänger, Schreiben, Start, Kennzahlen; neuester Abruf): "
+        lines += [f"Diagnose der App-Store-Versionen (Hänger, Schreiben, Start, Kennzahlen; aus dem zuletzt importierten Abruf): "
                   f"`{diagnostics}`", ""]
     lines += ["## Neu für die Befundliste", ""]
     if new:

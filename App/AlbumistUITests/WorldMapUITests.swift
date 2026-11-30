@@ -14,8 +14,9 @@ import UIKit
 final class WorldMapUITests: XCTestCase {
     private var app = XCUIApplication()
     private var stallsReportedAtEnd = false
-    /// The fast start: onboarding done, the demo library created and analysed.
-    private let extra = ["-AlbumistUITestFastStart"]
+    /// The fast start (onboarding done, the demo library created and analysed, with the fixed
+    /// results of the analysed library: this test does not test the analysis).
+    private let extra = ["-AlbumistUITestFastStart", UITestOnboarding.analysedLibrary]
 
     // MARK: Helpers (as in SearchUITests)
 

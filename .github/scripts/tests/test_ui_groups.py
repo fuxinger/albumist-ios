@@ -703,6 +703,46 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(sorted(users), expected)
 
 
+class DocsOnlyTests(unittest.TestCase):
+    """Rebuild stage S7 (30.11.2026): a pull request of documentation only starts no Mac in ui.yml
+    and gets a green "UI verdict" at once, so the check exists on every pull request. Anything
+    that could change what a Mac tests answers False (fails closed)."""
+
+    BASE = repo()
+
+    def check(self, changed, **changes):
+        return ui_groups.docs_only(self.BASE, repo(**changes), changed)
+
+    def test_markdown_and_docs_folder_are_documentation_only(self):
+        ok, why = self.check(["README.md", "docs/TESTFLIGHT.md", "docs/TEST_COVERAGE_MAP.txt"],
+                             **{"README.md": "# new", "docs__TESTFLIGHT.md": "# new", "docs__TEST_COVERAGE_MAP.txt": "map"})
+        self.assertTrue(ok, why)
+
+    def test_code_test_code_or_harness_is_not(self):
+        for path, key in (("Sources/AlbumistCore/Core.swift", "Sources__AlbumistCore__Core.swift"),
+                          ("App/AlbumistUITests/UITestStalls.swift", "App__AlbumistUITests__UITestStalls.swift"),
+                          (".github/ui-groups.json", None), (".github/workflows/ui.yml", None)):
+            with self.subTest(path=path):
+                changes = {key: "changed"} if key else {}
+                ok, why = self.check(["docs/TESTFLIGHT.md", path], **{"docs__TESTFLIGHT.md": "x"}, **changes)
+                self.assertFalse(ok)
+                self.assertIn("not documentation", why)
+
+    def test_a_markdown_file_inside_the_app_changes_the_app(self):
+        # A .md below App/ may be a bundled resource: it is "documentation" by name, but the app
+        # fingerprint sees it, so the run goes on as usual.
+        ok, why = self.check(["App/Albumist/Resources/Notes.md"], **{"App__Albumist__Resources__Notes.md": "# bundled"})
+        self.assertFalse(ok)
+        self.assertIn("app fingerprint", why)
+
+    def test_nothing_changed_or_groups_unreadable_is_not(self):
+        self.assertFalse(self.check([])[0])
+        broken = repo(**{".github__ui-groups.json": None, "docs__TESTFLIGHT.md": "x"})
+        ok, why = ui_groups.docs_only(repo(**{".github__ui-groups.json": None}), broken, ["docs/TESTFLIGHT.md"])
+        self.assertFalse(ok)
+        self.assertIn("not readable", why)
+
+
 if __name__ == "__main__":
     unittest.main()
 

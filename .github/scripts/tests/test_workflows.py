@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import glob
 import os
+import sys
 import re
 import unittest
 
@@ -389,14 +390,14 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("gate --smoke-only", job_blocks(text)["ui-gate"])
 
     def test_the_small_gate_is_flow_full_and_the_small_iphone(self):
-        # docs/TESTFLIGHT.md ("Zwei Tore"): flow-full, accessibility and contrast (for some hours
-        # on 27.11. contrast was a second phase of accessibility), each shorter than the stress
-        # pass beside them.
+        # docs/TESTFLIGHT.md ("Zwei Tore"): flow-full and contrast (since S5, 29.11., the
+        # accessibility walk is image tests in CI's macOS job and Apple's audit one test in
+        # contrast), each shorter than the stress pass beside them.
         # The gate checks exactly the groups the UI flow ran.
         import json
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         small = re.search(r"\n          SMALL_GATE_GROUPS: (.+)\n", text).group(1).split()
-        self.assertEqual(small, ["flow-full", "accessibility", "contrast"])
+        self.assertEqual(small, ["flow-full", "contrast"])
         with open(os.path.join(ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             names = [g["group"] for g in json.load(f)["groups"]]
         self.assertLess(set(small), set(names))
@@ -442,7 +443,14 @@ class TestFlightWiringTests(unittest.TestCase):
         # Since 27.11. the nightly run's verdict is "night" (ci_gate.py never takes it).
         self.assertIn(f"name: UI verdict (${{{{ {draft} && 'smoke' || ({quick} && 'quick' || "
                       f"(github.event_name == 'schedule' && 'night' || 'full')) }}}})", verdict)
-        self.assertIn("if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}", verdict)
+        # Runs also without a plan and is red then: a skipped required check counts as passed
+        # (S7 second review 30.11.: a crashed plan or a Dependabot pull request merged untested).
+        self.assertIn("if: ${{ !cancelled() && !inputs.release }}", verdict)
+        self.assertNotIn("needs.plan.result == 'success'", verdict.split("steps:", 1)[0])
+        plan_ran = verdict.split("- name: Plan ran", 1)[1].split("- name:", 1)[0]
+        self.assertIn('[ "$PLAN" = success ] || {', plan_ran)
+        self.assertIn("exit 1", plan_ran)
+        self.assertLess(verdict.index("- name: Plan ran"), verdict.index("- name: macOS core tests with hard time limits"))
         self.assertIn("python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick}", verdict)
         self.assertIn(f"UI_QUICK: ${{{{ {quick} && 'true' || '' }}}}", text)
         self.assertIn(f"UI_SMOKE: ${{{{ ({draft} || inputs.smoke) && 'true' || '' }}}}", text)
@@ -450,12 +458,14 @@ class TestFlightWiringTests(unittest.TestCase):
         # A draft's verdict checks the smoke test only; every other run checks the groups.
         self.assertIn("- name: Smoke test green (draft)", verdict)
         gate_step = verdict.split("- name: UI groups green for this app and test code\n", 1)[1]
-        self.assertTrue(gate_step.startswith(f"        if: ${{{{ !{draft} }}}}\n"))
+        # Not for documentation only either (rebuild stage S7, DocsOnlyPullRequestTests).
+        self.assertTrue(gate_step.startswith(f"        if: ${{{{ !{draft} && needs.plan.outputs.docs_only != 'true' }}}}\n"))
         # The hard macOS core tests belong to every full run, a ready pull request's too.
         core = text.split("\n  core-macos:\n", 1)[1].split("\n  build:\n", 1)[0]
         # Not at night (27.11.): the nightly run tests large-library only.
-        self.assertIn(f"if: ${{{{ needs.plan.result == 'success' && !inputs.release && !inputs.quick && "
-                      f"github.event_name != 'schedule' && !{draft} }}}}", core)
+        self.assertEqual(ReadyPullRequestTests.condition(text, "core-macos"),
+                         f"needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release "
+                         f"&& !inputs.quick && github.event_name != 'schedule' && !{draft}")
         self.assertIn("      ALBUMIST_TIMING: hard\n", core)
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
@@ -599,6 +609,38 @@ class CompileFirstTests(unittest.TestCase):
         spec.loader.exec_module(earlier_attempts)
         self.assertFalse(earlier_attempts.is_machinery("Build app and its tests"))
         self.assertFalse(earlier_attempts.is_machinery("Build UI tests"))
+
+
+class ScreenImageLanguageTests(unittest.TestCase):
+    """S5 (29.11.2026): String(localized:) follows the run's language, not the view's locale, so
+    the image tests draw the English variants in the English app test run and the German ones in
+    a second pass in German. Both Mac jobs that run the app tests have both passes."""
+
+    def test_both_languages_are_drawn_in_their_own_run(self):
+        for workflow, job in (("ci.yml", "ios"), ("ui.yml", "core-macos")):
+            text = read(os.path.join(ROOT, ".github", "workflows", workflow))
+            runs = {name: (rule, run) for name, rule, run in job_steps(text, job)}
+            with self.subTest(workflow=workflow):
+                self.assertIn("TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test \\", runs["Build and test app"][1])
+                rule, german = runs["Screen images in German"]
+                self.assertIn("TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building", german)
+                self.assertIn("-only-testing:AlbumistTests/ScreenImageTests", german)
+                self.assertIn("-testLanguage de -testRegion DE", german)
+                self.assertTrue(german.rstrip().endswith("exit $status"), "a red German pass is red")
+                self.assertEqual(rule, runs["Build and test app"][0])
+                self.assertNotIn("|| true", german)
+                # A pass that ran no screen is red (second review of S5, round 1), and it has a
+                # limit of its own inside the job's.
+                self.assertIn('grep -c "SCREEN_LANGUAGE de "', german)
+                self.assertIn('grep -cE "SCREEN_TREE [a-zA-Z]+ de-"', german)
+                self.assertIn("status=1", german)
+                block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
+                self.assertRegex(block, r"\n        timeout-minutes: 15\n")
+        source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
+        self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
+        tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
+        self.assertIn("@Test(arguments: ScreenVariant.forThisRun)", tests)
+        self.assertIn('ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"]', tests)
 
 
 class KnownRedTests(unittest.TestCase):
@@ -757,8 +799,7 @@ class DraftAndReadyTests(unittest.TestCase):
         verdict = self.expr(r"^    name: UI verdict \(\$\{\{ (.*) \}\}\)$")
         quick = self.expr(r"^  UI_QUICK: \$\{\{ (.*) \}\}$")
         smoke = self.expr(r"^  UI_SMOKE: \$\{\{ (.*) \}\}$")
-        core = self.text.split("\n  core-macos:\n", 1)[1]
-        core_if = re.search(r"^    if: \$\{\{ (.*) \}\}$", core, re.M).group(1)
+        core_if = ReadyPullRequestTests.condition(self.text, "core-macos")
         expected = {  # verdict name, UI_QUICK, UI_SMOKE, core-macos runs (plan green)
             "draft": ("smoke", "", "true", False),
             "ready": ("full", "", "", True),
@@ -819,7 +860,10 @@ class ReadyPullRequestTests(unittest.TestCase):
         # Both workflows start on the same pushes of a pull request (code, not only Markdown).
         for text in (self.ci, self.ui):
             self.assertIn("  pull_request:\n", text)
-        self.assertIn("    paths-ignore: ['**.md']\n", self.ui.split("  pull_request:\n", 1)[1][:200])
+        # No path filter on pull requests since rebuild stage S7 (30.11.2026): documentation-only
+        # pull requests get the checks too, without a Mac (DocsOnlyPullRequestTests).
+        for text in (self.ci, self.ui):
+            self.assertNotIn("paths-ignore", text.split("  pull_request:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0])
 
     def test_every_test_of_the_ci_mac_job_is_in_the_full_run(self):
         steps = job_steps(self.ci, "ios")
@@ -955,6 +999,35 @@ class EnvironmentRetryTests(unittest.TestCase):
         self.assertIn('[ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }', step)
 
 
+class BootWaitTests(unittest.TestCase):
+    """BEFUNDE Z18 (30.11.2026, UI run 46326316635): a boot hung its 900 s and the job's wait step
+    gave up after the same 900 s, so the boot's retries never came to run. Every wait outlasts all
+    attempts, and every attempt has a limit of its own."""
+
+    def test_the_wait_steps_outlast_every_boot_attempt(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_tests
+        for name in ("ui.yml", "testflight.yml", "ui-stress.yml"):
+            text = read(os.path.join(ROOT, ".github", "workflows", name))
+            loops = re.findall(r"for _ in \$\(seq 1 (\d+)\); do \[ -f sim-ready \] && break; sleep (\d+); done", text)
+            self.assertEqual(len(loops), 1, name)
+            count, pause = map(int, loops[0])
+            self.assertGreaterEqual(count * pause, ui_tests.BOOT_WAIT_MIN_S, name)
+
+    def test_the_fresh_simulator_steps_bound_each_attempt(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_tests
+        for name in ("ci.yml", "ui.yml"):
+            text = read(os.path.join(ROOT, ".github", "workflows", name))
+            step = text.split("- name: Fresh simulator (erased and booted)\n", 1)[1].split("\n      - name: ", 1)[0]
+            limit = f"perl -e 'alarm shift; exec @ARGV' {ui_tests.BOOTSTATUS_LIMIT_S} xcrun simctl bootstatus"
+            self.assertIn(limit, step, name)
+            self.assertNotIn("\n            xcrun simctl bootstatus", step, name)
+            minutes = int(re.search(r"\n        timeout-minutes: (\d+)\n", step).group(1))
+            # Three attempts with their pauses, then up to 5 min of settle.
+            self.assertGreaterEqual(minutes * 60, 3 * (ui_tests.BOOTSTATUS_LIMIT_S + 15) + 300, name)
+
+
 class ReleaseSkipTests(unittest.TestCase):
     """In a TestFlight run (release) CI's Mac job leaves out a step only when ui.yml, called in
     the same run right after it, builds the same thing itself (coordinator's rule for C4: no
@@ -1061,6 +1134,78 @@ class ReleaseSmokeTests(unittest.TestCase):
         for name in ("ui.yml", "ui-stress.yml", "ci.yml"):
             with self.subTest(workflow=name):
                 self.assertNotIn("ALBUMIST_RELEASE_SMOKE", read(os.path.join(ROOT, ".github", "workflows", name)))
+
+
+class DocsOnlyPullRequestTests(unittest.TestCase):
+    """Rebuild stage S7 (30.11.2026): every pull request gets "UI verdict (full)" (and CI's checks),
+    so they can be required checks of main; a pull request of documentation only gets them
+    green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
+
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late")
+
+    def setUp(self):
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.supersede = read(os.path.join(ROOT, ".github", "workflows", "ui-supersede.yml"))
+
+    @staticmethod
+    def on_pull_request(text):
+        return "\n".join(strip_comment(line) for line in text.split("\n  pull_request:\n", 1)[1].splitlines()[:6])
+
+    def test_no_path_filter_on_pull_requests(self):
+        for name, text in (("ci", self.ci), ("ui", self.ui), ("ui-supersede", self.supersede)):
+            with self.subTest(workflow=name):
+                self.assertNotIn("paths", self.on_pull_request(text).split("\n  workflow")[0].split("\npermissions")[0])
+
+    def test_the_plan_asks_first_and_only_on_pull_requests(self):
+        steps = {name: (rule, run) for name, rule, run in job_steps(self.ui, "plan")}
+        rule, run = steps["Documentation only?"]
+        self.assertIn("github.event_name == 'pull_request'", rule)
+        self.assertIn("ui_evidence.py docs-only --base HEAD^1 --head HEAD", run)
+        self.assertIn("steps.docs.outputs.docs_only != 'true'", steps["Plan the UI groups"][0])
+        self.assertIn("docs_only: ${{ steps.docs.outputs.docs_only }}", job_blocks(self.ui)["plan"])
+        names = [name for name, _, _ in job_steps(self.ui, "plan")]
+        self.assertLess(names.index("Documentation only?"), names.index("Plan the UI groups"))
+
+    def test_no_mac_job_for_documentation_only(self):
+        for kind, draft in (("ready", False), ("draft", True)):
+            needs = {"plan": {"result": "success", "outputs": {"docs_only": "true", "count": "",
+                                                               "late_count": "", "matrix": ""}},
+                     "build": {"result": "skipped"}}
+            ctx = dict(pr_context(draft=draft), needs=needs)
+            for job in ("core-macos", "build"):
+                with self.subTest(kind=kind, job=job):
+                    self.assertIn("xcode", job_field(self.ui, job, "runs-on"))
+                    expr = ReadyPullRequestTests.condition(self.ui, job)
+                    self.assertFalse(gh_expr(expr, ctx))
+                    # The same pull request with code: the job runs as before (core-macos when ready).
+                    code = dict(ctx, needs=dict(needs, plan={"result": "success", "outputs": {"docs_only": "false",
+                                                                                             "count": "3"}}))
+                    self.assertEqual(bool(gh_expr(expr, code)), job == "build" or not draft)
+        for job in ("ui", "ui-late"):
+            with self.subTest(job=job):
+                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+        # Every other job that runs on a Mac is one of these (a new Mac job must say what it does here).
+        macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
+        self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
+
+    def test_the_verdict_is_green_on_the_linux_tests_alone(self):
+        steps = job_steps(self.ui, "verdict")
+        by_name = {name: rule for name, rule, _ in steps}
+        self.assertIn("needs.plan.outputs.docs_only == 'true'", by_name["Documentation only (no Mac job)"])
+        self.assertEqual(by_name["Core tests (Linux) green"], "")  # always, documentation or not
+        for name in ("macOS core tests with hard time limits", "Smoke test green (draft)",
+                     "Test output kept by the groups", "UI groups green for this app and test code"):
+            with self.subTest(step=name):
+                self.assertIn("needs.plan.outputs.docs_only != 'true'", by_name[name])
+        # The verdict runs (and is named "full" on a ready pull request) also when no Mac job ran.
+        self.assertNotIn("docs_only", job_field(self.ui, "verdict", "if"))
+        self.assertIn("ubuntu", job_field(self.ui, "verdict", "runs-on"))
+
+    def test_ci_keeps_its_mac_job_off_through_changes(self):
+        self.assertIn("needs.changes.outputs.code != 'false'", job_field(self.ci, "ios", "if"))
+        with open(os.path.join(ROOT, ".github", "scripts", "changes.py"), encoding="utf-8") as f:
+            self.assertIn('pull_request_docs_only(head) if event_name == "pull_request"', f.read())
 
 
 if __name__ == "__main__":

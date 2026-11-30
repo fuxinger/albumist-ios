@@ -11,7 +11,9 @@ matters: when a code push's run is cancelled by a following docs-only push, the 
 never been tested, and the second run must test it.
 
 Everything runs (`code=true`) when no tested ancestor is found, when the API or git fail,
-and for every event other than push and pull_request (manual and scheduled runs).
+and for every event other than push and pull_request (manual and scheduled runs). One more
+`code=false`: a pull request whose merge commit changes only documentation against its base
+(the first parent), whatever was tested before (rebuild stage S7, 30.11.2026).
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA,
 GITHUB_RUN_ID, GITHUB_OUTPUT, WORKFLOW (file name, e.g. ci.yml), JOB_PREFIX.
@@ -56,6 +58,19 @@ def is_docs(path):
 
 def is_swift(path):
     return path.endswith(".swift") or path in SWIFT_FILES
+
+
+def pull_request_docs_only(head):
+    """The files a pull request's merge commit `head` changes against its base (its first
+    parent), when every one is documentation; otherwise (code, nothing, or git failed) None.
+    Since rebuild stage S7 (30.11.2026) ci.yml has no path filter on pull requests (required
+    checks of main need its jobs on every pull request), so this keeps the macOS job off a
+    documentation-only pull request even when no tested ancestor is found."""
+    diff = git("diff", "--name-only", "--no-renames", f"{head}^1", head)
+    if diff.returncode != 0:
+        return None
+    files = [f for f in diff.stdout.splitlines() if f]
+    return files if files and all(is_docs(f) for f in files) else None
 
 
 FETCHES = [0]
@@ -115,8 +130,14 @@ def main():
     branch = (event.get("pull_request") or {}).get("head", {}).get("ref") or os.environ.get("GITHUB_REF_NAME", "")
 
     result = {"code": "true", "swift": "true", "base": ""}
+    docs = pull_request_docs_only(head) if event_name == "pull_request" else None
     if event_name not in ("push", "pull_request"):
         reason = f"{event_name} run: everything runs"
+    elif docs:
+        parent = git("rev-parse", f"{head}^1").stdout.strip()
+        result = {"code": "false", "swift": "false", "base": parent}
+        reason = (f"the pull request changes documentation only ({len(docs)} files against its base "
+                  f"{parent[:7]}, the merge commit's first parent)")
     else:
         try:
             base = find_base(head, branch)

@@ -19,8 +19,9 @@ run-name: >-
 #     runs only the groups without such a green (usually none), the gate takes the others.
 #   - small (the daily build for the owner's own iPhone; daily-build.yml starts it each morning
 #     when the app changed, and it can be started by hand): CI, the UI groups flow-full and
-#     accessibility and contrast (the small iPhone; about 15-40 min each, beside the stress pass
-#     of about 45), the small stress pass, the UI gate over those three groups. No other UI group. The run name, the tag message and "Was testen" say "small
+#     contrast (the small iPhone, Apple's audit once; about 15-40 min each, beside the stress pass
+#     of about 45; until S5, 29.11., accessibility too), the small stress pass, the UI gate over
+#     those two groups. No other UI group. The run name, the tag message and "Was testen" say "small
 #     gate"; such a build is not given to testers.
 #   - fast (the owner's decision of 26.11.2026, rule text approved by the coordinator that day):
 #     a build only for the owner as internal tester, in about 30-40 min. CI with every fast
@@ -138,7 +139,7 @@ on:
   workflow_dispatch:
     inputs:
       gate:
-        description: 'Gate: big (for testers and the App Store: every UI group, stress pass), small (daily build only for the owner: CI, the UI groups flow-full, accessibility and contrast, stress pass) or fast (internal build only for the owner, about 30-40 min: CI, Release smoke test, UI smoke test; refused when analysis, albums, purchases, data or the pipeline changed)'
+        description: 'Gate: big (for testers and the App Store: every UI group, stress pass), small (daily build only for the owner: CI, the UI groups flow-full and contrast, stress pass) or fast (internal build only for the owner, about 30-40 min: CI, Release smoke test, UI smoke test; refused when analysis, albums, purchases, data or the pipeline changed)'
         type: choice
         options: [big, small, fast]
         default: big
@@ -214,9 +215,9 @@ jobs:
           GATE: ${{ inputs.gate || 'big' }}
           UI_GROUPS: ${{ inputs.ui_groups || 'auto' }}
           # The small gate's UI groups (docs/TESTFLIGHT.md, "Zwei Tore"): the full flow with video
-          # and the small iPhone (accessibility and contrast; for some hours on 27.11. contrast was
-          # a second phase of accessibility).
-          SMALL_GATE_GROUPS: flow-full accessibility contrast
+          # and the small iPhone (contrast: Apple's audit once; since S5, 29.11., the accessibility
+          # walk is image tests in CI's macOS job).
+          SMALL_GATE_GROUPS: flow-full contrast
         run: |
           case "$GATE" in
             big) groups="$UI_GROUPS"; checked="" ;;
@@ -386,7 +387,7 @@ jobs:
           [ ! -d "$products/Debug-iphonesimulator" ] || { echo "::error::a Debug build in the products of the Release smoke test"; exit 1; }
       - name: Wait for the simulator
         run: |
-          for _ in $(seq 1 180); do [ -f sim-ready ] && break; sleep 5; done
+          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
           cat sim-boot.log
           [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
       - name: Built tests present

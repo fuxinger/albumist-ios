@@ -1134,5 +1134,43 @@ class StressEvidenceTests(unittest.TestCase):
             self.assertEqual(ui_evidence.stress_plan("10000", "1e3", True, tree=HEAD), 1)
 
 
+class DocsOnlyCommandTests(unittest.TestCase):
+    """ui.yml's step "Documentation only?" (rebuild stage S7, 30.11.2026): docs_only=true only for
+    documentation with the same fingerprints; false for anything else and for any error."""
+
+    setUp, read, outputs = CommandTests.setUp, CommandTests.read, CommandTests.outputs
+
+    def run_docs_only(self, head_tree, changed, fail=False):
+        trees = {"BASE": HEAD, "HEAD": head_tree}
+
+        def tree(commit, cwd=None):
+            if fail:
+                raise ValueError("no commit")
+            return trees[commit]
+
+        with mock.patch.object(ui_groups, "GitTree", side_effect=tree), \
+                mock.patch.object(ui_groups, "changed_files", return_value=changed), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.docs_only("BASE", "HEAD")
+        self.assertEqual(code, 0)
+        return self.outputs().get("docs_only"), log.getvalue()
+
+    def test_documentation_only_is_true_and_says_so(self):
+        found, log = self.run_docs_only(repo(**{"docs__TESTFLIGHT.md": "# changed"}), ["docs/TESTFLIGHT.md"])
+        self.assertEqual(found, "true")
+        self.assertIn("UI_DOCS_ONLY true", log)
+        self.assertIn("Documentation only", self.read(self.summary))
+
+    def test_code_or_an_error_is_false(self):
+        found, log = self.run_docs_only(repo(**{"Sources__AlbumistCore__Core.swift": "x"}),
+                                        ["Sources/AlbumistCore/Core.swift"])
+        self.assertEqual(found, "false")
+        self.assertIn("UI_DOCS_ONLY false", log)
+        os.remove(self.output)
+        found, log = self.run_docs_only(HEAD, ["docs/TESTFLIGHT.md"], fail=True)
+        self.assertEqual(found, "false")
+        self.assertIn("not readable", log)
+
+
 if __name__ == "__main__":
     unittest.main()

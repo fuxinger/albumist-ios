@@ -4,8 +4,11 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+  # No path filter on pull requests since rebuild stage S7 (30.11.2026): with paths-ignore a pull
+  # request of *.md only got none of CI's checks, and required checks of main would wait for them
+  # for ever. Its Linux jobs run (seconds to minutes); the macOS job is skipped by the job
+  # "Changes" (changes.py: a pull request whose merge commit changes documentation only).
   pull_request:
-    paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
       appetize:
@@ -369,14 +372,16 @@ jobs:
         # first StoreKit call (PurchaseStoreKitTests, StoreKitEnvironment).
         id: fresh
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
-        timeout-minutes: 20
+        # Three boot attempts of at most 7 min and the settle wait of at most 5 min (BEFUNDE Z18).
+        timeout-minutes: 30
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
           xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
           xcrun simctl erase "$UDID"
           for attempt in 1 2 3; do
             xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
-            xcrun simctl bootstatus "$UDID" -b > /dev/null && break
+            # At most 420 s per attempt (ui_tests.BOOTSTATUS_LIMIT_S, BEFUNDE Z18); perl: macOS has no timeout.
+            perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$UDID" -b > /dev/null && break
             [ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }
             echo "FLAKY_BOOT bootstatus failed (attempt $attempt of 3), retrying"
             echo "::warning title=Environment retry (simulator boot)::bootstatus failed (attempt $attempt of 3), erased simulator booted again; counted, a finding to fix, not a test result"
@@ -396,7 +401,8 @@ jobs:
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
           set +e
           cd App
-          xcodebuild test \
+          # English: the run's language decides the words of String(localized:) (S5, ScreenImageTests).
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -421,6 +427,41 @@ jobs:
           find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
+          exit $status
+      - name: Screen images in German
+        # S5 (29.11.2026): the German variants of ScreenImageTests in a run in German. A text the
+        # app makes with String(localized:) follows the run's language, not the view's locale:
+        # in the English run above a German picture showed it in English. Built by the step
+        # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
+        timeout-minutes: 15
+        run: |
+          set +e
+          cd App
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:AlbumistTests/ScreenImageTests \
+            -testLanguage de -testRegion DE \
+            -resultBundlePath ../build/ScreenImagesGerman.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../screen-images-de.txt 2>&1
+          status=$?
+          grep -E "error:|SCREEN_|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../screen-images-de.txt | head -3000
+          # A pass that ran nothing is no pass (second review of S5): the language line of
+          # theRunDrawsInItsOwnLanguage, the screens of mainScreens and their test cases. The cases are
+          # Swift Testing's "Test run with 4 tests" and "✔ Test name() passed" lines; XCTest's "Test Case"
+          # lines never come (run 46443587120: 95 screens drawn, 0 cases counted, red).
+          language=$(grep -c "SCREEN_LANGUAGE de " ../screen-images-de.txt)
+          screens=$(grep -cE "SCREEN_TREE [a-zA-Z]+ de-" ../screen-images-de.txt)
+          cases=$(grep -cE "Test run with [1-9][0-9]* tests?|(✔|✘) Test [A-Za-z0-9_]+\(.* (passed|failed) after" ../screen-images-de.txt)
+          echo "SCREEN_PASS de: language lines $language, screens $screens, test case lines $cases"
+          if [ "$status" = 0 ] && { [ "$language" = 0 ] || [ "$screens" = 0 ] || [ "$cases" = 0 ]; }; then
+            echo "::error title=Screen images in German::the German pass ran no screen (language $language, screens $screens, cases $cases)"
+            status=1
+          fi
           exit $status
       - name: StoreKit daemon log
         # Only when the StoreKit test environment never came up: what the simulator's StoreKit
@@ -479,6 +520,8 @@ jobs:
           path: |
             build-log.txt
             build/TestResults.xcresult
+            screen-images-de.txt
+            build/ScreenImagesGerman.xcresult
             storekit-live.log
           if-no-files-found: ignore
           retention-days: 7

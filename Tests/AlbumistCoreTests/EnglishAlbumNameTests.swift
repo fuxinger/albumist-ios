@@ -3,7 +3,7 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Senior review 5 (30.11.2026), decision E30-2: the app speaks American English, album names too.
+/// Senior review 5 (30.11.2026), decision E30-11: the app speaks American English, album names too.
 /// E-01: a road trip was "Iceland-Roadtrip" (a German compound) in English. E-03: the English dates
 /// and seasons were British ("12 July 2026", "Autumn"). German names stay exactly as they were.
 @Suite("English album names (en-US) and unchanged German names")

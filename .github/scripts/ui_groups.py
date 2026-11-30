@@ -1131,6 +1131,37 @@ def affected(base_tree, head_tree, changed: list[str]) -> tuple[list[str], dict[
     return run, reasons
 
 
+def is_docs(path: str) -> bool:
+    """Documentation as changes.py counts it: `*.md` anywhere or anything under docs/."""
+    return path.endswith(".md") or path.startswith("docs/")
+
+
+def docs_only(base_tree, head_tree, changed: list[str]) -> tuple[bool, str]:
+    """(True, why) when a pull request changes documentation only (rebuild stage S7, 30.11.):
+    every changed file is documentation, and the app fingerprint, every group's test fingerprint
+    (full and quick) and the smoke test's are the same as at the base. Then ui.yml starts no Mac
+    and its verdict is green at once, so "UI verdict (full)" exists on every pull request and can
+    be a required check of main. Fails closed: no changed file, a file that is not documentation
+    (a .md inside the app is a resource and changes the app fingerprint), a fingerprint that
+    differs or groups that cannot be read all answer False, and the run goes on as before."""
+    if not changed:
+        return False, "no changed file found: the run goes on as usual"
+    code = [p for p in changed if not is_docs(p)]
+    if code:
+        return False, f"{len(code)} of {len(changed)} changed files are not documentation, e.g. {code[0]}"
+    if app_fingerprint(base_tree) != app_fingerprint(head_tree):
+        return False, "documentation only, but the app fingerprint changed (a .md inside the app?)"
+    try:
+        base, head = Groups(base_tree), Groups(head_tree)
+    except ValueError as error:
+        return False, f"UI groups not readable ({error})"
+    same = (base.fingerprints() == head.fingerprints() and base.fingerprints(True) == head.fingerprints(True)
+            and base.smoke_fingerprint() == head.smoke_fingerprint())
+    if not same:
+        return False, "documentation only, but a test fingerprint changed"
+    return True, f"documentation only ({len(changed)} files), same app and test code as the base"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)

@@ -1131,6 +1131,26 @@ def stress_plan(photos: str, minutes: str, reuse: bool, call=None, verifier=None
     return 0
 
 
+def docs_only(base: str, head: str, cwd: str = ui_groups.ROOT) -> int:
+    """ui.yml's step "Documentation only?" of a pull request's plan (rebuild stage S7, 30.11.):
+    writes docs_only=true when the pull request (its merge commit against the base, the first
+    parent) changes documentation only and no fingerprint (ui_groups.docs_only). Then no Mac job
+    starts and the verdict is green at once, so "UI verdict (full)" exists on every pull request
+    (a required check of main needs it). Any error answers false: the run goes on as before."""
+    try:
+        ok, why = ui_groups.docs_only(ui_groups.GitTree(base, cwd), ui_groups.GitTree(head, cwd),
+                                      ui_groups.changed_files(base, head, cwd))
+    except ValueError as error:
+        ok, why = False, f"not readable ({error}): the run goes on as usual"
+    print(f"UI_DOCS_ONLY {'true' if ok else 'false'}: {why}")
+    if ok:
+        print(f"::notice title=Documentation only::{why}; no Mac job runs, the verdict is green.")
+        append("GITHUB_STEP_SUMMARY", f"### Documentation only\n\n{why}: no UI group, no Mac job; the verdict "
+                                      "checks the Linux core tests only.\n")
+    append("GITHUB_OUTPUT", f"docs_only={'true' if ok else 'false'}\n")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1154,9 +1174,14 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--reuse", action="store_true", help="skip the pass when a green one for this content exists")
     m = sub.add_parser("merge-content")
     m.add_argument("--base", default="origin/main")
+    d = sub.add_parser("docs-only")
+    d.add_argument("--base", default="HEAD^1", help="the base: for a pull request's merge commit its first parent")
+    d.add_argument("--head", default="HEAD")
     args = parser.parse_args(argv)
     if args.command == "merge-content":
         return merge_content(args.base)
+    if args.command == "docs-only":
+        return docs_only(args.base, args.head)
     if args.command == "stress-plan":
         return stress_plan(args.photos.strip(), args.minutes.strip(), args.reuse)
     if args.command == "plan":

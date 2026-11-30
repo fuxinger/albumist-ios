@@ -765,6 +765,7 @@ jobs:
           python3 .github/scripts/test_summary.py summary --title "UI ${{ matrix.title }}" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload video of the sorting show
         if: always() && matrix.video && hashFiles('build/sorting-show.mp4') != ''
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sorting-show-video
@@ -774,7 +775,10 @@ jobs:
           overwrite: true
       - name: Upload results
         # Crash logs, screens and attachments of a failed test are in the result bundles.
+        # At most 15 min (Z24, 30.11.: in PR #49's run 46358257049 the accessibility group's upload
+        # after a failed 70-min test step still ran 35 min later and held a Mac).
         if: failure()
+        timeout-minutes: 15
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-results-${{ matrix.group }}
@@ -796,6 +800,7 @@ jobs:
         # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs".
         if: always()
         continue-on-error: true
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
@@ -814,6 +819,7 @@ jobs:
         id: flaky_upload
         if: always()
         continue-on-error: true
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}
@@ -826,6 +832,7 @@ jobs:
         run: echo "FLAKY_UPLOAD retry record upload failed, second try in 60 s"; sleep 60
       - name: Keep the retry record for the run summary (second try)
         if: always() && steps.flaky_upload.outcome == 'failure'
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}

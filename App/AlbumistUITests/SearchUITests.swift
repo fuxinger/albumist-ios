@@ -171,7 +171,9 @@ final class AlbumistSearchUITests: XCTestCase {
 
     func testSearchUnderstandsRealQueries() {
         continueAfterFailure = true
-        launch()
+        // The analysed library (rebuild stage S4): the search needs an analysed demo library,
+        // not Vision's own look at it.
+        launch([UITestOnboarding.analysedLibrary])
 
         // Fresh simulator (run alone): onboarding and the demo library first. One wait for the
         // first screen (the app picks it once when it has loaded, `AppModel.phase`): waiting 15 s

@@ -444,7 +444,10 @@ final class AlbumistFlowUITests: XCTestCase {
     /// check (about 12 s), for `prepare` (16-25 s) and with its own arguments.
     private func prepare(_ test: String? = nil, then extra: [String]? = nil) {
         let started = Date()
-        let fastStart = ["-AlbumistUITestFastStart"]
+        // The analysed library (rebuild stage S4): fixed results for the demo library, so the
+        // preparation waits seconds; no test after `prepare` tests the analysis of this launch
+        // (test6 and test4 rebuild in launches of their own).
+        let fastStart = ["-AlbumistUITestFastStart", UITestOnboarding.analysedLibrary]
         if UITestOnboarding.preparedLibrary.reachedItsEnd {
             let cutOffCheck = test != nil && !UITestOnboarding.fullFlowReachedItsEnd
             if preparedInOwnLaunch(extra ?? fastStart, checkingCutOff: cutOffCheck) {
@@ -1964,7 +1967,7 @@ final class AlbumistFlowUITests: XCTestCase {
     /// cut-off test 1 does not fail every later test (run 43816787321: 13 failures).
     private func completeOnboardingIfCutOff(_ test: String) {
         guard !UITestOnboarding.fullFlowReachedItsEnd else { return }
-        launch()
+        launch([UITestOnboarding.analysedLibrary])
         if UITestOnboarding.completeIfNeeded(app, in: test) { shot("x-onboarded-again-\(test)") }
     }
 

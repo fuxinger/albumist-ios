@@ -51,7 +51,12 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
    kurzen Mac-Beweis von wenigen Minuten mit gemessener Dauer, bevor er ganz gebaut und zweitgeprüft wird
    (Fuchs 30.11.2026, Befund Z21: S4 und S5 waren nur auf Linux geprüft und scheiterten erst auf dem Mac).
-9. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
+9. Lange rote Läufe vermeiden, lange Prüfungen nur, wenn nötig (Fuchs 30.11.2026, E30-9, A71): vor „Ready“ ist
+   alles Prüfbare auf Linux oder im kurzen Mac-Lauf grün; Zwischenstände bleiben Entwurf, App-Änderungen werden
+   vor main gebündelt, Doku- und Test-PRs brauchen keinen vollen Lauf. Jede neue Prüf- oder Schutzzeile der
+   Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet, grüner und roter Fall (Befund Z26).
+   Ziel: Sind die Linux-Prüfungen eines Commits rot, startet sein Mac-Lauf nicht.
+10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
 
 ## Prüfen nach Risiko
 
@@ -62,10 +67,28 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 | C | Texte, Tests, Doku | schnelle Tests, ein echter Lauf |
 
 Zweitprüfung: Fable nur für Analyse, Zählung, Alben anlegen/rückgängig und Käufe; sonst ein frischer
-Opus-Agent ohne die Schlussfolgerung des Autors. Sie beginnt erst, wenn der Code gebaut ist und die
+Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und die
 schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die Korrekturen aus Runde 1.
 Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
 Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
+
+Denkstufe (Fuchs 30.11.2026, E30-10): fest je Strang, nur Fuchs ändert sie in eigenen Worten, ein
+Strang nie von sich aus.
+
+| Stufe | Stränge |
+|---|---|
+| max | Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang |
+| hoch | Design, Karte, Texte, App-Store |
+
+Mittel nie. Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen als
+eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Der Koordinator bleibt auf niedrig
+(mehr erlaubt der Projekt-Chat nicht).
+
+Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
+(Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
+einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
+die Zweitprüfung. Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
+ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 
 ## Wo was steht
 

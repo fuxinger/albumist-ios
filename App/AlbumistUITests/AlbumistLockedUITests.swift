@@ -120,8 +120,9 @@ final class AlbumistLockedUITests: XCTestCase {
     /// before it, the demo library is created and analysed first (fast start, no onboarding).
     private func prepareLibrary() {
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked", "-AlbumistUITestFastStart"]
-            + UITestStalls.arguments(besides: [])
+        // The analysed library (rebuild stage S4): the locked path does not test the analysis.
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked", "-AlbumistUITestFastStart",
+                               UITestOnboarding.analysedLibrary] + UITestStalls.arguments(besides: [])
         // Through the helper: the app of the test before is ended by its process id first.
         UITestAppEnd.launch(app)
         let deadline = Date().addingTimeInterval(900)

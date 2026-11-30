@@ -28,7 +28,9 @@ final class PerformanceUITests: XCTestCase {
 
     /// An onboarded demo library with nothing running, as the other groups' tests start from.
     private func prepare(_ test: String) {
-        launch()
+        // The analysed library (rebuild stage S4) only here: the measured analysis of test3 is a
+        // launch of its own with Vision (`Self.arguments` without it).
+        launch([UITestOnboarding.analysedLibrary])
         UITestOnboarding.completeIfNeeded(app, in: test)
         let idle = waitIdle(timeout: 900)
         print(idle ? "UI_STEP_OK \(test) ready" : "UI_STEP_MISSING \(test) ready")

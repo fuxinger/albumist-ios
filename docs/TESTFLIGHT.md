@@ -231,13 +231,14 @@ Actions > **TestFlight feedback** > Run workflow.
 
 ## UI-Tests: nur betroffene Gruppen (Regel Fuchs, 17.11.2026)
 
-Die UI-Tests laufen in sechs Gruppen (`.github/ui-groups.json`): große Mediathek und
+Die UI-Tests laufen in fünf Gruppen (`.github/ui-groups.json`): große Mediathek und
 Durchklick-Test (`large-library`, seit 27.11.: nicht in Pull Requests, sondern vor jedem Upload,
-nachts um 02:10 UTC auf main und von Hand), Barrierefreiheit auf dem kleinen iPhone
-(`accessibility`), Kontrast auf dem kleinen iPhone (`contrast`), übrige Abläufe mit Kauf und
+nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen iPhone
+(`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
+`docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet vier Gruppen gleichzeitig; mit
-dem Mac-Job „Core and app tests hard (macOS)“ sind das fünf Macs, so viele, wie das Konto zugleich hat.
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit S5 drei Gruppen gleichzeitig; mit
+dem Mac-Job „Core and app tests hard (macOS)“ sind das vier der fünf Macs des Kontos (vorher alle fünf).
 `contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 30
 Min.), auf dem Mac, den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
 (seit 27.11. abends). Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
@@ -401,7 +402,7 @@ Testcode gibt.
   zählt die Einträge (`TIME_LIMIT_ENTRIES`, davon offen). Eine neue oder kürzere Grenze braucht
   nichts. Nicht gesehen werden eine ganz gelöschte Grenze und eine aus Variablen berechnete.
 - **TestFlight**: der Lauf ruft die UI-Tests mit „auto“ auf (kleines Tor: nur `flow-full` und
-  `accessibility`, Abschnitt „Zwei Tore“). Vor dem Hochladen prüft der Job
+  `contrast`, Abschnitt „Zwei Tore“). Vor dem Hochladen prüft der Job
   **UI gate** auf Linux, dass jede Gruppe des Tors für genau diese App und ihren Testcode grün
   ist (aus diesem Lauf oder einem früheren) und keine dafür rot war. Seine Zusammenfassung nennt jede
   übernommene Gruppe mit Lauf und Commit und listet deren wackelnde Tests (Test erst in der
@@ -423,7 +424,7 @@ Testcode gibt.
   in beiden Modi. Für die Freigabe eines Commits, der nur schnelle Läufe hat: „UI flow“ von
   Hand ohne `quick` starten; dann laufen alle Gruppen ohne volles Grün für diesen Stand.
 - Von Hand: Actions > **UI flow** > Run workflow, Feld **groups**: `auto` (Vorgabe), `all`
-  (alle Gruppen) oder Gruppennamen (`large-library accessibility flow-other device flow-full`), und
+  (alle Gruppen) oder Gruppennamen (`large-library contrast flow-other device flow-full`), und
   **quick** (aus = voller Lauf). In **TestFlight** gibt es dafür **ui_groups** (`auto` oder
   `all`); TestFlight läuft immer voll.
 
@@ -630,6 +631,69 @@ nur bei genau erkannten Umgebungsfehlern; im Zweifel ist es ein echter Fehler.
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
 
+## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
+
+**1. „UI verdict (full)“ auf jedem Pull Request.** Bis S7 hatten `ci.yml`, `ui.yml` und
+`ui-supersede.yml` bei Pull Requests `paths-ignore: ['**.md']`. GitHub wendet das auf den ganzen
+Pull Request an: Ein Pull Request nur aus `*.md` bekam keinen einzigen Check, ein Pflicht-Check
+„UI verdict (full)“ hätte ewig gewartet. Ein Pull Request mit Text unter `docs/`, der nicht `.md`
+ist (etwa `TEST_COVERAGE_MAP.txt`), startete dagegen den vollen Lauf mit allen Macs. Jetzt:
+
+- Kein Pfadfilter mehr bei Pull Requests (Push auf `main` und CodeQL behalten ihren).
+- `ui.yml`, Job „UI plan“, Schritt „Documentation only?“ (`ui_evidence.py docs-only`): Ändert der
+  Merge-Commit gegenüber seiner Basis (erster Elternteil) nur Doku (`*.md`, `docs/`), und sind der
+  App-Fingerabdruck, jeder Gruppen-Fingerabdruck (voll und schnell) und der des Rauchtests gleich
+  (`ui_groups.docs_only`), dann laufen weder Plan noch „UI build“, Gruppen, „UI late“ oder
+  „Core and app tests hard (macOS)“. Das Urteil prüft nur „Core tests (Linux)“ (der Linux-Job liest
+  `docs/PRIVACY.md` wortgleich, `PromiseWordingTests`) und ist grün. Jeder Fehler, jede andere Datei
+  (auch eine `.md` in `App/`, die ändert den App-Fingerabdruck) heißt: Lauf wie bisher.
+- `ci.yml`: Der Job „Changes“ (`changes.py`) setzt bei so einem Pull Request `code=false`, auch wenn
+  er keinen getesteten Vorgänger findet; der macOS-Job startet nicht. Die Linux-Jobs laufen.
+- Erwartete Dauer bis zum grünen Urteil (Jobs seit 27.11. abends, grüne Läufe): Plan 0,8 Min.
+  (p90 1,3), „Core tests (Linux)“ 7,4 (p90 11,3), Urteil unter 1: **rund 9, höchstens etwa 13
+  Minuten, 0 Mac-Minuten.** Vorher: kein Check (nur `*.md`) oder ein voller Lauf (rund 55–70
+  Minuten, vor S6 rund 180 Mac-Minuten: Gruppen-Mediane oben, macOS-Job 26,8, Bau 3) für einen
+  Text unter `docs/`.
+- Tests: `test_ui_groups.py` DocsOnlyTests, `test_ui_evidence.py` DocsOnlyCommandTests,
+  `test_changes.py`, `test_workflows.py` DocsOnlyPullRequestTests (kein Mac-Job, Urteil ohne Mac).
+- Die Änderung an `ui.yml` und `ui_evidence.py` ändert die Test-Fingerabdrücke aller Gruppen
+  (Gerüst): Im ersten vollen Lauf danach laufen alle Gruppen einmal.
+- **Nur auf GitHub prüfbar (kein Mac nötig):** der erste echte Doku-Pull-Request (erwartet: „UI
+  verdict (full)“ grün nach rund 10 Minuten, kein Job auf `xcode-27`). Offen für den main-Schutz:
+  „Core tests (Linux)“ heißt in `ci.yml` und `ui.yml` gleich; ob GitHub bei zwei Checks gleichen
+  Namens beide verlangt, ist hier nicht belegt. Sicherer Pflicht-Check ist „UI verdict (full)“ (es
+  prüft den Linux-Job seines eigenen Laufs).
+
+**2. Reihenfolge der Gruppen (längste zuerst).** Die Reihenfolge in `.github/ui-groups.json` ist die
+Startreihenfolge. Geprüft mit den grünen Gruppen-Jobs seit 27.11. 18:00 UTC (heutige Aufteilung,
+Job-Minuten, GitHub-API): large-library 48,2 (n = 1), flow-other 46,0 Median / 61,7 p90 (n = 21),
+device 47,8 / 59,6 (23), flow-full 37,6 / 43,6 (20), contrast 20,1 / 22,7 (20). S6 nimmt erwartet
+device rund 15, flow-full rund 9,5 und flow-other 2–6 Test-Minuten ab: dann flow-other ~41,
+device ~33, flow-full ~28, contrast ~20. Die heutige Reihenfolge (large-library, flow-other,
+device, flow-full, contrast) ist damit schon „längste zuerst“, nach Median und p90: **unverändert**.
+Im Pull Request starten ohnehin alle drei Gruppen zugleich (max-parallel 4); die Reihenfolge zählt
+in TestFlight (drei zugleich): Dort ergibt sie mit den Zahlen oben ~61 Minuten Gruppenphase, das
+Optimum für drei Macs (large-library allein, die übrigen 122 Minuten passen nicht in zwei Macs zu je
+60); contrast vor flow-full ergäbe ~69.
+Kandidat für die Messreihe, nicht umgesetzt: contrast ohne „after_core“ sofort starten. Seit S5 hat
+der volle Lauf drei Gruppen und den macOS-Job, also vier Macs; contrast sofort wären fünf, und es
+endete nach ~24 statt nach ~48 Minuten (macOS-Job 26,8 Median + contrast 20,1). Das spart nur, wenn
+contrast den Lauf begrenzt (nach S6 ~48 gegen flow-other ~45, also ~3 Minuten), belegt alle fünf
+Macs des Kontos und ist erst mit dem ersten vollen S6-Lauf messbar.
+
+**3. Xcode-Testpläne: bewusst nicht gebaut.** Ein `.xctestplan` je Gruppe würde Zeit nur sparen, wenn
+er etwas schneller ausführt. Das tut er nicht: Die Auswahl je Gruppe ist schon eine Zeile
+(`ui_tests.py`, `-only-testing`/`-skip-testing`), gebaut wird einmal (`build-for-testing`), und die
+Eigenschaften, die ein Testplan zusätzlich hätte, nutzen wir absichtlich nicht (paralleles Testen
+ist aus, `-parallel-testing-enabled NO`, 3 Kerne und 7 GB je Mac; Wiederholen bis grün verbietet
+CLAUDE.md). Die Wiederholung nach einem Simulator-Fehler wählt ihre Tests zur Laufzeit
+(`-only-testing` plus `-skip-testing` für Bestandenes); das kann kein fester Testplan, die Flags
+blieben also. Der große Teil von `ui_groups.py` sind Fingerabdrücke und die Prüfung „jeder Test in
+genau einer Gruppe“, nicht die Auswahl; Testpläne müssten dort zusätzlich gelesen werden. Dazu
+käme neue Mac-Maschinerie (Testpläne im XcodeGen-Schema, eine `.xctestrun` je Plan), die erst einen
+Mac-Kurzbeweis bräuchte. Gewinn: 0 Minuten belegbar, mehr Code. Neu bewerten, wenn Xcode Cloud
+kommt (Stufe 9 des Umbau-Plans), denn Xcode Cloud wählt Tests über Testpläne.
+
 ## Code-Scanning (CodeQL)
 
 - Python und Workflows: bei jedem Pull Request, auf Linux.
@@ -711,7 +775,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `accessibility` (Barrierefreiheit und Kontrast auf dem kleinen iPhone; bis 27.11. nur `contrast`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür | alle Gruppen, gleiche Regeln |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
@@ -766,7 +830,7 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
 - **Nicht in `nightly.yml`**: dessen Jobs sind seit 18.11. bewusst unverändert der Vergleichslauf
   für den StoreKit-Fall („no product“), und ein TestFlight-Build braucht die Laufnummern von
   `testflight.yml` (Build-Nummer) und dessen Gruppe `testflight`.
-- **Kleines Tor = CI + `flow-full` + `accessibility` + Härtetest + Release-Kurztest**, rund 70 Minuten
+- **Kleines Tor = CI + `flow-full` + `contrast` + Härtetest + Release-Kurztest**, rund 70 Minuten
   bis zum Upload-Job. Den Härtetest verlangen deine Regel vom 17.11. und Entscheidung 4 vor jedem
   Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der Härtetest (rund 45
   Minuten nach CI), nicht die UI-Tests; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.

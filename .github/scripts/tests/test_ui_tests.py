@@ -1089,19 +1089,15 @@ class GroupTests(unittest.TestCase):
         # 27.11.: four groups of a pull request's run and CI's macOS job are the account's five
         # Macs; device-flows was split up. Since the evening contrast is its own group again,
         # started after CI's macOS job on the Mac it frees (after_core, job ui-late).
-        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "accessibility", "contrast", "flow-full"})
-        test5 = "AccessibilityUITests/test5_IncreasedContrastAndReducedTransparency"
-        # Tests 1-4 without Increase Contrast, test5 on its own small iPhone with it on, with
-        # Reduce Motion in both.
-        self.assertEqual(groups["accessibility"]["only"], "AccessibilityUITests")
-        self.assertEqual(groups["accessibility"]["skip"], test5)
-        self.assertNotIn("contrast_only", groups["accessibility"])
-        self.assertEqual(groups["accessibility"]["reduce_motion"], "true")
-        self.assertEqual(groups["accessibility"]["device"], "se")
-        self.assertNotIn("increase_contrast", groups["accessibility"])
-        self.assertEqual(groups["contrast"]["only"], test5)
-        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["increase_contrast"],
-                          groups["contrast"]["reduce_motion"], groups["contrast"]["after_core"]), ("se", "true", "true", "true"))
+        # 29.11. (S5): the walk of the accessibility group became image tests in CI's macOS job
+        # (ScreenImageTests); Apple's audit is one short test in the contrast group.
+        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full"})
+        audit = "AccessibilityUITests/test6_MainScreensAuditedOnce"
+        self.assertEqual(groups["contrast"]["only"], audit)
+        self.assertNotIn("increase_contrast", groups["contrast"])
+        self.assertNotIn("contrast_only", groups["contrast"])
+        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_core"]),
+                         ("se", "true", "true"))
         for name in ("device", "flow-other", "flow-full", "large-library"):
             with self.subTest(group=name):
                 self.assertEqual(groups[name]["device"], "pro")
@@ -1118,22 +1114,22 @@ class GroupTests(unittest.TestCase):
                          {"DeviceConditionUITests/test11_LargeLibrary", "AlbumistFlowUITests/test3_TapThroughSweep"})
 
     def test_at_most_four_groups_at_a_time(self):
-        # With CI's one macOS job, five asked for at the peak: the account's five Macs, nothing
-        # waits (27.11., four groups). Three when TestFlight calls it (test_workflows.py
+        # With CI's one macOS job, four asked for at the peak since S5 (29.11., three groups at
+        # once; five Macs on 27.11. with four). Three when TestFlight calls it (test_workflows.py
         # ReleaseSmokeTests: five Macs at most).
         self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
         at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_core")]
-        self.assertEqual(len(at_once), 4)
+        self.assertEqual(len(at_once), 3)
         # contrast starts after CI's macOS job (job ui-late, one at a time), on the Mac it frees.
         self.assertEqual([g for g in on_pull_requests if g not in at_once], ["contrast"])
         self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build, core-macos\]\n")
         self.assertRegex(self.workflow(), r"\n      max-parallel: 1\n      matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.late_matrix\) \}\}\n")
         # The longest in a full run start first (TestFlight runs three at a time); a pull
         # request's run leaves large-library out.
-        self.assertEqual(list(self.groups())[:3], ["large-library", "accessibility", "flow-other"])
+        self.assertEqual(list(self.groups())[:3], ["large-library", "flow-other", "device"])
         # contrast, the shortest, last: in TestFlight (three at a time) it never holds back a long one.
         self.assertEqual(list(self.groups())[-1], "contrast")
         # ui-late shares ui's steps, whose deadline assumes 150 min (second review 27.11.).
@@ -1143,7 +1139,7 @@ class GroupTests(unittest.TestCase):
     def test_other_flows_skip_exactly_what_the_others_run(self):
         groups = self.groups()
         others = set()
-        for name in ("large-library", "device", "flow-full", "accessibility", "contrast"):
+        for name in ("large-library", "device", "flow-full", "contrast"):
             others |= set(groups[name]["only"].split()) | set(groups[name].get("contrast_only", "").split())
         covered = {t for t in others if not any(t != o and t.startswith(o + "/") for o in others)}
         self.assertEqual(set(groups["flow-other"]["skip"].split()), covered)
@@ -1976,6 +1972,36 @@ class HostLoadTests(unittest.TestCase):
         sampler.sample()
         self.assertEqual(len(lines), count)
         self.assertTrue(lines[-1].startswith("PASS_LOAD_SUMMARY x: "))
+
+    def test_a_hung_boot_is_shut_down_and_tried_again_within_its_limit(self):
+        # BEFUNDE Z18: bootstatus has its own limit, and a hung boot is shut down before the next try.
+        calls = []
+
+        def fake_sh(command, timeout=300, quiet=False):
+            calls.append((command[2], timeout))
+            return (124 if command[2] == "bootstatus" and len([c for c in calls if c[0] == "bootstatus"]) == 1 else 0), ""
+
+        with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests.time, "sleep"), \
+                mock.patch.object(ui_tests, "BOOT_RETRIES", []), contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(ui_tests.boot("U"))
+        self.assertEqual([c[0] for c in calls], ["boot", "bootstatus", "shutdown", "boot", "bootstatus"])
+        self.assertTrue(all(t == ui_tests.BOOTSTATUS_LIMIT_S for name, t in calls if name == "bootstatus"))
+        self.assertLess(ui_tests.BOOTSTATUS_LIMIT_S, 900)
+
+    def test_a_boot_that_never_comes_up_is_shut_down_only_between_attempts(self):
+        calls = []
+
+        def fake_sh(command, timeout=300, quiet=False):
+            calls.append(command[2])
+            return (124 if command[2] == "bootstatus" else 0), ""
+
+        with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests.time, "sleep"), \
+                mock.patch.object(ui_tests, "BOOT_RETRIES", []), contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(ui_tests.boot("U"))
+            self.assertEqual(len(ui_tests.BOOT_RETRIES), 3)
+        self.assertEqual(calls.count("bootstatus"), 3)
+        self.assertEqual(calls.count("shutdown"), 2)
+        self.assertEqual(calls[-1], "bootstatus")
 
     def test_boot_quiets_the_host_first(self):
         order = []

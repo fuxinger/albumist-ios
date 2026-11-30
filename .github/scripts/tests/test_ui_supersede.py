@@ -221,7 +221,7 @@ class WorkflowTests(unittest.TestCase):
         # The same events as ui.yml's pull request runs, ready_for_review too (stage 1, 26.11.).
         def code(text):
             return "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
-        types = "pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n    paths-ignore: ['**.md']"
+        types = "pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n"
         self.assertIn(types, code(ui))
         self.assertIn(types, code(self.text))
         self.assertIn("ACTION: ${{ github.event.action }}", self.code)

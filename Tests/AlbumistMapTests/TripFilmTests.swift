@@ -264,4 +264,20 @@ struct TripPhotosTests {
         // Opening a photo still pages through all of them, in time order.
         #expect(photos.all.count == 6)
     }
+
+    @Test("Among equals the most beautiful photo comes first")
+    func theMostBeautifulFirst() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0)])
+        func fact(_ id: String, _ minute: Int, score: Double?, favorite: Bool = false) -> AssetFacts {
+            var made = Self.fact(id, minute, at: Fixture.at(43.77, 11.25))
+            made.asset.isFavorite = favorite
+            made.aestheticsScore = score
+            return made
+        }
+        let facts = [fact("unscharf", 1, score: -0.6), fact("favorit", 2, score: -0.2, favorite: true), fact("unbekannt", 3, score: nil),
+                     fact("schön", 4, score: 0.8), fact("gut", 5, score: 0.3)]
+        let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        // A favourite stays first whatever its score: the user chose it.
+        #expect(photos.preview.map(\.rawValue) == ["favorit", "schön", "gut", "unbekannt", "unscharf"])
+    }
 }

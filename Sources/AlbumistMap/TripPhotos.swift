@@ -12,8 +12,8 @@ public struct TripPhotos: Hashable, Sendable {
     /// What the map shows of the trip where it picks a few (the trip's thumbnail, a station's
     /// photos in the film, the first tiles of a grid), best first (`showingOrder`): ordinary photos
     /// before photos not looked at yet and before screenshots and harmless documents; favourites
-    /// first within each. Sensitive documents (`PreviewRank.sensitive`) are not in it, as in every
-    /// other preview of the app (Fuchs' iPhone 30.11.2026: the film showed the first three photos
+    /// first within each, then the most beautiful. Sensitive documents (`PreviewRank.sensitive`)
+    /// are not in it, as in every other preview of the app (Fuchs' iPhone 30.11.2026: the film showed the first three photos
     /// by time, whatever they were). Opening a photo still shows all of the trip's photos (`all`).
     public var preview: [AssetID]
 
@@ -45,16 +45,21 @@ public struct TripPhotos: Hashable, Sendable {
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted))
     }
 
-    /// `facts` in time order, best to show first; sensitive documents left out. Ties keep time order.
+    /// `facts` in time order, best to show first; sensitive documents left out: by `PreviewRank`
+    /// (a picture Vision calls a utility one is a document there), favourites first,
+    /// then the most beautiful (`AssetFacts.aestheticsScore`, unknown counts as 0, the middle).
+    /// Ties keep time order.
     static func showingOrder(_ facts: [AssetFacts]) -> [AssetID] {
-        var ranked: [(rank: Int, favorite: Bool, index: Int, id: AssetID)] = []
+        struct Ranked { var rank: Int, favorite: Bool, score: Double, index: Int, id: AssetID }
+        var ranked: [Ranked] = []
         for (index, fact) in facts.enumerated() {
             guard let rank = PreviewRank.shownOrder(PreviewRank(fact)) else { continue }
-            ranked.append((rank, fact.asset.isFavorite, index, fact.asset.id))
+            ranked.append(Ranked(rank: rank, favorite: fact.asset.isFavorite, score: fact.aestheticsScore ?? 0, index: index, id: fact.asset.id))
         }
         ranked.sort { a, b in
             if a.rank != b.rank { return a.rank < b.rank }
             if a.favorite != b.favorite { return a.favorite }
+            if a.score != b.score { return a.score > b.score }
             return a.index < b.index
         }
         return ranked.map(\.id)

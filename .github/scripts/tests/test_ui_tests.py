@@ -1992,6 +1992,21 @@ class HostLoadTests(unittest.TestCase):
         self.assertTrue(all(t == ui_tests.BOOTSTATUS_LIMIT_S for name, t in calls if name == "bootstatus"))
         self.assertLess(ui_tests.BOOTSTATUS_LIMIT_S, 900)
 
+    def test_a_boot_that_never_comes_up_is_shut_down_only_between_attempts(self):
+        calls = []
+
+        def fake_sh(command, timeout=300, quiet=False):
+            calls.append(command[2])
+            return (124 if command[2] == "bootstatus" else 0), ""
+
+        with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests.time, "sleep"), \
+                mock.patch.object(ui_tests, "BOOT_RETRIES", []), contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(ui_tests.boot("U"))
+            self.assertEqual(len(ui_tests.BOOT_RETRIES), 3)
+        self.assertEqual(calls.count("bootstatus"), 3)
+        self.assertEqual(calls.count("shutdown"), 2)
+        self.assertEqual(calls[-1], "bootstatus")
+
     def test_boot_quiets_the_host_first(self):
         order = []
         with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet") or []), \

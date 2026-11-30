@@ -229,6 +229,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
@@ -251,6 +252,15 @@ jobs:
         id: docs
         if: ${{ github.event_name == 'pull_request' }}
         run: python3 .github/scripts/ui_evidence.py docs-only --base HEAD^1 --head HEAD
+      - name: Linux checks of this commit
+        # A71 (Fuchs 30.11.2026: no long red runs): a pull request whose Linux checks have already
+        # failed on its head commit gets no Mac. The quick ones are awaited up to 4 min, the core
+        # tests count when done; pending or unreadable never blocks (linux_gate.py).
+        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
       - name: Plan the UI groups
         id: plan
         if: ${{ steps.docs.outputs.docs_only != 'true' }}

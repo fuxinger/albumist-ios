@@ -5881,12 +5881,12 @@
         }
       }
     },
-    "Albumist sortiert dann nur die Fotos, die du freigegeben hast. Für die ganze Mediathek kannst du später vollen Zugriff erlauben." : {
+    "Albumist analysiert dann nur die Fotos, die du freigegeben hast, und zeigt dir Vorschläge dafür. Alben anlegen kann es erst mit vollem Zugriff, den du später erlauben kannst." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist then sorts only the photos you shared. You can allow full access later for the whole library."
+            "value" : "Albumist then analyzes only the photos you shared and shows you suggestions for them. To create albums, it needs Full Access, which you can allow later."
           }
         }
       }

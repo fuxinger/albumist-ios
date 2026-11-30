@@ -116,7 +116,7 @@ enum SearchSeason: Int, Sendable, CaseIterable {
     }
 
     var german: String { ["Frühling", "Sommer", "Herbst", "Winter"][rawValue] }
-    var english: String { ["Spring", "Summer", "Autumn", "Winter"][rawValue] }
+    var english: String { ["Spring", "Summer", "Fall", "Winter"][rawValue] } // en-US, like the albums
 
     /// The season that starts in `year` (winter: December of `year` to February).
     func occurrence(year: Int, calendar: Calendar) -> DateInterval? {

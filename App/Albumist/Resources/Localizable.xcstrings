@@ -107,13 +107,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld album extended"
+                  "value" : "%lld album updated"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld albums extended"
+                  "value" : "%lld albums updated"
                 }
               }
             }
@@ -1006,7 +1006,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albums extended"
+            "value" : "Albums updated"
           }
         }
       }
@@ -1026,7 +1026,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Album extended"
+            "value" : "Album updated"
           }
         }
       }
@@ -1156,7 +1156,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything in one place, so you see the photos as a story instead of a film."
+            "value" : "Everything in one place, so you see the photos as a story instead of a movie."
           }
         }
       }
@@ -1896,7 +1896,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This trip has two stops: %@. A film needs at least three."
+            "value" : "This trip has two stops: %@. A movie needs at least three."
           }
         }
       }
@@ -2106,7 +2106,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can be played as a film"
+            "value" : "Can be played as a movie"
           }
         }
       }
@@ -4216,7 +4216,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extended albums"
+            "value" : "Updated albums"
           }
         }
       }
@@ -6386,7 +6386,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Existing albums are recognized and extended instead of created twice."
+            "value" : "Albumist recognizes your existing albums and adds to them instead of making duplicates."
           }
         }
       }
@@ -6406,7 +6406,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Existing album will be extended"
+            "value" : "Photos will be added to your existing album"
           }
         }
       }
@@ -6546,7 +6546,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "e.g. At Grandma’s, Garden, Holiday Home"
+            "value" : "e.g. At Grandma’s, Garden, Vacation Home"
           }
         }
       }
@@ -7027,13 +7027,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Extended · %2$@ photo from Albumist"
+                      "value" : "Updated · %2$@ photo added by Albumist"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Extended · %2$@ photos from Albumist"
+                      "value" : "Updated · %2$@ photos added by Albumist"
                     }
                   }
                 }
@@ -7245,13 +7245,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ photo · extended by Albumist"
+                      "value" : "%2$@ photo · updated by Albumist"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ photos · extended by Albumist"
+                      "value" : "%2$@ photos · updated by Albumist"
                     }
                   }
                 }
@@ -7406,7 +7406,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "created or extended"
+            "value" : "created or updated"
           }
         }
       }
@@ -7706,7 +7706,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld extended"
+            "value" : "%lld updated"
           }
         }
       }
@@ -9186,7 +9186,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "These albums will be created or extended"
+            "value" : "These albums will be created or updated"
           }
         }
       }
@@ -9216,7 +9216,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extended"
+            "value" : "Updated"
           }
         }
       }

@@ -435,7 +435,8 @@ public struct ProposalEngine: Sendable {
     ///    administrative names like "Marrakesch-Safi" or "Split-Dalmatien" read like a form, the
     ///    country is what people call such a trip; never the home region ("Bayern" for a
     ///    weekend near Munich says nothing),
-    /// 4. the country, unless it is the home country ("Kroatien"; road trips "Kroatien-Roadtrip"),
+    /// 4. the country, unless it is the home country ("Kroatien"; road trips "Kroatien-Roadtrip", in English
+    ///    "Croatia Road Trip"),
     /// 5. the two or three towns that hold most photos ("Salzburg & Berchtesgaden"),
     /// 6. the countries in the order they were visited ("Portugal & Spanien").
     /// Regions and countries (3, 4) only name a trip that stayed (almost) in one country.
@@ -474,10 +475,10 @@ public struct ProposalEngine: Sendable {
         } ?? true
         if oneCountry, let region = dominant(.administrativeArea), !isHome(region.1),
            country == nil || atHome || !region.0.contains("-") {
-            return (kind == .roadTrip ? "\(region.0)-\(labels.roadTripSuffix)" : region.0, region.1, country?.0)
+            return (kind == .roadTrip ? labels.roadTrip(region.0) : region.0, region.1, country?.0)
         }
         if let country, oneCountry, !atHome {
-            return (kind == .roadTrip ? "\(country.0)-\(labels.roadTripSuffix)" : country.0, country.1, country.0)
+            return (kind == .roadTrip ? labels.roadTrip(country.0) : country.0, country.1, country.0)
         }
         // Two or three towns that hold most of the photos.
         let towns = rankedTowns(places)
@@ -489,7 +490,7 @@ public struct ProposalEngine: Sendable {
         }
         if let country, oneCountry {
             // A long trip through the home country.
-            return (kind == .roadTrip ? "\(country.0)-\(labels.roadTripSuffix)" : country.0, country.1, country.0)
+            return (kind == .roadTrip ? labels.roadTrip(country.0) : country.0, country.1, country.0)
         }
         var seen = Set<String>()
         let names = places.compactMap(\.country).filter { seen.insert($0).inserted }.prefix(3)

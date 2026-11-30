@@ -1,0 +1,86 @@
+name: Mac proof
+
+# The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
+# BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
+# of it runs here on a Mac and shows that the approach works at all. S4 and S5 were built out
+# and reviewed on Linux only, and their first Mac run showed what Linux could not (Z19, Z20).
+# Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
+# built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
+# no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
+# with the marker. It never gates a merge and is no part of the UI or CI verdicts.
+on:
+  # A proof branch: a push runs it, nothing else runs there (no pull request).
+  push:
+    branches: ['claude/mac-proof-**']
+  workflow_dispatch:
+    inputs:
+      only_testing:
+        description: The test class to run (-only-testing)
+        default: AlbumistTests/AccessibilityHostExperimentTests
+      marker:
+        description: The log lines of the proof (grep -E)
+        default: SCREEN_AX_EXPERIMENT
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/AccessibilityHostExperimentTests' }}
+  MARKER: ${{ inputs.marker || 'SCREEN_AX_EXPERIMENT' }}
+
+jobs:
+  proof:
+    name: Mac proof (one test class)
+    runs-on: xcode-27
+    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select pinned Xcode
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Generate Xcode project
+        run: |
+          python3 .github/scripts/toolchain.py xcodegen
+          cd App && xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Build and run the proof
+        run: |
+          set +e
+          cd App
+          xcodebuild test \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:"$ONLY_TESTING" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+          status=$?
+          cd ..
+          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
+          [ "$status" = 0 ] || tail -40 proof-log.txt
+          exit $status
+      - name: Minutes and result
+        if: always()
+        run: |
+          END=$(date +%s)
+          {
+            echo "## Mac proof: $ONLY_TESTING"
+            echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
+            echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
+            echo '```'
+            grep -E "$MARKER" proof-log.txt 2>/dev/null | head -50
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true

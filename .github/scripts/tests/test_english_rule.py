@@ -88,6 +88,14 @@ class CatalogTests(unittest.TestCase):
                                 "Fortsetzen": entry("Albumist safely continues")}, "")
         self.assertEqual(sorted(key for key, _ in found), ["Alles zurücknehmen", "Läuft", "Probelauf", "Sicher"])
 
+    def test_extend_roadtrip_film_and_autumn_are_found(self):
+        # Senior review 5: "ergänzen" is "add to"/"updated", and the English is American.
+        found = self.offenders({"Album ergänzt": entry("Album extended"), "Ergänzt": entry("Extended"),
+                                "Roadtrip": entry("Iceland Roadtrip"), "Film": entry("Play as a film"),
+                                "Herbst": entry("Autumn 2025"), "Ergänzen": entry("Add to Album"),
+                                "Reise": entry("Iceland Road Trip, a movie in the fall")}, "")
+        self.assertEqual(sorted(key for key, _ in found), ["Album ergänzt", "Ergänzt", "Film", "Herbst", "Roadtrip"])
+
     def test_a_lowercase_button_is_found_and_plain_text_is_not(self):
         found = self.offenders({"Nicht jetzt": entry("Not now"), "Hinweis": entry("Not now, later")},
                                'Button("Nicht jetzt") { }\nText("Hinweis")\n')
@@ -117,6 +125,15 @@ class RealCatalogTests(unittest.TestCase):
 
     def test_sicher_is_certain(self):
         self.assertEqual(self.english("Sicher"), ["Certain"])
+
+    def test_ergaenzen_is_add_to_or_updated(self):
+        # Senior review 5, E-02: one word for one action, as the button "Add to Album".
+        expected = {"Album ergänzen": ["Add to Album"], "Ergänzt": ["Updated"], "Album ergänzt": ["Album updated"],
+                    "Ergänzte Alben": ["Updated albums"],
+                    "Vorhandene Alben werden erkannt und ergänzt statt doppelt angelegt.":
+                        ["Albumist recognizes your existing albums and adds to them instead of making duplicates."]}
+        for key, english in expected.items():
+            self.assertEqual(self.english(key), english, key)
 
     def test_the_buttons_the_review_named_are_title_case(self):
         expected = {"Album anlegen": "Create Album", "Nicht jetzt": "Not Now", "Neu prüfen": "Check Again",

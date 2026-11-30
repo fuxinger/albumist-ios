@@ -119,7 +119,9 @@ public struct Labels: Sendable {
 
     public func frequentPlacePlaceholder(number: Int) -> String { t("Häufiger Ort \(number)", "Frequent Place \(number)") }
     public func frequentPlacePlaceholder(in city: String) -> String { t("Häufiger Ort in \(city)", "Frequent Place in \(city)") }
-    public var roadTripSuffix: String { "Roadtrip" }
+    /// A road trip's album name: "Island-Roadtrip" / "Iceland Road Trip" (senior review 5, E-01: the English
+    /// was "Iceland-Roadtrip", a German compound). Only new names: Albumist knows its albums by their id.
+    public func roadTrip(_ place: String) -> String { t("\(place)-Roadtrip", "\(place) Road Trip") }
     /// "Lissabon, Porto und Sevilla" / "Lisbon, Porto and Sevilla", for the places a trip went to.
     public func list(_ items: [String]) -> String {
         guard let last = items.last else { return "" }

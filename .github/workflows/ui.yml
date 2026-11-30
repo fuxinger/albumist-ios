@@ -198,8 +198,9 @@ env:
 #     pull request, "ui-smoke-<number>", so that a draft's frequent pushes never replace a full
 #     run waiting in "mac-queue" (the merge check), and one draft holds at most one Mac. Its
 #     older commits' smoke runs are cancelled by ui-supersede.yml as before.
-#   - Dependabot pull requests: group "ui-dependabot", and no job runs for them (plan below), so
-#     a version bump uses no Mac and can never replace a waiting run. Before merging one, start
+#   - Dependabot pull requests: group "ui-dependabot", and no Mac job runs for them (plan below),
+#     so a version bump uses no Mac and can never replace a waiting run; their verdict is red
+#     ("Plan ran", the merge check never passes without a run). Before merging one, start
 #     "UI flow" by hand on its branch (Run workflow); that run is in "mac-queue" like any other.
 # The older run of the same pull request: cancel-in-progress cannot do it here (with one group
 # for all branches it would cancel whatever runs, another branch's run too), so a newer push
@@ -299,6 +300,7 @@ jobs:
             echo "### UI flow: not started for a Dependabot pull request"
             echo "A version bump uses no Mac by itself, so it can never replace a waiting run on main"
             echo "(19.11.2026). Before the merge: Actions > UI flow > Run workflow on this branch."
+            echo "Until then its UI verdict is red on purpose (no plan, no group judged)."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::UI flow for Dependabot runs by hand before the merge (Run workflow on this branch)."
 

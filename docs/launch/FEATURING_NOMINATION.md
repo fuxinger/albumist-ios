@@ -134,7 +134,11 @@ simulated photo library“ ersetzen (gleiche Länge).
 - [ ] Jede Aussage stimmt im eingereichten Build (Karte, „Reise abspielen“, Sperrbildschirm,
       Spotlight, Suche in eigenen Worten, Voice Control nach dem Test aus
       `BARRIEREFREIHEIT_ANGABEN.md`).
-- [ ] Öffentlicher TestFlight-Link funktioniert ohne Einladung.
+- [ ] Öffentlicher TestFlight-Link funktioniert ohne Einladung: externe Gruppe mit bestandener
+      Beta-App-Prüfung, Build jünger als 90 Tage und noch gültig bis zum Featuring-Datum
+      (`LAUNCH_CHECKLIST.md`, F-04).
+- [ ] Quellordner für Werbegrafik gefüllt, Rollen-E-Mails von App Store Connect kommen an
+      (`PRESS_KIT.md` Abschnitt 10, F-14).
 - [ ] Produktseite fertig (Bilder, Video), denn die Redaktion schaut sie an.
 - [ ] Barrierefreiheits-Angaben als Entwurf gespeichert.
 - [ ] Typ und Datum noch einmal ansehen; Typ ist danach fest.

@@ -384,8 +384,14 @@ Bildern und „15.000 Fotos. Endlich sortiert.“ ist überholt und gestrichen.
 
 ## 10. Was in den Pressebilder-Ordner gehört
 
+Derselbe Ordner dient als **Quellordner, wenn Apples Redaktion beim Featuring Grafiken anfragt**
+(F-14; die Anfrage kommt per E-Mail und oft kurzfristig). Er liegt nie im öffentlichen Repository;
+der Arbeitsstand liegt im Projektordner `sortly-launch/werbegrafik/` (dort steht, was fehlt).
+
 Einen Ordner freigeben (z. B. iCloud Drive, „Jeder mit dem Link“) mit:
-- App-Icon, 1024 × 1024 px (PNG)
+- App-Icon, 1024 × 1024 px (PNG), dazu die Ebenen aus Icon Composer (`AppIcon.icon`, als PNG je
+  Ebene exportiert), damit Apple das Icon groß und vor eigenem Hintergrund setzen kann
+- Kopfbild und Suchbild (iOS 27, `SCREENSHOTS_VIDEO_PLAN.md`) als Datei ohne Text
 - Die sieben Bildschirmfotos, je mit und ohne Text, Deutsch und Englisch
 - Teilen-Bild des Reise-Atlas
 - Vorschauvideo (30 Sekunden, Hochformat)

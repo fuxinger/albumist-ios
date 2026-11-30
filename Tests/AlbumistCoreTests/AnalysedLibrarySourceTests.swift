@@ -97,6 +97,10 @@ struct AnalysedLibrarySourceTests {
         let start = try #require(seedCode.range(of: "model.startAnalysis(cause: .tap)"))
         #expect(check.upperBound < done.lowerBound && done.upperBound < start.lowerBound)
         #expect(!seedCode[done.upperBound..<start.lowerBound].contains("await"), "an await between isDone and the start")
+        // The flag is written before the check, so a kill during it never seeds twice.
+        let flag = try #require(seed.range(of: "UserDefaults.standard.set(true, forKey: \"demo.seeded\")"))
+        let checkInSeed = try #require(seed.range(of: "await AnalysedLibraryCheck.run("))
+        #expect(flag.upperBound < checkInSeed.lowerBound)
         #expect(switchCode.contains("await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())"))
         wrong += try Self.onlyInDebugSimulator("AnalysedLibraryAnalyzer.checked(", in: "App/Albumist/Platform/UITestSwitches.swift")
         wrong += try Self.onlyInDebugSimulator("DemoAnalysis.", in: "App/Albumist/Platform/DemoLibrary.swift")

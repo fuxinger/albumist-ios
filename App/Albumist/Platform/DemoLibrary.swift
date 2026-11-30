@@ -87,6 +87,9 @@ final class DemoLibrary {
                 try? FileManager.default.removeItem(at: clip)
             }
         }
+        // Every photo is written: a launch after a kill during the check below finds the library
+        // seeded and never writes it twice (second check of Z20).
+        UserDefaults.standard.set(true, forKey: "demo.seeded")
         #if DEBUG
         // The analysed library of the UI tests (rebuild stage S4): what was written against the
         // table of the fixed results, before any of them is used. A drift ends the app (red).
@@ -96,7 +99,6 @@ final class DemoLibrary {
         if UITestSupport.analysedLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
         #endif
         isDone = true
-        UserDefaults.standard.set(true, forKey: "demo.seeded")
         model.startAnalysis(cause: .tap)
     }
 

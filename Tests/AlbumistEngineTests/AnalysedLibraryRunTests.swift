@@ -10,7 +10,9 @@ import AlbumistTestSupport
 /// BEFUNDE Z20 (30.11.2026): with the analysed library (rebuild stage S4) the start page showed no
 /// suggestions and the atlas no country after `prepare` (UI runs 46326316635, 46331427693). The
 /// demo library as the seed writes it, through the pipeline once with the fixed results and once
-/// with a stand-in for Vision: both must give the same suggestions and countries.
+/// with the stand-in for Vision (`FakeContentAnalyzer`, no labels, no text): both give suggestions
+/// and the same countries. It rules the table out as the cause; the seed's order is checked by
+/// `AnalysedLibrarySourceTests`.
 @Suite("Analysed demo library through the pipeline")
 struct AnalysedLibraryRunTests {
     static let plan = DemoLibraryPlan.plan().photos
@@ -64,7 +66,7 @@ struct AnalysedLibraryRunTests {
         return Outcome(report: report, proposals: snapshot?.proposals.count ?? 0, countries: Set(derived.atlas.countryCodes))
     }
 
-    @Test func theFixedResultsGiveTheSuggestionsAndCountriesVisionGives() async throws {
+    @Test func theFixedResultsGiveSuggestionsAndTheCountriesOfTheStandIn() async throws {
         let fixed = try await Self.run(FixedAnalyzer())
         let vision = try await Self.run(FakeContentAnalyzer())
         #expect(fixed.report.isComplete && vision.report.isComplete)

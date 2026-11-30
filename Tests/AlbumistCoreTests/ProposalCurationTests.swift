@@ -182,6 +182,34 @@ struct ProposalCurationRuleTests {
         #expect(name([garda, garda, garda]) == "Gardasee")
     }
 
+    /// Fuchs' iPhone 30.11.2026: a round trip through Morocco was named after the beach town
+    /// with most of its photos ("Mirleft"), so the map showed "Mirleft" with the whole of
+    /// Morocco. A town names a trip only when nearly all its photos lie near that town
+    /// (`townRadiusMeters`); a day out nearby stays the town's. Test gap: the names were tested
+    /// by photo shares only, never by how far the other places lie.
+    @Test func aRoundTripIsNotNamedAfterOneTown() {
+        let mirleft = place("MA", "Marokko", "Guelmim-Oued Noun", "Mirleft")
+        let marrakesch = place("MA", "Marokko", "Marrakesch-Safi", "Marrakesch")
+        let essaouira = place("MA", "Marokko", "Marrakesch-Safi", "Essaouira")
+        let mirleftSpot = GeoCoordinate(latitude: 29.58, longitude: -10.04)
+        let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
+        let tour = Array(repeating: (mirleft, mirleftSpot), count: 13) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 4)
+            + Array(repeating: (essaouira, essaouiraSpot), count: 3)
+        func named(_ photos: [(PlaceComponents, GeoCoordinate)]) -> String? {
+            ProposalEngine.primaryPlaceName(photos.map(\.0), coordinates: photos.map(\.1), kind: .vacation, labels: labels,
+                                            isHome: Self.home.isEveryday).0
+        }
+        #expect(named(tour) == "Marokko")
+        // Without the coordinates (older callers) the shares decide, as before.
+        #expect(ProposalEngine.primaryPlaceName(tour.map(\.0), kind: .vacation, labels: labels, profile: Self.home).0 == "Mirleft")
+        // A day out 30 km away stays the town's trip: Rom with a day in Tivoli.
+        let rom = place("IT", "Italien", "Latium", "Rom"), tivoli = place("IT", "Italien", "Latium", "Tivoli")
+        let tivoliSpot = GeoCoordinate(latitude: 41.96, longitude: 12.80)
+        #expect(named(Array(repeating: (rom, Fixture.Places.rome), count: 7) + Array(repeating: (tivoli, tivoliSpot), count: 3)) == "Rom")
+        // Nearly all photos in the town and one far trip out: still the town.
+        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 17) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 3)) == "Mirleft")
+    }
+
     /// Builds facts for a trip at one place, `perDay` photos on each day.
     func trip(_ lib: inout LibraryBuilder, _ coordinate: GeoCoordinate, from: String, to: String, perDay: Int) -> [AssetID] {
         lib.daily(from: from, to: to, at: coordinate, perDay: perDay, hour: 10)

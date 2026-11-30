@@ -220,8 +220,9 @@ public struct ProposalEngine: Sendable {
             // A routine visit (the parents' town, the lake every summer Sunday) is not a trip of
             // its own: its photos go to the one album of that destination below.
             if regular.outings.contains(trip.id) { continue }
-            let places = trip.geotaggedAssetIDs.compactMap { byID[$0]?.gpsPlace }
-            let (name, key, country) = Self.primaryPlaceName(places, kind: trip.kind, labels: labels,
+            let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
+            let places = located.map(\.0)
+            let (name, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels,
                                                              isHome: { home.isHome($0, at: trip.start) })
             // The first day where the first photo was taken, the last day where the last one was
             // (the photos are in time order): Munich – New York – Tokyo ends on Tokyo's date. The
@@ -428,9 +429,16 @@ public struct ProposalEngine: Sendable {
     /// across the border does not change its name.
     static let oneCountryShare = 0.8
 
+    /// A town names a trip only when this share of its photos lies within `townRadiusMeters` of
+    /// the town (Fuchs' iPhone 30.11.2026: a round trip through Morocco was "Mirleft", the beach
+    /// town with most of its photos). A day out nearby (Rom and Tivoli, 30 km) stays the town's.
+    static let townShare = 0.8
+    static let townRadiusMeters = 50_000.0
+
     /// Most fitting name for a set of places (prompt §4.2), in this order:
     /// 1. a lake holding 60 % of the photos ("Gardasee"),
-    /// 2. a town holding 60 % of the photos ("Rom"),
+    /// 2. a town holding 60 % of the photos ("Rom"), when 80 % lie within 50 km of it (with the
+    ///    photos' `coordinates`; without them the share alone decides),
     /// 3. a region – at home always, abroad only a plain one ("Sardinien", "Toskana"): composite
     ///    administrative names like "Marrakesch-Safi" or "Split-Dalmatien" read like a form, the
     ///    country is what people call such a trip; never the home region ("Bayern" for a
@@ -446,9 +454,19 @@ public struct ProposalEngine: Sendable {
 
     /// - Parameter isHome: whether a country or region is home at the trip's time
     ///   (`HomeContext.isHome(_:at:)`).
-    static func primaryPlaceName(_ places: [PlaceComponents], kind: TripKind, labels: Labels,
+    /// - Parameter coordinates: where each of `places` was taken (same order), if known.
+    static func primaryPlaceName(_ places: [PlaceComponents], coordinates: [GeoCoordinate?]? = nil, kind: TripKind, labels: Labels,
                                  isHome: (PlaceKey) -> Bool) -> (String?, PlaceKey?, String?) {
         guard !places.isEmpty else { return (nil, nil, nil) }
+        /// Nearly all photos lie near the town with this key (`townShare`, `townRadiusMeters`).
+        func nearlyAllNear(_ town: PlaceKey) -> Bool {
+            guard let coordinates, coordinates.count == places.count else { return true }
+            let known = coordinates.indices.filter { coordinates[$0]?.isPlausible == true }
+            let inTown = known.filter { places[$0].key(at: .locality) == town }.compactMap { coordinates[$0] }
+            guard !known.isEmpty, let center = GeoMath.centroid(inTown) else { return true }
+            let near = known.filter { GeoMath.distance(center, coordinates[$0]!) <= Self.townRadiusMeters }.count
+            return Double(near) >= Double(known.count) * Self.townShare
+        }
         func dominant(_ level: PlaceLevel) -> (String, PlaceKey)? {
             var counts: [PlaceKey: (String, Int)] = [:]
             for p in places {
@@ -465,7 +483,7 @@ public struct ProposalEngine: Sendable {
            Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
-        if kind != .roadTrip, let city = dominant(.locality) { return (city.0, city.1, country?.0) }
+        if kind != .roadTrip, let city = dominant(.locality), nearlyAllNear(city.1) { return (city.0, city.1, country?.0) }
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
         // neither an "Andalusien-Roadtrip" nor a "Spanien-Roadtrip" because most photos were
         // taken in Spain.

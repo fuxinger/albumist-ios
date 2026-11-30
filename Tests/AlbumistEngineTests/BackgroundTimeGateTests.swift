@@ -28,7 +28,7 @@ struct BackgroundTimeGateTests {
     }
 
     /// Everything the app starts by itself: launch, follow-up, retry, changes in Photos, the run
-    /// that goes on on return, Shortcuts, "Neu prüfen" in the sheet. None may ask.
+    /// that goes on on return, Shortcuts (an automation may start it). None may ask.
     @Test func runsTheAppStartedNeverAsk() {
         #expect(Cause.allCases.filter { !$0.isUserInitiated } == [.automatic])
         #expect(!started(.automatic).mayAsk(running: true, refining: false), "an automatic run asked for background time")

@@ -1,0 +1,126 @@
+name: Mac proof
+
+# The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
+# BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
+# of it runs here on a Mac and shows that the approach works at all. S4 and S5 were built out
+# and reviewed on Linux only, and their first Mac run showed what Linux could not (Z19, Z20).
+# Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
+# built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
+# no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
+# with the marker. It never gates a merge and is no part of the UI or CI verdicts.
+on:
+  # A proof branch: a push runs it, nothing else runs there (no pull request).
+  push:
+    branches: ['claude/mac-proof-**']
+  workflow_dispatch:
+    inputs:
+      only_testing:
+        description: The test class to run (-only-testing)
+        default: AlbumistTests/ScreenImageTests
+      marker:
+        description: The log lines of the proof (grep -E)
+        default: SCREEN_
+      german:
+        description: Also run the class in German (-testLanguage de), as ui.yml's second pass
+        default: 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
+  MARKER: ${{ inputs.marker || 'SCREEN_' }}
+  GERMAN: ${{ inputs.german || 'true' }}
+
+jobs:
+  proof:
+    name: Mac proof (one test class)
+    runs-on: xcode-27
+    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        # Its own step: toolchain.py puts it on the PATH of the later steps only.
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Generate Xcode project
+        run: cd App && xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Build and run the proof
+        run: |
+          set +e
+          cd App
+          xcodebuild test \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:"$ONLY_TESTING" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+          status=$?
+          # The German pass of ui.yml (step "Screen images in German"): the image tests' German
+          # variants are only drawn there (second review of S5: the proof showed 2 of 7 variants).
+          if [ "$status" = 0 ] && [ "$GERMAN" = true ]; then
+            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+              -project Albumist.xcodeproj \
+              -scheme Albumist \
+              -destination "id=${{ steps.sim.outputs.udid }}" \
+              -only-testing:"$ONLY_TESTING" \
+              -testLanguage de -testRegion DE \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
+            status=$?
+          fi
+          cd ..
+          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
+          if [ "$status" != 0 ]; then
+            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
+            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
+              | grep -v "/SourcePackages/" | head -60
+            # The 40 lines before each restart of the test host (what it did last).
+            grep -n "Restarting after unexpected exit" proof-log.txt | cut -d: -f1 | while read -r n; do
+              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | cut -c1-400
+            done
+            # The newest crash report of the test host: exception and the crashed thread.
+            REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 -print0 2>/dev/null | xargs -0 -r ls -t 2>/dev/null | head -1)
+            if [ -n "$REPORT" ]; then
+              echo "CRASH_REPORT $REPORT"
+              CODE='import sys; sys.path.insert(0, ".github/scripts"); import ui_tests'
+              CODE="$CODE; print(chr(10).join(ui_tests.crash_lines(open(sys.argv[1]).read())))"
+              python3 -c "$CODE" "$REPORT" || head -c 6000 "$REPORT"
+            else
+              echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
+            fi
+            tail -40 proof-log.txt
+          fi
+          exit $status
+      - name: Minutes and result
+        if: always()
+        run: |
+          END=$(date +%s)
+          SETUP_END=${SETUP_END:-$END}
+          {
+            echo "## Mac proof: $ONLY_TESTING"
+            echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
+            echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
+            echo '```'
+            grep -E "$MARKER" proof-log.txt 2>/dev/null | head -50
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true

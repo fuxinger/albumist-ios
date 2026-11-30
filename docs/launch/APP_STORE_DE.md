@@ -1,48 +1,225 @@
-# App Store – Deutsch (Entwurf)
+# App Store – Deutsch (Produktseite)
 
-> App-Name: **Albumist** (gewählt am 14.11.2026; Marken- und Domainprüfung liegt noch bei Fuchs).
+Stand 26.11.2026: Lektorat und App-Store-Prüfung (Sprache, Apples Grenzen und Schreibweisen,
+jede Aussage am Code gegengeprüft), danach unabhängige Zweitprüfung eingearbeitet. Ersetzt die
+Fassung vom 21.11.
+Die Karte „Deine Welt“ ist seit 30.11. in jeder Fassung (#51); die Ersatzzeilen ohne Karte sind
+gestrichen. Alle Zeichenzahlen mit Python nachgezählt.
 
-**Untertitel (max. 30 Zeichen):** Fotos automatisch in Alben
+## Leitgedanke (nur intern)
 
-**Werbetext (max. 170 Zeichen, jederzeit änderbar):**
-Deine Reisen, Orte und Screenshots endlich in echten Alben – sortiert auf deinem iPhone, ohne Foto-Upload, ohne Abo. Und dein persönlicher Reise-Atlas zum Teilen.
+Albumist **ergänzt die Fotos-App**: Alles, was es macht, landet als echtes Album in Apples
+Fotos-App, auf dem iPhone und mit iCloud-Fotos auch auf Mac und iPad. Nie „besser als Apple
+Fotos“. Vier Wörter tragen den Unterschied: **echte Alben · privat · vorher ansehen ·
+rückgängig.** Dazu: einmal zahlen, kein Abo.
 
-**Beschreibung:**
-Tausende Fotos, aber nichts wiederfinden? Albumist sortiert deine Mediathek in echte Alben und Ordner – direkt in der Fotos-App, auf all deinen Geräten.
+Ohne Namen zu nennen (Apple verbietet Namen anderer Apps) heben wir uns ab von:
+- Apples Sammlung „Reisen“: zeigt Reisen nur an. → „echte Alben in deiner Fotos-App“
+- Themen-Apps im Abo (34,99 €/Jahr) → „Einmal zahlen. Kein Abo.“
+- Regel-Apps, in denen man alles selbst einstellt → „findet deine Reisen von selbst“
 
-REISEN MIT DATUM
-Albumist erkennt deine Reisen und legt Alben wie „Toskana 03.08.–14.08.2024“ an. Wiederkehrende Ziele bekommen zusätzlich ein Sammelalbum.
+Regeln für jeden Satz:
+- Nichts Absolutes, das die App nicht hält. Im Fließtext kein „jede Reise“ (Reisen brauchen Ort
+  und mindestens 10 Fotos, `TripSettings.minPhotos`); in Untertitel und Bildzeilen ist es als
+  Versprechen erlaubt.
+- „Deine Fotos“ statt „nie ein Foto“ (die App löscht auf Wunsch ihre eigenen Beispielfotos).
+- **Datenschutz überall gleich und genau:** „Albumist lädt keine Fotos hoch“ oder „Kein Foto
+  wird hochgeladen“ (so sagt es die App) und „die Analyse läuft auf deinem iPhone“, aber nie
+  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Ab Werk gehen für Ortsnamen
+  Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (abschaltbar), mit der Karte
+  auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
+  legen Produktseite, Pressetexte und Datenschutzerklärung nebeneinander.
+- **Wortlaut-Prüfung im Code:** `Tests/AlbumistCoreTests/PromiseWordingTests.swift` vergleicht den
+  Satz zu Ortsnamen, „Kein Foto wird hochgeladen“ und die Überschrift „LÄNDER, AUF WUNSCH AUCH
+  STÄDTE“ Wort für Wort mit der App und verbietet einige falsche Wörter (Liste im Test). Diese
+  Stellen nur zusammen mit dem Test ändern. Reine `.md`-Änderungen starten keine Tests, ein Fehler
+  fiele erst beim nächsten App-Lauf auf.
+- **Geplanter Wechsel:** Mit dem Design-Paket sagt die App genauer „einzelne Aufnahmeorte, etwa
+  einen pro Gegend“. Produktseite, Webseite und `docs/PRIVACY.md` übernehmen den Satz dann in
+  einem Schritt mit dem Test, zusammen mit den Webseiten-Korrekturen (vor dem Einreichen).
+- Keine Fachwörter. Knopfnamen genau wie in der App, in „…“.
+- Albumist spricht als **ich** (eine Person, kein Team), wie Webseite, Pressemails und
+  Featuring-Bewerbung. Die Leser werden geduzt, wie in der App.
+- Schreibweisen wie Apple: iPhone, iPad, Mac, iCloud-Fotos, Fotos-App, Sperrbildschirm,
+  Dunkelmodus, „Größerer Text“, „Bewegung reduzieren“, Apple Intelligence, Apple Account.
+  Keine Mehrzahl von Produktnamen („iPhone-Modelle“, nicht „iPhones“) und „iPhone“ nie in
+  Versalien (darum keine Zwischentitel mit „IPHONE“).
+- „Tippen auf“ für Knöpfe („tippe auf „Jetzt anlegen““), „eingeben“ für Suchtext.
+- „Anlegen“ für Alben (wie der Knopf), nicht „machen“ oder „erstellen“; „rückgängig machen“ wie
+  der Knopf.
+- „Teilen“ bedeutet in der App „an andere schicken“ (Share). Für das Zerlegen einer Reise darum
+  „aufteilen“ schreiben, sonst liest man „Reise teilen“ als „Reise weiterschicken“.
+
+## Felder
+
+**Name (max. 30):** `Albumist – Fotos sortieren` (26)
+
+> Name, Untertitel und Schlüsselwörter sind die einzigen Felder, die Apples Suche liest. Eine
+> neue App wird über „Fotos sortieren“ gefunden, nicht über „Albumist“. Flighty macht es genauso
+> („Flighty – Live Flight Tracker“). Unter dem Icon steht weiter nur „Albumist“.
+
+**Untertitel (max. 30):** `Echte Alben für jede Reise` (26)
+
+**Kategorie:** Foto & Video (Haupt), Reisen (zweite).
+
+**Preis:** 6,99 € einmalig (Entscheidung Fuchs 25.11.2026); Startwoche 4,99 € (Entscheidung Fuchs
+25.11.2026). Der Preis steht nur in App Store Connect, in keinem Text und keinem Bild.
+
+**Werbetext (max. 170, ohne neue Prüfung änderbar). Ohne Preis**, weil derselbe Text auch in
+Österreich und der Schweiz (Franken) erscheint und nach der Startwoche sonst falsch wäre:
+
+- Startwoche: `Nur in der Startwoche günstiger: beliebig viele Alben, einmal zahlen, kein Abo. Albumist findet deine Reisen und legt echte Alben in deiner Fotos-App an.` (153)
+- Danach: `Jahre voller Fotos, endlich in Ordnung: Albumist findet deine Reisen und legt echte Alben in deiner Fotos-App an. Erst ansehen, dann anlegen, jederzeit rückgängig.` (163)
+
+> Der Werbetext der Startwoche sagt, *was* günstiger ist: Der Download ist ohnehin kostenlos,
+> günstiger ist die Vollversion. Am letzten Tag des Startpreises gegen „Danach“ tauschen.
+
+**Schlüsselwörter (max. 100 Byte, ohne Leerzeichen, nichts aus Name und Untertitel):**
+```
+urlaub,urlaubsfotos,fotoalbum,reisen,album,ordnen,aufräumen,bilder,weltkarte,länder,screenshots
+```
+(95 Zeichen, 97 Byte; Apple zählt Byte, Umlaute zählen doppelt.) Deutsche Suche trennt
+zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum „urlaubsfotos“,
+„fotoalbum“, „reisen“ und „album“ eigens. Bewusst nicht drin: Wörter aus Name und Untertitel,
+„app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
+wollen; das macht Albumist nicht).
+
+**Beschreibung** (max. 4.000; diese Fassung 3.003 Zeichen):
+
+```
+Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
+
+REISEN WERDEN ALBEN
+Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurückliegen, und trennt sie vom Alltag zu Hause. Jede Reise bekommt ein eigenes Album mit Ort und Zeit im Namen, etwa „Gardasee, August 2026“. Die Alben erscheinen in Apples Fotos-App, mit iCloud-Fotos auch auf Mac und iPad.
+
+ERST ANSEHEN, DANN ANLEGEN
+Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du bestätigst, ändert sich etwas.
+
+ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
+Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
+
+DEINE WELT
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reise-Atlas mit allen Ländern, als Bild zum Teilen.
+
+AUS SUCHTREFFERN WERDEN ALBEN
+Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
 
 LÄNDER, AUF WUNSCH AUCH STÄDTE
-Fotos landen automatisch in Länder-Alben, auf Wunsch auch in Städte-Alben. Orte, an denen du oft bist, schlägt Albumist vor – den Namen gibst du selbst.
+Albumist legt außerdem Alben für Länder an, auf Wunsch auch für Städte, und schlägt Orte vor, an denen du oft bist. Die Namen vergibst du selbst.
 
-SCREENSHOTS, DOKUMENTE, THEMEN
-Bestellungen, Tickets, Rezepte, Rechnungen, Hunde, Strand oder Essen: Albumist erkennt Inhalte und Text auf dem Gerät.
-
-DEINE ALBEN BLEIBEN DEINE ALBEN
-Vorhandene Alben werden erkannt und ergänzt statt doppelt angelegt. Du siehst jeden Vorschlag mit Begründung, bevor etwas passiert – und kannst alles rückgängig machen.
-
-DEIN REISE-ATLAS
-Eine Weltkarte, auf der alle Länder leuchten, in denen du fotografiert hast. Mit Zahlen, Flaggen und – auf iPhones mit Apple Intelligence – deiner persönlichen Foto-Geschichte. Als Bild für deine Story.
+MEHR ALS REISEN
+Dazu kommen Alben für:
+• Screenshots nach Inhalt: Bestellungen, Tickets, Rezepte
+• Dokumente wie Rechnungen und Kassenbons
+• Themen wie Hunde, Strand oder Essen
+• Monate und Jahre, wenn du magst
 
 PRIVAT VON ANFANG AN
-• Die Analyse läuft komplett auf deinem iPhone
-• Kein Foto wird hochgeladen, kein Konto, kein Tracking
-• Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten
-• Originale werden nie gelöscht, verändert oder kopiert
+Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
+Kartenbilder kommen von Apple, nur für den Ausschnitt, den du gerade ansiehst. Auch das kannst du ausschalten.
 
-FAIRER PREIS
-Die ersten 10 Alben sind kostenlos. Danach einmal freischalten – kein Abo.
+LÄUFT IM HINTERGRUND WEITER
+Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
 
-**Schlüsselwörter (max. 100 Zeichen):**
-fotos,alben,sortieren,ordnen,reise,urlaub,mediathek,screenshots,ordner,karte,weltkarte,privat
+EINMAL ZAHLEN, KEIN ABO
+Die ersten 10 Alben sind kostenlos. Danach schaltest du Albumist mit einem einmaligen Kauf frei und legst so viele Alben an, wie du möchtest.
 
-**Neuerungen (Version 1.0):** Erste Version. Viel Spaß beim Aufräumen!
+Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
-**Screenshot-Texte (6 Stück):**
-1. „15.000 Fotos. Endlich sortiert.“ (Übersicht mit Fortschrittsring)
-2. „Jede Reise mit Datum.“ (Vorschlag Reise)
-3. „Deine Alben bleiben – und werden ergänzt.“ (Abgleich-Karte)
-4. „Erst prüfen, dann umsetzen. Alles rückgängig.“ (Umsetzen-Seite)
-5. „Dein Reise-Atlas.“ (Atlas mit leuchtender Karte)
-6. „Deine Fotos bleiben auf deinem iPhone.“ (Datenschutz)
+Albumist entwickle ich allein. Fragen oder Ideen? Schreib mir über die Support-Seite. Ich lese jede Nachricht.
+```
+
+Was sich gegenüber dem 21.11. geändert hat (Lektorat):
+- „Erst wenn du „Alben jetzt anlegen“ tippst“ hieß wörtlich „den Text eintippen“. Richtig:
+  „auf „…“ tippst“.
+- „teile oder verbinde Reisen“ las sich als „Reisen weiterschicken“. Jetzt „teile Reisen auf
+  oder lege sie zusammen“ (die App sagt „zusammenlegen“).
+- Überschrift „SUCHEN, WIE DU SPRICHST“ passte nicht zum Beispiel „Hunde Italien 2023“. Jetzt
+  beides: Stichwörter für alle, eigene Worte mit Apple Intelligence (`SmartAssistant.searchKeywords`,
+  Beispiel aus `SearchView.swift`). Die Featuring-Bewerbung sagt dasselbe.
+- „sortiert es weiter“ (im Hintergrund) klang, als lege die App Alben ohne Zustimmung an. Im
+  Hintergrund wird nur analysiert, darum „analysiert die App weiter“.
+- „mit einem Tipp“ (= Hinweis) → „mit einem Fingertipp“, wie Apple.
+- „Wir lesen jede Nachricht“ → „Ich lese jede Nachricht“: eine Stimme mit Webseite und Presse.
+- Satzzeichen in Aufzählungen einheitlich (keine Punkte am Ende).
+
+Nach der unabhängigen Zweitprüfung (26.11.):
+- **Datenschutz genau wie in der Datenschutzerklärung:** „kein Foto verlässt dein iPhone“ →
+  „Albumist lädt keine Fotos hoch“; „schickt iOS nur den Aufnahmeort an Apple“ → der Satz der App,
+  Wort für Wort (siehe unten).
+- „PRIVAT AUF DEINEM IPHONE“ → „PRIVAT VON ANFANG AN“ (wie die Webseite; Apple erlaubt „iPhone“
+  nicht in Versalien). „Auf iPhones“ → „Auf iPhone-Modellen“.
+- „FOTOS SCHNELL FINDEN“ → „AUS SUCHTREFFERN WERDEN ALBEN“: Suchen kann die Fotos-App selbst; was
+  sie ergänzt, ist das Album aus den Treffern. „ganze Sätze“ → „Beschreibungen in eigenen Worten“
+  (das Beispiel ist kein Satz).
+- Bedienungshilfen standen in der Datenschutz-Liste; jetzt eigene Zeile mit Apples Namen
+  („Größerer Text“ statt „große Schrift“).
+- Werbetext der Startwoche sagt, was günstiger ist. In-App-Kauf „Beliebig viele Alben“ statt
+  „Unbegrenzte Alben“ (aus dem Englischen übersetzt).
+- Kleinigkeiten: „analysiert die App weiter“ (vorher zwei „es“ mit verschiedenem Bezug), „Neue
+  Fotos sortierst du … ein“ (den Fingertipp macht der Mensch), „statt sie doppelt anzulegen“,
+  „ALLES LÄSST SICH RÜCKGÄNGIG MACHEN“ wie der Knopf, „Flagge und Fotozahl für jedes Land“,
+  „Albumist entwickle ich allein“ als Bezug für das „ich“ am Schluss.
+
+Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.):
+- Die Fassung vom 21.11. hatte drei Stellen umformuliert, die `PromiseWordingTests` Wort für Wort
+  mit der App vergleicht; der Test wäre beim nächsten App-Lauf rot geworden. Wieder wortgleich:
+  „Kein Foto wird hochgeladen“, der Satz zu Ortsnamen (er nennt auch die Sprache der Ortsnamen,
+  „nur Koordinaten“ allein stimmte nicht) und die Überschrift „LÄNDER, AUF WUNSCH AUCH STÄDTE“
+  (Städte-Alben gibt es nur auf Wunsch, `PlaceSettings`).
+- Länder und Städte darum als eigener Abschnitt vor „MEHR ALS REISEN“; Datenschutz als kurzer
+  Absatz statt Liste, weil der Satz der App ein ganzer Satz ist (die Listen haben keine Punkte).
+
+Nach dem Abgleich mit der App in `main` (29.11.):
+- Den Knopf „Alben jetzt anlegen“ gibt es nicht mehr. Die Vorschau sagt „Jetzt anlegen“, und
+  „Anlegen“ auf einer einzelnen Vorschlagskarte legt ein neues Album sofort an (mit „Widerrufen“).
+  Darum „Erst wenn du bestätigst, ändert sich etwas“: Das stimmt für beide Wege und bleibt richtig,
+  wenn ein Knopf noch einmal umbenannt wird.
+- Siri: Der Kurzbefehl öffnet Albumist und startet die Analyse neuer Fotos (`Shortcuts.swift`);
+  angelegt wird erst nach deiner Bestätigung. „Neue Fotos sortierst du später mit einem Fingertipp
+  oder per Siri ein“ versprach mehr (Senior-Prüfung 29.11.) → „Auch neue Fotos bekommen
+  Vorschläge, und Siri kann die Analyse für dich starten.“ Ebenso Pressemappe („sucht die App nach
+  neuen Fotos“) und Featuring (“checks for new photos”).
+- Karte: In 1.0 zeigt „Deine Welt“ Apples flache Karte mit Stecknadeln (`App/Albumist/Map/World/`);
+  den Globus gab es nur im Prototyp (Karte-Strang 29.11.). Darum „Eine Karte mit allen Orten …“
+  und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
+  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reise-Atlas
+  (`Views/Atlas.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
+- Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Karte, darum keine
+  Ersatzzeilen und keine Marken mehr. Der Reise-Atlas steht jetzt als Satz unter DEINE WELT: Er
+  öffnet sich über „Alle Länder als Liste“ auf der Karte, und nur er lässt sich als Bild teilen.
+  Die alte Ersatzzeile versprach „Flagge und Fotozahl für jedes Land“; der Atlas zeigt heute Flagge
+  und Jahr des ersten Besuchs (`Atlas.swift`, `countryRow`), darum ohne diese Angabe.
+
+Prüfvermerke (vor dem Einreichen abhaken):
+- [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.
+- [ ] „Sprachsteuerung“ erst in die Zeile „Albumist unterstützt …“, wenn der Test aus
+      `BARRIEREFREIHEIT_ANGABEN.md` bestanden ist.
+- [ ] Familienfreigabe ist heute **aus** (`App/StoreKit/Albumist.storekit`: `"familyShareable":
+      false`). Wird sie eingeschaltet (in App Store Connect danach nicht mehr ausschaltbar), unter
+      EINMAL ZAHLEN ergänzen: „Mit der Familienfreigabe für alle in deiner Familie.“
+- [ ] „Hunde Italien 2023“ und „Grillen bei Oma letzten Sommer“ sind die Beispiele der App
+      selbst (`SearchView.swift`), „Als Album anlegen“ der Knopf bei den Treffern. Vor dem
+      Einreichen mit der Demo-Mediathek ausprobieren, die eigenen Worte auf einem iPhone mit
+      Apple Intelligence.
+- [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
+      `defaultTripTemplate`).
+- [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
+- [ ] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
+      (englisch “Play Trip”) am fertigen Build prüfen.
+
+**Neuerungen:** Für die erste Version gibt es dieses Feld in App Store Connect nicht („This
+property isn’t available for the first version of the app“, App Store Connect Hilfe, Platform
+version information). Vorlage für das erste Update, mit echten Änderungen füllen:
+> Neu in dieser Version: [eine Neuerung, die man sieht]. Außerdem: [Verbesserung]. Danke für alle
+> Nachrichten! Schreib mir gern weiter über die Support-Seite.
+
+**In-App-Kauf** (`app.albumist.ios.unlock`, Nicht-Verbrauchsartikel):
+- Anzeigename (max. 30): `Albumist freischalten` (21)
+- Beschreibung (max. 45): `Beliebig viele Alben. Einmalkauf, kein Abo.` (43)
+
+> Korrektur 26.11.: Die Grenzen sind 30 und 45 Zeichen (App Store Connect Hilfe, In-App Purchase
+> information), nicht 35 und 55. Die alte Beschreibung (50 Zeichen) hätte App Store Connect
+> abgelehnt.
+
+**Copyright:** `2026 [Name von Fuchs oder Firma]` (ohne ©, Apple setzt es selbst).

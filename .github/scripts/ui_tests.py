@@ -1028,18 +1028,34 @@ def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
             out(line)
 
 
+# One boot attempt waits at most this long for `bootstatus` (BEFUNDE Z18, 30.11.2026: a boot
+# hung its whole 900 s, and the job's wait step, also 900 s, ended before attempt 2 could; good
+# boots took 130-285 s). A hung boot is shut down before the next attempt.
+BOOTSTATUS_LIMIT_S = 420
+BOOT_PAUSE_S = 15
+BOOT_ATTEMPTS = 3
+# What a job's "Wait for the simulator" step must wait at least (ui.yml, ui-stress.yml,
+# testflight.yml; test_workflows.BootWaitTests): quieting the host first (at most 90 s), every
+# attempt to its limit with a minute each for `simctl boot` and the shutdown, the pauses, and two
+# minutes for `prepare` after the boot (second review of Z18).
+BOOT_WAIT_MIN_S = 90 + BOOT_ATTEMPTS * (BOOTSTATUS_LIMIT_S + BOOT_PAUSE_S + 120) + 120
+
+
 def boot(udid: str) -> bool:
-    for attempt in (1, 2, 3):
+    for attempt in range(1, BOOT_ATTEMPTS + 1):
         started = time.monotonic()
-        sh(["xcrun", "simctl", "boot", udid], timeout=600, quiet=True)
+        sh(["xcrun", "simctl", "boot", udid], timeout=60, quiet=True)
         timing(f"simctl boot (attempt {attempt})", started)
-        code, _ = sh(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=900)
+        code, _ = sh(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=BOOTSTATUS_LIMIT_S)
         timing(f"booted (attempt {attempt}, bootstatus {code})", started)
         if code == 0:
             return True
-        BOOT_RETRIES.append(f"bootstatus failed (attempt {attempt} of 3)")
-        print(f"FLAKY_BOOT {udid} bootstatus failed (attempt {attempt} of 3), retrying", flush=True)
-        time.sleep(15)
+        BOOT_RETRIES.append(f"bootstatus failed (attempt {attempt} of {BOOT_ATTEMPTS})")
+        if attempt == BOOT_ATTEMPTS:
+            break
+        print(f"FLAKY_BOOT {udid} bootstatus failed (attempt {attempt} of {BOOT_ATTEMPTS}), retrying", flush=True)
+        sh(["xcrun", "simctl", "shutdown", udid], timeout=60, quiet=True)
+        time.sleep(BOOT_PAUSE_S)
     return False
 
 

@@ -39,7 +39,7 @@ run-name: >-
 #     fingerprint of the group: its test files, the shared helpers they use, its definition and
 #     the harness; .github/scripts/ui_groups.py). A test-only change runs the groups of the
 #     changed files, a change to a shared helper every group that uses it, any app change all.
-#   - all: every group; or group names (device flow-other accessibility contrast flow-full
+#   - all: every group; or group names (device flow-other contrast flow-full
 #     large-library). A pull request's run never has large-library (below).
 #   Each group job carries both fingerprints in its name ("[device app ... tests ...]"); that is
 #   where later runs and the TestFlight gate find the result again. A group whose result for
@@ -88,7 +88,10 @@ on:
   pull_request:
     # ready_for_review: the draft's smoke test is followed by the full UI run (stage 1).
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ['**.md']
+    # No path filter since rebuild stage S7 (30.11.2026): a pull request that changes only *.md
+    # got no UI run and so no "UI verdict (full)", and a required check of main would wait for it
+    # for ever. Such a pull request now runs only the plan (step "Documentation only?") and the
+    # Linux jobs: no Mac job starts, and the verdict is green within minutes.
   # Every night on main: large-library (DeviceConditionUITests test11 and the tap-through sweep
   # test3), which a pull request's run leaves out (27.11., "pull_requests": false in
   # ui-groups.json). 02:10 UTC, after the nightly stress pass (ui-stress.yml, 00:40). GitHub
@@ -195,8 +198,9 @@ env:
 #     pull request, "ui-smoke-<number>", so that a draft's frequent pushes never replace a full
 #     run waiting in "mac-queue" (the merge check), and one draft holds at most one Mac. Its
 #     older commits' smoke runs are cancelled by ui-supersede.yml as before.
-#   - Dependabot pull requests: group "ui-dependabot", and no job runs for them (plan below), so
-#     a version bump uses no Mac and can never replace a waiting run. Before merging one, start
+#   - Dependabot pull requests: group "ui-dependabot", and no Mac job runs for them (plan below),
+#     so a version bump uses no Mac and can never replace a waiting run; their verdict is red
+#     ("Plan ran", the merge check never passes without a run). Before merging one, start
 #     "UI flow" by hand on its branch (Run workflow); that run is in "mac-queue" like any other.
 # The older run of the same pull request: cancel-in-progress cannot do it here (with one group
 # for all branches it would cancel whatever runs, another branch's run too), so a newer push
@@ -232,14 +236,24 @@ jobs:
       late_count: ${{ steps.plan.outputs.late_count }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
+      docs_only: ${{ steps.docs.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The commits of earlier results, to recompute their fingerprints from git.
           fetch-depth: 0
           persist-credentials: false
+      - name: Documentation only?
+        # Rebuild stage S7 (30.11.2026): a pull request whose merge commit changes only
+        # documentation (*.md, docs/) against its base (the first parent), with the same app and
+        # test fingerprints (ui_evidence.py docs-only): no group, no UI build, no macOS job, and
+        # the verdict checks only the Linux core tests. Anything else, or any error, runs as before.
+        id: docs
+        if: ${{ github.event_name == 'pull_request' }}
+        run: python3 .github/scripts/ui_evidence.py docs-only --base HEAD^1 --head HEAD
       - name: Plan the UI groups
         id: plan
+        if: ${{ steps.docs.outputs.docs_only != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           UI_GROUPS: ${{ inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
@@ -286,6 +300,7 @@ jobs:
             echo "### UI flow: not started for a Dependabot pull request"
             echo "A version bump uses no Mac by itself, so it can never replace a waiting run on main"
             echo "(19.11.2026). Before the merge: Actions > UI flow > Run workflow on this branch."
+            echo "Until then its UI verdict is red on purpose (no plan, no group judged)."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::UI flow for Dependabot runs by hand before the merge (Run workflow on this branch)."
 
@@ -343,7 +358,9 @@ jobs:
     name: Core and app tests hard (macOS)
     needs: plan
     # Not at night (27.11.): the nightly run tests large-library only.
-    if: ${{ needs.plan.result == 'success' && !inputs.release && !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+    if: >-
+      ${{ needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release && !inputs.quick
+      && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: xcode-27
     env:
       ALBUMIST_TIMING: hard
@@ -435,14 +452,16 @@ jobs:
         # settled, StoreKit log recorded live.
         id: fresh
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
-        timeout-minutes: 20
+        # Three boot attempts of at most 7 min and the settle wait of at most 5 min (BEFUNDE Z18).
+        timeout-minutes: 30
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
           xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
           xcrun simctl erase "$UDID"
           for attempt in 1 2 3; do
             xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
-            xcrun simctl bootstatus "$UDID" -b > /dev/null && break
+            # At most 420 s per attempt (ui_tests.BOOTSTATUS_LIMIT_S, BEFUNDE Z18); perl: macOS has no timeout.
+            perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$UDID" -b > /dev/null && break
             [ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }
             echo "FLAKY_BOOT bootstatus failed (attempt $attempt of 3), retrying"
             echo "::warning title=Environment retry (simulator boot)::bootstatus failed (attempt $attempt of 3), erased simulator booted again; counted, a finding to fix, not a test result"
@@ -462,7 +481,8 @@ jobs:
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
           set +e
           cd App
-          xcodebuild test \
+          # English: the run's language decides the words of String(localized:) (S5, ScreenImageTests).
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -487,6 +507,41 @@ jobs:
           find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
+          exit $status
+      - name: Screen images in German
+        # S5 (29.11.2026): the German variants of ScreenImageTests in a run in German. A text the
+        # app makes with String(localized:) follows the run's language, not the view's locale:
+        # in the English run above a German picture showed it in English. Built by the step
+        # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
+        timeout-minutes: 15
+        run: |
+          set +e
+          cd App
+          TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:AlbumistTests/ScreenImageTests \
+            -testLanguage de -testRegion DE \
+            -resultBundlePath ../build/ScreenImagesGerman.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../screen-images-de.txt 2>&1
+          status=$?
+          grep -E "error:|SCREEN_|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../screen-images-de.txt | head -3000
+          # A pass that ran nothing is no pass (second review of S5): the language line of
+          # theRunDrawsInItsOwnLanguage, the screens of mainScreens and their test cases. The cases are
+          # Swift Testing's "Test run with 4 tests" and "✔ Test name() passed" lines; XCTest's "Test Case"
+          # lines never come (run 46443587120: 95 screens drawn, 0 cases counted, red).
+          language=$(grep -c "SCREEN_LANGUAGE de " ../screen-images-de.txt)
+          screens=$(grep -cE "SCREEN_TREE [a-zA-Z]+ de-" ../screen-images-de.txt)
+          cases=$(grep -cE "Test run with [1-9][0-9]* tests?|(✔|✘) Test [A-Za-z0-9_]+\(.* (passed|failed) after" ../screen-images-de.txt)
+          echo "SCREEN_PASS de: language lines $language, screens $screens, test case lines $cases"
+          if [ "$status" = 0 ] && { [ "$language" = 0 ] || [ "$screens" = 0 ] || [ "$cases" = 0 ]; }; then
+            echo "::error title=Screen images in German::the German pass ran no screen (language $language, screens $screens, cases $cases)"
+            status=1
+          fi
           exit $status
       - name: StoreKit daemon log
         # As in CI's macOS job (ci.yml).
@@ -523,6 +578,8 @@ jobs:
           path: |
             build-log.txt
             build/TestResults.xcresult
+            screen-images-de.txt
+            build/ScreenImagesGerman.xcresult
             storekit-live.log
           if-no-files-found: ignore
           retention-days: 7
@@ -536,7 +593,7 @@ jobs:
     # without them. A red Linux run costs the Macs of that run only.
     needs: [plan]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' }}
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && needs.plan.outputs.docs_only != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -660,7 +717,7 @@ jobs:
           ls products
       - name: Wait for the simulator
         run: |
-          for _ in $(seq 1 180); do [ -f sim-ready ] && break; sleep 5; done
+          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
           cat sim-boot.log
           [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
       - name: Built tests present
@@ -710,6 +767,9 @@ jobs:
           python3 .github/scripts/test_summary.py summary --title "UI ${{ matrix.title }}" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload video of the sorting show
         if: always() && matrix.video && hashFiles('build/sorting-show.mp4') != ''
+        timeout-minutes: 5
+        # A slow upload of the video never makes a green group red (second review of S5).
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sorting-show-video
@@ -717,9 +777,29 @@ jobs:
           retention-days: 14
           # "Re-run failed jobs" uploads it again under the same name.
           overwrite: true
+      - name: Upload test output
+        # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
+        # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
+        # 140302168847, 27.11.). The verdict reads it when the job log is missing
+        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
+        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs". Before the
+        # result bundles (up to 15 min, Z24), so the job's limit cannot cut it off (second review).
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          path: build/ui-tests-out.txt
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true
       - name: Upload results
         # Crash logs, screens and attachments of a failed test are in the result bundles.
+        # At most 15 min (Z24, 30.11.: in PR #49's run 46358257049 the accessibility group's upload
+        # after a failed 70-min test step still ran 35 min later and held a Mac).
         if: failure()
+        timeout-minutes: 15
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-results-${{ matrix.group }}
@@ -733,21 +813,6 @@ jobs:
           if-no-files-found: ignore
           # "Re-run failed jobs" uploads it again under the same name.
           overwrite: true
-      - name: Upload test output
-        # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
-        # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
-        # 140302168847, 27.11.). The verdict reads it when the job log is missing
-        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
-        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs".
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
-          path: build/ui-tests-out.txt
-          retention-days: 14
-          if-no-files-found: ignore
-          overwrite: true
       - name: Keep the retry record for the run summary
         # build/flaky-*.json: repeats after a simulator failure and the tests that passed only
         # on them (ui_tests.py); the summary job below counts them over all groups. One record
@@ -759,6 +824,7 @@ jobs:
         id: flaky_upload
         if: always()
         continue-on-error: true
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}
@@ -771,6 +837,7 @@ jobs:
         run: echo "FLAKY_UPLOAD retry record upload failed, second try in 60 s"; sleep 60
       - name: Keep the retry record for the run summary (second try)
         if: always() && steps.flaky_upload.outcome == 'failure'
+        timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}
@@ -816,7 +883,10 @@ jobs:
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
     name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'quick' || (github.event_name == 'schedule' && 'night' || 'full')) }})
     needs: [plan, ui, ui-late, core-macos, core-linux]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}
+    # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
+    # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
+    # a crashed plan, or a Dependabot one (no plan, see "plan"), merge untested. Here it is red.
+    if: ${{ !cancelled() && !inputs.release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # actions: read for the runs and jobs, checks: read for the flaky warnings of reused jobs.
@@ -830,12 +900,20 @@ jobs:
           # The commits of earlier results, to recompute their fingerprints from git.
           fetch-depth: 0
           persist-credentials: false
+      - name: Plan ran
+        # A Dependabot pull request has no plan: its verdict comes from the UI run by hand.
+        env:
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged (Dependabot: start the UI run by hand)"; exit 1; }
       - name: macOS core tests with hard time limits
         # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
         # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second
         # review 27.11.): from attempt 2 on, earlier_attempts.py reads that job in every earlier
         # attempt and fails on anything but machinery (a simulator that did not boot, a download).
-        if: ${{ !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        if: >-
+          ${{ !inputs.quick && github.event_name != 'schedule' && needs.plan.outputs.docs_only != 'true'
+          && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
           CORE_MACOS: ${{ needs.core-macos.result }}
           GH_TOKEN: ${{ github.token }}
@@ -853,6 +931,13 @@ jobs:
             answers+=("$RUNNER_TEMP/jobs-$n.json")
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "Core and app tests hard (macOS)" "${answers[@]}"
+      - name: Documentation only (no Mac job)
+        # Rebuild stage S7 (30.11.2026): the plan found a pull request with documentation only and
+        # the same app and test code as its base (step "Documentation only?"). Nothing a Mac
+        # tests changed, so no group is checked; the Linux core tests below still are (they read
+        # docs/PRIVACY.md word for word, PromiseWordingTests).
+        if: ${{ needs.plan.outputs.docs_only == 'true' }}
+        run: echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
       - name: Core tests (Linux) green
         # The UI build no longer waits for them (27.11.); every verdict does, also when no group
         # had to run (greens of a commit with red core tests must not make a later run green).
@@ -864,7 +949,7 @@ jobs:
       - name: Smoke test green (draft)
         # Stage 1 (26.11.2026): a draft runs only the smoke test; the merge check is the full run
         # that starts when the pull request is marked ready for review.
-        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.plan.outputs.docs_only != 'true' }}
         env:
           SMOKE: ${{ needs.ui.result }}
         run: |
@@ -874,14 +959,14 @@ jobs:
       - name: Test output kept by the groups
         # ui-out-<group>-attempt-<n> of this run: read by the gate only for a job of this run whose
         # log GitHub has not (Z13, 29.11.). A missing download leaves such a job red, as before.
-        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.plan.outputs.docs_only != 'true' }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ui-out-*
           path: kept-logs
       - name: UI groups green for this app and test code
-        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.plan.outputs.docs_only != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           UI_KEPT_LOGS: kept-logs

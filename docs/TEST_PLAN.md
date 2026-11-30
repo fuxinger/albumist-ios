@@ -502,6 +502,62 @@ Pipeline-Teil (Workflows gehören einem anderen Agenten, hier nicht geändert):
    Simulator als Vorlage würde es sparen), Barrierefreiheit test2 (559 s) und das Warten von
    Ablauf test6 auf das Ende der Analyse.
 
+## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
+
+Das erste `prepare` jeder Gruppe analysierte die Demo-Mediathek echt (2–5 Min., Vision auf
+240 Fotos im Simulator), obwohl kein Test dieser Gruppen die Analyse selbst prüft. Jetzt gibt
+der Startschalter `-AlbumistUITestAnalysedLibrary` (`UITestOnboarding.analysedLibrary`) den
+Fotos der Demo-Mediathek feste Ergebnisse statt Vision (`DemoAnalysis`,
+`AnalysedLibraryAnalyzer`): Beschriftungen eines Naturfotos, eine Bewertung für Titelbilder,
+bei Bildschirmfotos und Papieren der gezeichnete Text. Alles danach läuft echt (Datenbank, Orte,
+Reisen, Vorschläge, Zählung, Suchindex): Der analysierte Stand kommt bei jedem Start aus dem
+aktuellen Code, nichts ist eingecheckt, nichts kann veralten. Andere Fotos (die des Simulators,
+das Video, eine große Mediathek) gehen wie immer an Vision.
+
+- **Nur Testcode:** Das Tor (`AnalysedLibraryGate`) verlangt Debug-Build, Simulator, UI-Lauf und
+  den Schalter; `DemoAnalysis` gibt es nur unter `#if DEBUG`, den Analysierer nur unter
+  `#if DEBUG && targetEnvironment(simulator)`. Prüfung: `AnalysedLibrarySourceTests` (Linux),
+  `AnalysedLibraryGateTests` (App-Test, Mac).
+- **Wo der Schalter steht:** nur in den Starts, die die Mediathek vorbereiten (`prepare` und die
+  Starts vor `completeIfNeeded` in Abläufen, Gerät, Kauf, Karte, Suche, Raster, Rahmen, Show,
+  Leistung; jeder Start der Barrierefreiheit).
+- **Wo die Analyse echt bleibt:** `AlbumistFlowUITests.test1_FullFlow`, der Härtetest
+  `DeviceConditionUITests.test12` (`prepare(vision: true)`) und jeder Start, dessen Analyse ein
+  Test beobachtet (Neuaufbau unter Hitze, Akku, Hintergrund, Speicher voll, unlesbare Fotos;
+  test6, test4, die Zeitmessung `PerformanceUITests.test3`, der erste 100-%-Moment). Geprüft von
+  `AnalysedLibrarySourceTests.theRealAnalysisStaysWhereATestTestsIt`.
+- **Stempel des wiederverwendeten Stands:** Die Mediathek mit festen Ergebnissen bleibt auf dem
+  Simulator einer Gruppe und wird von den folgenden Tests wiederverwendet. Deshalb legt der erste
+  Start mit festen Ergebnissen einen Stempel ab (`DemoAnalysis.Stamp`: Formatversion
+  `DemoAnalysis.formatVersion`, Prüfsumme über jedes Foto der Tabelle und sein Ergebnis, Siegel
+  über beides). Jeder spätere Start mit dem Schalter prüft ihn vor dem ersten Ergebnis: unlesbar,
+  Siegel gebrochen, andere (ältere oder neuere) Version oder andere Prüfsumme beendet die App
+  (`UITEST_ANALYSED_LIBRARY refused`), der Test ist rot; nie stiller Rückfall auf Vision oder
+  alte Ergebnisse. Absichtlich kaputte Stempel: `DemoAnalysisTests.aBrokenStampIsRefused` (Linux).
+  Wer `content` oder `text` ändert, erhöht `formatVersion`. Beide Ergebnisarten (Inhalt und
+  Text) legen den Stempel ab; ein Start ohne Schalter, in dem Vision ein Demo-Foto analysiert
+  (Neuaufbau, „Analyse neu aufbauen“), oder ein neu aufgebauter Datenbank-Start ohne Schalter
+  nimmt ihn weg (`StampClearingAnalyzer`).
+- **Kein stiller Rückfall auf Vision (Zweitprüfung Runde 1):** Ein Foto mit Demo-Dateinamen
+  (`IMG_1` und drei Ziffern, `.JPG`/`.PNG`), das zu keinem Eintrag passt, beendet die App
+  (`Table.required`). Nach dem Anlegen und in jedem späteren Start mit Schalter wird die Mediathek
+  in Fotos gegen die Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto
+  ein Eintrag, jeder der 240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos
+  analysiert“ der UI-Tests heißt das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes
+  Bildschritts steht `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+- **Tabelle gegen das, was angelegt wird (Linux):** Der Plan der Demo-Mediathek
+  (`App/Albumist/Platform/DemoLibraryPlan.swift`, Namen, Daten, Orte, Texte) ist die Datei, aus der
+  `DemoLibrary.seed` schreibt, und wird auf Linux mitgebaut (Ziel `AlbumistDemoPlan`).
+  `DemoLibraryPlanTests` vergleicht die Tabelle mit dem Plan (240 Fotos, jeder Name, jedes Datum,
+  jede Art; jedes Foto findet seinen Eintrag mit und ohne Dateinamen; Abweichungen werden
+  abgelehnt), `AnalysedLibrarySourceTests.theSeedWritesThePlan` prüft, dass der Seed nur Namen
+  aus dem Plan schreibt.
+- **Feste Ergebnisse:** `DemoAnalysisTests` (Linux): welches Foto ein Demo-Foto ist (Name und
+  Datum, ohne Namen das Datum), was jede Art bekommt, und dass die Ergebnisse über
+  `FactsAssembler` dieselben Wege nehmen wie Visions (Themen, Dokument, Art des Bildschirmfotos).
+- **Erwartet:** je Gruppe außer „Ganzer Ablauf“ 2–5 Min. weniger. Erst ein Mac-Lauf belegt das
+  (`UI_TIMING prepare` vorher und nachher).
+
 ## Befunde der Prüfungen vom 18.11. (Stand 19.11.2026)
 Jede Zeile ein Befund aus `docs/BEFUNDE-STATUS.md`, jeder mit einem Test, der vor der Behebung rot war.
 

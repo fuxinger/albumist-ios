@@ -76,6 +76,21 @@ let package = Package(
             dependencies: ["AlbumistUITestLogic"],
             swiftSettings: strictSettings
         ),
+        // The simulator's demo library as a plan (rebuild stage S4): the same file the app's
+        // `DemoLibrary.seed` writes from, so Linux compares the UI tests' fixed analysis results
+        // (`DemoAnalysis`) with what the seed writes.
+        .target(
+            name: "AlbumistDemoPlan",
+            dependencies: ["AlbumistCore"],
+            path: "App/Albumist/Platform",
+            sources: ["DemoLibraryPlan.swift"],
+            swiftSettings: strictSettings
+        ),
+        .testTarget(
+            name: "AlbumistDemoPlanTests",
+            dependencies: ["AlbumistDemoPlan", "AlbumistCore"],
+            swiftSettings: strictSettings
+        ),
         .testTarget(
             name: "AlbumistCoreTests",
             dependencies: ["AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport"],

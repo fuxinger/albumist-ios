@@ -28,6 +28,33 @@ extension UITestSupport {
     /// is tested by test1, which starts without this flag.
     static let fastStart = flag("-AlbumistUITestFastStart")
 
+    /// `-AlbumistUITestAnalysedLibrary` (rebuild stage S4): the demo library's photos get fixed
+    /// analysis results instead of Vision's (`AnalysedLibraryAnalyzer`, `DemoAnalysis`), so the
+    /// demo library is analysed in seconds; the rest of the analysis runs as always. Only in a
+    /// debug build on the simulator in a UI run (`AnalysedLibraryGate`); the UI tests pass it in
+    /// the launches that prepare the library (`UITestOnboarding.analysedLibrary`), never in one
+    /// that tests the analysis (test1, the stress test, a rebuild a test watches).
+    static let analysedLibrary = AnalysedLibraryGate.isOn(debugBuild: isDebugBuild, simulator: isSimulator, uiTestRun: isRunning,
+                                                          arguments: ProcessInfo.processInfo.arguments)
+
+    /// Compiled in every configuration, so the release answer of `AnalysedLibraryGate` is built
+    /// in every build (as `MapPrototypeGate.isDebugBuild`).
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+
+    static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// `-AlbumistUITestLaunchAnalysis`: the analysis starts at launch as in the shipped app (UI
     /// runs normally start it themselves), to test that a killed app goes on by itself.
     static let startsAnalysisAtLaunch = rebuildsDatabase || flag("-AlbumistUITestLaunchAnalysis")
@@ -152,11 +179,37 @@ extension UITestSupport {
         #endif
     }
 
+    @MainActor
     static func analyzer(_ base: VisionAnalyzer) -> any ContentAnalyzing {
         #if DEBUG
-        if isRunning { return UITestAnalyzer(base: slowsAnalysis ? SlowedAnalyzer(base: base) : base) }
+        if isRunning {
+            let real: any ContentAnalyzing = slowsAnalysis ? SlowedAnalyzer(base: base) : base
+            return UITestAnalyzer(base: analysedLibraryAnalyzer(real) ?? stampClearing(real))
+        }
         #endif
         return base
+    }
+
+    /// The fixed results of the demo library (`-AlbumistUITestAnalysedLibrary`) in front of the
+    /// real analyzer, nil where the gate is closed. Inside `UITestAnalyzer`, so unreadable
+    /// photos, documents only in iCloud and a full disk still apply to them.
+    @MainActor
+    private static func analysedLibraryAnalyzer(_ real: any ContentAnalyzing) -> (any ContentAnalyzing)? {
+        #if DEBUG && targetEnvironment(simulator)
+        if analysedLibrary { return AnalysedLibraryAnalyzer.checked(base: real, table: DemoLibrary.analysisTable()) }
+        #endif
+        return nil
+    }
+
+    /// Without the argument: Vision's result for a demo photo takes the stamp of the fixed results
+    /// away (`StampClearingAnalyzer`), so a rebuild with Vision never leaves a stale stamp.
+    @MainActor
+    private static func stampClearing(_ real: any ContentAnalyzing) -> any ContentAnalyzing {
+        #if DEBUG && targetEnvironment(simulator)
+        return StampClearingAnalyzer(base: real, table: DemoLibrary.analysisTable())
+        #else
+        return real
+        #endif
     }
 
     static func geocoder(_ base: SystemGeocoder) -> any ReverseGeocoding {
@@ -183,6 +236,8 @@ extension UITestSupport {
     static func prepareLaunch() {
         #if DEBUG
         if fastStart { AppModel.shared.onboardingDone = true }
+        // A database set aside without the analysed library: whatever was fixed is gone with it.
+        if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }
         if watchesMain || watchMainLog != nil {
             MainThreadWatch.shared.watchForStress(log: watchMainLog, lines: watchesMain)
         }
@@ -195,8 +250,14 @@ extension UITestSupport {
     static func didLaunch(_ model: AppModel) async {
         #if DEBUG && targetEnvironment(simulator)
         guard isRunning, model.phase == .ready, model.access.canRead else { return }
-        if fastStart, !emptyLibrary, !DemoLibrary.shared.isDone {
+        let seededBefore = DemoLibrary.shared.isDone
+        if fastStart, !emptyLibrary, !seededBefore {
             await DemoLibrary.shared.seed(then: model)
+        }
+        // The analysed library (rebuild stage S4): the demo library an earlier launch wrote, in
+        // Photos, against the table (a seed in this launch checks it itself, `DemoLibrary.seed`).
+        if analysedLibrary, !emptyLibrary, seededBefore {
+            await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
         }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)

@@ -1299,6 +1299,9 @@ final class AlbumistFlowUITests: XCTestCase {
                 UITestWait.atLeast(1, since: historyAt)
                 shot("21h-history")
             }
+            // U-12: the row's swipe offers "Rückgängig machen" with the receipt's question; cancelled,
+            // nothing changes and the receipt below still offers the undo.
+            if history && row.exists { expectRowSwipeAsksBeforeUndo(row) }
             // A history row opens the plan's change receipt; undo lives there.
             let opened = history && tap(row, "history row opens receipt", timeout: 10)
             let undo = app.buttons["receipt.undo"]
@@ -1394,6 +1397,30 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the
     /// settings.
+    /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
+    /// the receipt's question; "Abbrechen" leaves the plan as it is. The row is closed again so
+    /// that its tap opens the receipt.
+    private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
+        row.swipeLeft()
+        let undo = app.buttons["history.row.undo"]
+        let offered = undo.waitForExistence(timeout: 5)
+        print(offered ? "UI_STEP_OK history row swipe offers undo" : "UI_STEP_MISSING history row swipe offers undo")
+        XCTAssertTrue(offered, "A history row's swipe offers no \"Rückgängig machen\" (U-12)")
+        guard offered, tap(undo, "undo from the history row", timeout: 5) else { return }
+        let question = app.staticTexts["Diese Änderungen rückgängig machen?"] // text: the receipt's question, word for word
+        let asked = question.waitForExistence(timeout: 15)
+        print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
+        XCTAssertTrue(asked, "The history row's undo did not ask first")
+        shot("21i-history-row-undo-question")
+        let cancel = app.buttons["Abbrechen"] // text: the dialog's cancel button has no identifier of ours
+        if cancel.waitForExistence(timeout: 5), cancel.isHittable { cancel.tap() }
+        let gone = UITestWait.holds(timeout: 10) { !question.exists }
+        XCTAssertTrue(gone, "The undo question stayed after \"Abbrechen\"")
+        // Still offered: "Abbrechen" took nothing back.
+        if UITestWait.holds(timeout: 3, { undo.exists && undo.isHittable }) { row.swipeRight() }
+        _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
+    }
+
     func test1d_TripWorkshop() {
         continueAfterFailure = true
         prepare()

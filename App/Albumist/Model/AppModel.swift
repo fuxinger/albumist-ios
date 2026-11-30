@@ -1241,6 +1241,8 @@ final class AppModel {
             return
         }
         analysis.isRunning = true
+        // Its cause decides whether it may ask for background time (`BackgroundTimeGate`).
+        ContinuedAnalysis.runStarted(cause: cause)
         retryCause = nil
         retry.runStarted()
         // A run goes on: the Pause no longer stands (only a cause that ends it starts under it).
@@ -1827,7 +1829,10 @@ final class AppModel {
         }
     }
 
-    /// A run with real work left asks iOS to go on after the user leaves the app.
+    /// A run with real work left asks iOS to go on after the user leaves the app, only when the
+    /// user started it (`ContinuedAnalysis.begin` asks `BackgroundTimeGate`: Apple wants a
+    /// person's action; App Store review 29.11.2026). A run the app started by itself stays in
+    /// the foreground, and the Lock Screen shows nothing.
     func keepRunningInBackgroundIfLong() {
         // Only real image or text work counts. The places step reports every town still
         // missing as "remaining" although a run in the app looks up at most a few, so every
@@ -1840,8 +1845,9 @@ final class AppModel {
         ContinuedAnalysis.begin()
     }
 
-    /// The app is on screen again: a run that iOS ended goes on by itself, and a run still
-    /// busy asks for background time again (the last request may have run out).
+    /// The app is on screen again: a run that iOS ended goes on by itself (a run the app started:
+    /// no background time), and a run still busy asks for background time again if the user
+    /// started it (the last request may have run out).
     func sceneBecameActive() {
         // A call into Photos that waited while the app was suspended gets its limit again from
         // now: Photos could not answer it meanwhile (second review of the PhotoKit limits, 3).
@@ -1942,6 +1948,8 @@ final class AppModel {
         let barBefore = analysisBar
         analysis.isRunning = true
         analysis.refining = true
+        // The user did not start it: it never asks for background time (`BackgroundTimeGate`).
+        ContinuedAnalysis.runStarted(cause: .automatic)
         analysis.stage = nil
         analysis.completed = 0
         analysis.total = 0

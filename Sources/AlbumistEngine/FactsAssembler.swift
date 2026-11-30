@@ -12,6 +12,10 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// image could not be read at all). Retried a few times, spaced out. `nil` = final.
     public var retries: Int?
     public var lastAttempt: Date?
+    /// The messenger words (`MessengerClassifier.uiTermsFound`) of a text withheld for a secret
+    /// (`TextMinimizer.namesSecret`, security review S-10): the screenshot still counts as the
+    /// messenger's, as it did while its text was stored. Only the app's own words, nothing of the chat.
+    public var messengerTerms: [String]?
 
     public init(text: TextAnalysis? = nil, document: DocumentInfo? = nil, screenshotCategories: [String] = [], waitingForOriginal: Bool = false,
                 retries: Int? = nil, lastAttempt: Date? = nil) {
@@ -99,7 +103,9 @@ public enum FactsAssembler {
             let text = texts[asset.id]
             let albums = membership[asset.id] ?? []
             let recognized = text?.text?.text
-            let assessment = messenger.assess(asset: asset, recognizedText: recognized, albumTitles: albums.compactMap { titles[$0] })
+            // A text withheld for a secret keeps its messenger words for this only (S-10, review).
+            let messengerText = text?.messengerTerms.map { ([recognized ?? ""] + $0).joined(separator: "\n") } ?? recognized
+            let assessment = messenger.assess(asset: asset, recognizedText: messengerText, albumTitles: albums.compactMap { titles[$0] })
             let categories = content.map { ImageTaxonomy.categories(from: $0.labels.map { ($0.identifier, $0.confidence) }) } ?? [:]
             var facts = AssetFacts(
                 asset: asset,

@@ -1,0 +1,43 @@
+{
+  "albumA" : "album-mem-4",
+  "assets" : 49,
+  "build" : "build-48",
+  "cStepsSucceeded" : 1,
+  "decisions" : {
+    "5299a3a95ec5d890c464753db378dd2d" : "reject",
+    "f0b35b548dcf47fb9272c9eb4e412d60" : "createNew(title: Optional(\"Testreise C\"), folderPath: nil)"
+  },
+  "freeAlbumsUsed" : 1,
+  "ignored" : [
+    "asset-000001",
+    "asset-000002"
+  ],
+  "managedAlbums" : [
+    "album-mem-4"
+  ],
+  "overrides" : 5,
+  "planA" : "872d8145-d596-4d51-912d-107c49400ccc",
+  "planB" : "6278b042-dd4f-4c9a-ae38-11250d2748dd",
+  "planC" : "da5de665-2f0f-44d2-9c9c-662045d7ca2a",
+  "proposals" : 5,
+  "rejected" : "5299a3a95ec5d890c464753db378dd2d",
+  "ruleID" : "f888e29b-20ef-4edd-b83a-5373d4562aff",
+  "schemaVersion" : 7,
+  "statuses" : {
+    "6278b042-dd4f-4c9a-ae38-11250d2748dd" : "completed",
+    "6dcf04dd-8647-4338-96aa-66eecd95d5da" : "completed",
+    "872d8145-d596-4d51-912d-107c49400ccc" : "completed"
+  },
+  "takenOut" : "asset-000023",
+  "titles" : {
+    "f0b35b548dcf47fb9272c9eb4e412d60" : "Testreise C",
+    "f0c7dd548de0cdeb927953eb4e46838c" : "Testreise A",
+    "f0cb66548de3ec8d927652eb4e444c02" : "Testreise B"
+  },
+  "trips" : [
+    "f0c7dd548de0cdeb927953eb4e46838c",
+    "f0cb66548de3ec8d927652eb4e444c02",
+    "f0b35b548dcf47fb9272c9eb4e412d60"
+  ],
+  "undoB" : "6dcf04dd-8647-4338-96aa-66eecd95d5da"
+}

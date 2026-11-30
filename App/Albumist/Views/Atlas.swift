@@ -405,7 +405,7 @@ struct AtlasContent: View {
     /// Opens the map for "Reisen", the longest trip and the first one (A69, Fuchs 30.11.2026).
     /// nil: the tiles only show their numbers (the switch "Orte online genauer bestimmen" is off,
     /// or the atlas is drawn for a test).
-    var openMap: ((WorldMapView.Start) -> Void)? = nil
+    var openMap: ((WorldMapView.Start) -> Void)?
     /// A country tapped on the map or in the list opens its photos, pushed onto the stack's
     /// path (`AppScreen`), not with `navigationDestination(item:)`.
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -447,16 +447,21 @@ struct AtlasContent: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.m), GridItem(.flexible())], spacing: Theme.Spacing.m) {
                 tile("building.2.fill", atlas.cityCount.formatted(), atlas.cityCount == 1 ? "Stadt" : "Städte")
                 tile("airplane", atlas.tripCount.formatted(), atlas.tripCount == 1 ? "Reise" : "Reisen",
-                     opens: atlas.tripCount > 0 ? (.home, "Zeigt deine Reisen auf der Karte", "atlas.tile.trips") : nil)
+                     opens: atlas.tripCount > 0
+                        ? TileLink(start: .home, hint: "Zeigt deine Reisen auf der Karte", identifier: "atlas.tile.trips") : nil)
                 if atlas.year == nil, let year = atlas.sinceYear {
                     tile("calendar", String(year), "unterwegs seit",
-                         opens: atlas.firstTrip?.tripID.map { (.trip($0), "Zeigt deine erste Reise auf der Karte", "atlas.tile.first") })
+                         opens: atlas.firstTrip?.tripID.map {
+                            TileLink(start: .trip($0), hint: "Zeigt deine erste Reise auf der Karte", identifier: "atlas.tile.first")
+                         })
                 }
                 if let days = atlas.longestTripDays {
                     let longest = atlas.longestTrip.flatMap { $0.days == days ? $0 : nil }
                     tile("clock.fill", "\(days)", days == 1 ? "Tag längste Reise" : "Tage längste Reise",
                          detail: longest.flatMap { AtlasStyle.tripCountry($0) },
-                         opens: longest?.tripID.map { (.trip($0), "Zeigt diese Reise auf der Karte", "atlas.tile.longest") })
+                         opens: longest?.tripID.map {
+                            TileLink(start: .trip($0), hint: "Zeigt diese Reise auf der Karte", identifier: "atlas.tile.longest")
+                         })
                 }
             }
 
@@ -538,12 +543,19 @@ struct AtlasContent: View {
         }
     }
 
+    /// Where a tile leads on the map, its VoiceOver hint and its identifier for the UI tests.
+    struct TileLink {
+        let start: WorldMapView.Start
+        let hint: LocalizedStringKey
+        let identifier: String
+    }
+
     /// A number of the atlas. With `opens` (where it leads on the map, and its VoiceOver hint) and the
     /// map at hand, the whole tile is a button with an arrow; "Städte" stays a number (1.1). A year's atlas
     /// opens the map of all years (docs/KNOWN_LIMITATIONS.md).
     @ViewBuilder
     private func tile(_ symbol: String, _ value: String, _ label: LocalizedStringKey, detail: String? = nil,
-                      opens: (start: WorldMapView.Start, hint: LocalizedStringKey, identifier: String)? = nil) -> some View {
+                      opens: TileLink? = nil) -> some View {
         if let opens, let openMap {
             Button {
                 openMap(opens.start)

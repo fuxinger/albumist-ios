@@ -12,7 +12,7 @@ public struct TravelAtlas: Hashable, Sendable {
         /// (decision Fuchs 18.11.2026); then `countryCode` is empty.
         public var areaName: String? = nil
         /// The trip itself, so a tile of the atlas can open it on the map (A69, Fuchs 30.11.2026).
-        public var tripID: AlbumistID? = nil
+        public var tripID: AlbumistID?
     }
 
     /// ISO country codes with at least `minimumPhotosPerCountry` photos.

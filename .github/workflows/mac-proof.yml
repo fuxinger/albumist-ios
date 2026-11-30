@@ -70,7 +70,12 @@ jobs:
           status=$?
           cd ..
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
-          [ "$status" = 0 ] || tail -40 proof-log.txt
+          if [ "$status" != 0 ]; then
+            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
+            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
+              | grep -v "/SourcePackages/" | head -60
+            tail -40 proof-log.txt
+          fi
           exit $status
       - name: Minutes and result
         if: always()

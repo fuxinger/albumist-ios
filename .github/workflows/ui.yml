@@ -869,7 +869,10 @@ jobs:
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
     name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'quick' || (github.event_name == 'schedule' && 'night' || 'full')) }})
     needs: [plan, ui, ui-late, core-macos, core-linux]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}
+    # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
+    # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
+    # a crashed plan, or a Dependabot one (no plan, see "plan"), merge untested. Here it is red.
+    if: ${{ !cancelled() && !inputs.release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # actions: read for the runs and jobs, checks: read for the flaky warnings of reused jobs.
@@ -883,6 +886,12 @@ jobs:
           # The commits of earlier results, to recompute their fingerprints from git.
           fetch-depth: 0
           persist-credentials: false
+      - name: Plan ran
+        # A Dependabot pull request has no plan: its verdict comes from the UI run by hand.
+        env:
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged (Dependabot: start the UI run by hand)"; exit 1; }
       - name: macOS core tests with hard time limits
         # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
         # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second

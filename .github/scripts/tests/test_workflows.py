@@ -443,7 +443,14 @@ class TestFlightWiringTests(unittest.TestCase):
         # Since 27.11. the nightly run's verdict is "night" (ci_gate.py never takes it).
         self.assertIn(f"name: UI verdict (${{{{ {draft} && 'smoke' || ({quick} && 'quick' || "
                       f"(github.event_name == 'schedule' && 'night' || 'full')) }}}})", verdict)
-        self.assertIn("if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}", verdict)
+        # Runs also without a plan and is red then: a skipped required check counts as passed
+        # (S7 second review 30.11.: a crashed plan or a Dependabot pull request merged untested).
+        self.assertIn("if: ${{ !cancelled() && !inputs.release }}", verdict)
+        self.assertNotIn("needs.plan.result == 'success'", verdict.split("steps:", 1)[0])
+        plan_ran = verdict.split("- name: Plan ran", 1)[1].split("- name:", 1)[0]
+        self.assertIn('[ "$PLAN" = success ] || {', plan_ran)
+        self.assertIn("exit 1", plan_ran)
+        self.assertLess(verdict.index("- name: Plan ran"), verdict.index("- name: macOS core tests with hard time limits"))
         self.assertIn("python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick}", verdict)
         self.assertIn(f"UI_QUICK: ${{{{ {quick} && 'true' || '' }}}}", text)
         self.assertIn(f"UI_SMOKE: ${{{{ ({draft} || inputs.smoke) && 'true' || '' }}}}", text)

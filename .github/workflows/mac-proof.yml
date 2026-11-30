@@ -45,10 +45,11 @@ jobs:
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
           python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        # Its own step: toolchain.py puts it on the PATH of the later steps only.
+        run: python3 .github/scripts/toolchain.py xcodegen
       - name: Generate Xcode project
-        run: |
-          python3 .github/scripts/toolchain.py xcodegen
-          cd App && xcodegen generate
+        run: cd App && xcodegen generate
       - name: Pick simulator
         id: sim
         run: |
@@ -75,6 +76,7 @@ jobs:
         if: always()
         run: |
           END=$(date +%s)
+          SETUP_END=${SETUP_END:-$END}
           {
             echo "## Mac proof: $ONLY_TESTING"
             echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."

@@ -99,14 +99,22 @@ struct SettingsView: View {
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
                 Toggle("Orte online genauer bestimmen", isOn: $model.settings.privacy.allowOnlineGeocoding)
-                Toggle("Screenshots aus iCloud laden", isOn: $model.settings.privacy.allowNetworkForAnalysis)
+                // What it loads, under the switch it belongs to (U-08: nine lines in the footer).
+                Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Screenshots aus iCloud laden")
+                        Text("Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN.")
+                            .font(.footnote)
+                            .foregroundStyle(.noteText)
+                    }
+                }
                 if model.settings.privacy.allowNetworkForAnalysis {
                     Toggle("Auch über Mobilfunk", isOn: $model.settings.privacy.allowCellularDownloads)
                 }
             } header: {
                 Text("Datenschutz")
             } footer: {
-                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Aus iCloud lädt Albumist nur Screenshots und Dokumente, nie Videos, und nur, wenn du es einschaltest (dann standardmäßig nur im WLAN).")
+                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
             }
 
             if rejectedCount > 0 {
@@ -364,6 +372,72 @@ struct HistoryRow: View {
             .padding(.vertical, Theme.Spacing.xs)
         }
         .accessibilityIdentifier("history.row")
+        .modifier(HistoryRowUndo(plan: plan))
+    }
+}
+
+/// "Rückgängig machen" on a history row itself (usability review U-12: four steps to it, its
+/// button at the end of the receipt): a swipe from the trailing edge and the row's long press,
+/// as Apple's lists offer their frequent action. Asked first with the receipt's question
+/// (`PlanReceiptView`), whether iOS asks too, after full access is checked; nothing changes
+/// without the confirmation. Only where the receipt offers it (`PlanReceipt.offersUndo`).
+struct HistoryRowUndo: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var plan: ChangePlan
+    @State private var asking = false
+    @State private var confirm = false
+    @State private var deletes = false
+    /// Taken back in part before: the question is about the rest, as on the receipt.
+    @State private var rest = false
+
+    private var offered: Bool {
+        PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
+    }
+
+    func body(content: Content) -> some View {
+        // The swipe's button and the menu go at the tap: the row itself shows the moment of checking.
+        content
+            .checkingBeside(asking)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if offered {
+                    Button(role: .destructive) { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                    .accessibilityIdentifier("history.row.undo")
+                }
+            }
+            .contextMenu {
+                if offered {
+                    Button(role: .destructive) { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                }
+            }
+            .confirmationDialog(UndoQuestion.title(rest: rest), isPresented: $confirm, titleVisibility: .visible) {
+                Button(role: .destructive) {
+                    Task {
+                        await model.undo(plan)
+                        await model.refreshDerived()
+                    }
+                } label: {
+                    UndoQuestion.button(rest: rest)
+                }
+            } message: {
+                DeleteQuestionNote.message(UndoQuestion.note(rest: rest), deletes: deletes)
+            }
+    }
+
+    /// As the receipt's `askUndo`: full access first, then whether iOS will ask as well.
+    private func ask() {
+        guard !asking else { return }
+        asking = true
+        Task {
+            guard await model.changesHaveFullAccess() else { asking = false; return }
+            deletes = await model.undoDeletesCollections(plan)
+            rest = await model.undoneInPart(plan)
+            asking = false
+            confirm = true
+        }
     }
 }
 

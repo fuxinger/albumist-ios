@@ -440,7 +440,8 @@ struct AnalysisStartCauseTests {
         let allowed: [String: [[String]]] = [
             "App/Albumist/Model/AppModel.swift": [["func finishOnboarding("], ["func changeScope("], ["func runAfterSettingsChange("],
                                                 ["func restoreRejectedProposals("], ["func changeTrips("], ["func changeRecurringPlaces("],
-                                                ["func startAnalysis("], ["func changeHome("]],
+                                                ["func startAnalysis("], ["func changeHome("],
+                                                ["private func startAnalysisAfterHomeChange("]],
             "App/Albumist/Views/EmptyLibraryCard.swift": [["struct EmptyLibraryCard", "var body: some View"]],
             "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "var body: some View"]],
             "App/Albumist/Views/OverviewView.swift": [["var analysisCard: some View"], ["struct LimitedAccessCard", "var body: some View"],

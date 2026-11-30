@@ -76,7 +76,8 @@ struct ChangeCoversSourceTests {
         #expect(row.contains("ifmodel.undonePlans.contains(plan.id){Label(\"Rückgängiggemacht\",systemImage:\"arrow.uturn.backward\").font(.footnote)"
                              + ".foregroundStyle(.noteText)}"))
         #expect(row.contains("}.fixedSize(horizontal:false,vertical:true)}.padding(.vertical,Theme.Spacing.xs)}"))
-        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\")}"))
+        // Its swipe and long press to take the change back (U-12, `HistoryRowUndo`) after it.
+        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\").modifier(HistoryRowUndo(plan:plan))}"))
     }
 
     /// The change cut off on its way shows the cover of what it sets out to do beside when and how

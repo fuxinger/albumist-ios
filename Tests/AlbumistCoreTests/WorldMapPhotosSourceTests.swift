@@ -41,6 +41,8 @@ struct WorldMapFilmSourceTests {
         #expect(drive.contains("camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied)"))
         #expect(drive.contains("withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }"))
         #expect(drive.contains("case .finished:"))
+        // Back from the background after the end: the camera still lands on the whole route.
+        #expect(drive.contains("position = .region(filmRegion(camera.camera(at: camera.end)))"))
         // The film's clock stops after the camera's last move, so the end shows the whole route.
         let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
         #expect(overlay.contains("clock.time(at: .now) >= max(film.duration, playing.camera.end)"))

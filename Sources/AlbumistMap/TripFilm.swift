@@ -24,6 +24,8 @@ public struct TripFilm: Hashable, Sendable {
     public static let smallestStationRadiusMeters = 8_000.0
     /// The radius is the trip's spread (its farthest place from the middle) divided by this.
     public static let spreadPerRadius = 4.0
+    /// Stations named alike closer than this are one station, however small the radius.
+    public static let sameNameMergeMeters = 40_000.0
     public static let minimumFilmStations = 2
     /// The narrowest view the film and a trip on the map show: a region, not a town.
     public static let minimumViewMeters = 180_000.0
@@ -141,7 +143,12 @@ public struct TripFilm: Hashable, Sendable {
         // across Berlin's districts was "Berlin · Berlin · Berlin").
         var merged: [[Int]] = []
         for group in groups {
-            if let last = merged.last, let name = Self.name(of: last, geometry), name == Self.name(of: group, geometry) {
+            // Only near each other (within 40 km, or two station radii on wide trips): a place without a town's
+            // name goes by its region's ("Norrbotten"), and a road trip there keeps its stations (second review, round 2).
+            if let last = merged.last, let name = Self.name(of: last, geometry), name == Self.name(of: group, geometry),
+               let a = GeoMath.centroid(last.map { geometry.places[$0].coordinate }),
+               let b = GeoMath.centroid(group.map { geometry.places[$0].coordinate }),
+               GeoMath.distance(a, b) < Swift.max(2 * radius, Self.sameNameMergeMeters) {
                 merged[merged.count - 1].append(contentsOf: group.filter { !last.contains($0) })
             } else {
                 merged.append(group)

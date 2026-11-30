@@ -466,3 +466,33 @@ struct TripFilmCameraTests {
         #expect(TripFilm(geometry: geometry).stations.count == 3)
     }
 }
+
+@Suite("Trip film, round 2 of the second review")
+struct TripFilmRoundTwoTests {
+    typealias Fixture = PlaybackFixture
+
+    @Test("Places named after their region stay apart when they are far apart")
+    func regionNamesKeepStations() {
+        let a = Fixture.at(66.6, 19.8), b = TripFilmTests.east(of: Fixture.at(66.6, 19.8), km: 60)
+        var geometry = Fixture.geometry([(a, 0), (b, 1), (TripFilmTests.east(of: a, km: 400), 2)])
+        geometry.places[0].name = "Norrbotten"
+        geometry.places[1].name = "Norrbotten"
+        #expect(TripFilm(geometry: geometry).stations.count == 3)
+    }
+
+    @Test("With Reduce Motion every station lies between the title bar and the photo card")
+    func stillOverviewFits() {
+        let film = TripFilmTests.film((0..<10).map { Fixture.at(70 - Double($0) * 1.2, 20) })
+        let view = TripFilmCamera(film: film).stillOverview
+        // The screen as `WorldMapCamera.region` lays it out: height = width × aspect, the centre
+        // in the middle of the part above the covered share.
+        let height = view.widthMeters * TripFilmCamera.screenAspect
+        let centreFromTop = (1 - view.coveredShare) / 2
+        for station in film.stations {
+            let north = (station.coordinate.latitude - view.center.latitude) * GeoMath.metersPerDegreeLatitude
+            let fromTop = centreFromTop - north / height
+            #expect(fromTop >= TripFilmCamera.titleShare - 1e-9, "\(station.coordinate)")
+            #expect(fromTop <= 1 - TripFilmCamera.Cover.photo.share + 1e-9, "\(station.coordinate)")
+        }
+    }
+}

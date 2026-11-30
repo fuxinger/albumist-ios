@@ -76,14 +76,23 @@ public struct TripFilmCamera: Hashable, Sendable {
 
     /// Where the film starts: the map as it shows the trip before it plays.
     public var start: View
-    /// The whole trip, as the film ends (and as it stays with Reduce Motion, under the photos).
+    /// The whole trip, as the film ends.
     public var overview: View
+    /// The whole trip as it stays with Reduce Motion: every station between the title bar and
+    /// the photo card (second review, round 2: the northernmost station lay under the title).
+    public var stillOverview: View
+    /// The part of the screen's height the title bar covers at the top, at most (an estimate at
+    /// the default text size; the photo card's share is `Cover.photo`).
+    public static let titleShare = 0.17
+    /// Height over width of the screen the views are worked out for (an iPhone held upright).
+    public static let screenAspect = 2.0
     public var moves: [Move]
 
     /// `startCoveredShare`: the share of the screen the map's sheet covered when the film started.
     public init(film: TripFilm, startCoveredShare: Double = Cover.buttons.share) {
         start = View(center: film.center, widthMeters: film.viewWidthMeters, coveredShare: startCoveredShare)
         overview = View(center: film.center, widthMeters: film.viewWidthMeters, cover: .photo)
+        stillOverview = Self.stillOverview(film)
         var moves: [Move] = []
         let views = film.stations.map { Self.view(of: $0, film: film) }
         for (i, times) in film.timeline.enumerated() where views.indices.contains(i) {
@@ -111,6 +120,20 @@ public struct TripFilmCamera: Hashable, Sendable {
                               target: View(center: film.center, widthMeters: film.viewWidthMeters, cover: .endCard)))
         }
         self.moves = moves
+    }
+
+    /// Every station in the band between the title bar and the photo card: centred in it, wide
+    /// enough that the stations' north–south spread fits its height.
+    static func stillOverview(_ film: TripFilm) -> View {
+        let band = 1 - Cover.photo.share - titleShare
+        let latitudes = film.stations.map(\.coordinate.latitude)
+        let northSouth = ((latitudes.max() ?? 0) - (latitudes.min() ?? 0)) * GeoMath.metersPerDegreeLatitude
+        let width = max(film.viewWidthMeters, northSouth * 1.2 / band / screenAspect)
+        let middle = latitudes.isEmpty ? film.center.latitude : ((latitudes.max() ?? 0) + (latitudes.min() ?? 0)) / 2
+        // The map puts the centre in the middle of the part above the covered share: covering
+        // `1 - 2 × (title + band / 2)` puts it in the middle of the band.
+        return View(center: GeoCoordinate(latitude: middle, longitude: film.center.longitude), widthMeters: width,
+                    coveredShare: 1 - 2 * (titleShare + band / 2))
     }
 
     /// The view on a station: its places with room around them, at least `closestViewMeters`.

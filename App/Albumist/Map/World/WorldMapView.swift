@@ -215,7 +215,7 @@ struct WorldMapView: View {
         // film (`driveCamera`), from where the map is now.
         if reduceMotion {
             // The whole trip above the photo card.
-            position = .region(filmRegion(TripFilmCamera(film: film).overview))
+            position = .region(filmRegion(TripFilmCamera(film: film).stillOverview))
         }
     }
 
@@ -244,6 +244,8 @@ struct WorldMapView: View {
                 position = .region(filmRegion(view))
                 applied = nil
             case .finished:
+                // Lands on the whole route even if the last zoom was cut short in the background (second review, round 2).
+                position = .region(filmRegion(camera.camera(at: camera.end)))
                 return
             }
             wasRunning = running

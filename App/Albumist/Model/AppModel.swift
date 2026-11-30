@@ -1134,11 +1134,12 @@ final class AppModel {
             // lookups or hidden photos need a run.
             if let previous = await pipeline?.update(settings: settings) {
                 runAfterSettingsChange(from: previous, to: settings)
-                // "Album fürs Zuhause vorschlagen" needs no run, only the suggestions again
-                // (review P1-10): the home comes or goes at once. The choices as they are now
-                // are stored first, as before a home change.
-                // A run in progress makes them with the new settings anyway.
-                if previous.frequentPlaces.suggestHome != settings.frequentPlaces.suggestHome, !analysis.isRunning, let pipeline {
+                // "Album fürs Zuhause vorschlagen" and "Städte als eigene Alben" need no run, only
+                // the suggestions again (review P1-10, finding U-15): the home or the cities come
+                // or go at once. The choices as they are now are stored first, as before a home
+                // change. A run in progress, or one the change started, makes them anyway.
+                if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
+                   !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings), !analysis.isRunning, let pipeline {
                     do {
                         try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
                         _ = try await pipeline.resuggest(always: true)

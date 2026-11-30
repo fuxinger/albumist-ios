@@ -85,4 +85,16 @@ struct UsabilityRestSourceTests {
         #expect(below.contains("Text(\"Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN.\")"), "\(below)")
         #expect(!settings.contains("Aus iCloud lädt Albumist nur Screenshots"))
     }
+
+    /// U-15: saving the settings makes the suggestions again at once for every change the
+    /// engine names (home and cities), unless the change starts a run that makes them anyway.
+    @Test func theCitySwitchRemakesTheSuggestionsAtOnce() throws {
+        let model = try Self.code("App/Albumist/Model/AppModel.swift")
+        let save = try #require(AppSource.body(of: "func saveSettings", in: model))
+        let rule = try #require(save.range(of: "AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings)"))
+        let after = String(save[rule.upperBound...].prefix(400))
+        #expect(after.contains("!AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings)"), "\(after)")
+        #expect(after.contains("pipeline.resuggest(always: true)"), "\(after)")
+        #expect(!save.contains("previous.frequentPlaces.suggestHome != settings.frequentPlaces.suggestHome"))
+    }
 }

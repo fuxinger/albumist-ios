@@ -350,6 +350,35 @@ class MainEncryptedTests(Identity):
         self.assertEqual((rows["s1"]["build"], rows["s1"]["device_model"], rows["s1"]["os_version"]),
                          ("42", "iPhone16,2", "26.1"))
 
+    def test_the_diagnostics_travel_inside_the_encrypted_file(self):
+        def fetch_with_id(client, bundle_id, out_dir, max_items, full=False, since=None, found=None, **_):
+            found["id"] = "123"
+            return self.fake_fetch(client, bundle_id, out_dir, max_items, full=full, since=since)
+
+        def diagnostics(client, app_id, out_dir, full):
+            self.assertEqual((app_id, full), ("123", True))
+            os.makedirs(os.path.join(out_dir, "diagnostics"))
+            with open(os.path.join(out_dir, "diagnostics.md"), "w", encoding="utf-8") as handle:
+                handle.write("SecretHangSignature")
+            with open(os.path.join(out_dir, "diagnostics", "metrics.json"), "w", encoding="utf-8") as handle:
+                handle.write("{}")
+            return {"versions": [{"version": "1.0", "build": "100", "counts": {"HANGS": 3}, "signatures": [],
+                                  "logs": {}, "problems": []}], "metrics": None, "metrics_note": "",
+                    "errors": [], "note": ""}
+        with mock.patch.object(asc_feedback, "run_diagnostics", side_effect=diagnostics):
+            code = self.run_main(["--mode", "encrypted"], fetch=fetch_with_id)
+        self.assertEqual(code, 0, self.log)
+        sealed = os.listdir(self.sealed_dir)
+        back = os.path.join(self.base, "back.tar")
+        decrypt(os.path.join(self.sealed_dir, sealed[0]), self.key, back)
+        with tarfile.open(back) as tar:
+            self.assertIn("diagnostics.md", tar.getnames())
+            self.assertIn("diagnostics/metrics.json", tar.getnames())
+        summary = self.read(self.summary)
+        self.assertIn("| 1\\.0 | 100 | 3 | 0 | 0 | 0 |", summary)
+        self.assertNotIn("SecretHangSignature", summary + self.log)
+        self.assertEqual(os.listdir(self.runner_temp), ["feedback-encrypted"])   # plaintext wiped
+
     def test_lone_surrogates_and_bidi_marks_from_testers_do_not_break_the_run(self):
         def odd_fetch(client, bundle_id, out_dir, max_items, full=False, since=None, **_):
             result = self.fake_fetch(client, bundle_id, out_dir, max_items, full=full, since=since)

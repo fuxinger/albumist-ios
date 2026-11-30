@@ -6,6 +6,7 @@ import AlbumistMap
 /// with one main button. Rows and photos are buttons; the close button goes back to the trips.
 struct WorldMapSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let data: WorldMapData
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
@@ -94,8 +95,12 @@ struct WorldMapSheet: View {
         .accessibilityIdentifier(identifier)
     }
 
+    /// A trip: tapped, it shows on the map with its photos; a trip that plays as a film has its
+    /// own "Abspielen" next to it, which plays it at once (A69, Fuchs 30.11.2026). The list
+    /// stays in date order. At the large text sizes the button goes under the trip.
     private func tripRow(_ trip: MapTrip) -> some View {
-        Button {
+        let plays = data.film(trip).kind == .film
+        let open = Button {
             onTap(.showTrip(trip.id))
         } label: {
             HStack(spacing: Theme.Spacing.m) {
@@ -113,18 +118,31 @@ struct WorldMapSheet: View {
                     Text(verbatim: WorldMapText.when(trip.geometry)).font(.subheadline).foregroundStyle(.noteText)
                 }
                 Spacer(minLength: 0)
-                if data.film(trip).kind == .film {
-                    Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Theme.accent)
-                        .accessibilityLabel(Text("Reise abspielen möglich"))
-                }
             }
-            .padding(Theme.Spacing.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("worldmap.trip")
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.s))
+        return layout {
+            open
+            if plays {
+                Button {
+                    onPlay(trip)
+                } label: {
+                    Label("Abspielen", systemImage: "play.fill").font(.subheadline.weight(.semibold)).frame(minHeight: 30)
+                }
+                // Bordered: one filled button per screen (the trip's own "Reise abspielen").
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityLabel(Text("\(trip.title) abspielen"))
+                .accessibilityIdentifier("worldmap.trip.play")
+            }
+        }
+        .padding(Theme.Spacing.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func grid(_ ids: [AssetID], all: [AssetID]) -> some View {

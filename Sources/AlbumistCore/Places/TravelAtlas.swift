@@ -11,6 +11,8 @@ public struct TravelAtlas: Hashable, Sendable {
         /// The disputed area the trip mostly went to ("Taiwan"), shown in place of a country
         /// (decision Fuchs 18.11.2026); then `countryCode` is empty.
         public var areaName: String? = nil
+        /// The trip itself, so a tile of the atlas can open it on the map (A69, Fuchs 30.11.2026).
+        public var tripID: AlbumistID? = nil
     }
 
     /// ISO country codes with at least `minimumPhotosPerCountry` photos.
@@ -35,6 +37,8 @@ public struct TravelAtlas: Hashable, Sendable {
     public var firstVisits: [String: Date] = [:]
     /// All trips, oldest first (main town or country of each trip).
     public var trips: [TripSummary] = []
+    /// The first trip: where "unterwegs seit" leads on the map (A69).
+    public var firstTrip: TripSummary? { trips.first }
     /// Set when the atlas covers one calendar year only ("Mein Reisejahr 2025").
     public var year: Int?
     /// In a year atlas: countries visited for the very first time in that year.
@@ -131,9 +135,9 @@ public struct TravelAtlas: Hashable, Sendable {
             let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: span.0), to: calendar.startOfDay(for: span.1)).day ?? 0) + 1
             let disputed = key.hasPrefix(Self.disputedPrefix)
             return TripSummary(place: place, countryCode: disputed ? "" : key, start: span.0, days: days, photoCount: tripPhotos[id] ?? 0,
-                               areaName: disputed ? areaNames[key] : nil)
+                               areaName: disputed ? areaNames[key] : nil, tripID: id)
         }
-        .sorted { $0.start < $1.start }
+        .sorted { ($0.start, $0.tripID?.rawValue ?? "") < ($1.start, $1.tripID?.rawValue ?? "") }
         atlas.favoriteTripCity = tripCities.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
         if let city = atlas.favoriteTripCity {
             func rank(_ a: AssetSnapshot) -> (Int, Int, String) {

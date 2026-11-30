@@ -182,6 +182,12 @@ final class WorldMapUITests: XCTestCase {
         guard tap(page("worldmap.countryList"), "all countries as a list") else { return }
         UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas with its list of countries", timeout: 30)
         shot("w4-atlas")
+        // The tiles open the map (A69): "Reisen" shows the trips, closing comes back to the atlas.
+        if tap(page("atlas.tile.map"), "atlas tile opens the map", timeout: 10),
+           UITestWait.appears(page("worldmap.all"), "map from the atlas tile", timeout: 30) {
+            tap(page("worldmap.close"), "close the map from the atlas")
+            UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas again after the map", timeout: 15)
+        }
 
         // The card, the map and a trip's sheet dark and at the largest text (the library stays
         // analysed across the launches).
@@ -248,5 +254,15 @@ final class WorldMapUITests: XCTestCase {
         UITestWait.appears(page("worldmap.sheet.close"), "trip sheet again", timeout: 15)
         tap(page("worldmap.sheet.close"), "back to the trips")
         UITestWait.appears(page("worldmap.trip"), "trip list", timeout: 10)
+        // "Abspielen" in a trip's row plays it at once (A69), and the list comes back after.
+        if page("worldmap.trip.play").exists {
+            shot("w2b-trip-list-play")
+            tap(page("worldmap.trip.play"), "play from the trip list")
+            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 15)
+            tap(page("worldmap.film.close"), "close film from the trip list")
+            UITestWait.appears(page("worldmap.trip"), "trip list after the film", timeout: 15)
+        } else {
+            print("UI_STEP_MISSING play from the trip list (no trip plays as a film)")
+        }
     }
 }

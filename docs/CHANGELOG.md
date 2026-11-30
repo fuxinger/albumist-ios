@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.11. Abspielen aus der Liste (A69, Fuchs 30.11.2026: „A und Kacheln in 1.0“): Neben jeder Reise, die als Film läuft,
+  steht „Abspielen“ und spielt sie sofort; die Liste bleibt nach Datum. Im Reise-Atlas öffnen „Reisen“, „längste Reise“
+  und „unterwegs seit“ die Karte (mit Pfeil und VoiceOver-Hinweis), nur mit „Orte online genauer bestimmen“. „Städte“
+  bleibt eine Zahl (1.1). Der Diagnosebericht zählt, wie viele Reisen als Film und wie viele als Geschichte laufen.
 - 30.11. „Reise abspielen“ nach Fuchs' iPhone-Test (A70, Entwurf Variante B und „Ja, alles für 1.0“ von Fuchs am
   30.11.2026): Die Kamera wandert mit (`TripFilmCamera`), jede Station zeigt ihr bestes Foto groß mit langsamem Zoom
   (Favoriten, dann Apples Schönheitswert, nie Screenshots oder Dokumente), die Route bleibt gezeichnet. Ein Film schon ab

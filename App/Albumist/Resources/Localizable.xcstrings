@@ -2081,16 +2081,6 @@
         }
       }
     },
-    "Reise abspielen möglich" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Can be played as a film"
-          }
-        }
-      }
-    },
     "Sobald Albumist Reisen in deinen Fotos findet, stehen sie hier und auf der Karte." : {
       "localizations" : {
         "en" : {
@@ -15907,6 +15897,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play Live Photo"
+          }
+        }
+      }
+    },
+    "%@ abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@"
+          }
+        }
+      }
+    },
+    "Zeigt deine Reisen auf der Karte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your trips on the map"
+          }
+        }
+      }
+    },
+    "Zeigt deine erste Reise auf der Karte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your first trip on the map"
+          }
+        }
+      }
+    },
+    "Zeigt diese Reise auf der Karte, zum Abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows this trip on the map, ready to play"
           }
         }
       }

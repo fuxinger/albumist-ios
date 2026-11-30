@@ -19,10 +19,13 @@ public enum MapDiagnostics {
         for pin in summary.pins { pinsPerLevel[pin.level, default: 0] += 1 }
         let pins = MapPinLevel.allCases.map { "\(name($0)) \(pinsPerLevel[$0] ?? 0)" }
         let build = buildMilliseconds.map { $0 >= 0 ? "\($0) ms" : "?" } ?? "?"
+        // How each trip plays (A70): a film over the map, or its photos as a story.
+        let films = trips.filter { TripFilm(geometry: $0.geometry).kind == .film }.count
         return [
             "map summary format \(summary.formatVersion), build \(build), preliminary \(summary.numbers.isPreliminary)",
             "map trips \(trips.count), places \(places), countries \(summary.countries.count), arcs \(summary.arcs.count), years \(summary.years.count)",
             "map pins " + pins.joined(separator: ", ") + "; longest route \(longestRoute) points, photos in flight left out \(airborne)",
+            "map playback film \(films), photo story \(trips.count - films)",
         ]
     }
 

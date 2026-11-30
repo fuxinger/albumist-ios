@@ -64,3 +64,44 @@ struct WorldMapFilmSourceTests {
         #expect(overlay.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
     }
 }
+
+/// A69 (Fuchs 30.11.2026, "A und Kacheln in 1.0"): "Abspielen" in each trip's row, and the
+/// atlas's tiles open the map. What the app only wires up is checked in its source here; the
+/// taps themselves in `WorldMapUITests` (w2b, the atlas tile).
+@Suite("World map from the list and the atlas")
+struct WorldMapPlayFromListSourceTests {
+    @Test func aTripThatPlaysHasItsOwnPlayButton() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
+        let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
+        #expect(row.contains("let plays = data.film(trip).kind == .film"))
+        #expect(row.contains("onPlay(trip)"))
+        #expect(row.contains("Label(\"Abspielen\", systemImage: \"play.fill\")"))
+        #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
+        #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip\")"))
+        // Two buttons side by side, not one inside the other; under each other at the large sizes.
+        #expect(row.contains("typeSize.isAccessibilitySize ? AnyLayout(VStackLayout"))
+        #expect(!row.contains("play.circle.fill"))
+    }
+
+    @Test func theTilesOpenTheMapOnlyWithTheOnlineSwitch() throws {
+        let atlas = AppSource.code(try AppSource.read("App/Albumist/Views/Atlas.swift"), keepStrings: true)
+        #expect(atlas.contains("openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil"))
+        #expect(atlas.contains("WorldMapView(start: opening.start)"))
+        let content = try #require(AppSource.body(of: "struct AtlasContent", in: atlas))
+        #expect(content.contains("opens: atlas.tripCount > 0 ? (.home,"))
+        #expect(content.contains("opens: atlas.firstTrip?.tripID.map { (.trip($0),"))
+        #expect(content.contains("opens: longest?.tripID.map { (.trip($0),"))
+        // "Städte" stays a number (1.1).
+        #expect(content.contains("tile(\"building.2.fill\", atlas.cityCount.formatted(), atlas.cityCount == 1 ? \"Stadt\" : \"Städte\")\n"))
+        let tile = try #require(AppSource.body(of: "private func tile(", in: atlas))
+        #expect(tile.contains("if let opens, let openMap {"))
+        #expect(tile.contains(".accessibilityHint(Text(opens.hint))"))
+        #expect(tile.contains("chevron: true"))
+    }
+
+    @Test func theMapOpensAtTheTrip() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"), keepStrings: true)
+        #expect(view.contains("var start: Start = .home"))
+        #expect(view.contains("if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }"))
+    }
+}

@@ -34,6 +34,7 @@ Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große F
 - Zuhause: Deine Wohnung wird nicht mehr als „Häufiger Ort in …“ vorgeschlagen. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
 - Karte „Deine Welt“: Sie steht jetzt auf der Startseite unter den Reisen, ein Tipp öffnet sie. Heißen deine Reisen dort wie ihre Alben? „Alle Länder als Liste“ führt zum Reise-Atlas.
 - „Reise abspielen“: Die Karte wandert jetzt mit und zoomt bei jedem Ort hinein, auf langen Strecken heraus. An jedem Ort zeigt ein großes Foto die schönsten Bilder. Schon Reisen mit zwei Orten lassen sich abspielen. Bleibt die Route immer zu sehen? Heißt eine Rundreise jetzt nach dem Land?
+- Abspielen direkt aus der Liste: Neben jeder Reise, die sich abspielen lässt, steht „Abspielen“. Im Reise-Atlas öffnen „Reisen“, „längste Reise“ und „unterwegs seit“ die Karte. Führt jede Kachel dorthin, wo du sie erwartest?
 - Größte Schrift und VoiceOver: Ist alles lesbar und jeder Knopf erreichbar?
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.

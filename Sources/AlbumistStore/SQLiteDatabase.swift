@@ -220,12 +220,23 @@ final class SQLiteDatabase {
     /// - Returns: whether the check ran here.
     @discardableResult
     static func verifyIntegrity(ofFileAt path: String) throws -> Bool {
-        guard FileManager.default.fileExists(atPath: path) else { return false }
+        let files = FileManager.default
+        guard files.fileExists(atPath: path) else { return false }
+        // A rollback journal next to the file is decided here, not by the read-only connection:
+        // Linux's SQLite answers it with `SQLITE_READONLY_ROLLBACK`, Apple's read the file and
+        // passed the check (CI 46340996852), so neither may depend on how SQLite treats it.
+        let journal = (try? files.attributesOfItem(atPath: path + "-journal")[.size] as? Int) ?? 0
+        if journal > 0 {
+            guard !files.fileExists(atPath: path + "-wal") else {
+                throw SQLiteError(code: SQLITE_READONLY | (3 << 8), message: "rollback journal next to a write-ahead log")
+            }
+            return false
+        }
         do {
             try SQLiteDatabase(path: path, readOnly: true).verifyIntegrity()
             return true
         } catch let error as SQLiteError
-                    where error.code & 0xff == SQLITE_READONLY && !FileManager.default.fileExists(atPath: path + "-wal") {
+                    where error.code & 0xff == SQLITE_READONLY && !files.fileExists(atPath: path + "-wal") {
             return false
         }
     }

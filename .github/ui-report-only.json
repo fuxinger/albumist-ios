@@ -1,30 +1,4 @@
 {
   "_comment": "Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a UI test that hangs or fails twice at the same place without a proven app fault is switched by the strand within an hour to 'report only, counted' (never silent), with a line in BEFUNDE-STATUS.md, and investigated on. After the fix its entry is removed and the test is hard again. Real app faults always block. Each entry: test (Class/test), failure (the exact text of its error line, at least 20 characters; before it only XCTest's 'failed - ' or 'Failed to launch <...> '), jobs (the two job ids it failed in), a11y_fail (optional: exact A11Y_FAIL texts this failure writes), finding (id), evidence (the two job or run ids), since (date and strand). Read by .github/scripts/ui_evidence.py (REPORT_ONLY_FILE).",
-  "entries": [
-    {
-      "test": "AccessibilityUITests/test2_EnglishMainScreens",
-      "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry",
-      "finding": "A28",
-      "evidence": "accessibility jobs 141323131322 (run 46252552911, main 0e15d05) and 141398073012 (run 46279077039, PR #42); Mac load(1m) 300-530",
-      "jobs": [
-        141323131322,
-        141398073012
-      ],
-      "since": "29.11.2026 App/Bau",
-      "a11y_fail": [
-        "en plan lower | audit | contrast audit hung after its one retry"
-      ]
-    },
-    {
-      "test": "AccessibilityUITests/test3_LargestTextDarkModeReduceMotion",
-      "failure": "via Xcode: Timed out while launching application via Xcode.",
-      "finding": "Z4 (after the A28 hang)",
-      "evidence": "the same two jobs 141323131322 and 141398073012, each right after the hang of test2; the simulator answered nothing for 150 s",
-      "jobs": [
-        141323131322,
-        141398073012
-      ],
-      "since": "29.11.2026 App/Bau"
-    }
-  ]
+  "entries": []
 }

@@ -482,11 +482,22 @@ struct DerivedRefreshAppTests {
                                       "TravelAtlas.years(", "DerivedLibrary.yearAtlases(", "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(",
                                       "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]
 
+    /// `AppModel.setFactsForTesting` (DEBUG only): the image tests' fixture sets facts and their
+    /// index together, as a refresh hands them over (Mac proof run 46355105217). It is no path of
+    /// the app, so the rules on where facts are assigned and made leave it out.
+    static let testHook = "func setFactsForTesting("
+
+    static func withoutTestHook(_ source: String) throws -> String {
+        let hook = try #require(AppSource.body(of: testHook, in: source), "AppModel has no \(testHook)")
+        return source.replacingOccurrences(of: hook, with: "")
+    }
+
     @Test func passesOverAllPhotosRunOffTheMainActor() throws {
         var found = 0
         for path in ["App/Albumist/Model/AppModel.swift", "App/Albumist/Views/HomeSettingsView.swift"] {
             let source = try AppSource.read(path)
             let length = AppSource.code(source).unicodeScalars.count
+            let hook = AppSource.bodyRange(of: Self.testHook, in: source)
             let detached = AppSource.callSites(of: "Task.detached(", in: source).compactMap { site in
                 AppSource.bodyRange(of: "Task.detached(", in: source, within: site.offset..<length)
             }
@@ -494,6 +505,8 @@ struct DerivedRefreshAppTests {
                 for site in AppSource.callSites(of: pass, in: source) {
                     // `FactsByID()`: no facts, nothing to go over.
                     if pass == "FactsByID(", site.arguments.isEmpty { continue }
+                    // The image tests' fixture (DEBUG only), never the app's own path.
+                    if hook?.contains(site.offset) == true { continue }
                     // A dictionary or a mapping of something other than all photos (a few albums, a value).
                     if pass == "Dictionary(" || pass == ".mapValues(" {
                         let line = source.unicodeScalars.count > site.offset ? Self.line(at: site.offset, in: source) : ""
@@ -593,7 +606,7 @@ struct DerivedRefreshAppTests {
     /// what only one screen needs start making it off the main thread
     /// (`whatOnlyOneScreenNeedsIsMadeOffTheMainThreadWhenItAsks`).
     @Test func factsAndTheDetectedHomeAreAssignedOnlyWithWhatIsMadeFromThem() throws {
-        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        let model = AppSource.code(try Self.withoutTestHook(AppSource.read("App/Albumist/Model/AppModel.swift")))
         let refresh = try Self.refreshBody()
         for name in ["facts", "detectedHome"] {
             let pattern = try Regex("(?m)^\\s*(self\\.)?\(name)\\s*=[^=]")

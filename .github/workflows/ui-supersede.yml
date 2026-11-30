@@ -14,7 +14,7 @@ on:
   pull_request:
     # The same types as ui.yml: ready_for_review cancels the draft's smoke run of that commit.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ['**.md']
+    # No path filter, as in ui.yml since rebuild stage S7 (30.11.2026).
 
 permissions: {}
 

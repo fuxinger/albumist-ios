@@ -67,6 +67,12 @@ schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die Korre
 Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
 Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
 
+Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
+(Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
+einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
+die Zweitprüfung. Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
+ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
+
 ## Wo was steht
 
 | Frage | Datei |

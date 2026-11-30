@@ -631,6 +631,69 @@ nur bei genau erkannten Umgebungsfehlern; im Zweifel ist es ein echter Fehler.
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
 
+## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
+
+**1. „UI verdict (full)“ auf jedem Pull Request.** Bis S7 hatten `ci.yml`, `ui.yml` und
+`ui-supersede.yml` bei Pull Requests `paths-ignore: ['**.md']`. GitHub wendet das auf den ganzen
+Pull Request an: Ein Pull Request nur aus `*.md` bekam keinen einzigen Check, ein Pflicht-Check
+„UI verdict (full)“ hätte ewig gewartet. Ein Pull Request mit Text unter `docs/`, der nicht `.md`
+ist (etwa `TEST_COVERAGE_MAP.txt`), startete dagegen den vollen Lauf mit allen Macs. Jetzt:
+
+- Kein Pfadfilter mehr bei Pull Requests (Push auf `main` und CodeQL behalten ihren).
+- `ui.yml`, Job „UI plan“, Schritt „Documentation only?“ (`ui_evidence.py docs-only`): Ändert der
+  Merge-Commit gegenüber seiner Basis (erster Elternteil) nur Doku (`*.md`, `docs/`), und sind der
+  App-Fingerabdruck, jeder Gruppen-Fingerabdruck (voll und schnell) und der des Rauchtests gleich
+  (`ui_groups.docs_only`), dann laufen weder Plan noch „UI build“, Gruppen, „UI late“ oder
+  „Core and app tests hard (macOS)“. Das Urteil prüft nur „Core tests (Linux)“ (der Linux-Job liest
+  `docs/PRIVACY.md` wortgleich, `PromiseWordingTests`) und ist grün. Jeder Fehler, jede andere Datei
+  (auch eine `.md` in `App/`, die ändert den App-Fingerabdruck) heißt: Lauf wie bisher.
+- `ci.yml`: Der Job „Changes“ (`changes.py`) setzt bei so einem Pull Request `code=false`, auch wenn
+  er keinen getesteten Vorgänger findet; der macOS-Job startet nicht. Die Linux-Jobs laufen.
+- Erwartete Dauer bis zum grünen Urteil (Jobs seit 27.11. abends, grüne Läufe): Plan 0,8 Min.
+  (p90 1,3), „Core tests (Linux)“ 7,4 (p90 11,3), Urteil unter 1: **rund 9, höchstens etwa 13
+  Minuten, 0 Mac-Minuten.** Vorher: kein Check (nur `*.md`) oder ein voller Lauf (rund 55–70
+  Minuten, vor S6 rund 180 Mac-Minuten: Gruppen-Mediane oben, macOS-Job 26,8, Bau 3) für einen
+  Text unter `docs/`.
+- Tests: `test_ui_groups.py` DocsOnlyTests, `test_ui_evidence.py` DocsOnlyCommandTests,
+  `test_changes.py`, `test_workflows.py` DocsOnlyPullRequestTests (kein Mac-Job, Urteil ohne Mac).
+- Die Änderung an `ui.yml` und `ui_evidence.py` ändert die Test-Fingerabdrücke aller Gruppen
+  (Gerüst): Im ersten vollen Lauf danach laufen alle Gruppen einmal.
+- **Nur auf GitHub prüfbar (kein Mac nötig):** der erste echte Doku-Pull-Request (erwartet: „UI
+  verdict (full)“ grün nach rund 10 Minuten, kein Job auf `xcode-27`). Offen für den main-Schutz:
+  „Core tests (Linux)“ heißt in `ci.yml` und `ui.yml` gleich; ob GitHub bei zwei Checks gleichen
+  Namens beide verlangt, ist hier nicht belegt. Sicherer Pflicht-Check ist „UI verdict (full)“ (es
+  prüft den Linux-Job seines eigenen Laufs).
+
+**2. Reihenfolge der Gruppen (längste zuerst).** Die Reihenfolge in `.github/ui-groups.json` ist die
+Startreihenfolge. Geprüft mit den grünen Gruppen-Jobs seit 27.11. 18:00 UTC (heutige Aufteilung,
+Job-Minuten, GitHub-API): large-library 48,2 (n = 1), flow-other 46,0 Median / 61,7 p90 (n = 21),
+device 47,8 / 59,6 (23), flow-full 37,6 / 43,6 (20), contrast 20,1 / 22,7 (20). S6 nimmt erwartet
+device rund 15, flow-full rund 9,5 und flow-other 2–6 Test-Minuten ab: dann flow-other ~41,
+device ~33, flow-full ~28, contrast ~20. Die heutige Reihenfolge (large-library, flow-other,
+device, flow-full, contrast) ist damit schon „längste zuerst“, nach Median und p90: **unverändert**.
+Im Pull Request starten ohnehin alle drei Gruppen zugleich (max-parallel 4); die Reihenfolge zählt
+in TestFlight (drei zugleich): Dort ergibt sie mit den Zahlen oben ~61 Minuten Gruppenphase, das
+Optimum für drei Macs (large-library allein, die übrigen 122 Minuten passen nicht in zwei Macs zu je
+60); contrast vor flow-full ergäbe ~69.
+Kandidat für die Messreihe, nicht umgesetzt: contrast ohne „after_core“ sofort starten. Seit S5 hat
+der volle Lauf drei Gruppen und den macOS-Job, also vier Macs; contrast sofort wären fünf, und es
+endete nach ~24 statt nach ~48 Minuten (macOS-Job 26,8 Median + contrast 20,1). Das spart nur, wenn
+contrast den Lauf begrenzt (nach S6 ~48 gegen flow-other ~45, also ~3 Minuten), belegt alle fünf
+Macs des Kontos und ist erst mit dem ersten vollen S6-Lauf messbar.
+
+**3. Xcode-Testpläne: bewusst nicht gebaut.** Ein `.xctestplan` je Gruppe würde Zeit nur sparen, wenn
+er etwas schneller ausführt. Das tut er nicht: Die Auswahl je Gruppe ist schon eine Zeile
+(`ui_tests.py`, `-only-testing`/`-skip-testing`), gebaut wird einmal (`build-for-testing`), und die
+Eigenschaften, die ein Testplan zusätzlich hätte, nutzen wir absichtlich nicht (paralleles Testen
+ist aus, `-parallel-testing-enabled NO`, 3 Kerne und 7 GB je Mac; Wiederholen bis grün verbietet
+CLAUDE.md). Die Wiederholung nach einem Simulator-Fehler wählt ihre Tests zur Laufzeit
+(`-only-testing` plus `-skip-testing` für Bestandenes); das kann kein fester Testplan, die Flags
+blieben also. Der große Teil von `ui_groups.py` sind Fingerabdrücke und die Prüfung „jeder Test in
+genau einer Gruppe“, nicht die Auswahl; Testpläne müssten dort zusätzlich gelesen werden. Dazu
+käme neue Mac-Maschinerie (Testpläne im XcodeGen-Schema, eine `.xctestrun` je Plan), die erst einen
+Mac-Kurzbeweis bräuchte. Gewinn: 0 Minuten belegbar, mehr Code. Neu bewerten, wenn Xcode Cloud
+kommt (Stufe 9 des Umbau-Plans), denn Xcode Cloud wählt Tests über Testpläne.
+
 ## Code-Scanning (CodeQL)
 
 - Python und Workflows: bei jedem Pull Request, auf Linux.

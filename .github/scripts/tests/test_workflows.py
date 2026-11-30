@@ -451,12 +451,14 @@ class TestFlightWiringTests(unittest.TestCase):
         # A draft's verdict checks the smoke test only; every other run checks the groups.
         self.assertIn("- name: Smoke test green (draft)", verdict)
         gate_step = verdict.split("- name: UI groups green for this app and test code\n", 1)[1]
-        self.assertTrue(gate_step.startswith(f"        if: ${{{{ !{draft} }}}}\n"))
+        # Not for documentation only either (rebuild stage S7, DocsOnlyPullRequestTests).
+        self.assertTrue(gate_step.startswith(f"        if: ${{{{ !{draft} && needs.plan.outputs.docs_only != 'true' }}}}\n"))
         # The hard macOS core tests belong to every full run, a ready pull request's too.
         core = text.split("\n  core-macos:\n", 1)[1].split("\n  build:\n", 1)[0]
         # Not at night (27.11.): the nightly run tests large-library only.
-        self.assertIn(f"if: ${{{{ needs.plan.result == 'success' && !inputs.release && !inputs.quick && "
-                      f"github.event_name != 'schedule' && !{draft} }}}}", core)
+        self.assertEqual(ReadyPullRequestTests.condition(text, "core-macos"),
+                         f"needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release "
+                         f"&& !inputs.quick && github.event_name != 'schedule' && !{draft}")
         self.assertIn("      ALBUMIST_TIMING: hard\n", core)
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
@@ -790,8 +792,7 @@ class DraftAndReadyTests(unittest.TestCase):
         verdict = self.expr(r"^    name: UI verdict \(\$\{\{ (.*) \}\}\)$")
         quick = self.expr(r"^  UI_QUICK: \$\{\{ (.*) \}\}$")
         smoke = self.expr(r"^  UI_SMOKE: \$\{\{ (.*) \}\}$")
-        core = self.text.split("\n  core-macos:\n", 1)[1]
-        core_if = re.search(r"^    if: \$\{\{ (.*) \}\}$", core, re.M).group(1)
+        core_if = ReadyPullRequestTests.condition(self.text, "core-macos")
         expected = {  # verdict name, UI_QUICK, UI_SMOKE, core-macos runs (plan green)
             "draft": ("smoke", "", "true", False),
             "ready": ("full", "", "", True),
@@ -852,7 +853,10 @@ class ReadyPullRequestTests(unittest.TestCase):
         # Both workflows start on the same pushes of a pull request (code, not only Markdown).
         for text in (self.ci, self.ui):
             self.assertIn("  pull_request:\n", text)
-        self.assertIn("    paths-ignore: ['**.md']\n", self.ui.split("  pull_request:\n", 1)[1][:200])
+        # No path filter on pull requests since rebuild stage S7 (30.11.2026): documentation-only
+        # pull requests get the checks too, without a Mac (DocsOnlyPullRequestTests).
+        for text in (self.ci, self.ui):
+            self.assertNotIn("paths-ignore", text.split("  pull_request:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0])
 
     def test_every_test_of_the_ci_mac_job_is_in_the_full_run(self):
         steps = job_steps(self.ci, "ios")
@@ -1123,6 +1127,78 @@ class ReleaseSmokeTests(unittest.TestCase):
         for name in ("ui.yml", "ui-stress.yml", "ci.yml"):
             with self.subTest(workflow=name):
                 self.assertNotIn("ALBUMIST_RELEASE_SMOKE", read(os.path.join(ROOT, ".github", "workflows", name)))
+
+
+class DocsOnlyPullRequestTests(unittest.TestCase):
+    """Rebuild stage S7 (30.11.2026): every pull request gets "UI verdict (full)" (and CI's checks),
+    so they can be required checks of main; a pull request of documentation only gets them
+    green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
+
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late")
+
+    def setUp(self):
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.supersede = read(os.path.join(ROOT, ".github", "workflows", "ui-supersede.yml"))
+
+    @staticmethod
+    def on_pull_request(text):
+        return "\n".join(strip_comment(line) for line in text.split("\n  pull_request:\n", 1)[1].splitlines()[:6])
+
+    def test_no_path_filter_on_pull_requests(self):
+        for name, text in (("ci", self.ci), ("ui", self.ui), ("ui-supersede", self.supersede)):
+            with self.subTest(workflow=name):
+                self.assertNotIn("paths", self.on_pull_request(text).split("\n  workflow")[0].split("\npermissions")[0])
+
+    def test_the_plan_asks_first_and_only_on_pull_requests(self):
+        steps = {name: (rule, run) for name, rule, run in job_steps(self.ui, "plan")}
+        rule, run = steps["Documentation only?"]
+        self.assertIn("github.event_name == 'pull_request'", rule)
+        self.assertIn("ui_evidence.py docs-only --base HEAD^1 --head HEAD", run)
+        self.assertIn("steps.docs.outputs.docs_only != 'true'", steps["Plan the UI groups"][0])
+        self.assertIn("docs_only: ${{ steps.docs.outputs.docs_only }}", job_blocks(self.ui)["plan"])
+        names = [name for name, _, _ in job_steps(self.ui, "plan")]
+        self.assertLess(names.index("Documentation only?"), names.index("Plan the UI groups"))
+
+    def test_no_mac_job_for_documentation_only(self):
+        for kind, draft in (("ready", False), ("draft", True)):
+            needs = {"plan": {"result": "success", "outputs": {"docs_only": "true", "count": "",
+                                                               "late_count": "", "matrix": ""}},
+                     "build": {"result": "skipped"}}
+            ctx = dict(pr_context(draft=draft), needs=needs)
+            for job in ("core-macos", "build"):
+                with self.subTest(kind=kind, job=job):
+                    self.assertIn("xcode", job_field(self.ui, job, "runs-on"))
+                    expr = ReadyPullRequestTests.condition(self.ui, job)
+                    self.assertFalse(gh_expr(expr, ctx))
+                    # The same pull request with code: the job runs as before (core-macos when ready).
+                    code = dict(ctx, needs=dict(needs, plan={"result": "success", "outputs": {"docs_only": "false",
+                                                                                             "count": "3"}}))
+                    self.assertEqual(bool(gh_expr(expr, code)), job == "build" or not draft)
+        for job in ("ui", "ui-late"):
+            with self.subTest(job=job):
+                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+        # Every other job that runs on a Mac is one of these (a new Mac job must say what it does here).
+        macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
+        self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
+
+    def test_the_verdict_is_green_on_the_linux_tests_alone(self):
+        steps = job_steps(self.ui, "verdict")
+        by_name = {name: rule for name, rule, _ in steps}
+        self.assertIn("needs.plan.outputs.docs_only == 'true'", by_name["Documentation only (no Mac job)"])
+        self.assertEqual(by_name["Core tests (Linux) green"], "")  # always, documentation or not
+        for name in ("macOS core tests with hard time limits", "Smoke test green (draft)",
+                     "Test output kept by the groups", "UI groups green for this app and test code"):
+            with self.subTest(step=name):
+                self.assertIn("needs.plan.outputs.docs_only != 'true'", by_name[name])
+        # The verdict runs (and is named "full" on a ready pull request) also when no Mac job ran.
+        self.assertNotIn("docs_only", job_field(self.ui, "verdict", "if"))
+        self.assertIn("ubuntu", job_field(self.ui, "verdict", "runs-on"))
+
+    def test_ci_keeps_its_mac_job_off_through_changes(self):
+        self.assertIn("needs.changes.outputs.code != 'false'", job_field(self.ci, "ios", "if"))
+        with open(os.path.join(ROOT, ".github", "scripts", "changes.py"), encoding="utf-8") as f:
+            self.assertIn('pull_request_docs_only(head) if event_name == "pull_request"', f.read())
 
 
 if __name__ == "__main__":

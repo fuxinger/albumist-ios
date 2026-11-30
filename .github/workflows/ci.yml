@@ -4,8 +4,11 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+  # No path filter on pull requests since rebuild stage S7 (30.11.2026): with paths-ignore a pull
+  # request of *.md only got none of CI's checks, and required checks of main would wait for them
+  # for ever. Its Linux jobs run (seconds to minutes); the macOS job is skipped by the job
+  # "Changes" (changes.py: a pull request whose merge commit changes documentation only).
   pull_request:
-    paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
       appetize:

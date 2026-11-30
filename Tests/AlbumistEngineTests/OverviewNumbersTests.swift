@@ -237,6 +237,42 @@ struct OverviewNumbersTests {
     /// Every photo the ring would count is ignored (question for Fuchs, 18.11.: "0 von 0
     /// sortiert, 0 %" or a text?): nothing is left to sort, and the card says so with what it
     /// leaves out. A check for new photos does not turn it into "Wird gezählt".
+    /// U-01 (usability review 28.11., ui-60-analysis-running): after "Analyse neu aufbauen" with
+    /// nothing sorted yet the ring said "Wird neu gezählt · Zuletzt 0 von 176 sortiert". A held
+    /// 0 keeps nothing from falling: no hold, so the card counts as on a first run.
+    @Test func aRebuildHoldsNoCountOfNothingSorted() {
+        var nothing = OrganizationStatusResolver.Progress()
+        nothing.total = 176
+        #expect(RecountState.forRebuild(held: nil, shown: nothing) == nil)
+        var some = nothing
+        some.fully = 82
+        #expect(RecountState.forRebuild(held: nil, shown: some) == RecountState(fully: 82, total: 176))
+        #expect(RecountState.forRebuild(held: nil, shown: OrganizationStatusResolver.Progress()) == nil)
+        // A count held for the labels is held on for the rebuild; one held already stays.
+        let labels = RecountState(fully: 40, total: 176, labels: true)
+        #expect(RecountState.forRebuild(held: labels, shown: nothing) == RecountState(fully: 40, total: 176))
+        let rebuild = RecountState(fully: 40, total: 176)
+        #expect(RecountState.forRebuild(held: rebuild, shown: some) == rebuild)
+        // A held 0 stored by an earlier version is no hold.
+        #expect(RecountState.forRebuild(held: RecountState(fully: 0, total: 176), shown: nothing) == nil)
+    }
+
+    /// What the card says after a rebuild with nothing sorted (second check of U-01): no ring,
+    /// no 0 %, also with a held 0 from an earlier version; "Wird gezählt" while the analysis
+    /// works, "Noch nicht gezählt" while it does not, as on a first run.
+    @Test func afterARebuildWithNothingSortedTheCardCountsAsOnAFirstRun() {
+        var nothing = OrganizationStatusResolver.Progress()
+        nothing.total = 176
+        for held in [nil, RecountState(fully: 0, total: 176)] {
+            let running = SortedCountCard.make(.init(progress: nothing, recount: held, settings: OrganizationSettings(),
+                                                     hasSuggestions: false, analysisRunning: true, analysedOnce: false))
+            #expect(running == .counting, "\(String(describing: held))")
+            let stopped = SortedCountCard.make(.init(progress: nothing, recount: held, settings: OrganizationSettings(),
+                                                     hasSuggestions: false, analysisRunning: false, analysedOnce: false))
+            #expect(stopped == .notCountedYet, "\(String(describing: held))")
+        }
+    }
+
     @Test func everyCountedPhotoIgnoredIsNothingToSortNotZeroOfZero() async throws {
         let w = try await world()
         try await w.ignore(w.rome + w.basel)

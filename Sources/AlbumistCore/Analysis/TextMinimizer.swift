@@ -3,6 +3,9 @@ import Foundation
 /// Data minimization for recognized text before it is stored (search index and analysis
 /// results). Analysis itself still sees the full text; only what is kept on disk shrinks:
 /// - ID documents and medical papers: no text is stored at all (only the classification).
+/// - Texts naming a secret (`namesSecret`: a password, a recovery key or seed phrase, a PIN, TAN or
+///   PUK with its number, a tax or social security number, an ID number, an account number or
+///   bank code): no text is stored either (security review S-10, 29.11.2026).
 /// - IBANs and valid card numbers are masked in every other text.
 public enum TextMinimizer {
     public static func sensitivity(of rawText: String) -> DocumentSensitivity {
@@ -15,12 +18,53 @@ public enum TextMinimizer {
 
     /// The text that may be stored for `rawText`.
     public static func storable(_ rawText: String) -> String {
-        switch sensitivity(of: rawText) {
-        case .identity, .medical:
-            return ""
-        case .normal, .financial:
-            return masked(rawText)
+        withholdsText(rawText) ? "" : masked(rawText)
+    }
+
+    /// Whether nothing of `rawText` may be stored: an ID or medical document, or a secret. Its
+    /// subject line is not kept either (`DocumentAnalyzer.analyze`).
+    public static func withholdsText(_ rawText: String) -> Bool {
+        sensitivity(of: rawText) >= .identity || namesSecret(rawText)
+    }
+
+    // MARK: Secrets
+
+    /// Whether `rawText` names a secret (security review S-10, 29.11.2026), in German or English.
+    /// The whole text is withheld rather than the value after the word masked: OCR reads tables
+    /// and forms column by column, so the number of "Kontonummer   BLZ" or the words of a seed
+    /// phrase often stand lines away from their label, and a password has no shape to find.
+    /// What counts (`secretPattern`; case, line breaks and runs of spaces do not count, nor a
+    /// word OCR broke with a hyphen at the end of a line):
+    /// - passwords, recovery keys and seed phrases by their words alone ("Passwort", "WLAN-Kennwort",
+    ///   "Recovery Key", "Wiederherstellungsschlüssel", "Backup-Codes", "Seed Phrase", "Private Key");
+    /// - a PIN, TAN or PUK only with a number of 4 to 8 digits right after it ("PIN: 4711",
+    ///   "Ihre TAN lautet 123 456", "PIN-Code 0000"; with only a space in capitals, "PIN 4711"):
+    ///   "PIN-Eingabe" on a receipt, "Pinsel", "Tango", "Pin 80331 München" or "PIN 2024" stay;
+    /// - tax and social security numbers, ID and account numbers, bank codes by their names
+    ///   ("Steuer-ID", "Sozialversicherungsnummer", "Ausweisnummer", "Kontonummer", "BLZ", "Tax ID",
+    ///   "Social Security Number", "Sort Code"); not "Umsatzsteuer-ID", "Gläubiger-Identifikations-
+    ///   nummer", "Steuernummer" or "Kundenkontonummer", which every invoice prints;
+    /// - a seed phrase without its name: the lower-case words numbered 1 to 12 ("1. abandon 2. ability …").
+    /// The document type and its facts are still worked out from the full text, so a statement
+    /// with "Kontonummer" is still a statement.
+    public static func namesSecret(_ rawText: String) -> Bool {
+        var text = rawText.precomposedStringWithCanonicalMapping.replacingOccurrences(of: "\u{00AD}", with: "")
+        for hyphen in ["\u{2010}", "\u{2011}"] { text = text.replacingOccurrences(of: hyphen, with: "-") }
+        var variants = [text]
+        let whole = NSRange(text.startIndex..., in: text)
+        if DocumentAnalyzer.brokenWord.firstMatch(in: text, range: whole) != nil {
+            variants = [DocumentAnalyzer.brokenWord.stringByReplacingMatches(in: text, range: whole, withTemplate: ""),
+                        DocumentAnalyzer.brokenWord.stringByReplacingMatches(in: text, range: whole, withTemplate: "-")]
         }
+        for variant in variants {
+            // Case counts for a bare "PIN 4711" and for the words of a seed phrase only.
+            let compact = variant.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            let lower = compact.lowercased()
+            if secretPattern.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)) != nil { return true }
+            if bareCodePattern.firstMatch(in: compact, range: NSRange(compact.startIndex..., in: compact)) != nil { return true }
+            if hasNumberedSeedPhrase(compact) { return true }
+        }
+        return false
     }
 
     /// `text` with IBANs and card numbers masked (for short texts stored on their own, such as
@@ -58,8 +102,9 @@ public enum TextMinimizer {
     /// (review P2-04, 18.11.2026). 4: a space or underscore after the country code, underscores
     /// between groups, the checksum for IBANs in an unusual form, card groups of four around a
     /// slash (second review of P2-04). 5: medical letters in English and more medical words
-    /// (review G2-03, 18.11.2026): their stored text and subject are removed.
-    public static let maskVersion = 5
+    /// (review G2-03, 18.11.2026): their stored text and subject are removed. 6: secrets (`namesSecret`,
+    /// security review S-10, 29.11.2026) and lab values (`DocumentAnalyzer.sensitivityKeywords`).
+    public static let maskVersion = 6
 
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a

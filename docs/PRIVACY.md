@@ -33,8 +33,11 @@ Orte und Text aller Fotos).
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
-(Album- und Foto-Kennungen, Albumtitel). Kein erkannter Text, keine Analyseergebnisse (Orte,
-Koordinaten, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
+(Album- und Foto-Kennungen, Albumtitel). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
+Zuhause, wenn du sie festgelegt oder bestätigt hast, und jeder Ort, zu dem du die Frage „Bist du
+hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigenen Bezeichnung). Ohne
+sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,
+keine Analyseergebnisse (Orte und Koordinaten der einzelnen Fotos, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
 Die Foto-Kennungen darin (Reise-Kennungen `user.tripIdentities`, gewählte Vorschläge
 `user.heldSuggestions`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
 Fotos ein, bis Albumist wieder alle Fotos sieht.
@@ -58,6 +61,14 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   „Diagnosis“, „Discharge summary“, ICD-Codes); Grenzen in `KNOWN_LIMITATIONS.md`.
   Gelöschter Text wird in der Datenbankdatei mit Nullen überschrieben (`secure_delete`), nicht
   nur als frei markiert.
+- Texte mit einem Geheimnis: ebenfalls **kein Text** (auch kein Betreff), nur die Einordnung
+  (Sicherheitsprüfung S-10, 29.11.2026). Gemeint sind Passwörter, Wiederherstellungsschlüssel,
+  Backup-Codes und Seed Phrases (auch nur als 12 nummerierte Wörter), PIN, TAN und PUK mit ihrer
+  Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
+  Deutsch und Englisch. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft.
+  Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
+  Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
 - „Analyse neu aufbauen“ löscht den gesamten Suchindex.
 
@@ -120,6 +131,14 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   Einstellungen unter „Datenschutz“. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
+- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den
+  Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
+  Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
+  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Fotos, Album- und Ortsnamen und die
+  Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über
+  die Kartenbilder. Die Karte folgt demselben Schalter
+  „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
+  Offline-Karte der Länder (A43, 29.11.2026).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über
   Apples Fotosystem geladen.
 - **App Store (StoreKit):** einmaliger Kauf, abgewickelt von Apple.
@@ -138,7 +157,7 @@ abschaltbar). Das gerenderte Bild hat keine EXIF- oder GPS-Daten.
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |
 |---|---|
-| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder (abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
+| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
 | Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme) und MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |

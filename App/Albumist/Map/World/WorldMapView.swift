@@ -8,9 +8,11 @@ import AlbumistMap
 /// trips and places as pins that all answer a tap (`MapTapAction`), a sheet below with one main
 /// button, and "Reise abspielen" as a calm film over the region (`TripFilm`).
 ///
-/// Opened from the travel atlas where `MapPrototypeGate` allows it (TestFlight and debug builds
-/// for now). The measuring page of wave 0 stays reachable behind "Messwerte" in the menu.
+/// Opened from the start page's card "Deine Welt" in every build (A43, U-05; Fuchs approved the
+/// draft on 29.11.2026). The country list stays one tap away: "Alle Länder als Liste" in the sheet.
 struct WorldMapView: View {
+    /// Asked for the country list: the map closes and the caller opens the atlas list.
+    var onCountryList: (() -> Void)?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,7 +22,6 @@ struct WorldMapView: View {
     @State private var selection: WorldMapSelection = .home
     @State private var playing: PlayingFilm?
     @State private var size: CGSize = .zero
-    @State private var measuring = false
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
 
@@ -60,11 +61,8 @@ struct WorldMapView: View {
         .overlay(alignment: .top) { if playing == nil { topBar } }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
         .sheet(isPresented: sheetShown) {
-            WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play)
-                // Presented from the sheet: the map below cannot present while the sheet is up.
-                .fullScreenCover(isPresented: $measuring) {
-                    MapPrototypeView().environment(model)
-                }
+            WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play,
+                          onCountryList: onCountryList.map { list in { list(); dismiss() } })
                 .environment(model)
         }
         .task {
@@ -131,15 +129,9 @@ struct WorldMapView: View {
             .buttonStyle(.plain)
             .background(.regularMaterial, in: Capsule())
             .accessibilityIdentifier("worldmap.all")
-            Menu {
-                Button("Messwerte", systemImage: "gauge.with.dots.needle.50percent") { measuring = true }
-                    .accessibilityIdentifier("worldmap.measure")
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
-            }
-            .background(.regularMaterial, in: Circle())
-            .accessibilityLabel(Text("Mehr"))
-            .accessibilityIdentifier("worldmap.more")
+            Spacer()
+            // Keeps "Deine Welt" in the middle, as wide as the close button.
+            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
         }
         .padding(.horizontal, Theme.Spacing.l)
         .padding(.top, Theme.Spacing.s)

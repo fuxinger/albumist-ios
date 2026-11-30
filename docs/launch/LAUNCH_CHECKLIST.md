@@ -37,7 +37,8 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Familienfreigabe: nach Entscheidung einschalten (die App zählt geteilte Käufe schon mit).
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
-      die Sprache der Ortsnamen an Apples eigenen Kartendienst (`CLGeocoder`), nicht an uns; der Kauf läuft über Apple; die Diagnose teilt
+      die Sprache der Ortsnamen an Apples eigenen Kartendienst (`CLGeocoder`), nicht an uns; mit demselben Schalter lädt die Karte
+      „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele; keine Fotos und keine Namen); der Kauf läuft über Apple; die Diagnose teilt
       der Nutzer nur selbst über das Teilen-Menü (freiwillige Support-Anfrage, keine laufende Erfassung).
       Keine Tracking-Domains, kein Werbe-SDK. Datenschutz-URL eintragen (siehe unten).
 - [ ] **Datenschutz-Manifest** (`PrivacyInfo.xcprivacy`) mit den genutzten „Required Reason“-APIs
@@ -58,6 +59,11 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       aufnehmen und in der Prüfnotiz verlinken oder als Anhang hochladen (K6).
 - [ ] Kategorie (Foto & Video), Untertitel, Schlüsselwörter, Bildschirmfotos und Video nach
       `SCREENSHOTS_VIDEO_PLAN.md`, Texte aus `APP_STORE_DE.md` / `APP_STORE_EN.md`; Copyright-Zeile.
+- [ ] **Karte ohne Testseite** (A43): In der App-Store-Fassung öffnet „Deine Welt“ auf der Startseite die Karte;
+      es gibt keine Messseite, keine Kamera-Probe und kein „Messwerte“ mehr (App Review läuft wie TestFlight in der
+      Sandbox und sähe sonst die Testseite). Geprüft von `WorldMapReleaseSourceTests` (Linux) und
+      `WorldMapUITests`; vor dem Einreichen auf dem iPhone einmal antippen, auch mit ausgeschaltetem
+      „Orte online genauer bestimmen“ (dann öffnet sich der Reise-Atlas).
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
       anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).

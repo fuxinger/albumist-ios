@@ -399,13 +399,21 @@ jobs:
           COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
           test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
           echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
+      - name: Build the core and its tests (macOS)
+        # Its build is a step of its own (A39 review, 29.11.: the watchdog counted the build, as it
+        # did on Linux until 26.11.; a slow runner then stops tests that pass). The build cannot
+        # hang a test; the watchdog times the tests alone.
+        id: corebuild
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        timeout-minutes: 15
+        run: swift build --build-tests
       - name: Core tests (macOS), hard limits
         id: core
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |
           mkdir -p build
-          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --parallel
+          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --skip-build --parallel
       - name: Load test, hard limits
         # Here, not in core-linux: that job is skipped when every group's green is reused, and
         # this job runs in every full run (second review 26.11.). Limits as in the nightly run,
@@ -466,6 +474,12 @@ jobs:
           # "[SKTestSession] Error saving configuration file: ... SKInternalErrorDomain" names no
           # "error:" and stayed in the artifact, where it cannot be read when the download fails.
           grep -E "error:|warning: .*Albumist|test host signed ad hoc|STOREKIT|SKTestSession|SKInternalErrorDomain|StoreKitServiceError|Test Suite|Test case|Executed|TAXONOMY|VISION_IDENTIFIERS|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -3000
+          # Z10: a refund the test session did not record is called once more, counted, never silent.
+          n=$(grep -c "STOREKIT_REFUND_REISSUED" ../build-log.txt || true)
+          if [ "${n:-0}" -gt 0 ]; then
+            echo "::warning title=Counted StoreKit retry (Z10)::refundTransaction called again $n time(s): the session had not recorded the refund"
+            echo "STOREKIT_REFUND_REISSUED count $n" >> "$GITHUB_STEP_SUMMARY"
+          fi
           # Whether the test session's configuration reached the simulator: storekitd keeps it in
           # its app group under Persistence/Octane/<bundle id>/Configuration.storekit (Apple
           # forum 826971, FB22237318: "Missing" when SKTestSession could not save it). In green
@@ -668,10 +682,15 @@ jobs:
           [ "$INCREASE_CONTRAST" = "true" ] && flags+=(--increase-contrast)
           [ -n "$CONTRAST_ONLY" ] && flags+=(--contrast-only "$CONTRAST_ONLY")
           [ "$VIDEO" = "true" ] && flags+=(--video build/sorting-show.mp4)
-          python3 .github/scripts/ui_tests.py run --udid "$UDID" --name "$GROUP" --xctestrun "$XCTESTRUN" \
+          # Also into build/ui-tests-out.txt, kept by the job (step "Upload test output"): GitHub
+          # stored no job log for accessibility job 141173061519 (Z13, 29.11.), and the verdict then
+          # had no result to read. PYTHONUNBUFFERED: the file gets every line as it is printed.
+          # tee opens the file at once, before ui_tests.py makes build/: the folder comes first.
+          mkdir -p build
+          PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name "$GROUP" --xctestrun "$XCTESTRUN" \
             --only "$ONLY" --skip "$SKIP" --deadline "$((UI_JOB_START + (150 - 12) * 60))" \
-            --budget-min "${BUDGET_MIN:-0}" "${flags[@]}"
-          status=$?
+            --budget-min "${BUDGET_MIN:-0}" "${flags[@]}" 2>&1 | tee build/ui-tests-out.txt
+          status=${PIPESTATUS[0]}
           # 75: every pass failed on the simulator or XCTest alone, no test result
           # (build/no-test-result); the next step fails the job, not this one.
           [ "$status" = 75 ] && exit 0
@@ -713,6 +732,21 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           # "Re-run failed jobs" uploads it again under the same name.
+          overwrite: true
+      - name: Upload test output
+        # The output of ui_tests.py (build/ui-tests-out.txt), also when the job is cancelled or
+        # GitHub stores no job log (Z13: accessibility job 141173061519, 29.11.; device job
+        # 140302168847, 27.11.). The verdict reads it when the job log is missing
+        # (ui_evidence.py kept_log). Never fails the job; an "Upload " step counts as machinery
+        # (earlier_attempts.py), so a failed upload never blocks "Re-run failed jobs".
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          path: build/ui-tests-out.txt
+          retention-days: 14
+          if-no-files-found: ignore
           overwrite: true
       - name: Keep the retry record for the run summary
         # build/flaky-*.json: repeats after a simulator failure and the tests that passed only
@@ -837,10 +871,20 @@ jobs:
           echo "smoke test: $SMOKE"
           echo "::notice title=Draft::Only the smoke test ran. Mark the pull request ready for review for the full UI run; its 'UI verdict (full)' is the merge check."
           [ "$SMOKE" = success ] || { echo "::error title=UI smoke test::the smoke test is $SMOKE, not green"; exit 1; }
+      - name: Test output kept by the groups
+        # ui-out-<group>-attempt-<n> of this run: read by the gate only for a job of this run whose
+        # log GitHub has not (Z13, 29.11.). A missing download leaves such a job red, as before.
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ui-out-*
+          path: kept-logs
       - name: UI groups green for this app and test code
         if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
           GH_TOKEN: ${{ github.token }}
+          UI_KEPT_LOGS: kept-logs
         run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library}
       - name: Merge content same as this commit
         # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,

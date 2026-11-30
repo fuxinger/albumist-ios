@@ -729,6 +729,18 @@ final class AppModel {
 
     @ObservationIgnored private var bootstrapTask: Task<Void, Never>?
 
+    #if DEBUG
+    /// AlbumistTests only: the app as after `load`, on a store and a pipeline of the test (a
+    /// temporary database, a library in memory), so the app's own run code (`startAnalysis`,
+    /// the end of a run, `sceneBecameActive`) is tested without Photos (AppModelDiskFullRestartTests).
+    func attachForTesting(store: AlbumistStore, pipeline: AnalysisPipeline, access: LibraryAccess = .full) {
+        self.store = store
+        self.pipeline = pipeline
+        self.access = access
+        phase = .ready
+    }
+    #endif
+
     private func load() async {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
@@ -910,6 +922,21 @@ final class AppModel {
             /// Album records wait until Albumist may see all photos (to check the library).
             case waiting
         }
+
+        /// The card after a restore at launch: shown when something came back, or still shown
+        /// from earlier in this start (album records that waited for photo access and followed).
+        /// What became of album records and history replaces what the card said before.
+        static func after(_ outcome: SafetyBackupRestore, date: Date, previous: BackupRestore?) -> BackupRestore? {
+            guard outcome.restored || previous != nil else { return previous }
+            var albums = previous?.albums ?? .noAlbums
+            switch outcome.albums {
+            case .included?: albums = .included
+            case .otherLibrary?: albums = .otherLibrary
+            case .waiting?: albums = .waiting
+            case nil: break
+            }
+            return BackupRestore(date: date, albums: albums)
+        }
     }
     @ObservationIgnored private var safetyBackupTask: Task<Void, Never>?
 
@@ -922,7 +949,13 @@ final class AppModel {
 
     static func safetyBackupDate() -> Date? {
         guard let url = try? safetyBackupURL() else { return nil }
-        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        return safetyBackupDate(at: url)
+    }
+
+    /// When the copy at `url` was last written ("Zuletzt gesichert" under the history); nil
+    /// without a copy, and then the history says nothing about a backup.
+    static func safetyBackupDate(at url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
     /// Copies the decisions shortly after a change (several changes in a row are one write),
@@ -976,32 +1009,27 @@ final class AppModel {
         pendingLibraryRestore = nil
         guard UITestSupport.allowsSafetyBackup, let url = try? Self.safetyBackupURL(),
               let backup = try? SafetyBackup.read(from: url), !backup.isEmpty else { return false }
-        var restored = false
-        if (try? await store.hasSafetyData()) == false {
-            restored = (try? await store.restore(backup, includingLibraryState: false)) == true
+        // The order of what comes back is `SafetyBackup.restoreAtLaunch` (AlbumistStore, tested on
+        // Linux: RebuildRestoreTests); the photo access is asked only when album records wait.
+        let outcome = await backup.restoreAtLaunch(into: store) { await self.belongsToThisLibrary(backup) }
+        switch outcome.albums {
+        case .otherLibrary?:
+            // Another library (new iPhone with new album identifiers): the old album
+            // records would read as "deleted by you". The copy is renewed without them.
+            saveSafetyBackup(immediately: true)
+        case .waiting?:
+            pendingLibraryRestore = backup
+        case .included?, nil:
+            break
         }
-        var albums = restoredFromBackup?.albums ?? .noAlbums
-        if !backup.managedAlbums.isEmpty || !backup.plans.isEmpty, (try? await store.hasLibraryState()) == false {
-            switch await belongsToThisLibrary(backup) {
-            case true?:
-                if (try? await store.restoreLibraryState(backup)) == true {
-                    restored = true
-                    albums = .included
-                }
-            case false?:
-                // Another library (new iPhone with new album identifiers): the old album
-                // records would read as "deleted by you". The copy is renewed without them.
-                albums = .otherLibrary
-                saveSafetyBackup(immediately: true)
-            case nil:
-                albums = .waiting
-                pendingLibraryRestore = backup
-            }
-        }
-        if restored || restoredFromBackup != nil {
-            restoredFromBackup = BackupRestore(date: backup.createdAt, albums: albums)
-        }
-        return restored
+        // What the overview's card says (AppModelRestoreCardTests).
+        restoredFromBackup = BackupRestore.after(outcome, date: backup.createdAt, previous: restoredFromBackup)
+        return outcome.restored
+    }
+
+    /// "OK" on the card "Entscheidungen zurückgeholt": it goes and does not come back at this start.
+    func dismissRestoredFromBackup() {
+        restoredFromBackup = nil
     }
 
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide
@@ -1213,6 +1241,8 @@ final class AppModel {
             return
         }
         analysis.isRunning = true
+        // Its cause decides whether it may ask for background time (`BackgroundTimeGate`).
+        ContinuedAnalysis.runStarted(cause: cause)
         retryCause = nil
         retry.runStarted()
         // A run goes on: the Pause no longer stands (only a cause that ends it starts under it).
@@ -1799,7 +1829,10 @@ final class AppModel {
         }
     }
 
-    /// A run with real work left asks iOS to go on after the user leaves the app.
+    /// A run with real work left asks iOS to go on after the user leaves the app, only when the
+    /// user started it (`ContinuedAnalysis.begin` asks `BackgroundTimeGate`: Apple wants a
+    /// person's action; App Store review 29.11.2026). A run the app started by itself stays in
+    /// the foreground, and the Lock Screen shows nothing.
     func keepRunningInBackgroundIfLong() {
         // Only real image or text work counts. The places step reports every town still
         // missing as "remaining" although a run in the app looks up at most a few, so every
@@ -1812,8 +1845,9 @@ final class AppModel {
         ContinuedAnalysis.begin()
     }
 
-    /// The app is on screen again: a run that iOS ended goes on by itself, and a run still
-    /// busy asks for background time again (the last request may have run out).
+    /// The app is on screen again: a run that iOS ended goes on by itself (a run the app started:
+    /// no background time), and a run still busy asks for background time again if the user
+    /// started it (the last request may have run out).
     func sceneBecameActive() {
         // A call into Photos that waited while the app was suspended gets its limit again from
         // now: Photos could not answer it meanwhile (second review of the PhotoKit limits, 3).
@@ -1914,6 +1948,8 @@ final class AppModel {
         let barBefore = analysisBar
         analysis.isRunning = true
         analysis.refining = true
+        // The user did not start it: it never asks for background time (`BackgroundTimeGate`).
+        ContinuedAnalysis.runStarted(cause: .automatic)
         analysis.stage = nil
         analysis.completed = 0
         analysis.total = 0
@@ -3009,7 +3045,8 @@ final class AppModel {
     /// albums are counted once per plan, from what really changed. Returns whether the
     /// results were stored.
     @discardableResult
-    private func finalize(_ result: ChangePlan) async -> Bool {
+    /// Internal, not private: AlbumistTests `AppModelFinalizeUsageTests` calls it.
+    func finalize(_ result: ChangePlan) async -> Bool {
         guard let store else { return false }
         var undone: AlbumistID?
         var stored = false
@@ -3075,11 +3112,15 @@ final class AppModel {
     /// again after a crash, at launch or from `finalize` changes nothing.
     private func settleFreeAlbums(_ result: ChangePlan) async throws {
         if result.reverts == nil {
-            Purchases.shared.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))
+            freeAlbums.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))
         } else if let original = result.reverts, result.status == .completed, let executed = try await store?.plan(original) {
-            Purchases.shared.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
+            freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
         }
     }
+
+    /// The purchase state the end of a plan counts its free albums in: `Purchases.shared`;
+    /// AlbumistTests give one on defaults of their own (`AppModelFinalizeUsageTests`).
+    @ObservationIgnored var freeAlbums: Purchases = .shared
 
     private func setPendingFinalization(adding id: AlbumistID? = nil, removing gone: Set<AlbumistID> = []) async throws {
         guard let store else { return }
@@ -3442,7 +3483,7 @@ final class AppModel {
         }
         lines += BackgroundRunLog.summary
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
-        lines += MapPrototypeDiagnostics.lines()
+        lines += WorldMapDiagnostics.lines()
         return lines.joined(separator: "\n")
     }
 
@@ -3903,13 +3944,13 @@ final class AppModel {
         await analysisTasksEnded()
         MainThreadWatch.shared.section("rebuild: marker reset") {
             AnalysisMarker.reset()
-            // A count held for the labels is held on for the rebuild: with the labels gone, that
-            // hold would end at once and show the 0 % it is there to keep away.
-            if let held = recount {
-                if held.isForLabels { recount = RecountState(fully: held.fully, total: held.total) }
-            } else if progress.total > 0 {
-                recount = RecountState(fully: progress.fully, total: progress.total)
-            }
+            // The count held while the analysis is made anew (`RecountState.forRebuild`).
+            let hold = RecountState.forRebuild(held: recount, shown: progress)
+            if hold != recount { recount = hold }
+            // The last run's report is of the analysis just reset: kept, it said "went through"
+            // until the new run began, and the overview showed "0 von 176" or "Nichts zu
+            // sortieren" meanwhile, once no count of 0 was held (second check of U-01, Fable).
+            analysis.lastReport = nil
         }
         do {
             // Through the pipeline: it waits for a run or a change in "Dein Zuhause" that is

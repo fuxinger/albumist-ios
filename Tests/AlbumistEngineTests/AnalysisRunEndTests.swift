@@ -444,7 +444,9 @@ struct AnalysisStartCauseTests {
             "App/Albumist/Views/EmptyLibraryCard.swift": [["struct EmptyLibraryCard", "var body: some View"]],
             "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "var body: some View"]],
             "App/Albumist/Views/OverviewView.swift": [["var analysisCard: some View"], ["struct LimitedAccessCard", "var body: some View"],
-                                                    ["func presentPicker("]],
+                                                    ["func presentPicker("],
+                                                    // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
+                                                    ["struct AnalysisSummarySheet", "var summary: some View"]],
             "App/Albumist/Views/AnalysisProgressCard.swift": [["struct AnalysisProgressCard", "var control: some View"]],
             "App/Albumist/Platform/UITestSwitches.swift": [["static func didLaunch("]],
             "App/Albumist/Platform/DemoLibrary.swift": [["func seed(then model:"]],
@@ -474,9 +476,9 @@ struct AnalysisStartCauseTests {
                 #expect(allowedHere, "\(path):\(line): a start the user did not ask for passes \"\(call.arguments)\"")
             }
         }
-        // Today: 13 automatic starts and 18 the user asks for.
-        #expect(automatic == 13, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
-        #expect(asked == 18, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
+        // Today: 12 automatic starts and 19 the user asks for.
+        #expect(automatic == 12, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
+        #expect(asked == 19, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
     }
 
     /// A run slipped in between storing the user's change and its start (a change in Photos, a

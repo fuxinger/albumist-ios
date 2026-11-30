@@ -1035,9 +1035,10 @@ BOOTSTATUS_LIMIT_S = 420
 BOOT_PAUSE_S = 15
 BOOT_ATTEMPTS = 3
 # What a job's "Wait for the simulator" step must wait at least (ui.yml, ui-stress.yml,
-# testflight.yml; test_workflows.BootWaitTests): every attempt to its limit, the pauses, a minute
-# each for `simctl boot` and the shutdown, and quieting the host and `prepare` after the boot.
-BOOT_WAIT_MIN_S = BOOT_ATTEMPTS * (BOOTSTATUS_LIMIT_S + BOOT_PAUSE_S + 60) + 120
+# testflight.yml; test_workflows.BootWaitTests): quieting the host first (at most 90 s), every
+# attempt to its limit with a minute each for `simctl boot` and the shutdown, the pauses, and two
+# minutes for `prepare` after the boot (second review of Z18).
+BOOT_WAIT_MIN_S = 90 + BOOT_ATTEMPTS * (BOOTSTATUS_LIMIT_S + BOOT_PAUSE_S + 120) + 120
 
 
 def boot(udid: str) -> bool:
@@ -1050,6 +1051,8 @@ def boot(udid: str) -> bool:
         if code == 0:
             return True
         BOOT_RETRIES.append(f"bootstatus failed (attempt {attempt} of {BOOT_ATTEMPTS})")
+        if attempt == BOOT_ATTEMPTS:
+            break
         print(f"FLAKY_BOOT {udid} bootstatus failed (attempt {attempt} of {BOOT_ATTEMPTS}), retrying", flush=True)
         sh(["xcrun", "simctl", "shutdown", udid], timeout=60, quiet=True)
         time.sleep(BOOT_PAUSE_S)

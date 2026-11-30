@@ -88,7 +88,17 @@ def licence_of(info: dict) -> dict | None:
         "credit": plain(meta.get("Credit", {}).get("value", ""))[:200],
         "taken": plain(meta.get("DateTimeOriginal", {}).get("value", ""))[:40],
         "description": plain(meta.get("ImageDescription", {}).get("value", ""))[:300],
+        # Where the photo was taken, when the file says so: the demo library puts it there.
+        "lat": number(meta.get("GPSLatitude", {}).get("value")),
+        "lon": number(meta.get("GPSLongitude", {}).get("value")),
     }
+
+
+def number(value) -> float | None:
+    try:
+        return round(float(plain(str(value))), 5) if value not in (None, "") else None
+    except ValueError:
+        return None
 
 
 def search(query: str, limit: int, thumb: int) -> list[dict]:

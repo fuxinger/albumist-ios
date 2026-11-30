@@ -1,0 +1,646 @@
+{
+ "island": [
+  {
+   "title": "File:Frothy waterfall in Iceland (Unsplash).jpg",
+   "name": "island-01"
+  },
+  {
+   "title": "File:Waterfall in Iceland (Unsplash).jpg",
+   "name": "island-02"
+  },
+  {
+   "title": "File:Iceland waterfall and river (Unsplash).jpg",
+   "name": "island-03"
+  },
+  {
+   "title": "File:The waterfall in Búðará in Seyðisfjörður, Iceland (45910237212).jpg",
+   "name": "island-04"
+  },
+  {
+   "title": "File:Foss Waterfall on the Road to Bildudalur, Iceland (48756418286).jpg",
+   "name": "island-05"
+  },
+  {
+   "title": "File:Reykjafoss Waterfall, Iceland 02.jpg",
+   "name": "island-06"
+  },
+  {
+   "title": "File:Reykjafoss Waterfall, Iceland 03.jpg",
+   "name": "island-07"
+  },
+  {
+   "title": "File:Reykjafoss Waterfall, Iceland 05.jpg",
+   "name": "island-08"
+  },
+  {
+   "title": "File:Unnamed Waterfall, Seyðisfjörður, Iceland - Flickr - Mustang Joe.jpg",
+   "name": "island-09"
+  },
+  {
+   "title": "File:Idyllic landscape with a waterfall (Unsplash).jpg",
+   "name": "island-10"
+  },
+  {
+   "title": "File:Kálfafell, Iceland (Unsplash).jpg",
+   "name": "island-11"
+  },
+  {
+   "title": "File:Three graceful horses (Unsplash).jpg",
+   "name": "island-12"
+  },
+  {
+   "title": "File:Berufjörður (East-Iceland) - Roland Larsson 2017-05-28 (Unsplash SCjhLOM 4ks).jpg",
+   "name": "island-13"
+  },
+  {
+   "title": "File:Freedom Icelandic Landscape (135237371).jpeg",
+   "name": "island-14"
+  },
+  {
+   "title": "File:Iceland Astronaut Training (S67-38059).jpg",
+   "name": "island-15"
+  },
+  {
+   "title": "File:Artemis II Crew geology training in Iceland - jsc2024e055031.jpg",
+   "name": "island-16"
+  },
+  {
+   "title": "File:Icland nature 3.jpg",
+   "name": "island-17"
+  },
+  {
+   "title": "File:Iceland July.jpg",
+   "name": "island-18"
+  },
+  {
+   "title": "File:Steaming river in Reykjadalur.jpg",
+   "name": "island-19"
+  },
+  {
+   "title": "File:August 2006 Reykjavik 22.jpg",
+   "name": "island-20"
+  },
+  {
+   "title": "File:August 2006 in Reykjavik 16.jpg",
+   "name": "island-21"
+  }
+ ],
+ "toskana": [
+  {
+   "title": "File:Tuscany (34445300666).jpg",
+   "name": "toskana-01"
+  },
+  {
+   "title": "File:Tuscany landscape view skyline.jpg",
+   "name": "toskana-02"
+  },
+  {
+   "title": "File:Montepulciano Toscana Italy City Landscape.jpg",
+   "name": "toskana-03"
+  },
+  {
+   "title": "File:Tuscan Landscape 2025.jpg",
+   "name": "toskana-04"
+  },
+  {
+   "title": "File:Val d'orcia (Unsplash).jpg",
+   "name": "toskana-05"
+  },
+  {
+   "title": "File:Dry and Desolate (Unsplash).jpg",
+   "name": "toskana-06"
+  },
+  {
+   "title": "File:Layers Of Light (182268107).jpeg",
+   "name": "toskana-07"
+  },
+  {
+   "title": "File:Fable Land (175900969).jpeg",
+   "name": "toskana-08"
+  },
+  {
+   "title": "File:Val D Orcia In Autumn (179351679).jpeg",
+   "name": "toskana-09"
+  },
+  {
+   "title": "File:Tuscan sunrise - Flickr - Salvatore Gerace.jpg",
+   "name": "toskana-10"
+  },
+  {
+   "title": "File:Continua (50271041797).jpg",
+   "name": "toskana-11"
+  },
+  {
+   "title": "File:Solitaria bis - Flickr - Iaia quark.jpg",
+   "name": "toskana-12"
+  },
+  {
+   "title": "File:Ponte Vecchio Arno Florence.jpg",
+   "name": "toskana-13"
+  },
+  {
+   "title": "File:Palazzo Vecchio Florence night.jpg",
+   "name": "toskana-14"
+  },
+  {
+   "title": "File:Santa Maria Novella Florence façade.jpg",
+   "name": "toskana-15"
+  },
+  {
+   "title": "File:Florence sunset (Unsplash).jpg",
+   "name": "toskana-16"
+  },
+  {
+   "title": "File:March 2009, motorbikes in Florence 2.jpg",
+   "name": "toskana-17"
+  },
+  {
+   "title": "File:Siena Cathedral 2014 01.jpg",
+   "name": "toskana-18"
+  },
+  {
+   "title": "File:Siena Cathedral 2014 02.jpg",
+   "name": "toskana-19"
+  },
+  {
+   "title": "File:Siena Cathedral 2014 03.jpg",
+   "name": "toskana-20"
+  },
+  {
+   "title": "File:Siena Museo dell'Opera del Duomo Rosone.jpg",
+   "name": "toskana-21"
+  }
+ ],
+ "lissabon": [
+  {
+   "title": "File:December 10, 2006, Lisbon 62.jpg",
+   "name": "lissabon-01"
+  },
+  {
+   "title": "File:December 10, 2006, Lisbon 63.jpg",
+   "name": "lissabon-02"
+  },
+  {
+   "title": "File:December 10, 2006, Lisbon 83.jpg",
+   "name": "lissabon-03"
+  },
+  {
+   "title": "File:December 10, 2006, Lisbon 85.jpg",
+   "name": "lissabon-04"
+  },
+  {
+   "title": "File:December 10, 2006, Lisbon 90.jpg",
+   "name": "lissabon-05"
+  },
+  {
+   "title": "File:Tram in Lisbon (Unsplash).jpg",
+   "name": "lissabon-06"
+  },
+  {
+   "title": "File:Lisbon, Portugal (Unsplash dRNT zPMZ6k).jpg",
+   "name": "lissabon-07"
+  },
+  {
+   "title": "File:2019-05-17 16-56-28 PT Lisbon JHe N (54161155657).jpg",
+   "name": "lissabon-08"
+  },
+  {
+   "title": "File:Lisboa 2014 (23).JPG",
+   "name": "lissabon-09"
+  },
+  {
+   "title": "File:2016-10-24 Lissabon 6235 (30904656976).jpg",
+   "name": "lissabon-10"
+  },
+  {
+   "title": "File:Estrela 28 (44788867012).jpg",
+   "name": "lissabon-11"
+  },
+  {
+   "title": "File:The Church on the Hill (47815014722).jpg",
+   "name": "lissabon-12"
+  },
+  {
+   "title": "File:Portugal, Lisbon, Alfama District (52594301540).jpg",
+   "name": "lissabon-13"
+  },
+  {
+   "title": "File:Portugal, Lisbon, Alfama District (52594301915).jpg",
+   "name": "lissabon-14"
+  },
+  {
+   "title": "File:Perve Galeria e Casa da Liberdade - Mário Cesariny.jpg",
+   "name": "lissabon-15"
+  },
+  {
+   "title": "File:Belém Tower in the Evening.jpg",
+   "name": "lissabon-16"
+  },
+  {
+   "title": "File:The Cloisters Jerónimos Monastery BELEM LISBON - Flickr - Terry Kearney.jpg",
+   "name": "lissabon-17"
+  }
+ ],
+ "newyork": [
+  {
+   "title": "File:New York City skyline with Empire State Building 1.jpg",
+   "name": "newyork-01"
+  },
+  {
+   "title": "File:New York by Winkler.jpg",
+   "name": "newyork-02"
+  },
+  {
+   "title": "File:New York City skyline aboard USNS Comfort, April 2020.jpg",
+   "name": "newyork-03"
+  },
+  {
+   "title": "File:Downtown Brooklyn Skyline 2023.jpg",
+   "name": "newyork-04"
+  },
+  {
+   "title": "File:Skyline Tower Long Island City 005.jpg",
+   "name": "newyork-05"
+  },
+  {
+   "title": "File:Skyline Tower Long Island City 007.jpg",
+   "name": "newyork-06"
+  },
+  {
+   "title": "File:New York City skyline from ferry.jpg",
+   "name": "newyork-07"
+  },
+  {
+   "title": "File:City rooftops and skyline panorama, New York City.jpg",
+   "name": "newyork-08"
+  },
+  {
+   "title": "File:Queensboro Bridge from Manhattan side.jpg",
+   "name": "newyork-09"
+  },
+  {
+   "title": "File:Manhattan Bridge sunset. (Unsplash).jpg",
+   "name": "newyork-10"
+  },
+  {
+   "title": "File:West 50th Street from 7th Avenue (Manhattan) May 2023.JPG",
+   "name": "newyork-11"
+  },
+  {
+   "title": "File:Central Park New York City New York 23 cropped.jpg",
+   "name": "newyork-12"
+  },
+  {
+   "title": "File:Central Park, November 2017.jpg",
+   "name": "newyork-13"
+  },
+  {
+   "title": "File:New York downtown view (From Central Park).jpg",
+   "name": "newyork-14"
+  },
+  {
+   "title": "File:The Ramble and the Lake in November of 2025, Central Park, Manhattan.jpg",
+   "name": "newyork-15"
+  },
+  {
+   "title": "File:Angel of the Waters, Central Park, 2025.jpg",
+   "name": "newyork-16"
+  },
+  {
+   "title": "File:Trees and Buildings viewed from Central Park in November of 2025, New York.jpg",
+   "name": "newyork-17"
+  }
+ ],
+ "japan": [
+  {
+   "title": "File:August 2007, Temple in Kyoto 10.jpg",
+   "name": "japan-01"
+  },
+  {
+   "title": "File:Byōdo-in Temple in Uji, Kyoto, Japan.jpg",
+   "name": "japan-02"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari shrine 2.jpg",
+   "name": "japan-03"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari shrine 4.jpg",
+   "name": "japan-04"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari shrine 6.jpg",
+   "name": "japan-05"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari shrine 10.jpg",
+   "name": "japan-06"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari shrine 11.jpg",
+   "name": "japan-07"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 5.jpg",
+   "name": "japan-08"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 3.jpg",
+   "name": "japan-09"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 7.jpg",
+   "name": "japan-10"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 9.jpg",
+   "name": "japan-11"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 10.jpg",
+   "name": "japan-12"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 1.jpg",
+   "name": "japan-13"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 12.jpg",
+   "name": "japan-14"
+  },
+  {
+   "title": "File:20181110 Fushimi Inari Torii 13.jpg",
+   "name": "japan-15"
+  },
+  {
+   "title": "File:Sunset on cityscape of Tokyo (2015-01-19 by calvision @Pixabay 617627).jpg",
+   "name": "japan-16"
+  },
+  {
+   "title": "File:20181123 Tokyo Skytree-2.jpg",
+   "name": "japan-17"
+  },
+  {
+   "title": "File:Dishes at fish restaurant in Tokyo 2.jpg",
+   "name": "japan-18"
+  },
+  {
+   "title": "File:July 2009 Tokyo 4.jpg",
+   "name": "japan-19"
+  }
+ ],
+ "dolomiten": [
+  {
+   "title": "File:Passo Sella, Dolomites (Unsplash).jpg",
+   "name": "dolomiten-01"
+  },
+  {
+   "title": "File:Croda dei Toni 2024.07 3.jpg",
+   "name": "dolomiten-02"
+  },
+  {
+   "title": "File:Croda dei Toni 2024.07 4.jpg",
+   "name": "dolomiten-03"
+  },
+  {
+   "title": "File:Croda dei Toni 2024.07 5.jpg",
+   "name": "dolomiten-04"
+  },
+  {
+   "title": "File:Monte Bedole.jpg",
+   "name": "dolomiten-05"
+  },
+  {
+   "title": "File:Tre Cime di Lavaredo, Italy (Unsplash).jpg",
+   "name": "dolomiten-06"
+  },
+  {
+   "title": "File:Dolomites, Monte Piana, Italy (Unsplash).jpg",
+   "name": "dolomiten-07"
+  },
+  {
+   "title": "File:Wanderweg Drei Zinnen.jpg",
+   "name": "dolomiten-08"
+  },
+  {
+   "title": "File:Cottage in the Mountains (Seceda, Italy) (Unsplash).jpg",
+   "name": "dolomiten-09"
+  },
+  {
+   "title": "File:Sunset over mountains in Seceda (Unsplash).jpg",
+   "name": "dolomiten-10"
+  },
+  {
+   "title": "File:Seceda mountains at dusk (Unsplash).jpg",
+   "name": "dolomiten-11"
+  },
+  {
+   "title": "File:Seceda 2.518 (Unsplash).jpg",
+   "name": "dolomiten-12"
+  },
+  {
+   "title": "File:Turquoise mountain lake 1 (Unsplash).jpg",
+   "name": "dolomiten-13"
+  },
+  {
+   "title": "File:Evergreen woods by Lago di Braies (Unsplash).jpg",
+   "name": "dolomiten-14"
+  },
+  {
+   "title": "File:Lago di Braies (Unsplash).jpg",
+   "name": "dolomiten-15"
+  },
+  {
+   "title": "File:Lago di Braies, Braies, Italy (Unsplash HK-lMcoBnMM).jpg",
+   "name": "dolomiten-16"
+  },
+  {
+   "title": "File:Seclusion in Lago di Braies (Unsplash).jpg",
+   "name": "dolomiten-17"
+  },
+  {
+   "title": "File:Pragser Wildsee, Italy (Unsplash PjpuXmX7DAA).jpg",
+   "name": "dolomiten-18"
+  },
+  {
+   "title": "File:Lago di Braies, Italy (Unsplash O453M2Liufs).jpg",
+   "name": "dolomiten-19"
+  },
+  {
+   "title": "File:Pragser Wildsee, Italy (Unsplash p7huyfLrdzc).jpg",
+   "name": "dolomiten-20"
+  }
+ ],
+ "paris": [
+  {
+   "title": "File:Paris Seine Stretch (23901169067).jpg",
+   "name": "paris-01"
+  },
+  {
+   "title": "File:View up the Seine from Pont d'Iéna, Paris, 2016.jpg",
+   "name": "paris-02"
+  },
+  {
+   "title": "File:Juillet 2005, Seine à Paris le soir.jpg",
+   "name": "paris-03"
+  },
+  {
+   "title": "File:Seine from Pont de Sully, Paris.jpg",
+   "name": "paris-04"
+  },
+  {
+   "title": "File:Le Tout-Paris, view to Seine and west.jpg",
+   "name": "paris-05"
+  },
+  {
+   "title": "File:On the Seine, Paris F.jpg",
+   "name": "paris-06"
+  },
+  {
+   "title": "File:April 2008 Montmartre 2.jpg",
+   "name": "paris-07"
+  },
+  {
+   "title": "File:April 2008 Montmartre 3.jpg",
+   "name": "paris-08"
+  },
+  {
+   "title": "File:April 2008 Montmartre 7.jpg",
+   "name": "paris-09"
+  },
+  {
+   "title": "File:April 2008 Montmartre 8.jpg",
+   "name": "paris-10"
+  }
+ ],
+ "wien": [
+  {
+   "title": "File:Statue Eugenio of Savoy Heldenplatz Vienna Austria.jpg",
+   "name": "wien-01"
+  },
+  {
+   "title": "File:Michaelerkirche Vienna exterior.jpg",
+   "name": "wien-02"
+  },
+  {
+   "title": "File:Parlament Vienna Austria.jpg",
+   "name": "wien-03"
+  },
+  {
+   "title": "File:Vienna, Austria (49266021741).jpg",
+   "name": "wien-04"
+  },
+  {
+   "title": "File:Schoenbrunn 1900.jpg",
+   "name": "wien-05"
+  },
+  {
+   "title": "File:Schönbrunn with birds.JPG",
+   "name": "wien-06"
+  },
+  {
+   "title": "File:Schönbrunn winter gardens façade.jpg",
+   "name": "wien-07"
+  },
+  {
+   "title": "File:Schoenbrunn Palace on a rainy day..JPG",
+   "name": "wien-08"
+  }
+ ],
+ "kopenhagen": [
+  {
+   "title": "File:Nyhavn facades Copenhagen Denmark.jpg",
+   "name": "kopenhagen-01"
+  },
+  {
+   "title": "File:Nyhavn 17 Copenhagen Denmark.jpg",
+   "name": "kopenhagen-02"
+  },
+  {
+   "title": "File:Nyhavn 9 (Copenhagen) 02.jpg",
+   "name": "kopenhagen-03"
+  },
+  {
+   "title": "File:Nyhavn 67 (Copenhagen) 02.jpg",
+   "name": "kopenhagen-04"
+  },
+  {
+   "title": "File:Nyhavn 7 (Copenhagen) 02.jpg",
+   "name": "kopenhagen-05"
+  },
+  {
+   "title": "File:Nyhavn 63 (Copenhagen) 02.jpg",
+   "name": "kopenhagen-06"
+  },
+  {
+   "title": "File:Sankt Petri kirke Copenhagen Denmark.jpg",
+   "name": "kopenhagen-07"
+  },
+  {
+   "title": "File:Børsen dragon spire roofs Copenhagen Denmark.jpg",
+   "name": "kopenhagen-08"
+  },
+  {
+   "title": "File:Sentry box shadow lamp Christiansborg Copenhagen Denmark.jpg",
+   "name": "kopenhagen-09"
+  }
+ ],
+ "zuhause": [
+  {
+   "title": "File:Exterior of Theatinerkirche, Munich.jpg",
+   "name": "zuhause-01"
+  },
+  {
+   "title": "File:Ducks in Englischer Garten in München.jpg",
+   "name": "zuhause-02"
+  },
+  {
+   "title": "File:Teehaus Kanshoan in Englischer Garten in München.jpg",
+   "name": "zuhause-03"
+  },
+  {
+   "title": "File:An island in Englischer Garten in München.jpg",
+   "name": "zuhause-04"
+  },
+  {
+   "title": "File:November 2007, Englischer Garten.jpg",
+   "name": "zuhause-05"
+  },
+  {
+   "title": "File:November 2007, Englischer Garten 2.jpg",
+   "name": "zuhause-06"
+  },
+  {
+   "title": "File:November 2007, Englischer Garten 4.jpg",
+   "name": "zuhause-07"
+  },
+  {
+   "title": "File:2021.05.31.160809 Starnberger See Schloss Garatshausen Tutzing Bavaria Germany.jpg",
+   "name": "zuhause-08"
+  },
+  {
+   "title": "File:2021.05.31.160826 Starnberger See Schloss Garatshausen Tutzing Bavaria Germany.jpg",
+   "name": "zuhause-09"
+  },
+  {
+   "title": "File:Breakfast table with pancakes (Unsplash).jpg",
+   "name": "zuhause-10"
+  },
+  {
+   "title": "File:Breakfast on a table (Unsplash).jpg",
+   "name": "zuhause-11"
+  },
+  {
+   "title": "File:Cat with an eye on the breakfast table, Pou des Lleó. Ibiza.jpg",
+   "name": "zuhause-12"
+  },
+  {
+   "title": "File:Breakfast near Brzeźno pier.jpg",
+   "name": "zuhause-13"
+  },
+  {
+   "title": "File:Dog park, small dog mix.jpg",
+   "name": "zuhause-14"
+  }
+ ]
+}

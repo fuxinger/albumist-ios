@@ -55,7 +55,7 @@ struct ScreenImageTests {
             switch self {
             case .onboarding: return ["onboarding.letsGo"]
             case .onboardingAccess: return ["access.continue", "access.settings", "onboarding.start"]
-            case .start: return trips + ["analysis.summary", "overview.sorted"]
+            case .start: return trips + ["analysis.summary", "overview.sorted", "overview.suggestionsReady"]
             case .suggestions, .suggestion: return trips
             case .atlas: return ["atlas.country"]
             case .atlasShare: return ["Vorschau des Teilen-Bilds", "Preview of the share image"]

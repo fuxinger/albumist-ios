@@ -1398,18 +1398,21 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the
-    /// settings.
     /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
     /// the receipt's question; "Abbrechen" leaves the plan as it is. The row is closed again so
     /// that its tap opens the receipt.
     private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
         row.swipeLeft()
-        let undo = app.buttons["history.row.undo"]
+        // text: "Rückgängig machen" finds the swipe action where the identifier does not reach it.
+        let undo = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                    "history.row.undo", "Rückgängig machen")).firstMatch
         let offered = undo.waitForExistence(timeout: 5)
         print(offered ? "UI_STEP_OK history row swipe offers undo" : "UI_STEP_MISSING history row swipe offers undo")
         XCTAssertTrue(offered, "A history row's swipe offers no \"Rückgängig machen\" (U-12)")
-        guard offered, tap(undo, "undo from the history row", timeout: 5) else { return }
+        guard offered, tap(undo, "undo from the history row", timeout: 5) else {
+            row.swipeRight()
+            return
+        }
         let question = app.staticTexts["Diese Änderungen rückgängig machen?"] // text: the receipt's question, word for word
         let asked = question.waitForExistence(timeout: 15)
         print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
@@ -1424,6 +1427,8 @@ final class AlbumistFlowUITests: XCTestCase {
         _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
     }
 
+    /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the
+    /// settings.
     func test1d_TripWorkshop() {
         continueAfterFailure = true
         prepare()

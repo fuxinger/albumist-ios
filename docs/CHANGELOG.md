@@ -9,6 +9,9 @@
   „Weiter“-Knopf (U-14); Rückgängig direkt in der Verlaufszeile (U-12); Filter „Offen“ mit Erklärsatz (U-11);
   Fertig-Zeit auch ohne Hintergrundzeit (U-09); Albumname in der Sortier-Show bei größter Schrift (U-13);
   Datenschutzsätze je eigene Zeile (U-08); „Städte als eigene Alben“ wirkt sofort (U-15).
+- 30.11. Senior-Prüfungen 3 bis 5: VoiceOver wartet bei der Fotogeschichte, die Karte lässt sich wieder verlassen,
+  Ende eines Laufs und Fehler werden angesagt, nur auf dem sichtbaren Bildschirm und jeder Fehler einmal. Englisch:
+  amerikanische Albumnamen, „add to“ für „ergänzen“, die Albumzeile sagt „updated by Albumist“ (E30-11).
 - 30.11. Abspielen aus der Liste (A69, Fuchs 30.11.2026: „A und Kacheln in 1.0“): Neben jeder Reise, die als Film läuft,
   steht „Abspielen“ und spielt sie sofort; die Liste bleibt nach Datum. Im Reise-Atlas öffnen „Reisen“, „längste Reise“
   und „unterwegs seit“ die Karte (mit Pfeil und VoiceOver-Hinweis), nur mit „Orte online genauer bestimmen“. „Städte“

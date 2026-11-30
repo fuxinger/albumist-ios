@@ -7,15 +7,24 @@ import AlbumistCore
 ///
 /// Rules (only for playing a trip; the map itself keeps every place as its own pin, with
 /// `TripGeometry.placeRadiusMeters`):
-/// - Places visited one after another that lie closer than `stationRadiusMeters` to the station
-///   so far (the middle of its places) are ONE station with all their photos.
-/// - The film plays only for trips with at least `minimumFilmStations` different stations
-///   (stations that lie at least `stationRadiusMeters` from every earlier one). Two stations: the
-///   map flies there and shows the photos. One station: a photo story without a flight.
-/// - The camera stays still over the whole trip; the view is at least `minimumViewMeters` wide.
+/// - Places visited one after another that lie closer than the trip's station radius
+///   (`stationRadius(of:)`) to the station so far (the middle of its places) are ONE station
+///   with all their photos. A small trip has a smaller radius, so its places stay apart (Fuchs'
+///   iPhone 30.11.2026: "Wirklich viel lässt sich dann aber nicht abspielen").
+/// - The film plays for trips with at least `minimumFilmStations` different stations (stations
+///   that lie at least the radius from every earlier one). One station: a photo story.
+/// - The camera travels with the trip (`TripFilmCamera`, Fuchs 30.11.2026 "Ja, alles für 1.0":
+///   it flies to each station, zooms out on long legs, ends on the whole route); with Reduce
+///   Motion it stays on the overview, at least `minimumViewMeters` wide.
 public struct TripFilm: Hashable, Sendable {
+    /// The largest station radius: places this far apart are always two stations.
     public static let stationRadiusMeters = 25_000.0
-    public static let minimumFilmStations = 3
+    /// The smallest station radius: places closer than this are one station on any trip (a town
+    /// and its old town, Florenz and Fiesole).
+    public static let smallestStationRadiusMeters = 8_000.0
+    /// The radius is the trip's spread (its farthest place from the middle) divided by this.
+    public static let spreadPerRadius = 4.0
+    public static let minimumFilmStations = 2
     /// The narrowest view the film and a trip on the map show: a region, not a town.
     public static let minimumViewMeters = 180_000.0
     /// The view is this much wider than the stations' spread, so the outer stations have room.
@@ -24,24 +33,24 @@ public struct TripFilm: Hashable, Sendable {
     // Timing (seconds). The camera flies in, then for each station the line is drawn to it and
     // its photos show; a long trip is shortened alike to `maximumSeconds`.
     public static let flyInSeconds = 1.8
-    public static let shortestLegSeconds = 1.2
-    public static let longestLegSeconds = 2.4
+    public static let shortestLegSeconds = 1.6
+    public static let longestLegSeconds = 3.4
     /// Seconds of drawing per metre of leg, before clamping.
     public static let legSecondsPerMeter = 1.2 / 100_000
-    public static let holdSeconds = 2.9
+    public static let holdSeconds = 3.6
     public static let maximumSeconds = 60.0
 
     /// What the trip's main button does.
     public enum Kind: Hashable, Sendable {
-        /// At least three stations: "Reise abspielen".
+        /// At least two stations: "Reise abspielen".
         case film
-        /// Two stations: the map flies there and shows the photos.
-        case flyTo
         /// One station (or none): the photos as a story, no flight.
         case photoStory
     }
 
     public var stations: [TripFilmStation]
+    /// The distance under which places are one station on this trip (`stationRadius(of:)`).
+    public var stationRadiusMeters: Double
     public var kind: Kind
     /// Where the still camera looks and how wide its view is.
     public var center: GeoCoordinate
@@ -58,9 +67,11 @@ public struct TripFilm: Hashable, Sendable {
     }
 
     public init(geometry: TripGeometry) {
-        let stations = Self.stations(of: geometry)
+        let radius = Self.stationRadius(of: geometry)
+        stationRadiusMeters = radius
+        let stations = Self.stations(of: geometry, radius: radius)
         self.stations = stations
-        kind = Self.kind(of: stations)
+        kind = Self.kind(of: stations, radius: radius)
         let coordinates = stations.map(\.coordinate)
         let center = GeoMath.centroid(coordinates) ?? geometry.destination
         self.center = center
@@ -71,10 +82,20 @@ public struct TripFilm: Hashable, Sendable {
 
     // MARK: Stations
 
+    /// A quarter of the trip's spread (its farthest place from the middle of all), between
+    /// `smallestStationRadiusMeters` and `stationRadiusMeters`: a road trip through Norway keeps
+    /// 25 km, a week at a beach with day trips to islands 30 km away gets 8 km.
+    static func stationRadius(of geometry: TripGeometry) -> Double {
+        let points = geometry.places.map(\.coordinate).filter(\.isPlausible)
+        guard let middle = GeoMath.centroid(points) else { return stationRadiusMeters }
+        let spread = points.reduce(0) { max($0, GeoMath.distance(middle, $1)) }
+        return min(stationRadiusMeters, max(smallestStationRadiusMeters, spread / spreadPerRadius))
+    }
+
     /// The trip's places in the order they were visited (`TripGeometry.route`; a place the route
     /// leaves out joins on its first day, after the route's visits of that day), grouped into
     /// stations.
-    static func stations(of geometry: TripGeometry) -> [TripFilmStation] {
+    static func stations(of geometry: TripGeometry, radius: Double = stationRadiusMeters) -> [TripFilmStation] {
         struct Visit { var day: LocalDay, order: Int, place: Int }
         var visits: [Visit] = []
         for (order, point) in geometry.route.enumerated() where geometry.places.indices.contains(point.placeIndex) {
@@ -95,7 +116,7 @@ public struct TripFilm: Hashable, Sendable {
             guard place.coordinate.isPlausible else { continue }
             if let last = groups.last,
                let middle = GeoMath.centroid(last.map { geometry.places[$0].coordinate }),
-               GeoMath.distance(middle, place.coordinate) < stationRadiusMeters {
+               GeoMath.distance(middle, place.coordinate) < radius {
                 if !last.contains(index) { groups[groups.count - 1].append(index) }
             } else {
                 groups.append([index])
@@ -108,27 +129,26 @@ public struct TripFilm: Hashable, Sendable {
                 let (pa, pb) = (geometry.places[a.element].photoCount, geometry.places[b.element].photoCount)
                 return pa != pb ? pa < pb : a.offset > b.offset
             }!.element
-            return TripFilmStation(coordinate: GeoMath.centroid(places.map(\.coordinate)) ?? places[0].coordinate,
-                                   placeIndices: indices, mainPlaceIndex: main, photoCount: places.reduce(0) { $0 + $1.photoCount })
+            let middle = GeoMath.centroid(places.map(\.coordinate)) ?? places[0].coordinate
+            return TripFilmStation(coordinate: middle,
+                                   placeIndices: indices, mainPlaceIndex: main, photoCount: places.reduce(0) { $0 + $1.photoCount },
+                                   firstDay: places.compactMap { $0.days.min() }.min(),
+                                   spreadMeters: places.reduce(0) { max($0, GeoMath.distance(middle, $1.coordinate)) })
         }
     }
 
-    /// Stations that lie at least `stationRadiusMeters` from every earlier station: a trip there
-    /// and back counts its turning point once.
-    static func differentStations(_ stations: [TripFilmStation]) -> Int {
+    /// Stations that lie at least `radius` from every earlier station: a trip there and back
+    /// counts its start once.
+    static func differentStations(_ stations: [TripFilmStation], radius: Double = stationRadiusMeters) -> Int {
         var seen: [GeoCoordinate] = []
-        for station in stations where !seen.contains(where: { GeoMath.distance($0, station.coordinate) < stationRadiusMeters }) {
+        for station in stations where !seen.contains(where: { GeoMath.distance($0, station.coordinate) < radius }) {
             seen.append(station.coordinate)
         }
         return seen.count
     }
 
-    static func kind(of stations: [TripFilmStation]) -> Kind {
-        switch differentStations(stations) {
-        case minimumFilmStations...: return .film
-        case 2: return .flyTo
-        default: return .photoStory
-        }
+    static func kind(of stations: [TripFilmStation], radius: Double = stationRadiusMeters) -> Kind {
+        differentStations(stations, radius: radius) >= minimumFilmStations ? .film : .photoStory
     }
 
     // MARK: Time
@@ -184,6 +204,15 @@ public struct TripFilmStation: Hashable, Sendable {
     /// The place it is named after.
     public var mainPlaceIndex: Int
     public var photoCount: Int
+    /// The first local day one of its places has photos on ("Tag 3 · 14. Oktober").
+    public var firstDay: LocalDay?
+    /// How far its farthest place lies from its middle (0 for one place).
+    public var spreadMeters: Double = 0
+
+    /// "Tag 3" of the trip: days since the trip's first day, from 1; `nil` without a day.
+    public func dayNumber(in geometry: TripGeometry) -> Int? {
+        firstDay.map { geometry.firstDay.days(to: $0) + 1 }.flatMap { $0 >= 1 ? $0 : nil }
+    }
 }
 
 public struct TripFilmFrame: Hashable, Sendable {

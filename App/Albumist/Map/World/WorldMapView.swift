@@ -41,6 +41,7 @@ struct WorldMapView: View {
                         if let playing {
                             TripFilmOverlay(layer: .route, playing: playing, photos: data.photos(playing.trip), reader: reader)
                                 .id(playing.id)
+                                .task(id: playing.id) { await driveCamera(playing) }
                         }
                     }
             }
@@ -78,7 +79,8 @@ struct WorldMapView: View {
     // MARK: The map
 
     private var map: some View {
-        // During the film the camera stays still: the route is drawn on the screen over it.
+        // During the film the camera travels with it (`driveCamera`): the route is drawn on the
+        // screen over the map, nobody else moves it.
         Map(position: $position, interactionModes: playing == nil ? .all : []) {
             if playing == nil {
                 ForEach(groups) { group in
@@ -198,12 +200,43 @@ struct WorldMapView: View {
         let film = data.film(trip)
         guard film.kind == .film else { return }
         playing = PlayingFilm(trip: trip, film: film)
-        let region = WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size,
-                                           covered: TripFilmOverlay.coveredShare)
+        // With Reduce Motion the camera stays on the whole trip; otherwise it travels with the
+        // film (`driveCamera`), from where the map is now.
         if reduceMotion {
-            position = .region(region)
-        } else {
-            withAnimation(.easeInOut(duration: TripFilm.flyInSeconds)) { position = .region(region) }
+            position = .region(filmRegion(TripFilmCamera(film: film).overview))
+        }
+    }
+
+    private func filmRegion(_ view: TripFilmCamera.View) -> MKCoordinateRegion {
+        WorldMapCamera.region(center: view.center, widthMeters: view.widthMeters, size: size, covered: TripFilmOverlay.coveredShare(view.cover))
+    }
+
+    /// Moves the map with the film (`TripFilmCamera`, Fuchs 30.11.2026): each move is handed to
+    /// the map as one animation when its time comes; a pause stops the camera where it is (as
+    /// `camera(at:)` says), and going on starts the running move again for the time it has left.
+    /// Ends after the last move, or when the film closes or plays again (a new `PlayingFilm`).
+    private func driveCamera(_ playing: PlayingFilm) async {
+        guard !reduceMotion else { return }
+        let camera = TripFilmCamera(film: playing.film)
+        guard let end = camera.moves.last?.end else { return }
+        var applied: Int?
+        var wasRunning = true
+        while !Task.isCancelled {
+            let now = playing.clock.time(at: .now)
+            let running = playing.clock.isRunning
+            if !running {
+                if wasRunning {
+                    position = .region(filmRegion(camera.camera(at: now)))
+                    applied = nil
+                }
+            } else if let index = camera.moves.lastIndex(where: { $0.start <= now && now < $0.end }), index != applied {
+                let move = camera.moves[index]
+                withAnimation(.easeInOut(duration: max(move.end - now, 0.1))) { position = .region(filmRegion(move.target)) }
+                applied = index
+            }
+            wasRunning = running
+            if running && now >= end { return }
+            try? await Task.sleep(for: .milliseconds(40))
         }
     }
 

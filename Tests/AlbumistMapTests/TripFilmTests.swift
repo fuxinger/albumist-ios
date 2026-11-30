@@ -3,8 +3,9 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-/// "Reise abspielen" for laypeople (Fuchs, 26.11.2026): places under 25 km are one station, the
-/// film only from 3 different stations, a region-wide still view.
+/// "Reise abspielen" for laypeople (Fuchs, 26.11.2026; 30.11.2026 "Ja, alles für 1.0"): places
+/// closer than the trip's station radius are one station (25 km on a large trip, down to 8 km on
+/// a small one), the film from 2 different stations, a camera that travels with it.
 @Suite("Trip film")
 struct TripFilmTests {
     typealias Fixture = PlaybackFixture
@@ -31,11 +32,25 @@ struct TripFilmTests {
         #expect(film.kind == .photoStory)
     }
 
-    @Test("24 km is one station, 26 km are two")
-    func twentyFiveKilometres() {
+    @Test("On a large trip 24 km is one station and 26 km are two; a small trip keeps 12 km apart")
+    func stationRadius() {
         let origin = Fixture.at(47, 11)
-        #expect(Self.film([origin, Self.east(of: origin, km: 24)]).stations.count == 1)
-        #expect(Self.film([origin, Self.east(of: origin, km: 26)]).stations.count == 2)
+        let far = Self.east(of: origin, km: 400)
+        #expect(Self.film([origin, Self.east(of: origin, km: 24), far]).stations.count == 2)
+        #expect(Self.film([origin, Self.east(of: origin, km: 26), far]).stations.count == 3)
+        #expect(TripFilm(geometry: Fixture.geometry([(origin, 0), (far, 1)])).stationRadiusMeters == TripFilm.stationRadiusMeters)
+        // Fuchs' iPhone 30.11.2026: few trips could be played. A small trip's places stay apart.
+        #expect(Self.film([origin, Self.east(of: origin, km: 12)]).stations.count == 2)
+        #expect(Self.film([origin, Self.east(of: origin, km: 6)]).stations.count == 1)
+        #expect(Self.film([origin, Self.east(of: origin, km: 12)]).stationRadiusMeters == TripFilm.smallestStationRadiusMeters)
+    }
+
+    @Test("A beach week with a day on an island 30 km away plays as a film")
+    func beachWithIsland() {
+        let aoNang = Fixture.at(8.0319, 98.8222), railay = Fixture.at(8.0110, 98.8380), island = Fixture.at(7.7407, 98.7784)
+        let film = Self.film([aoNang, railay, island, aoNang])
+        #expect(film.stations.map(\.placeIndices) == [[0, 1], [2], [3]])
+        #expect(film.kind == .film)
     }
 
     @Test("Toskana: Fiesole joins Florenz, four stations, a film")
@@ -45,11 +60,11 @@ struct TripFilmTests {
         #expect(film.kind == .film)
     }
 
-    @Test("Gardasee: Riva and Malcesine are one station, Verona the second: fly there, no film")
+    @Test("Gardasee: Riva, Malcesine (14 km) and Verona are three stations on this small trip: a film")
     func gardaLake() {
         let film = Self.film([Self.riva, Self.malcesine, Self.verona])
-        #expect(film.stations.count == 2)
-        #expect(film.kind == .flyTo)
+        #expect(film.stations.count == 3)
+        #expect(film.kind == .film)
     }
 
     @Test("A city trip is a photo story")
@@ -58,22 +73,23 @@ struct TripFilmTests {
         #expect(Self.film([Self.wien]).kind == .photoStory)
     }
 
-    @Test("There and back counts the start once: two different stations, no film")
+    @Test("There and back counts the start once: two different stations, a film")
     func thereAndBack() {
         let a = Fixture.at(47, 11)
         let film = Self.film([a, Self.east(of: a, km: 100), a])
         #expect(film.stations.count == 3)
-        #expect(TripFilm.differentStations(film.stations) == 2)
-        #expect(film.kind == .flyTo)
+        #expect(TripFilm.differentStations(film.stations, radius: film.stationRadiusMeters) == 2)
+        #expect(film.kind == .film)
     }
 
     @Test("Only places visited one after another merge; a station never swallows a far later place")
     func onlyNeighboursMerge() {
         let a = Fixture.at(47, 11)
-        // 0, 15, 30, 45, 60 km: the middle of the first station moves on as places join it.
-        let film = Self.film((0..<5).map { Self.east(of: a, km: Double($0) * 15) })
-        #expect(film.stations.map(\.placeIndices) == [[0, 1, 2], [3, 4]])
-        #expect(film.kind == .flyTo)
+        // 0, 15, 30, 45, 60 km and a place 400 km away (a large trip: 25 km): the middle of the
+        // first station moves on as places join it.
+        let film = Self.film((0..<5).map { Self.east(of: a, km: Double($0) * 15) } + [Self.east(of: a, km: 400)])
+        #expect(film.stations.map(\.placeIndices) == [[0, 1, 2], [3, 4], [5]])
+        #expect(film.kind == .film)
     }
 
     @Test("The view shows a region, never a town")
@@ -279,5 +295,79 @@ struct TripPhotosTests {
         let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
         // A favourite stays first whatever its score: the user chose it.
         #expect(photos.preview.map(\.rawValue) == ["favorit", "schön", "gut", "unbekannt", "unscharf"])
+    }
+}
+
+/// The camera that travels with the film (Fuchs 30.11.2026, "Ja, alles für 1.0"): Fuchs' iPhone
+/// showed a still camera, and at one trip the route went out of view. Test gap: nothing said
+/// where the camera is while the line is drawn.
+@Suite("Trip film camera")
+struct TripFilmCameraTests {
+    typealias Fixture = PlaybackFixture
+    static let film = TripFilmTests.film([TripFilmTests.florenz, TripFilmTests.sanGimignano, TripFilmTests.siena,
+                                          Fixture.at(41.9028, 12.4964)])
+
+    @Test("It flies to the first station, then to each station on its leg, and ends on the overview")
+    func movesInOrder() throws {
+        let camera = TripFilmCamera(film: Self.film)
+        let first = try #require(camera.moves.first)
+        #expect(first.start == 0 && first.duration == TripFilm.flyInSeconds)
+        #expect(first.target.center == Self.film.stations[0].coordinate)
+        #expect(first.target.cover == .photo)
+        // One after another, never two at once.
+        for (a, b) in zip(camera.moves, camera.moves.dropFirst()) { #expect(a.end <= b.start + 1e-9) }
+        // Each station is the target of the move that ends when the dot arrives there.
+        for (i, times) in Self.film.timeline.enumerated() {
+            let arriving = camera.moves.last { abs($0.end - times.arrival) < 1e-9 }
+            #expect(arriving?.target.center == Self.film.stations[i].coordinate, "station \(i)")
+        }
+        let last = try #require(camera.moves.last)
+        #expect(last.start == Self.film.duration)
+        #expect(last.target.center == Self.film.center && last.target.widthMeters == Self.film.viewWidthMeters)
+        #expect(last.target.cover == .endCard)
+    }
+
+    @Test("A long leg zooms out on the way so both ends show; a short one goes straight")
+    func longLegsZoomOut() {
+        let camera = TripFilmCamera(film: Self.film)
+        // Siena to Rom (190 km) is wider than a station's view: out on the way.
+        let toRome = Self.film.timeline[3]
+        let wide = camera.camera(at: (toRome.legStart + toRome.arrival) / 2)
+        let siena = Self.film.stations[2].coordinate, rome = Self.film.stations[3].coordinate
+        #expect(wide.widthMeters >= GeoMath.distance(siena, rome))
+        #expect(wide.cover == .buttons)
+        // San Gimignano to Siena (30 km) fits a station's view: no zoom out.
+        let short = Self.film.timeline[2]
+        #expect(camera.moves.filter { $0.start >= short.legStart - 1e-9 && $0.end <= short.arrival + 1e-9 }.count == 1)
+    }
+
+    @Test("The camera never jumps: from frame to frame it moves a little")
+    func noJumps() {
+        let camera = TripFilmCamera(film: Self.film)
+        let end = Self.film.duration + TripFilmCamera.finishSeconds
+        var before = camera.camera(at: 0)
+        #expect(before.center == Self.film.center)
+        for step in 1...3_000 {
+            let now = camera.camera(at: end * Double(step) / 3_000)
+            #expect(GeoMath.distance(before.center, now.center) < 3_000)
+            #expect(abs(now.widthMeters - before.widthMeters) < 3_000)
+            before = now
+        }
+        #expect(before.center == Self.film.center)
+    }
+
+    @Test("A station is seen close, never closer than a town and its surroundings")
+    func closeButNotTooClose() {
+        for station in Self.film.stations {
+            #expect(TripFilmCamera.view(of: station, film: Self.film).widthMeters >= TripFilmCamera.closestViewMeters)
+        }
+    }
+
+    @Test("The station shows which day of the trip it is")
+    func dayNumber() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0), (TripFilmTests.sanGimignano, 1), (TripFilmTests.siena, 1),
+                                         (Fixture.at(41.9028, 12.4964), 2)])
+        let film = TripFilm(geometry: geometry)
+        #expect(film.stations.map { $0.dayNumber(in: geometry) } == [1, 2, 2, 3])
     }
 }

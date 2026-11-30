@@ -208,11 +208,12 @@ struct WorldMapSheet: View {
                 }
             }
             .padding(.vertical, Theme.Spacing.xs)
-        case .flyTo, .photoStory:
+        case .photoStory:
             mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
                 story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
             }
-            Text(verbatim: hint(trip, film)).font(.subheadline).foregroundStyle(.noteText)
+            Text("Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film.")
+                .font(.subheadline).foregroundStyle(.noteText)
         }
         grid(photos.preview, all: photos.all)
     }
@@ -229,15 +230,6 @@ struct WorldMapSheet: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func hint(_ trip: MapTrip, _ film: TripFilm) -> String {
-        if film.kind == .flyTo {
-            let names = film.stations.map { WorldMapText.placeName(trip, $0.mainPlaceIndex) }
-            let unique = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            return String(localized: "Diese Reise hat zwei Stationen: \(unique.formatted(.list(type: .and))). Ein Film lohnt sich erst ab drei.")
-        }
-        return String(localized: "Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film.")
     }
 
     @ViewBuilder private func placeView(_ trip: MapTrip, _ index: Int) -> some View {

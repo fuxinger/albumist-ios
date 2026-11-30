@@ -1891,16 +1891,6 @@
         }
       }
     },
-    "Diese Reise hat zwei Stationen: %@. Ein Film lohnt sich erst ab drei." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This trip has two stops: %@. A film needs at least three."
-          }
-        }
-      }
-    },
     "Ein anderer Vorschlag, den du angenommen hast, hat sie auch dort hingelegt. Nimmst du ihn zurück, gehen sie mit." : {
       "localizations" : {
         "en" : {
@@ -5967,6 +5957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search for places, years, topics or text in screenshots."
+          }
+        }
+      }
+    },
+    "Tag %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld"
           }
         }
       }

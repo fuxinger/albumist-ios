@@ -9,10 +9,18 @@ public struct TripPhotos: Hashable, Sendable {
     public var all: [AssetID]
     /// Index = place index.
     public var byPlace: [[AssetID]]
+    /// What the map shows of the trip where it picks a few (the trip's thumbnail, a station's
+    /// photos in the film, the first tiles of a grid), best first (`showingOrder`): ordinary photos
+    /// before photos not looked at yet and before screenshots and harmless documents; favourites
+    /// first within each. Sensitive documents (`PreviewRank.sensitive`) are not in it, as in every
+    /// other preview of the app (Fuchs' iPhone 30.11.2026: the film showed the first three photos
+    /// by time, whatever they were). Opening a photo still shows all of the trip's photos (`all`).
+    public var preview: [AssetID]
 
-    public init(all: [AssetID], byPlace: [[AssetID]]) {
+    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil) {
         self.all = all
         self.byPlace = byPlace
+        self.preview = preview ?? all
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
@@ -34,7 +42,35 @@ public struct TripPhotos: Hashable, Sendable {
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
-        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace)
+        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted))
+    }
+
+    /// `facts` in time order, best to show first; sensitive documents left out. Ties keep time order.
+    static func showingOrder(_ facts: [AssetFacts]) -> [AssetID] {
+        var ranked: [(rank: Int, favorite: Bool, index: Int, id: AssetID)] = []
+        for (index, fact) in facts.enumerated() {
+            guard let rank = PreviewRank.shownOrder(PreviewRank(fact)) else { continue }
+            ranked.append((rank, fact.asset.isFavorite, index, fact.asset.id))
+        }
+        ranked.sort { a, b in
+            if a.rank != b.rank { return a.rank < b.rank }
+            if a.favorite != b.favorite { return a.favorite }
+            return a.index < b.index
+        }
+        return ranked.map(\.id)
+    }
+
+    /// The best `limit` photos of these places to show (`preview`).
+    public func best(ofPlaces indices: [Int], limit: Int) -> [AssetID] {
+        let wanted = Set(indices.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
+        return Array(preview.lazy.filter { wanted.contains($0) }.prefix(limit))
+    }
+
+    /// The trip's photos to show of these places, best first (`preview`); all places: the whole trip.
+    public func shown(ofPlaces indices: [Int]?) -> [AssetID] {
+        guard let indices else { return preview }
+        let wanted = Set(indices.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
+        return preview.filter { wanted.contains($0) }
     }
 
     /// The photos of these places, in time order (the order of `all`).

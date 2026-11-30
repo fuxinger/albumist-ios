@@ -64,6 +64,11 @@ public enum PreviewRank: Int, Comparable, Sendable {
     /// The ranks a preview takes from, best first: sensitive documents never.
     static let shown: [PreviewRank] = [.photo, .unknown, .document]
 
+    /// Where a rank comes among those shown (`shown`), best first; `nil`: never shown.
+    public static func shownOrder(_ rank: PreviewRank) -> Int? {
+        shown.firstIndex(of: rank)
+    }
+
     /// A screenshot the text step put in "Rezepte" whose only sensitive sign is a medical word
     /// (fourth review: "Rezept" is one, so recipe screenshots were `.other` medical papers with
     /// no stored text, and the "Rezepte" suggestion showed "Vorschau ausgeblendet"). Preview

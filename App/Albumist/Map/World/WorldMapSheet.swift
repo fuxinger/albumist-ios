@@ -100,7 +100,7 @@ struct WorldMapSheet: View {
         } label: {
             HStack(spacing: Theme.Spacing.m) {
                 Group {
-                    if let cover = data.photos(trip).all.first ?? trip.geometry.places.first?.coverCandidates.first {
+                    if let cover = data.photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first {
                         AssetThumbnail(id: cover, side: 112).environment(\.thumbnailShowsVideoLength, false)
                     } else {
                         Rectangle().fill(Color(uiColor: .tertiarySystemFill))
@@ -214,7 +214,7 @@ struct WorldMapSheet: View {
             }
             Text(verbatim: hint(trip, film)).font(.subheadline).foregroundStyle(.noteText)
         }
-        grid(photos.all, all: photos.all)
+        grid(photos.preview, all: photos.all)
     }
 
     private func stationRow(_ trip: MapTrip, _ station: TripFilmStation) -> some View {
@@ -260,6 +260,6 @@ struct WorldMapSheet: View {
             .controlSize(.large)
             .accessibilityIdentifier("worldmap.place.trip")
         }
-        grid(own, all: own)
+        grid(photos.shown(ofPlaces: [index]), all: own)
     }
 }

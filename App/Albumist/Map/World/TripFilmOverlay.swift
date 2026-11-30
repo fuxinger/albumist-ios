@@ -156,7 +156,7 @@ struct TripFilmOverlay: View {
 
     private func stationCard(_ index: Int) -> some View {
         let station = film.stations[index]
-        let ids = Array(photos.photos(ofPlaces: station.placeIndices).prefix(3))
+        let ids = photos.best(ofPlaces: station.placeIndices, limit: 3)
         return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             Text(verbatim: WorldMapText.placeName(trip, station.mainPlaceIndex)).font(.title3.weight(.bold))
             Text(verbatim: [Self.others(trip, station), String(localized: "\(station.photoCount) \(station.photoCount.formatted()) Fotos")]

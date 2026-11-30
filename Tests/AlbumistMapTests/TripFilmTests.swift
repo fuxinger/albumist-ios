@@ -230,4 +230,38 @@ struct TripPhotosTests {
         #expect(photos.photos(ofPlaces: station.placeIndices).map(\.rawValue) == ["florenz", "fiesole", "ohne-datum"])
         #expect(photos.photos(ofPlaces: [7]).isEmpty)
     }
+
+    /// Fuchs' iPhone 30.11.2026: the film showed a station's first three photos by time, and the
+    /// trip's thumbnail was its first photo, whatever they were (a screenshot of a ticket, a
+    /// bank card). Test gap: no test said which photos the map picks to show.
+    @Test("The map shows the best photos first: favourites, then ordinary photos; never a sensitive document")
+    func theBestPhotosFirst() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)])
+        let florenz = Fixture.at(43.77, 11.25), siena = Fixture.at(43.32, 11.33)
+        func fact(_ id: String, _ minute: Int, at place: GeoCoordinate, favorite: Bool = false, screenshot: Bool = false,
+                  text: String? = nil, categories: Set<String> = []) -> AssetFacts {
+            AssetFacts(asset: AssetSnapshot(id: AssetID(id), kind: .image, subtypes: screenshot ? .screenshot : [],
+                                            creationDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(minute) * 60),
+                                            location: place, isFavorite: favorite),
+                       tripID: AlbumistID("playback-test"), textCategories: categories, recognizedText: text, contentKnown: true)
+        }
+        let facts = [
+            fact("ticket", 1, at: florenz, screenshot: true, text: "Zug nach Siena", categories: ["travel"]),
+            fact("karte", 2, at: florenz, text: ""),
+            fact("dom", 3, at: florenz),
+            fact("brücke", 4, at: florenz),
+            fact("sonnenuntergang", 5, at: florenz, favorite: true),
+            fact("piazza", 6, at: siena),
+        ]
+        #expect(PreviewRank(facts[0]) == .document)
+        #expect(PreviewRank(facts[1]) == .sensitive)
+        let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        #expect(photos.preview.map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "piazza", "ticket"])
+        #expect(photos.best(ofPlaces: [0], limit: 3).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke"])
+        #expect(photos.best(ofPlaces: [1], limit: 3).map(\.rawValue) == ["piazza"])
+        #expect(photos.shown(ofPlaces: [0]).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "ticket"])
+        #expect(photos.shown(ofPlaces: nil) == photos.preview)
+        // Opening a photo still pages through all of them, in time order.
+        #expect(photos.all.count == 6)
+    }
 }

@@ -41,13 +41,13 @@ jobs:
           mkdir -p apple && cd apple
           curl -sSfL -o bezel.dmg https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-18.dmg
           curl -sSfL -o font.dmg https://devimages-cdn.apple.com/design/resources/download/SF-Pro.dmg
-          7zz x -y -obezel bezel.dmg > /dev/null || true
-          7zz x -y -ofont font.dmg > /dev/null || true
+          7z x -y -obezel bezel.dmg > /dev/null || true
+          7z x -y -ofont font.dmg > /dev/null || true
           PKG=$(find font -name '*.pkg' | head -1)
-          7zz x -y -opkg "$PKG" > /dev/null
+          7z x -y -opkg "$PKG" > /dev/null
           PAYLOAD=$(find pkg -name 'Payload*' | head -1)
-          7zz x -y -opayload "$PAYLOAD" > /dev/null
-          [ -f payload/Payload~ ] && 7zz x -y -opayload2 payload/Payload~ > /dev/null || true
+          7z x -y -opayload "$PAYLOAD" > /dev/null
+          [ -f payload/Payload~ ] && 7z x -y -opayload2 payload/Payload~ > /dev/null || true
           find bezel -iname '*.png' | sed 's#^#BEZEL #' | head -60
           find . -name 'SF-Pro-Display-Bold.otf' | head -3
       - name: Frame

@@ -24,13 +24,7 @@ struct OnboardingView: View {
     /// from the edge lead back to the welcome; the welcome itself has no way back.
     enum Step: Hashable { case access }
 
-    @State private var path: [Step]
-
-    /// `path`: the pages pushed at the start; the app always starts on the welcome (`[]`), the
-    /// image tests draw the access page too (`ScreenImageTests`, S5).
-    init(path: [Step] = []) {
-        _path = State(initialValue: path)
-    }
+    @State private var path: [Step] = []
     /// The iOS question is open (a second tap on "Weiter" does not ask twice).
     @State private var asking = false
     /// The analysis is started (a second tap does not start it twice).

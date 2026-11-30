@@ -231,14 +231,13 @@ Actions > **TestFlight feedback** > Run workflow.
 
 ## UI-Tests: nur betroffene Gruppen (Regel Fuchs, 17.11.2026)
 
-Die UI-Tests laufen in fünf Gruppen (`.github/ui-groups.json`): große Mediathek und
+Die UI-Tests laufen in sechs Gruppen (`.github/ui-groups.json`): große Mediathek und
 Durchklick-Test (`large-library`, seit 27.11.: nicht in Pull Requests, sondern vor jedem Upload,
-nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen iPhone
-(`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
-`docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
+nachts um 02:10 UTC auf main und von Hand), Barrierefreiheit auf dem kleinen iPhone
+(`accessibility`), Kontrast auf dem kleinen iPhone (`contrast`), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit S5 drei Gruppen gleichzeitig; mit
-dem Mac-Job „Core and app tests hard (macOS)“ sind das vier der fünf Macs des Kontos (vorher alle fünf).
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet vier Gruppen gleichzeitig; mit
+dem Mac-Job „Core and app tests hard (macOS)“ sind das fünf Macs, so viele, wie das Konto zugleich hat.
 `contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 30
 Min.), auf dem Mac, den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
 (seit 27.11. abends). Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
@@ -402,7 +401,7 @@ Testcode gibt.
   zählt die Einträge (`TIME_LIMIT_ENTRIES`, davon offen). Eine neue oder kürzere Grenze braucht
   nichts. Nicht gesehen werden eine ganz gelöschte Grenze und eine aus Variablen berechnete.
 - **TestFlight**: der Lauf ruft die UI-Tests mit „auto“ auf (kleines Tor: nur `flow-full` und
-  `contrast`, Abschnitt „Zwei Tore“). Vor dem Hochladen prüft der Job
+  `accessibility`, Abschnitt „Zwei Tore“). Vor dem Hochladen prüft der Job
   **UI gate** auf Linux, dass jede Gruppe des Tors für genau diese App und ihren Testcode grün
   ist (aus diesem Lauf oder einem früheren) und keine dafür rot war. Seine Zusammenfassung nennt jede
   übernommene Gruppe mit Lauf und Commit und listet deren wackelnde Tests (Test erst in der
@@ -424,7 +423,7 @@ Testcode gibt.
   in beiden Modi. Für die Freigabe eines Commits, der nur schnelle Läufe hat: „UI flow“ von
   Hand ohne `quick` starten; dann laufen alle Gruppen ohne volles Grün für diesen Stand.
 - Von Hand: Actions > **UI flow** > Run workflow, Feld **groups**: `auto` (Vorgabe), `all`
-  (alle Gruppen) oder Gruppennamen (`large-library contrast flow-other device flow-full`), und
+  (alle Gruppen) oder Gruppennamen (`large-library accessibility flow-other device flow-full`), und
   **quick** (aus = voller Lauf). In **TestFlight** gibt es dafür **ui_groups** (`auto` oder
   `all`); TestFlight läuft immer voll.
 
@@ -712,7 +711,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `accessibility` (Barrierefreiheit und Kontrast auf dem kleinen iPhone; bis 27.11. nur `contrast`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür | alle Gruppen, gleiche Regeln |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
@@ -767,7 +766,7 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
 - **Nicht in `nightly.yml`**: dessen Jobs sind seit 18.11. bewusst unverändert der Vergleichslauf
   für den StoreKit-Fall („no product“), und ein TestFlight-Build braucht die Laufnummern von
   `testflight.yml` (Build-Nummer) und dessen Gruppe `testflight`.
-- **Kleines Tor = CI + `flow-full` + `contrast` + Härtetest + Release-Kurztest**, rund 70 Minuten
+- **Kleines Tor = CI + `flow-full` + `accessibility` + Härtetest + Release-Kurztest**, rund 70 Minuten
   bis zum Upload-Job. Den Härtetest verlangen deine Regel vom 17.11. und Entscheidung 4 vor jedem
   Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der Härtetest (rund 45
   Minuten nach CI), nicht die UI-Tests; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.

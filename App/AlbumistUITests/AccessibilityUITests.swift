@@ -1,17 +1,9 @@
 import XCTest
 import UIKit
 
-/// Accessibility run on its own small iPhone (UI group "contrast", iPhone SE size, Reduce
-/// Motion on; see `.github/ui-groups.json`). Unlike the UI flow, which only prints what the
-/// audit finds, this test FAILS on real findings.
-///
-/// Since rebuild stage S5 (29.11.2026) it is one pass, `test6_MainScreensAuditedOnce`: Apple's
-/// audit once over each main screen where it opens. The five walks before (test1-5: onboarding,
-/// English, largest text in dark mode with the sorting show, landscape, Increase Contrast; 25-45
-/// Mac minutes in two groups, and the contrast audit hung at the scrolled "lower" positions on
-/// busy Macs, A28) are image tests in the app's unit tests (`App/AlbumistTests/ScreenImageTests`):
-/// the checks of our own below run there on every screen and variant in seconds, and only the
-/// audit and the tree check of the screens this pass opens run here (docs/TEST_PLAN.md, "S5").
+/// Accessibility run on its own small iPhone (CI job "Accessibility", iPhone SE size, Reduce
+/// Motion on; see `.github/workflows/ui.yml`). Unlike the UI flow, which only prints what the
+/// audit finds, these tests FAIL on real findings:
 ///
 /// Failing audit types (`performAccessibilityAudit`):
 /// - `.contrast` "Contrast failed" (clearly below WCAG AA)
@@ -163,34 +155,40 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Tests
 
-    /// Apple's audit of the calm main screens (rebuild stage S5, 29.11.2026), in two launches on
-    /// the small iPhone with Reduce Motion: German, light, default text size, and English, dark,
-    /// the largest accessibility size (as test1-3 audited them before S5). Each time the start
-    /// page after the analysis, an area's suggestions and one suggestion, the starter plan, the
-    /// atlas, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
-    /// simulator (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
-    /// The audit's retry rule is the one of CLAUDE.md (`afterTwoHangs`, `contrastHangRetry`).
-    /// Increase Contrast, the largest iPhone and the screens the short walk does not open are
-    /// image tests (`ScreenImageTests`), with the checks of our own listed above.
-    func test6_MainScreensAuditedOnce() {
+    /// First start at the largest accessibility text size in dark mode: every onboarding step,
+    /// then the demo library and its analysis, which the later tests use.
+    func test1_OnboardingAtLargestTextInDarkMode() {
         continueAfterFailure = true
-        launch()
-        // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
-        if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) { check("audit onboarding welcome") }
-        onboardAndSeed(checking: false)
-        walk("audit", .german, short: true)
-        auditSearch("audit")
-        launch(english: true, textSize: Self.largestText, dark: true)
-        walk("audit en xxxl dark", .english, english: true, short: true)
-        auditSearch("audit en xxxl dark", english: true)
-        finish("main screens audited once")
+        UITestOnboarding.accessibilityOnboarding.starts()
+        // Test 1 runs first on a freshly erased simulator (ui.yml; a repeat after a simulator
+        // failure erases it again), so it always meets the welcome screen and checks every step.
+        // An issue that ends the method early must not let it pass without its later checks.
+        let end = UITestOnboarding.accessibilityOnboarding.finished
+        addTeardownBlock {
+            if !FileManager.default.fileExists(atPath: end.path) {
+                print("UI_STEP_MISSING accessibility onboarding reached its end")
+                XCTFail("test1_OnboardingAtLargestTextInDarkMode stopped before its end")
+            }
+        }
+        launch(textSize: Self.largestText, dark: true)
+        if !onboardAndSeed(checking: true) {
+            print("UI_STEP_MISSING onboarding")
+            XCTFail("test1 must start on a fresh simulator: no welcome screen, so the onboarding was not checked")
+        }
+        check("start page after first analysis")
+        UITestOnboarding.accessibilityOnboarding.ends()
+        finish("onboarding")
     }
 
-    private func auditSearch(_ tag: String, english: Bool = false) {
-        guard tap(searchTabButton(), "\(tag) search tab") else { return }
-        UITestWait.appears(app.searchFields.firstMatch, "\(tag) search field shown", timeout: 10)
-        UITestWait.never("\(tag) no keyboard before the search field is tapped", for: 1) { app.keyboards.firstMatch.exists }
-        check("\(tag) search", english: english)
+    /// Test 1 did not reach its end (or did not run): onboarding, demo library and analysis
+    /// first, without audits, so one cut-off test 1 does not fail every later test (run
+    /// 43823834271: a timed-out query ended test 1 while the demo library was being created,
+    /// and tests 2 to 4 found no suggestions).
+    private func completeOnboardingIfCutOff(_ test: String) {
+        guard !UITestOnboarding.accessibilityOnboarding.reachedItsEnd else { return }
+        print("UI_FACT \(test): test 1 did not reach its end, onboarding and demo library first")
+        launch()
+        onboardAndSeed(checking: false)
     }
 
     /// Onboarding, demo library and its analysis, when the app is at its first start. Test 1
@@ -236,6 +234,61 @@ final class AccessibilityUITests: XCTestCase {
             UITestOnboarding.finishInterruptedAnalysis(app, in: test)
         }
         return welcome
+    }
+
+    /// The main screens in English at the default text size, light mode: nothing German left,
+    /// nothing clipped, contrast and labels as in German. Runs before anything is applied, so
+    /// no album names from a German run are on screen.
+    func test2_EnglishMainScreens() {
+        continueAfterFailure = true
+        completeOnboardingIfCutOff("test2")
+        launch(english: true)
+        walk("en", .english, english: true)
+        finish("english")
+    }
+
+    /// Largest accessibility text size, dark mode, Reduce Motion (set for this simulator by
+    /// the workflow): every main screen, then the starter set is applied, so the sorting show,
+    /// the result and the change receipt are checked too.
+    func test3_LargestTextDarkModeReduceMotion() {
+        continueAfterFailure = true
+        completeOnboardingIfCutOff("test3")
+        launch(textSize: Self.largestText, dark: true)
+        walk("xxxl", .german, applyStarter: true)
+        finish("largest text")
+    }
+
+    /// The small iPhone turned sideways. Version 1 is portrait only (Fuchs 15.11.2026,
+    /// `UISupportedInterfaceOrientations` in App/project.yml): the app must stay upright and
+    /// whole while the device lies on its side. (UI run on PR #12, 20.11.: the wait for a
+    /// landscape layout timed out, because the app rightly never turns.)
+    func test4_Landscape() {
+        continueAfterFailure = true
+        completeOnboardingIfCutOff("test4")
+        launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        UITestWait.until("device turned to landscape", timeout: 10) {
+            XCUIDevice.shared.orientation == .landscapeLeft
+        }
+        _ = UITestWait.never("app turned although it is portrait only", for: 3) {
+            let window = app.windows.firstMatch
+            return window.exists && window.frame.width > window.frame.height
+        }
+        walk("landscape", .german, short: true)
+        finish("landscape")
+    }
+
+    /// Increase Contrast and Reduce Transparency (switched on by the workflow before this test
+    /// runs on its own), light and dark: the high-contrast colour variants must hold everywhere.
+    func test5_IncreasedContrastAndReducedTransparency() {
+        continueAfterFailure = true
+        launch()
+        onboardAndSeed(checking: false)
+        walk("contrast light", .german, short: true)
+        launch(dark: true)
+        walk("contrast dark", .german, short: true)
+        finish("increased contrast")
     }
 
     // MARK: Walk

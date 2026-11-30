@@ -22,10 +22,13 @@ extension UITestScreens {
             !app.buttons["Pause"].exists && line(app).exists
         }
 
-        /// Opens the sheet "Analyse" from the start page's line; true once its headline shows.
+        /// Opens the sheet "Analyse" from the start page's line; true once its "Fertig" shows, by its
+        /// identifier, in any language (test6 opens it in its English largest-text walk; the
+        /// German headline did not match there, second review of S5).
         @discardableResult
         static func openSheet(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
-            if app.buttons["analysis.summary.done"].exists { return headline(app).waitForExistence(timeout: timeout) }
+            let done = app.buttons["analysis.summary.done"]
+            if done.exists { return true }
             let row = line(app)
             guard row.waitForExistence(timeout: timeout) else {
                 print("UI_FACT no analysis line (analysis.summary, analysis.finished) to open the sheet \"Analyse\"")
@@ -33,7 +36,7 @@ extension UITestScreens {
             }
             Cards.reach(row, in: app)
             row.tap()
-            return headline(app).waitForExistence(timeout: timeout)
+            return done.waitForExistence(timeout: timeout)
         }
 
         /// Closes the sheet "Analyse" if it is open.
@@ -45,13 +48,9 @@ extension UITestScreens {
         }
 
         /// The sheet's headline: "Alle N Fotos analysiert", "N von M Fotos analysiert" or
-        /// "Analyse aktuell", in English "All N photos analyzed", "N of M photos analyzed" or
-        /// "Analysis up to date" (test6 opens it in its English largest-text walk; second review
-        /// of S5). The line on the page is a button, never a text.
+        /// "Analyse aktuell" (the line on the page is a button, never a text).
         static func headline(_ app: XCUIApplication) -> XCUIElement {
-            let format = "label ENDSWITH %@ OR label == %@ OR label ENDSWITH %@ OR label == %@"
-            return app.staticTexts.matching(NSPredicate(format: format, "Fotos analysiert", "Analyse aktuell",
-                                                        "photos analyzed", "Analysis up to date")).firstMatch
+            app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@ OR label == %@", "Fotos analysiert", "Analyse aktuell")).firstMatch
         }
 
         /// A snapshot of `element`, tried three times half a second apart: the count changes
@@ -102,7 +101,8 @@ extension UITestScreens {
             }
             // "58 von 246 Fotos analysiert" or "Analyse fertig": the sheet says how far, and what
             // could not be read.
-            guard openSheet(app) else {
+            // Open, and its (German) headline there: the counts are read from it.
+            guard openSheet(app), headline(app).waitForExistence(timeout: 10) else {
                 closeSheet(app)
                 print("UI_FACT analysis: '\(lineLabel)' and the sheet \"Analyse\" did not open")
                 return Counts(label: lineLabel, analyzed: 0, photos: 0, unreadable: 0, loads: lineLoads, readFailed: true)

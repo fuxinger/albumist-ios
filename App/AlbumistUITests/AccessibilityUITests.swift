@@ -570,12 +570,14 @@ final class AccessibilityUITests: XCTestCase {
         // sheet and fade transitions move no frame and are not seen here: the callers wait for
         // the screen's own elements, and `confirmContrast` measures a contrast failure again.
         // The snapshot that showed the screen still is the one the tree checks read.
-        var still: (any XCUIElementSnapshot)?
         pullSliverIntoView(screen)
-        switch UITestWait.screenAtRest(app, "\(screen) at rest") {
-        case .still(let root): still = root
-        case .moving: break // failed in the wait
-        case .unread: print("A11Y_WARN \(screen) | not checked at rest: no snapshot")
+        var still = rested(screen, "at rest")
+        // At rest the page may show a sliver the pull did not leave while it still moved (A28
+        // third time, Z25, UI run 46358257049): looked for again on every screen, after the rest.
+        if let sliver = sliverAtTop() {
+            print("A11Y_CONTRAST_SLIVER \(screen) at rest: \(sliver)")
+            pullSliverIntoView(screen)
+            still = rested(screen, "at rest after the sliver")
         }
         answerLateNotificationAlert(before: screen)
         shot("a11y-" + slug(screen))
@@ -593,6 +595,18 @@ final class AccessibilityUITests: XCTestCase {
         }
         auditFailures = []
         screenFailures = []
+    }
+
+    /// The screen's snapshot once it stands still (`UITestWait.screenAtRest`), nil when it moved
+    /// on (failed in the wait) or could not be read.
+    private func rested(_ screen: String, _ what: String) -> (any XCUIElementSnapshot)? {
+        switch UITestWait.screenAtRest(app, "\(screen) \(what)") {
+        case .still(let root): return root
+        case .moving: return nil // failed in the wait
+        case .unread:
+            print("A11Y_WARN \(screen) | not checked at rest: no snapshot")
+            return nil
+        }
     }
 
     /// Frames of the system's Liquid Glass chrome: navigation bars, tab bar, toolbars and

@@ -58,6 +58,15 @@ a workflow command. Tester e-mail addresses and names are never requested (publi
 The job summary only ever shows the counts table, also in modes full and encrypted (summaries
 are kept about 90 days); tester content is only in report.md inside the 7-day artifact (full) or
 inside the encrypted file (encrypted).
+
+Diagnostics of the App Store versions (asc_diagnostics.py; skipped with --no-diagnostics): recurring
+hangs, disk writes and slow launches Apple found at customers (signatures), their call stacks and
+Apple's power and performance metrics of the newest live versions. Counts only in mode counts and
+in the job summary; in modes full and encrypted also diagnostics.md and diagnostics/*.json beside
+report.md (so inside the artifact or the encrypted file). The API has no crash logs of App Store
+builds. Before the first version is live: one line, no error. They run before the encryption with a
+time budget and one retry per request, and never touch the feedback part. A 401/403 (the key's
+role) is a warning; Apple failing, the budget running out or odd data give exit 1.
 API calls never follow redirects (a 3xx is an error), so the JWT and the GitHub token cannot be
 passed on to another URL; network errors, 429 and 5xx are retried.
 
@@ -231,7 +240,7 @@ class Client:
             self.mask(self._token)
         return self._token
 
-    def get(self, path_or_url, params=None, what="App Store Connect"):
+    def get(self, path_or_url, params=None, what="App Store Connect", accept="application/json"):
         url = path_or_url if path_or_url.startswith("https://") else f"{API}{path_or_url}"
         if not url.startswith(API + "/"):
             raise ValueError("refusing to send the API token to another host")
@@ -240,7 +249,7 @@ class Client:
         for attempt in range(self.retries + 1):
             try:
                 status, headers, body = self.transport("GET", url, {"Authorization": f"Bearer {self.token()}",
-                                                                   "Accept": "application/json"})
+                                                                   "Accept": accept})
             except (urllib.error.URLError, OSError) as error:     # timeouts, resets, DNS: like a 5xx
                 if attempt >= self.retries:
                     raise RuntimeError(f"{what}: no connection ({one_line(error, 200)})") from None
@@ -885,9 +894,10 @@ def older_than(since):
     return stop
 
 
-def fetch(client, bundle_id, out_dir, max_items, download_fn=download, full=False, since=None):
+def fetch(client, bundle_id, out_dir, max_items, download_fn=download, full=False, since=None, found=None):
     """Fetches both sections; returns (app name, screenshots, crashes, errors, access_denied, totals),
-    totals being Apple's meta.paging.total per section when it sent one.
+    totals being Apple's meta.paging.total per section when it sent one. A dict found gets the app's
+    id under "id" (for the diagnostics) as soon as the app is known.
     Without full only the build and date of each submission are requested; nothing is downloaded
     and nothing is written. With since (an aware datetime) only submissions created since then."""
     apps = client.get("/v1/apps", {"filter[bundleId]": bundle_id, "fields[apps]": "bundleId,name"}, "apps")["data"]
@@ -895,6 +905,8 @@ def fetch(client, bundle_id, out_dir, max_items, download_fn=download, full=Fals
     if not apps:
         raise AppMissing(f"no app with bundle id {bundle_id} visible to this key")
     app = apps[0]
+    if found is not None:
+        found["id"] = str(app.get("id") or "")
     name = f"{(app.get('attributes') or {}).get('name') or bundle_id} ({bundle_id})"
     errors, denied, totals = [], False, {}
     screenshots, crashes = [], []
@@ -978,6 +990,8 @@ def main(argv=None):
                         help="encrypted: only submissions of the last DAYS days")
     parser.add_argument("--max-items", type=int, default=200, help="per section, newest first")
     parser.add_argument("--summary", help="also write the report here (GITHUB_STEP_SUMMARY)")
+    parser.add_argument("--no-diagnostics", action="store_true",
+                        help="skip the power and performance diagnostics of the App Store versions")
     parser.add_argument("--mode", choices=["counts", "full", "encrypted"], default="counts",
                         help="counts: numbers per build only; full: comments, screenshots, crash logs "
                              "(refused unless GitHub reports the repository GITHUB_REPOSITORY as private); "
@@ -1033,10 +1047,10 @@ def run(args, out_dir, work, cert_der):
     generated = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now))
     since = (datetime.datetime.fromtimestamp(now, datetime.timezone.utc) - datetime.timedelta(days=args.days)
              if encrypted else None)
-    totals = {}
+    totals, found = {}, {}
     try:
         app, screenshots, crashes, errors, denied, totals = fetch(client, args.bundle_id, out_dir, args.max_items,
-                                                                  full=full, since=since)
+                                                                  full=full, since=since, found=found)
     except AccessError as error:
         app, screenshots, crashes, errors, denied = args.bundle_id, [], [], [str(error)], True
     except AppMissing as error:
@@ -1053,6 +1067,9 @@ def run(args, out_dir, work, cert_der):
             errors.append(f"report.md: {one_line(error, 300)}")
         with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8", errors="replace") as handle:
             handle.write(report)
+    diagnostics = None
+    if found.get("id") and not getattr(args, "no_diagnostics", False):
+        diagnostics = run_diagnostics(client, found["id"], out_dir, full, generated)
     sealed = ""
     if encrypted:
         with open(os.path.join(out_dir, "submissions.json"), "w", encoding="utf-8") as handle:
@@ -1076,6 +1093,12 @@ def run(args, out_dir, work, cert_der):
     else:
         summary = render_counts(app, screenshots, crashes, errors, generated, totals, args.max_items,
                                 details="full" if full else None)
+    if diagnostics is not None:
+        try:
+            summary += "\n\n" + diagnostics_module().render_summary(diagnostics)
+        except Exception as error:        # noqa: BLE001  (odd data from Apple must not cost the summary)
+            diagnostics["errors"].append(f"Diagnose-Zusammenfassung: {type(error).__name__}")
+            summary += "\n\n## Diagnose der App-Store-Versionen\n\nZusammenfassung nicht erstellt.\n"
     if args.summary:
         with open(args.summary, "a", encoding="utf-8", errors="replace") as handle:
             handle.write(summary[:SUMMARY_LIMIT] + "\n")
@@ -1089,16 +1112,78 @@ def run(args, out_dir, work, cert_der):
     print(f"ASC_FEEDBACK mode={args.mode} screenshots={len(screenshots)} "
           f"screenshot_files={sum(len(e['files']) for e in screenshots)} crashes={len(crashes)} "
           f"crash_logs={sum(1 for e in crashes if e['file'])} errors={len(errors)}"
-          + (f" encrypted={sealed}" if encrypted else ""))
+          + (f" encrypted={sealed}" if encrypted else "")
+          + diagnostics_counts(diagnostics, getattr(args, "no_diagnostics", False)))
     if client.rate_limit:
         print(f"ASC rate limit: {one_line(client.rate_limit, 120)}")
     for message in errors:
         print(f"::error title=App Store Connect::{one_line(message, 900)}")
+    # A 401/403 is the key's role (the owner's decision in App Store Connect, before the launch
+    # perhaps not yet needed): a warning, so the daily run does not turn red for it every day.
+    # Apple failing, the time budget and anything else: an error.
+    for message in (diagnostics or {}).get("access_errors") or []:
+        print(f"::warning title=App Store Connect diagnostics::{one_line(message, 900)}")
+    diagnostic_errors = (diagnostics or {}).get("errors") or []
+    for message in diagnostic_errors:
+        print(f"::error title=App Store Connect diagnostics::{one_line(message, 900)}")
     if encrypted and not sealed:
         return 5
     if denied:
         return 2
-    return 1 if errors else 0
+    return 1 if errors or diagnostic_errors else 0
+
+
+def diagnostics_module():
+    """asc_diagnostics, which imports its helpers from this file: when this file runs as a script it
+    is __main__, so it is registered as asc_feedback first (else a second copy would be loaded and
+    its AccessError would not be the one Client raises)."""
+    sys.modules.setdefault("asc_feedback", sys.modules[__name__])
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import asc_diagnostics
+    return asc_diagnostics
+
+
+def run_diagnostics(client, app_id, out_dir, full, generated=""):
+    """Signature counts of the live App Store versions; with full (modes full and encrypted) also call
+    stacks, metrics and diagnostics.md in out_dir, so they travel inside the same artifact or
+    encrypted file as the feedback. They run before the encryption: one retry per request instead of
+    four (plus the module's time budget), and any failure, of whatever kind, becomes an error of the
+    result (its type name only: the text could quote Apple's data), never of the feedback."""
+    retries = getattr(client, "retries", None)
+    try:
+        if retries is not None:
+            client.retries = 1
+        module = diagnostics_module()
+        result = module.fetch_diagnostics(client, app_id, out_dir if full else None, details=full)
+        if full:
+            try:
+                report = module.render_report(result, generated)
+            except Exception as error:    # noqa: BLE001
+                report = "# Diagnose der App-Store-Versionen\n\n**Fehler:** Bericht nicht erstellt.\n"
+                result["errors"].append(f"diagnostics.md: {type(error).__name__}")
+            with open(os.path.join(out_dir, "diagnostics.md"), "w", encoding="utf-8", errors="replace") as handle:
+                handle.write(report + "\n")
+        return result
+    except Exception as error:            # noqa: BLE001  (the feedback must still be encrypted and sent)
+        known = (LookupError, RuntimeError, OSError, subprocess.CalledProcessError)
+        text = one_line(error, 400) if isinstance(error, known) else type(error).__name__
+        return {"versions": [], "metrics": None, "metrics_note": "", "note": "", "access_errors": [],
+                "errors": [f"Diagnose: {text}"]}
+    finally:
+        if retries is not None:
+            client.retries = retries
+
+
+def diagnostics_counts(result, switched_off=False):
+    """Counts for the log line (never signature text)."""
+    if result is None:
+        return " diagnostics=off" if switched_off else " diagnostics=no-app"
+    versions = result.get("versions") or []
+    return (f" diagnostic_versions={len(versions)} "
+            f"diagnostic_signatures={sum(len(v.get('signatures') or []) for v in versions)} "
+            f"diagnostic_errors={len(result.get('errors') or [])}")
 
 
 if __name__ == "__main__":

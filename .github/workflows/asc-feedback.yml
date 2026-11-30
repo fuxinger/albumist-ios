@@ -15,6 +15,14 @@ name: TestFlight feedback
 # the rule main only, only fetch-env runs, in the environment. Any other rule: red, no fetch.
 # Without the secrets the run stops after one quick check.
 #
+# The same run also fetches the diagnostics of the versions that are live in the App Store
+# (.github/scripts/asc_diagnostics.py): recurring hangs, disk writes and slow launches Apple found
+# at customers who share analytics, their call stacks, and Apple's power and performance metrics
+# (launch time, hang rate, memory, battery, terminations) of the newest versions, so no Mac with
+# Xcode's Organizer is needed (docs/launch/PHASED_RELEASE.md). They follow the mode below:
+# counts only in the summary, details in the same encrypted file as the feedback. Apple's API has
+# no crash logs of App Store builds. Before the first version is live it is one line, no error.
+#
 # Three modes. "encrypted" is the schedule and the default: comments, device data, screenshots and
 # crash logs of the last 14 days are packed into one tar under $RUNNER_TEMP and encrypted with
 # openssl cms (RSA-OAEP SHA-256, AES-256-CBC) to the certificate .github/feedback-recipient.pem.

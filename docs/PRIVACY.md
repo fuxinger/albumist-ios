@@ -131,6 +131,14 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   Einstellungen unter „Datenschutz“. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
+- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den
+  Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
+  Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
+  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Fotos, Album- und Ortsnamen und die
+  Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über
+  die Kartenbilder. Die Karte folgt demselben Schalter
+  „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
+  Offline-Karte der Länder (A43, 29.11.2026).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über
   Apples Fotosystem geladen.
 - **App Store (StoreKit):** einmaliger Kauf, abgewickelt von Apple.
@@ -149,7 +157,7 @@ abschaltbar). Das gerenderte Bild hat keine EXIF- oder GPS-Daten.
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |
 |---|---|
-| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder (abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
+| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
 | Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme) und MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |

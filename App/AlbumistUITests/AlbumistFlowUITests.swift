@@ -765,7 +765,7 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         print("UI_FACT suggestions on the start page \(ready) after \(Int(Date().timeIntervalSince(offers))) s")
         // The demo library holds 12 trips; "1 Reisen" was a real detection bug.
-        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dein Reise-Atlas")).firstMatch
+        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Deine Welt")).firstMatch
         if teaser.waitForExistence(timeout: 10) {
             print("UI_FACT atlas \(teaser.label)")
             let trips = teaser.label.firstMatch(of: #/(\d+) Reise/#).flatMap { Int($0.1) } ?? 0
@@ -1051,8 +1051,10 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1b_AtlasLibrarySearch() {
         continueAfterFailure = true
         prepare()
-        // Travel atlas
-        if tap(button("Reise-Atlas"), "open atlas", timeout: 30) {
+        // Travel atlas: since A43 the card "Deine Welt" opens the map, and its "Alle Länder als
+        // Liste" the atlas with the list of countries (the map itself: WorldMapUITests).
+        if tap(app.buttons["startPage.atlas"], "open Deine Welt", timeout: 30),
+           tap(app.buttons["worldmap.countryList"], "open atlas", timeout: 30) {
             UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas screen", timeout: 30)
             // pacing: the map draws its tiles for the screenshot (the screen is there)
             sleep(3)

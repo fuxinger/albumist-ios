@@ -1971,12 +1971,52 @@
         }
       }
     },
-    "Karte" : {
+    "Alle Länder als Liste" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map"
+            "value" : "All Countries as a List"
+          }
+        }
+      }
+    },
+    "Karte öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Map"
+          }
+        }
+      }
+    },
+    "Öffnet die Karte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the map"
+          }
+        }
+      }
+    },
+    "Atlas öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Atlas"
+          }
+        }
+      }
+    },
+    "Öffnet den Reise-Atlas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the travel atlas"
           }
         }
       }
@@ -1997,26 +2037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Photos Found"
-          }
-        }
-      }
-    },
-    "Mehr" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
-          }
-        }
-      }
-    },
-    "Messwerte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Measurements"
           }
         }
       }
@@ -3697,16 +3717,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacy"
-          }
-        }
-      }
-    },
-    "Dein Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Travel Atlas"
           }
         }
       }

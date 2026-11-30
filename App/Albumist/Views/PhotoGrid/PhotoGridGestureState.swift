@@ -373,7 +373,7 @@ final class PhotoGridTicker: NSObject {
         last = nil
         let link = CADisplayLink(target: self, selector: #selector(step(_:)))
         // Never below 60 (review L13); an iPhone stays at 60 Hz until the map's wave 1 decides
-        // `CADisableMinimumFrameDurationOnPhone` (docs/IMPROVEMENTS.md, MapPrototypeGateTests).
+        // `CADisableMinimumFrameDurationOnPhone` (docs/IMPROVEMENTS.md, PhotoGridSourceTests).
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link

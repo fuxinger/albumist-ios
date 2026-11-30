@@ -345,7 +345,7 @@ struct PhotoGridSourceTests {
     /// Scrolling by itself steps with the screen, never below 60 times a second (review L13): the
     /// frame clock asks for up to 120 Hz. The app's Info.plist does not unlock more than 60 Hz on an
     /// iPhone (`CADisableMinimumFrameDurationOnPhone` changes every animation; the map decides it in
-    /// wave 1, MapPrototypeGateTests).
+    /// wave 1; checked here since the map prototype left with A43).
     @Test func scrollingByItselfStepsWithTheScreen() throws {
         let start = Self.squeezed(try Self.body(["final class PhotoGridTicker", "func start("], in: Self.state))
         #expect(start.contains("link.preferredFrameRateRange=CAFrameRateRange(minimum:60,maximum:120,preferred:120)"), "\(start)")

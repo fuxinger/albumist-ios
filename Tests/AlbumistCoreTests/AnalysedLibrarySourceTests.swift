@@ -178,7 +178,7 @@ struct AnalysedLibrarySourceTests {
     @Test func everyPreparationAsksForTheAnalysedLibrary() throws {
         let flag = "UITestOnboarding.analysedLibrary"
         let files = ["AccessibilityUITests", "AlbumistFlowUITests", "AlbumistLockedUITests", "DeviceConditionUITests", "FrameUITests",
-                     "MapPrototypeUITests", "PerformanceUITests", "PhotoGridUITests", "SearchUITests", "ShowAndHandwritingUITests"]
+                     "PerformanceUITests", "PhotoGridUITests", "SearchUITests", "ShowAndHandwritingUITests", "WorldMapUITests"]
         var missing: [String] = []
         for file in files {
             let source = try AppSource.read("App/AlbumistUITests/\(file).swift")

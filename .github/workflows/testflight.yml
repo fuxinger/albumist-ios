@@ -302,7 +302,7 @@ jobs:
   tsan:
     name: Thread Sanitizer
     # Data races in the core package before every upload (owner's decision 16.11.2026; Linux
-    # only, no Mac time, about 25 min next to the UI flow). The app's unit tests under TSan run
+    # only, no Mac time, about 25 min, up to 50 on a slow runner, next to the UI flow). The app's unit tests under TSan run
     # in the nightly pass (Mac time).
     needs: check
     if: needs.check.outputs.ready == 'true'

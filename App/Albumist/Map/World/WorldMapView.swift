@@ -11,8 +11,17 @@ import AlbumistMap
 /// Opened from the start page's card "Deine Welt" in every build (A43, U-05; Fuchs approved the
 /// draft on 29.11.2026). The country list stays one tap away: "Alle Länder als Liste" in the sheet.
 struct WorldMapView: View {
+    /// Where the map opens (A69, Fuchs 30.11.2026: the tiles of the travel atlas open the map).
+    enum Start: Hashable {
+        /// All trips.
+        case home
+        /// One trip, its sheet with "Reise abspielen".
+        case trip(AlbumistID)
+    }
+
     /// Asked for the country list: the map closes and the caller opens the atlas list.
     var onCountryList: (() -> Void)?
+    var start: Start = .home
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,7 +39,18 @@ struct WorldMapView: View {
         let id = UUID()
         let trip: MapTrip
         let film: TripFilm
+        /// The camera's moves, from the map as the sheet showed the trip.
+        let camera: TripFilmCamera
+        /// Each station's card, worked out once (`TripFilmOverlay.Card`).
+        let cards: [TripFilmOverlay.Card]
         let clock = FilmClock()
+
+        init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
+            self.trip = trip
+            self.film = film
+            camera = TripFilmCamera(film: film, startCoveredShare: WorldMapCamera.coveredShare)
+            cards = TripFilmOverlay.Card.cards(trip, film, photos)
+        }
     }
 
     var body: some View {
@@ -41,6 +61,7 @@ struct WorldMapView: View {
                         if let playing {
                             TripFilmOverlay(layer: .route, playing: playing, photos: data.photos(playing.trip), reader: reader)
                                 .id(playing.id)
+                                .task(id: playing.id) { await driveCamera(playing) }
                         }
                     }
             }
@@ -68,6 +89,8 @@ struct WorldMapView: View {
         .task {
             await data.load(model)
             showAll(animated: false)
+            // A trip that is gone since (a new run) opens all trips.
+            if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }
         }
     }
 
@@ -78,7 +101,8 @@ struct WorldMapView: View {
     // MARK: The map
 
     private var map: some View {
-        // During the film the camera stays still: the route is drawn on the screen over it.
+        // During the film the camera travels with it (`driveCamera`): the route is drawn on the
+        // screen over the map, nobody else moves it.
         Map(position: $position, interactionModes: playing == nil ? .all : []) {
             if playing == nil {
                 ForEach(groups) { group in
@@ -197,13 +221,47 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
-        playing = PlayingFilm(trip: trip, film: film)
-        let region = WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size,
-                                           covered: TripFilmOverlay.coveredShare)
+        playing = PlayingFilm(trip: trip, film: film, photos: data.photos(trip))
+        // With Reduce Motion the camera stays on the whole trip; otherwise it travels with the
+        // film (`driveCamera`), from where the map is now.
         if reduceMotion {
-            position = .region(region)
-        } else {
-            withAnimation(.easeInOut(duration: TripFilm.flyInSeconds)) { position = .region(region) }
+            // The whole trip above the photo card.
+            position = .region(filmRegion(TripFilmCamera(film: film).stillOverview))
+        }
+    }
+
+    private func filmRegion(_ view: TripFilmCamera.View) -> MKCoordinateRegion {
+        WorldMapCamera.region(center: view.center, widthMeters: view.widthMeters, size: size, covered: view.coveredShare)
+    }
+
+    /// Moves the map with the film (`TripFilmCamera`, Fuchs 30.11.2026): each move is handed to
+    /// the map as one animation when its time comes; a pause stops the camera where it is (as
+    /// `camera(at:)` says), and going on starts the running move again for the time it has left.
+    /// Ends after the last move, or when the film closes or plays again (a new `PlayingFilm`).
+    private func driveCamera(_ playing: PlayingFilm) async {
+        guard !reduceMotion else { return }
+        let camera = playing.camera
+        var applied: Int?
+        var wasRunning = true
+        while !Task.isCancelled {
+            let running = playing.clock.isRunning
+            switch camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied) {
+            case .keep:
+                break
+            case .animate(let index, let view, let seconds):
+                withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }
+                applied = index
+            case .hold(let view):
+                position = .region(filmRegion(view))
+                applied = nil
+            case .finished:
+                // Lands on the whole route even if the last zoom was cut short in the background (second review, round 2).
+                position = .region(filmRegion(camera.camera(at: camera.end)))
+                return
+            }
+            wasRunning = running
+            // Paused: a slower look at the clock is enough.
+            try? await Task.sleep(for: .milliseconds(running ? 40 : 200))
         }
     }
 
@@ -212,6 +270,9 @@ struct WorldMapView: View {
         if case .trip(let id) = selection, let trip = data.trip(id) {
             let film = data.film(trip)
             move(to: WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size), seconds: 0.8)
+        } else if selection == .home {
+            // Played from the list (A69): the map goes back to all trips, as the sheet shows them.
+            showAll(animated: true)
         }
     }
 }

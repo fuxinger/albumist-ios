@@ -56,4 +56,17 @@ struct UsabilityRestSourceTests {
         #expect(library.contains("if let note = bucket.filterNote { Text(note) }"))
         #expect(library.contains(".navigationTitle(\"Unsortiert\")"))
     }
+
+    /// U-13: at the accessibility text sizes the scaled scene made the album's name a few points
+    /// high; there the name stands in the header (capped at AX1, not scaled) and not under the cover.
+    @Test func theSortingShowNamesTheAlbumReadablyAtTheLargestText() throws {
+        let show = try Self.code("App/Albumist/Views/SortingShow.swift")
+        #expect(show.contains("private var namesAbove: Bool { typeSize.isAccessibilitySize }"))
+        let header = try #require(AppSource.body(of: "private var header: some View", in: show))
+        #expect(header.contains("if namesAbove { currentName }"), "\(header)")
+        #expect(header.contains(".dynamicTypeSize(...DynamicTypeSize.accessibility1)"), "\(header)")
+        let name = try #require(AppSource.body(of: "private var currentName: some View", in: show))
+        #expect(name.contains("Text(verbatim: albums[current].title)"), "\(name)")
+        #expect(show.contains("focused: index == current && !namesAbove"))
+    }
 }

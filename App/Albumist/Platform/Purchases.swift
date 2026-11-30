@@ -54,7 +54,16 @@ final class Purchases {
     var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }
     /// A purchase or a restore is in progress (buttons are disabled, the button shows progress).
     private(set) var isPurchasing = false
-    var lastError: String?
+    var lastError: String? {
+        didSet {
+            let next = ErrorAnnouncement.afterSet(errorEvents, new: lastError)
+            if next != errorEvents { errorEvents = next }
+        }
+    }
+    /// For VoiceOver only (senior review 4, V-04; Fable round 1, M2): one more each time an error
+    /// is set, the same words again too, so an error note says each error once (`ErrorNote`).
+    /// Read by nothing that buys, restores or unlocks.
+    private(set) var errorEvents = 0
 
     /// The free albums used, counted per plan (see `FreeAlbumLedger`). Kept in the user
     /// defaults, outside the database, so rebuilding the analysis does not hand out new ones.

@@ -614,6 +614,7 @@ final class MainThreadWatch: @unchecked Sendable {
     /// The main thread's return addresses, read while it is suspended (frame records:
     /// [previous frame pointer, return address], each one higher on the stack).
     private func captureMainStack() -> [UInt]? {
+        #if DEBUG
         guard mainPort != 0, thread_suspend(mainPort) == KERN_SUCCESS else { return nil }
         var count = 0
         var fp: UInt = 0
@@ -658,6 +659,9 @@ final class MainThreadWatch: @unchecked Sendable {
         }
         thread_resume(mainPort)
         return count > 0 ? Array(UnsafeBufferPointer(start: frameBuffer, count: count)) : nil
+        #else
+        return nil
+        #endif
     }
 
     /// Pointer-authentication bits off a code address (none on the simulator; harmless).
@@ -684,8 +688,13 @@ final class MainThreadWatch: @unchecked Sendable {
                                                  UnsafeMutablePointer<Int>?, UInt32) -> UnsafeMutablePointer<CChar>?
 
     nonisolated(unsafe) private static let swiftDemangle: Demangle? = {
+        // Senior review S-07/K6: no dlsym, thread suspension or selector call in the App Store build.
+        #if DEBUG
         guard let handle = dlopen(nil, RTLD_NOW), let found = dlsym(handle, "swift_demangle") else { return nil }
         return unsafeBitCast(found, to: Demangle.self)
+        #else
+        return nil
+        #endif
     }()
 
     private static func demangle(_ name: String) -> String {
@@ -759,6 +768,10 @@ enum MainThreadCheckerProbe {
     /// call from a background thread at compile time; the checker watches the method itself.
     @inline(never)
     static func fireFromBackground(_ view: NSObject) {
+        #if DEBUG
         _ = view.perform(NSSelectorFromString("setNeedsLayout"))
+        #else
+        _ = view
+        #endif
     }
 }

@@ -146,6 +146,6 @@ extension ResultHeadlineTests {
             let en = (entry?["localizations"] as? [String: Any])?["en"] as? [String: Any]
             return (en?["stringUnit"] as? [String: Any])?["value"] as? String
         }
-        #expect(english("Album ergänzt") == "Album extended" && english("Alben ergänzt") == "Albums extended")
+        #expect(english("Album ergänzt") == "Album updated" && english("Alben ergänzt") == "Albums updated")
     }
 }

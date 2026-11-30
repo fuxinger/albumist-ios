@@ -710,7 +710,7 @@ struct InterruptedPlanCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let failure = model.execution.failure {
-                ErrorNote(text: failure)
+                ErrorNote(text: failure, event: model.executionFailures, source: .execution)
             }
         }
         .confirmationDialog("Alles rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {

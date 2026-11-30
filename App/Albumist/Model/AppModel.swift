@@ -634,7 +634,16 @@ final class AppModel {
     /// the screen that asked draws again when it is named.
     private var detectedHomePlaceCache: HomePlace?
     @ObservationIgnored private var detectedHomeNameTask: Task<Void, Never>?
-    var execution = ExecutionState()
+    var execution = ExecutionState() {
+        didSet {
+            let next = ErrorAnnouncement.afterChange(executionFailures, old: oldValue.failure, new: execution.failure)
+            if next != executionFailures { executionFailures = next }
+        }
+    }
+    /// For VoiceOver only (senior review 4, V-04; Fable round 1, M2): one more each time a run's
+    /// failure comes, so the screens that show it say it once (`ErrorNote`, the preview's
+    /// `ExecutionAnnouncements`). Read by nothing that plans, runs or undoes.
+    private(set) var executionFailures = 0
     /// The runs that ended since launch, of any plan, also an undo and a quick create: a
     /// preview whose plan was made before the last of them makes it again (`PlanFreshness`).
     private(set) var runsEnded = 0

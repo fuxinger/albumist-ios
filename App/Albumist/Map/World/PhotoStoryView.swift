@@ -36,11 +36,16 @@ struct WorldPhotoStory: Identifiable {
 /// Full screen, one photo at a time: bars at the top show where the story is, a tap on the right
 /// goes on, on the left back; each photo stays `secondsPerPhoto` and the story closes after the
 /// last. With Reduce Motion the photos do not move on by themselves.
+///
+/// With VoiceOver (senior review 4, V-01) nothing moves on or closes by itself (`PhotoStoryStep`):
+/// the photo is one adjustable image that says its place, date and position ("Lissabon, Mai 2024,
+/// Foto 3 von 12"; a swipe up or down moves on or back), and escape closes the story.
 struct PhotoStoryView: View {
     static let secondsPerPhoto = 3.5
     let story: WorldPhotoStory
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var index = 0
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
@@ -55,9 +60,7 @@ struct PhotoStoryView: View {
                     .ignoresSafeArea()
                     .id(page.photo)
                     .transition(.opacity)
-                    .accessibilityLabel(Text(verbatim: "\(page.title), \(page.subtitle)"))
-                    .accessibilityIdentifier("worldmap.story.photo")
-                taps
+                taps(page)
                 VStack(alignment: .leading) {
                     bars
                     Spacer()
@@ -89,50 +92,82 @@ struct PhotoStoryView: View {
             .padding(.trailing, Theme.Spacing.l)
         }
         .statusBarHidden()
-        .task(id: index) {
+        .accessibilityAction(.escape) { dismiss() }
+        .task(id: StoryClock(index: index, voiceOver: voiceOver)) {
             shownSince = .now
-            guard !reduceMotion, !story.pages.isEmpty else { return }
+            guard PhotoStoryStep.movesOnByItself(reduceMotion: reduceMotion, voiceOver: voiceOver, pages: story.pages.count) else { return }
             try? await Task.sleep(for: .seconds(Self.secondsPerPhoto))
             guard !Task.isCancelled else { return }
-            next()
+            go(PhotoStoryStep.forward(from: index, count: story.pages.count, closesAtEnd: true))
         }
     }
 
-    private var taps: some View {
-        HStack(spacing: 0) {
+    /// The photo's clock starts again for another photo, and stops when VoiceOver comes on.
+    private struct StoryClock: Hashable {
+        var index: Int
+        var voiceOver: Bool
+    }
+
+    /// A tap on the left goes back, on the right on. For VoiceOver the photo is one adjustable
+    /// image with its place, date and position as its value (read again after each swipe), and
+    /// "Nächstes Foto" and "Vorheriges Foto" as actions; its next never closes the story.
+    ///
+    /// Place and date stand in the value, not the label: after a swipe on an adjustable element
+    /// VoiceOver reads only the value again, and the next photo may be at another place (Fable
+    /// round 1, K5). Voice Control taps it with "Nächstes Foto" (K4).
+    private func taps(_ page: WorldPhotoStory.Page) -> some View {
+        let position = String(localized: "Foto \(index + 1) von \(story.pages.count)")
+        return HStack(spacing: 0) {
             Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity)
-                .onTapGesture { if index > 0 { withAnimation { index -= 1 } } }
-                .accessibilityElement()
-                .accessibilityLabel(Text("Vorheriges Foto"))
-                .accessibilityAddTraits(.isButton)
+                .onTapGesture { go(PhotoStoryStep.back(from: index, count: story.pages.count)) }
             Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).layoutPriority(1)
-                .onTapGesture { next() }
-                .accessibilityElement()
-                .accessibilityLabel(Text("Nächstes Foto"))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("worldmap.story.next")
+                .onTapGesture { go(PhotoStoryStep.forward(from: index, count: story.pages.count, closesAtEnd: true)) }
         }
         .ignoresSafeArea()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Foto"))
+        .accessibilityValue(Text(verbatim: "\(page.title), \(page.subtitle), \(position)"))
+        .accessibilityInputLabels([Text("Nächstes Foto"), Text("Foto")])
+        .accessibilityAddTraits(.isImage)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: go(PhotoStoryStep.forward(from: index, count: story.pages.count, closesAtEnd: false))
+            case .decrement: go(PhotoStoryStep.back(from: index, count: story.pages.count))
+            @unknown default: break
+            }
+        }
+        // A double tap moves on too, but never closes (without it VoiceOver taps the middle).
+        .accessibilityAction { go(PhotoStoryStep.forward(from: index, count: story.pages.count, closesAtEnd: false)) }
+        .accessibilityAction(named: Text("Nächstes Foto")) {
+            go(PhotoStoryStep.forward(from: index, count: story.pages.count, closesAtEnd: false))
+        }
+        .accessibilityAction(named: Text("Vorheriges Foto")) { go(PhotoStoryStep.back(from: index, count: story.pages.count)) }
+        .accessibilityIdentifier("worldmap.story.photo")
     }
 
     private var bars: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: !moving)) { context in
             let share = min(max(context.date.timeIntervalSince(shownSince) / Self.secondsPerPhoto, 0), 1)
             HStack(spacing: 3) {
                 // Many photos: one bar for the story so far instead of a bar each.
                 if story.pages.count > 20 {
-                    bar(Double(index) + (reduceMotion ? 0 : share), of: Double(story.pages.count))
+                    bar(Double(index) + (moving ? share : 0), of: Double(story.pages.count))
                 } else {
                     ForEach(story.pages.indices, id: \.self) { i in
-                        bar(i < index ? 1 : i == index ? (reduceMotion ? 0 : share) : 0, of: 1)
+                        bar(i < index ? 1 : i == index ? (moving ? share : 0) : 0, of: 1)
                     }
                 }
             }
             .padding(.horizontal, Theme.Spacing.m)
             .padding(.top, Theme.Spacing.s)
         }
-        .accessibilityElement()
-        .accessibilityLabel(Text("Foto \(index + 1) von \(story.pages.count)"))
+        // The photo says its position (`taps`).
+        .accessibilityHidden(true)
+    }
+
+    /// The bars fill while the photo's time runs: not when the story waits for a tap.
+    private var moving: Bool {
+        PhotoStoryStep.movesOnByItself(reduceMotion: reduceMotion, voiceOver: voiceOver, pages: story.pages.count)
     }
 
     private func bar(_ value: Double, of total: Double) -> some View {
@@ -145,11 +180,11 @@ struct PhotoStoryView: View {
         .frame(height: 3)
     }
 
-    private func next() {
-        if index < story.pages.count - 1 {
-            withAnimation { index += 1 }
-        } else {
-            dismiss()
+    private func go(_ step: PhotoStoryStep) {
+        switch step {
+        case .show(let next): withAnimation { index = next }
+        case .close: dismiss()
+        case .stay: break
         }
     }
 }

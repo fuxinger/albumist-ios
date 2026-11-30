@@ -4,6 +4,10 @@ import AlbumistMap
 
 /// The sheet under the map for laypeople: the trips, or the chosen country, trip or place, each
 /// with one main button. Rows and photos are buttons; the close button goes back to the trips.
+///
+/// The sheet cannot be swiped away, and the map's own close button stands behind it (senior
+/// review 4, V-02): VoiceOver's escape (a Z with two fingers) goes back to the trips, and on the
+/// trips closes the map; each heading of the sheet has the action "Karte schließen".
 struct WorldMapSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -13,6 +17,8 @@ struct WorldMapSheet: View {
     let onPlay: (MapTrip) -> Void
     /// "Alle Länder als Liste" (A43): the atlas list stays one tap away. Hidden when nil.
     var onCountryList: (() -> Void)?
+    /// Closes the whole map (VoiceOver's escape on the trips, "Karte schließen").
+    var onCloseMap: () -> Void = {}
     @State private var story: WorldPhotoStory?
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
@@ -60,6 +66,13 @@ struct WorldMapSheet: View {
         .presentationDetents([.fraction(0.42), .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.42)))
         .interactiveDismissDisabled()
+        .accessibilityAction(.escape) { escape() }
+    }
+
+    /// VoiceOver's escape: back to the trips, as the sheet's close button; on the trips the map
+    /// closes.
+    private func escape() {
+        if selection == .home { onCloseMap() } else { selection = .home }
     }
 
     // MARK: Parts
@@ -68,6 +81,7 @@ struct WorldMapSheet: View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    .accessibilityAction(named: Text("Karte schließen")) { onCloseMap() }
                 if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText) }
             }
             Spacer(minLength: 0)

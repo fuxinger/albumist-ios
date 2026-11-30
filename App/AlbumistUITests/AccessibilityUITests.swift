@@ -574,12 +574,14 @@ final class AccessibilityUITests: XCTestCase {
         // sheet and fade transitions move no frame and are not seen here: the callers wait for
         // the screen's own elements, and `confirmContrast` measures a contrast failure again.
         // The snapshot that showed the screen still is the one the tree checks read.
-        var still: (any XCUIElementSnapshot)?
         pullSliverIntoView(screen)
-        switch UITestWait.screenAtRest(app, "\(screen) at rest") {
-        case .still(let root): still = root
-        case .moving: break // failed in the wait
-        case .unread: print("A11Y_WARN \(screen) | not checked at rest: no snapshot")
+        var still = rested(screen, "at rest")
+        // At rest the page may show a sliver the pull did not leave while it still moved (A28
+        // third time, Z25, UI run 46358257049): looked for again on every screen, after the rest.
+        if let sliver = sliverAtTop() {
+            print("A11Y_CONTRAST_SLIVER \(screen) at rest: \(sliver)")
+            pullSliverIntoView(screen)
+            still = rested(screen, "at rest after the sliver")
         }
         answerLateNotificationAlert(before: screen)
         shot("a11y-" + slug(screen))
@@ -597,6 +599,18 @@ final class AccessibilityUITests: XCTestCase {
         }
         auditFailures = []
         screenFailures = []
+    }
+
+    /// The screen's snapshot once it stands still (`UITestWait.screenAtRest`), nil when it moved
+    /// on (failed in the wait) or could not be read.
+    private func rested(_ screen: String, _ what: String) -> (any XCUIElementSnapshot)? {
+        switch UITestWait.screenAtRest(app, "\(screen) \(what)") {
+        case .still(let root): return root
+        case .moving: return nil // failed in the wait
+        case .unread:
+            print("A11Y_WARN \(screen) | not checked at rest: no snapshot")
+            return nil
+        }
     }
 
     /// Frames of the system's Liquid Glass chrome: navigation bars, tab bar, toolbars and
@@ -750,17 +764,35 @@ final class AccessibilityUITests: XCTestCase {
     /// with 22 pt of the row showing (14 pt of its own texts). A sliver that thin under the status
     /// bar is nothing a person reads; the audit hangs on it. So before a screen is checked, such a
     /// sliver is pulled into view with a held pull (15 pt, no fling, as in `contrastBisect`), at
-    /// most twice, and logged (`A11Y_CONTRAST_SLIVER`). Not a retry: it runs before the first
+    /// most three times, and logged (`A11Y_CONTRAST_SLIVER`). Not a retry: it runs before the first
     /// audit, on every screen, whatever the audit would find. Every other text stays audited.
+    ///
+    /// After each pull the texts must stand still before the next look: UI run 46358257049 (PR #49,
+    /// 30.11.) looked while the page still moved, found no sliver, and the page came to rest with
+    /// the row above (-64 to 7) as the new sliver; the contrast audit hung on it (A28 again).
     private func pullSliverIntoView(_ screen: String) {
-        for pull in 1...2 {
+        for pull in 1...3 {
             guard let sliver = sliverAtTop() else { return }
             print("A11Y_CONTRAST_SLIVER \(screen) pull \(pull): \(sliver)")
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 25)),
                         withVelocity: .slow, thenHoldForDuration: 0.4)
+            textsStandStill(screen, after: pull)
         }
         if let sliver = sliverAtTop() { print("A11Y_CONTRAST_SLIVER \(screen) still: \(sliver)") }
+    }
+
+    /// Waits until two readings of the texts' tops 0.3 s apart are the same, at most 3 s.
+    private func textsStandStill(_ screen: String, after pull: Int) {
+        let start = Date()
+        var last: [String: CGFloat] = [:]
+        let still = UITestWait.holds(timeout: 3, interval: 0.3) {
+            let now = textTops()
+            defer { last = now }
+            return !now.isEmpty && now == last
+        }
+        let took = String(format: "%.1f", Date().timeIntervalSince(start))
+        print("A11Y_CONTRAST_SLIVER \(screen) after pull \(pull): \(still ? "still" : "still moving") after \(took) s")
     }
 
     /// The first text or image the screen's top cuts so that less than `sliver` shows.

@@ -62,15 +62,6 @@ final class DeviceConditionUITests: XCTestCase {
         return loaded
     }
 
-    /// Every text on screen, one `UI_FACT` line each: what the screen said when a query missed.
-    /// Device test04 in UI run 46231233600 (job 141247987362): "Dokumente liegen nur in iCloud"
-    /// was missed although the screenshot right before the check showed it.
-    private func printSheetTexts(_ why: String) {
-        let labels = app.staticTexts.allElementsBoundByIndex.compactMap { try? $0.snapshot().label }
-        print("UI_FACT texts on screen (\(why)): \(labels.count)")
-        for label in labels.prefix(60) { print("UI_FACT text on screen: \(label)") }
-    }
-
     /// A launch on a prepared simulator: the onboarding counts as done.
     private func start(_ extra: [String] = []) {
         launch(["-AlbumistUITestFastStart"] + extra)
@@ -78,12 +69,6 @@ final class DeviceConditionUITests: XCTestCase {
 
     private func button(_ text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
-    /// A text on screen. Cheaper than `anything` while the analysis keeps the app busy: a query
-    /// over every element timed out there (test02, UI run 43795445305).
-    private func text(_ text: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     private func anything(_ text: String) -> XCUIElement {
@@ -968,70 +953,17 @@ final class DeviceConditionUITests: XCTestCase {
         return found
     }
 
-    // MARK: 1–2 Heat, battery, Low Power Mode
+    // MARK: 1, 2, 4, 6 moved to faster tests (rebuild stage S6)
 
-    /// A warm iPhone only slows the analysis down, a hot one makes it wait and say so; it is
-    /// never ended and goes on by itself when the phone cooled down (first iPhone test 15.11.:
-    /// "bricht die Suche ab").
-    func test01_WarmAndHotPhoneWaitAndFinish() {
-        continueAfterFailure = true
-        // 40 checks normal, 40 warm, 10 hot (about 20 s of waiting), then the real device.
-        prepare(then: ["-AlbumistUITestPace", "normal:40,gentle:40,hot:10,normal"])
-        guard rebuildAnalysis() else { return }
-        // The card's title (its accessibility label since rc-1's one-element card).
-        let heat = anything("Wartet, bis dein iPhone abkühlt")
-        let waited = heat.waitForExistence(timeout: 300)
-        print(waited ? "UI_STEP_OK hot iPhone shows waiting" : "UI_STEP_MISSING hot iPhone shows waiting")
-        XCTAssertTrue(waited, "A hot iPhone did not show that the analysis waits")
-        if waited {
-            shot("01-hot-waiting")
-            XCTAssertTrue(analysisRunning, "While it waits for a cooler iPhone the analysis must not end")
-            XCTAssertFalse(app.buttons["Fortsetzen"].exists, "A hot iPhone ended the analysis")
-            let cooled = waitGone(heat, timeout: 120)
-            print(cooled ? "UI_STEP_OK goes on after cooling down" : "UI_STEP_MISSING goes on after cooling down")
-            XCTAssertTrue(cooled, "The analysis kept waiting after the iPhone cooled down")
-        }
-        // It goes on by itself: the count moves. That the run then ends with every photo is
-        // DeviceConditionRunTests.heatScriptOfTheUITestEndsWithEveryPhoto (same script).
-        expectAnalysisGoesOn("after the heat")
-        XCTAssertFalse(anything("Analyse pausiert").exists, "The analysis stopped for heat")
-        shot("02-after-heat")
-        expectRunningOrComplete("at the end of the heat")
-    }
-
-    /// A nearly empty battery makes the analysis wait with its own words (not "warm"); Low
-    /// Power Mode does not stop it (iOS already slows the phone down) and never shows as paused.
-    func test02_LowBatteryAndLowPowerModeWording() {
-        continueAfterFailure = true
-        prepare(then: ["-AlbumistUITestPace", "normal:30,battery:8,lowpower"])
-        guard rebuildAnalysis() else { return }
-        let battery = anything("Wartet aufs Laden")
-        let waited = battery.waitForExistence(timeout: 300)
-        print(waited ? "UI_STEP_OK low battery shows waiting" : "UI_STEP_MISSING low battery shows waiting")
-        XCTAssertTrue(waited, "A nearly empty battery did not show that the analysis waits")
-        if waited {
-            shot("03-battery-waiting")
-            XCTAssertFalse((progressText() ?? "").contains("abkühlt"), "Low battery was worded as heat")
-            XCTAssertTrue(analysisRunning, "Low battery ended the analysis")
-        }
-        let charged = waitGone(battery, timeout: 120)
-        print(charged ? "UI_STEP_OK goes on after charging" : "UI_STEP_MISSING goes on after charging")
-        XCTAssertTrue(charged, "The analysis kept waiting for the charger")
-        // Then Low Power Mode for the rest of the run: the count moves on by 20 photos (about
-        // 12 s) and the card never says "pausiert" meanwhile. That the run ends with every
-        // photo is DeviceConditionRunTests.lowBatteryThenLowPowerModeEndsWithEveryPhoto.
-        var pausedForLowPower = false
-        let goesOn = waitAnalysisMoves("analysis goes on in Low Power Mode", timeout: 150, by: 20) {
-            if text("Pausiert im Stromsparmodus").exists || (progressText() ?? "").contains("pausiert") { pausedForLowPower = true }
-        }
-        record("in Low Power Mode")
-        print(goesOn ? "UI_STEP_OK analysis goes on in Low Power Mode" : "UI_STEP_MISSING analysis goes on in Low Power Mode")
-        XCTAssertTrue(goesOn, "The analysis did not go on in Low Power Mode")
-        XCTAssertFalse(pausedForLowPower, "Low Power Mode paused the analysis in the app")
-        XCTAssertFalse(app.buttons["Fortsetzen"].exists, "The analysis waits for a tap after low battery")
-        shot("04-after-battery")
-        expectRunningOrComplete("at the end of low battery and Low Power Mode")
-    }
+    // test01 (heat), test02 (battery, Low Power Mode), test04 (unreadable, iCloud only, offline)
+    // and test06 (full disk) ran here until 29.11.2026. What they asserted is checked without a
+    // simulator now (plan of 26.11.2026 section 4; docs/TEST_PLAN.md, "UI-Tests: Dauer und
+    // Verlagerung"): on Linux DeviceConditionCardTests, DeviceConditionCardWordsTests,
+    // DeviceConditionRunTests, UnreadableOfflineRunTests, UnreadableOfflineWordsTests and
+    // DiskFullPlanTests; in AlbumistTests AppModelDeviceConditionTests and StorageFullMessageTests.
+    // The switches they used stay in the app: `-AlbumistUITestICloudOnly` and
+    // `-AlbumistUITestOffline` for test12, `-AlbumistUITestPace`, `-AlbumistUITestUnreadable` and
+    // `-AlbumistUITestDiskFull` for runs by hand on a simulator or an iPhone.
 
     // MARK: 3 Background time over, app ended
 
@@ -1089,88 +1021,6 @@ final class DeviceConditionUITests: XCTestCase {
         }
         shot("07-running-after-relaunch")
         expectRunningOrComplete("at the end, after the relaunch")
-    }
-
-    // MARK: 4 Unreadable, iCloud only, offline
-
-    /// `test04_UnreadableICloudOfflineComplete`: countries come from the offline map, at least
-    /// eight in the atlas teaser.
-    private func expectOfflineAtlas() {
-        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Deine Welt")).firstMatch
-        if teaser.waitForExistence(timeout: 10), let label = try? teaser.snapshot().label {
-            print("UI_FACT atlas offline \(label)")
-            let countries = label.firstMatch(of: #/(\d+) Länder/#).flatMap { Int($0.1) } ?? 0
-            XCTAssertGreaterThanOrEqual(countries, 8, "Offline the atlas knows too few countries: \(label)")
-        } else {
-            print("UI_STEP_MISSING atlas offline")
-            XCTFail("No travel atlas without network")
-        }
-    }
-
-    /// Photos without a readable preview yet (still syncing), documents only in iCloud and no
-    /// network: the analysis still completes, says how many photos it could not read, places
-    /// come from the offline map and the rest waits. No error, no loop. Back online with the
-    /// photos readable, "Neu prüfen" reads the rest.
-    func test04_UnreadableICloudOfflineComplete() {
-        continueAfterFailure = true
-        prepare(then: ["-AlbumistUITestUnreadable", "7", "-AlbumistUITestICloudOnly", "-AlbumistUITestOffline"])
-        guard rebuildAnalysis() else { return }
-        let finished = waitStable("analysis with unreadable photos finished", timeout: 900) { analysisIdle }
-        XCTAssertTrue(finished, "The analysis did not complete with unreadable photos, iCloud documents and no network")
-        // The count first (it opens and closes the sheet "Analyse" itself), then the sheet's
-        // three notes of the finished run, each asserted below. Since design wave 1 the start
-        // page says only how far it got ("239 von 246 Fotos analysiert"); the notes are in the
-        // sheet.
-        let counts = analysedPhotos()
-        print("UI_FACT headline with unreadable photos \(String(describing: counts))")
-        if let counts { XCTAssertEqual(counts.total - counts.analysed, 7, "The sheet \"Analyse\" does not leave out exactly the 7 unreadable photos") }
-        let sheet = UITestScreens.Analysis.openSheet(app)
-        XCTAssertTrue(sheet, "The start page's analysis line does not open the sheet \"Analyse\"")
-        let unreadableNote = anything("7 Fotos konnten noch nicht gelesen werden")
-        let icloudNote = anything("Dokumente liegen nur in iCloud")
-        let placesNote = anything("Orte werden später genauer bestimmt")
-        let notesAsked = Date()
-        let notes = UITestWait.holds(timeout: 10) { unreadableNote.exists && icloudNote.exists && placesNote.exists }
-        print("UI_TIMING three notes of the sheet \"Analyse\" \(notes ? "seen" : "not all seen") after "
-              + "\(String(format: "%.1f", Date().timeIntervalSince(notesAsked))) s")
-        shot("08-unreadable-offline")
-        if !notes { printSheetTexts("three notes not all seen") }
-        let unreadable = unreadableNote.exists
-        print(unreadable ? "UI_STEP_OK unreadable photos counted" : "UI_STEP_MISSING unreadable photos counted")
-        XCTAssertTrue(unreadable, "The sheet \"Analyse\" does not say that 7 photos could not be read")
-        let icloud = icloudNote.exists
-        print(icloud ? "UI_STEP_OK iCloud documents counted" : "UI_STEP_MISSING iCloud documents counted")
-        XCTAssertTrue(icloud, "The sheet \"Analyse\" does not say that documents wait for iCloud")
-        let places = placesNote.exists
-        print(places ? "UI_STEP_OK offline places pending" : "UI_STEP_MISSING offline places pending")
-        XCTAssertTrue(places, "The sheet \"Analyse\" does not say that places wait for the network")
-        UITestScreens.Analysis.closeSheet(app)
-        // No error loop: nothing to dismiss, nothing restarts, and nothing waits for a tap.
-        let quiet = waitStable("no error loop offline", timeout: 30, stableChecks: 6) { analysisIdle && !app.alerts.firstMatch.exists }
-        XCTAssertTrue(quiet, "Offline the analysis kept restarting or showed errors")
-        XCTAssertFalse(app.buttons["Fortsetzen"].exists, "Offline the analysis ended as paused")
-        expectOfflineAtlas()
-
-        // Online again and every preview readable: "Neu prüfen" runs calmly. A photo that could
-        // not be read is tried again only an hour later (ContentAnalysis.retrySpacing, since
-        // rc-1), so the note stays and says so; UI run 43795445305 waited 600 s for it in vain.
-        start()
-        // "Neu prüfen" is in the sheet "Analyse" (design wave 1), opened from the start page's line.
-        _ = UITestWait.holds(timeout: 20) { UITestScreens.Analysis.line(app).exists }
-        guard UITestScreens.Analysis.checkAgain(app, "check again online") else { return }
-        idleCounts = nil
-        let calm = waitStable("check again online finished", timeout: 300) { analysisIdle && !app.alerts.firstMatch.exists }
-        XCTAssertTrue(calm, "Online \"Neu prüfen\" did not finish")
-        let online = analysedPhotos()
-        UITestScreens.Analysis.openSheet(app)
-        let note = anything("Fotos konnten noch nicht gelesen werden")
-        let noteLabel = note.exists ? ((try? note.snapshot())?.label ?? "") : ""
-        print("UI_FACT online after Neu prüfen: \(String(describing: online)), unreadable note: \(note.exists ? noteLabel : "gone")")
-        if note.exists {
-            XCTAssertTrue(noteLabel.contains("später noch einmal"), "The unreadable note does not say that Albumist tries again later")
-        }
-        shot("09-online-again")
-        UITestScreens.Analysis.closeSheet(app)
     }
 
     // MARK: 5 Undo when Photos does not delete
@@ -1248,62 +1098,6 @@ final class DeviceConditionUITests: XCTestCase {
         print(complete ? "UI_STEP_OK second attempt took back everything (\(fault ?? "real question"))" : "UI_STEP_MISSING second attempt took back everything (\(fault ?? "real question"))")
         XCTAssertTrue(complete, "The second attempt did not take back everything (\(fault ?? "real question"))")
         return true
-    }
-
-    // MARK: 6 Full disk
-
-    /// A full disk during the analysis and during a plan: a message the user can act on, no
-    /// crash, and once there is space again (the user left the app to free some) everything
-    /// goes on: the analysis by itself, the plan as an interrupted plan.
-    func test06_DiskFullDuringAnalysisAndPlan() {
-        continueAfterFailure = true
-        prepare(then: ["-AlbumistUITestDiskFull", "analysis"])
-        guard rebuildAnalysis() else { return }
-        let notice = app.alerts.firstMatch
-        let told = notice.waitForExistence(timeout: 300)
-        let text = allLabels(notice)
-        print("UI_FACT disk full during analysis: \(text)")
-        shot("10-disk-full-analysis")
-        XCTAssertTrue(told && text.contains("Speicher deines iPhone ist voll"), "A full disk during the analysis was not explained: \(text)")
-        dismissNotices()
-        XCTAssertEqual(app.state, .runningForeground, "The app ended with a full disk")
-        // Space is freed in the Settings app; back in Albumist the analysis goes on by itself
-        // (its count moves). That it then ends with every photo is
-        // DeviceConditionRunTests.fullDiskDuringTheAnalysisThenSpaceAgainEndsWithEveryPhoto.
-        sendToBackground("to free space", atLeast: 4)
-        UITestWait.toForeground(app, "after freeing space", in: self)
-        expectAnalysisGoesOn("after the disk had space again", dismissing: true)
-        shot("11-after-disk-full-analysis")
-        // Before the plan part, which ends the app (a UI run does not resume at launch).
-        expectRunningOrComplete("after the disk had space again")
-
-        start(["-AlbumistUITestDiskFull", "plan"])
-        let title = "Testalbum Speicher"
-        guard openManualPlan(title), tap(app.buttons["plan.apply"], "apply \(title)", timeout: 30) else { return }
-        let failure = anything("Speicher deines iPhone ist voll")
-        let said = failure.waitForExistence(timeout: 120)
-        shot("12-disk-full-plan")
-        print(said ? "UI_STEP_OK full disk during plan explained" : "UI_STEP_MISSING full disk during plan explained")
-        XCTAssertTrue(said, "A full disk during the plan was not explained")
-        print("UI_FACT plan failure card shown: \(anything("Nicht alles hat geklappt").exists)")
-        dismissNotices()
-        XCTAssertEqual(app.state, .runningForeground, "The app ended with a full disk during the plan")
-        sendToBackground("before it is ended after the full disk during the plan", atLeast: 3)
-        UITestAppEnd.end(app, "after the full disk during the plan")
-        // pacing: kept, a gap after the process has ended (awaited in UITestAppEnd.end) before
-        // the next launch; no element shows what iOS still does with the ended app.
-        sleep(2)
-        start()
-        let card = anything("wurde unterbrochen")
-        let offered = card.waitForExistence(timeout: 30)
-        print(offered ? "UI_STEP_OK plan offered after full disk" : "UI_STEP_MISSING plan offered after full disk")
-        XCTAssertTrue(offered, "After the full disk the unfinished plan is not offered")
-        guard offered, tap(app.buttons["Rest anlegen"], "continue plan after full disk") else { return }
-        let resumed = waitGone(card, timeout: 120)
-        dismissNotices()
-        XCTAssertTrue(resumed, "Continuing the plan after the full disk did not finish it")
-        XCTAssertTrue(albumExists(title), "The album of the plan is missing after continuing")
-        shot("13-plan-after-disk-full")
     }
 
     // MARK: 7–8 Interrupted plan, removing an album

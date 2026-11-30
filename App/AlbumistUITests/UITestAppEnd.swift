@@ -130,7 +130,16 @@ enum UITestAppEnd {
                 print("UI_TIMING app ended \(when) \(Int(Date().timeIntervalSince(asked))) s (by the Mac, ended)")
                 return
             case .staleAfterMacEnd:
+                // The process is gone (the Mac's answer): XCTest's terminate of it fails ("Failed to
+                // terminate app.albumist.ios:<pid>: Failed to terminate app.albumist.ios:0", device
+                // test03 in UI run 46336722674, job 141580329103, load(1m) 340-580; flow-full test1b
+                // in 45927648277). So XCTest gets more time to read it gone before it is asked.
                 let since = Int(Date().timeIntervalSince(asked))
+                if app.wait(for: .notRunning, timeout: staleExtraWait) {
+                    print("UI_FLAKY_RETRY \(StallReportAtTestEnd.running) stale app state: the Mac ended the app, XCTest read it gone only "
+                          + "\(Int(Date().timeIntervalSince(asked))) s after the request (counted, BEFUNDE Z22)")
+                    return
+                }
                 print("UI_FACT the Mac ended the app, XCTest still reads it running \(since) s after the request: XCTest ends it")
                 way = "by XCTest after the Mac ended it"
             case .running:
@@ -148,6 +157,9 @@ enum UITestAppEnd {
     /// XCTest's least time to see the app gone after the Mac answered "ended" (the rest of
     /// `macEndWait` when that is longer).
     static let staleStateWait: TimeInterval = 5
+    /// After the Mac answered "ended" and the whole wait passed with XCTest still reading the app
+    /// as running: the further wait before XCTest's own terminate (BEFUNDE Z22).
+    static let staleExtraWait: TimeInterval = 60
 
     /// What `waitForEnd` saw.
     enum MacEnd {
@@ -197,6 +209,16 @@ enum UITestAppEnd {
 
 /// `UITestAppEnd.reportAtEveryTestEnd`: after the test's teardown, so a teardown report came first.
 final class StallReportAtTestEnd: NSObject, XCTestObservation {
+    /// The running test's name for a counted retry of `UITestAppEnd.end` (UI_FLAKY_RETRY
+    /// <Class.test>), which knows no test case. XCTest calls the observer on the main thread.
+    nonisolated(unsafe) static var running = "UITestAppEnd.unknown"
+
+    nonisolated func testCaseWillStart(_ testCase: XCTestCase) {
+        let parts = testCase.name.trimmingCharacters(in: CharacterSet(charactersIn: "-[]")).split(separator: " ")
+        let type = parts.first.flatMap { $0.split(separator: ".").last }.map(String.init) ?? "UITest"
+        Self.running = "\(type).\(parts.last.map(String.init) ?? "unknown")"
+    }
+
     nonisolated func testCaseDidFinish(_ testCase: XCTestCase) {
         UITestStalls.report()
     }

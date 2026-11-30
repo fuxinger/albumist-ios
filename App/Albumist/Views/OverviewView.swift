@@ -558,7 +558,7 @@ struct RestoredFromBackupCard: View {
             }
             .font(.subheadline).foregroundStyle(.noteText)
             .fixedSize(horizontal: false, vertical: true)
-            Button("OK") { model.restoredFromBackup = nil }
+            Button("OK") { model.dismissRestoredFromBackup() }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("overview.restoredFromBackup.ok")
         }

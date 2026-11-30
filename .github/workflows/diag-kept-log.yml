@@ -26,7 +26,6 @@ jobs:
         run: |
           f=kept/ui-tests-out.txt
           wc -l "$f"
-          sed -n "600,700p" "$f" | cut -c1-700
-          grep -nE "SLIVER|CONTRAST|SIM_|UI_HOST|UI_TIMING simulator|UI_FACT clock|app process" "$f" | cut -c1-300 | head -120
+          grep -nE "UI_RESULT|UI_LIVE|A11Y_FAIL|UI_FLAKY|failed|Timed out|hung|Restarting|UI_VERDICT|crash" "$f" | cut -c1-400 | head -150
           echo "---- tail"
           tail -60 "$f" | cut -c1-400

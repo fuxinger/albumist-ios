@@ -1,5 +1,5 @@
 # The free photos of the App Store pictures (A83): in Git LFS, so no other checkout downloads them
 # (actions/checkout fetches LFS files only where a workflow asks for them: store-photos.yml, the StoreShots run).
 design/store-photos/photos/*.jpg filter=lfs diff=lfs merge=lfs -text
-# The App Store screenshots (A83): pushed back by store-shots.yml, in LFS like the photos.
-design/store-shots/raw/*.png filter=lfs diff=lfs merge=lfs -text
+# The App Store screenshots (A83), raw and framed: pushed back by store-shots.yml and store-frames.yml, in LFS.
+design/store-shots/**/*.png filter=lfs diff=lfs merge=lfs -text

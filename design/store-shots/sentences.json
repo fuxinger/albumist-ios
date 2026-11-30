@@ -1,0 +1,14 @@
+{
+ "note": "The sentence of each App Store screenshot (docs/launch/SCREENSHOTS_VIDEO_PLAN.md, reviewed 26.11.2026). dark: the motifs shown in dark mode. tools/store_frames.py sets them above the screen.",
+ "dark": [3, 6],
+ "motifs": {
+  "1": {"de": "Jede Reise wird ein Album.", "en": "Every trip becomes an album."},
+  "2": {"de": "Echte Alben in deiner Fotos-App.", "en": "Real albums in your Photos app."},
+  "3": {"de": "Deine Welt auf einer Karte.", "en": "Your world on a map."},
+  "4": {"de": "Erst ansehen. Dann anlegen.", "en": "Preview first. Then create."},
+  "5": {"de": "Nichts ist endgültig.", "en": "Change your mind? Undo it all."},
+  "6": {"de": "Erlebe jede Reise noch einmal.", "en": "Relive every trip."},
+  "7": {"de": "Auf deinem iPhone analysiert. Nie hochgeladen.", "en": "Analyzed on your iPhone. Never uploaded.",
+        "sub": {"de": "Kein Konto · Keine Werbung · Kein Tracking", "en": "No account · No ads · No tracking"}}
+ }
+}

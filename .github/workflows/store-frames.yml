@@ -1,0 +1,71 @@
+name: Store frames
+
+# The App Store screenshots with their sentence and Apple's iPhone frame (A83,
+# tools/store_frames.py). Apple's product bezel and SF Pro come from Apple's Design Resources
+# for each run: their licences allow using them for an app's marketing pictures, not passing the
+# files on, so they are never committed to this public repository. Linux only (no Mac); the
+# framed pictures are pushed back to the branch (Git LFS). Runs on a push that changes
+# design/store-shots/frames.json, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['design/store-shots/frames.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-frames-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    name: Frame the store screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+      - name: Tools
+        run: |
+          sudo bash .github/scripts/apt_install.sh 7zip
+          python3 -m pip install --quiet pillow==11.3.0
+          npm install --no-save --silent playwright@1.56.1
+          npx playwright install --with-deps chromium > /dev/null
+      - name: Apple's bezel and SF Pro
+        run: |
+          mkdir -p apple && cd apple
+          curl -sSfL -o bezel.dmg https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-18.dmg
+          curl -sSfL -o font.dmg https://devimages-cdn.apple.com/design/resources/download/SF-Pro.dmg
+          7zz x -y -obezel bezel.dmg > /dev/null || true
+          7zz x -y -ofont font.dmg > /dev/null || true
+          PKG=$(find font -name '*.pkg' | head -1)
+          7zz x -y -opkg "$PKG" > /dev/null
+          PAYLOAD=$(find pkg -name 'Payload*' | head -1)
+          7zz x -y -opayload "$PAYLOAD" > /dev/null
+          [ -f payload/Payload~ ] && 7zz x -y -opayload2 payload/Payload~ > /dev/null || true
+          find bezel -iname '*.png' | sed 's#^#BEZEL #' | head -60
+          find . -name 'SF-Pro-Display-Bold.otf' | head -3
+      - name: Frame
+        run: |
+          RAW=$(python3 -c 'import json; print(json.load(open("design/store-shots/frames.json"))["raw"])')
+          OUT=$(python3 -c 'import json; print(json.load(open("design/store-shots/frames.json"))["out"])')
+          MATCH=$(python3 -c 'import json; print(json.load(open("design/store-shots/frames.json"))["bezel"])')
+          BEZEL=$(find apple/bezel -iname '*.png' | grep -F -- "$MATCH" | grep -i portrait | sort | head -1)
+          FONT=$(find apple -name 'SF-Pro-Display-Bold.otf' | head -1)
+          echo "bezel: $BEZEL"; echo "font: $FONT"
+          [ -n "$BEZEL" ] && [ -n "$FONT" ] || { echo "Apple's bezel or SF Pro not found: no store pictures without them"; exit 1; }
+          rm -rf "$OUT"
+          NODE_PATH="$PWD/node_modules" python3 tools/store_frames.py "$RAW" "$OUT" --bezel "$BEZEL" --font "$FONT"
+      - name: Push back
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/store-shots
+          git commit -m "Store-Bildschirmfotos gerahmt (automatisch) [skip ci]" || exit 0
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

@@ -1,0 +1,7 @@
+{
+ "note": "What .github/workflows/store-frames.yml frames (tools/store_frames.py): the raw simulator pictures in raw, framed into out, with Apple's product bezel whose file name contains bezel (Design Resources, downloaded for each run). A push that changes this file runs it.",
+ "raw": "design/store-shots/draft-raw",
+ "out": "design/store-shots/draft",
+ "bezel": "iPhone 18 Pro -",
+ "run": 1
+}

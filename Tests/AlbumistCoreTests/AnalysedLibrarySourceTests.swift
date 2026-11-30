@@ -89,6 +89,14 @@ struct AnalysedLibrarySourceTests {
         let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
         let seed = try #require(AppSource.body(of: "func seed(then model:", in: demo))
         #expect(seed.contains("AnalysedLibraryCheck.run(Self.analysisTable())"))
+        // Z20: no await between `isDone` and the analysis' start, or a UI test finds the seed done
+        // and the analysis before it at rest while the demo library is not analysed yet.
+        let seedCode = AppSource.code(seed)
+        let check = try #require(seedCode.range(of: "AnalysedLibraryCheck.run("))
+        let done = try #require(seedCode.range(of: "isDone = true"))
+        let start = try #require(seedCode.range(of: "model.startAnalysis(cause: .tap)"))
+        #expect(check.upperBound < done.lowerBound && done.upperBound < start.lowerBound)
+        #expect(!seedCode[done.upperBound..<start.lowerBound].contains("await"), "an await between isDone and the start")
         #expect(switchCode.contains("await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())"))
         wrong += try Self.onlyInDebugSimulator("AnalysedLibraryAnalyzer.checked(", in: "App/Albumist/Platform/UITestSwitches.swift")
         wrong += try Self.onlyInDebugSimulator("DemoAnalysis.", in: "App/Albumist/Platform/DemoLibrary.swift")

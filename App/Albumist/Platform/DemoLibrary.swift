@@ -87,13 +87,16 @@ final class DemoLibrary {
                 try? FileManager.default.removeItem(at: clip)
             }
         }
-        isDone = true
-        UserDefaults.standard.set(true, forKey: "demo.seeded")
         #if DEBUG
         // The analysed library of the UI tests (rebuild stage S4): what was written against the
         // table of the fixed results, before any of them is used. A drift ends the app (red).
+        // Before `isDone`, so the seed shows as running until the analysis starts (BEFUNDE Z20:
+        // after it the UI tests found the seed done and the analysis of the 6 photos before it
+        // at rest, and went on while the check ran and the demo library was not analysed yet).
         if UITestSupport.analysedLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
         #endif
+        isDone = true
+        UserDefaults.standard.set(true, forKey: "demo.seeded")
         model.startAnalysis(cause: .tap)
     }
 

@@ -27,6 +27,11 @@ struct OverviewView: View {
     /// VoiceOver follows "Ansehen" to the suggestions: without it the screen scrolls and the
     /// focus stays on the button, so nothing seems to happen (review Fable 29.11., M2).
     @AccessibilityFocusState private var suggestionsFocused: Bool
+    /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
+    /// away for a moment while a run works the atlas out again, and would take the map with it.
+    @State private var showMap = false
+    /// "Alle Länder als Liste" on the map: the atlas is pushed once the map has gone.
+    @State private var mapListAsked = false
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
@@ -77,7 +82,8 @@ struct OverviewView: View {
                 // The cards read plain values from here: the analysis' many changes redraw the
                 // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
-                              rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions)
+                              rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
+                              openMap: openMap)
                     .id(Self.suggestionsAnchor)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(Self.suggestionsAnchor)
@@ -128,6 +134,10 @@ struct OverviewView: View {
             AnalysisSummarySheet()
                 .sheetSize(.short)
         }
+        .fullScreenCover(isPresented: $showMap, onDismiss: mapClosed) {
+            WorldMapView(onCountryList: { mapListAsked = true })
+                .environment(model)
+        }
         // What iOS knows about the notifications, for "Bescheid sagen, wenn fertig" (3B); again
         // when Albumist comes back from the Settings app.
         .task { await notifications.refresh() }
@@ -135,6 +145,25 @@ struct OverviewView: View {
             if phase == .active { Task { await notifications.refresh() } }
         }
         .refreshable { await model.refreshDerived() }
+    }
+
+    /// "Deine Welt": Apple's map, which loads its map images from Apple for the part of the world
+    /// on screen. That goes with the switch "Orte online genauer bestimmen": with it off nothing
+    /// of the user's places goes online, and the card opens the travel atlas with its offline
+    /// map of the countries, as before A43 (docs/PRIVACY.md, "Externe Dienste").
+    /// The map closed: after "Alle Länder als Liste" the atlas opens with its list.
+    private func mapClosed() {
+        guard mapListAsked else { return }
+        mapListAsked = false
+        Navigator.push(.atlas, on: navigator)
+    }
+
+    private func openMap() {
+        if model.settings.privacy.allowOnlineGeocoding {
+            showMap = true
+        } else {
+            Navigator.push(.atlas, on: navigator)
+        }
     }
 
     /// What the first card says about the sorted count, decided in `SortedCountCard` (tested on
@@ -565,7 +594,7 @@ struct RestoredFromBackupCard: View {
             }
             .font(.subheadline).foregroundStyle(.noteText)
             .fixedSize(horizontal: false, vertical: true)
-            Button("OK") { model.restoredFromBackup = nil }
+            Button("OK") { model.dismissRestoredFromBackup() }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("overview.restoredFromBackup.ok")
         }
@@ -1048,9 +1077,10 @@ private struct AnalysisSummarySheet: View {
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer() }
-            // The card shows the check at once: the sheet goes.
+            // The card shows the check at once: the sheet goes. A tap of the person, like the same
+            // button in `EmptyLibraryCard`: a long check may ask iOS for background time (S-03 review).
             Button {
-                model.startAnalysis()
+                model.startAnalysis(cause: .tap)
                 dismiss()
             } label: { TapTarget("Neu prüfen") }
         }

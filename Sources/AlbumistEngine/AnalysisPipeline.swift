@@ -1996,6 +1996,10 @@ public actor AnalysisPipeline {
                     // Analysis used the full text; only a minimized copy is kept on disk.
                     var stored = text
                     stored.text = TextMinimizer.storable(text.text)
+                    // A text withheld for a secret still tells a messenger screenshot (S-10, review).
+                    if stored.text.isEmpty, TextMinimizer.sensitivity(of: text.text) < .identity {
+                        result.messengerTerms = MessengerClassifier.uiTermsFound(in: text.text)
+                    }
                     // Barcode contents (boarding passes, payment codes with IBAN, tickets with
                     // names) only serve the classification above and are never kept.
                     stored.barcodePayloads = []
@@ -2098,14 +2102,19 @@ public actor AnalysisPipeline {
         let done = try await store.value(Int.self, forKey: Key.textMaskVersion) ?? 1
         guard done < TextMinimizer.maskVersion else { return }
         // Also the texts of photos set aside under "Ausgewählte Fotos": they come back masked.
-        let current = try await store.results(TextResult.self, kind: "text", minimumVersion: Self.textVersion, includingOutOfView: true)
+        let current = try await store.resultAssets(kind: "text", minimumVersion: Self.textVersion)
+        // The search index is checked on its own: a run ended between the two writes of a row must
+        // not leave the old wording there while the result already looks done (S-10, review).
+        var indexed = try await store.indexedTexts()
         for (asset, var result) in try await store.results(TextResult.self, kind: "text", includingOutOfView: true) {
             // A big library takes minutes the first time; a cut-off run keeps what it did (masked
             // rows are skipped next time) and the purge below runs when the last row is done.
             try Task.checkCancellation()
             guard let text = result.text?.text else { continue }
             let level = TextMinimizer.sensitivity(of: text)
-            let masked = text.isEmpty || level >= .identity ? "" : TextMinimizer.masked(text)
+            // Nothing of an ID, a medical paper or a secret (security review S-10) stays.
+            let secret = level < .identity && !text.isEmpty && TextMinimizer.namesSecret(text)
+            let masked = text.isEmpty || level >= .identity || secret ? "" : TextMinimizer.masked(text)
             // The subject line of a letter is stored with the document facts (review P2-04). An ID
             // or medical document keeps none: version 2 stored no text for it but its subject in
             // full, so it is cleared here even though there is no text to mask (second review).
@@ -2114,18 +2123,33 @@ public actor AnalysisPipeline {
             // A document that newer words mark as sensitive (an English medical letter, review
             // G2-03) is handled as such from now on, also by the document proposals.
             let sensitivity = result.document.map { max($0.sensitivity, level) }
-            guard masked != text || subject != result.document?.subject || sensitivity != result.document?.sensitivity else { continue }
+            // A messenger screenshot stays one when its text goes for a secret (S-10, review).
+            let messengerTerms = secret ? MessengerClassifier.uiTermsFound(in: text) : result.messengerTerms
+            let oldIndex = indexed.removeValue(forKey: asset)
+            let indexChanges = oldIndex != nil && oldIndex != masked
+            guard masked != text || subject != result.document?.subject || sensitivity != result.document?.sensitivity || indexChanges
+            else { continue }
             result.text?.text = masked
             result.document?.subject = subject
             if let sensitivity { result.document?.sensitivity = sensitivity }
-            // An outdated result keeps its old version, so it is still read again later.
-            let version = current[asset] != nil ? Self.textVersion : 0
-            try await store.saveResult(result, kind: "text", asset: asset, version: version)
+            result.messengerTerms = messengerTerms
+            // The search index first: a run ended between the two writes finds the old text in the
+            // result next time and does the row again.
             if masked.isEmpty {
                 try await store.removeText(for: asset)
             } else {
                 try await store.indexText(masked, for: asset)
             }
+            // An outdated result keeps its old version, so it is still read again later.
+            let version = current.contains(asset) ? Self.textVersion : 0
+            try await store.saveResult(result, kind: "text", asset: asset, version: version)
+        }
+        // Index rows without a stored text of their own go through the masks as well.
+        for (asset, content) in indexed {
+            try Task.checkCancellation()
+            let stored = TextMinimizer.storable(content)
+            guard stored != content else { continue }
+            if stored.isEmpty { try await store.removeText(for: asset) } else { try await store.indexText(stored, for: asset) }
         }
         // The old wording must not stay readable in the file: deleted rows are overwritten
         // (secure_delete), the search index drops its old entries and the log is emptied. Once

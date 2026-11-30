@@ -124,7 +124,7 @@ struct OnboardingView: View {
             case .limited:
                 Card {
                     Label("Nur ausgewählte Fotos", systemImage: "photo.badge.checkmark").font(.headline).accessibilityAddTraits(.isHeader)
-                    Text("Albumist sortiert dann nur die Fotos, die du freigegeben hast. Für die ganze Mediathek kannst du später vollen Zugriff erlauben.")
+                    Text("Albumist analysiert dann nur die Fotos, die du freigegeben hast, und zeigt dir Vorschläge dafür. Alben anlegen kann es erst mit vollem Zugriff, den du später erlauben kannst.")
                 }
             default:
                 EmptyView()

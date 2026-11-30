@@ -786,7 +786,7 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         print("UI_FACT suggestions on the start page \(ready) after \(Int(Date().timeIntervalSince(offers))) s")
         // The demo library holds 12 trips; "1 Reisen" was a real detection bug.
-        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dein Reise-Atlas")).firstMatch
+        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Deine Welt")).firstMatch
         if teaser.waitForExistence(timeout: 10) {
             print("UI_FACT atlas \(teaser.label)")
             let trips = teaser.label.firstMatch(of: #/(\d+) Reise/#).flatMap { Int($0.1) } ?? 0
@@ -1073,8 +1073,10 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1b_AtlasLibrarySearch() {
         continueAfterFailure = true
         prepare()
-        // Travel atlas
-        if tap(button("Reise-Atlas"), "open atlas", timeout: 30) {
+        // Travel atlas: since A43 the card "Deine Welt" opens the map, and its "Alle Länder als
+        // Liste" the atlas with the list of countries (the map itself: WorldMapUITests).
+        if tap(app.buttons["startPage.atlas"], "open Deine Welt", timeout: 30),
+           tap(app.buttons["worldmap.countryList"], "open atlas", timeout: 30) {
             UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas screen", timeout: 30)
             // pacing: the map draws its tiles for the screenshot (the screen is there)
             sleep(3)
@@ -1939,38 +1941,6 @@ final class AlbumistFlowUITests: XCTestCase {
         if UITestOnboarding.completeIfNeeded(app, in: test) { shot("x-onboarded-again-\(test)") }
     }
 
-    /// Creates albums once if "Verlauf und Rückgängig" (in the tab "Alben" since 5C) is empty:
-    /// several suggestions as one plan, as the start page offers them ("Dein Startpaket", or the
-    /// ticks of an area's list).
-    private func ensureHistory() {
-        guard tap(tabButton("Alben"), "albums tab before backup"),
-              UITestScreens.Albums.openHistory(app, "history before backup") else { return }
-        let noChanges = app.staticTexts["Noch keine Änderungen"]
-        // The history shows its rows or says it has none (both come from the app's memory).
-        _ = UITestWait.holds(timeout: 10) { noChanges.exists || app.buttons["history.row"].firstMatch.exists }
-        let empty = noChanges.exists
-        print("UI_FACT history empty before backup \(empty)")
-        back()
-        // Back on the tab "Alben" (not asserted: the start page is looked for below).
-        _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
-        backToStartPage()
-        guard empty else { return }
-        guard UITestScreens.StartPage.openPlan(app, "open a plan for the backup", timeout: 10) else {
-            print("UI_STEP_MISSING open a plan for the backup")
-            XCTFail("Missing: open a plan for the backup (no \"Dein Startpaket\", no \"Alle N\" to tick)")
-            return
-        }
-        guard tap(app.buttons["plan.apply"], "apply a plan for the backup", timeout: 30) else { return }
-        let done = button("Rückgängig machen").waitForExistence(timeout: 900)
-        print(done ? "UI_STEP_OK plan for the backup applied" : "UI_STEP_MISSING plan for the backup applied")
-        XCTAssertTrue(done, "The plan for the backup did not finish")
-        backToStartPage()
-        // pacing: kept, the analysis after the plan starts on its own time; the idle wait
-        // below must not see the start page before it started.
-        sleep(2)
-        _ = waitStable("analysis before backup", timeout: 180) { analysisIdle }
-    }
-
     // MARK: Tap-through sweep
 
     /// Labels the sweep never taps: anything that changes the library or the analysis.
@@ -2291,67 +2261,13 @@ final class AlbumistFlowUITests: XCTestCase {
         print("UI_SWEEP_DONE")
     }
 
-    // MARK: Safety backup
+    // MARK: Safety backup, moved to a faster test (rebuild stage S6)
 
-    /// Fourth run: the decisions and the plan made here are copied when the app goes to the
-    /// background, the database is then set aside (as with "Neu aufbauen") and the next start
-    /// must bring the decisions and the history back and say so.
-    func test4_DecisionsComeBackAfterRebuild() {
-        continueAfterFailure = true
-        // Decisions and a plan in the history, made in a run that keeps the backup copy.
-        prepare("test4", then: ["-AlbumistUITestBackup"])
-        applyRecommended("backup", relaunchWith: ["-AlbumistUITestBackup"])
-        UITestWait.appears(app.tabBars.firstMatch, "app back after the backup plan", timeout: 60)
-        // The copy must hold a history to bring back: when the earlier tests left none (test 1
-        // cut off before its plan), this test creates one first instead of testing a backup
-        // that has nothing to restore.
-        ensureHistory()
-        // Going to the background writes the copy: wait until iOS has the app there (a fixed
-        // 4 s brought device test06 back before it ever was, UI run 44480215847).
-        UITestWait.toBackground(app, "to write the backup copy", atLeast: 4, in: self)
-        launch(["-AlbumistUITestBackup", "-AlbumistUITestRebuildDatabase"])
-        let card = app.staticTexts["Entscheidungen zurückgeholt"]
-        let restored = card.waitForExistence(timeout: 30)
-        print(restored ? "UI_STEP_OK restored card" : "UI_STEP_MISSING restored card")
-        XCTAssertTrue(restored, "The decisions did not come back after the database was rebuilt")
-        // The analysis starts again right away, as after a real rebuild. The card says that
-        // album records and history came back into the same library (waited for, not a fixed 4 s).
-        let withHistory = UITestWait.appears(anything("Alben und den Verlauf aus der Sicherung"),
-                                             "restore names album records and history", timeout: 30)
-        print("UI_FACT restore included history \(withHistory)")
-        shot("40-restored-card"); audit("restored card")
-
-        // The history is back (in the tab "Alben" since 5C) and says when the copy was made.
-        if tap(tabButton("Alben"), "albums tab after restore"),
-           UITestScreens.Albums.openHistory(app, "history after restore", timeout: 5) {
-            // Up to the second of the old pause for a history row: the check below says the
-            // history is not empty, so "Noch keine Änderungen" does not end this wait early.
-            _ = UITestWait.holds(timeout: 1) { app.buttons["history.row"].firstMatch.exists }
-            let list = app.collectionViews.firstMatch
-            let saved = anything("Zuletzt gesichert")
-            var swipes = 0
-            while !saved.exists && swipes < 10 {
-                (list.exists ? list : app).swipeUp()
-                swipes += 1
-            }
-            print(saved.exists ? "UI_STEP_OK backup date in the history" : "UI_STEP_MISSING backup date in the history")
-            let empty = app.staticTexts["Noch keine Änderungen"].exists
-            print("UI_FACT history empty after restore \(empty)")
-            XCTAssertFalse(empty, "The history is empty after the restore")
-            shot("41-history-backup")
-            back()
-            // Back on the tab "Alben" (not asserted: the start page is tapped next).
-            _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
-            tap(tabButton("Vorschläge"), "start page after restore")
-        }
-        if tap(app.buttons["overview.restoredFromBackup.ok"], "dismiss restored card") {
-            // The card goes (asserted right after, within the old second).
-            _ = UITestWait.holds(timeout: 1) { !card.exists }
-            let gone = !card.exists
-            print(gone ? "UI_STEP_OK restored card dismissed" : "UI_STEP_MISSING restored card dismissed")
-            XCTAssertTrue(gone, "The restored card did not go away")
-        }
-    }
+    // test4_DecisionsComeBackAfterRebuild ran here until 29.11.2026 (about 8 simulator minutes).
+    // What it asserted is checked on Linux now: AlbumistStoreTests RebuildRestoreTests (the copy
+    // written, the database set aside, decisions, album records and history back once, through
+    // `SafetyBackup.restoreAtLaunch`, which `AppModel.restoreFromBackupIfNeeded` calls). The
+    // switches `-AlbumistUITestBackup` and `-AlbumistUITestRebuildDatabase` stay for runs by hand.
 
     /// Fifth run: the app is closed while a plan runs. The next start offers to continue,
     /// undo or leave it; "Nur Erledigtes behalten" keeps what was done, the change list says so and
@@ -2658,149 +2574,15 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    // MARK: Personal places
+    // MARK: Personal places, moved to faster tests (rebuild stage S6)
 
-    /// Seventh run (owner's device test 18.11., dark mode): in "Häufiger Ort in Zwiesel" nothing
-    /// showed where the name goes, and the button only said "Erst einen Namen eingeben",
-    /// disabled. A place only the user can name has a field of its own with a label and
-    /// examples; "Namen eingeben" opens the keyboard there, Return only closes it, and with a
-    /// name the button becomes "Album anlegen". "Anpassen" shows the typed name under "Titel",
-    /// and a name changed there is in the field after "Abbrechen" (the owner's "Dahoam" was
-    /// missing there). The test goes back before creating anything: nothing is stored.
-    func test7_PersonalPlaceAsksForName() {
-        continueAfterFailure = true
-        prepare("test7")
-        // The demo library's second frequent place (`DemoLibrary.grandma`) has no name: its card
-        // says "Häufiger Ort" and "Benennen …". With more than one frequent place open they are
-        // behind "Alle N" of their row on the start page; with one, its card stands there.
-        let all = app.buttons["startPage.all.frequentPlaces"]
-        let alone = UITestScreens.Cards.cards(app).containing(NSPredicate(format: "label CONTAINS %@", "Häufiger Ort")).firstMatch
-        _ = UITestWait.holds(timeout: 10) { all.exists || alone.exists || analysisIdle }
-        var swipes = 0
-        while !all.exists && !alone.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-            // The page comes to rest; the next look follows at once when the row is there.
-            _ = UITestWait.holds(timeout: 1) { all.exists || alone.exists }
-        }
-        var found: XCUIElement?
-        if all.exists {
-            if UITestScreens.StartPage.openList(app, area: "frequentPlaces", "open suggestions for a personal place") {
-                found = UITestScreens.SuggestionList.card(app, containing: "Häufiger Ort", swipes: 12)
-            }
-        } else if alone.exists {
-            found = alone
-        }
-        guard let row = found else {
-            print("UI_STEP_MISSING personal place suggestion")
-            shot("x-missing-personal-place")
-            XCTFail("No suggestion \"Häufiger Ort\" on the start page or behind \"Alle N\" of the frequent places")
-            return
-        }
-        guard UITestScreens.Cards.open(row, in: app, "open personal place suggestion") else { return }
-        let opened = UITestWait.holds(timeout: 5) { UITestScreens.SuggestionPage.isShown(app) }
-        print(opened ? "UI_STEP_OK personal place detail opened" : "UI_STEP_MISSING personal place detail opened")
-        XCTAssertTrue(opened, "Tapping the personal place did not open its detail")
-
-        // The field is there to see and to tap, with its own label and examples for VoiceOver.
-        let field = app.textFields["proposal.nameField"]
-        // Up to the second of the old pause, then the five below, as before.
-        _ = UITestWait.holds(timeout: 1) { field.exists && field.isHittable }
-        if field.waitForExistence(timeout: 5) && !field.isHittable {
-            app.swipeUp()
-            // At most the old second, until the field can be tapped (asserted right after).
-            _ = UITestWait.holds(timeout: 1) { field.isHittable }
-        }
-        let visible = field.exists && field.isHittable
-        print(visible ? "UI_STEP_OK name field visible" : "UI_STEP_MISSING name field visible")
-        XCTAssertTrue(visible, "The suggestion of a personal place shows no name field to tap")
-        shot("70-personal-place-name-field")
-        guard visible else { return }
-        let prompt = field.placeholderValue ?? ""
-        print("UI_FACT name field label '\(field.label)' prompt '\(prompt)' value '\(field.value as? String ?? "-")'")
-        let described = field.label == "Name für das Album" && prompt.contains("Bei Oma")
-        print(described ? "UI_STEP_OK name field has label and examples" : "UI_STEP_MISSING name field has label and examples")
-        XCTAssertTrue(described, "The name field does not say what it is for: label '\(field.label)', prompt '\(prompt)'")
-
-        // "Namen eingeben" is a working button: it puts the keyboard in the field.
-        guard tap(app.buttons["Namen eingeben"], "tap Namen eingeben", timeout: 5) else { return }
-        let focused = waitStable("keyboard in the name field", timeout: 10, stableChecks: 1) {
-            (field.value(forKey: "hasKeyboardFocus") as? Bool) == true || app.keyboards.count > 0
-        }
-        print(focused ? "UI_STEP_OK keyboard in the name field" : "UI_STEP_MISSING keyboard in the name field")
-        XCTAssertTrue(focused, "\"Namen eingeben\" did not put the keyboard in the name field")
-        guard focused else { return }
-        field.typeText("Bei Oma")
-        // The main button (`proposal.create`) shows "Album anlegen" now; VoiceOver hears the
-        // album with it ("Album „Bei Oma“ anlegen", review B of design wave 1).
-        let create = app.buttons["proposal.create"]
-        let ready = UITestWait.holds(timeout: 5) { create.exists && create.isEnabled && create.label == "Album „Bei Oma“ anlegen" }
-        print(ready ? "UI_STEP_OK named place offers Album anlegen"
-                    : "UI_STEP_MISSING named place offers Album anlegen (\(create.exists ? create.label : "no main button"))")
-        XCTAssertTrue(ready, "With a name the suggestion does not offer an enabled \"Album anlegen\" (spoken \"Album „Bei Oma“ anlegen\")")
-        XCTAssertFalse(app.buttons["Namen eingeben"].exists, "\"Namen eingeben\" stayed although a name was typed")
-        shot("71-personal-place-named")
-
-        // Return only closes the keyboard: no preview opens, nothing is created.
-        field.typeText("\n")
-        // pacing: kept, the check below says Return opened nothing, and it looks after the old
-        // two seconds.
-        sleep(2)
-        let stayed = UITestScreens.SuggestionPage.isShown(app) && !app.navigationBars["Vorschau"].exists
-        print(stayed ? "UI_STEP_OK return creates nothing" : "UI_STEP_MISSING return creates nothing")
-        XCTAssertTrue(stayed, "Return in the name field left the suggestion")
-
-        // "Anpassen" has the same name under "Titel", and a name changed there is in the field
-        // afterwards, also when "Abbrechen" closes it (owner's device test 18.11.: "Dahoam"
-        // typed in the suggestion, "Titel" in "Anpassen" was empty). "Anpassen" is in the "…"
-        // menu at the top right (review P3-06).
-        let typed = field.value as? String ?? ""
-        if tap(moreActionsButton(), "more actions of the personal place", timeout: 5),
-           tapMenuItem(menuItem("proposal.adjust", "Anpassen"), "open Anpassen with the typed name") {
-            let title = app.textFields["adjust.titleField"]
-            let there = title.waitForExistence(timeout: 5) ? (title.value as? String ?? "") : "-"
-            print("UI_FACT name in the suggestion '\(typed)', in Anpassen '\(there)'")
-            let carried = typed.lowercased() == "bei oma" && there == typed
-            print(carried ? "UI_STEP_OK Anpassen shows the typed name" : "UI_STEP_MISSING Anpassen shows the typed name")
-            XCTAssertTrue(carried, "\"Anpassen\" does not show the name typed in the suggestion: '\(there)' instead of '\(typed)'")
-            if title.exists {
-                title.tap()
-                title.typeText(" und Opa")
-            }
-            let changed = title.exists ? (title.value as? String ?? "") : ""
-            print("UI_FACT name changed in Anpassen to '\(changed)'")
-            XCTAssertEqual(changed.lowercased(), "bei oma und opa", "The name could not be changed in \"Anpassen\"")
-            shot("72-adjust-with-name")
-            tap(app.buttons["Abbrechen"], "close Anpassen without choosing")
-            XCTAssertTrue(waitGone(title, timeout: 5), "\"Abbrechen\" did not close \"Anpassen\"")
-            // The name from "Anpassen" in the field (asserted right after, within the old second).
-            _ = UITestWait.holds(timeout: 1) { !changed.isEmpty && (field.value as? String ?? "") == changed }
-            let afterwards = field.value as? String ?? ""
-            print("UI_FACT name in the suggestion after Anpassen '\(afterwards)'")
-            let synced = !changed.isEmpty && afterwards == changed
-            print(synced ? "UI_STEP_OK name from Anpassen in the field" : "UI_STEP_MISSING name from Anpassen in the field")
-            XCTAssertTrue(synced, "The name changed in \"Anpassen\" is not in the suggestion's field: '\(afterwards)' instead of '\(changed)'")
-            XCTAssertFalse(app.navigationBars["Vorschau"].exists, "Closing \"Anpassen\" opened a preview")
-            shot("73-name-back-from-adjust")
-        }
-
-        // Back without creating: the card still waits for its name ("Name fehlt", "Benennen …").
-        back()
-        // pacing: kept, the check below says the card is untouched, and it looks after the old
-        // second (a wait for the list would look sooner).
-        sleep(1)
-        let list = UITestWait.holds(timeout: 5) { !UITestScreens.SuggestionPage.isShown(app) }
-        print(list ? "UI_STEP_OK back to suggestions without creating" : "UI_STEP_MISSING back to suggestions without creating")
-        XCTAssertTrue(list, "Back from the personal place did not return to the list")
-        func rowSays(_ text: String) -> Bool {
-            row.label.contains(text)
-                || row.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
-        }
-        let untouched = row.waitForExistence(timeout: 5) && rowSays("Name fehlt")
-            && UITestScreens.Cards.button(UITestScreens.Cards.action(of: row), says: "benennen")
-        print(untouched ? "UI_STEP_OK personal place untouched" : "UI_STEP_MISSING personal place untouched")
-        XCTAssertTrue(untouched, "Going back from the named place stored the name (the card no longer says \"Name fehlt\" and \"Benennen …\")")
-    }
+    // test7_PersonalPlaceAsksForName ran here until 29.11.2026. What it asserted is checked
+    // without a simulator now: AlbumistTests AppModelPersonalPlaceTests (what the card and the
+    // main button offer with and without a typed name, nothing stored by typing) and on Linux
+    // PersonalPlaceNameSourceTests (the field's label and examples, "Namen eingeben" puts the
+    // keyboard there, Return only closes it, "Anpassen" edits the same name, the name is stored
+    // only when the album is made) and ProposalCardTextTests. The field's look is for the
+    // screenshot tests (plan of 26.11.2026 section 4).
 
     // MARK: Taking a photo out of a suggestion
 

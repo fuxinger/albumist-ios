@@ -1,0 +1,215 @@
+// Writes the database and the files an installed Albumist build leaves on an iPhone, with
+// that build's own code (run inside a worktree of the build's tag). Made-up, neutral data.
+import Foundation
+import AlbumistCore
+import AlbumistStore
+import AlbumistEngine
+import AlbumistWorldMap
+import AlbumistTestSupport
+
+/// A journal that stops writing after `limit` saves: what is on disk when the app is killed
+/// in the middle of "Jetzt umsetzen" (the executor goes on in memory, nothing reaches the file).
+actor CutJournal: ChangePlanStoring {
+    let store: AlbumistStore
+    let limit: Int
+    var saves = 0
+    init(store: AlbumistStore, limit: Int) { self.store = store; self.limit = limit }
+    func save(_ plan: ChangePlan) async throws {
+        saves += 1
+        if saves <= limit { try await store.save(plan) }
+    }
+    func noteCreated(_ id: CollectionID, key: String, in plan: ChangePlan) async throws {
+        if saves <= limit { try await store.noteCreated(id, key: key, in: plan) }
+    }
+    func withNotedIDs(_ plan: ChangePlan) async throws -> ChangePlan { try await store.withNotedIDs(plan) }
+}
+
+let args = CommandLine.arguments
+guard args.count == 3 else { print("usage: FixtureWriter <out folder> <build>"); exit(2) }
+let out = URL(fileURLWithPath: args[1], isDirectory: true)
+let build = args[2]
+try? FileManager.default.removeItem(at: out)
+try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+func place(_ name: String, _ country: String, _ iso: String) -> PlaceComponents {
+    PlaceComponents(isoCountryCode: iso, country: country, administrativeArea: "Testregion", locality: name)
+}
+let home = Fixture.Places.munichHome
+let answers: [(GeoCoordinate, PlaceComponents)] = [
+    (home, place("Testort A", "Deutschland", "DE")),
+    (Fixture.Places.rome, place("Testort B", "Italien", "IT")),
+    (Fixture.Places.florence, place("Testort C", "Italien", "IT")),
+    (Fixture.Places.naples, place("Testort D", "Italien", "IT")),
+]
+
+var lib = LibraryBuilder()
+_ = lib.daily(from: "2025-01-01", to: "2025-04-30", at: home, perDay: 1, everyNthDay: 5,
+              skipping: [("2025-02-10", "2025-02-12"), ("2025-03-10", "2025-03-12"), ("2025-04-07", "2025-04-09")])
+_ = lib.daily(from: "2025-02-10", to: "2025-02-12", at: Fixture.Places.rome, perDay: 3, hour: 10)
+_ = lib.daily(from: "2025-03-10", to: "2025-03-12", at: Fixture.Places.florence, perDay: 3, hour: 10)
+_ = lib.daily(from: "2025-04-07", to: "2025-04-09", at: Fixture.Places.naples, perDay: 3, hour: 10)
+let assets = lib.assets
+
+let dbURL = out.appendingPathComponent(DatabaseFile.name)
+let store = try AlbumistStore(url: dbURL)
+_ = try await store.identity()
+var settings = OrganizationSettings()
+settings.titleLanguage = .german
+settings.rootFolderTitle = "Testordner"
+settings.trips.minPhotos = 6
+settings.privacy.allowCellularDownloads = true
+settings.screenshots.minItems = 7
+let pipeline = AnalysisPipeline(
+    store: store, reader: InMemoryLibraryReader(assets: assets), analyzer: FakeContentAnalyzer(), geocoder: FakeGeocoder(answers: answers),
+    map: nil, conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source
+)
+try await store.setValue(settings, forKey: "user.settings")
+_ = try await pipeline.run()
+
+// The suggestions of the run: three trips, in date order.
+let snapshot = try await pipeline.latestProposals()
+let trips = (snapshot?.proposals ?? []).filter { $0.kind == .trip }.sorted { ($0.dateRange?.start ?? .distantPast) < ($1.dateRange?.start ?? .distantPast) }
+guard trips.count >= 3 else { print("expected 3 trips, got \(trips.map(\.title))"); exit(1) }
+let others = (snapshot?.proposals ?? []).filter { $0.kind != .trip }
+print("suggestions:", (snapshot?.proposals ?? []).map { "\($0.kind) \($0.title)" })
+
+let photos = InMemoryPhotoLibrary(assets: Set(assets.map(\.id)))
+var ledger = FreeAlbumLedger()
+var decisions: [AlbumistID: ProposalDecision] = [:]
+var titles: [AlbumistID: String] = [:]
+
+/// "Jetzt umsetzen" as the app runs it: pending marker, executor, then the results stored.
+@MainActor func run(_ plan: ChangePlan, journal: (any ChangePlanStoring)? = nil) async throws -> ChangePlan {
+    var confirmed = plan
+    confirmed.status = .confirmed
+    confirmed.confirmedAt = Date()
+    var pending = try await store.value([AlbumistID].self, forKey: AlbumistStore.pendingFinalizationKey) ?? []
+    pending.append(plan.id)
+    try await store.setValue(pending, forKey: AlbumistStore.pendingFinalizationKey)
+    let result = try await ChangeExecutor(library: photos, store: journal ?? store).execute(confirmed)
+    guard journal == nil else { return result }
+    if result.reverts == nil {
+        _ = ledger.record(plan: result.id, albums: result.freeAlbumUse(applied: true))
+    } else if let original = result.reverts, let executed = try await store.plan(original) {
+        _ = ledger.giveBack(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
+    }
+    let after = try await photos.currentInventory()
+    try await store.saveInventory(after)
+    let states = ManagedAlbumTracker().record(result, into: try await store.managedAlbums(), inventory: after)
+    for id in result.appliedSources where decisions[id]?.isAccepted == true { decisions[id] = nil }
+    var done = result
+    done.finalizedAt = Date()
+    pending = (try await store.value([AlbumistID].self, forKey: AlbumistStore.pendingFinalizationKey) ?? []).filter { $0 != result.id }
+    try await store.finalize(done, managedAlbums: states, values: ["user.decisions": decisions, AlbumistStore.pendingFinalizationKey: pending])
+    return done
+}
+
+@MainActor func plan(_ proposal: AlbumProposal, title: String) async throws -> ChangePlan {
+    decisions[proposal.id] = .createNew(title: title, folderPath: nil)
+    titles[proposal.id] = title
+    try await store.setValue(decisions, forKey: "user.decisions")
+    try await store.setValue(titles, forKey: "user.titles")
+    return OrganizationPlanner().makePlan(from: [ConfirmedProposal(proposal: proposal, decision: .createNew(title: title, folderPath: nil))],
+                                          inventory: try await photos.currentInventory())
+}
+
+// Plan A: an album created and kept.
+let planA = try await run(try await plan(trips[0], title: "Testreise A"))
+// Plan B: an album created, then taken back ("Rückgängig").
+let planB = try await run(try await plan(trips[1], title: "Testreise B"))
+let undo = UndoPlanner().undoPlan(for: planB, albums: try await store.managedAlbums(), current: try await photos.currentInventory(),
+                                  earlierUndos: try await store.reverts(of: planB.id))
+let undoB = try await run(undo)
+// Plan C: the app is killed after the second write of "Jetzt umsetzen": an interrupted plan.
+let planC = try await run(try await plan(trips[2], title: "Testreise C"), journal: CutJournal(store: store, limit: 4))
+
+// Recognized text of one photo (the search index).
+try await store.indexText("Testbeleg Nummer 12345", for: assets[5].id)
+
+// The user's other decisions.
+if let rejected = others.first {
+    decisions[rejected.id] = .reject
+    try await store.addOverride(UserOverride(scope: .source(rejected.id), decision: .rejectProposal, createdAt: Date(timeIntervalSince1970: 1_750_000_000)))
+}
+try await store.setValue(decisions, forKey: "user.decisions")
+let ignored = [assets[0].id, assets[1].id]
+_ = try await store.ignoreAssets(ignored, at: Date(timeIntervalSince1970: 1_750_000_100))
+let albumA: CollectionID = need(planA.steps.lazy.compactMap { step -> CollectionID? in
+    guard case .addAssets(.planned(let key), _) = step.operation else { return nil }
+    return planA.resolvedKeys[key]
+}.first)
+let takenOut = need(trips[0].assetIDs.sorted().first)
+try await store.addOverride(UserOverride(scope: .assetInAlbum(takenOut, albumA), decision: .neverAdd, createdAt: Date(timeIntervalSince1970: 1_750_000_200)))
+try await store.addOverride(UserOverride(scope: .asset(assets[2].id), decision: .excludeFromAnalysis, createdAt: Date(timeIntervalSince1970: 1_750_000_300)))
+let rule = OrganizationRule(name: "Testregel", area: .places, condition: .predicate(.city("Testort B")), target: .existingAlbum(albumA))
+try await store.saveRule(rule)
+
+let homePlace = HomePlace(id: AlbumistID("home-testort-a"), center: home, components: answers[0].1)
+let former = FormerHome(id: AlbumistID("former-testort-d"), place: HomePlace(id: AlbumistID("home-testort-d"), center: Fixture.Places.naples,
+                                                                              components: answers[3].1),
+                        until: Date(timeIntervalSince1970: 1_700_000_000))
+try await pipeline.setHomeSettings(HomeSettings(mode: .confirmed, confirmed: homePlace, confirmedFrom: Date(timeIntervalSince1970: 1_690_000_000),
+                                                former: [former], changedAt: Date(timeIntervalSince1970: 1_750_000_400)))
+try await pipeline.setRecurringPlaceAnswers(RecurringPlaceAnswers(places: [
+    PlaceAnswer(id: AlbumistID("own-place-1"), center: Fixture.Places.tegernsee, oftenHere: true, name: "Testort E",
+                answeredAt: Date(timeIntervalSince1970: 1_750_000_500)),
+]))
+let split = need(trips[1].dateRange).start.addingTimeInterval(2 * 86_400)
+let join = DateInterval(start: need(trips[0].dateRange).start, duration: 9 * 86_400)
+try await pipeline.setTripCorrections(TripCorrections(forcedBreaks: [split], forcedJoins: [join], excludedAssets: [assets[3].id]))
+try await pipeline.setScope(.year(2025))
+var named = settings
+named.frequentPlaces.names[AlbumistID("frequent-1")] = "Testort F"
+try await store.setValue(named, forKey: "user.settings")
+
+// The copy for the device backup (on Linux uncompressed JSON; the iPhone packs it with LZFSE).
+try await store.safetyBackup(now: Date(timeIntervalSince1970: 1_750_001_000)).write(to: out.appendingPathComponent("decisions.json"))
+// The free-album count as `Purchases` keeps it in UserDefaults ("purchases.ledger"), and in the keychain.
+try JSONEncoder().encode(ledger).write(to: out.appendingPathComponent("purchases.ledger.json"))
+
+struct Manifest: Codable {
+    var build: String
+    var schemaVersion: Int
+    var assets: Int
+    var planA: String, planB: String, undoB: String, planC: String
+    var albumA: String
+    var statuses: [String: String]
+    var managedAlbums: [String]
+    var overrides: Int
+    var ignored: [String]
+    var takenOut: String
+    var rejected: String?
+    var ruleID: String
+    var decisions: [String: String]
+    var titles: [String: String]
+    var freeAlbumsUsed: Int
+    var cStepsSucceeded: Int
+    var trips: [String]
+    var proposals: Int
+}
+let journal = try await store.planHistory()
+let cStored = need(try await store.plan(planC.id))
+let manifest = Manifest(
+    build: build, schemaVersion: await store.schemaVersion, assets: try await store.assetCount(),
+    planA: planA.id.rawValue, planB: planB.id.rawValue, undoB: undoB.id.rawValue, planC: planC.id.rawValue,
+    albumA: albumA.rawValue,
+    statuses: Dictionary(uniqueKeysWithValues: journal.map { ($0.id.rawValue, $0.status.rawValue) }),
+    managedAlbums: try await store.managedAlbums().map(\.albumID.rawValue).sorted(),
+    overrides: try await store.overrides().count,
+    ignored: ignored.map(\.rawValue), takenOut: takenOut.rawValue, rejected: others.first?.id.rawValue, ruleID: rule.id.rawValue,
+    decisions: decisions.mapValues { "\($0)" }.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value },
+    titles: titles.reduce(into: [:]) { $0[$1.key.rawValue] = $1.value },
+    freeAlbumsUsed: ledger.used,
+    cStepsSucceeded: cStored.steps.filter { if case .succeeded = $0.state { true } else { false } }.count,
+    trips: trips.map(\.id.rawValue),
+    proposals: snapshot?.proposals.count ?? 0
+)
+let enc = JSONEncoder()
+enc.outputFormatting = [.sortedKeys, .prettyPrinted]
+try enc.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
+print(String(decoding: try enc.encode(manifest), as: UTF8.self))
+
+func need<T>(_ value: T?, _ line: Int = #line) -> T {
+    guard let value else { print("missing value at line \(line)"); exit(1) }
+    return value
+}

@@ -82,8 +82,9 @@ jobs:
             REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 2>/dev/null | head -1)
             if [ -n "$REPORT" ]; then
               echo "CRASH_REPORT $REPORT"
-              python3 -c 'import sys; sys.path.insert(0, ".github/scripts"); import ui_tests; print("\n".join(ui_tests.crash_lines(open(sys.argv[1]).read())))' "$REPORT" \
-                || head -c 6000 "$REPORT"
+              CODE='import sys; sys.path.insert(0, ".github/scripts"); import ui_tests'
+              CODE="$CODE; print(chr(10).join(ui_tests.crash_lines(open(sys.argv[1]).read())))"
+              python3 -c "$CODE" "$REPORT" || head -c 6000 "$REPORT"
             else
               echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
             fi

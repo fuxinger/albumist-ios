@@ -830,34 +830,97 @@ struct PurchaseStoreKitTests {
 
     /// Refunds the session's (only) purchase, then waits until StoreKit itself shows the refund in
     /// the unlock's latest transaction. Only then can any app know of it, so the app's checks start
-    /// from there. Measured: CI job 141294358606, after `refundTransaction` returned, a read 11 s
-    /// later still found the list and the latest transaction unrevoked (20 reads of the app before
-    /// it did not lock either), and the run listener heard no refund; job 141111773431: no refund
-    /// within about 21 s; green runs: the refund showed with its update in 0.2-0.4 s. Whether it
-    /// comes late or never is open: 45 s is a chosen limit to find out, not a measured one. When
-    /// StoreKit does not show it in time, the test stops red with that cause (test environment, not
-    /// app code), like a session purchase StoreKit does not list (`purchaseInSession`). If the next
-    /// case says "not within 45000 ms", the refund is lost, not late: shorten the wait again and
-    /// look into the cause (the refund right after the app's `finish`; every session's id #0).
+    /// from there.
+    ///
+    /// Measured: in green runs a read of the session about 0.2 s after the call showed the refund
+    /// (`cancelled true`) and StoreKit showed it with its update in 0.2-2 s. CI job 141465600787:
+    /// `refundTransaction` returned without an error, and 45 s later the session itself still held
+    /// the purchase uncancelled (`cancelled false`), no update came and the latest transaction was
+    /// unchanged. Open: whether the call was lost, or overwritten by the app's `finish` of the
+    /// same transaction (it runs detached right after the purchase and failed often in that run,
+    /// "Error finishing transaction ... unknown"; the refund came about 0.2 s after the purchase).
+    /// So the refund now waits until StoreKit no longer lists the transaction as unfinished (at
+    /// most 10 s, chosen), and the trace says how long that took and how long after the purchase
+    /// the refund came: the next case tells the two causes apart. When the session has not
+    /// recorded the refund within 5 s (chosen), the call is made once more, counted with a
+    /// STOREKIT_REFUND_REISSUED line (the job warns on it): a step of the test environment, never
+    /// an expectation of the app. Still not recorded, or not shown by StoreKit within 20 s: the
+    /// test stops red with that cause (test environment, not app code).
     func refund(_ store: PurchaseTestStore) async throws {
         let first = try await transactions(store).first
         let bought = try #require(first)
         let id = bought.identifier
+        let unlock = Purchases.unlockProductID
+        let finished = try await within("the app's finish of the purchase", seconds: 20) {
+            await Self.finishedByTheApp(unlock, seconds: 10)
+        }
         let heardBefore = StoreKitRunListener.shared.count
         let refundedAt = Date()
         try await onSessionQueue("refund in the session") { try store.session.refundTransaction(identifier: id) }
-        let unlock = Purchases.unlockProductID
-        let shown = try await within("StoreKit shows the refund", seconds: 60) { await Self.refundShown(unlock, seconds: 45) }
+        var calls = 1
+        var recorded = try await sessionRecordedRefund(store, id, seconds: 5)
+        if !recorded {
+            let test = Test.current?.name ?? "unknown test"
+            print("STOREKIT_REFUND_REISSUED \(test): the session did not record refundTransaction of #\(id) within 5 s, called once more")
+            calls = 2
+            do {
+                try await onSessionQueue("refund in the session, second call") { try store.session.refundTransaction(identifier: id) }
+            } catch {
+                storeKitTrace("refund: the second call threw \(error)")
+            }
+            recorded = try await sessionRecordedRefund(store, id, seconds: 5)
+        }
+        var shown: ListWait?
+        if recorded {
+            shown = try await within("StoreKit shows the refund", seconds: 40) { await Self.refundShown(unlock, seconds: 20) }
+        }
         let held = try await onSessionQueue("read the session's transactions after the refund") {
             store.session.allTransactions().map { "#\($0.identifier) cancelled \($0.cancelDate != nil)" }
         }
-        // Its times count from the refund here ("after the buy" in its wording).
+        // Its times count from the first refund call here ("after the buy" in its wording).
         let heard = StoreKitRunListener.shared.heard(since: heardBefore, afterBuyAt: refundedAt)
-        storeKitTrace("refund: StoreKit's latest transaction shows it \(shown); the session holds \(held); run listener heard \(heard)")
-        guard shown.reached else {
-            let cause = "StoreKit did not show the session's refund \(shown) (test environment, not app code)"
+        let shownText = shown.map { "\($0)" } ?? "not read"
+        storeKitTrace("refund: app's finish \(finished); \(calls) call(s), recorded by the session \(recorded); "
+                      + "StoreKit's latest transaction shows it \(shownText); the session holds \(held); run listener heard \(heard)")
+        guard recorded else {
+            let cause = "the test session did not record its refund after \(calls) calls of refundTransaction (test environment, not app code)"
+            throw StoreKitEnvironmentFailure(description: "\(cause); app's finish \(finished); the session holds \(held), the run listener heard \(heard)")
+        }
+        guard let shown, shown.reached else {
+            let cause = "StoreKit did not show the session's recorded refund \(shownText) (test environment, not app code)"
             throw StoreKitEnvironmentFailure(description: "\(cause); the session holds \(held), the run listener heard \(heard)")
         }
+    }
+
+    /// Waits until StoreKit no longer lists a transaction of `id` as unfinished: the app finishes
+    /// a purchase on its own, detached (`Purchases.finishLater`). Says how long it took.
+    nonisolated static func finishedByTheApp(_ id: String, seconds: Double) async -> String {
+        let start = Date()
+        var reads = 0
+        while Date().timeIntervalSince(start) < seconds {
+            reads += 1
+            var open = false
+            for await result in Transaction.unfinished where result.unsafePayloadValue.productID == id {
+                open = true
+                break
+            }
+            if !open { return "done after \(Int(Date().timeIntervalSince(start) * 1000)) ms (reads: \(reads))" }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return "still unfinished after \(Int(seconds)) s (reads: \(reads))"
+    }
+
+    /// Reads the test session's own transactions until `id` carries a cancel date, every 200 ms.
+    func sessionRecordedRefund(_ store: PurchaseTestStore, _ id: UInt, seconds: Double) async throws -> Bool {
+        let start = Date()
+        while Date().timeIntervalSince(start) < seconds {
+            let cancelled = try await onSessionQueue("read the session's refund") {
+                store.session.allTransactions().contains { $0.identifier == id && $0.cancelDate != nil }
+            }
+            if cancelled { return true }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        return false
     }
 
     /// Reads StoreKit's latest transaction of `id` until it carries a revocation date, every 200 ms.

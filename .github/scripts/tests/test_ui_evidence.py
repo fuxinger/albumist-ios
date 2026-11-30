@@ -417,6 +417,133 @@ class RedFromTheLogTests(unittest.TestCase):
         self.assertEqual((entry["result"], entry["log"]), ("red", "gone"))
         self.assertEqual(len(waits), ui_evidence.LOG_LATE_TRIES)
 
+    def test_a_job_of_this_run_without_a_log_is_read_from_the_output_it_kept(self):
+        """Z13, 29.11.: GitHub stored no log for accessibility job 141173061519, though the job
+        kept its records. The output of ui_tests.py the job kept (ui-out-<group>-attempt-<n>)
+        stands in for the log, only for a job of this run."""
+        with tempfile.TemporaryDirectory() as folder:
+            def keep(group, attempt, text):
+                os.makedirs(os.path.join(folder, f"ui-out-{group}-attempt-{attempt}"))
+                with open(os.path.join(folder, f"ui-out-{group}-attempt-{attempt}", "ui-tests-out.txt"), "w") as f:
+                    f.write(text)
+            keep("small", 1, "UI_PASS small first\nUI_RESULT small fail\n")
+            keep("device", 2, "UI_PASS device first\nThe operation was canceled.\n")
+            red = dict(job("small", "cancelled", "cancelled", job_id=21), run_id=7, run_attempt=1)
+            stopped = dict(job("device", "cancelled", "cancelled", job_id=22), run_id=7, run_attempt=2)
+            earlier = dict(job("small", "cancelled", "cancelled", job_id=23), run_id=6, run_attempt=1)
+            env = {"UI_KEPT_LOGS": folder, "GITHUB_RUN_ID": "7"}
+            with mock.patch.dict(os.environ, env), mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                entries = ui_evidence.results([run(7, "a" * 40, [red, stopped]), run(6, "a" * 40, [earlier])],
+                                              logs=lambda job_id: None)
+            found = {e["job_id"]: (e["result"], e["log"]) for e in entries}
+            # A red result in the kept output stays red, now with its evidence.
+            self.assertEqual(found[21], ("red", "kept by the job (GitHub has no log)"))
+            # Stopped without a result: no result, the group runs again (never green).
+            self.assertEqual(found[22], ("none", "kept by the job (GitHub has no log)"))
+            # A job of another run is not read from this run's files: red as before.
+            self.assertEqual(found[23], ("red", "gone"))
+            # Without the folder (or another attempt's file) nothing changes.
+            self.assertIsNone(ui_evidence.kept_log(dict(red, run_attempt=3), "small", folder=folder, run_id="7"))
+            self.assertIsNone(ui_evidence.kept_log(red, "small", folder="", run_id="7"))
+
+    def test_a_failure_twice_at_the_same_place_is_reported_only_when_listed(self):
+        """Owner's rule 29.11.2026 (Fuchs, decision card 20:49 UTC): a test that hangs or fails
+        twice at the same place without an app fault is listed in ui-report-only.json; a job whose
+        every failure is listed counts as reported (green for the gate, warned), anything else red."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
+                 "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry", "finding": "A28",
+                 "evidence": "jobs 141323131322, 141398073012", "jobs": [141323131322, 141398073012],
+                 "since": "29.11. App/Bau"}
+        hang = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests "
+                "test2_EnglishMainScreens] : failed - en plan lower: 1 accessibility finding(s): contrast audit "
+                "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
+                "failed (1526.907 seconds).\nUI_RESULT small fail\n")
+        other = ("<unknown>:0: error: -[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion] : "
+                 "Failed to launch app\nTest Case '-[AlbumistUITests.AccessibilityUITests "
+                 "test3_LargestTextDarkModeReduceMotion]' failed (996.4 seconds).\n")
+        second = ("x: error: -[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens] : failed - en plan: "
+                  "the large title is cut off\n")
+        self.assertEqual(ui_evidence.reported_only(hang, [entry]), [entry])
+        # Another failed test, or a second failure of the same test that is not listed: red.
+        self.assertEqual(ui_evidence.reported_only(hang + other, [entry]), [])
+        self.assertEqual(ui_evidence.reported_only(second + hang, [entry]), [])
+        # A failed test without any error line (a crash) and a log without failed tests: red.
+        self.assertEqual(ui_evidence.reported_only("Test Case '-[A.AccessibilityUITests test2_EnglishMainScreens]' "
+                                                   "failed (1 seconds).\n", [entry]), [])
+        self.assertEqual(ui_evidence.reported_only("UI_RESULT small fail\n", [entry]), [])
+        # The same failure text in another test is not covered.
+        moved = hang.replace("test2_EnglishMainScreens", "test4_Landscape")
+        self.assertEqual(ui_evidence.reported_only(moved, [entry]), [])
+        # Second review b0d4ec71: anything else that ui_tests.py counts as real stays red next to a
+        # listed failure (a test that never ended, a restart, a crash, a crash report, a build
+        # failure, an accessibility finding that no entry names, an issue, the time allowance).
+        a11y = "A11Y_FAIL en plan lower | audit | contrast audit hung after its one retry\n"
+        for extra in ("Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' started.\n"
+                      "UI_HANG pass first: AccessibilityUITests.test4_Landscape still running at the job's deadline\n",
+                      "Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' started.\n",
+                      "Restarting after unexpected exit, crash, or test timeout in AccessibilityUITests.test4_Landscape()\n",
+                      "Fatal error: Unexpectedly found nil while unwrapping an Optional value\n",
+                      "UI_CRASH_REPORT first build/Albumist-2026-11-29-062637.ips\n",
+                      "2026-11-29T12:00:00.0000000Z Test crashed with signal segv.\n",
+                      "** TEST BUILD FAILED **\n", "A11Y_FAIL settings dark | contrast | 2.1 : 1\n", a11y,
+                      "Test recorded an issue\n", "exceeded execution time allowance of 10 minutes\n"):
+            self.assertEqual(ui_evidence.reported_only(hang + extra, [entry]), [], extra)
+        # The accessibility line the listed failure writes itself passes when the entry names it,
+        # also with GitHub's time stamps in front.
+        named = dict(entry, a11y_fail=["en plan lower | audit | contrast audit hung after its one retry"])
+        stamped = "".join("2026-11-29T12:42:21.1885200Z " + line + "\n" for line in (a11y + hang).splitlines())
+        self.assertEqual(ui_evidence.reported_only(stamped, [named]), [named])
+        self.assertEqual(ui_evidence.reported_only(stamped + "A11Y_FAIL settings | contrast | 2.1\n", [named]), [])
+        # Second review round 2 (06781a01): a line that ui_tests.py counts as real is allowed only as a
+        # line of a listed test, never elsewhere (another failed test in the new form, a build
+        # error, a compiler error, a failed test of another target).
+        for extra in ("Test case 'AlbumistUITests.MapUITests/test1()' failed on 'Clone 1' (3 s)\n",
+                      "xcodebuild: error: Failed to build workspace Albumist\n",
+                      "/x/Foo.swift:3:1: error: cannot find 'x' in scope\n",
+                      "Test Case '-[OtherTests.X test1]' failed (1 s).\n",
+                      "Test Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' started.\n" * 2):
+            self.assertEqual(ui_evidence.reported_only(hang + extra, [entry]), [], extra)
+        # The summary lines of the listed failure pass.
+        summary = ("Test Suite 'AccessibilityUITests' failed at 2026-11-29 12:47:42.114.\n"
+                   "\t Executed 1 test, with 1 failure (0 unexpected) in 1526.9 (1527.0) seconds\n")
+        self.assertEqual(ui_evidence.reported_only(hang + summary, [entry]), [entry])
+        # Only XCTest's own words may come before the listed text ("failed - ", "Failed to launch
+        # <...> "), nothing else and nothing after it; a test of another target is not covered.
+        assertion = hang.replace("failed - en plan", "XCTAssertEqual failed - layout broken - en plan")
+        self.assertEqual(ui_evidence.reported_only(assertion, [entry]), [])
+        self.assertEqual(ui_evidence.reported_only(hang.replace("its one retry", "its one retry, and more"), [entry]), [])
+        self.assertEqual(ui_evidence.reported_only(hang.replace("AlbumistUITests.", "OtherUITests."), [entry]), [])
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with open(path, "w") as f:
+                json.dump({"entries": [entry]}, f)
+            jobs = [run(1, "a" * 40, [dict(job("small", "failure", "failure", job_id=31))]),
+                    run(2, "a" * 40, [dict(job("small", "failure", "failure", job_id=32))])]
+            logs = {31: hang, 32: hang + other}
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                found = {e["job_id"]: e for e in ui_evidence.results(jobs, logs=logs.get)}
+            self.assertEqual(found[31]["result"], "reported")
+            self.assertIn("A28", found[31]["log"])
+            self.assertEqual(found[32]["result"], "red")
+            # The verdict's table names it (second review b0d4ec71: it said only "green").
+            shown = {"group": "small", "app": "a", "tests": "t", "state": "green", "evidence": found[31],
+                     "unverified": [], "reds": [], "older_reds": []}
+            self.assertIn("REPORTED ONLY (reported only: AccessibilityUITests/test2", ui_evidence.table([shown]))
+            # A vague entry is refused, so it cannot turn real reds into reports.
+            with open(path, "w") as f:
+                json.dump({"entries": [dict(entry, failure="hung")]}, f)
+            with self.assertRaises(ValueError):
+                ui_evidence.report_only_entries(path)
+            for vague in (dict(entry, failure="hung" + " " * 30), dict(entry, jobs=[141323131322, 141323131322]), dict(entry, jobs="141323131322 141398073012"),
+                          dict(entry, test="AccessibilityUITests/"), dict(entry, a11y_fail="audit hung")):
+                with open(path, "w") as f:
+                    json.dump({"entries": [vague]}, f)
+                with self.assertRaises(ValueError, msg=vague):
+                    ui_evidence.report_only_entries(path)
+        # The list in the repository is valid (and may be empty).
+        ui_evidence.report_only_entries()
+
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
         push, GitHub never stored its log. Listed, it counts as no result (never green); any other
@@ -826,7 +953,7 @@ class CommandTests(unittest.TestCase):
                                     verifier=VERIFIER, tree=TEST_ONLY, now=NOW)
         self.assertEqual(code, 1)
         self.assertIn("::error title=UI device::red for this app and this test code", log.getvalue())
-        self.assertIn("its log is gone", log.getvalue())
+        self.assertIn("GitHub has no log of it", log.getvalue())
         self.assertIn("log gone", self.read(self.summary))
         # The API did not answer for the log: no verdict, and the gate says to run it again.
         with contextlib.redirect_stdout(io.StringIO()) as log:

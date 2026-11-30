@@ -397,6 +397,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- Hintergrundzeit (`BGContinuedProcessingTask`, Sperrbildschirm und Dynamic Island) fragt nur noch ein Lauf an,
+  den der Nutzer gestartet hat (Tippen, eigene Änderung), auch wieder nach Rückkehr in die App, solange derselbe
+  Lauf läuft. Läufe, die die App selbst startet (Start, Folgelauf, Wiederholung, neue Fotos, Fortsetzung beim
+  Öffnen, Kurzbefehl, nächtliche Verfeinerung), laufen nur im Vordergrund; ein Lauf direkt danach fährt nicht
+  auf der Aufgabe des vorigen mit (`BackgroundTimeGate`; App-Store-Prüfung 29.11.2026, 2.5.4). Der
+  Diagnosebericht nennt den Auslöser des letzten Laufs und ob er anfragte („last run start“).
 - Karte „Deine Welt“ auf Englisch: Stecknadeln und VoiceOver sagten deutsche Namen („Nordeuropa“, „Reise“,
   „1 Foto“, „und 2 weitere Stecknadeln“), weil sie die Texte der Globus-Testseite nahmen. Jetzt in der Sprache
   des iPhones (`WorldMapPinText`, Test `WorldMapPinTextTests`).

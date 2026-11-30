@@ -76,7 +76,9 @@ struct ContinuedTaskHeartbeatTests {
     }
 
     @Test func aRunThatStartsAgainWithinTheGapKeepsTheTask() {
-        // The run ends and a catch-up run starts right after: the same bar goes on.
+        // The heartbeat alone: running again within the gap keeps the bar. The app never feeds it
+        // another run as running: a run started after the task's own ends the task
+        // (`BackgroundTimeGate.taskShows`, App Store review 29.11.2026).
         var beat = ContinuedTaskHeartbeat(start: start)
         _ = beat.step(now: start, running: true, fraction: 0.5)
         _ = beat.step(now: start.addingTimeInterval(1), running: false, fraction: 0)

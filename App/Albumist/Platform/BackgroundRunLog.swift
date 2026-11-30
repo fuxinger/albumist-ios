@@ -27,6 +27,9 @@ enum BackgroundRunLog {
         var lastEndState: String?
         /// How the last analysis run ended: when, why, and whether the app was on screen.
         var lastRunEnd: String?
+        /// When the last run started, why (the user or the app) and whether it asked for background
+        /// time (`BackgroundTimeGate.summary`; App Store review 29.11.2026, 2.5.4).
+        var lastRunStart: String?
         /// iOS's last memory warning (P4-06, `MemoryPressure.line`), kept across launches: iOS
         /// may end the app right after it. The report adds this launch's count.
         var lastMemoryWarning: String?
@@ -102,6 +105,7 @@ enum BackgroundRunLog {
             "background time requested \(e.requested), started \(e.started), refused \(e.refused) (\(e.lastRefusal ?? "-")), "
                 + "last start \(start) at \(percent(e.lastStartProgress)), last end \(end) \(e.lastEndReason ?? "-") at \(progress), \(e.lastEndState ?? "-")",
             "last analysis run \(e.lastRunEnd ?? "-")",
+            "last run start \(e.lastRunStart ?? "-")",
             "memory warnings this launch \(MemoryPressure.shared.warnings), last \(e.lastMemoryWarning ?? "-")",
             "device now \(deviceState()), hottest during the last run \(HeatLog.hottest)",
         ]

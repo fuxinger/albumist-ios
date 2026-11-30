@@ -24,6 +24,12 @@ public actor AlbumistStore: PlanJournal {
 
     /// - Parameter url: database file; `nil` creates an in-memory store (tests, previews).
     public init(url: URL?) throws {
+        // A damaged database fails here, at the start, where the app offers "Neu aufbauen"
+        // (the file is set aside, the decisions come back from the backup copy), instead of
+        // in the middle of an analysis or a plan. Checked before migrating: a migration must
+        // never build on a damaged file. Checked read-only, before the writing connection
+        // opens: a failed open leaves the file and its log as they were (S-12).
+        let checked = try url.map { try SQLiteDatabase.verifyIntegrity(ofFileAt: $0.path) } ?? true
         db = try SQLiteDatabase(path: url?.path)
         encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -37,11 +43,7 @@ public actor AlbumistStore: PlanJournal {
         // make a save throw: that ended the whole analysis run, every time.
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
         decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
-        // A damaged database fails here, at the start, where the app offers "Neu aufbauen"
-        // (the file is set aside, the decisions come back from the backup copy), instead of
-        // in the middle of an analysis or a plan. Checked before migrating: a migration must
-        // never build on a damaged file.
-        if url != nil { try db.verifyIntegrity() }
+        if !checked { try db.verifyIntegrity() }
         try Migrations.migrate(db)
         hasFullTextSearch = (try? db.query("SELECT 1 FROM sqlite_master WHERE name = 'text_fts'").isEmpty == false) ?? false
     }
@@ -606,6 +608,13 @@ public actor AlbumistStore: PlanJournal {
         return out
     }
 
+    /// The photos with a result of `kind` of at least `minimumVersion`, also those set aside: only
+    /// the ids, where `results` would decode every payload.
+    public func resultAssets(kind: String, minimumVersion: Int) throws -> Set<AssetID> {
+        Set(try db.query("SELECT asset_id FROM analysis_results WHERE kind = ? AND version >= ?", [.text(kind), .integer(Int64(minimumVersion))])
+            .compactMap { $0["asset_id"]?.string.map { AssetID($0) } })
+    }
+
     public func result<T: Decodable>(_ type: T.Type, kind: String, asset: AssetID) throws -> T? {
         try decode(T.self, db.query("SELECT payload FROM analysis_results WHERE kind = ? AND asset_id = ?", [.text(kind), .text(asset.rawValue)]).first?["payload"])
     }
@@ -654,6 +663,16 @@ public actor AlbumistStore: PlanJournal {
 
     /// Whether the connection overwrites deleted content (`secure_delete`); for the tests.
     var securesDeletes: Bool { db.securesDeletes }
+
+    /// Every text in the search index, also of the photos set aside: to check it against the
+    /// stricter masks (`AnalysisPipeline`), whatever the stored results say.
+    public func indexedTexts() throws -> [AssetID: String] {
+        var out: [AssetID: String] = [:]
+        for r in try db.query("SELECT asset_id, content FROM text_plain") {
+            if let id = r["asset_id"]?.string { out[AssetID(id)] = r["content"]?.string ?? "" }
+        }
+        return out
+    }
 
     public func recognizedText(for asset: AssetID) throws -> String? {
         try db.query("SELECT content FROM text_plain WHERE asset_id = ?", [.text(asset.rawValue)]).first?["content"]?.string

@@ -1038,9 +1038,10 @@ private struct AnalysisSummarySheet: View {
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer() }
-            // The card shows the check at once: the sheet goes.
+            // The card shows the check at once: the sheet goes. A tap of the person, like the same
+            // button in `EmptyLibraryCard`: a long check may ask iOS for background time (S-03 review).
             Button {
-                model.startAnalysis()
+                model.startAnalysis(cause: .tap)
                 dismiss()
             } label: { TapTarget("Neu prüfen") }
         }

@@ -41,6 +41,11 @@ struct UnreadableOfflineRunTests {
         }
     }
 
+    /// The run's clock, which a test moves on (a class: a struct cannot hold the lock).
+    final class Clock: Sendable {
+        let now = Locked(Fixture.date("2026-09-01 12:00"))
+    }
+
     struct Setup {
         var store: AlbumistStore
         var reader: InMemoryLibraryReader
@@ -48,13 +53,13 @@ struct UnreadableOfflineRunTests {
         var unreadable: Set<AssetID>
         var screenshots: [AssetID]
         var photos: Int
-        let clock = Locked(Fixture.date("2026-09-01 12:00"))
+        let clock = Clock()
 
         /// A pipeline as the app makes one (`AppModel.load`: an online budget of 60 lookups).
         func pipeline(analyzer: any ContentAnalyzing, geocoder: any ReverseGeocoding) -> AnalysisPipeline {
             AnalysisPipeline(store: store, reader: reader, analyzer: analyzer, geocoder: geocoder, map: UnreadableOfflineRunTests.map,
                              conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-                             batchSize: 10, foregroundOnlineBudget: 60, now: { clock.withLock { $0 } })
+                             batchSize: 10, foregroundOnlineBudget: 60, now: { clock.now.withLock { $0 } })
         }
 
         /// The overview's numbers as `AppModel.refreshDerived` reads them.
@@ -137,7 +142,7 @@ struct UnreadableOfflineRunTests {
         let check = try await online.run()
         #expect(check.isComplete && check.pausedBecause == nil, "Online \"Neu prüfen\" did not finish")
         #expect(try await s.overview(online).status.unreadable == 7)
-        s.clock.withLock { $0 += ContentAnalysis.retrySpacing + 60 }
+        s.clock.now.withLock { $0 += ContentAnalysis.retrySpacing + 60 }
         let later = try await online.run()
         #expect(later.isComplete)
         #expect(try await s.overview(online).status.unreadable == 0)

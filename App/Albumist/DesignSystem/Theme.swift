@@ -417,6 +417,10 @@ struct StatusBadge: View {
 /// colour alone said "error" (WCAG 1.4.1). The filled symbol says it without colour and as a
 /// graphic only needs 3:1; VoiceOver hears "Fehler" first. Same pattern as the
 /// "Nicht alles hat geklappt" card of the preview.
+///
+/// It says its words to VoiceOver as it comes and as they change (senior review 4, V-04: a
+/// failed purchase, "Kein Kauf gefunden" after "Kauf wiederherstellen" and the error of an
+/// interrupted plan stood there in silence), with high priority, in the words of its label.
 struct ErrorNote: View {
     var text: String
 
@@ -431,6 +435,14 @@ struct ErrorNote: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Fehler: \(text)"))
         .accessibilityIdentifier("error.note")
+        .onAppear { Self.say(text) }
+        .onChange(of: text) { _, new in Self.say(new) }
+    }
+
+    private static func say(_ text: String) {
+        var spoken = AttributedString(String(localized: "Fehler: \(text)"))
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
     }
 }
 

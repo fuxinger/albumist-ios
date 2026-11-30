@@ -156,6 +156,7 @@ struct PlanReviewView: View {
         .navigationBarBackButtonHidden(model.execution.isRunning)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(ExecutionHaptics(execution: model.execution, holdSuccess: show != nil || momentPending))
+        .modifier(ExecutionAnnouncements(shown: shownResult))
         .task(id: momentDue) { await holdMomentAtMost() }
         .task {
             await model.refreshAccess()
@@ -544,6 +545,12 @@ struct PlanReviewView: View {
         prefetch = nil
     }
 
+    /// The result on screen: the run is over and the sorting show has ended (as `body` shows it).
+    private var shownResult: AlbumistID? {
+        guard show == nil, !model.execution.isRunning else { return nil }
+        return model.execution.finished?.id
+    }
+
     /// The result whose moment is still to come is on screen (after the show, once the run ended).
     private var momentDue: AlbumistID? {
         guard momentPending, show == nil, !model.execution.isRunning else { return nil }
@@ -724,6 +731,38 @@ private struct ExecutionHaptics: ViewModifier {
             .sensoryFeedback(.error, trigger: execution.failure) { (old: String?, new: String?) in
                 old == nil && new != nil
             }
+    }
+}
+
+/// VoiceOver hears how a run ended (senior review 4, V-03): the result's words as they come on
+/// screen, after "Jetzt anlegen" as after "Rückgängig machen" (an undo shows its own result), and
+/// "Nicht alles hat geklappt" with the reason when the run stopped. Before, only the start was
+/// said ("Fotos werden einsortiert") and the end came as a vibration. With high priority, so a
+/// focus that moves as the screen changes does not cut it off. Only said, nothing else changes.
+private struct ExecutionAnnouncements: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// The plan whose result is on screen (`PlanReviewView.shownResult`).
+    var shown: AlbumistID?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: shown) { old, new in
+                guard let new, new != old, let plan = model.execution.finished, plan.id == new else { return }
+                // Counted as the result card counts (`ResultCard`): the receipt's numbers.
+                let receipt = PlanReceipt(plan: plan, inventory: model.inventory)
+                let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
+                Self.say(ResultText.spoken(headline, failed: receipt.failedSteps))
+            }
+            .onChange(of: model.execution.failure) { old, new in
+                guard old == nil, let new else { return }
+                Self.say(ResultAnnouncement.sentence([String(localized: "Nicht alles hat geklappt"), new]))
+            }
+    }
+
+    private static func say(_ text: String) {
+        var spoken = AttributedString(text)
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
     }
 }
 
@@ -984,12 +1023,23 @@ private struct ResultLead: View {
 enum ResultText {
     /// The big count; nil when the headline has none ("Rückgängig gemacht", "Fertig").
     static func count(_ lead: ResultHeadline.Lead) -> Int? {
-        switch lead {
-        case .newAlbums(let count), .addedPhotos(let count), .extendedAlbums(let count), .sortedPhotos(let count),
-             .removedAlbums(let count), .takenOutPhotos(let count):
-            count
-        case .undone, .plain:
-            nil
+        lead.count
+    }
+
+    /// The result as VoiceOver says it when it shows (senior review 4, V-03): the same words as
+    /// the screen (`ResultLead`, the note on steps that did not happen), in the same order.
+    static func spoken(_ headline: ResultHeadline, failed: Int) -> String {
+        ResultAnnouncement.sentence(ResultAnnouncement.phrases(headline, failedSteps: failed).map(words))
+    }
+
+    /// One phrase of `spoken`, in the result's own words.
+    private static func words(_ phrase: ResultAnnouncement.Phrase) -> String {
+        switch phrase {
+        case .partlyDone: String(localized: "Teilweise fertig")
+        case .count(let lead, let count): "\(count.formatted()) \(noun(lead))"
+        case .heading(let lead, let partly): heading(lead, partly: partly)
+        case .detail(let line): detail(line)
+        case .failed(let count, let kind): failed(count, kind: kind)
         }
     }
 

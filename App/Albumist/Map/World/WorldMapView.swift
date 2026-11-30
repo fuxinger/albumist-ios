@@ -60,9 +60,12 @@ struct WorldMapView: View {
         }
         .overlay(alignment: .top) { if playing == nil { topBar } }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
+        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the
+        // sheet the sheet's own escape does it (`WorldMapSheet`).
+        .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
         .sheet(isPresented: sheetShown) {
             WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play,
-                          onCountryList: onCountryList.map { list in { list(); dismiss() } })
+                          onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() })
                 .environment(model)
         }
         .task {

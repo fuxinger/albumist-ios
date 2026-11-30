@@ -37,6 +37,12 @@ public struct SQLiteError: Error, CustomStringConvertible {
     public let code: Int32
     public let message: String
     public var description: String { "SQLite error \(code): \(message)" }
+
+    /// Public for the app's tests of the words a full disk gets (AlbumistTests `StorageFullMessageTests`).
+    public init(code: Int32, message: String) {
+        self.code = code
+        self.message = message
+    }
 }
 
 private let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

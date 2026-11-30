@@ -739,6 +739,14 @@ final class AppModel {
         self.access = access
         phase = .ready
     }
+
+    /// AlbumistTests only: facts with their index, as a refresh hands them over (`factsByID`
+    /// asserts that the index is made from the facts on screen). The image tests' fixture set the
+    /// facts alone and the suggestion's page ended the test host (Mac proof run 46355105217).
+    func setFactsForTesting(_ facts: [AssetFacts]) {
+        self.facts = facts
+        factsIndex = FactsByID(facts)
+    }
     #endif
 
     private func load() async {

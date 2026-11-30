@@ -53,7 +53,7 @@ enum ScreenFixture {
                                            dateRange: DateInterval(start: start, end: end),
                                            placeKeys: [PlaceKey(level: .country, path: trip.code)]))
         }
-        model.facts = facts
+        model.setFactsForTesting(facts)
         model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: proposals, matches: [:])
         model.phase = .ready
         return model

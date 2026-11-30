@@ -1,0 +1,54 @@
+name: Store photos
+
+# The public-domain travel photos of the App Store pictures (A83, Fuchs E30-14 of 1.12.2026):
+# the agents' containers cannot reach Wikimedia Commons, a GitHub Linux runner can. A push that
+# changes design/store-photos/wanted.json writes candidates (contact sheets to choose from); one
+# that changes design/store-photos/chosen.json downloads the chosen files, checks each licence
+# again and writes design/store-photos/photos/ with LICENSES.json. The result is pushed back to
+# the same branch with [skip ci]. Linux only, never a Mac; it gates nothing.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['design/store-photos/wanted.json', 'design/store-photos/chosen.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-photos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  photos:
+    name: Store photos from Wikimedia Commons
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # Push the photos back to the branch the request came from.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Pillow
+        run: python3 -m pip install --quiet pillow==11.3.0
+      - name: Candidates or chosen photos
+        run: |
+          changed=$(git diff --name-only HEAD~1 HEAD -- design/store-photos/)
+          echo "$changed"
+          if echo "$changed" | grep -q 'design/store-photos/wanted.json'; then
+            rm -rf design/store-photos/candidates
+            python3 tools/store_photos.py candidates design/store-photos/wanted.json design/store-photos/candidates
+          fi
+          if echo "$changed" | grep -q 'design/store-photos/chosen.json'; then
+            rm -rf design/store-photos/photos
+            python3 tools/store_photos.py fetch design/store-photos/chosen.json design/store-photos/photos
+            python3 tools/store_photos.py check design/store-photos/photos
+          fi
+      - name: Push back
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/store-photos
+          git commit -m "Store-Fotos aus Wikimedia Commons (automatisch) [skip ci]" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"

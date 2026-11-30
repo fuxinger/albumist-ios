@@ -1,0 +1,16 @@
+{
+ "note": "Search terms for the free travel photos of the App Store pictures (A83, E30-14). CC0/public domain only; tools/store_photos.py.",
+ "trips": {
+  "island": {"queries": ["Iceland waterfall", "Iceland landscape", "Reykjavik", "Iceland black sand beach", "Jokulsarlon", "Iceland road mountains", "Iceland coast"], "per_query": 20, "max": 60},
+  "toskana": {"queries": ["Tuscany landscape", "Val d'Orcia", "Florence", "Siena", "San Gimignano", "Tuscany cypress", "Tuscany vineyard"], "per_query": 20, "max": 60},
+  "lissabon": {"queries": ["Lisbon", "Lisbon tram", "Alfama", "Belem Lisbon", "Sintra", "Lisbon tiles", "Lisbon viewpoint"], "per_query": 20, "max": 60},
+  "newyork": {"queries": ["New York City skyline", "Manhattan street", "Central Park", "Brooklyn Bridge", "Statue of Liberty", "Times Square", "New York yellow cab"], "per_query": 20, "max": 60},
+  "japan": {"queries": ["Kyoto temple", "Fushimi Inari", "Tokyo", "Mount Fuji", "Arashiyama bamboo", "Japanese garden", "Kyoto street"], "per_query": 20, "max": 60},
+  "dolomiten": {"queries": ["Dolomites", "Tre Cime di Lavaredo", "Seceda", "Lago di Braies", "Alpe di Siusi", "Dolomites mountain hut", "Val Gardena"], "per_query": 20, "max": 60},
+  "paris": {"queries": ["Paris Seine", "Montmartre", "Paris street cafe"], "per_query": 15, "max": 24},
+  "wien": {"queries": ["Vienna", "Schoenbrunn", "Vienna cafe"], "per_query": 15, "max": 24},
+  "kopenhagen": {"queries": ["Copenhagen Nyhavn", "Copenhagen"], "per_query": 15, "max": 24},
+  "barcelona": {"queries": ["Barcelona", "Barceloneta beach"], "per_query": 15, "max": 24},
+  "zuhause": {"queries": ["Munich", "Englischer Garten", "Bavaria lake", "Alps hiking Bavaria", "breakfast table", "dog park"], "per_query": 12, "max": 48}
+ }
+}

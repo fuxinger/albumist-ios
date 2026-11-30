@@ -292,7 +292,8 @@ class RuleTests(unittest.TestCase):
                            "test or build is never re-run until green", 2)
 
     def test_the_earlier_attempts_are_read_whole(self):
-        for change in ({"total_count": 11}, {"jobs": []}, {"jobs": None}):
+        # An empty list is no answer either, also when the count agrees (second review of A73, round 2, N8).
+        for change in ({"total_count": 11}, {"jobs": []}, {"total_count": 0, "jobs": []}, {"jobs": None}):
             with self.subTest(change=change):
                 api = self.attempt_2()
                 api.answers[self.JOBS_A.format(1)].update(change)
@@ -391,7 +392,7 @@ class RuleTests(unittest.TestCase):
 
     def test_the_job_list_is_whole_and_every_job_ended(self):
         jobs = "actions/runs/46487845723/attempts/1/jobs"
-        for change in ({"total_count": 11}, {"jobs": []}, {"jobs": None}):
+        for change in ({"total_count": 11}, {"jobs": []}, {"total_count": 0, "jobs": []}, {"jobs": None}):
             with self.subTest(change=change):
                 api = Api(A)
                 api.answers[jobs].update(change)

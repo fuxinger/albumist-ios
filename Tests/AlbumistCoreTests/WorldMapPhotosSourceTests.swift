@@ -37,10 +37,13 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains(".task(id: playing.id) { await driveCamera(playing) }"))
         let drive = try #require(AppSource.body(of: "private func driveCamera", in: view))
         #expect(drive.contains("guard !reduceMotion else { return }"))
-        #expect(drive.contains("TripFilmCamera(film: playing.film)"))
-        // A pause stops the camera where the film is; going on moves for the time left.
-        #expect(drive.contains("position = .region(filmRegion(camera.camera(at: now)))"))
-        #expect(drive.contains("withAnimation(.easeInOut(duration: max(move.end - now, 0.1)))"))
+        // What to do at each tick is `TripFilmCamera.step` (tested on Linux); the app only does it.
+        #expect(drive.contains("camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied)"))
+        #expect(drive.contains("withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }"))
+        #expect(drive.contains("case .finished:"))
+        // The film's clock stops after the camera's last move, so the end shows the whole route.
+        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
+        #expect(overlay.contains("clock.time(at: .now) >= max(film.duration, playing.camera.end)"))
     }
 
     @Test func theRouteStaysWhenAStationCannotBePlaced() throws {
@@ -54,6 +57,8 @@ struct WorldMapFilmSourceTests {
         let card = try #require(AppSource.body(of: "private func stationCard", in: overlay))
         #expect(card.contains("let zoom = reduceMotion ? 1 : 1 + Self.photoZoom"))
         #expect(card.contains(".scaleEffect(zoom)"))
-        #expect(card.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
+        #expect(card.contains("let shown = playing.cards[index]"))
+        #expect(card.contains("screenHeight * TripFilmCamera.largestPhotoShare"))
+        #expect(overlay.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
     }
 }

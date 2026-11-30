@@ -462,19 +462,20 @@ public struct ProposalEngine: Sendable {
         func nearlyAllNear(_ town: PlaceKey) -> Bool {
             guard let coordinates, coordinates.count == places.count else { return true }
             let known = coordinates.indices.filter { coordinates[$0]?.isPlausible == true }
-            let inTown = known.filter { places[$0].key(at: .locality) == town }.compactMap { coordinates[$0] }
-            guard !known.isEmpty, let center = GeoMath.centroid(inTown) else { return true }
-            let near = known.filter { GeoMath.distance(center, coordinates[$0]!) <= Self.townRadiusMeters }.count
+            let inTown = known.filter { places[$0].key(at: .locality) == town }
+            guard !known.isEmpty, let center = GeoMath.centroid(inTown.compactMap { coordinates[$0] }) else { return true }
+            // The town's own photos are near however large it is; the others by distance.
+            let near = known.filter { places[$0].key(at: .locality) == town || GeoMath.distance(center, coordinates[$0]!) <= Self.townRadiusMeters }.count
             return Double(near) >= Double(known.count) * Self.townShare
         }
-        func dominant(_ level: PlaceLevel) -> (String, PlaceKey)? {
+        func dominant(_ level: PlaceLevel, share: Double = 0.6) -> (String, PlaceKey)? {
             var counts: [PlaceKey: (String, Int)] = [:]
             for p in places {
                 guard let key = p.key(at: level), let name = p.name(at: level) else { continue }
                 counts[key, default: (name, 0)].1 += 1
             }
             guard let best = counts.max(by: { ($0.value.1, $1.key) < ($1.value.1, $0.key) }) else { return nil }
-            return Double(best.value.1) / Double(places.count) >= 0.6 ? (best.value.0, best.key) : nil
+            return Double(best.value.1) / Double(places.count) >= share ? (best.value.0, best.key) : nil
         }
         let country = dominant(.country)
         let atHome = country.map { isHome($0.1) } ?? false
@@ -483,14 +484,18 @@ public struct ProposalEngine: Sendable {
            Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
-        if kind != .roadTrip, let city = dominant(.locality), nearlyAllNear(city.1) { return (city.0, city.1, country?.0) }
+        let town = kind != .roadTrip ? dominant(.locality) : nil
+        if let town, nearlyAllNear(town.1) { return (town.0, town.1, country?.0) }
+        // A town too far from the rest names nothing; then a region only with nearly all photos
+        // in it (second review 30.11.2026: "Sevilla, Madrid, Barcelona" became "Andalusien").
+        let regionShare = town != nil ? Self.townShare : 0.6
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
         // neither an "Andalusien-Roadtrip" nor a "Spanien-Roadtrip" because most photos were
         // taken in Spain.
         let oneCountry = country.map { c in
             Double(places.filter { $0.key(at: .country) == c.1 }.count) >= Double(places.count) * Self.oneCountryShare
         } ?? true
-        if oneCountry, let region = dominant(.administrativeArea), !isHome(region.1),
+        if oneCountry, let region = dominant(.administrativeArea, share: regionShare), !isHome(region.1),
            country == nil || atHome || !region.0.contains("-") {
             return (kind == .roadTrip ? "\(region.0)-\(labels.roadTripSuffix)" : region.0, region.1, country?.0)
         }

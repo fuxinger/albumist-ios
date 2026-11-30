@@ -19,16 +19,6 @@ import AlbumistMap
 struct TripFilmOverlay: View {
     enum Layer { case route, controls }
 
-    /// The share of the screen the card and the buttons cover at the bottom, for each part of the
-    /// film (`TripFilmCamera.Cover`): the camera centres its target in the part above.
-    static func coveredShare(_ cover: TripFilmCamera.Cover) -> Double {
-        switch cover {
-        case .photo: 0.58
-        case .buttons: 0.14
-        case .endCard: 0.3
-        }
-    }
-
     /// How much a station's photo grows while it shows (draft B: "langsamer Zoom").
     static let photoZoom = 0.08
 
@@ -40,9 +30,10 @@ struct TripFilmOverlay: View {
     var onAgain: () -> Void = {}
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 56
-    /// The station's large photo (draft B); taller with larger text, at most `largestPhotoHeight`.
+    /// The station's large photo (draft B); taller with larger text, at most
+    /// `TripFilmCamera.largestPhotoShare` of the screen, so the map keeps its part above.
     @ScaledMetric(relativeTo: .title2) private var photoHeight: CGFloat = 300
-    static let largestPhotoHeight: CGFloat = 420
+    @State private var screenHeight: CGFloat = 844
     @ScaledMetric(relativeTo: .body) private var smallPhotoSide: CGFloat = 56
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,6 +59,7 @@ struct TripFilmOverlay: View {
                     controls(frame)
                 }
                 .padding(.bottom, Theme.Spacing.l)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
             }
         }
         .onChange(of: scenePhase) {
@@ -78,7 +70,8 @@ struct TripFilmOverlay: View {
             guard layer == .controls else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
-                if clock.time(at: .now) >= film.duration {
+                // After the camera's last move (the zoom out over the end card), not before it.
+                if clock.time(at: .now) >= max(film.duration, playing.camera.end) {
                     clock.pause()
                     return
                 }
@@ -176,8 +169,8 @@ struct TripFilmOverlay: View {
     /// Draft B: the station's best photo large, slowly zooming in (not with Reduce Motion), its
     /// name and day on it, the next two best small in its corner.
     private func stationCard(_ index: Int, progress: Double) -> some View {
-        let station = film.stations[index]
-        let ids = photos.best(ofPlaces: station.placeIndices, limit: 3)
+        let shown = playing.cards[index]
+        let ids = shown.photos
         let zoom = reduceMotion ? 1 : 1 + Self.photoZoom * min(max(progress, 0), 1)
         return ZStack(alignment: .bottomLeading) {
             Group {
@@ -189,18 +182,19 @@ struct TripFilmOverlay: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: min(photoHeight, Self.largestPhotoHeight))
+            .frame(height: min(photoHeight, screenHeight * TripFilmCamera.largestPhotoShare))
             .clipped()
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: WorldMapText.placeName(trip, station.mainPlaceIndex)).font(.title2.weight(.bold))
-                Text(verbatim: Self.subtitle(trip, station)).font(.subheadline)
-                if let others = Self.others(trip, station) { Text(verbatim: others).font(.footnote) }
+                Text(verbatim: shown.name).font(.title2.weight(.bold))
+                Text(verbatim: shown.subtitle).font(.subheadline)
+                if let others = shown.others { Text(verbatim: others).font(.footnote) }
             }
             .foregroundStyle(.white)
             .padding(Theme.Spacing.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.black.opacity(0.5))
+            // 0.62 black under white text: at least 4.5:1 over any photo (second review 30.11.2026).
+            .background(Color.black.opacity(0.62))
         }
         .overlay(alignment: .topTrailing) {
             VStack(spacing: 6) {
@@ -219,6 +213,21 @@ struct TripFilmOverlay: View {
         .padding(.horizontal, Theme.Spacing.l)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("worldmap.film.station")
+    }
+
+    /// What a station's card shows, worked out once when the film starts (not at every frame).
+    struct Card {
+        var photos: [AssetID]
+        var name: String
+        var subtitle: String
+        var others: String?
+
+        static func cards(_ trip: MapTrip, _ film: TripFilm, _ photos: TripPhotos) -> [Card] {
+            film.stations.map { station in
+                Card(photos: photos.best(ofPlaces: station.placeIndices, limit: 3), name: WorldMapText.placeName(trip, station.mainPlaceIndex),
+                     subtitle: TripFilmOverlay.subtitle(trip, station), others: TripFilmOverlay.others(trip, station))
+            }
+        }
     }
 
     /// "Tag 3 · 14. Oktober · 24 Fotos": the station's day of the trip and its date, and its photos.

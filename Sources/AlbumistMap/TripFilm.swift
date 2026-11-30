@@ -30,8 +30,17 @@ public struct TripFilm: Hashable, Sendable {
     /// The view is this much wider than the stations' spread, so the outer stations have room.
     public static let viewMargin = 1.3
 
+    /// A film has at most this many stations: a trip with more takes a larger radius
+    /// (`stationRadius(of:)` times `radiusStep`, up to `largestStationRadiusMeters`), so each
+    /// leg and photo keeps its time (second review 30.11.2026: 30 stations gave 0.6 s legs).
+    public static let maximumStations = 14
+    public static let radiusStep = 1.4
+    public static let largestStationRadiusMeters = 250_000.0
+
     // Timing (seconds). The camera flies in, then for each station the line is drawn to it and
-    // its photos show; a long trip is shortened alike to `maximumSeconds`.
+    // its photos show; a long trip is shortened alike towards `maximumSeconds`, but no leg below
+    // `shortestScaledLegSeconds` and no photo below `shortestScaledHoldSeconds`: a calm camera
+    // (Fuchs 26.11.2026) before a short film.
     public static let flyInSeconds = 1.8
     public static let shortestLegSeconds = 1.6
     public static let longestLegSeconds = 3.4
@@ -39,6 +48,8 @@ public struct TripFilm: Hashable, Sendable {
     public static let legSecondsPerMeter = 1.2 / 100_000
     public static let holdSeconds = 3.6
     public static let maximumSeconds = 60.0
+    public static let shortestScaledLegSeconds = 1.5
+    public static let shortestScaledHoldSeconds = 2.5
 
     /// What the trip's main button does.
     public enum Kind: Hashable, Sendable {
@@ -67,9 +78,13 @@ public struct TripFilm: Hashable, Sendable {
     }
 
     public init(geometry: TripGeometry) {
-        let radius = Self.stationRadius(of: geometry)
+        var radius = Self.stationRadius(of: geometry)
+        var stations = Self.stations(of: geometry, radius: radius)
+        while stations.count > Self.maximumStations && radius < Self.largestStationRadiusMeters {
+            radius = min(Self.largestStationRadiusMeters, radius * Self.radiusStep)
+            stations = Self.stations(of: geometry, radius: radius)
+        }
         stationRadiusMeters = radius
-        let stations = Self.stations(of: geometry, radius: radius)
         self.stations = stations
         kind = Self.kind(of: stations, radius: radius)
         let coordinates = stations.map(\.coordinate)
@@ -122,7 +137,17 @@ public struct TripFilm: Hashable, Sendable {
                 groups.append([index])
             }
         }
-        return groups.map { indices in
+        // Stations one after another named alike are one (second review 30.11.2026: a city trip
+        // across Berlin's districts was "Berlin · Berlin · Berlin").
+        var merged: [[Int]] = []
+        for group in groups {
+            if let last = merged.last, let name = Self.name(of: last, geometry), name == Self.name(of: group, geometry) {
+                merged[merged.count - 1].append(contentsOf: group.filter { !last.contains($0) })
+            } else {
+                merged.append(group)
+            }
+        }
+        return merged.map { indices in
             let places = indices.map { geometry.places[$0] }
             // Named after its place with the most photos (the first among equals).
             let main = indices.enumerated().max { a, b in
@@ -135,6 +160,16 @@ public struct TripFilm: Hashable, Sendable {
                                    firstDay: places.compactMap { $0.days.min() }.min(),
                                    spreadMeters: places.reduce(0) { max($0, GeoMath.distance(middle, $1.coordinate)) })
         }
+    }
+
+    /// The name a group of places goes by: that of its place with the most photos (the first
+    /// among equals); `nil` when that place has no name.
+    static func name(of indices: [Int], _ geometry: TripGeometry) -> String? {
+        let main = indices.enumerated().max { a, b in
+            let (pa, pb) = (geometry.places[a.element].photoCount, geometry.places[b.element].photoCount)
+            return pa != pb ? pa < pb : a.offset > b.offset
+        }?.element
+        return main.flatMap { geometry.places[$0].name }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Stations that lie at least `radius` from every earlier station: a trip there and back
@@ -169,9 +204,9 @@ public struct TripFilm: Hashable, Sendable {
         var times: [StationTimes] = []
         for part in wanted {
             let legStart = clock
-            clock += part.leg * scale
+            clock += part.leg > 0 ? max(part.leg * scale, min(part.leg, shortestScaledLegSeconds)) : 0
             let arrival = clock
-            clock += part.hold * scale
+            clock += max(part.hold * scale, min(part.hold, shortestScaledHoldSeconds))
             times.append(StationTimes(legStart: legStart, arrival: arrival, end: clock))
         }
         return (times, stations.isEmpty ? 0 : clock)

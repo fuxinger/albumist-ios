@@ -198,6 +198,12 @@ final class WorldMapUITests: XCTestCase {
             if tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) {
                 UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
                 shot("w7-trip-\(look)")
+                // The film's station card dark and at the largest text (second review 30.11.2026).
+                if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)"),
+                   UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 15) {
+                    shot("w8-film-\(look)")
+                    tap(page("worldmap.film.close"), "close film \(look)")
+                }
             }
         }
     }
@@ -227,6 +233,9 @@ final class WorldMapUITests: XCTestCase {
             tap(page("worldmap.play"), "play trip")
             UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 15)
             shot("w3-film")
+            // On the way to the next station: the camera travels and the route stays drawn.
+            _ = UITestWait.holds(timeout: 4.5, interval: 0.5) { false }
+            shot("w3b-film-way")
             tap(page("worldmap.film.close"), "close film")
         } else if page("worldmap.story").exists {
             tap(page("worldmap.story"), "photo story")

@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.11. „Reise abspielen“ nach Fuchs' iPhone-Test (A70, Entwurf Variante B und „Ja, alles für 1.0“ von Fuchs am
+  30.11.2026): Die Kamera wandert mit (`TripFilmCamera`), jede Station zeigt ihr bestes Foto groß mit langsamem Zoom
+  (Favoriten, dann Apples Schönheitswert, nie Screenshots oder Dokumente), die Route bleibt gezeichnet. Ein Film schon ab
+  2 Stationen; kleine Reisen halten ihre Orte auseinander (Radius 8–25 km), lange fassen sie auf höchstens 14 Stationen
+  zusammen. Eine Rundreise heißt nach dem Land, eine Stadt nennt sie nur mit 80 % der Fotos im Umkreis von 50 km.
 - 29.11. Karte für alle (A43, Entwurf „Deine Welt“ von Fuchs freigegeben am 29.11.2026, noch in keinem Build): Die Karte
   auf der Startseite heißt „Deine Welt“ und öffnet mit einem Tipp Apples Karte, in jedem Build, auch im App Store. „Alle
   Länder als Liste“ im Blatt führt zum Reise-Atlas. Reisen auf der Karte heißen wie ihr Album. Ist „Orte online genauer

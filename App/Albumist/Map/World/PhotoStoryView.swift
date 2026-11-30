@@ -2,8 +2,8 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// The photos of a short trip or of one place, shown one after another (a trip in one town, or
-/// with two stations, has no film: Fuchs, 26.11.2026).
+/// The photos of a short trip or of one place, shown one after another (a trip in one town has
+/// no film: Fuchs, 26.11.2026; from two stations it plays, 30.11.2026).
 struct WorldPhotoStory: Identifiable {
     let id = UUID()
     let pages: [Page]

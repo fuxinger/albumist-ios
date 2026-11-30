@@ -30,7 +30,18 @@ struct WorldMapView: View {
         let id = UUID()
         let trip: MapTrip
         let film: TripFilm
+        /// The camera's moves, from the map as the sheet showed the trip.
+        let camera: TripFilmCamera
+        /// Each station's card, worked out once (`TripFilmOverlay.Card`).
+        let cards: [TripFilmOverlay.Card]
         let clock = FilmClock()
+
+        init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
+            self.trip = trip
+            self.film = film
+            camera = TripFilmCamera(film: film, startCoveredShare: WorldMapCamera.coveredShare)
+            cards = TripFilmOverlay.Card.cards(trip, film, photos)
+        }
     }
 
     var body: some View {
@@ -199,16 +210,17 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
-        playing = PlayingFilm(trip: trip, film: film)
+        playing = PlayingFilm(trip: trip, film: film, photos: data.photos(trip))
         // With Reduce Motion the camera stays on the whole trip; otherwise it travels with the
         // film (`driveCamera`), from where the map is now.
         if reduceMotion {
+            // The whole trip above the photo card.
             position = .region(filmRegion(TripFilmCamera(film: film).overview))
         }
     }
 
     private func filmRegion(_ view: TripFilmCamera.View) -> MKCoordinateRegion {
-        WorldMapCamera.region(center: view.center, widthMeters: view.widthMeters, size: size, covered: TripFilmOverlay.coveredShare(view.cover))
+        WorldMapCamera.region(center: view.center, widthMeters: view.widthMeters, size: size, covered: view.coveredShare)
     }
 
     /// Moves the map with the film (`TripFilmCamera`, Fuchs 30.11.2026): each move is handed to
@@ -217,26 +229,26 @@ struct WorldMapView: View {
     /// Ends after the last move, or when the film closes or plays again (a new `PlayingFilm`).
     private func driveCamera(_ playing: PlayingFilm) async {
         guard !reduceMotion else { return }
-        let camera = TripFilmCamera(film: playing.film)
-        guard let end = camera.moves.last?.end else { return }
+        let camera = playing.camera
         var applied: Int?
         var wasRunning = true
         while !Task.isCancelled {
-            let now = playing.clock.time(at: .now)
             let running = playing.clock.isRunning
-            if !running {
-                if wasRunning {
-                    position = .region(filmRegion(camera.camera(at: now)))
-                    applied = nil
-                }
-            } else if let index = camera.moves.lastIndex(where: { $0.start <= now && now < $0.end }), index != applied {
-                let move = camera.moves[index]
-                withAnimation(.easeInOut(duration: max(move.end - now, 0.1))) { position = .region(filmRegion(move.target)) }
+            switch camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied) {
+            case .keep:
+                break
+            case .animate(let index, let view, let seconds):
+                withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }
                 applied = index
+            case .hold(let view):
+                position = .region(filmRegion(view))
+                applied = nil
+            case .finished:
+                return
             }
             wasRunning = running
-            if running && now >= end { return }
-            try? await Task.sleep(for: .milliseconds(40))
+            // Paused: a slower look at the clock is enough.
+            try? await Task.sleep(for: .milliseconds(running ? 40 : 200))
         }
     }
 

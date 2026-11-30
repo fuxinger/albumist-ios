@@ -224,7 +224,10 @@ final class AccessibilityUITests: XCTestCase {
         let seeds = demo.waitForExistence(timeout: welcome ? 30 : 5)
         if seeds {
             if seedDemoLibrary(demo) {
-                XCTAssertTrue(UITestOnboarding.demoLibraryCreated(app), "Demo library not created")
+                // 900 s, not the 600 of the other groups: the contrast group's Mac is the busiest of
+                // the run (it starts last, after the others): 460 s at load 332 (run 46393720937), over
+                // 600 s at load 308 (run 46456160253, red); 43 s at load 63 in flow-full (BEFUNDE Z27).
+                XCTAssertTrue(UITestOnboarding.demoLibraryCreated(app, timeout: 900), "Demo library not created")
             }
         } else if checking {
             print("UI_STEP_MISSING demo button")

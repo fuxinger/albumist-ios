@@ -633,6 +633,7 @@ nur bei genau erkannten Umgebungsfehlern; im Zweifel ist es ein echter Fehler.
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein; andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
+| Kein Mac zugeteilt (seit 30.11.) | bis 2 Neustarts je Lauf, `ui-requeue.yml` | Anmerkung, Zusammenfassung | per API („Jobs ohne Mac“) |
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -726,6 +727,51 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
   einem von Hand geschriebenen leeren Lauf.
 - **Nur, was nötig ist**: Zwischenstände bleiben Entwurf (Rauchtest), App-Änderungen werden vor main gebündelt,
   Doku-PRs laufen ohne Mac (S7). Der volle Lauf vor main bleibt das Tor.
+
+## Jobs ohne Mac (Z28, 30.11.2026)
+
+Findet GitHub eine Weile keinen Mac für einen Job (am 30.11. 15 bis 84 Min.), bricht es ihn ab und schreibt an ihn
+„The job was not acquired by Runner of type hosted even after multiple attempts“. Der Job lief keinen Schritt, also
+lief kein Test, aber der Lauf ist rot. Am 30.11. traf das zwei volle UI-Läufe von PR #53 (46443587120, 46487845723),
+einen CI-Lauf von PR #55 (46463243590) und den TestFlight-Tagesbuild (46436899782); geholfen hat nur „Re-run failed
+jobs“ von Hand.
+
+Seitdem startet `ui-requeue.yml` (Regeln in `.github/scripts/requeue_no_runner.py`) genau diese Jobs selbst neu,
+sobald ein beobachteter Lauf rot endet. **Das wirkt erst ab main**: GitHub startet `workflow_run` nur aus der Fassung
+der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut sie nichts.
+
+- **Beobachtet**: UI flow, CI, TestFlight (auch der Tagesbuild), Nightly, UI stress. Nicht: Mac proof, Code checks,
+  CodeQL, Thread Sanitizer und Simulator-Probe für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`.
+- **Nur wenn alles stimmt**, sonst kein Neustart: Ein Job des letzten Versuchs lief keinen Schritt und trägt GitHubs
+  Satz; jeder andere rote Job urteilt oder sammelt nur (etwa „UI verdict (full)“); der Lauf kommt aus diesem
+  Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
+  Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
+  Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+- **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Neu gestartet wird
+  mit „Re-run failed jobs“: die Jobs ohne Mac und die Jobs danach (Urteil, Zusammenfassung). `earlier_attempts.py` zählt
+  einen Job ohne Schritt als Technik, im UI-Urteil (core-macos) wie vor dem TestFlight-Upload. Die Regel des Tagesbuilds
+  „no re-run until green“ (`daily_build.py`, Bedingung 4) verbietet nur einen NEUEN TestFlight-Lauf desselben Stands;
+  ein Neustart im selben Lauf fällt unter den Schritt „Earlier attempts of this run“ des Upload-Jobs.
+
+**Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
+ins Log, in die Zusammenfassung des Wächter-Jobs und als Warnung. Ohne Neustart steht dort eine Zeile
+`NO_REQUEUE <Workflow> run <id> attempt <n>: <Grund>`. Lehnt GitHub den Neustart ab: `REQUEUE_FAILED …`, der Wächter-Job
+ist rot, dann von Hand „Re-run failed jobs“. Fehlt eine Antwort der API: `NO_REQUEUE run … no decision (…)`, rot, dann
+den Wächter-Job neu starten. Die Tageskennzahl (`flaky_history.py`) liest das noch nicht: Sie gehört zum UI-Harness, und
+jede Änderung dort ließe alle grünen Gruppen neu laufen. Zählen (im Klon; eine Zeile je Neustart seit dem Datum):
+
+```sh
+gh api "repos/{owner}/{repo}/actions/workflows/ui-requeue.yml/runs?created=>=2026-12-01&per_page=100" --paginate \
+  --jq '.workflow_runs[].id' | while read -r run; do
+  gh api "repos/{owner}/{repo}/actions/runs/$run/jobs" --jq '.jobs[].id' | while read -r job; do
+    gh api "repos/{owner}/{repo}/check-runs/$job/annotations" --jq '.[].message | select(startswith("RUNNER_NOT_ACQUIRED_REQUEUE"))'
+  done
+done
+```
+
+Erst auf main zu sehen: ob GitHub den Wächter auch nach einem Lauf startet, den das Token eines Workflows begonnen oder
+neu gestartet hat (so startet der Tagesbuild TestFlight, so startet der Wächter Versuch 2). Fehlt er nach Versuch 2,
+bleibt es bei einem Neustart je Lauf; fehlt er nach dem Tagesbuild, hilft dort weiter nur die Hand.
 
 ## Code-Scanning (CodeQL)
 

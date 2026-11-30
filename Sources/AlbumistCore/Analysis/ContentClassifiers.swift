@@ -158,6 +158,14 @@ public struct MessengerClassifier: Sendable {
         .signal: ["signal", "sicherheitsnummer", "safety number", "verschwindende nachrichten", "disappearing messages"],
     ]
 
+    /// The messenger words of `uiTerms` in `text` (lower case), nil for none: what a text that is
+    /// not stored keeps, so that `assess` still sees the messenger in it.
+    public static func uiTermsFound(in text: String) -> [String]? {
+        let lower = text.lowercased()
+        let found = uiTerms.values.flatMap { $0 }.filter { lower.contains($0) }.sorted()
+        return found.isEmpty ? nil : found
+    }
+
     public func assess(asset: AssetSnapshot, recognizedText: String?, albumTitles: [String]) -> MessengerAssessment {
         var best = MessengerAssessment(app: .unknown, evidence: .unknownOrigin, signals: [])
 

@@ -28,6 +28,9 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
   nach dem Fix den Eintrag löschen. Echte App-Fehler, Abstürze und jeder andere Fehlertext bleiben rot.
 - Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab.
 - Als Unter-Agent `mcp__hearthbot__*` aufrufen; mit Fuchs spricht nur der Strang.
+- Termine als Ziel setzen: Fuchs sagt, wann etwas fertig ist und wann es in den App Store geht (Fuchs 29.11.2026).
+  Zeitangaben nur als Schätzung (frühestens, wahrscheinlich, spätestens).
+- Geld ausgeben, etwa für bezahlte Macs oder Xcode Cloud (Fuchs 30.11.2026: „Ich brauch keine bezahlten macs“).
 - Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12,
   `docs/DECISIONS.md`); neue Ideen kommen auf die Liste „Später / 1.1“.
 
@@ -45,7 +48,10 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
    (`.github/pull_request_template.md`, `docs/TESTFLIGHT.md`). Nicht auf das Go eines anderen Strangs warten.
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
-8. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
+8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
+   kurzen Mac-Beweis von wenigen Minuten mit gemessener Dauer, bevor er ganz gebaut und zweitgeprüft wird
+   (Fuchs 30.11.2026, Befund Z21: S4 und S5 waren nur auf Linux geprüft und scheiterten erst auf dem Mac).
+9. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
 
 ## Prüfen nach Risiko
 

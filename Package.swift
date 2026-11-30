@@ -109,6 +109,8 @@ let package = Package(
         .testTarget(
             name: "AlbumistEngineTests",
             dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport", "AlbumistDemoPlan"],
+            // Files written by earlier TestFlight builds (`UpdateFromEarlierBuildsTests`, README there).
+            resources: [.copy("Fixtures")],
             swiftSettings: strictSettings
         ),
     ],

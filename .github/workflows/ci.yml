@@ -67,6 +67,10 @@ jobs:
       - name: Spinner rule
         # A bare spinner is an element with no description (accessibility audit, VoiceOver).
         run: python3 .github/scripts/spinner_rule.py .
+      - name: Privacy manifest rule
+        # Every required-reason API in the shipped code has its reason in PrivacyInfo.xcprivacy:
+        # App Store Connect refuses the upload otherwise (ITMS-91053; build 48's systemUptime, S-01).
+        run: python3 .github/scripts/privacy_manifest_rule.py .
       - name: Secondary text rule
         # Small grey text (footnote, caption, subheadline) uses .noteText (Theme.noteText, 4.6:1
         # and more), not the system grey .secondary (3.4:1 on a white card; review P3-14).

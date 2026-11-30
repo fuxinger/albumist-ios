@@ -1,9 +1,10 @@
 {
- "what": "PR #48, CI attempt 2: iOS job cancelled by CI's concurrency while it waited for a Mac",
+ "what": "PR #48, CI attempt 2: iOS job cancelled by concurrency while it waited for a Mac; attempt 1 cancelled by hand in its steps",
  "source": [
-  "GitHub REST API of fuxinger/albumist-ios, read on 30.11.2026 after the event, at about 20:25 UTC:",
+  "GitHub REST API of fuxinger/albumist-ios, read on 30.11.2026 after the event, at about 20:25 UTC",
+  "(the jobs of attempt 1 at about 21:47 UTC, since the guard reads the earlier attempts, second review of A73, M1):",
   "run 46339676533 as of attempt 2 (GET actions/runs/46339676533/attempts/2),",
-  "the jobs of that attempt, the annotations of its red jobs, the pull requests it lists,",
+  "the jobs of that attempt and of attempt 1, the annotations of attempt 2's red jobs, the pull requests it lists,",
   "the newest runs of its workflow on its branch;",
   "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
  ],
@@ -44,6 +45,60 @@
      "runner_name": "",
      "labels": ["xcode-27"],
      "steps": []
+    }
+   ]
+  },
+  "actions/runs/46339676533/attempts/1/jobs": {
+   "total_count": 6,
+   "jobs": [
+    {"id": 141588225509, "name": "SwiftLint", "status": "completed", "conclusion": "success", "runner_id": 1000005271},
+    {"id": 141588225794, "name": "Core tests (Linux)", "status": "completed", "conclusion": "success", "runner_id": 1000005273},
+    {"id": 141588225844, "name": "App rules and strings", "status": "completed", "conclusion": "success", "runner_id": 1000005272},
+    {"id": 141588226029, "name": "Changes / What changed", "status": "completed", "conclusion": "success", "runner_id": 1000005274},
+    {"id": 141588227517, "name": "Simulator app for browser testing", "status": "completed", "conclusion": "skipped", "runner_id": null},
+    {
+     "id": 141592136268,
+     "name": "iOS build and tests (macOS)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 1000005278,
+     "started_at": "2026-11-30T02:26:54Z",
+     "completed_at": "2026-11-30T02:27:16Z",
+     "runner_name": "GitHub Actions 1000005278",
+     "labels": ["xcode-27"],
+     "steps": [
+      {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T02:26:55Z"},
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T02:26:56Z"
+      },
+      {"name": "Select pinned Xcode", "status": "completed", "conclusion": "cancelled", "started_at": "2026-11-30T02:27:00Z"},
+      {"name": "Install XcodeGen", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Generate Xcode project", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Pick simulator", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Build app and its tests", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "App icon compiled", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Build UI tests", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Build the core and its tests (macOS)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Core tests (macOS)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Time limits reported", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Fresh simulator (erased and booted)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Build and test app", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "StoreKit daemon log", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Export strings for translation", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Upload strings", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Job summary", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T02:27:12Z"},
+      {"name": "Upload logs", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T02:27:13Z"},
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T02:27:13Z"
+      },
+      {"name": "Complete job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T02:27:13Z"}
+     ]
     }
    ]
   },

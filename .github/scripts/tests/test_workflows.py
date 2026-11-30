@@ -1207,8 +1207,49 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
             self.assertIn('pull_request_docs_only(head) if event_name == "pull_request"', f.read())
 
 
-if __name__ == "__main__":
-    unittest.main()
+class LateGroupConditionTests(unittest.TestCase):
+    """Which of ui, ui-late and the summary run, by the plan's two matrices (A74, 30.11.2026; second
+    review of A73 and A74, K1: these conditions had no test). Since A74 a pull request's run plans
+    every group into the matrix of ui (late_count 0): ui-late must stay off then, or it would start
+    the placeholder group "none" on a Mac. With only groups after core-macos (MAC_GROUPS 0 in
+    test_ui_evidence.py) ui must stay off, and the summary must still collect ui-late's records."""
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def condition(self, job):
+        """The job's if: for gh_expr, which knows no functions: the run is not cancelled (always()
+        and !cancelled() true), and the first group of ui's matrix is given as first_group."""
+        expr = job_field(self.ui, job, "if").replace("${{", "").replace("}}", "").strip()
+        for function, value in (("!cancelled()", "true"), ("always()", "true"),
+                                ("fromJSON(needs.plan.outputs.matrix).include[0].group", "first_group")):
+            expr = expr.replace(function, value)
+        self.assertIsNone(re.search(r"\w\(", expr), expr)
+        return expr
+
+    def test_ui_ui_late_and_summary_by_the_plan(self):
+        hand = dispatch_context("refs/heads/claude/x")
+        testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
+        # kind: (context, ui's first group, late_count, result of build, ui, ui-late) -> runs ui, ui-late, summary
+        cases = {
+            "pull request (all four groups in ui)": (pr_context(), "flow-other", "0", "success", "success", "skipped",
+                                                     (True, False, True)),
+            "by hand with large-library": (hand, "large-library", "1", "success", "success", "success", (True, True, True)),
+            "only groups after core-macos": (hand, "none", "1", "success", "skipped", "success", (False, True, True)),
+            "every group green already (no build)": (pr_context(), "none", "0", "skipped", "skipped", "skipped",
+                                                     (False, False, False)),
+            "UI build red": (pr_context(), "flow-other", "0", "failure", "skipped", "skipped", (False, False, False)),
+            "documentation only": (pr_context(), None, "", "skipped", "skipped", "skipped", (False, False, False)),
+            "TestFlight (no late groups, no summary)": (testflight, "large-library", "0", "success", "success", "skipped",
+                                                        (True, False, False)),
+        }
+        for kind, (ctx, first, late, build, ui, ui_late, runs) in cases.items():
+            with self.subTest(kind=kind):
+                needs = {"plan": {"result": "success", "outputs": {"late_count": late}}, "build": {"result": build},
+                         "ui": {"result": ui}, "ui-late": {"result": ui_late}}
+                context = dict(ctx, needs=needs, first_group=first)
+                self.assertEqual(tuple(bool(gh_expr(self.condition(job), context)) for job in ("ui", "ui-late", "summary")),
+                                 runs)
 
 
 class LinuxGateWiringTests(unittest.TestCase):
@@ -1456,3 +1497,7 @@ class PinnedActionTests(unittest.TestCase):
                 if not re.search(r"@[0-9a-f]{40}$", found.group(1)):
                     floating.append(f"{os.path.basename(path)}:{number} {found.group(1)}")
         self.assertEqual(floating, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

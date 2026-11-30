@@ -683,7 +683,7 @@ Umgesetzt am 30.11. als A74 (vorher hier Kandidat; Anlass Fuchs: „Wieso war de
 solange?“): `contrast` startet im Pull Request mit den anderen Gruppen, statt auf den macOS-Job zu
 warten. Gemessen an den bereiten PR-Läufen seit 29.11. (GitHub-API: Jobzeiten, `contrast` rechnerisch
 ab dem Ende von „UI build“ gestartet): Viel spart es, wenn nur wenige Gruppen laufen (46375923230 mit
-einer Gruppe: 89 Min., mit A74 rechnerisch ~50; 46347700768: 93 statt ~82; der letzte Lauf von #53,
+zwei Gruppen, accessibility und contrast: 89 Min., mit A74 rechnerisch ~50; 46347700768: 93 statt ~82; der letzte Lauf von #53,
 46487845723: rund 30 Min. weniger); im vollen Lauf nur, wenn macOS-Job und `contrast` zusammen länger dauern als die längste
 Gruppe (seit S5 macOS-Job 34–42 Min. + `contrast` 20–30 gegen flow-other ~46 und device ~48 im
 Median; 46393720937: 0 Min.). Dafür belegt ein voller Lauf jetzt alle fünf Macs, solange `contrast`
@@ -732,7 +732,7 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
 
 ## Jobs ohne Mac (Z28, 30.11.2026)
 
-Findet GitHub eine Weile keinen Mac für einen Job (am 30.11. 15 bis 84 Min.), bricht es ihn ab und schreibt an ihn
+Findet GitHub eine Weile keinen Mac für einen Job (am 30.11. 15 bis 83 Min.), bricht es ihn ab und schreibt an ihn
 „The job was not acquired by Runner of type hosted even after multiple attempts“. Der Job lief keinen Schritt, also
 lief kein Test, aber der Lauf ist rot. Am 30.11. traf das zwei volle UI-Läufe von PR #53 (46443587120, 46487845723),
 einen CI-Lauf von PR #55 (46463243590) und den TestFlight-Tagesbuild (46436899782); geholfen hat nur „Re-run failed
@@ -749,11 +749,24 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
   Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
-- **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Neu gestartet wird
-  mit „Re-run failed jobs“: die Jobs ohne Mac und die Jobs danach (Urteil, Zusammenfassung). `earlier_attempts.py` zählt
-  einen Job ohne Schritt als Technik, im UI-Urteil (core-macos) wie vor dem TestFlight-Upload. Die Regel des Tagesbuilds
-  „no re-run until green“ (`daily_build.py`, Bedingung 4) verbietet nur einen NEUEN TestFlight-Lauf desselben Stands;
-  ein Neustart im selben Lauf fällt unter den Schritt „Earlier attempts of this run“ des Upload-Jobs.
+- **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
+  einer aus einem früheren Versuch, gelesen wie vor dem Upload (`earlier_attempts.py`): Ist dort ein Job (außer Urteil
+  und Zusammenfassung) in einem Schritt außerhalb der Technik rot gewesen, gibt es keinen Neustart, auch wenn jemand
+  danach von Hand „Re-run failed jobs“ gedrückt hat; sonst liefe der rote Test ein drittes Mal (Zweitprüfung von A73,
+  M1). Neu gestartet wird mit „Re-run failed jobs“: die Jobs ohne Mac und die Jobs danach (Urteil, Zusammenfassung).
+  `earlier_attempts.py` zählt einen Job ohne Schritt als Technik, im UI-Urteil (core-macos) wie vor dem
+  TestFlight-Upload. Die Regel des Tagesbuilds „no re-run until green“ (`daily_build.py`, Bedingung 4) verbietet nur
+  einen NEUEN TestFlight-Lauf desselben Stands; ein Neustart im selben Lauf fällt unter den Schritt „Earlier attempts
+  of this run“ des Upload-Jobs. Für ein Release-Tag zählt ein Lauf in Versuch 2 nie (`ci_gate.py`: nur ein erster
+  Versuch); das galt für den Neustart von Hand genauso, ein neu gestarteter Stand von main braucht dafür einen neuen
+  Commit.
+- **Grenzen** (Zweitprüfung von A73, K6 und K7): Zwischen der Prüfung auf neuere Läufe und dem Neustart liegen etwa
+  zwei Abfragen. Kommt genau dann ein Push oder ein neuer Lauf dazu (oder zeigt die Liste ihn noch nicht), sieht der
+  Wächter ihn nicht; der Neustart könnte dann einen wartenden neueren Lauf derselben Gruppe verdrängen oder in CI einen
+  laufenden abbrechen. Bei einem Pull Request schließt die Prüfung seines Kopf-Commits das meiste aus. Regel 9 aus
+  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter nicht neu: Der eigene Job „Core tests (Linux)“
+  von ui.yml läuft in jedem Lauf außer TestFlight, und ist er rot, gibt es keinen Neustart; nur App-Regeln oder
+  SwiftLint, die beim Planen noch liefen und erst danach rot wurden, sieht er nicht.
 
 **Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
 ins Log, in die Zusammenfassung des Wächter-Jobs und als Warnung. Ohne Neustart steht dort eine Zeile

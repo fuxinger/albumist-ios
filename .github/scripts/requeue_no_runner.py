@@ -5,7 +5,7 @@ GitHub cancels a job for which it could not get a Mac for a while and notes on t
 "The job was not acquired by Runner of type hosted even after multiple attempts". Such a job ran no
 step, so no test ran in it. On 30.11.2026 that cost two full UI runs of PR #53 (46443587120: "UI
 build" and core-macos, 15 min; 46487845723: contrast, 15 min), a CI run (46463243590, 29 min) and
-the daily TestFlight build (46436899782: a UI group after 84 min). Until then the strand pressed
+the daily TestFlight build (46436899782: a UI group after 83 min). Until then the strand pressed
 "Re-run failed jobs" by hand: machinery, not a re-run to green (earlier_attempts.py counts a job
 that never ran a step as machinery). This does it when the run has ended, under these rules, all
 failing closed (in doubt, no restart):
@@ -16,7 +16,13 @@ failing closed (in doubt, no restart):
   2. Every other red job of that attempt only judges or collects (WATCHED: "UI verdict (full)",
      "UI summary ...", ...). Any other red job blocks: "Re-run failed jobs" would run it again, and
      a red test is never re-run until green (CLAUDE.md). So does a job that ended otherwise (not
-     green, skipped or red) or has not ended.
+     green, skipped or red) or has not ended. From attempt 2 on, the earlier attempts too, read
+     as the upload reads them (earlier_attempts.py): a job outside the verdicts that failed there
+     in a step outside the machinery blocks, also when someone pressed "Re-run failed jobs" by
+     hand after it (second review of A73, M1: the last attempt alone would not show it, and the
+     red test would run a third time); a step stopped by a cancel counts as failed. So do an
+     earlier job list that is missing or incomplete and a red job there whose steps are not
+     listed.
   3. The run comes from this repository (head repository = repository).
   4. A pull request run: every pull request the run lists is open and its head is still the run's
      commit (an outdated state is never restarted; ui-supersede.yml cancels such runs). Also, for
@@ -39,11 +45,12 @@ failing closed (in doubt, no restart):
 
 What the real runs of 30.11. show (fixtures in tests/fixtures/requeue): a job without a runner has no
 steps, runner_id 0 and runner_name "", and the annotation above; its run ends "failure" even when that
-job is the only red one (CI 46463243590, TestFlight 46436899782). A job that waited for a runner when
-its run was cancelled looks the same (no steps, runner_id 0), but its annotation reads "The run was
-canceled by @..." (by hand: 46472044986; ui-supersede.yml: 46393323491) or "Canceling since a higher
-priority waiting request for ... exists" (CI's concurrency: 46339676533), and the run ends "cancelled".
-So the annotation is the signal; steps and runner_id only rule a job in or out.
+job is the only red one (CI 46463243590; in TestFlight 46436899782 the Release smoke test was red too).
+A job that waited for a runner when its run was cancelled looks the same (no steps, runner_id 0), but
+its annotation reads "The run was canceled by @..." (by hand: 46472044986; ui-supersede.yml:
+46393323491) or "Canceling since a higher priority waiting request for ... exists" (CI's concurrency:
+46339676533), and the run ends "cancelled". So the annotation is the signal; steps and runner_id only
+rule a job in or out.
 
 Environment: GH_TOKEN (actions: write, checks: read, pull-requests: read), GITHUB_REPOSITORY,
 GITHUB_API_URL, RUN_ID and RUN_ATTEMPT (the workflow_run event's), GITHUB_STEP_SUMMARY (optional).
@@ -143,6 +150,37 @@ def check_jobs(watched: Watched, jobs: list[dict]) -> str | None:
     return None
 
 
+def job_list(answer) -> list[dict] | None:
+    """The jobs of one attempt's answer, or None when it is missing or holds only part of them (more
+    than one page of 100)."""
+    jobs = answer.get("jobs") if isinstance(answer, dict) else None
+    if not isinstance(jobs, list) or not jobs or answer.get("total_count", 0) > len(jobs):
+        return None
+    return jobs
+
+
+def check_earlier(watched: Watched, answers: list[tuple[int, dict]]) -> str | None:
+    """Rule 2 over the earlier attempts (answers: (attempt, its jobs answer), from attempt 1 on), as
+    earlier_attempts.py judges them for an upload, without the verdicts (they only judge the other
+    jobs, which are in the list themselves). Why not, or None."""
+    attempts = []
+    for number, answer in answers:
+        jobs = job_list(answer)
+        if jobs is None:
+            return f"the job list of attempt {number} is missing or incomplete"
+        jobs = [job for job in jobs if job.get("name") not in watched.verdicts]
+        for job in red(jobs):
+            if not isinstance(job.get("steps"), list):
+                return f"job {job.get('name', '?')} is {job.get('conclusion')} in attempt {number} and its steps are not listed"
+        attempts.append((number, dict(answer, jobs=jobs)))
+    for row in earlier_attempts.earlier_failures(attempts):
+        if not row["machinery"]:
+            when = ", ".join(map(str, row["attempts"]))
+            return (f"job {row['job']} is {'/'.join(row['results'])} in attempt {when} in {', '.join(row['steps'])}: "
+                    "a red test or build is never re-run until green")
+    return None
+
+
 def lost_jobs(watched: Watched, jobs: list[dict], notes: dict) -> tuple[tuple[str, ...], str | None]:
     """Rules 1 and 5 from the annotations of the red jobs (notes: job id -> annotations): (the jobs
     GitHub gave no runner, why not to restart or None)."""
@@ -190,9 +228,9 @@ def check_newer(run: dict, listed: list[dict]) -> str | None:
 
 def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = "") -> Decision:
     """The rules above, reading through `call` (ui_evidence.api: GET with retries, raises ApiError):
-    the run (as it is now), the jobs of the attempt, the annotations of its red jobs, the pull
-    requests, the newest runs of the workflow. Cheap checks first, so a green or cancelled run costs
-    one call."""
+    the run (as it is now), the jobs of the attempt and of the attempts before it, the annotations
+    of its red jobs, the pull requests, the newest runs of the workflow. Cheap checks first, so a
+    green or cancelled run costs one call."""
     run = call(f"actions/runs/{run_id}")
     watched = WATCHED.get(run.get("path") or "")
     workflow = watched.name if watched else (run.get("path") or "unknown workflow")
@@ -218,11 +256,11 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
         return no("the run's number or workflow is not in the answer")
     if not watched.one_group and not run.get("head_branch"):
         return no("the run names no branch")
-    answer = call(f"actions/runs/{run_id}/attempts/{attempt}/jobs", per_page=100)
-    jobs = answer.get("jobs") if isinstance(answer, dict) else None
-    if not isinstance(jobs, list) or not jobs or answer.get("total_count", 0) > len(jobs):
+    jobs = job_list(call(f"actions/runs/{run_id}/attempts/{attempt}/jobs", per_page=100))
+    if jobs is None:
         return no("the job list of this attempt is missing or incomplete")
-    why = check_jobs(watched, jobs)
+    why = check_jobs(watched, jobs) or check_earlier(
+        watched, [(n, call(f"actions/runs/{run_id}/attempts/{n}/jobs", per_page=100)) for n in range(1, attempt)])
     if why:
         return no(why)
     notes = {job["id"]: call(f"check-runs/{job['id']}/annotations", per_page=100) for job in red(jobs)}

@@ -29,10 +29,12 @@ run-name: >-
 #      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
 #      core-macos (core, load and app tests, about 30 min) has ended, on the Mac that job frees,
 #      only in a run with more groups than fit beside core-macos (by hand with large-library;
-#      ui_evidence.MAC_GROUPS): never more than five Macs, and no group waits for one (27.11.
+#      ui_evidence.MAC_GROUPS): the run never asks for more than five Macs at once (27.11.
 #      evening; for some hours that day it was a second phase of accessibility on an erased
-#      simulator, which cost that group 5 min). In a pull request's run it starts with the other
-#      groups (A74, 30.11.: before, the last run of #53 waited 39 min for core-macos, one Mac at work).
+#      simulator, which cost that group 5 min). A group can still wait when other runs of the
+#      account hold Macs or GitHub has none (46375923230: contrast 26 min in ui-late, one Mac of
+#      its run at work; BEFUNDE Z28). In a pull request's run it starts with the other groups
+#      (A74, 30.11.: before, the last run of #53 waited 39 min for core-macos, one Mac at work).
 #      The stress pass is not part of this run: .github/workflows/ui-stress.yml (10,000 photos
 #      before each TestFlight build, 50,000 weekly at night and before the App Store launch).
 #
@@ -858,10 +860,12 @@ jobs:
   ui-late:
     # The groups with "after_core" in .github/ui-groups.json (contrast) when core-macos runs in
     # this run (UI_LATE; 27.11.) and more groups run than fit beside it (A74, 30.11.:
-    # ui_evidence.MAC_GROUPS; a run by hand with large-library, never a pull request's run, whose
-    # four groups start at once since S5). They start once core-macos has ended, on the Mac it
-    # frees, so the run never asks for more than five Macs and no group waits for a free Mac
-    # (run 46048374332 waited 22 min for a sixth). Before A74 contrast waited in every run with
+    # ui_evidence.MAC_GROUPS; a run by hand with large-library, never a pull request's run: its
+    # four groups start at once in the job ui). They start once core-macos has ended, on the Mac
+    # it frees, so the run never asks for more than five Macs at once (run 46048374332 waited
+    # 22 min for a sixth). A Mac can still come late when other runs of the account hold Macs or
+    # GitHub has none (46375923230: contrast waited 26 min here with one Mac of its run at work;
+    # BEFUNDE Z28). Before A74 contrast waited in every run with
     # core-macos, also alone: the last run of #53 (46487845723) planned contrast only and waited
     # 39 min for core-macos with one Mac at work. Also after a red or failed core-macos
     # (!cancelled()): the verdict fails on that by itself. Same name, env and steps as ui (YAML

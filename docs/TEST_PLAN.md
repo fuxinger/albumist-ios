@@ -626,7 +626,8 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
   deutschen, und `theChecksCatchBrokenViews` verlangt in jedem Durchgang beide Wege
   („Vorschläge“/„Einstellungen“ bzw. „Suggestions“/„Settings“).
 - **Apples Audit**: `AccessibilityUITests.test6_MainScreensAuditedOnce` in der Gruppe
-  `contrast` (kleines iPhone, weniger Bewegung, nach dem Mac-Job von CI), in zwei Starts: deutsch,
+  `contrast` (kleines iPhone, weniger Bewegung; im Pull Request seit A74 zugleich mit den anderen
+  Gruppen, nur von Hand mit `large-library` nach dem Mac-Job „Core and app tests hard (macOS)“), in zwei Starts: deutsch,
   hell, normale Schrift (dazu einmal das Willkommen) und englisch, dunkel, größte Schrift (wie
   vor S5 test1–3). Jedes Mal ein kurzer Rundgang (ohne die „… lower“-Stellen: Startseite,
   Vorschläge, ein Vorschlag, Startpaket-Vorschau, Atlas, Unsortiert, Alben, Einstellungen) und die

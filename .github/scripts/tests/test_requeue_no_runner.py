@@ -113,7 +113,7 @@ class RealRunTests(unittest.TestCase):
 
     def test_a_the_contrast_group_without_a_mac_is_restarted(self):
         # PR #53 at 7fa65648: the contrast group (ui-late) waited 19:32-19:47 UTC for a Mac; the
-        # verdict is red because of it. Restarted by hand at 20:49 then, it got a Mac at once.
+        # verdict is red because of it. Restarted by hand at 19:49 UTC then, it got a Mac at once.
         api = Api(A)
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CONTRAST,)))
         self.assertEqual(api.paths(), ["actions/runs/46487845723", "actions/runs/46487845723/attempts/1/jobs",
@@ -143,7 +143,7 @@ class RealRunTests(unittest.TestCase):
 
     def test_c_the_daily_testflight_build_is_not_restarted(self):
         # The accessibility group waited 15:11-16:35 UTC for a Mac, but "Release build smoke test
-        # (UI)" was cancelled at 14:23 in "Build for testing (Release)": "Re-run failed jobs" would
+        # (UI)" was cancelled in "Build for testing (Release)" (the job ended 14:24 UTC): "Re-run failed jobs" would
         # build it again, and its upload job would refuse the upload anyway (earlier_attempts.py:
         # a cancelled build step blocks).
         api = Api(C)
@@ -184,10 +184,18 @@ class RealRunTests(unittest.TestCase):
                 self.assertEqual(len(api.calls), 1)
 
     def test_e_the_cancel_shows_in_the_annotations_too(self):
-        # Derived: the same runs as if they had ended "failure". CI's concurrency: the iOS job
-        # without a step reads "Canceling since a higher priority waiting request ...".
+        # Derived: the same runs as if they had ended "failure". CI's concurrency, attempt 2: the iOS
+        # job without a step reads "Canceling since a higher priority waiting request ...". Attempt 1
+        # was cancelled by hand while that job was in "Select pinned Xcode", no machinery: that
+        # alone blocks (rule 2); with that job of attempt 1 without a step, the annotation does.
         api = Api(E_CONCURRENCY)
         api.run["conclusion"] = "failure"
+        self.assertEqual(decide(api, 2).reason, "job iOS build and tests (macOS) is cancelled in attempt 1 in Select pinned "
+                                                "Xcode: a red test or build is never re-run until green")
+        api = Api(E_CONCURRENCY)
+        api.run["conclusion"] = "failure"
+        first = api.answers["actions/runs/46339676533/attempts/1/jobs"]["jobs"]
+        next(job for job in first if job["name"] == "iOS build and tests (macOS)")["steps"] = []
         self.assertEqual(decide(api, 2).reason, "the run was cancelled as a whole (iOS build and tests (macOS): \"Canceling "
                                                 "since a higher priority waiting request for ci-refs/pull/48/merge exists\")")
         # By hand and by ui-supersede.yml: a job of these runs had started its steps (that alone
@@ -220,20 +228,114 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(decision.reason, reason)
         return decision
 
+    JOBS_A = "actions/runs/46487845723/attempts/{}/jobs"
+
+    def attempt_2(self, name=A, first=None):
+        """Derived: the run of `name` in attempt 2, which lost the same jobs as attempt 1 (its jobs
+        again), with `first` (a jobs answer) as attempt 1, by default its own attempt 1."""
+        api = Api(name)
+        jobs = next(path for path in api.answers if path.endswith("/attempts/1/jobs"))
+        api.run["run_attempt"] = 2
+        api.answers[jobs.replace("/1/", "/2/")] = copy.deepcopy(api.answers[jobs])
+        if first is not None:
+            api.answers[jobs] = first
+        return api
+
     def test_at_most_two_restarts(self):
         api = Api(A)
         api.run["run_attempt"] = 3
         self.assertNo(api, "attempt 3: at most 2 automatic restarts per run", 3)
         self.assertEqual(len(api.calls), 1)
-        api = Api(A)
-        api.run["run_attempt"] = 2
-        api.answers["actions/runs/46487845723/attempts/2/jobs"] = api.answers.pop("actions/runs/46487845723/attempts/1/jobs")
+        # Attempt 2 lost contrast again: the second restart, after a look at attempt 1.
+        api = self.attempt_2()
         self.assertEqual(decide(api, 2), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CONTRAST,)))
+        self.assertEqual(api.paths()[:3], ["actions/runs/46487845723", self.JOBS_A.format(2), self.JOBS_A.format(1)])
+        self.assertEqual(api.calls[2][1], {"per_page": 100})
+
+    def test_a_red_test_of_an_earlier_attempt_blocks(self):
+        # Second review of A73, M1. Derived: attempt 1 of (a) as (d) at 87828a0b, contrast red in
+        # "Run UI tests"; someone pressed "Re-run failed jobs" by hand (against CLAUDE.md), and in
+        # attempt 2 GitHub gave contrast no Mac, as in (a). Attempt 2 alone looks like (a); only
+        # attempt 1 shows the red test, which a restart would run a third time.
+        red = fixture(D)["answers"]["actions/runs/46456160253/attempts/1/jobs"]
+        api = self.attempt_2(first=red)
+        contrast = "UI one accessibility audit of the main screens (small iPhone) [contrast app 45e4be1c4b1f tests 8205bf12a900]"
+        self.assertNo(api, f"job {contrast} is failure in attempt 1 in Run UI tests: a red test or build is never re-run until green", 2)
+        self.assertEqual(api.paths(), ["actions/runs/46487845723", self.JOBS_A.format(2), self.JOBS_A.format(1)])
+        # The same with attempt 1's test cancelled in the middle (by hand or a timeout): a test that
+        # was stopped did not pass (earlier_attempts.py).
+        stopped = copy.deepcopy(red)
+        job = next(job for job in stopped["jobs"] if job["name"] == contrast)
+        job["conclusion"] = "cancelled"
+        next(step for step in job["steps"] if step["name"] == "Run UI tests")["conclusion"] = "cancelled"
+        self.assertNo(self.attempt_2(first=stopped),
+                      f"job {contrast} is cancelled in attempt 1 in Run UI tests: a red test or build is never re-run until green", 2)
+
+    def test_an_earlier_red_verdict_does_not_block(self):
+        # Derived: (b) twice, GitHub gave "UI build" and core-macos no Mac in attempt 2 either.
+        # Attempt 1's verdict is red in "macOS core tests with hard time limits" (core-macos had no
+        # result), which earlier_attempts.py does not count as machinery; the verdict only judges
+        # the other jobs, and those are in the list themselves (rule 2).
+        api = self.attempt_2(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        rows = earlier_attempts.earlier_failures([(1, api.answers["actions/runs/46443587120/attempts/1/jobs"])])
+        self.assertEqual([(row["job"], row["steps"], row["machinery"]) for row in rows if not row["machinery"]],
+                         [("UI verdict (full)", ["macOS core tests with hard time limits"], False)])
+        self.assertEqual(decide(api, 2), requeue_no_runner.Decision(
+            True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
+        # A job outside the verdicts with the same red step blocks.
+        api = self.attempt_2(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        jobs = api.answers["actions/runs/46443587120/attempts/1/jobs"]["jobs"]
+        next(job for job in jobs if job["name"] == "UI verdict (full)")["name"] = "Core tests (Linux)"
+        self.assertNo(api, "job Core tests (Linux) is failure in attempt 1 in macOS core tests with hard time limits: a red "
+                           "test or build is never re-run until green", 2)
+
+    def test_the_earlier_attempts_are_read_whole(self):
+        for change in ({"total_count": 11}, {"jobs": []}, {"jobs": None}):
+            with self.subTest(change=change):
+                api = self.attempt_2()
+                api.answers[self.JOBS_A.format(1)].update(change)
+                self.assertNo(api, "the job list of attempt 1 is missing or incomplete", 2)
+        api = self.attempt_2()
+        del api.answers[self.JOBS_A.format(1)]
+        with self.assertRaises(ui_evidence.ApiError):
+            decide(api, 2)
+        # A red job of attempt 1 whose steps are not listed: unknown, never machinery.
+        api = self.attempt_2()
+        first = api.answers[self.JOBS_A.format(1)]["jobs"]
+        del next(job for job in first if job["name"] == CONTRAST)["steps"]
+        self.assertNo(api, f"job {CONTRAST} is cancelled in attempt 1 and its steps are not listed", 2)
 
     def test_a_run_restarted_already_is_left_alone(self):
         api = Api(A)
         api.run.update(run_attempt=2, status="in_progress", conclusion=None)
         self.assertNo(api, "the run is at attempt 2 (in_progress) now: restarted already", 1)
+        # Second review of A73, K1: attempt 2 has ended too (red again) when the guard of attempt 1
+        # reads the run; that guard leaves it to attempt 2's own.
+        api = Api(A)
+        api.run["run_attempt"] = 2
+        self.assertNo(api, "the run is at attempt 2 (completed) now: restarted already", 1)
+        self.assertEqual(len(api.calls), 1)
+
+    def test_the_run_names_its_number_workflow_and_branch(self):
+        # Second review of A73, K1: without them the guard could not ask for newer runs.
+        for change in ({"run_number": None}, {"run_number": "473"}, {"workflow_id": None}, {"workflow_id": 0}):
+            with self.subTest(change=change):
+                api = Api(A)
+                api.run.update(change)
+                self.assertNo(api, "the run's number or workflow is not in the answer")
+                self.assertEqual(len(api.calls), 1)
+        api = Api(A)
+        api.run["head_branch"] = None
+        self.assertNo(api, "the run names no branch")
+        self.assertEqual(len(api.calls), 1)
+        # TestFlight and Nightly have one queue for all branches: their newer runs are asked for on
+        # any branch, so the branch is not needed.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        api.run["head_branch"] = None
+        self.assertTrue(decide(api).requeue)
 
     def test_the_pull_request_is_open_and_still_at_this_commit(self):
         api = Api(A)

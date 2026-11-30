@@ -32,15 +32,17 @@ name: Requeue jobs without a Mac
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
 # Left out:
 #   Daily build (daily-build.yml): no Mac job; the TestFlight run it starts is watched.
-#   Mac proof (mac-proof.yml): the proof of a new test approach on a proof branch, by hand, no
-#     gate; whoever runs it pushes again.
+#   Mac proof (mac-proof.yml): the proof of a new test approach (a push to a proof branch
+#     claude/mac-proof-**, or by hand), no gate; whoever runs it reads it and pushes again.
 #   Code checks (code-checks.yml) and CodeQL (codeql.yml): reports, never a gate of a merge or an
 #     upload, and they run again the next night.
-#   Thread Sanitizer (sanitize.yml) on its own and Simulator snapshot probe (sim-snapshot-probe.yml):
-#     by hand only, whoever started it reads the result (sanitize.yml's Mac job in the nightly
-#     run is watched there).
+#   Thread Sanitizer (sanitize.yml) on its own (by hand) and Simulator snapshot probe
+#     (sim-snapshot-probe.yml: by hand, and in a pull request that changes it): no gate, whoever
+#     started it reads the result (sanitize.yml's Mac job in the nightly run is watched there).
+# The run's name: the workflow's name (github.event.workflow), not the watched run's own name,
+# which is its run-name (for a pull request's UI run the title of the pull request).
 run-name: >-
-  Requeue ${{ github.event.workflow_run.name }} run ${{ github.event.workflow_run.id }}
+  Requeue ${{ github.event.workflow.name }} run ${{ github.event.workflow_run.id }}
   attempt ${{ github.event.workflow_run.run_attempt }}
 on:
   workflow_run:

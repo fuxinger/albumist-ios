@@ -119,11 +119,7 @@ struct OverviewView: View {
             AnalysisSummarySheet()
                 .sheetSize(.short)
         }
-        .fullScreenCover(isPresented: $showMap, onDismiss: {
-            guard mapListAsked else { return }
-            mapListAsked = false
-            Navigator.push(.atlas, on: navigator)
-        }) {
+        .fullScreenCover(isPresented: $showMap, onDismiss: mapClosed) {
             WorldMapView(onCountryList: { mapListAsked = true })
                 .environment(model)
         }
@@ -140,6 +136,13 @@ struct OverviewView: View {
     /// on screen. That goes with the switch "Orte online genauer bestimmen": with it off nothing
     /// of the user's places goes online, and the card opens the travel atlas with its offline
     /// map of the countries, as before A43 (docs/PRIVACY.md, "Externe Dienste").
+    /// The map closed: after "Alle Länder als Liste" the atlas opens with its list.
+    private func mapClosed() {
+        guard mapListAsked else { return }
+        mapListAsked = false
+        Navigator.push(.atlas, on: navigator)
+    }
+
     private func openMap() {
         if model.settings.privacy.allowOnlineGeocoding {
             showMap = true

@@ -42,7 +42,9 @@ struct WorldMapReleaseSourceTests {
         #expect(page.contains("openMap: openMap"))
         #expect(page.contains(".fullScreenCover(isPresented: $showMap"))
         #expect(page.contains("WorldMapView(onCountryList:"))
-        #expect(page.contains("Navigator.push(.atlas, on: navigator)"))
+        #expect(page.contains("onDismiss: mapClosed"))
+        let closed = try #require(AppSource.body(of: "private func mapClosed", in: overview))
+        #expect(closed.contains("Navigator.push(.atlas, on: navigator)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
         #expect(sheet.contains("\"worldmap.countryList\""))

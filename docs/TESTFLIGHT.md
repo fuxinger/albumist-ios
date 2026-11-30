@@ -694,6 +694,22 @@ käme neue Mac-Maschinerie (Testpläne im XcodeGen-Schema, eine `.xctestrun` je 
 Mac-Kurzbeweis bräuchte. Gewinn: 0 Minuten belegbar, mehr Code. Neu bewerten, wenn Xcode Cloud
 kommt (Stufe 9 des Umbau-Plans), denn Xcode Cloud wählt Tests über Testpläne.
 
+## Keine langen roten Läufe (A71, 30.11.2026)
+
+Fuchs: „rote Läufe sollten vermieden werden. Zumindest die langen“ und „Lange Prüfungen auch nur, wenn
+unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungeprüften neuen Prüfzeilen verloren
+(BEFUNDE Z25, Z26), je rund eine Stunde Mac-Zeit, ohne App-Fehler. Seitdem:
+
+- **Linux zuerst** (`ui.yml`, Job „UI plan“, Schritt „Linux checks of this commit“, `linux_gate.py`): Ist auf dem
+  Kopf-Commit eines Pull Requests „App rules and strings“, „SwiftLint“ oder „Core tests (Linux)“ schon rot, scheitert
+  der Plan, und kein Mac startet; das Urteil ist nach Minuten rot statt nach einer Stunde. Die zwei schnellen
+  Prüfungen werden bis 4 Min. abgewartet, die Kerntests zählen nur, wenn sie fertig sind. Laufend, fehlend oder
+  unlesbar hält nie auf. Belegt mit den echten Prüfergebnissen von 13725a99 (rot) und 87828a0b (grün).
+- **Prüfzeilen als Skript mit echten Ausgaben**: Der deutsche Bildlauf zählt mit `screen_pass.py`, getestet an den
+  Ausgaben der Läufe 46443587120 (grün) und 46393720937 (rot) und an einem leeren Lauf.
+- **Nur, was nötig ist**: Zwischenstände bleiben Entwurf (Rauchtest), App-Änderungen werden vor main gebündelt,
+  Doku-PRs laufen ohne Mac (S7). Der volle Lauf vor main bleibt das Tor.
+
 ## Code-Scanning (CodeQL)
 
 - Python und Workflows: bei jedem Pull Request, auf Linux.

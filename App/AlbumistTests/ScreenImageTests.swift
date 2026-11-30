@@ -81,7 +81,7 @@ struct ScreenImageTests {
 
     /// Tall enough for the longest page at the largest text size (the settings); a page that
     /// does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
-    static let pageHeight: CGFloat = 7_000
+    static let pageHeight: CGFloat = 10_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
     @Test(arguments: ScreenVariant.forThisRun)
@@ -110,6 +110,7 @@ struct ScreenImageTests {
             }
             #expect(shows, "\(screen.rawValue) \(variant.name): none of \(screen.expected) read back, the screen did not draw")
             let overflow = page.overflow()
+            if overflow > 1 { print("SCREEN_OVERFLOW \(screen.rawValue) \(variant.name): \(Int(overflow)) pt past \(Int(Self.pageHeight))") }
             #expect(overflow <= 1, "\(screen.rawValue) \(variant.name): the page runs \(Int(overflow)) pt past \(Int(Self.pageHeight)), checked only in part")
             let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,
                                                  shelves: page.shelves(), bars: page.bars(), fonts: fonts)
@@ -325,6 +326,8 @@ extension ScreenImageTests {
             model.inventory = plans.inventory
             return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
         case .history:
+            // With the change the plan made, as after the first run.
+            model.history = [plans.done]
             return AnyView(ScreenTabs(selected: 2) { HistoryView() })
         case .settings:
             return AnyView(NavigationRoot { SettingsView() })

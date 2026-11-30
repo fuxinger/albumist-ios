@@ -54,6 +54,11 @@ enum ScreenFixture {
                                            placeKeys: [PlaceKey(level: .country, path: trip.code)]))
         }
         model.setFactsForTesting(facts)
+        // Analysed and not sorted yet: each photo's place unsorted, its trip suggested, so the
+        // library's "Unsortiert" shows them (a photo without a state is only in "Alle").
+        model.states = Dictionary(uniqueKeysWithValues: facts.map {
+            ($0.id, AssetOrganizationState(assetID: $0.id, areas: [.places: .unorganized, .trips: .proposed]))
+        })
         model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: proposals, matches: [:])
         model.phase = .ready
         return model

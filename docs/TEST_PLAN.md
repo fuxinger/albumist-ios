@@ -618,7 +618,8 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
   die englischen, ein zweiter Durchgang nur von `ScreenImageTests` mit `-testLanguage de
   -testRegion DE` (Schritt „Screen images in German“ in `ci.yml` und `ui.yml`, eigenes Limit
   15 Minuten, rot, wenn er keine Zeile `SCREEN_LANGUAGE de`, keinen Bildschirm oder keinen Testfall
-  zeigt; geprüft von `test_workflows.py` `ScreenImageLanguageTests`) die deutschen. Ein Bild in der falschen Sprache
+  zeigt, gezählt von `screen_pass.py`; geprüft von `test_workflows.py` `ScreenImageLanguageTests` und
+  `test_screen_pass.py`) die deutschen. Ein Bild in der falschen Sprache
   besteht nie still: `theRunDrawsInItsOwnLanguage` lässt einen Durchgang scheitern, der nicht in
   der verlangten Sprache läuft, jeder deutsche Bildschirm scheitert an einem englischen
   Oberflächenwort (`ScreenChecksTests.anEnglishWordFailsOnlyInGerman`), jeder englische an einem

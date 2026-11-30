@@ -131,7 +131,9 @@ class RealCatalogTests(unittest.TestCase):
         expected = {"Album ergänzen": ["Add to Album"], "Ergänzt": ["Updated"], "Album ergänzt": ["Album updated"],
                     "Ergänzte Alben": ["Updated albums"],
                     "Vorhandene Alben werden erkannt und ergänzt statt doppelt angelegt.":
-                        ["Albumist recognizes your existing albums and adds to them instead of making duplicates."]}
+                        ["Albumist recognizes your existing albums and adds to them instead of making duplicates."],
+                    # The number counts every photo of the album, not only those Albumist added (Fable round 1, M1).
+                    "%lld %@ Fotos · ergänzt von Albumist": ["%#@photos@", "%2$@ photo · updated by Albumist", "%2$@ photos · updated by Albumist"]}
         for key, english in expected.items():
             self.assertEqual(self.english(key), english, key)
 

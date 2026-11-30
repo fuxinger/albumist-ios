@@ -220,7 +220,7 @@ jobs:
           exit $status
       - name: Wait for the simulator
         run: |
-          for _ in $(seq 1 180); do [ -f sim-ready ] && break; sleep 5; done
+          for _ in $(seq 1 330); do [ -f sim-ready ] && break; sleep 5; done
           cat sim-boot.log
           [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
       - name: Stress run

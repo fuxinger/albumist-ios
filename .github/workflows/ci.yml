@@ -365,14 +365,16 @@ jobs:
         # first StoreKit call (PurchaseStoreKitTests, StoreKitEnvironment).
         id: fresh
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
-        timeout-minutes: 20
+        # Three boot attempts of at most 7 min and the settle wait of at most 5 min (BEFUNDE Z18).
+        timeout-minutes: 30
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
           xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
           xcrun simctl erase "$UDID"
           for attempt in 1 2 3; do
             xcrun simctl boot "$UDID" > /dev/null 2>&1 || true
-            xcrun simctl bootstatus "$UDID" -b > /dev/null && break
+            # At most 420 s per attempt (ui_tests.BOOTSTATUS_LIMIT_S, BEFUNDE Z18); perl: macOS has no timeout.
+            perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$UDID" -b > /dev/null && break
             [ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }
             echo "FLAKY_BOOT bootstatus failed (attempt $attempt of 3), retrying"
             echo "::warning title=Environment retry (simulator boot)::bootstatus failed (attempt $attempt of 3), erased simulator booted again; counted, a finding to fix, not a test result"

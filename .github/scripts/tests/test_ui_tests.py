@@ -1977,6 +1977,21 @@ class HostLoadTests(unittest.TestCase):
         self.assertEqual(len(lines), count)
         self.assertTrue(lines[-1].startswith("PASS_LOAD_SUMMARY x: "))
 
+    def test_a_hung_boot_is_shut_down_and_tried_again_within_its_limit(self):
+        # BEFUNDE Z18: bootstatus has its own limit, and a hung boot is shut down before the next try.
+        calls = []
+
+        def fake_sh(command, timeout=300, quiet=False):
+            calls.append((command[2], timeout))
+            return (124 if command[2] == "bootstatus" and len([c for c in calls if c[0] == "bootstatus"]) == 1 else 0), ""
+
+        with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests.time, "sleep"), \
+                mock.patch.object(ui_tests, "BOOT_RETRIES", []), contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(ui_tests.boot("U"))
+        self.assertEqual([c[0] for c in calls], ["boot", "bootstatus", "shutdown", "boot", "bootstatus"])
+        self.assertTrue(all(t == ui_tests.BOOTSTATUS_LIMIT_S for name, t in calls if name == "bootstatus"))
+        self.assertLess(ui_tests.BOOTSTATUS_LIMIT_S, 900)
+
     def test_boot_quiets_the_host_first(self):
         order = []
         with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet") or []), \

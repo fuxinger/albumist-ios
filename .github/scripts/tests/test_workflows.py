@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import glob
 import os
+import sys
 import re
 import unittest
 
@@ -953,6 +954,35 @@ class EnvironmentRetryTests(unittest.TestCase):
         self.assertIn("for attempt in 1 2 3; do", step)
         self.assertIn("::warning title=Environment retry (simulator boot)::", step)
         self.assertIn('[ "$attempt" = 3 ] && { echo "simulator did not boot (3 attempts)"; exit 1; }', step)
+
+
+class BootWaitTests(unittest.TestCase):
+    """BEFUNDE Z18 (30.11.2026, UI run 46326316635): a boot hung its 900 s and the job's wait step
+    gave up after the same 900 s, so the boot's retries never came to run. Every wait outlasts all
+    attempts, and every attempt has a limit of its own."""
+
+    def test_the_wait_steps_outlast_every_boot_attempt(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_tests
+        for name in ("ui.yml", "testflight.yml", "ui-stress.yml"):
+            text = read(os.path.join(ROOT, ".github", "workflows", name))
+            loops = re.findall(r"for _ in \$\(seq 1 (\d+)\); do \[ -f sim-ready \] && break; sleep (\d+); done", text)
+            self.assertEqual(len(loops), 1, name)
+            count, pause = map(int, loops[0])
+            self.assertGreaterEqual(count * pause, ui_tests.BOOT_WAIT_MIN_S, name)
+
+    def test_the_fresh_simulator_steps_bound_each_attempt(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_tests
+        for name in ("ci.yml", "ui.yml"):
+            text = read(os.path.join(ROOT, ".github", "workflows", name))
+            step = text.split("- name: Fresh simulator (erased and booted)\n", 1)[1].split("\n      - name: ", 1)[0]
+            limit = f"perl -e 'alarm shift; exec @ARGV' {ui_tests.BOOTSTATUS_LIMIT_S} xcrun simctl bootstatus"
+            self.assertIn(limit, step, name)
+            self.assertNotIn("\n            xcrun simctl bootstatus", step, name)
+            minutes = int(re.search(r"\n        timeout-minutes: (\d+)\n", step).group(1))
+            # Three attempts with their pauses, then up to 5 min of settle.
+            self.assertGreaterEqual(minutes * 60, 3 * (ui_tests.BOOTSTATUS_LIMIT_S + 15) + 300, name)
 
 
 class ReleaseSkipTests(unittest.TestCase):

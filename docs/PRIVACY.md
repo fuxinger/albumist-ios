@@ -48,6 +48,10 @@ Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-A
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet).
+Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
+liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
+nie im iCloud-Schlüsselbund. Sie bleibt dort auch, wenn du die App löschst, damit eine Neuinstallation
+nicht neue Gratis-Alben schenkt (Sicherheitsprüfung K4, 30.11.2026).
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
 Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
 Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse zurücksetzen“ leer.
@@ -153,6 +157,8 @@ Datenschutz-Manifest: `App/Albumist/Resources/PrivacyInfo.xcprivacy` (keine erho
 Das Reise-Atlas-Bild wird auf dem Gerät gerendert und über das iOS-Teilen-Menü weitergegeben.
 Es enthält Länder, Zahlen und optional ein Foto vom Lieblingsziel (vor dem Teilen sichtbar und
 abschaltbar). Das gerenderte Bild hat keine EXIF- oder GPS-Daten.
+Teilst du in der Fotoansicht ein einzelnes Foto, gibt Albumist die Originaldatei weiter, mit
+ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort, wenn das Foto einen hat. Das Foto geht nur an das Ziel, das du im Teilen-Menü wählst (Sicherheitsprüfung K1, 30.11.2026).
 
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |

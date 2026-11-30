@@ -37,8 +37,31 @@ CATEGORIES = {
 }
 
 
-# A line comment, not a "//" inside a string literal such as "https://…".
-COMMENT = re.compile(r'^\s*//.*$|\s//\s.*$')
+def code_of(line: str) -> str:
+    """The line without string contents and without its line comment (`//`, `///`, `//x`).
+
+    A small tokenizer rather than a pattern (finding S-14): a "//" inside a string such as
+    "https://…" or " // " is no comment, and the call after that string still counts.
+    """
+    out, i, in_string = [], 0, False
+    while i < len(line):
+        char = line[i]
+        if in_string:
+            if char == "\\":
+                i += 2
+                continue
+            if char == '"':
+                in_string = False
+                out.append(char)
+        elif char == '"':
+            in_string = True
+            out.append(char)
+        elif line.startswith("//", i):
+            break
+        else:
+            out.append(char)
+        i += 1
+    return "".join(out)
 
 
 def used(root: pathlib.Path) -> dict:
@@ -50,7 +73,7 @@ def used(root: pathlib.Path) -> dict:
             if NOT_SHIPPED.search(rel):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                code = COMMENT.sub("", line)
+                code = code_of(line)
                 for category, pattern in CATEGORIES.items():
                     if category not in spots and pattern.search(code):
                         spots[category] = f"{rel}:{number}"

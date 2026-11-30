@@ -8141,12 +8141,12 @@
         }
       }
     },
-    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie. Deine Alben in Fotos bleiben." : {
+    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, everything is gone, including the copy. Your albums in Photos stay."
+            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, everything is gone, including the copy; only the number of free albums used stays in the keychain. Your albums in Photos stay."
           }
         }
       }

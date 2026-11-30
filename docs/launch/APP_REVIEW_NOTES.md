@@ -23,7 +23,7 @@ the device; there is no account and no server.
    the app itself: 78 pictures of everyday life at home and four trips (Rome, Dolomites, Lisbon,
    Copenhagen), each with a date and a place.
 3. After a few seconds of analysis the start page shows suggestions as photo cards. Tap the starter set
-   "Create … albums for free", look at the preview (nothing changes before you confirm) and tap
+   "Create … Albums for Free", look at the preview (nothing changes before you confirm) and tap
    "Create Now". The albums appear in Photos under Collections › Albums. "Create" on a single card
    makes that one new album at once and shows "Undo" right after; anything that changes an album of
    the user's own always shows the preview first.
@@ -42,7 +42,7 @@ codes are in Settings › Full version.
 on (the default), coordinates and the language for the names are sent to Apple's geocoder
 (`CLGeocoder`) to name places; nothing is sent to us. Original photos are
 never modified; the app only creates, fills and (on undo) removes its own albums. The only photos it
-ever deletes are its own sample photos, when the user taps "Remove sample photos" and confirms in the
+ever deletes are its own sample photos, when the user taps "Remove Sample Photos" and confirms in the
 iOS dialog (they stay 30 days in Recently Deleted).
 
 **Video:** a 60-second recording of the flow with a real photo library: <link>
@@ -53,7 +53,7 @@ Albumist ordnet die eigene Fotomediathek in Alben für Länder und Reisen. Alles
 es gibt kein Konto und keinen Server.
 
 **Alles in etwa einer Minute sehen**
-1. App starten, „Los geht's“, dann „Weiter“ und Zugriff auf **alle Fotos** erlauben (Alben lassen sich
+1. App starten, „Los geht’s“, dann „Weiter“ und Zugriff auf **alle Fotos** erlauben (Alben lassen sich
    nur mit vollem Zugriff anlegen). Die Analyse beginnt gleich.
 2. Prüfgeräte haben meist nur wenige Fotos ohne Ort, dann gibt es nichts vorzuschlagen. Die Startseite
    „Vorschläge“ sagt das („Noch zu wenige Fotos“ / „Noch keine Fotos“) und bietet **„Mit Beispielfotos
@@ -96,7 +96,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 
 | Zeit | Bild | Was zu sehen sein muss |
 |---|---|---|
-| 0–8 s | Start mit App-Symbol und Versprechen, „Los geht's“ | Das Versprechen: Fotos bleiben auf dem Gerät |
+| 0–8 s | Start mit App-Symbol und Versprechen, „Los geht’s“ | Das Versprechen: Fotos bleiben auf dem Gerät |
 | 8–15 s | „Weiter“, Zugriff „Alle Fotos erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
 | 15–30 s | Startseite während der Analyse | Fortschritt, die eigenen Fotos im Mosaik, die ersten Reisen |
 | 30–40 s | Eine Reise-Karte öffnen, Fotos nach Tagen, Fotos wischen | Echte Reisen mit Ort und Datum |

@@ -164,8 +164,10 @@ struct PromiseWordingTests {
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten"]),
         ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(placeNamesEN); you can turn this off in Settings."]),
         // The system's question for photo access (review of bundle-i, 19.11.).
-        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert."]),
-        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed."]),
+        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert.",
+                             "Auf Wunsch legt es Beispielfotos an und löscht nur diese wieder."]),
+        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed.",
+                                                 "it adds sample photos and deletes only those again."]),
     ]
 
     @Test(arguments: sentences)

@@ -27,9 +27,12 @@ run-name: >-
 #      core-macos and the UI build), so a ready push asks for these five and no sixth. Before, six groups and CI's job asked for seven and two waited 10-30
 #      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). The small
 #      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
-#      core-macos (core, load and app tests, about 30 min) has ended, on the Mac that job frees: never more than five Macs,
-#      and no group waits for one (27.11. evening; for some hours that day it was a second
-#      phase of accessibility on an erased simulator, which cost that group 5 min).
+#      core-macos (core, load and app tests, about 30 min) has ended, on the Mac that job frees,
+#      only in a run with more groups than fit beside core-macos (by hand with large-library;
+#      ui_evidence.MAC_GROUPS): never more than five Macs, and no group waits for one (27.11.
+#      evening; for some hours that day it was a second phase of accessibility on an erased
+#      simulator, which cost that group 5 min). In a pull request's run it starts with the other
+#      groups (A74, 30.11.: before, the last run of #53 waited 39 min for core-macos, one Mac at work).
 #      The stress pass is not part of this run: .github/workflows/ui-stress.yml (10,000 photos
 #      before each TestFlight build, 50,000 weekly at night and before the App Store launch).
 #
@@ -152,7 +155,8 @@ env:
   # The nightly run: only large-library, and its verdict checks only that group.
   UI_NIGHT: ${{ github.event_name == 'schedule' && 'true' || '' }}
   # core-macos runs in this run (the same condition as its "if"): the groups with "after_core"
-  # (contrast) go to the job ui-late, which starts when core-macos has ended (27.11.).
+  # (contrast) go to the job ui-late, which starts when core-macos has ended (27.11.), if more
+  # groups run than fit beside core-macos (A74, 30.11.: ui_evidence.MAC_GROUPS; never on a pull request).
   UI_LATE: ${{ (!inputs.release && !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
 
 # Since 26.11.2026 (coordinator's finding, rebuild): no shared "mac-queue" any more. GitHub keeps
@@ -656,11 +660,12 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Four groups + CI's macOS job = five at the peak, the account's limit: a pull request's
-      # full run starts all its groups at once (27.11., four groups; before six groups and CI's
-      # job asked for seven and two waited 10-30 min). A run by hand with large-library holds
-      # back the last group until one ends. contrast follows CI's macOS job in ui-late (27.11.
-      # evening). Called by TestFlight (release): three, as the stress pass and the Release
+      # Four groups + core-macos = five at the peak, the account's limit: a pull request's full
+      # run starts all its groups at once, contrast too since A74 (30.11.; 27.11., four groups;
+      # before six groups and CI's job asked for seven and two waited 10-30 min). A run by hand
+      # with large-library holds back the last group until one ends, and contrast follows
+      # core-macos in ui-late there (27.11. evening; ui_evidence.MAC_GROUPS is this 4).
+      # Called by TestFlight (release): three, as the stress pass and the Release
       # smoke test run beside the groups there (CI's Mac job has ended), so five Macs at most.
       # The group order (.github/ui-groups.json) starts large-library and the longest first.
       # Estimate (full UI run 45973048317 rebalanced): about 31-38 job minutes per group.
@@ -852,14 +857,15 @@ jobs:
 
   ui-late:
     # The groups with "after_core" in .github/ui-groups.json (contrast) when core-macos runs in
-    # this run (UI_LATE; 27.11.): they start once core-macos has ended, on the Mac it frees, so a
-    # pull request's full run never asks for more than five Macs (four groups + core-macos, then
-    # this one) and no group waits for a free Mac. Since 27.11. late core-macos also runs the
-    # app's unit tests (about 30 min instead of 12-14) and contrast takes about 20, so contrast
-    # ends some 10-15 min after the four groups (about 37 min each): the price of never asking
-    # for a sixth Mac (run 46048374332 waited 22 min for one). Also after a red or
-    # failed core-macos (!cancelled()): the verdict fails on that by itself. Same name, env and
-    # steps as ui (YAML aliases), so ui_evidence.py finds its result like any group's.
+    # this run (UI_LATE; 27.11.) and more groups run than fit beside it (A74, 30.11.:
+    # ui_evidence.MAC_GROUPS; a run by hand with large-library, never a pull request's run, whose
+    # four groups start at once since S5). They start once core-macos has ended, on the Mac it
+    # frees, so the run never asks for more than five Macs and no group waits for a free Mac
+    # (run 46048374332 waited 22 min for a sixth). Before A74 contrast waited in every run with
+    # core-macos, also alone: the last run of #53 (46487845723) planned contrast only and waited
+    # 39 min for core-macos with one Mac at work. Also after a red or failed core-macos
+    # (!cancelled()): the verdict fails on that by itself. Same name, env and steps as ui (YAML
+    # aliases), so ui_evidence.py finds its result like any group's.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
     needs: [plan, build, core-macos]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.late_count != '0' && needs.plan.outputs.late_count != '' }}

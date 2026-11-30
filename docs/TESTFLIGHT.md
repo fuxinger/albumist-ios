@@ -237,11 +237,14 @@ nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen 
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
 `docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit S5 drei Gruppen gleichzeitig; mit
-dem Mac-Job „Core and app tests hard (macOS)“ sind das vier der fünf Macs des Kontos (vorher alle fünf).
-`contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 30
-Min.), auf dem Mac, den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
-(seit 27.11. abends). Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit A74 (30.11.) alle seine vier
+Gruppen gleichzeitig, `contrast` eingeschlossen; mit dem Mac-Job „Core and app tests hard (macOS)“ sind
+das die fünf Macs des Kontos. `contrast` („after_core“) wartet im Job `ui-late`, bis dieser Mac-Job
+fertig ist (seit S5 34–42 Min.), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
+(`ui_evidence.MAC_GROUPS` = 4, von Hand mit `large-library`): der UI-Lauf selbst fragt nie mehr als
+fünf Macs an (seit 27.11. abends). Vorher wartete `contrast` in jedem Lauf mit diesem Mac-Job, auch
+allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 39 Min. auf den
+Mac-Job, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
 (macOS)“, UI-Tests bauen in „UI build“; `test_workflows.py` `ReadyPullRequestTests` prüft es
@@ -675,11 +678,15 @@ Im Pull Request starten ohnehin alle drei Gruppen zugleich (max-parallel 4); die
 in TestFlight (drei zugleich): Dort ergibt sie mit den Zahlen oben ~61 Minuten Gruppenphase, das
 Optimum für drei Macs (large-library allein, die übrigen 122 Minuten passen nicht in zwei Macs zu je
 60); contrast vor flow-full ergäbe ~69.
-Kandidat für die Messreihe, nicht umgesetzt: contrast ohne „after_core“ sofort starten. Seit S5 hat
-der volle Lauf drei Gruppen und den macOS-Job, also vier Macs; contrast sofort wären fünf, und es
-endete nach ~24 statt nach ~48 Minuten (macOS-Job 26,8 Median + contrast 20,1). Das spart nur, wenn
-contrast den Lauf begrenzt (nach S6 ~48 gegen flow-other ~45, also ~3 Minuten), belegt alle fünf
-Macs des Kontos und ist erst mit dem ersten vollen S6-Lauf messbar.
+Umgesetzt am 30.11. als A74 (vorher hier Kandidat; Anlass Fuchs: „Wieso war der Lauf jetzt wieder
+solange?“): `contrast` startet im Pull Request mit den anderen Gruppen, statt auf den macOS-Job zu
+warten. Gemessen an den bereiten PR-Läufen seit 29.11. (GitHub-API: Jobzeiten, `contrast` rechnerisch
+ab dem Ende von „UI build“ gestartet): Viel spart es, wenn nur wenige Gruppen laufen (46375923230 mit
+einer Gruppe: 89 Min., mit A74 rechnerisch ~50; 46347700768: 93 statt ~82; der letzte Lauf von #53,
+46487845723: rund 30 Min. weniger); im vollen Lauf nur, wenn macOS-Job und `contrast` zusammen länger dauern als die längste
+Gruppe (seit S5 macOS-Job 34–42 Min. + `contrast` 20–30 gegen flow-other ~46 und device ~48 im
+Median; 46393720937: 0 Min.). Dafür belegt ein voller Lauf jetzt alle fünf Macs, solange `contrast`
+läuft (rund 20–30 Min.); ein Mac-Job daneben wartet so lange.
 
 **3. Xcode-Testpläne: bewusst nicht gebaut.** Ein `.xctestplan` je Gruppe würde Zeit nur sparen, wenn
 er etwas schneller ausführt. Das tut er nicht: Die Auswahl je Gruppe ist schon eine Zeile

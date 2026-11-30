@@ -108,7 +108,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AlbumistEngineTests",
-            dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport"],
+            dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport", "AlbumistDemoPlan"],
             swiftSettings: strictSettings
         ),
     ],

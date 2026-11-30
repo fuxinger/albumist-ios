@@ -9,7 +9,7 @@ terms from coming back:
   "Probelauf" was "test run").
 - "Alles rückgängig machen" is "Undo Everything", never "Take Everything Back".
 - Senior review 5 (30.11.2026): "ergänzen" is "add to" (results and badges: "updated"), never
-  "extend" (E-02); the English is American (decision E30-2): "road trip", "movie", "fall",
+  "extend" (E-02); the English is American (decision E30-11): "road trip", "movie", "fall",
   never "Roadtrip", "film", "autumn" (E-01, E-03).
 - Every visible button title is in title case, as Apple writes buttons in English
   ("Create Album", "Not Now", "Restore Purchase"). Button titles are read from the Swift code:

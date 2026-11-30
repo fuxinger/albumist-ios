@@ -1,5 +1,6 @@
 name: Mac proof
 
+# PROOF BRANCH ONLY (A70-K10, 30.11.): the UI scheme and KeepVisitProofUITests.
 # The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
 # BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
 # of it runs here on a Mac and shows that the approach works at all. S4 and S5 were built out
@@ -33,16 +34,16 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_' }}
-  GERMAN: ${{ inputs.german || 'true' }}
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistUITests/KeepVisitProofUITests' }}
+  MARKER: ${{ inputs.marker || 'KEEPVISIT_|UI_TIMING|UI_STEP_MISSING|UI_FACT' }}
+  GERMAN: ${{ inputs.german || 'false' }}
 
 jobs:
   proof:
     name: Mac proof (one test class)
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +69,7 @@ jobs:
           cd App
           xcodebuild test \
             -project Albumist.xcodeproj \
-            -scheme Albumist \
+            -scheme AlbumistUI \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -only-testing:"$ONLY_TESTING" \
             COMPILER_INDEX_STORE_ENABLE=NO \

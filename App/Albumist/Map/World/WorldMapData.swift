@@ -29,7 +29,8 @@ final class WorldMapData {
         async let grouped = Task.detached(priority: .userInitiated) {
             Dictionary(grouping: facts.filter { $0.tripID != nil }) { $0.tripID! }
         }.value
-        let made = await model.mapPrototypeSummary()
+        let made = await model.mapSummary()
+        if let made { WorldMapDiagnostics.store(summary: made.summary, buildMilliseconds: made.milliseconds) }
         factsByTrip = await grouped
         summary = made?.summary
         pinsByID = Dictionary((made?.summary.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

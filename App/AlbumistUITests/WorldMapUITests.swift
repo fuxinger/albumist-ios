@@ -1,0 +1,243 @@
+import XCTest
+import UIKit
+
+/// The map for laypeople on the analysed demo library, as the App Store build has it (A43, Fuchs
+/// approved the draft "Deine Welt" on 29.11.2026): the start page's card "Deine Welt" opens the
+/// map with one tap, every pin answers a tap, a trip opens with one main button, and "Alle Länder
+/// als Liste" in the sheet leads to the travel atlas with its list of countries. No launch
+/// argument: the map is in every build now, the measuring page of wave 0 is gone.
+///
+/// Apple's map needs map tiles from the network, which a CI simulator may not get: pins found are
+/// tapped and reported as `UI_STEP_OK` / `UI_STEP_MISSING`; the sheet is the app's own and must
+/// work. Screenshots are printed as `PREVIEW_JPEG ui-w…` chunks.
+@MainActor
+final class WorldMapUITests: XCTestCase {
+    private var app = XCUIApplication()
+    private var stallsReportedAtEnd = false
+    /// The fast start: onboarding done, the demo library created and analysed.
+    private let extra = ["-AlbumistUITestFastStart"]
+
+    // MARK: Helpers (as in SearchUITests)
+
+    /// `looks`: the dark look and the largest text for the screenshots of a screen change
+    /// (project rule, stage B), as AccessibilityUITests launches them.
+    private func launch(looks: [String] = []) {
+        // The app's stalls since the last launch; the app itself is ended in UITestAppEnd.launch.
+        UITestStalls.report()
+        if !stallsReportedAtEnd {
+            stallsReportedAtEnd = true
+            addTeardownBlock { UITestStalls.report() }
+        }
+        app = XCUIApplication()
+        // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
+            + UITestStalls.arguments(besides: extra + looks) + extra + looks
+        UITestAppEnd.launch(app)
+    }
+
+    func button(_ text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func anything(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// One of the map's elements, by its accessibility identifier ("worldmap.…").
+    func page(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// A tab bar button: the one shared helper brings a bar that scrolled away back.
+    private func tabButton(_ name: String) -> XCUIElement {
+        UITestScreens.tabButton(app, name)
+    }
+
+    @discardableResult
+    func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
+        guard element.waitForExistence(timeout: timeout) else {
+            print("UI_STEP_MISSING \(step)")
+            shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
+            XCTFail("Missing: \(step)")
+            return false
+        }
+        // Into view first (as in AlbumistFlowUITests): content under the navigation bar counts
+        // as hittable, but a tap there lands on the bar; content below the screen is scrolled up.
+        let bar = app.navigationBars.firstMatch
+        var swipes = 0
+        while swipes < 8 {
+            if UITestWait.underNavigationBar(element, bar) { app.swipeDown() } else if !element.isHittable { app.swipeUp() } else { break }
+            swipes += 1
+        }
+        UITestOnboarding.clock("tap \(step)")
+        element.tap()
+        print("UI_STEP_OK \(step)")
+        return true
+    }
+
+    func shot(_ name: String) {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let image = screenshot.image
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.5
+        let small = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+        guard let data = small.jpegData(compressionQuality: 0.55) else { return }
+        let text = data.base64EncodedString()
+        let size = 4000
+        let total = (text.count + size - 1) / size
+        var index = 0
+        var start = text.startIndex
+        while start < text.endIndex {
+            let end = text.index(start, offsetBy: size, limitedBy: text.endIndex) ?? text.endIndex
+            print("PREVIEW_JPEG ui-\(name) \(index + 1)/\(total) \(text[start..<end])")
+            start = end
+            index += 1
+        }
+    }
+
+    private func allowPhotosIfAsked() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let labels = ["Zugriff auf alle Fotos erlauben", "Allow Full Access", "Allow Access to All Photos", "Alle Fotos erlauben", "Vollzugriff erlauben"]
+        // Taps the alert's button when it is there; the trial step means it was not needed.
+        _ = UITestWait.holds(timeout: 25) {
+            for source in [springboard, app] {
+                for label in labels where source.buttons[label].exists {
+                    source.buttons[label].tap()
+                    return true
+                }
+            }
+            return button("Analyse starten").exists
+        }
+    }
+
+    // MARK: Setup
+
+    /// The analysed demo library. The fast start creates and analyses it by itself; a simulator
+    /// without photo access gets it granted first, and `UITestOnboarding.completeIfNeeded` does
+    /// the onboarding on a fresh one, a demo library still offered or an analysis cut off.
+    private func prepareLibrary() {
+        launch()
+        _ = UITestWait.holds(timeout: 15) {
+            app.tabBars.firstMatch.exists || app.buttons["access.continue"].exists || button("Los geht").exists
+        }
+        if app.buttons["access.continue"].exists {
+            // Photo access is not granted (the CI grant did not hold): granted, then opened once
+            // more so the fast start runs as with access (as `prepare` in AlbumistFlowUITests).
+            app.buttons["access.continue"].tap()
+            allowPhotosIfAsked()
+            launch()
+            _ = UITestWait.holds(timeout: 15) { app.tabBars.firstMatch.exists || button("Los geht").exists }
+        }
+        if !button("Los geht").exists {
+            if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+            analysisSettled()
+        }
+        UITestOnboarding.completeIfNeeded(app, in: "world map")
+    }
+
+    /// The overview is idle on three checks in a row, 2 s apart: the demo library is created and
+    /// analysed. "Beispiel-Mediathek anlegen" is tapped when the overview still offers it in the
+    /// first seconds (as `prepare` in AlbumistFlowUITests).
+    private func analysisSettled() {
+        let demo = button("Beispiel-Mediathek anlegen")
+        let seeding = anything("Beispielfotos werden angelegt")
+        let offerUntil = Date().addingTimeInterval(3)
+        var offered = false
+        var streak = 0
+        let settled = UITestWait.holds(timeout: 900, interval: 2) {
+            if !offered, Date() < offerUntil, demo.exists, !seeding.exists {
+                offered = true
+                demo.tap()
+                return false
+            }
+            let idle = UITestOnboarding.analysisIdle(app) && !seeding.exists && !demo.exists
+            streak = idle ? streak + 1 : 0
+            return streak >= 3
+        }
+        print(settled ? "UI_STEP_OK world map demo library analysed" : "UI_STEP_MISSING world map demo library analysed (timeout 900 s)")
+        XCTAssertTrue(settled, "The demo library was not created and analysed")
+    }
+
+    // MARK: Test
+
+    func testWorldMapFromTheStartPage() {
+        continueAfterFailure = true
+        prepareLibrary()
+
+        // "Deine Welt" on the start page names the map and opens it (U-05: before, the map hid
+        // behind a globe without words in the atlas).
+        if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+        guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
+        guard UITestWait.appears(page("worldmap.all"), "map for laypeople", timeout: 30) else { return }
+        XCTAssertFalse(page("worldmap.more").exists, "The map still has the menu of the measuring page")
+        worldMap()
+
+        // The list of countries stays one tap away: the map closes and the atlas opens.
+        guard tap(page("worldmap.countryList"), "all countries as a list") else { return }
+        UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas with its list of countries", timeout: 30)
+        shot("w4-atlas")
+
+        // The card, the map and a trip's sheet dark and at the largest text (the library stays
+        // analysed across the launches).
+        for (look, arguments) in [("dark", ["-AlbumistUITestDark"]),
+                                  ("largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
+            launch(looks: arguments)
+            if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+            let card = page("startPage.atlas")
+            guard card.waitForExistence(timeout: 60) else { XCTFail("No card Deine Welt (\(look))"); continue }
+            UITestScreens.Cards.reach(card, in: app)
+            shot("w5-card-\(look)")
+            guard tap(card, "open Deine Welt \(look)"), UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { continue }
+            shot("w6-map-\(look)")
+            if tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) {
+                UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
+                shot("w7-trip-\(look)")
+            }
+        }
+    }
+
+    /// The map for laypeople (26.11.2026): every pin answers a tap, a trip opens with one main
+    /// button, the film shows a station (or the story a photo), and the sheet goes back to the
+    /// trips. Pins depend on the demo library's trips and the camera, so each kind found is
+    /// tapped and reported; the trip list in the sheet is the app's own and must work.
+    func worldMap() {
+        shot("w1-map")
+        for kind in ["region", "country", "trip", "place", "group"] {
+            let pin = page("worldmap.pin.\(kind)")
+            if pin.waitForExistence(timeout: kind == "region" ? 5 : 1) && pin.isHittable {
+                pin.tap()
+                print("UI_STEP_OK map pin \(kind) tapped")
+                _ = UITestWait.holds(timeout: 2, interval: 0.5) { self.page("worldmap.sheet.close").exists }
+                if page("worldmap.sheet.close").exists { page("worldmap.sheet.close").tap() }
+            } else {
+                print("UI_STEP_MISSING map pin \(kind) (none on screen)")
+            }
+        }
+        if page("worldmap.all").exists { page("worldmap.all").tap() }
+        guard tap(page("worldmap.trip"), "map trip row", timeout: 15) else { return }
+        guard UITestWait.appears(page("worldmap.sheet.close"), "trip sheet", timeout: 10) else { return }
+        shot("w2-trip")
+        if page("worldmap.play").exists {
+            tap(page("worldmap.play"), "play trip")
+            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 15)
+            shot("w3-film")
+            tap(page("worldmap.film.close"), "close film")
+        } else if page("worldmap.story").exists {
+            tap(page("worldmap.story"), "photo story")
+            UITestWait.appears(page("worldmap.story.close"), "photo story open", timeout: 10)
+            shot("w3-story")
+            tap(page("worldmap.story.close"), "close photo story")
+        } else {
+            XCTFail("The trip has no main button")
+        }
+        UITestWait.appears(page("worldmap.sheet.close"), "trip sheet again", timeout: 15)
+        tap(page("worldmap.sheet.close"), "back to the trips")
+        UITestWait.appears(page("worldmap.trip"), "trip list", timeout: 10)
+    }
+}

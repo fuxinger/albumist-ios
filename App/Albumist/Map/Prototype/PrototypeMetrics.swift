@@ -60,7 +60,7 @@ extension MetricEvent {
 /// The measurements of the map prototype page (concept 2.0 §9, §13 wave 0): the views call it
 /// for every frame, GPU time and event; the HUD reads it at most twice a second; a 60-second
 /// test of one view adds heat, battery, memory and the data that went over the network, and
-/// leaves a `MapMeasurements.TestResult`, which `MapPrototypeDiagnostics` keeps for the
+/// leaves a `MapMeasurements.TestResult`, which `WorldMapDiagnostics` keeps for the
 /// diagnostic report.
 ///
 /// Cheap per frame: a frame is a timestamp appended to an array, nothing is worked out and
@@ -105,7 +105,7 @@ extension MetricEvent {
     private(set) var results: [MetricSource: MapMeasurements.TestResult] = [:]
 
     init() {
-        for result in MapPrototypeDiagnostics.storedResults() {
+        for result in WorldMapDiagnostics.storedResults() {
             if let source = MetricSource(rawValue: result.source.rawValue) { results[source] = result }
         }
     }
@@ -243,7 +243,7 @@ extension MetricEvent {
         if test.enabledBatteryMonitoring { UIDevice.current.isBatteryMonitoringEnabled = false }
         runningTest = nil
         results[source] = result
-        MapPrototypeDiagnostics.store(result)
+        WorldMapDiagnostics.store(result)
     }
 
     // MARK: The device

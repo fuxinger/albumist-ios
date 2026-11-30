@@ -406,7 +406,10 @@ struct PhotosDeadlineTests {
     /// Synchronous PhotoKit work runs on a queue of its own and is bounded the same way.
     @Test func blockingWorkIsBounded() async throws {
         let deadline = PhotosDeadline(notBegunGrace: Self.grace)
-        #expect(try await deadline.runBlocking("fetch", lane: .read, limit: .seconds(30)) { _ in 9 } == 9)
+        // Only a guard against hanging, no measurement (BEFUNDE Z23): in the parallel macOS run of
+        // PR #49 (job 141595332524) this trivial read did not answer in 30 s while neighbours took
+        // 130 s; the shared threads of the test process were held.
+        #expect(try await deadline.runBlocking("fetch", lane: .read, limit: .seconds(300)) { _ in 9 } == 9)
         let stuck = Stuck()
         await #expect(throws: PhotosNotResponding.self) {
             try await deadline.runBlocking("fetch", lane: .image, limit: .milliseconds(200)) { _ -> Int in

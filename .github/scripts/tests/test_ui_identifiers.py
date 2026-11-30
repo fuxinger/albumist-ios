@@ -46,7 +46,7 @@ CEILING = {
     "AlbumistFlowUITests.swift": 152,
     "AlbumistLockedUITests.swift": 23,
     "DeviceConditionUITests.swift": 65,
-    "MapPrototypeUITests.swift": 11,
+    "WorldMapUITests.swift": 11,
     "PerformanceUITests.swift": 1,
     "ReleaseSmokeUITests.swift": 3,
     "SearchUITests.swift": 6,

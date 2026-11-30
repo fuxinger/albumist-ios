@@ -55,7 +55,8 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
    alles Prüfbare auf Linux oder im kurzen Mac-Lauf grün; Zwischenstände bleiben Entwurf, App-Änderungen werden
    vor main gebündelt, Doku- und Test-PRs brauchen keinen vollen Lauf. Jede neue Prüf- oder Schutzzeile der
    Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet, grüner und roter Fall (Befund Z26).
-   Sind die Linux-Prüfungen eines Commits rot, startet sein Mac-Lauf nicht (`linux_gate.py`).
+   Der UI-Lauf eines Pull Requests startet keinen Mac, wenn App-Regeln oder SwiftLint seines Commits rot sind oder
+   seine Linux-Kerntests schon rot fertig sind (`linux_gate.py`); der Mac-Job von CI wartet auf alle drei.
 10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
 
 ## Prüfen nach Risiko

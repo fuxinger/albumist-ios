@@ -700,13 +700,23 @@ Fuchs: „rote Läufe sollten vermieden werden. Zumindest die langen“ und „L
 unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungeprüften neuen Prüfzeilen verloren
 (BEFUNDE Z25, Z26), je rund eine Stunde Mac-Zeit, ohne App-Fehler. Seitdem:
 
-- **Linux zuerst** (`ui.yml`, Job „UI plan“, Schritt „Linux checks of this commit“, `linux_gate.py`): Ist auf dem
-  Kopf-Commit eines Pull Requests „App rules and strings“, „SwiftLint“ oder „Core tests (Linux)“ schon rot, scheitert
-  der Plan, und kein Mac startet; das Urteil ist nach Minuten rot statt nach einer Stunde. Die zwei schnellen
-  Prüfungen werden bis 4 Min. abgewartet, die Kerntests zählen nur, wenn sie fertig sind. Laufend, fehlend oder
-  unlesbar hält nie auf. Belegt mit den echten Prüfergebnissen von 13725a99 (rot) und 87828a0b (grün).
-- **Prüfzeilen als Skript mit echten Ausgaben**: Der deutsche Bildlauf zählt mit `screen_pass.py`, getestet an den
-  Ausgaben der Läufe 46443587120 (grün) und 46393720937 (rot) und an einem leeren Lauf.
+- **Linux zuerst** (`ui.yml`, Job „UI plan“, Schritt „Linux checks of this commit“ nach dem Planen, `linux_gate.py`):
+  nur im UI-Lauf eines Pull Requests, nicht von Hand, nachts oder in TestFlight. Ist auf dem Kopf-Commit
+  „App rules and strings“, „SwiftLint“ oder „Core tests (Linux)“ schon rot, scheitert der Plan, und kein Mac startet;
+  das Urteil ist nach Minuten rot statt nach einer Stunde („UI plan is failure … red Linux checks“). Die zwei
+  schnellen Prüfungen werden bis 4 Min. abgewartet (alle 15 s gelesen). Die Kerntests (8 bis 15 Min.) zählen nur,
+  wenn sie beim Planen schon fertig sind; nach einem Push laufen sie meist noch, dann bekommt auch ein Commit mit
+  roten Kerntests seinen Lauf. Hat eine Prüfung mehrere Läufe auf dem Commit (CIs und der eigene Kerntest-Job von
+  `ui.yml`, ein neu geöffneter Pull Request, ein Neustart), zählt der neueste mit Ergebnis: ein noch laufender
+  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Rauchtests hält auch den vollen Lauf
+  desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). Fehlend oder unlesbar
+  hält nie auf; höchstens 4 Min. plus ein Lesen. Belegt mit den echten Prüfergebnissen von sechs Commits (rot:
+  13725a99, 4a10b6f5, be07af56; grün: 87828a0b, 7bd7f2a7, dc4d82b7); die Verdrahtung prüft `test_workflows.py`
+  `LinuxGateWiringTests`. Der Mac-Job von CI (Entwürfe, main, von Hand) wartet seit A71 auch auf SwiftLint.
+- **Prüfzeilen als Skript mit echten Ausgaben**: Der deutsche Bildlauf zählt mit `screen_pass.py`, getestet an
+  Auszügen der Läufe 46443587120 (grün) und 46393720937 (rot), also an den Zeilen, die der Schritt ins Job-Log
+  schrieb (die ganze Datei ist ein Artefakt, das der Proxy nicht lädt), an echten Swift-Testing-Zeilen und an
+  einem von Hand geschriebenen leeren Lauf.
 - **Nur, was nötig ist**: Zwischenstände bleiben Entwurf (Rauchtest), App-Änderungen werden vor main gebündelt,
   Doku-PRs laufen ohne Mac (S7). Der volle Lauf vor main bleibt das Tor.
 

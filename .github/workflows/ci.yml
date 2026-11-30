@@ -215,7 +215,8 @@ jobs:
   ios:
     name: iOS build and tests (macOS)
     # Fast first, then expensive (Fuchs 15.11.): the Mac job starts only when the Linux core
-    # tests and the app rules passed. It still runs unless the changes job positively found a
+    # tests, the app rules and, since A71 (30.11.2026, no long red runs), SwiftLint passed; a
+    # TestFlight run has no SwiftLint job. It still runs unless the changes job positively found a
     # docs-only change (also when that job failed).
     # The quick verdict of every push to main, of every push to a draft pull request, of a run
     # by hand and of a TestFlight run. Per branch only the newest CI run goes on (concurrency).
@@ -227,11 +228,12 @@ jobs:
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The
     # strings export below is no test; main's CI still uploads it after every merge.
-    needs: [changes, lint, core-linux]
+    needs: [changes, lint, swiftlint, core-linux]
     # Not for a Dependabot pull request: a version bump uses no Mac by itself; its UI run by hand
     # before the merge builds and tests the app (ui.yml, "concurrency").
     if: >-
       ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success'
+      && (needs.swiftlint.result == 'success' || inputs.release)
       && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]'
       && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: xcode-27

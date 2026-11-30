@@ -845,7 +845,7 @@ class ReadyPullRequestTests(unittest.TestCase):
         ios = self.condition(self.ci, "ios")
         expected = {"draft": True, "ready": False, "main": True, "hand": True, "release": True, "dependabot": False}
         green = {"changes": {"outputs": {"code": "true"}}, "lint": {"result": "success"},
-                 "core-linux": {"result": "success"}}
+                 "swiftlint": {"result": "success"}, "core-linux": {"result": "success"}}
         for kind, ctx in self.contexts().items():
             with self.subTest(kind=kind):
                 self.assertEqual(bool(gh_expr(ios, dict(ctx, needs=green))), expected[kind])
@@ -1210,6 +1210,96 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+class LinuxGateWiringTests(unittest.TestCase):
+    """A71 (Fuchs 30.11.2026: "rote Läufe sollten vermieden werden. Zumindest die langen"): a pull
+    request whose Linux checks are red on its head commit starts no Mac (linux_gate.py, step "Linux
+    checks of this commit" of the plan job). Second review of A71, B3: a slip in this wiring (a
+    missing permission, a renamed CI job, a step after a Mac job) would switch the gate off
+    silently, since it lets every unreadable or unknown case through."""
+
+    MAC_JOBS = DocsOnlyPullRequestTests.MAC_JOBS
+    STEP = "Linux checks of this commit"
+
+    def setUp(self):
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+
+    def step_text(self):
+        """The gate step as written in the plan job (comments left out)."""
+        return job_blocks(self.ui)["plan"].split(f"- name: {self.STEP}\n", 1)[1].split("\n      - ", 1)[0]
+
+    def test_the_gate_runs_after_the_plan_and_before_every_mac_job(self):
+        names = [name for name, _, _ in job_steps(self.ui, "plan")]
+        # B2: after the plan, whose minute covers most of the wait for the quick checks.
+        self.assertEqual(names[-1], self.STEP)
+        self.assertLess(names.index("Plan the UI groups"), names.index(self.STEP))
+        # Its failure fails the plan job, and no Mac job starts without a plan job that passed.
+        self.assertIn("python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\"", dict(
+            (name, run) for name, _, run in job_steps(self.ui, "plan"))[self.STEP])
+        for job in ("build", "core-macos"):
+            with self.subTest(job=job):
+                self.assertIn("plan", job_field(self.ui, job, "needs"))
+                self.assertIn("needs.plan.result == 'success'", job_field(self.ui, job, "if"))
+        for job in ("ui", "ui-late"):
+            with self.subTest(job=job):
+                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+        macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
+        self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
+
+    def test_the_gate_runs_on_every_pull_request_with_code_only(self):
+        rule = dict((name, rule) for name, rule, _ in job_steps(self.ui, "plan"))[self.STEP]
+        expr = rule.replace("${{", "").replace("}}", "")
+        code = {"docs": {"outputs": {"docs_only": "false"}}}
+        cases = {"draft": (pr_context(draft=True), code, True), "ready": (pr_context(), code, True),
+                 "documentation only": (pr_context(), {"docs": {"outputs": {"docs_only": "true"}}}, False),
+                 "by hand": (dispatch_context("refs/heads/claude/x"), {}, False),
+                 "night": (dispatch_context("refs/heads/main", event="schedule"), {}, False),
+                 "TestFlight": (dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call"), {}, False)}
+        for kind, (ctx, steps, runs) in cases.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(expr, dict(ctx, steps=steps))), runs)
+
+    def test_the_gate_reads_the_head_commit_with_checks_read(self):
+        step = self.step_text()
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        self.assertIn("checks: read", job_blocks(self.ui)["plan"])
+        # testflight.yml calls ui.yml: a called workflow gets no more than its caller grants.
+        calls = [block for block in job_blocks(self.testflight).values() if "uses: ./.github/workflows/ui.yml" in block]
+        self.assertEqual(len(calls), 2)
+        for block in calls:
+            self.assertIn("checks: read", block)
+
+    def test_the_gate_knows_the_linux_jobs_of_ci_by_name(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import linux_gate
+        names = {job: job_field(self.ci, job, "name") for job in ("lint", "swiftlint", "core-linux")}
+        self.assertEqual(sorted(linux_gate.LINUX), sorted(names.values()))
+        self.assertEqual(sorted(linux_gate.QUICK), sorted([names["lint"], names["swiftlint"]]))
+        # ui.yml's own core tests carry the same name: their newest run counts too (linux_gate.newest).
+        self.assertEqual(job_field(self.ui, "core-linux", "name"), names["core-linux"])
+
+    def test_the_verdict_says_why_the_plan_failed(self):
+        run = dict((name, run) for name, _, run in job_steps(self.ui, "verdict"))["Plan ran"]
+        self.assertIn("red Linux checks of this commit, see the plan job (A71)", run)
+
+    def test_ci_mac_job_waits_for_swiftlint(self):
+        # A71: CI's own Mac job (drafts, main, by hand) starts only after SwiftLint passed too; a
+        # TestFlight run has no SwiftLint job (release) and keeps its Mac job.
+        self.assertIn("swiftlint", job_field(self.ci, "ios", "needs"))
+        ios = ReadyPullRequestTests.condition(self.ci, "ios")
+        needs = {"changes": {"outputs": {"code": "true"}}, "lint": {"result": "success"},
+                 "core-linux": {"result": "success"}}
+        contexts = ReadyPullRequestTests().contexts()
+        for kind in ("draft", "main", "hand"):
+            with self.subTest(kind=kind):
+                red = dict(needs, swiftlint={"result": "failure"})
+                self.assertFalse(gh_expr(ios, dict(contexts[kind], needs=red)))
+        skipped = dict(needs, swiftlint={"result": "skipped"})
+        self.assertTrue(gh_expr(ios, dict(contexts["release"], needs=skipped)))
+        self.assertFalse(gh_expr(ios, dict(contexts["main"], needs=skipped)))
 
 def gh_expr(expr, ctx):
     """Evaluates the small part of GitHub's expression language the concurrency groups and job

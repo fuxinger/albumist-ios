@@ -252,15 +252,6 @@ jobs:
         id: docs
         if: ${{ github.event_name == 'pull_request' }}
         run: python3 .github/scripts/ui_evidence.py docs-only --base HEAD^1 --head HEAD
-      - name: Linux checks of this commit
-        # A71 (Fuchs 30.11.2026: no long red runs): a pull request whose Linux checks have already
-        # failed on its head commit gets no Mac. The quick ones are awaited up to 4 min, the core
-        # tests count when done; pending or unreadable never blocks (linux_gate.py).
-        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
       - name: Plan the UI groups
         id: plan
         if: ${{ steps.docs.outputs.docs_only != 'true' }}
@@ -268,6 +259,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           UI_GROUPS: ${{ inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
         run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke} ${UI_PR:+--pr} ${UI_LATE:+--late}
+      - name: Linux checks of this commit
+        # A71 (Fuchs 30.11.2026: no long red runs): a pull request whose Linux checks have already
+        # failed on its head commit gets no Mac: this job fails, and every Mac job needs it. The
+        # quick ones are awaited up to 4 min, the core tests count when done; open or unreadable
+        # never blocks (linux_gate.py). After the plan, whose minute or two covers most of that
+        # wait (second review of A71, B2: 24 plan jobs, 41 s on average before it, 20 s after).
+        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
 
   known-red:
     # Tempo plan 20.11.: a group that is red for exactly this app and its test code makes the
@@ -906,8 +908,10 @@ jobs:
         # A Dependabot pull request has no plan: its verdict comes from the UI run by hand.
         env:
           PLAN: ${{ needs.plan.result }}
+        # A plan job that failed on its step "Linux checks of this commit" (A71) says so there.
         run: |
-          [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged (Dependabot: start the UI run by hand)"; exit 1; }
+          why="red Linux checks of this commit, see the plan job (A71); Dependabot: start the UI run by hand"
+          [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged ($why)"; exit 1; }
       - name: macOS core tests with hard time limits
         # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
         # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second

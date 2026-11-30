@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -197,7 +198,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("toolchain.py swiftlint", job)
         self.assertNotIn("actions/cache", job)
         self.assertNotIn("continue-on-error", job)
-        self.assertNotRegex(text, r"needs:[^\n]*swiftlint")
+        # Nothing waited for it while it only reported (21.11.); since A71 (30.11.2026, no long red
+        # runs) CI's Mac job does, and only that job: a release has no SwiftLint job and keeps it.
+        self.assertEqual(re.findall(r"\n    needs: \[[^\]\n]*swiftlint[^\]\n]*\]", text),
+                         ["\n    needs: [changes, lint, swiftlint, core-linux]"])
+        self.assertIn("(needs.swiftlint.result == 'success' || inputs.release)", text)
         self.assertIn("persist-credentials: false", job)
         self.assertIn("| tee -a \"$GITHUB_STEP_SUMMARY\"", job)
         self.assertIn("shell: bash", job)  # GitHub's "bash" runs with -o pipefail

@@ -5,8 +5,10 @@ A pass that ran nothing is no pass (second review of S5): it needs the language 
 theRunDrawsInItsOwnLanguage, the screens of mainScreens and the test cases. ScreenImageTests is a
 Swift Testing suite: its cases are "Test run with 4 tests" and "✔ Test name() passed" lines;
 XCTest's "Test Case" lines never come. The inline grep before this script counted those and made
-run 46443587120 red with 95 screens drawn (BEFUNDE Z25/Z26). Its rules are tested here against
-the real output of two Mac runs (tests/fixtures/screen_pass), the green and the red case.
+run 46443587120 red with 95 screens drawn (BEFUNDE Z25/Z26). Its rules are tested against
+excerpts of the real output of two Mac runs, the green and the red case (tests/fixtures/
+screen_pass: the lines the step printed to the job log, without time stamps and preview images;
+the whole file is an artifact the proxy cannot fetch), and against real Swift Testing lines.
 
 Usage: screen_pass.py <xcodebuild output> --status <exit status of xcodebuild>
 Prints "SCREEN_PASS de: ..." and exits with the status, or 1 when xcodebuild passed but the pass

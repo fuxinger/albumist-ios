@@ -1634,11 +1634,11 @@ final class DeviceConditionUITests: XCTestCase {
         // "atlas" stays the time from the tap to the atlas (second review of A43).
         let countryList = app.buttons["worldmap.countryList"]
         timed("map sheet", limit: 15, {}, until: { countryList.exists })
+        shot("25a-large-map")
         timed("atlas", limit: 15, {
             guard countryList.exists else { return }
             countryList.tap()
         }, until: { app.navigationBars["Reise-Atlas"].exists })
-        shot("25a-large-map")
         // pacing: kept, the atlas map draws its tiles before the screenshot (no element shows it)
         sleep(2)
         shot("25-large-atlas")

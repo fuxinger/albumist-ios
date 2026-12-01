@@ -237,11 +237,14 @@ nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen 
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
 `docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit S5 drei Gruppen gleichzeitig; mit
-dem Mac-Job „Core and app tests hard (macOS)“ sind das vier der fünf Macs des Kontos (vorher alle fünf).
-`contrast` („after_core“) startet im Job `ui-late` erst, wenn dieser Mac-Job fertig ist (rund 30
-Min.), auf dem Mac, den er frei macht: der UI-Lauf selbst fragt nie mehr als fünf Macs an
-(seit 27.11. abends). Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit A74 (30.11.) alle seine vier
+Gruppen gleichzeitig, `contrast` eingeschlossen; mit dem Mac-Job „Core and app tests hard (macOS)“ sind
+das die fünf Macs des Kontos. `contrast` („after_core“) wartet im Job `ui-late`, bis dieser Mac-Job
+fertig ist (seit S5 34–42 Min.), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
+(`ui_evidence.MAC_GROUPS` = 4, von Hand mit `large-library`): der UI-Lauf selbst fragt nie mehr als
+fünf Macs an (seit 27.11. abends). Vorher wartete `contrast` in jedem Lauf mit diesem Mac-Job, auch
+allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 39 Min. auf den
+Mac-Job, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
 (macOS)“, UI-Tests bauen in „UI build“; `test_workflows.py` `ReadyPullRequestTests` prüft es
@@ -630,6 +633,7 @@ nur bei genau erkannten Umgebungsfehlern; im Zweifel ist es ein echter Fehler.
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein; andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
+| Kein Mac zugeteilt (seit 30.11.) | bis 2 Neustarts je Lauf, `ui-requeue.yml` | Anmerkung, Zusammenfassung | per API („Jobs ohne Mac“) |
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -675,11 +679,15 @@ Im Pull Request starten ohnehin alle drei Gruppen zugleich (max-parallel 4); die
 in TestFlight (drei zugleich): Dort ergibt sie mit den Zahlen oben ~61 Minuten Gruppenphase, das
 Optimum für drei Macs (large-library allein, die übrigen 122 Minuten passen nicht in zwei Macs zu je
 60); contrast vor flow-full ergäbe ~69.
-Kandidat für die Messreihe, nicht umgesetzt: contrast ohne „after_core“ sofort starten. Seit S5 hat
-der volle Lauf drei Gruppen und den macOS-Job, also vier Macs; contrast sofort wären fünf, und es
-endete nach ~24 statt nach ~48 Minuten (macOS-Job 26,8 Median + contrast 20,1). Das spart nur, wenn
-contrast den Lauf begrenzt (nach S6 ~48 gegen flow-other ~45, also ~3 Minuten), belegt alle fünf
-Macs des Kontos und ist erst mit dem ersten vollen S6-Lauf messbar.
+Umgesetzt am 30.11. als A74 (vorher hier Kandidat; Anlass Fuchs: „Wieso war der Lauf jetzt wieder
+solange?“): `contrast` startet im Pull Request mit den anderen Gruppen, statt auf den macOS-Job zu
+warten. Gemessen an den bereiten PR-Läufen seit 29.11. (GitHub-API: Jobzeiten, `contrast` rechnerisch
+ab dem Ende von „UI build“ gestartet): Viel spart es, wenn nur wenige Gruppen laufen (46375923230 mit
+zwei Gruppen, accessibility und contrast: 89 Min., mit A74 rechnerisch ~50; 46347700768: 93 statt ~82; der letzte Lauf von #53,
+46487845723: rund 30 Min. weniger); im vollen Lauf nur, wenn macOS-Job und `contrast` zusammen länger dauern als die längste
+Gruppe (seit S5 macOS-Job 34–42 Min. + `contrast` 20–30 gegen flow-other ~46 und device ~48 im
+Median; 46393720937: 0 Min.). Dafür belegt ein voller Lauf jetzt alle fünf Macs, solange `contrast`
+läuft (rund 20–30 Min.); ein Mac-Job daneben wartet so lange.
 
 **3. Xcode-Testpläne: bewusst nicht gebaut.** Ein `.xctestplan` je Gruppe würde Zeit nur sparen, wenn
 er etwas schneller ausführt. Das tut er nicht: Die Auswahl je Gruppe ist schon eine Zeile
@@ -693,6 +701,92 @@ genau einer Gruppe“, nicht die Auswahl; Testpläne müssten dort zusätzlich g
 käme neue Mac-Maschinerie (Testpläne im XcodeGen-Schema, eine `.xctestrun` je Plan), die erst einen
 Mac-Kurzbeweis bräuchte. Gewinn: 0 Minuten belegbar, mehr Code. Neu bewerten, wenn Xcode Cloud
 kommt (Stufe 9 des Umbau-Plans), denn Xcode Cloud wählt Tests über Testpläne.
+
+## Keine langen roten Läufe (A71, 30.11.2026)
+
+Fuchs: „rote Läufe sollten vermieden werden. Zumindest die langen“ und „Lange Prüfungen auch nur, wenn
+unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungeprüften neuen Prüfzeilen verloren
+(BEFUNDE Z25, Z26), je rund eine Stunde Mac-Zeit, ohne App-Fehler. Seitdem:
+
+- **Linux zuerst** (`ui.yml`, Job „UI plan“, Schritt „Linux checks of this commit“ nach dem Planen, `linux_gate.py`):
+  nur im UI-Lauf eines Pull Requests, nicht von Hand, nachts oder in TestFlight. Ist auf dem Kopf-Commit
+  „App rules and strings“, „SwiftLint“ oder „Core tests (Linux)“ schon rot, scheitert der Plan, und kein Mac startet;
+  das Urteil ist nach Minuten rot statt nach einer Stunde („UI plan is failure … red Linux checks“). Die zwei
+  schnellen Prüfungen werden bis 4 Min. abgewartet (alle 15 s gelesen). Die Kerntests (8 bis 15 Min.) zählen nur,
+  wenn sie beim Planen schon fertig sind; nach einem Push laufen sie meist noch, dann bekommt auch ein Commit mit
+  roten Kerntests seinen Lauf. Hat eine Prüfung mehrere Läufe auf dem Commit (CIs und der eigene Kerntest-Job von
+  `ui.yml`, ein neu geöffneter Pull Request, ein Neustart), zählt der neueste mit Ergebnis: ein noch laufender
+  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Rauchtests hält auch den vollen Lauf
+  desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). War das Rot kein
+  Test, sondern Technik (apt in „Install SQLite headers“, ein Download, der Runner; am 19.11. viermal), wird dieser
+  Linux-Job einmal neu gestartet; sein neuer Lauf ist dann der neueste und zählt, danach der UI-Lauf (Zweitprüfung
+  von A71, Runde 2, M1). Fehlend oder unlesbar hält nie auf; höchstens 4 Min. plus ein Lesen. Belegt mit den echten Prüfergebnissen von sechs Commits (rot:
+  13725a99, 4a10b6f5, be07af56; grün: 87828a0b, 7bd7f2a7, dc4d82b7); die Verdrahtung prüft `test_workflows.py`
+  `LinuxGateWiringTests`. Der Mac-Job von CI (Entwürfe, main, von Hand) wartet seit A71 auch auf SwiftLint.
+- **Prüfzeilen als Skript mit echten Ausgaben**: Der deutsche Bildlauf zählt mit `screen_pass.py`, getestet an
+  Auszügen der Läufe 46443587120 (grün) und 46393720937 (rot), also an den Zeilen, die der Schritt ins Job-Log
+  schrieb (die ganze Datei ist ein Artefakt, das der Proxy nicht lädt), an echten Swift-Testing-Zeilen und an
+  einem von Hand geschriebenen leeren Lauf.
+- **Nur, was nötig ist**: Zwischenstände bleiben Entwurf (Rauchtest), App-Änderungen werden vor main gebündelt,
+  Doku-PRs laufen ohne Mac (S7). Der volle Lauf vor main bleibt das Tor.
+
+## Jobs ohne Mac (Z28, 30.11.2026)
+
+Findet GitHub eine Weile keinen Mac für einen Job (am 30.11. 15 bis 83 Min.), bricht es ihn ab und schreibt an ihn
+„The job was not acquired by Runner of type hosted even after multiple attempts“. Der Job lief keinen Schritt, also
+lief kein Test, aber der Lauf ist rot. Am 30.11. traf das zwei volle UI-Läufe von PR #53 (46443587120, 46487845723),
+einen CI-Lauf von PR #55 (46463243590) und den TestFlight-Tagesbuild (46436899782); geholfen hat nur „Re-run failed
+jobs“ von Hand.
+
+Seitdem startet `ui-requeue.yml` (Regeln in `.github/scripts/requeue_no_runner.py`) genau diese Jobs selbst neu,
+sobald ein beobachteter Lauf rot endet. **Das wirkt erst ab main**: GitHub startet `workflow_run` nur aus der Fassung
+der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut sie nichts.
+
+- **Beobachtet**: UI flow, CI, TestFlight (auch der Tagesbuild), Nightly, UI stress. Nicht: Mac proof, Code checks,
+  CodeQL, Thread Sanitizer und Simulator-Probe für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`.
+- **Nur wenn alles stimmt**, sonst kein Neustart: Ein Job des letzten Versuchs lief keinen Schritt und trägt GitHubs
+  Satz; jeder andere rote Job urteilt oder sammelt nur (etwa „UI verdict (full)“); der Lauf kommt aus diesem
+  Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
+  Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
+  Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+- **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
+  einer aus einem früheren Versuch, gelesen wie vor dem Upload (`earlier_attempts.py`): Ist dort ein Job (außer Urteil
+  und Zusammenfassung) in einem Schritt außerhalb der Technik rot gewesen, gibt es keinen Neustart, auch wenn jemand
+  danach von Hand „Re-run failed jobs“ gedrückt hat; sonst liefe der rote Test ein drittes Mal (Zweitprüfung von A73,
+  M1). Neu gestartet wird mit „Re-run failed jobs“: die Jobs ohne Mac und die Jobs danach (Urteil, Zusammenfassung).
+  `earlier_attempts.py` zählt einen Job ohne Schritt als Technik, im UI-Urteil (core-macos) wie vor dem
+  TestFlight-Upload. Die Regel des Tagesbuilds „no re-run until green“ (`daily_build.py`, Bedingung 4) verbietet nur
+  einen NEUEN TestFlight-Lauf desselben Stands; ein Neustart im selben Lauf fällt unter den Schritt „Earlier attempts
+  of this run“ des Upload-Jobs. Für ein Release-Tag zählt ein Lauf in Versuch 2 nie (`ci_gate.py`: nur ein erster
+  Versuch); das galt für den Neustart von Hand genauso, ein neu gestarteter Stand von main braucht dafür einen neuen
+  Commit.
+- **Grenzen** (Zweitprüfung von A73, K6 und K7): Zwischen der Prüfung auf neuere Läufe und dem Neustart liegen etwa
+  zwei Abfragen. Kommt genau dann ein Push oder ein neuer Lauf dazu (oder zeigt die Liste ihn noch nicht), sieht der
+  Wächter ihn nicht; der Neustart könnte dann einen wartenden neueren Lauf derselben Gruppe verdrängen oder in CI einen
+  laufenden abbrechen. Bei einem Pull Request schließt die Prüfung seines Kopf-Commits das meiste aus. Regel 9 aus
+  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter nicht neu: Der eigene Job „Core tests (Linux)“
+  von ui.yml läuft in jedem Lauf außer TestFlight, und ist er rot, gibt es keinen Neustart; nur App-Regeln oder
+  SwiftLint, die beim Planen noch liefen und erst danach rot wurden, sieht er nicht.
+
+**Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
+ins Log, in die Zusammenfassung des Wächter-Jobs und als Warnung. Ohne Neustart steht dort eine Zeile
+`NO_REQUEUE <Workflow> run <id> attempt <n>: <Grund>`. Lehnt GitHub den Neustart ab: `REQUEUE_FAILED …`, der Wächter-Job
+ist rot, dann von Hand „Re-run failed jobs“. Fehlt eine Antwort der API: `NO_REQUEUE run … no decision (…)`, rot, dann
+den Wächter-Job neu starten. Die Tageskennzahl (`flaky_history.py`) liest das noch nicht: Sie gehört zum UI-Harness, und
+jede Änderung dort ließe alle grünen Gruppen neu laufen. Zählen (im Klon; eine Zeile je Neustart seit dem Datum):
+
+```sh
+gh api "repos/{owner}/{repo}/actions/workflows/ui-requeue.yml/runs?created=>=2026-12-01&per_page=100" --paginate \
+  --jq '.workflow_runs[].id' | while read -r run; do
+  gh api "repos/{owner}/{repo}/actions/runs/$run/jobs" --jq '.jobs[].id' | while read -r job; do
+    gh api "repos/{owner}/{repo}/check-runs/$job/annotations" --jq '.[].message | select(startswith("RUNNER_NOT_ACQUIRED_REQUEUE"))'
+  done
+done
+```
+
+Erst auf main zu sehen: ob GitHub den Wächter auch nach einem Lauf startet, den das Token eines Workflows begonnen oder
+neu gestartet hat (so startet der Tagesbuild TestFlight, so startet der Wächter Versuch 2). Fehlt er nach Versuch 2,
+bleibt es bei einem Neustart je Lauf; fehlt er nach dem Tagesbuild, hilft dort weiter nur die Hand.
 
 ## Code-Scanning (CodeQL)
 

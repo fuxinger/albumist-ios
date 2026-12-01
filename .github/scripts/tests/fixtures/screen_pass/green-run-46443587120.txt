@@ -1,0 +1,210 @@
+SCREEN_AX automation enabled via /usr/lib/libAccessibility.dylib
+SCREEN_TREE onboarding de-light-375: 7 elements
+SCREEN_OK onboarding de-light-375
+SCREEN_TREE onboardingAccess de-light-375: 5 elements
+SCREEN_OK onboardingAccess de-light-375
+SCREEN_TREE start de-light-375: 24 elements
+SCREEN_OK start de-light-375
+SCREEN_TREE suggestions de-light-375: 15 elements
+SCREEN_OK suggestions de-light-375
+SCREEN_TREE suggestion de-light-375: 26 elements
+SCREEN_OK suggestion de-light-375
+SCREEN_TREE atlas de-light-375: 34 elements
+SCREEN_OK atlas de-light-375
+SCREEN_TREE atlasShare de-light-375: 4 elements
+SCREEN_OK atlasShare de-light-375
+SCREEN_TREE country de-light-375: 36 elements
+SCREEN_OK country de-light-375
+SCREEN_TREE library de-light-375: 76 elements
+SCREEN_OK library de-light-375
+SCREEN_TREE photoViewer de-light-375: 6 elements
+SCREEN_OK photoViewer de-light-375
+SCREEN_TREE albums de-light-375: 8 elements
+SCREEN_OK albums de-light-375
+SCREEN_TREE history de-light-375: 6 elements
+SCREEN_OK history de-light-375
+SCREEN_TREE settings de-light-375: 55 elements
+SCREEN_OK settings de-light-375
+SCREEN_FACT settings de-light-375: folder label 169x20, needs 168 on one line
+SCREEN_TREE search de-light-375: 9 elements
+SCREEN_OK search de-light-375
+SCREEN_TREE searchResults de-light-375: 25 elements
+SCREEN_OK searchResults de-light-375
+SCREEN_TREE plan de-light-375: 17 elements
+SCREEN_OK plan de-light-375
+SCREEN_FACT sorting show de-light-375: skip button (16.0, 520.0, 343.0, 48.0), tab bar Optional((0.0, 584.0, 375.0, 83.0))
+SCREEN_TREE sortingShow de-light-375: 7 elements
+SCREEN_OK sortingShow de-light-375
+SCREEN_TREE result de-light-375: 12 elements
+SCREEN_OK result de-light-375
+SCREEN_TREE receipt de-light-375: 22 elements
+SCREEN_OK receipt de-light-375
+SCREEN_TREE onboarding de-dark-375-xxxl: 7 elements
+SCREEN_OK onboarding de-dark-375-xxxl
+SCREEN_TREE onboardingAccess de-dark-375-xxxl: 5 elements
+SCREEN_OK onboardingAccess de-dark-375-xxxl
+SCREEN_TREE start de-dark-375-xxxl: 24 elements
+SCREEN_OK start de-dark-375-xxxl
+SCREEN_TREE suggestions de-dark-375-xxxl: 15 elements
+SCREEN_OK suggestions de-dark-375-xxxl
+SCREEN_TREE suggestion de-dark-375-xxxl: 26 elements
+SCREEN_OK suggestion de-dark-375-xxxl
+SCREEN_TREE atlas de-dark-375-xxxl: 34 elements
+SCREEN_OK atlas de-dark-375-xxxl
+SCREEN_FACT atlas de-dark-375-xxxl: 23 country rows measured
+SCREEN_TREE atlasShare de-dark-375-xxxl: 4 elements
+SCREEN_OK atlasShare de-dark-375-xxxl
+SCREEN_TREE country de-dark-375-xxxl: 36 elements
+SCREEN_OK country de-dark-375-xxxl
+SCREEN_TREE library de-dark-375-xxxl: 74 elements
+SCREEN_OK library de-dark-375-xxxl
+SCREEN_TREE photoViewer de-dark-375-xxxl: 6 elements
+SCREEN_OK photoViewer de-dark-375-xxxl
+SCREEN_TREE albums de-dark-375-xxxl: 8 elements
+SCREEN_OK albums de-dark-375-xxxl
+SCREEN_TREE history de-dark-375-xxxl: 6 elements
+SCREEN_OK history de-dark-375-xxxl
+SCREEN_TREE settings de-dark-375-xxxl: 55 elements
+SCREEN_OK settings de-dark-375-xxxl
+SCREEN_FACT settings de-dark-375-xxxl: folder label 253x125, needs 493 on one line
+SCREEN_TREE search de-dark-375-xxxl: 9 elements
+SCREEN_OK search de-dark-375-xxxl
+SCREEN_TREE searchResults de-dark-375-xxxl: 25 elements
+SCREEN_OK searchResults de-dark-375-xxxl
+SCREEN_TREE plan de-dark-375-xxxl: 17 elements
+SCREEN_OK plan de-dark-375-xxxl
+SCREEN_FACT sorting show de-dark-375-xxxl: skip button (16.0, 462.3333333333333, 343.0, 105.66666666666669), tab bar Optional((0.0, 584.0, 375.0, 83.0))
+SCREEN_TREE sortingShow de-dark-375-xxxl: 7 elements
+SCREEN_OK sortingShow de-dark-375-xxxl
+SCREEN_TREE result de-dark-375-xxxl: 12 elements
+SCREEN_OK result de-dark-375-xxxl
+SCREEN_TREE receipt de-dark-375-xxxl: 22 elements
+SCREEN_OK receipt de-dark-375-xxxl
+SCREEN_TREE onboarding de-light-440: 7 elements
+SCREEN_OK onboarding de-light-440
+SCREEN_TREE onboardingAccess de-light-440: 5 elements
+SCREEN_OK onboardingAccess de-light-440
+SCREEN_TREE start de-light-440: 24 elements
+SCREEN_OK start de-light-440
+SCREEN_TREE suggestions de-light-440: 15 elements
+SCREEN_OK suggestions de-light-440
+SCREEN_TREE suggestion de-light-440: 26 elements
+SCREEN_OK suggestion de-light-440
+SCREEN_TREE atlas de-light-440: 34 elements
+SCREEN_OK atlas de-light-440
+SCREEN_TREE atlasShare de-light-440: 4 elements
+SCREEN_OK atlasShare de-light-440
+SCREEN_TREE country de-light-440: 36 elements
+SCREEN_OK country de-light-440
+SCREEN_TREE library de-light-440: 76 elements
+SCREEN_OK library de-light-440
+SCREEN_TREE photoViewer de-light-440: 6 elements
+SCREEN_OK photoViewer de-light-440
+SCREEN_TREE albums de-light-440: 8 elements
+SCREEN_OK albums de-light-440
+SCREEN_TREE history de-light-440: 6 elements
+SCREEN_OK history de-light-440
+SCREEN_TREE settings de-light-440: 55 elements
+SCREEN_OK settings de-light-440
+SCREEN_FACT settings de-light-440: folder label 169x20, needs 168 on one line
+SCREEN_TREE search de-light-440: 9 elements
+SCREEN_OK search de-light-440
+SCREEN_TREE searchResults de-light-440: 25 elements
+SCREEN_OK searchResults de-light-440
+SCREEN_TREE plan de-light-440: 17 elements
+SCREEN_OK plan de-light-440
+SCREEN_FACT sorting show de-light-440: skip button (16.0, 782.3333333333333, 408.0, 48.0), tab bar Optional((0.0, 873.0, 440.0, 83.0))
+SCREEN_TREE sortingShow de-light-440: 7 elements
+SCREEN_OK sortingShow de-light-440
+SCREEN_TREE result de-light-440: 12 elements
+SCREEN_OK result de-light-440
+SCREEN_TREE receipt de-light-440: 22 elements
+SCREEN_OK receipt de-light-440
+SCREEN_TREE onboarding de-light-375-contrast: 7 elements
+SCREEN_OK onboarding de-light-375-contrast
+SCREEN_TREE onboardingAccess de-light-375-contrast: 5 elements
+SCREEN_OK onboardingAccess de-light-375-contrast
+SCREEN_TREE start de-light-375-contrast: 24 elements
+SCREEN_OK start de-light-375-contrast
+SCREEN_TREE suggestions de-light-375-contrast: 15 elements
+SCREEN_OK suggestions de-light-375-contrast
+SCREEN_TREE suggestion de-light-375-contrast: 26 elements
+SCREEN_OK suggestion de-light-375-contrast
+SCREEN_TREE atlas de-light-375-contrast: 34 elements
+SCREEN_OK atlas de-light-375-contrast
+SCREEN_TREE atlasShare de-light-375-contrast: 4 elements
+SCREEN_OK atlasShare de-light-375-contrast
+SCREEN_TREE country de-light-375-contrast: 36 elements
+SCREEN_OK country de-light-375-contrast
+SCREEN_TREE library de-light-375-contrast: 76 elements
+SCREEN_OK library de-light-375-contrast
+SCREEN_TREE photoViewer de-light-375-contrast: 6 elements
+SCREEN_OK photoViewer de-light-375-contrast
+SCREEN_TREE albums de-light-375-contrast: 8 elements
+SCREEN_OK albums de-light-375-contrast
+SCREEN_TREE history de-light-375-contrast: 6 elements
+SCREEN_OK history de-light-375-contrast
+SCREEN_TREE settings de-light-375-contrast: 55 elements
+SCREEN_OK settings de-light-375-contrast
+SCREEN_FACT settings de-light-375-contrast: folder label 169x20, needs 168 on one line
+SCREEN_TREE search de-light-375-contrast: 9 elements
+SCREEN_OK search de-light-375-contrast
+SCREEN_TREE searchResults de-light-375-contrast: 25 elements
+SCREEN_OK searchResults de-light-375-contrast
+SCREEN_TREE plan de-light-375-contrast: 17 elements
+SCREEN_OK plan de-light-375-contrast
+SCREEN_FACT sorting show de-light-375-contrast: skip button (16.0, 520.0, 343.0, 48.0), tab bar Optional((0.0, 584.0, 375.0, 83.0))
+SCREEN_TREE sortingShow de-light-375-contrast: 7 elements
+SCREEN_OK sortingShow de-light-375-contrast
+SCREEN_TREE result de-light-375-contrast: 12 elements
+SCREEN_OK result de-light-375-contrast
+SCREEN_TREE receipt de-light-375-contrast: 22 elements
+SCREEN_OK receipt de-light-375-contrast
+SCREEN_TREE onboarding de-dark-375-contrast: 7 elements
+SCREEN_OK onboarding de-dark-375-contrast
+SCREEN_TREE onboardingAccess de-dark-375-contrast: 5 elements
+SCREEN_OK onboardingAccess de-dark-375-contrast
+SCREEN_TREE start de-dark-375-contrast: 24 elements
+SCREEN_OK start de-dark-375-contrast
+SCREEN_TREE suggestions de-dark-375-contrast: 15 elements
+SCREEN_OK suggestions de-dark-375-contrast
+SCREEN_TREE suggestion de-dark-375-contrast: 26 elements
+SCREEN_OK suggestion de-dark-375-contrast
+SCREEN_TREE atlas de-dark-375-contrast: 34 elements
+SCREEN_OK atlas de-dark-375-contrast
+SCREEN_TREE atlasShare de-dark-375-contrast: 4 elements
+SCREEN_OK atlasShare de-dark-375-contrast
+SCREEN_TREE country de-dark-375-contrast: 36 elements
+SCREEN_OK country de-dark-375-contrast
+SCREEN_TREE library de-dark-375-contrast: 76 elements
+SCREEN_OK library de-dark-375-contrast
+SCREEN_TREE photoViewer de-dark-375-contrast: 6 elements
+SCREEN_OK photoViewer de-dark-375-contrast
+SCREEN_TREE albums de-dark-375-contrast: 8 elements
+SCREEN_OK albums de-dark-375-contrast
+SCREEN_TREE history de-dark-375-contrast: 6 elements
+SCREEN_OK history de-dark-375-contrast
+SCREEN_TREE settings de-dark-375-contrast: 55 elements
+SCREEN_OK settings de-dark-375-contrast
+SCREEN_FACT settings de-dark-375-contrast: folder label 169x20, needs 168 on one line
+SCREEN_TREE search de-dark-375-contrast: 9 elements
+SCREEN_OK search de-dark-375-contrast
+SCREEN_TREE searchResults de-dark-375-contrast: 25 elements
+SCREEN_OK searchResults de-dark-375-contrast
+SCREEN_TREE plan de-dark-375-contrast: 17 elements
+SCREEN_OK plan de-dark-375-contrast
+SCREEN_FACT sorting show de-dark-375-contrast: skip button (16.0, 520.0, 343.0, 48.0), tab bar Optional((0.0, 584.0, 375.0, 83.0))
+SCREEN_TREE sortingShow de-dark-375-contrast: 7 elements
+SCREEN_OK sortingShow de-dark-375-contrast
+SCREEN_TREE result de-dark-375-contrast: 12 elements
+SCREEN_OK result de-dark-375-contrast
+SCREEN_TREE receipt de-dark-375-contrast: 22 elements
+SCREEN_OK receipt de-dark-375-contrast
+SCREEN_FACT mosaic count '+25' (290.9166666666667, 426.4166666666667, 52.666666666666686, 33.666666666666686), needs 26 at 14 pt
+SCREEN_TREE broken views de-light-375: ["button \'\' (16.0, 63.0, 44.0, 44.0)", "button \'chevron.right\' (16.0, 123.0, 20.666666666666664, 20.666666666666657)", "text \'%lld Fotos\' (16.0, 159.66666666666666, 80.33333333333333, 20.333333333333343)", "text \'See all photos\' (16.0, 196.0, 107.33333333333333, 20.333333333333343)", "text \'Eine Zeile, die weit über den Rand des Bildschirms hinaus läuft\' (276.0, 232.33333333333334, 474.0, 20.333333333333343)", "text \'Ordner für neue Alben\' (16.0, 268.6666666666667, 86.33333333333333, 20.333333333333314)", "text \'Fotos ansehen\' (16.0, 305.0, 111.66666666666666, 20.333333333333314)", "text \'Vorschläge\' (16.0, 341.3333333333333, 85.0, 20.333333333333314)", "text \'Einstellungen\' (16.0, 377.66666666666663, 101.66666666666666, 20.333333333333314)"]
+SCREEN_PROOF de-light-375 ["no VoiceOver label \'\' at 16,63 44x44: button", "SF Symbol name as label \'chevron.right\' at 16,123 20x20", "format placeholder \'%lld Fotos\' at 16,159 80x20: %lld", "English word in German \'See all photos\' at 16,196 107x20: photos", "text runs off the side of the screen \'Eine Zeile, die weit über den Rand des Bildschirms hinaus lä\' at 276,232 474x20: screen 0-375", "text cut on one line \'Ordner für neue Alben\' at 16,268 86x20: needs 161 pt in callout on one line, has 86"]
+SCREEN_LANGUAGE de (asked: de): de-light-375 de-dark-375-xxxl de-light-440 de-light-375-contrast de-dark-375-contrast
+✔ Test run with 4 tests in 1 suite passed after 413.293 seconds.
+** TEST EXECUTE SUCCEEDED **
+##[error]the German pass ran no screen (language 1, screens 95, cases 0)
+##[error]Process completed with exit code 1.

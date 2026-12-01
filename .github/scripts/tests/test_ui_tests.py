@@ -1114,17 +1114,24 @@ class GroupTests(unittest.TestCase):
                          {"DeviceConditionUITests/test11_LargeLibrary", "AlbumistFlowUITests/test3_TapThroughSweep"})
 
     def test_at_most_four_groups_at_a_time(self):
-        # With CI's one macOS job, four asked for at the peak since S5 (29.11., three groups at
-        # once; five Macs on 27.11. with four). Three when TestFlight calls it (test_workflows.py
-        # ReleaseSmokeTests: five Macs at most).
+        # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
+        # request and contrast at once; four since S5, 29.11., when contrast waited for
+        # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
+        # Macs at most).
         self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
         at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_core")]
         self.assertEqual(len(at_once), 3)
-        # contrast starts after CI's macOS job (job ui-late, one at a time), on the Mac it frees.
         self.assertEqual([g for g in on_pull_requests if g not in at_once], ["contrast"])
+        # A74: the plan sends contrast to ui-late (after core-macos, one at a time, on the Mac it
+        # frees) only when more groups run than beside core-macos at once, which is this
+        # max-parallel. A pull request's run never has more, so contrast starts with the others.
+        import ui_evidence
+        self.assertEqual(ui_evidence.MAC_GROUPS, 4)
+        self.assertLessEqual(len(on_pull_requests), ui_evidence.MAC_GROUPS)
+        self.assertGreater(len(listed), ui_evidence.MAC_GROUPS)
         self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build, core-macos\]\n")
         self.assertRegex(self.workflow(), r"\n      max-parallel: 1\n      matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.late_matrix\) \}\}\n")
         # The longest in a full run start first (TestFlight runs three at a time); a pull

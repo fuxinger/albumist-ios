@@ -864,8 +864,25 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
   der Stunden zu spät kam (Z29).
-- **Noch nicht** (mit A72): die Nachtläufe (große Mediathek, nightly, CodeQL Swift, Periphery) nur, wenn sich `main`
-  seit dem letzten grünen geändert hat.
+- **Noch nicht** (mit A72, Schritt 2, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly,
+  CodeQL Swift, Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat.
+
+## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
+
+GitHub startete diese Woche jeden Zeitplan dieses Repositorys Stunden zu spät (Startzeit der Läufe vom 24.11. bis
+30.11.): den Tagesbuild (03:30 UTC) um 12:01 bis 14:15 UTC, `nightly` (01:00) um 08:08 bis 10:34, den UI-Nachtlauf
+(02:10) um 10:11 bis 11:27, die Code-Prüfungen (23:30) um 03:53 bis 07:02 am nächsten Morgen, also 4,4 bis 12,8 Stunden
+spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen der Pull Requests.
+
+- **Schritt 1, nur messen** (`conductor.yml`, „Conductor (measure)“): ein Zeitplan zu jeder Stunde, Minute 17 (weg
+  von der vollen Stunde, wenn GitHubs Zeitpläne am vollsten sind), dessen Job nur seine Startzeit schreibt
+  (`CONDUCTOR_START`). Er liest kein Secret, startet nichts, braucht keinen Mac. Die Liste seiner Läufe zeigt, ob
+  GitHub einen stündlichen Zeitplan etwa stündlich startet, auch wenn spät.
+- **Schritt 2, wenn ein Tag Läufe es zeigt**: Der Taktgeber startet die Nachtläufe selbst zu ihrer Zeit
+  (`workflow_dispatch` mit dem Token des Laufs, wie `daily-build.yml` TestFlight startet; den UI-Nachtlauf mit
+  `night=true`), nur wenn sich `main` seit ihrem letzten grünen Lauf geändert hat (A75) und kein voller Lauf eines Pull
+  Requests die Macs belegt (dann wartet er oder lässt diese Nacht aus). Fertig ist A72, wenn der Tagesbuild an drei
+  Tagen hintereinander binnen 30 Minuten nach 03:30 UTC startet.
 
 ## Code-Scanning (CodeQL)
 

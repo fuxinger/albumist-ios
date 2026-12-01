@@ -46,6 +46,10 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// are those of that clock. Set where the facts are assembled (`FactsAssembler`); `nil` in
     /// facts made without it: the calendar's zone counts.
     public var timeZone: TimeZone?
+    /// Vision's aesthetics score of the picture (-1…1, higher = better composed, sharper, better
+    /// lit; `ContentAnalysis.aestheticsScore`), computed on the iPhone. Only for choosing which
+    /// photos to show first (the map's film, 30.11.2026); `nil`: not known.
+    public var aestheticsScore: Double?
 
     public init(
         asset: AssetSnapshot,

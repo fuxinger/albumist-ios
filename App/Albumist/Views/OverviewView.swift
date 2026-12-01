@@ -22,6 +22,11 @@ struct OverviewView: View {
     @State private var showSorted = false
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
+    /// "Ansehen" on "16 Vorschläge bereit" (U-01): each tap scrolls to the suggestions below.
+    @State private var showSuggestions = 0
+    /// VoiceOver follows "Ansehen" to the suggestions: without it the screen scrolls and the
+    /// focus stays on the button, so nothing seems to happen (review Fable 29.11., M2).
+    @AccessibilityFocusState private var suggestionsFocused: Bool
     /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
     /// away for a moment while a run works the atlas out again, and would take the map with it.
     @State private var showMap = false
@@ -46,6 +51,7 @@ struct OverviewView: View {
         // Nothing to sort or suggest: say why and how to go on instead of "0 von 0" (K6).
         let empty = EmptyLibraryCard.state(for: model)
         ScrollView {
+            ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 VStack(spacing: Theme.Spacing.m) {
                     if let interrupted = model.interruptedPlan {
@@ -78,6 +84,10 @@ struct OverviewView: View {
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
                               openMap: openMap)
+                    .id(Self.suggestionsAnchor)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(Self.suggestionsAnchor)
+                    .accessibilityFocused($suggestionsFocused)
                 #if targetEnvironment(simulator)
                 if !DemoLibrary.shared.isDone {
                     DemoLibraryCard()
@@ -87,6 +97,11 @@ struct OverviewView: View {
             }
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.xl)
+            .onChange(of: showSuggestions) {
+                withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(Self.suggestionsAnchor, anchor: .top) }
+                suggestionsFocused = true
+            }
+            }
         }
         // On the scroll view itself, before the sheets of a card's long press below: no scroll in
         // "Anpassen" or the trip workshop can reach it.
@@ -163,8 +178,12 @@ struct OverviewView: View {
             hasSuggestions: !model.proposals.isEmpty, analysisRunning: analysis.isRunning,
             analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
-            analysisCard: model.analysisCard))
+            analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
+            recounted: model.recountNote != nil))
     }
+
+    /// Where "Ansehen" on "16 Vorschläge bereit" scrolls to: the suggestions below the card.
+    private static let suggestionsAnchor = "overview.suggestions"
 
     /// The ring's numbers while there are any (the sheet "Sortiert" shows them).
     private var shownRing: SortedCountCard.Ring? {
@@ -265,6 +284,23 @@ struct OverviewView: View {
                     }
                     .monospacedDigit()
                 }
+            case .suggestionsReady(let count):
+                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision): no "0 %"
+                // beside "Alle 247 Fotos analysiert", but what to do next, as Health and Fitness
+                // show while there is no data. The ring comes with the first sorted photo.
+                Button { showSuggestions += 1 } label: {
+                    RingCardRow(title: Text("\(count) \(count.formatted()) Vorschläge bereit"), titleFont: Self.ringTitleFont,
+                                chevron: true) {
+                        Image(systemName: "sparkles.rectangle.stack")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true) // the words beside it say it
+                    } detail: {
+                        Text("Ansehen").foregroundStyle(Theme.accent)
+                    }
+                }
+                .buttonStyle(RingCardRowButtonStyle())
+                .accessibilityIdentifier("overview.suggestionsReady")
             case .ring(let ring):
                 SortedRingRow(ring: ring, subject: subjectText, explanation: whatSortedMeans,
                               recounted: model.recountNote != nil) {
@@ -674,7 +710,7 @@ struct InterruptedPlanCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let failure = model.execution.failure {
-                ErrorNote(text: failure)
+                ErrorNote(text: failure, event: model.executionFailures, source: .execution)
             }
         }
         .confirmationDialog("Alles rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {

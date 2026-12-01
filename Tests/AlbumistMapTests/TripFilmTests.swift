@@ -3,8 +3,9 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-/// "Reise abspielen" for laypeople (Fuchs, 26.11.2026): places under 25 km are one station, the
-/// film only from 3 different stations, a region-wide still view.
+/// "Reise abspielen" for laypeople (Fuchs, 26.11.2026; 30.11.2026 "Ja, alles für 1.0"): places
+/// closer than the trip's station radius are one station (25 km on a large trip, down to 8 km on
+/// a small one), the film from 2 different stations, a camera that travels with it.
 @Suite("Trip film")
 struct TripFilmTests {
     typealias Fixture = PlaybackFixture
@@ -31,11 +32,25 @@ struct TripFilmTests {
         #expect(film.kind == .photoStory)
     }
 
-    @Test("24 km is one station, 26 km are two")
-    func twentyFiveKilometres() {
+    @Test("On a large trip 24 km is one station and 26 km are two; a small trip keeps 12 km apart")
+    func stationRadius() {
         let origin = Fixture.at(47, 11)
-        #expect(Self.film([origin, Self.east(of: origin, km: 24)]).stations.count == 1)
-        #expect(Self.film([origin, Self.east(of: origin, km: 26)]).stations.count == 2)
+        let far = Self.east(of: origin, km: 400)
+        #expect(Self.film([origin, Self.east(of: origin, km: 24), far]).stations.count == 2)
+        #expect(Self.film([origin, Self.east(of: origin, km: 26), far]).stations.count == 3)
+        #expect(TripFilm(geometry: Fixture.geometry([(origin, 0), (far, 1)])).stationRadiusMeters == TripFilm.stationRadiusMeters)
+        // Fuchs' iPhone 30.11.2026: few trips could be played. A small trip's places stay apart.
+        #expect(Self.film([origin, Self.east(of: origin, km: 12)]).stations.count == 2)
+        #expect(Self.film([origin, Self.east(of: origin, km: 6)]).stations.count == 1)
+        #expect(Self.film([origin, Self.east(of: origin, km: 12)]).stationRadiusMeters == TripFilm.smallestStationRadiusMeters)
+    }
+
+    @Test("A beach week with a day on an island 30 km away plays as a film")
+    func beachWithIsland() {
+        let aoNang = Fixture.at(8.0319, 98.8222), railay = Fixture.at(8.0110, 98.8380), island = Fixture.at(7.7407, 98.7784)
+        let film = Self.film([aoNang, railay, island, aoNang])
+        #expect(film.stations.map(\.placeIndices) == [[0, 1], [2], [3]])
+        #expect(film.kind == .film)
     }
 
     @Test("Toskana: Fiesole joins Florenz, four stations, a film")
@@ -45,11 +60,11 @@ struct TripFilmTests {
         #expect(film.kind == .film)
     }
 
-    @Test("Gardasee: Riva and Malcesine are one station, Verona the second: fly there, no film")
+    @Test("Gardasee: Riva, Malcesine (14 km) and Verona are three stations on this small trip: a film")
     func gardaLake() {
         let film = Self.film([Self.riva, Self.malcesine, Self.verona])
-        #expect(film.stations.count == 2)
-        #expect(film.kind == .flyTo)
+        #expect(film.stations.count == 3)
+        #expect(film.kind == .film)
     }
 
     @Test("A city trip is a photo story")
@@ -58,22 +73,23 @@ struct TripFilmTests {
         #expect(Self.film([Self.wien]).kind == .photoStory)
     }
 
-    @Test("There and back counts the start once: two different stations, no film")
+    @Test("There and back counts the start once: two different stations, a film")
     func thereAndBack() {
         let a = Fixture.at(47, 11)
         let film = Self.film([a, Self.east(of: a, km: 100), a])
         #expect(film.stations.count == 3)
-        #expect(TripFilm.differentStations(film.stations) == 2)
-        #expect(film.kind == .flyTo)
+        #expect(TripFilm.differentStations(film.stations, radius: film.stationRadiusMeters) == 2)
+        #expect(film.kind == .film)
     }
 
     @Test("Only places visited one after another merge; a station never swallows a far later place")
     func onlyNeighboursMerge() {
         let a = Fixture.at(47, 11)
-        // 0, 15, 30, 45, 60 km: the middle of the first station moves on as places join it.
-        let film = Self.film((0..<5).map { Self.east(of: a, km: Double($0) * 15) })
-        #expect(film.stations.map(\.placeIndices) == [[0, 1, 2], [3, 4]])
-        #expect(film.kind == .flyTo)
+        // 0, 15, 30, 45, 60 km and a place 400 km away (a large trip: 25 km): the middle of the
+        // first station moves on as places join it.
+        let film = Self.film((0..<5).map { Self.east(of: a, km: Double($0) * 15) } + [Self.east(of: a, km: 400)])
+        #expect(film.stations.map(\.placeIndices) == [[0, 1, 2], [3, 4], [5]])
+        #expect(film.kind == .film)
     }
 
     @Test("The view shows a region, never a town")
@@ -132,12 +148,13 @@ struct TripFilmTests {
         }
     }
 
-    @Test("A long trip plays in at most a minute")
+    @Test("A long trip plays in about a minute: its places merge into at most 14 stations, none hurried")
     func longTrip() {
         let a = Fixture.at(40, 0)
         let film = Self.film((0..<40).map { Self.east(of: a, km: Double($0) * 60) })
-        #expect(film.stations.count == 40)
-        #expect(film.duration <= TripFilm.maximumSeconds + 1e-9)
+        #expect(film.stations.count <= TripFilm.maximumStations)
+        #expect(film.stationRadiusMeters > TripFilm.stationRadiusMeters)
+        #expect(film.duration <= TripFilm.maximumSeconds * 1.25)
         #expect(film.duration > TripFilm.maximumSeconds - 1e-6)
     }
 
@@ -229,5 +246,55 @@ struct TripPhotosTests {
         let station = TripFilm(geometry: geometry).stations[0]
         #expect(photos.photos(ofPlaces: station.placeIndices).map(\.rawValue) == ["florenz", "fiesole", "ohne-datum"])
         #expect(photos.photos(ofPlaces: [7]).isEmpty)
+    }
+
+    /// Fuchs' iPhone 30.11.2026: the film showed a station's first three photos by time, and the
+    /// trip's thumbnail was its first photo, whatever they were (a screenshot of a ticket, a
+    /// bank card). Test gap: no test said which photos the map picks to show.
+    @Test("The map shows the best photos first: favourites, then ordinary photos; never a sensitive document")
+    func theBestPhotosFirst() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)])
+        let florenz = Fixture.at(43.77, 11.25), siena = Fixture.at(43.32, 11.33)
+        func fact(_ id: String, _ minute: Int, at place: GeoCoordinate, favorite: Bool = false, screenshot: Bool = false,
+                  text: String? = nil, categories: Set<String> = []) -> AssetFacts {
+            AssetFacts(asset: AssetSnapshot(id: AssetID(id), kind: .image, subtypes: screenshot ? .screenshot : [],
+                                            creationDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(minute) * 60),
+                                            location: place, isFavorite: favorite),
+                       tripID: AlbumistID("playback-test"), textCategories: categories, recognizedText: text, contentKnown: true)
+        }
+        let facts = [
+            fact("ticket", 1, at: florenz, screenshot: true, text: "Zug nach Siena", categories: ["travel"]),
+            fact("karte", 2, at: florenz, text: ""),
+            fact("dom", 3, at: florenz),
+            fact("brücke", 4, at: florenz),
+            fact("sonnenuntergang", 5, at: florenz, favorite: true),
+            fact("piazza", 6, at: siena),
+        ]
+        #expect(PreviewRank(facts[0]) == .document)
+        #expect(PreviewRank(facts[1]) == .sensitive)
+        let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        #expect(photos.preview.map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "piazza", "ticket"])
+        #expect(photos.best(ofPlaces: [0], limit: 3).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke"])
+        #expect(photos.best(ofPlaces: [1], limit: 3).map(\.rawValue) == ["piazza"])
+        #expect(photos.shown(ofPlaces: [0]).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "ticket"])
+        #expect(photos.shown(ofPlaces: nil) == photos.preview)
+        // Opening a photo still pages through all of them, in time order.
+        #expect(photos.all.count == 6)
+    }
+
+    @Test("Among equals the most beautiful photo comes first")
+    func theMostBeautifulFirst() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0)])
+        func fact(_ id: String, _ minute: Int, score: Double?, favorite: Bool = false) -> AssetFacts {
+            var made = Self.fact(id, minute, at: Fixture.at(43.77, 11.25))
+            made.asset.isFavorite = favorite
+            made.aestheticsScore = score
+            return made
+        }
+        let facts = [fact("unscharf", 1, score: -0.6), fact("favorit", 2, score: -0.2, favorite: true), fact("unbekannt", 3, score: nil),
+                     fact("schön", 4, score: 0.8), fact("gut", 5, score: 0.3)]
+        let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        // A favourite stays first whatever its score: the user chose it.
+        #expect(photos.preview.map(\.rawValue) == ["favorit", "schön", "gut", "unbekannt", "unscharf"])
     }
 }

@@ -1094,7 +1094,10 @@ final class DeviceConditionUITests: XCTestCase {
         let rest = app.buttons["receipt.undoRest"]
         swipes = 0
         while !(rest.exists && rest.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
-        guard tap(rest, "undo the rest of \(title)"), confirm("Rückgängig machen", "confirm undo of the rest of \(title)") else { return true }
+        // The question about the rest says "Rest rückgängig machen" (`UndoQuestion`, second check of U-12;
+        // UI run 46569163299 looked for "Rückgängig machen" and found no button).
+        guard tap(rest, "undo the rest of \(title)"),
+              confirm("Rest rückgängig machen", "confirm undo of the rest of \(title)") else { return true }
         let asked = answerDeleteQuestion(allow: true, timeout: 30) { removed.exists && !partial.exists }
         print("UI_FACT second attempt asked by iOS: \(asked)")
         let complete = waitStable("rest of \(title) taken back", timeout: 60, stableChecks: 2) { removed.exists && !partial.exists }

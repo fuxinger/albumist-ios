@@ -256,6 +256,30 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
+    /// U-01 (decision Fuchs 29.11.2026): before the first album the first card names the open
+    /// suggestions ("N Vorschläge bereit · Ansehen", `overview.suggestionsReady`), no ring at
+    /// "0 %". "Ansehen" scrolls the suggestions below it to the top of the screen; then the page
+    /// goes back up for the steps after it.
+    private func expectSuggestionsReady() {
+        let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
+        let shown = ready.waitForExistence(timeout: 10)
+        // What shows instead: the first card's first line (the ring's "0 von 176", say).
+        let instead = shown ? "" : ", shows '\(app.scrollViews.firstMatch.staticTexts.firstMatch.label)'"
+        print(shown ? "UI_STEP_OK suggestions ready: \(ready.label)" : "UI_STEP_MISSING suggestions ready card before the first album\(instead)")
+        XCTAssertTrue(shown, "Before the first album the first card does not name the open suggestions (overview.suggestionsReady)\(instead)")
+        let suggestions = app.descendants(matching: .any)["overview.suggestions"]
+        // Where they were before the tap: the scroll must bring them up, not find them up already.
+        let before = suggestions.exists ? suggestions.frame.minY : .greatestFiniteMagnitude
+        guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
+        let top = app.windows.firstMatch.frame.height / 3
+        let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < min(top, before - 40) }
+        let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
+        print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")
+        XCTAssertTrue(reached, "\"Ansehen\" did not bring the suggestions to the top of the screen (at \(at))")
+        shot("06a-suggestions-ready-scrolled")
+        app.swipeDown(); app.swipeDown()
+    }
+
     private func audit(_ screen: String) {
         UITestOnboarding.clock("audit start \(screen)")
         defer { UITestOnboarding.clock("audit end \(screen)") }
@@ -778,6 +802,7 @@ final class AlbumistFlowUITests: XCTestCase {
         sleep(1)
         shot("06b-overview-areas")
         app.swipeDown(); app.swipeDown()
+        expectSuggestionsReady()
 
         // Fuchs, 14.11.: looking at the starter set and going back must not make or select
         // anything. Since wave 1 a preview holds its own picks and Back gives them back; the
@@ -1277,6 +1302,9 @@ final class AlbumistFlowUITests: XCTestCase {
                 UITestWait.atLeast(1, since: historyAt)
                 shot("21h-history")
             }
+            // U-12: the row's swipe offers "Rückgängig machen" with the receipt's question; cancelled,
+            // nothing changes and the receipt below still offers the undo.
+            if history && row.exists { expectRowSwipeAsksBeforeUndo(row) }
             // A history row opens the plan's change receipt; undo lives there.
             let opened = history && tap(row, "history row opens receipt", timeout: 10)
             let undo = app.buttons["receipt.undo"]
@@ -1368,6 +1396,43 @@ final class AlbumistFlowUITests: XCTestCase {
                 _ = UITestWait.holds(timeout: 10) { !app.navigationBars["Verlauf und Rückgängig"].exists }
             }
         }
+    }
+
+    /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
+    /// the receipt's question; closing it without an answer leaves the plan and the list as they
+    /// are. The row is closed again so that its tap opens the receipt.
+    private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
+        // The list before the swipe: a destructive role took the swiped row away, and the steps
+        // after it went on with the next change (second check of U-12, M2).
+        let rows = app.buttons.matching(identifier: "history.row")
+        let count = rows.count
+        let label = row.label
+        row.swipeLeft()
+        // text: "Rückgängig machen" finds the swipe action where the identifier does not reach it.
+        let undo = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                    "history.row.undo", "Rückgängig machen")).firstMatch
+        let offered = undo.waitForExistence(timeout: 5)
+        print(offered ? "UI_STEP_OK history row swipe offers undo" : "UI_STEP_MISSING history row swipe offers undo")
+        XCTAssertTrue(offered, "A history row's swipe offers no \"Rückgängig machen\" (U-12)")
+        guard offered, tap(undo, "undo from the history row", timeout: 5) else {
+            row.swipeRight()
+            return
+        }
+        let question = app.staticTexts["Diese Änderungen rückgängig machen?"] // text: the receipt's question, word for word
+        let asked = question.waitForExistence(timeout: 15)
+        print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
+        XCTAssertTrue(asked, "The history row's undo did not ask first")
+        if asked { _ = settled(question, "history row undo question", tappable: false) }
+        shot("21i-history-row-undo-question")
+        // Its "Abbrechen", or on iOS 26 the popover's surroundings (smoke run 46552206215: no hittable "Abbrechen").
+        let gone = closeDialog(question, "history row undo question")
+        XCTAssertTrue(gone, "The undo question stayed after closing it without an answer")
+        // The tap closed the swipe; should it still be open, close it.
+        if undo.exists && undo.isHittable { row.swipeRight() }
+        _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
+        let kept = UITestWait.holds(timeout: 5) { rows.count == count && row.label == label }
+        print(kept ? "UI_STEP_OK history row stays after its question" : "UI_STEP_MISSING history row stays after its question")
+        XCTAssertTrue(kept, "The history changed after the row's undo question: \(rows.count) of \(count) rows, first \"\(row.label)\"")
     }
 
     /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the

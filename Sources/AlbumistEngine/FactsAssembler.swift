@@ -129,6 +129,7 @@ public enum FactsAssembler {
                 countryOutOfReach: place == nil && withoutCountry.contains(asset.id)
             )
             facts.timeZone = clocks?.zone(of: asset.id)
+            facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
             return facts
         }
 

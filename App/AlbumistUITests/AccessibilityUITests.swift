@@ -73,7 +73,8 @@ import UIKit
 ///   suggestions, three unlabelled system buttons)
 /// - `.dynamicType`, `.elementDetection` and `.trait` are not audited here: the tests run at
 ///   the largest text size anyway, which is the stronger check, and the Dynamic Type audit
-///   flags the intentional caps (progress ring, share image)
+///   flags the intentional caps (progress ring, share image, the bars fixed at the bottom with
+///   their filled buttons: `pinnedBar()`, U-02)
 ///
 /// Every screen also prints a screenshot (`PREVIEW_JPEG ui-a11y-…`), like the UI flow.
 @MainActor
@@ -382,7 +383,7 @@ final class AccessibilityUITests: XCTestCase {
         // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
         // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
         if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
-           tap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
+           tapInMapSheet(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
            opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
             sleep(3)
@@ -1383,15 +1384,18 @@ final class AccessibilityUITests: XCTestCase {
         }
         // No fixed sleep after a swipe (SleepRuleTests): XCTest waits for the app to be idle,
         // and only the width and height of the label are measured, not its position. Called
-        // below the label's section, so on down first, then back up. Down first went to the top
+        // below the label's section. Down first went to the top
         // and then up 6 times, which fell short once at the largest text size on a busy Mac
         // (UI run 46049560731, xxxl settings; 5 runs before found it): now 10 each way, and how
-        // many swipes it took is logged, to see the margin.
-        var swipes = 0
-        while !visible() && swipes < 10 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        // many swipes it took is logged, to see the margin. Back towards the top first since PR #50:
+        // the settings' label sits in their second section, and "down first, to the end" took
+        // 10 on and 9 back on main (UI run 46389299135) and missed by one once the iCloud switch
+        // got its own line (U-08, UI run 46448183516). Back first finds it in a few swipes.
         var back = 0
-        while !visible() && back < 10 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
-        print("UI_FACT \(screen) label '\(text)' after \(swipes) swipes on and \(back) back")
+        while !visible() && back < 12 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        var swipes = 0
+        while !visible() && swipes < 12 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        print("UI_FACT \(screen) label '\(text)' after \(back) swipes back and \(swipes) on")
         guard visible() else {
             print("UI_STEP_MISSING \(screen) label '\(text)' on screen")
             XCTFail("\(screen): the label '\(text)' was not found on screen")
@@ -1716,6 +1720,26 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.screenAtRest(app, "\(step): after the drags")
         let moved = XCUIScreen.main.screenshot().pngRepresentation != before
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
+    }
+
+    /// A button in the map's sheet ("Alle Länder als Liste"). The map covers the app's bars, but
+    /// they are still in the tree behind it, so `tap(_:_:)` took the button for one under the tab
+    /// bar, swiped the sheet past it and tapped the map above the sheet (UI run 46569163299, en
+    /// xxxl dark: button frame y -71...196, "Not opened: atlas", every later screen on the map).
+    /// The green run 46525126162 swiped it to y -732 and was saved only by XCTest's own scrolling,
+    /// which does it here at once: XCTest scrolls the sheet to the button.
+    private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
+        guard element.waitForExistence(timeout: timeout) else {
+            print("UI_STEP_MISSING \(step)")
+            shot("a11y-x-missing-" + slug(step))
+            XCTFail("Missing: \(step)")
+            return false
+        }
+        print("UI_FACT tap \(step): in the map's sheet at \(element.frame), hittable \(element.isHittable), XCTest scrolls it")
+        UITestOnboarding.clock("tap \(step)")
+        element.tap()
+        print("UI_STEP_OK \(step)")
+        return true
     }
 
     @discardableResult

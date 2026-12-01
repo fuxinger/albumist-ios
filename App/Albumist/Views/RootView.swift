@@ -55,9 +55,16 @@ struct NoPhotoAccessView: View {
         } actions: {
             if model.access == .notDetermined {
                 // "Weiter", not "Zugriff erlauben": the iOS question comes next (plugin review K5).
-                Button("Weiter") { Task { await model.requestAccess() } }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("access.continue")
+                // As big as a main button, with what comes after it (usability review U-14: a
+                // small "Weiter" left unclear what it does).
+                Button { Task { await model.requestAccess() } } label: {
+                    Text("Weiter").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("access.continue")
+                Text("Danach fragt iOS, ob Albumist deine Fotos lesen darf.")
+                    .font(.footnote).foregroundStyle(.noteText)
             } else {
                 // iOS does not ask a second time: the way back is the Settings app.
                 Button("Einstellungen öffnen") {

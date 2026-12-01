@@ -1234,6 +1234,7 @@ struct ProposalDetailView: View {
         .accessibilityElement(children: .contain)
         .accessibilitySortPriority(1)
         .accessibilityIdentifier("proposal.bar")
+        .pinnedBar()
     }
 
     /// Takes only the suggestion away; its photos and albums stay as they are (Scheibe 2).
@@ -1255,6 +1256,7 @@ struct ProposalDetailView: View {
         .disabled(busy || !isCurrent)
         .accessibilityLabel(card.spokenNotNow)
         .accessibilityInputLabels([Text("Nicht jetzt"), card.spokenNotNow])
+        .accessibilityShowsLargeContentViewer { Text("Nicht jetzt") }
         .accessibilityIdentifier("proposal.notNow")
     }
 
@@ -1266,7 +1268,8 @@ struct ProposalDetailView: View {
     private func primaryButton(_ card: ProposalCardText, beside: Bool) -> some View {
         let word = primaryTitle(card)
         let named = card.spokenMainAction ?? Text(word)
-        let spoken = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : named
+        let status: Text? = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : nil
+        let spoken = status ?? named
         return Button {
             primaryAction(card)
         } label: {
@@ -1287,6 +1290,8 @@ struct ProposalDetailView: View {
         .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
         .accessibilityLabel(spoken)
         .accessibilityInputLabels([Text(word), named])
+        // Large on a long press: the button's own words, not the album VoiceOver hears with them.
+        .accessibilityShowsLargeContentViewer { status ?? Text(word) }
         .accessibilityIdentifier("proposal.create")
     }
 

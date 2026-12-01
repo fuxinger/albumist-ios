@@ -319,6 +319,17 @@ extension View {
     func minimumHitTarget() -> some View {
         frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
+
+    /// A bar fixed at the bottom of a screen: its text grows only up to the first accessibility
+    /// size, as in Apple's own bars (tab bar, toolbars). At the largest size the button alone took
+    /// two lines of 53 pt and, with the tab bar, about 40 % of a small iPhone (finding U-02,
+    /// decision Fuchs 29.11.2026). Each button in it shows its words large on a long press
+    /// (`accessibilityShowsLargeContentViewer()`, `PinnedBarSourceTests`). The cap is itself an
+    /// accessibility size: what the bar decides by `isAccessibilitySize` stays as it was, and the
+    /// long press keeps working. The outermost modifier of the bar, so it holds for all its text.
+    func pinnedBar() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
 }
 
 /// A menu picker squeezes its value into one line next to or under the label; at the
@@ -417,8 +428,17 @@ struct StatusBadge: View {
 /// colour alone said "error" (WCAG 1.4.1). The filled symbol says it without colour and as a
 /// graphic only needs 3:1; VoiceOver hears "Fehler" first. Same pattern as the
 /// "Nicht alles hat geklappt" card of the preview.
+///
+/// It says its words to VoiceOver once for each time the error happened (senior review 4, V-04: a
+/// failed purchase, "Kein Kauf gefunden" after "Kauf wiederherstellen" and the error of an
+/// interrupted plan stood there in silence), with high priority, in the words of its label; not
+/// again when a screen with an old error opens, and only while on screen (`ErrorAnnouncer`).
 struct ErrorNote: View {
     var text: String
+    /// The count of errors of `source` (`Purchases.errorEvents`, `AppModel.executionFailures`).
+    var event: Int
+    var source: ErrorAnnouncer.Source
+    @State private var onScreen = false
 
     var body: some View {
         Label {
@@ -431,6 +451,16 @@ struct ErrorNote: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Fehler: \(text)"))
         .accessibilityIdentifier("error.note")
+        .onAppear {
+            onScreen = true
+            say(onScreen: true)
+        }
+        .onDisappear { onScreen = false }
+        .onChange(of: event) { say(onScreen: onScreen) }
+    }
+
+    private func say(onScreen: Bool) {
+        ErrorAnnouncer.say(String(localized: "Fehler: \(text)"), event: event, of: source, onScreen: onScreen)
     }
 }
 

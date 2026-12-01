@@ -44,7 +44,11 @@ struct LockedPlanSourceTests {
     @Test func theCardOpensThePurchaseSheetOrKeepsTheFreeAlbums() throws {
         let source = try Self.source()
         let unlock = AppSource.code(try #require(AppSource.body(of: ["struct UnlockCard", "var body: some View"], in: source)), keepStrings: true)
-        #expect(unlock.contains("Button(\"Freischalten …\") { buying = true }"))
+        // With the App Store's price once loaded (A56), "Freischalten …" until then.
+        #expect(unlock.contains("buying = true"))
+        #expect(unlock.contains("if let price = purchases.displayPrice {"))
+        #expect(unlock.contains("Text(\"Freischalten · \\(price)\")"))
+        #expect(unlock.contains("Text(\"Freischalten …\")"))
         #expect(unlock.contains(".accessibilityIdentifier(\"unlock.open\")"))
         #expect(unlock.contains("Button(\"Die ersten \\(purchases.remainingFreeAlbums) jetzt kostenlos anlegen\", action: onLimit)"))
         let limit = AppSource.code(try #require(AppSource.body(of: "private var limitToFreeAlbums", in: source)))

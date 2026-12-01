@@ -435,6 +435,74 @@ struct ProposalCurationRuleTests {
 
 // MARK: - Unusual libraries (coverage map B6–B17)
 
+/// How a round trip is named (A70): after the country, not after the town with most photos.
+extension ProposalCurationRuleTests {
+    /// Fuchs' iPhone 30.11.2026: a round trip through Morocco was named after the beach town
+    /// with most of its photos ("Mirleft"), so the map showed "Mirleft" with the whole of
+    /// Morocco. A town names a trip only when nearly all its photos lie near that town
+    /// (`townRadiusMeters`); a day out nearby stays the town's. Test gap: the names were tested
+    /// by photo shares only, never by how far the other places lie.
+    @Test func aRoundTripIsNotNamedAfterOneTown() {
+        let mirleft = place("MA", "Marokko", "Guelmim-Oued Noun", "Mirleft")
+        let marrakesch = place("MA", "Marokko", "Marrakesch-Safi", "Marrakesch")
+        let essaouira = place("MA", "Marokko", "Marrakesch-Safi", "Essaouira")
+        let mirleftSpot = GeoCoordinate(latitude: 29.58, longitude: -10.04)
+        let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
+        let tour = Array(repeating: (mirleft, mirleftSpot), count: 13) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 4)
+            + Array(repeating: (essaouira, essaouiraSpot), count: 3)
+        func named(_ photos: [(PlaceComponents, GeoCoordinate)]) -> String? {
+            ProposalEngine.primaryPlaceName(photos.map(\.0), coordinates: photos.map(\.1), kind: .vacation, labels: labels,
+                                            isHome: Self.home.isEveryday).0
+        }
+        #expect(named(tour) == "Marokko")
+        // Without the coordinates (older callers) the shares decide, as before.
+        #expect(ProposalEngine.primaryPlaceName(tour.map(\.0), kind: .vacation, labels: labels, profile: Self.home).0 == "Mirleft")
+        // A day out 30 km away stays the town's trip: Rom with a day in Tivoli.
+        let rom = place("IT", "Italien", "Latium", "Rom"), tivoli = place("IT", "Italien", "Latium", "Tivoli")
+        let tivoliSpot = GeoCoordinate(latitude: 41.96, longitude: 12.80)
+        #expect(named(Array(repeating: (rom, Fixture.Places.rome), count: 7) + Array(repeating: (tivoli, tivoliSpot), count: 3)) == "Rom")
+        // Nearly all photos in the town and one far trip out: still the town; exactly 80 % too.
+        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 17) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 3)) == "Mirleft")
+        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 8) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 2)) == "Mirleft")
+        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 3) + [(marrakesch, Self.marrakeshSpot)]) == "Marokko")
+        // Some photos without a coordinate: those with one decide.
+        let partly = tour.map(\.0)
+        let somewhere = tour.enumerated().map { $0.offset.isMultiple(of: 3) ? nil : $0.element.1 }
+        #expect(ProposalEngine.primaryPlaceName(partly, coordinates: somewhere, kind: .vacation, labels: labels, isHome: Self.home.isEveryday).0 == "Marokko")
+        // Second review: the region does not take over with 60 % when the town was too far from
+        // the rest; it needs nearly all photos too (a region without a hyphen, unlike Morocco's).
+        let sevilla = place("ES", "Spanien", "Andalusien", "Sevilla"), madrid = place("ES", "Spanien", "Madrid", "Madrid")
+        let barcelona = place("ES", "Spanien", "Katalonien", "Barcelona")
+        let madridSpot = GeoCoordinate(latitude: 40.4168, longitude: -3.7038), barcelonaSpot = GeoCoordinate(latitude: 41.3874, longitude: 2.1686)
+        #expect(named(Array(repeating: (sevilla, Self.sevilleSpot), count: 13) + Array(repeating: (madrid, madridSpot), count: 4)
+                      + Array(repeating: (barcelona, barcelonaSpot), count: 3)) == "Spanien")
+        // A trip that stays in its region keeps the region's name (Sardinien).
+        let cagliari = place("IT", "Italien", "Sardinien", "Cagliari"), alghero = place("IT", "Italien", "Sardinien", "Alghero")
+        let cagliariSpot = GeoCoordinate(latitude: 39.2238, longitude: 9.1217), algheroSpot = GeoCoordinate(latitude: 40.5580, longitude: 8.3193)
+        #expect(named(Array(repeating: (cagliari, cagliariSpot), count: 13) + Array(repeating: (alghero, algheroSpot), count: 7)) == "Sardinien")
+        // A road trip is named as before.
+        #expect(ProposalEngine.primaryPlaceName(tour.map(\.0), coordinates: tour.map(\.1), kind: .roadTrip, labels: labels,
+                                                isHome: Self.home.isEveryday).0 == "Marokko-Roadtrip")
+    }
+
+    /// Second review 30.11.2026, M2: the suggestions pass the photos' coordinates to the name (a
+    /// test of the rule alone stayed green without them).
+    @Test func aRoundTripSuggestionIsNamedAfterTheCountry() {
+        var lib = everydayLibrary(away: [("2025-10-01", "2025-10-10")])
+        let mirleftSpot = GeoCoordinate(latitude: 29.58, longitude: -10.04)
+        let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
+        _ = trip(&lib, Self.marrakeshSpot, from: "2025-10-01", to: "2025-10-02", perDay: 8)
+        _ = trip(&lib, essaouiraSpot, from: "2025-10-03", to: "2025-10-03", perDay: 8)
+        _ = trip(&lib, mirleftSpot, from: "2025-10-04", to: "2025-10-10", perDay: 8)
+        let places = places + [(mirleftSpot, place("MA", "Marokko", "Guelmim-Oued Noun", "Mirleft")),
+                               (essaouiraSpot, place("MA", "Marokko", "Marrakesch-Safi", "Essaouira"))]
+        let trips = germanEngine().proposals(for: analysis(lib, places: places)).filter { $0.kind == .trip }
+        #expect(trips.count == 1)
+        #expect(trips.first?.title.hasPrefix("Marokko") == true, "\(trips.map(\.title))")
+        #expect(trips.first?.placeKeys == [PlaceKey(level: .country, path: "ma")])
+    }
+}
+
 @Suite("Proposals for unusual libraries")
 struct UnusualLibraryProposalTests {
     /// B6: a library of a dozen photos at home gives nothing to sort, not "Deutschland".

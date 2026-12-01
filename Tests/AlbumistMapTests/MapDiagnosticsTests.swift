@@ -122,6 +122,7 @@ struct MapDiagnosticsTests {
             "map summary format 1, build 87 ms, preliminary true",
             "map trips 3, places 6, countries 3, arcs 3, years 4",
             "map pins world region 2, country 3, trip 3, place 6; longest route 5 points, photos in flight left out 3",
+            "map playback film 1, photo story 2",
         ])
         let text = lines.joined(separator: "\n")
         #expect(text.range(of: #"\d[.,]\d"#, options: .regularExpression) == nil)
@@ -141,6 +142,7 @@ struct MapDiagnosticsTests {
             "map summary format 1, build ?, preliminary false",
             "map trips 0, places 0, countries 0, arcs 0, years 0",
             "map pins world region 0, country 0, trip 0, place 0; longest route 0 points, photos in flight left out 0",
+            "map playback film 0, photo story 0",
         ])
         #expect(MapDiagnostics.lines(for: empty, buildMilliseconds: -3).first == "map summary format 1, build ?, preliminary false")
         #expect(MapDiagnostics.lines(for: empty, buildMilliseconds: 0).first == "map summary format 1, build 0 ms, preliminary false")

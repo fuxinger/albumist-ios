@@ -36,11 +36,22 @@ extension AppModel {
         return open
     }
 
+    /// The areas the start page shows: the app's, those the user turned on.
+    var startAreas: [OrganizationArea] {
+        OrganizationArea.available.filter { settings.enabledAreas.contains($0) }
+    }
+
+    /// How many suggestions the start page shows as open (`StartPage.openCount`): the number of
+    /// "N Vorschläge bereit" on the overview (U-01).
+    var startOpenCount: Int {
+        StartPage.openCount(proposals: proposals, open: startOpenIDs, areas: startAreas)
+    }
+
     /// The sections of the start page for this visit, with what the page knows itself (`page`).
     func startPage(_ page: StartPageState) -> StartPage {
         StartPage.make(.init(
             proposals: proposals, open: startOpenIDs,
-            areas: OrganizationArea.available.filter { settings.enabledAreas.contains($0) },
+            areas: startAreas,
             analysedOnce: page.analysedOnce, showsMosaic: page.showsMosaic, starterSet: page.starterSet.map(\.id),
             starterSetLimit: page.starterSetLimit,
             nothingMadeYet: history.isEmpty && acceptedProposals.isEmpty, libraryHint: page.libraryHint,

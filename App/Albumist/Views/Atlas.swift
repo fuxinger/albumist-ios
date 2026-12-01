@@ -208,6 +208,14 @@ struct AtlasView: View {
     @State private var sharing: SharedAtlas?
     /// nil = all years.
     @State private var year: Int?
+    /// The map opened from a tile (A69). Apple's map loads its images online, so only with
+    /// "Orte online genauer bestimmen" on, as the start page's card (docs/PRIVACY.md).
+    @State private var mapOpening: MapOpening?
+
+    struct MapOpening: Identifiable {
+        let id = UUID()
+        let start: WorldMapView.Start
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -225,7 +233,8 @@ struct AtlasView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 if model.atlasYears.count > 1 { yearPicker }
                 if let atlas {
-                    AtlasContent(atlas: atlas, outlines: outlines, revealed: min(revealed, order.count))
+                    AtlasContent(atlas: atlas, outlines: outlines, revealed: min(revealed, order.count),
+                                 openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil)
                     if SmartAssistant.isAvailable && !model.facts.isEmpty {
                         storySection(atlas)
                     }
@@ -254,6 +263,11 @@ struct AtlasView: View {
             // Switching the year shows the result at once (no fill animation), also a year whose
             // atlas is still being made.
             revealed = .max
+        }
+        .fullScreenCover(item: $mapOpening) { opening in
+            // The country list is this atlas: closing the map comes back here.
+            WorldMapView(start: opening.start)
+                .environment(model)
         }
         .sheet(item: $sharing) { shared in
             ShareCardSheet(atlas: shared.atlas, sortedPhotos: shared.sortedPhotos, map: model.worldMap)
@@ -388,6 +402,10 @@ struct AtlasContent: View {
     var atlas: TravelAtlas
     var outlines: [AtlasOutlines.Country]
     var revealed: Int
+    /// Opens the map for "Reisen", the longest trip and the first one (A69, Fuchs 30.11.2026).
+    /// nil: the tiles only show their numbers (the switch "Orte online genauer bestimmen" is off,
+    /// or the atlas is drawn for a test).
+    var openMap: ((WorldMapView.Start) -> Void)?
     /// A country tapped on the map or in the list opens its photos, pushed onto the stack's
     /// path (`AppScreen`), not with `navigationDestination(item:)`.
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -428,11 +446,22 @@ struct AtlasContent: View {
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Spacing.m), GridItem(.flexible())], spacing: Theme.Spacing.m) {
                 tile("building.2.fill", atlas.cityCount.formatted(), atlas.cityCount == 1 ? "Stadt" : "Städte")
-                tile("airplane", atlas.tripCount.formatted(), atlas.tripCount == 1 ? "Reise" : "Reisen")
-                if atlas.year == nil, let year = atlas.sinceYear { tile("calendar", String(year), "unterwegs seit") }
+                tile("airplane", atlas.tripCount.formatted(), atlas.tripCount == 1 ? "Reise" : "Reisen",
+                     opens: atlas.tripCount > 0
+                        ? TileLink(start: .home, hint: "Zeigt deine Reisen auf der Karte", identifier: "atlas.tile.trips") : nil)
+                if atlas.year == nil, let year = atlas.sinceYear {
+                    tile("calendar", String(year), "unterwegs seit",
+                         opens: atlas.firstTrip?.tripID.map {
+                            TileLink(start: .trip($0), hint: "Zeigt deine erste Reise auf der Karte", identifier: "atlas.tile.first")
+                         })
+                }
                 if let days = atlas.longestTripDays {
+                    let longest = atlas.longestTrip.flatMap { $0.days == days ? $0 : nil }
                     tile("clock.fill", "\(days)", days == 1 ? "Tag längste Reise" : "Tage längste Reise",
-                         detail: atlas.longestTrip.flatMap { $0.days == days ? AtlasStyle.tripCountry($0) : nil })
+                         detail: longest.flatMap { AtlasStyle.tripCountry($0) },
+                         opens: longest?.tripID.map {
+                            TileLink(start: .trip($0), hint: "Zeigt diese Reise auf der Karte", identifier: "atlas.tile.longest")
+                         })
                 }
             }
 
@@ -514,9 +543,43 @@ struct AtlasContent: View {
         }
     }
 
-    private func tile(_ symbol: String, _ value: String, _ label: LocalizedStringKey, detail: String? = nil) -> some View {
+    /// Where a tile leads on the map, its VoiceOver hint and its identifier for the UI tests.
+    struct TileLink {
+        let start: WorldMapView.Start
+        let hint: LocalizedStringKey
+        let identifier: String
+    }
+
+    /// A number of the atlas. With `opens` (where it leads on the map, and its VoiceOver hint) and the
+    /// map at hand, the whole tile is a button with an arrow; "Städte" stays a number (1.1). A year's atlas
+    /// opens the map of all years (docs/KNOWN_LIMITATIONS.md).
+    @ViewBuilder
+    private func tile(_ symbol: String, _ value: String, _ label: LocalizedStringKey, detail: String? = nil,
+                      opens: TileLink? = nil) -> some View {
+        if let opens, let openMap {
+            Button {
+                openMap(opens.start)
+            } label: {
+                tileContent(symbol, value, label, detail: detail, chevron: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(opens.hint))
+            .accessibilityIdentifier(opens.identifier)
+        } else {
+            tileContent(symbol, value, label, detail: detail, chevron: false)
+        }
+    }
+
+    private func tileContent(_ symbol: String, _ value: String, _ label: LocalizedStringKey, detail: String?, chevron: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(Theme.accent).font(.subheadline)
+            HStack {
+                Image(systemName: symbol).foregroundStyle(Theme.accent).font(.subheadline)
+                if chevron {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
             Text(value).font(.title2.weight(.bold)).monospacedDigit()
             Text(label).font(.footnote).foregroundStyle(.noteText)
             if let detail {
@@ -527,6 +590,7 @@ struct AtlasContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Spacing.l)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

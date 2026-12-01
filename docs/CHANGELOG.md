@@ -2,6 +2,25 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.11. Bedienbarkeit (Entwürfe von Fuchs freigegeben 29. und 30.11., noch in keinem Build): Vor dem ersten
+  sortierten Foto nennt die Startseite die offenen Vorschläge statt „0 von N“ oder „Nichts zu sortieren“ (A54);
+  das Ergebnis nennt den Ordner der neuen Alben (A55); der Freischalt-Knopf zeigt den Preis aus dem App Store (A56);
+  untere Leisten begrenzen die Schrift ab der ersten Bedienungshilfen-Größe (U-02). Ohne Fotozugriff ein großer
+  „Weiter“-Knopf (U-14); Rückgängig direkt in der Verlaufszeile (U-12); Filter „Offen“ mit Erklärsatz (U-11);
+  Fertig-Zeit auch ohne Hintergrundzeit (U-09); Albumname in der Sortier-Show bei größter Schrift (U-13);
+  Datenschutzsätze je eigene Zeile (U-08); „Städte als eigene Alben“ wirkt sofort (U-15).
+- 30.11. Senior-Prüfungen 3 bis 5: VoiceOver wartet bei der Fotogeschichte, die Karte lässt sich wieder verlassen,
+  Ende eines Laufs und Fehler werden angesagt, nur auf dem sichtbaren Bildschirm und jeder Fehler einmal. Englisch:
+  amerikanische Albumnamen, „add to“ für „ergänzen“, die Albumzeile sagt „updated by Albumist“ (E30-11).
+- 30.11. Abspielen aus der Liste (A69, Fuchs 30.11.2026: „A und Kacheln in 1.0“): Neben jeder Reise, die als Film läuft,
+  steht „Abspielen“ und spielt sie sofort; die Liste bleibt nach Datum. Im Reise-Atlas öffnen „Reisen“, „längste Reise“
+  und „unterwegs seit“ die Karte (mit Pfeil und VoiceOver-Hinweis), nur mit „Orte online genauer bestimmen“. „Städte“
+  bleibt eine Zahl (1.1). Der Diagnosebericht zählt, wie viele Reisen als Film und wie viele als Geschichte laufen.
+- 30.11. „Reise abspielen“ nach Fuchs' iPhone-Test (A70, Entwurf Variante B und „Ja, alles für 1.0“ von Fuchs am
+  30.11.2026): Die Kamera wandert mit (`TripFilmCamera`), jede Station zeigt ihr bestes Foto groß mit langsamem Zoom
+  (Favoriten, dann Apples Schönheitswert, nie Screenshots oder Dokumente), die Route bleibt gezeichnet. Ein Film schon ab
+  2 Stationen; kleine Reisen halten ihre Orte auseinander (Radius 8–25 km), lange fassen sie auf höchstens 14 Stationen
+  zusammen. Eine Rundreise heißt nach dem Land, eine Stadt nennt sie nur mit 80 % der Fotos im Umkreis von 50 km.
 - 29.11. Karte für alle (A43, Entwurf „Deine Welt“ von Fuchs freigegeben am 29.11.2026, noch in keinem Build): Die Karte
   auf der Startseite heißt „Deine Welt“ und öffnet mit einem Tipp Apples Karte, in jedem Build, auch im App Store. „Alle
   Länder als Liste“ im Blatt führt zum Reise-Atlas. Reisen auf der Karte heißen wie ihr Album. Ist „Orte online genauer

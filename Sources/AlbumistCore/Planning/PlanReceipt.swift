@@ -249,3 +249,12 @@ extension PlanReceipt {
         }
     }
 }
+
+extension PlanReceipt {
+    /// Whether a change offers "Rückgängig machen": it went through (also with errors), it is
+    /// not itself an undo, and it was not taken back yet (`undone`). The receipt's button and the
+    /// history row's swipe and long press ask this one rule (usability review U-12).
+    public static func offersUndo(_ plan: ChangePlan, undone: Bool) -> Bool {
+        Kind(plan) != .undone && !undone && (plan.status == .completed || plan.status == .completedWithErrors)
+    }
+}

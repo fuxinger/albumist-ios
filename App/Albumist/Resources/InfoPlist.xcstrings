@@ -26,7 +26,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist analyzes your photos only on this device to suggest albums. It creates albums and folders in Photos, and adds or removes photos in them, only after you confirm. No photo is ever uploaded, and your originals are never changed."
+            "value" : "Albumist analyzes your photos only on this device to suggest albums. It creates albums and folders in Photos, and adds or removes photos in them, only after you confirm. If you ask for them, it adds sample photos and deletes only those again. No photo is ever uploaded, and your originals are never changed."
           }
         }
       }

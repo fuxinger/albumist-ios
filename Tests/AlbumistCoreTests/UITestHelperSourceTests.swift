@@ -205,6 +205,18 @@ struct UITestHelperSourceTests {
         #expect(body.contains("x-dialog-stays"), "a dialog that stays open leaves no screenshot")
     }
 
+    /// "Alle Länder als Liste" sits in the map's sheet, over which the app's bars are still in the
+    /// tree: the walk's `tap` took it for a button under the tab bar, swiped the sheet past it and
+    /// tapped the map above the sheet (UI run 46569163299, en xxxl dark, "Not opened: atlas").
+    /// XCTest scrolls the sheet to it itself.
+    @Test func theMapSheetsButtonIsScrolledToByXCTest() throws {
+        let walk = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
+        #expect(walk.contains("tapInMapSheet(app.buttons[\"worldmap.countryList\"], \"\\(tag) open atlas\", timeout: 30)"))
+        #expect(!walk.contains("tap(app.buttons[\"worldmap.countryList\"]"), "the sheet's button goes through the bar-swiping tap again")
+        let helper = try #require(AppSource.body(of: "private func tapInMapSheet(", in: walk))
+        #expect(helper.contains("element.tap()") && !helper.contains("swipe"), "\(helper)")
+    }
+
     /// The large library's atlas entry is the last card of a long start page: `reach` swipes it
     /// to the end of the page, its top under the bar "Vorschläge" (frame y 9), and a tap at its
     /// middle (y 116) met the bar's lower edge. The nightly runs 46134025743 and 46251085401 (A41)

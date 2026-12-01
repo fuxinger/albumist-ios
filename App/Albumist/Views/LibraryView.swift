@@ -114,9 +114,15 @@ struct LibraryView: View {
     @ViewBuilder
     private func content(_ members: [LibraryBuckets.Item]) -> some View {
         // Numbers as plural strings (design review W5: "1 Fotos und Videos").
-        Text("\(members.count) \(members.count.formatted()) Fotos und Videos")
-            .font(.footnote).foregroundStyle(.noteText).monospacedDigit()
-            .padding(.horizontal, Theme.Spacing.l)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(members.count) \(members.count.formatted()) Fotos und Videos")
+                .monospacedDigit()
+            // What the chosen filter shows (U-11).
+            if let note = bucket.filterNote { Text(note) }
+        }
+        .font(.footnote).foregroundStyle(.noteText)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Theme.Spacing.l)
 
         if members.isEmpty {
             Group {

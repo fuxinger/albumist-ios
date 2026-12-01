@@ -1,0 +1,114 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// Which photos the map for laypeople shows where it picks a few (Fuchs' iPhone 30.11.2026: the
+/// film showed a station's first three photos by time, and a trip's thumbnail was its first
+/// photo, a screenshot or a card as well). The order is `TripPhotos.preview` (tested in
+/// `TripPhotosTests`); this checks that the map's views take it. Read as source: the app builds
+/// only on a Mac.
+@Suite("World map photos")
+struct WorldMapPhotosSourceTests {
+    @Test func theFilmAndTheListShowTheBestPhotos() throws {
+        let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
+        #expect(film.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
+        #expect(!film.contains("photos(ofPlaces:"))
+
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
+        #expect(sheet.contains("data.photos(trip).preview.first"))
+        #expect(!sheet.contains(".all.first"))
+        #expect(sheet.contains("grid(photos.preview, all: photos.all)"))
+        #expect(sheet.contains("grid(photos.shown(ofPlaces: [index]), all: own)"))
+
+        let story = AppSource.code(try AppSource.read("App/Albumist/Map/World/PhotoStoryView.swift"))
+        #expect(story.contains("let shown = Set(photos.preview)"))
+        #expect(story.contains("for id in ids where shown.contains(id)"))
+    }
+}
+
+/// The film after Fuchs' iPhone test (30.11.2026, draft variant B and "Ja, alles für 1.0"): the
+/// camera travels with it, the route stays drawn when one station cannot be placed, and each
+/// station shows its best photo large and slowly zooming. Read as source; `TripFilmCameraTests`
+/// test the camera's moves.
+@Suite("World map film")
+struct WorldMapFilmSourceTests {
+    @Test func theCameraTravelsWithTheFilm() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
+        #expect(view.contains(".task(id: playing.id) { await driveCamera(playing) }"))
+        let drive = try #require(AppSource.body(of: "private func driveCamera", in: view))
+        #expect(drive.contains("guard !reduceMotion else { return }"))
+        // What to do at each tick is `TripFilmCamera.step` (tested on Linux); the app only does it.
+        #expect(drive.contains("camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied)"))
+        #expect(drive.contains("withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }"))
+        #expect(drive.contains("case .finished:"))
+        // Back from the background after the end: the camera still lands on the whole route.
+        #expect(drive.contains("position = .region(filmRegion(camera.camera(at: camera.end)))"))
+        // The film's clock stops after the camera's last move, so the end shows the whole route.
+        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
+        #expect(overlay.contains("clock.time(at: .now) >= max(film.duration, playing.camera.end)"))
+    }
+
+    @Test func theRouteStaysWhenAStationCannotBePlaced() throws {
+        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
+        #expect(!overlay.contains("allSatisfy"))
+        #expect(overlay.contains("guard let a = screen[i - 1], let b = screen[i] else { continue }"))
+    }
+
+    @Test func eachStationShowsItsBestPhotoLargeAndSlowlyZooming() throws {
+        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
+        let card = try #require(AppSource.body(of: "private func stationCard", in: overlay))
+        #expect(card.contains("let zoom = reduceMotion ? 1 : 1 + Self.photoZoom"))
+        #expect(card.contains(".scaleEffect(zoom)"))
+        #expect(card.contains("let shown = playing.cards[index]"))
+        #expect(card.contains("screenHeight * TripFilmCamera.largestPhotoShare"))
+        #expect(overlay.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
+    }
+}
+
+/// A69 (Fuchs 30.11.2026, "A und Kacheln in 1.0"): "Abspielen" in each trip's row, and the
+/// atlas's tiles open the map. What the app only wires up is checked in its source here; the
+/// taps themselves in `WorldMapUITests` (w2b, the atlas tile).
+@Suite("World map from the list and the atlas")
+struct WorldMapPlayFromListSourceTests {
+    @Test func aTripThatPlaysHasItsOwnPlayButton() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
+        let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
+        #expect(row.contains("let plays = data.film(trip).kind == .film"))
+        #expect(row.contains("onPlay(trip)"))
+        #expect(row.contains("Label(\"Abspielen\", systemImage: \"play.fill\")"))
+        #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
+        #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip\")"))
+        // Two buttons side by side, not one inside the other; under each other at the large sizes.
+        #expect(row.contains("typeSize.isAccessibilitySize ? AnyLayout(VStackLayout"))
+        #expect(!row.contains("play.circle.fill"))
+    }
+
+    @Test func theTilesOpenTheMapOnlyWithTheOnlineSwitch() throws {
+        let atlas = AppSource.code(try AppSource.read("App/Albumist/Views/Atlas.swift"), keepStrings: true)
+        #expect(atlas.contains("openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil"))
+        #expect(atlas.contains("WorldMapView(start: opening.start)"))
+        let content = try #require(AppSource.body(of: "struct AtlasContent", in: atlas))
+        #expect(content.contains("opens: atlas.tripCount > 0\n"))
+        #expect(content.contains("TileLink(start: .home, hint: \"Zeigt deine Reisen auf der Karte\", identifier: \"atlas.tile.trips\")"))
+        #expect(content.contains("opens: atlas.firstTrip?.tripID.map {"))
+        #expect(content.contains("TileLink(start: .trip($0), hint: \"Zeigt deine erste Reise auf der Karte\", identifier: \"atlas.tile.first\")"))
+        #expect(content.contains("opens: longest?.tripID.map {"))
+        #expect(content.contains("TileLink(start: .trip($0), hint: \"Zeigt diese Reise auf der Karte\", identifier: \"atlas.tile.longest\")"))
+        // "Städte" stays a number (1.1).
+        #expect(content.contains("tile(\"building.2.fill\", atlas.cityCount.formatted(), atlas.cityCount == 1 ? \"Stadt\" : \"Städte\")\n"))
+        let tile = try #require(AppSource.body(of: "private func tile(", in: atlas))
+        #expect(tile.contains("if let opens, let openMap {"))
+        #expect(tile.contains(".accessibilityHint(Text(opens.hint))"))
+        #expect(tile.contains("chevron: true"))
+    }
+
+    @Test func theMapOpensAtTheTrip() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"), keepStrings: true)
+        #expect(view.contains("var start: Start = .home"))
+        #expect(view.contains("if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }"))
+        // After a film played from the list the map shows all trips again, as the sheet does.
+        let stop = try #require(AppSource.body(of: "private func stopFilm", in: view))
+        #expect(stop.contains("} else if selection == .home {"))
+        #expect(stop.contains("showAll(animated: true)"))
+    }
+}

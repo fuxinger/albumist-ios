@@ -8,6 +8,8 @@ import UIKit
 /// a single non-consumable purchase unlocks everything. No subscription, no tracking.
 /// The price always comes from StoreKit (`product.displayPrice`), never from the code: the
 /// launch-week price and the regular price are set in App Store Connect and show as they are.
+/// Only a locked UI run of a debug build shows a price it was handed (`UITestSupport.price`,
+/// U-06), and only shows it: buying needs StoreKit's product (`purchase()`).
 @MainActor
 @Observable
 final class Purchases {
@@ -47,9 +49,21 @@ final class Purchases {
 
     private(set) var isUnlocked = false
     private(set) var product: Product?
+    /// The price the purchase button shows, from StoreKit (`product.displayPrice`); in a UI run
+    /// with `-AlbumistUITestPrice` that price instead (`UITestSupport.price`, U-06).
+    var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }
     /// A purchase or a restore is in progress (buttons are disabled, the button shows progress).
     private(set) var isPurchasing = false
-    var lastError: String?
+    var lastError: String? {
+        didSet {
+            let next = ErrorAnnouncement.afterSet(errorEvents, new: lastError)
+            if next != errorEvents { errorEvents = next }
+        }
+    }
+    /// For VoiceOver only (senior review 4, V-04; Fable round 1, M2): one more each time an error
+    /// is set, the same words again too, so an error note says each error once (`ErrorNote`).
+    /// Read by nothing that buys, restores or unlocks.
+    private(set) var errorEvents = 0
 
     /// The free albums used, counted per plan (see `FreeAlbumLedger`). Kept in the user
     /// defaults, outside the database, so rebuilding the analysis does not hand out new ones.
@@ -331,6 +345,19 @@ final class Purchases {
 
     func loadProductIfNeeded() async {
         if product == nil { await loadProduct() }
+    }
+
+    /// Loads the price until there is one, with growing pauses (`PurchaseRules.priceRetryDelay`):
+    /// offline when a price button appears, it says the price once the App Store answers. For the
+    /// views that show it in a `.task` (the purchase button, the unlock card of a plan).
+    func loadPriceUntilShown() async {
+        var attempt = 0
+        while displayPrice == nil, !Task.isCancelled {
+            await loadProductIfNeeded()
+            guard displayPrice == nil else { break }
+            try? await Task.sleep(for: .seconds(PurchaseRules.priceRetryDelay(attempt: attempt)))
+            attempt += 1
+        }
     }
 
     /// A transaction that changed (approved, bought elsewhere, refunded, sharing ended). The

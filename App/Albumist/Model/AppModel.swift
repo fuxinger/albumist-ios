@@ -615,6 +615,9 @@ final class AppModel {
     /// An analysis was asked for while a change in "Dein Zuhause" was applied: it starts after,
     /// with what was asked for.
     @ObservationIgnored private var analysisAfterHomeChange: QueuedAnalysis?
+    /// A change of the settings that only changes the suggestions was saved while they could not
+    /// be made again (`remakeSuggestionsForSettings`): made when what held them back ends.
+    @ObservationIgnored private var owedSuggestions = OwedSuggestions()
     struct QueuedAnalysis {
         var scope: OrganizationScope?
         var mode: AnalysisPipeline.Mode
@@ -631,7 +634,16 @@ final class AppModel {
     /// the screen that asked draws again when it is named.
     private var detectedHomePlaceCache: HomePlace?
     @ObservationIgnored private var detectedHomeNameTask: Task<Void, Never>?
-    var execution = ExecutionState()
+    var execution = ExecutionState() {
+        didSet {
+            let next = ErrorAnnouncement.afterChange(executionFailures, old: oldValue.failure, new: execution.failure)
+            if next != executionFailures { executionFailures = next }
+        }
+    }
+    /// For VoiceOver only (senior review 4, V-04; Fable round 1, M2): one more each time a run's
+    /// failure comes, so the screens that show it say it once (`ErrorNote`, the preview's
+    /// `ExecutionAnnouncements`). Read by nothing that plans, runs or undoes.
+    private(set) var executionFailures = 0
     /// The runs that ended since launch, of any plan, also an undo and a quick create: a
     /// preview whose plan was made before the last of them makes it again (`PlanFreshness`).
     private(set) var runsEnded = 0
@@ -1170,20 +1182,59 @@ final class AppModel {
             // lookups or hidden photos need a run.
             if let previous = await pipeline?.update(settings: settings) {
                 runAfterSettingsChange(from: previous, to: settings)
-                // "Album fürs Zuhause vorschlagen" needs no run, only the suggestions again
-                // (review P1-10): the home comes or goes at once. The choices as they are now
-                // are stored first, as before a home change.
-                // A run in progress makes them with the new settings anyway.
-                if previous.frequentPlaces.suggestHome != settings.frequentPlaces.suggestHome, !analysis.isRunning, let pipeline {
-                    do {
-                        try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
-                        _ = try await pipeline.resuggest(always: true)
-                    } catch {
-                        message = .failure(error.localizedDescription)
-                    }
+                // "Album fürs Zuhause vorschlagen" and "Städte als eigene Alben" need no run, only
+                // the suggestions again (review P1-10, finding U-15): the home or the cities come
+                // or go at once. A run the change started makes them itself.
+                if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
+                   !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings) {
+                    await remakeSuggestionsForSettings()
                 }
             }
             await refreshDerived()
+        }
+    }
+
+    /// The suggestions made again for a change of the settings that needs no run (finding U-15),
+    /// under the same guard as a change in "Dein Zuhause": the choices as they are now are stored
+    /// first, and no analysis, plan or rebuild starts meanwhile (one asked for starts after).
+    /// While one of them is busy, they are owed (`OwedSuggestions`) and made when it ends
+    /// (second check of U-15: a run past reading the settings missed the switch, a plan writing
+    /// its choices must not see the suggestions change under it, and a second switch during a
+    /// remake was left out).
+    private func remakeSuggestionsForSettings() async {
+        guard owedSuggestions.saved(free: canChangeHome && pipeline != nil), let pipeline else { return }
+        await remakeSuggestions(pipeline)
+    }
+
+    /// The suggestions owed to a change of the settings (`OwedSuggestions`), once what held
+    /// them back has ended: an analysis, a plan, a remake or a change in "Dein Zuhause".
+    private func makeOwedSuggestions() async {
+        guard owedSuggestions.ended(free: canChangeHome && pipeline != nil), let pipeline else { return }
+        await remakeSuggestions(pipeline)
+    }
+
+    private func remakeSuggestions(_ pipeline: AnalysisPipeline) async {
+        homeChangeRunning = true
+        defer {
+            homeChangeRunning = false
+            startAnalysisAfterHomeChange()
+        }
+        do {
+            try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
+            _ = try await pipeline.resuggest(always: true)
+        } catch {
+            message = .failure(error.localizedDescription)
+        }
+    }
+
+    /// An analysis asked for while the suggestions were made again starts now, with what was
+    /// asked for (its end makes what is owed); without one, suggestions owed meanwhile are made.
+    private func startAnalysisAfterHomeChange() {
+        if let queued = analysisAfterHomeChange {
+            analysisAfterHomeChange = nil
+            startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
+        } else if owedSuggestions.owed {
+            Task { await makeOwedSuggestions() }
         }
     }
 
@@ -1397,6 +1448,9 @@ final class AppModel {
             // library and the settings anew (before: "Analyse fertig", and the next run about
             // 20 s later, in the background only once the app was opened again).
             if end.next == .followUp { startAnalysis() }
+            // Suggestions owed to a change of the settings saved while this run, a plan or a
+            // rebuild was busy (U-15): made now, or after the next run if one started.
+            await makeOwedSuggestions()
             if reason == .accessRevoked {
                 // Shown as it is now (limited or none), so the overview offers the way back.
                 access = await library.access()
@@ -2041,6 +2095,8 @@ final class AppModel {
         analysis.waiting = nil
         analysisBar = barBefore
         updateCard()
+        // Suggestions owed to a change of the settings saved meanwhile (U-15), as after a run in the app.
+        await makeOwedSuggestions()
         guard let ran = report else {
             tripChangeLedger.runSettled(generation)
             return (false, end.next, generation)
@@ -2700,10 +2756,7 @@ final class AppModel {
         defer {
             assertion.end()
             homeChangeRunning = false
-            if let queued = analysisAfterHomeChange {
-                analysisAfterHomeChange = nil
-                startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
-            }
+            startAnalysisAfterHomeChange()
         }
         do {
             // The choices as they are now, before the change: a suggestion chosen a moment ago is
@@ -2903,7 +2956,11 @@ final class AppModel {
     /// due; a try that came due during the plan starts here.
     private func releaseExecution() {
         executionClaimed = false
-        guard analysis.needsResume, !analysis.isRunning, runMayStartNow, retry.startsOnRelease(now: .now) else { return }
+        guard analysis.needsResume, !analysis.isRunning, runMayStartNow, retry.startsOnRelease(now: .now) else {
+            // No run after the plan: suggestions owed to a change of the settings meanwhile (U-15).
+            if owedSuggestions.owed { Task { await makeOwedSuggestions() } }
+            return
+        }
         startAnalysis()
     }
 
@@ -3621,6 +3678,13 @@ final class AppModel {
             (PlanReceipt(plan: plan, inventory: inventory, ranks: previewRanks),
              undos.map { PlanReceipt(plan: $0, inventory: inventory, ranks: previewRanks) })
         }
+    }
+
+    /// The plan was taken back in part before: what is offered now is the rest (the receipt's
+    /// "Rest rückgängig machen"; second check of U-12).
+    func undoneInPart(_ plan: ChangePlan) async -> Bool {
+        guard !undonePlans.contains(plan.id) else { return false }
+        return !((try? await store?.reverts(of: plan.id)) ?? []).isEmpty
     }
 
     /// "Ältere anzeigen" in the history.

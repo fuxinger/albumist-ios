@@ -27,7 +27,7 @@ struct DecisionLifecycleTests {
 
     /// Munich everyday life, trips to Rome and Paris, screenshots, and an existing album
     /// "Sommer in Rom" that already holds part of the Rome trip.
-    func world() async throws -> World {
+    func world(language: TitleLanguage = .german) async throws -> World {
         var lib = LibraryBuilder()
         lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1,
                   skipping: [("2025-09-03", "2025-09-08"), ("2026-05-12", "2026-05-19")])
@@ -43,7 +43,7 @@ struct DecisionLifecycleTests {
         let smart = CollectionSnapshot(id: "smart", title: "Favoriten", kind: .smartAlbum, capabilities: [], assetIDs: Set(rome.prefix(3)))
         let initial = CollectionInventory([existing, smart])
         var settings = OrganizationSettings()
-        settings.titleLanguage = .german
+        settings.titleLanguage = language
         let store = try AlbumistStore(url: nil)
         let reader = InMemoryLibraryReader(assets: lib.assets, inventory: initial)
         let pipeline = AnalysisPipeline(

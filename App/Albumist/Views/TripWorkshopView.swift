@@ -322,6 +322,7 @@ struct TripWorkshopView: View {
             .buttonStyle(PrimaryButtonStyle())
             .disabled(busy)
             .tripChangeWaitHint(model.tripChangeWait)
+            .accessibilityShowsLargeContentViewer()
             .accessibilityIdentifier("workshop.split")
             // The bar covers the end of the list, so it says itself why the button waits.
             TripChangeWaitNote(identifier: "workshop.split.busyNote")
@@ -336,6 +337,7 @@ struct TripWorkshopView: View {
         .floatingPanel()
         .padding(.horizontal, Theme.Spacing.m)
         .padding(.bottom, Theme.Spacing.s)
+        .pinnedBar()
     }
 
     /// A neighbouring trip at an end of the timeline (the one before at the top, the one after at

@@ -44,7 +44,7 @@ struct ChangeCoversSourceTests {
                               + "{letmade=awaitmodel.historyCovers(model.history,interrupted:model.interruptedPlan)guard!Task.isCancelledelse{return}"
                               + "covers=made}"))
         #expect(view.contains("InterruptedHistoryRow(plan:interrupted,cover:covers[interrupted.id])"))
-        #expect(view.contains("HistoryRow(plan:plan,cover:covers[plan.id])"))
+        #expect(view.contains("HistoryRow(plan:plan,cover:covers[plan.id],undoQuestion:$undoQuestion)"))
         let inputs = Self.squeezed(try Self.body(["func changeCoverInputs("], in: Self.model))
         #expect(inputs.contains("ChangeCoverInputs(plans:plans.map(\\.id)+(interrupted.map{[$0.id]}??[]),facts:factsVersion)"))
         let history = Self.squeezed(try Self.body(["func historyCovers("], in: Self.model))
@@ -76,7 +76,8 @@ struct ChangeCoversSourceTests {
         #expect(row.contains("ifmodel.undonePlans.contains(plan.id){Label(\"Rückgängiggemacht\",systemImage:\"arrow.uturn.backward\").font(.footnote)"
                              + ".foregroundStyle(.noteText)}"))
         #expect(row.contains("}.fixedSize(horizontal:false,vertical:true)}.padding(.vertical,Theme.Spacing.xs)}"))
-        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\")}"))
+        // Its swipe and long press to take the change back (U-12, `HistoryRowUndo`) after it.
+        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\").modifier(HistoryRowUndo(plan:plan,question:$undoQuestion))}"))
     }
 
     /// The change cut off on its way shows the cover of what it sets out to do beside when and how

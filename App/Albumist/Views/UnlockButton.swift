@@ -21,7 +21,7 @@ struct UnlockButton: View {
 
     @ViewBuilder
     private var button: some View {
-        let state = PurchaseRules.unlockButton(hasPrice: purchases.product != nil, isPurchasing: purchases.isPurchasing)
+        let state = PurchaseRules.unlockButton(hasPrice: purchases.displayPrice != nil, isPurchasing: purchases.isPurchasing)
         Button {
             Task { await purchases.purchase() }
         } label: {
@@ -30,8 +30,8 @@ struct UnlockButton: View {
                 ProgressView().tint(prominent ? Theme.onAccent : nil)
                     .accessibilityLabel(Text("Kauf läuft"))
             case .buy:
-                if let product = purchases.product {
-                    Text("Für \(product.displayPrice) freischalten")
+                if let price = purchases.displayPrice {
+                    Text("Für \(price) freischalten")
                 }
             case .loadingPrice:
                 HStack(spacing: Theme.Spacing.s) {
@@ -43,14 +43,6 @@ struct UnlockButton: View {
         }
         .disabled(!state.isEnabled)
         .accessibilityIdentifier("unlock.buy")
-        .task {
-            var attempt = 0
-            while purchases.product == nil, !Task.isCancelled {
-                await purchases.loadProductIfNeeded()
-                guard purchases.product == nil else { break }
-                try? await Task.sleep(for: .seconds(PurchaseRules.priceRetryDelay(attempt: attempt)))
-                attempt += 1
-            }
-        }
+        .task { await purchases.loadPriceUntilShown() }
     }
 }

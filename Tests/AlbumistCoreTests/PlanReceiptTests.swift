@@ -131,4 +131,21 @@ struct PlanReceiptTests {
         #expect(PlanReceipt.Kind(plan([takeOut, delete], reverts: AlbumistID("earlier"))) == .undone)
         #expect(PlanReceipt.Kind(plan([], reverts: AlbumistID("earlier"))) == .undone)
     }
+
+    /// U-12: the receipt's button and the history row's swipe and long press offer
+    /// "Rückgängig machen" by one rule: a change that went through, not an undo itself, not
+    /// taken back yet.
+    @Test func undoIsOfferedOnlyForAChangeThatCanBeTakenBack() {
+        func plan(_ status: PlanStatus, reverts: AlbumistID? = nil) -> ChangePlan {
+            ChangePlan(id: AlbumistID("p"), createdAt: Date(), confirmedAt: Date(), status: status, baseline: [:],
+                       baselineCollectionIDs: [], steps: [], conflicts: [], notes: [], resolvedKeys: [:], reverts: reverts)
+        }
+        #expect(PlanReceipt.offersUndo(plan(.completed), undone: false))
+        #expect(PlanReceipt.offersUndo(plan(.completedWithErrors), undone: false))
+        #expect(!PlanReceipt.offersUndo(plan(.completed), undone: true))
+        #expect(!PlanReceipt.offersUndo(plan(.completed, reverts: AlbumistID("earlier")), undone: false))
+        for status in [PlanStatus.draft, .confirmed, .running, .cancelled] {
+            #expect(!PlanReceipt.offersUndo(plan(status), undone: false), "\(status)")
+        }
+    }
 }

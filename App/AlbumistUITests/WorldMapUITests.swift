@@ -183,6 +183,7 @@ final class WorldMapUITests: XCTestCase {
         guard tap(page("worldmap.countryList"), "all countries as a list") else { return }
         UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas with its list of countries", timeout: 30)
         shot("w4-atlas")
+        atlasTiles()
 
         // The card, the map and a trip's sheet dark and at the largest text (the library stays
         // analysed across the launches).
@@ -199,6 +200,13 @@ final class WorldMapUITests: XCTestCase {
             if tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) {
                 UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
                 shot("w7-trip-\(look)")
+                // The film's station card dark and at the largest text (second review 30.11.2026).
+                if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)"),
+                   UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 15) {
+                    shot("w8-film-\(look)")
+                    tap(page("worldmap.film.close"), "close film \(look)")
+                }
+                atlasShot(look)
             }
         }
     }
@@ -224,10 +232,14 @@ final class WorldMapUITests: XCTestCase {
         guard tap(page("worldmap.trip"), "map trip row", timeout: 15) else { return }
         guard UITestWait.appears(page("worldmap.sheet.close"), "trip sheet", timeout: 10) else { return }
         shot("w2-trip")
-        if page("worldmap.play").exists {
+        let playedAFilm = page("worldmap.play").exists
+        if playedAFilm {
             tap(page("worldmap.play"), "play trip")
             UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 15)
             shot("w3-film")
+            // On the way to the next station: the camera travels and the route stays drawn.
+            _ = UITestWait.holds(timeout: 4.5, interval: 0.5) { false }
+            shot("w3b-film-way")
             tap(page("worldmap.film.close"), "close film")
         } else if page("worldmap.story").exists {
             tap(page("worldmap.story"), "photo story")
@@ -240,5 +252,47 @@ final class WorldMapUITests: XCTestCase {
         UITestWait.appears(page("worldmap.sheet.close"), "trip sheet again", timeout: 15)
         tap(page("worldmap.sheet.close"), "back to the trips")
         UITestWait.appears(page("worldmap.trip"), "trip list", timeout: 10)
+        // "Abspielen" in a trip's row plays it at once (A69), and the list comes back after. A
+        // library whose trip played above has a film, so its row must have the button.
+        if page("worldmap.trip.play").waitForExistence(timeout: 5) {
+            shot("w2b-trip-list-play")
+            tap(page("worldmap.trip.play"), "play from the trip list")
+            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 15)
+            tap(page("worldmap.film.close"), "close film from the trip list")
+            UITestWait.appears(page("worldmap.trip"), "trip list after the film", timeout: 15)
+        } else if playedAFilm {
+            XCTFail("A trip plays as a film, but no row has \"Abspielen\"")
+        } else {
+            print("UI_STEP_MISSING play from the trip list (no trip plays as a film)")
+        }
+    }
+
+    /// The tiles open the map (A69): "Reisen" at all trips, the longest trip at its own sheet
+    /// with its main button; closing comes back to the atlas.
+    private func atlasTiles() {
+        atlasTile("atlas.tile.trips", "trips") { UITestWait.appears(self.page("worldmap.trip"), "trip list from the atlas tile", timeout: 30) }
+        atlasTile("atlas.tile.longest", "longest trip") {
+            UITestWait.appears(self.page("worldmap.sheet.close"), "longest trip's sheet", timeout: 30)
+                && (self.page("worldmap.play").waitForExistence(timeout: 5) || self.page("worldmap.story").exists)
+        }
+    }
+
+    /// The atlas's tiles with their arrows (A69), from a trip's sheet.
+    private func atlasShot(_ look: String) {
+        guard tap(page("worldmap.sheet.close"), "back to the trips \(look)"),
+              tap(page("worldmap.countryList"), "atlas \(look)", timeout: 10),
+              UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas \(look)", timeout: 30) else { return }
+        // At the largest text the map and the number fill the screen: up to the tiles first.
+        let tile = page("atlas.tile.trips")
+        for _ in 0..<4 where !(tile.exists && tile.isHittable) { app.swipeUp() }
+        shot("w9-atlas-\(look)")
+    }
+
+    /// Taps an atlas tile and checks where the map opened, then closes the map.
+    private func atlasTile(_ identifier: String, _ name: String, opened: () -> Bool) {
+        guard tap(page(identifier), "atlas tile \(name)", timeout: 10) else { return }
+        XCTAssertTrue(opened(), "The atlas tile \(name) did not open the map where it should")
+        tap(page("worldmap.close"), "close the map from the atlas tile \(name)")
+        UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas again after \(name)", timeout: 15)
     }
 }

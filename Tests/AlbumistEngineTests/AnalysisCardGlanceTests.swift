@@ -148,8 +148,9 @@ struct AnalysisCardGlanceTests {
     }
 
     /// When iOS refused the background time, the analysis goes on only while Albumist is open:
-    /// then the card's short line says "Läuft, solange Albumist offen ist" in place of the
-    /// finish time (which stays in Details), while it runs and not during Apple's countdown
+    /// then the card's short line says the finish time on that condition ("Fertig gegen 23:40,
+    /// wenn Albumist offen bleibt") with a tip what helps (usability review U-09), or, without a
+    /// time yet, "Läuft, solange Albumist offen ist"; while it runs and not during Apple's countdown
     /// (that says why it waits); VoiceOver says it too, in the same place. The card reads the
     /// background nowhere else: every other word on it stays in Details (decision of 20.11.:
     /// the card keeps five parts).
@@ -161,13 +162,19 @@ struct AnalysisCardGlanceTests {
 
         // The short line: Apple's countdown, else the refused background, else the finish time.
         let lines = try Self.code(["struct AnalysisProgressCard", "private var statusLines: some View"], keepStrings: true)
-        let chain = #/(?s)if\s+appleWait\s*\{.*?\}\s*else\s+if\s+runsOnlyWhileOpen\s*\{\s*Text\(\s*"Läuft, solange Albumist offen ist"\s*\).*?\}\s*else\s+if\s+let\s+finish\s*=\s*model\.analysisFinish\s*\{\s*Text\(\s*AnalysisText\.finish\(\s*finish\s*\)\s*\)/#
+        let chain = #/(?s)if\s+appleWait\s*\{.*?\}\s*else\s+if\s+runsOnlyWhileOpen\s*\{.*?if\s+let\s+finish\s*=\s*model\.analysisFinish\s*\{\s*Text\(\s*AnalysisText\.finishWhileOpen\(\s*finish\s*\)\s*\).*?Text\(\s*"Tipp: iPhone ans Ladekabel legen und Albumist offen lassen\."\s*\)\s*\}\s*else\s*\{\s*Text\(\s*"Läuft, solange Albumist offen ist"\s*\).*?\}\s*\}\s*else\s+if\s+let\s+finish\s*=\s*model\.analysisFinish\s*\{\s*Text\(\s*AnalysisText\.finish\(\s*finish\s*\)\s*\)/#
         #expect(lines.contains(chain), "\(lines)")
 
         // VoiceOver: the same words in place of the finish time.
         let spoken = try Self.code(["struct AnalysisProgressCard", "private var accessibilityValue: String"], keepStrings: true)
-        let spokenChain = #/(?s)if\s+runsOnlyWhileOpen\s*\{\s*parts\.append\(\s*String\(\s*localized:\s*"Läuft, solange Albumist offen ist"\s*\)\s*\)\s*\}\s*else\s+if\s+case\s+\.running\s*=\s*state\s*,\s*let\s+finish\s*=\s*model\.analysisFinish/#
+        let spokenChain = #/(?s)if\s+runsOnlyWhileOpen\s*\{\s*if\s+let\s+finish\s*=\s*model\.analysisFinish\s*\{\s*parts\.append\(\s*AnalysisText\.finishWhileOpen\(\s*finish\s*\)\s*\)\s*\}\s*else\s*\{\s*parts\.append\(\s*String\(\s*localized:\s*"Läuft, solange Albumist offen ist"\s*\)\s*\)\s*\}\s*\}\s*else\s+if\s+case\s+\.running\s*=\s*state\s*,\s*let\s+finish\s*=\s*model\.analysisFinish/#
         #expect(spoken.contains(spokenChain), "\(spoken)")
+        // The tip is heard too, last, only beside the finish time (second check of U-09).
+        let percent = try #require(spoken.range(of: "% fertig"))
+        let tip = try #require(spoken.range(of: "Tipp: iPhone ans Ladekabel legen und Albumist offen lassen."), "\(spoken)")
+        #expect(percent.upperBound < tip.lowerBound, "last")
+        let beside = try #require(spoken.range(of: "if runsOnlyWhileOpen, model.analysisFinish != nil {"), "\(spoken)")
+        #expect(beside.upperBound < tip.lowerBound && spoken[beside.upperBound..<tip.lowerBound].count < 60)
 
         // Said nowhere else on the card, and the background read nowhere else.
         let card = try Self.code(["struct AnalysisProgressCard"], keepStrings: true)

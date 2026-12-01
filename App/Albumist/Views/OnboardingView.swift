@@ -94,13 +94,32 @@ struct OnboardingView: View {
                 .accessibilityAddTraits(.isHeader)
             // Said where the user agrees (decision Fuchs 18.11.2026, review P2-03): place names come
             // from Apple, on by default, switch in the settings.
-            Text("Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen. Die Analyse passiert nur auf diesem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.")
+            // The same sentences, one promise per line with its symbol, as on the welcome
+            // (usability review U-08: eight grey lines, the main promise lost in them). The
+            // words are the edited ones and checked word for word (`PromiseWordingTests`).
+            Text("Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // Testers asked exactly here whether "full access" means the app may delete.
-            Label("Albumist löscht und verändert nie ein Foto. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.", systemImage: "checkmark.shield")
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                Label {
+                    Text("Die Analyse passiert nur auf diesem Gerät.").fontWeight(.semibold)
+                } icon: {
+                    Image(systemName: "lock.iphone").foregroundStyle(Theme.accent)
+                }
+                Label {
+                    Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.")
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent)
+                }
+                // Testers asked exactly here whether "full access" means the app may delete.
+                Label {
+                    Text("Albumist löscht und verändert nie ein Foto. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
+                } icon: {
+                    Image(systemName: "checkmark.shield").foregroundStyle(Theme.accent)
+                }
+            }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
             switch model.access {
             case .denied, .restricted:
                 Card {
@@ -217,12 +236,15 @@ private struct OnboardingPage<Content: View, Footer: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(.center, for: .alignment)
         .safeAreaInset(edge: .bottom) {
+            // One button at a time (each page's footer), large on a long press.
             footer
+                .accessibilityShowsLargeContentViewer()
                 .frame(maxWidth: 560)
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.vertical, Theme.Spacing.m)
                 .frame(maxWidth: .infinity)
                 .background(Theme.background)
+                .pinnedBar()
         }
     }
 }

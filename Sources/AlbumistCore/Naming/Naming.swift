@@ -68,22 +68,24 @@ public struct DateRangeFormatter: Sendable {
     }
 
     /// A trip's time in the words people use for it (first device test 15.11.: "05.08.–18.08.2023"
-    /// read like a form, and the Photos album grid cut it off):
-    /// - one day:            `12. Juli 2026` / `12 July 2026`
+    /// read like a form, and the Photos album grid cut it off). English is American (en-US, like the
+    /// app; senior review 5, E-03: it was "12 July 2026"), a fixed pattern, whatever the region:
+    /// - one day:            `12. Juli 2026` / `July 12, 2026`
     /// - one month:          `Mai 2025` / `May 2025`
     /// - several months:     `Juli–August 2025` / `July–August 2025`
     /// - across the new year: `Dezember 2024 – Januar 2025` / `December 2024 – January 2025`
-    /// `precise` names the days too (`3.–5. Mai 2025`, `30. Juni – 2. Juli 2026`), for two
-    /// trips that would otherwise get the same title.
+    /// `precise` names the days too (`3.–5. Mai 2025` / `May 3–5, 2025`, `30. Juni – 2. Juli 2026` /
+    /// `June 30 – July 2, 2026`), for two trips that would otherwise get the same title.
     public func period(start: Date, end: Date, precise: Bool = false) -> String {
         let (a, b) = days(start, end)
         let german = language == .german
-        func day(_ p: (y: Int, m: Int, d: Int)) -> String { german ? "\(p.d). \(monthName(p.m))" : "\(p.d) \(monthName(p.m))" }
-        if a == b { return "\(day(a)) \(a.y)" }
+        func day(_ p: Day) -> String { german ? "\(p.d). \(monthName(p.m))" : "\(monthName(p.m)) \(p.d)" }
+        func dated(_ p: Day) -> String { german ? "\(day(p)) \(p.y)" : "\(day(p)), \(p.y)" }
+        if a == b { return dated(a) }
         if precise {
-            if a.y == b.y && a.m == b.m { return german ? "\(a.d).–\(b.d). \(monthName(a.m)) \(a.y)" : "\(a.d)–\(b.d) \(monthName(a.m)) \(a.y)" }
-            if a.y == b.y { return "\(day(a)) – \(day(b)) \(a.y)" }
-            return "\(day(a)) \(a.y) – \(day(b)) \(b.y)"
+            if a.y == b.y && a.m == b.m { return german ? "\(a.d).–\(b.d). \(monthName(a.m)) \(a.y)" : "\(monthName(a.m)) \(a.d)–\(b.d), \(a.y)" }
+            if a.y == b.y { return german ? "\(day(a)) – \(day(b)) \(a.y)" : "\(day(a)) – \(day(b)), \(a.y)" }
+            return "\(dated(a)) – \(dated(b))"
         }
         if a.y == b.y && a.m == b.m { return "\(monthName(a.m)) \(a.y)" }
         if a.y == b.y { return "\(monthName(a.m))–\(monthName(b.m)) \(a.y)" }
@@ -107,7 +109,7 @@ public struct DateRangeFormatter: Sendable {
         case (.german, .winter): "Winter"
         case (.english, .spring): "Spring"
         case (.english, .summer): "Summer"
-        case (.english, .autumn): "Autumn"
+        case (.english, .autumn): "Fall" // en-US (senior review 5, E-03: was "Autumn")
         case (.english, .winter): "Winter"
         }
     }

@@ -54,6 +54,27 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Karten-Prototyp** (Sandbox-Seite) vor der ersten Einreichung entfernt (`APP_REVIEW_NOTES.md`).
 - [ ] **Featuring-Bewerbung** mindestens 3 Wochen, besser bis 3 Monate vorher
       (`docs/launch/FEATURING_NOMINATION.md`).
+- [ ] **Öffentlicher TestFlight-Link für die Redaktion** (F-04, vor der Featuring-Bewerbung; Apple:
+      „We don't feature games that we haven't played“). In App Store Connect › TestFlight eine
+      **externe Gruppe** anlegen (z. B. „Redaktion“), unter „Testinformationen“ Beschreibung,
+      Feedback-E-Mail, Kontakt und Datenschutz-URL ausfüllen, einen Build zuordnen und zur
+      **Beta-App-Prüfung** einreichen (beim ersten Build ein bis zwei Tage). Danach „Öffentlichen Link
+      aktivieren“, Höchstzahl klein halten (z. B. 100). Ein Build läuft nach 90 Tagen ab: vor dem
+      Absenden und bis zum Featuring-Datum einen frischen Build in der Gruppe haben, sonst ist der Link
+      leer. Der Kauf ist in TestFlight kostenlos (Sandbox). Feedback aus dieser Gruppe kommt mit der
+      täglichen Abholung wie das der eingeladenen Tester. Entscheidung von Fuchs, weil der Link für
+      jeden offen ist, der ihn hat.
+- [ ] **Quellordner für Werbegrafik** (F-14): Apple fragt beim Featuring Bilder per E-Mail an,
+      oft kurzfristig. Ordner nach `PRESS_KIT.md` Abschnitt 10 (Icon 1024 px und Ebenen,
+      Bildschirmfotos ohne Rahmen und Text, Kopfbild) außerhalb des öffentlichen Repos füllen.
+      **Rollen-E-Mails prüfen:** In App Store Connect die Benachrichtigungen des eigenen Kontos (Name
+      oben rechts) öffnen: Mails zu App-Status, Featuring und Marketing sind an, und die hinterlegte
+      Adresse wird gelesen (auch den Spam-Ordner einmal prüfen).
+- [ ] **Nur bei Einreichung ab April 2027: Bildschirmfotos für „iPhone Duo“** (F-16). Laut Apples
+      Seite „Screenshot specifications“ (gelesen in der Featuring-Prüfung 30.11.2026) sind sie ab April
+      2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.2
+      (`.github/toolchain.json`). Vor dem Einreichen die Seite erneut lesen. Albumist ist nur für
+      iPhone hochkant gebaut und nie auf Duo geprüft; die Anpassung steht auf „Später / 1.1“.
 - [ ] **Notiz für App Review** aus `docs/launch/APP_REVIEW_NOTES.md` (DE oder EN) einfügen, kein Login nötig.
 - [ ] **Bildschirmaufnahme** nach dem Drehbuch in `APP_REVIEW_NOTES.md` (echte Mediathek, ca. 60 s)
       aufnehmen und in der Prüfnotiz verlinken oder als Anhang hochladen (K6).

@@ -1,0 +1,294 @@
+{
+ "what": "PR #55 at 7bd7f2a7, UI flow: cancelled by hand while four jobs waited for Macs",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 30.11.2026 after the event, at about 20:25 UTC:",
+  "run 46472044986 as of attempt 1 (GET actions/runs/46472044986/attempts/1),",
+  "the jobs of that attempt, the annotations of its red jobs, the pull requests it lists,",
+  "the newest runs of its workflow on its branch;",
+  "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
+ ],
+ "answers": {
+  "actions/runs/46472044986": {
+   "id": 46472044986,
+   "path": ".github/workflows/ui.yml",
+   "workflow_id": 417922234,
+   "run_number": 472,
+   "run_attempt": 1,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "head_sha": "7bd7f2a77e682bfd6fc8049ced04c19b54b84fb0",
+   "head_branch": "claude/project-thread-24cm1r",
+   "head_repository": {"full_name": "fuxinger/albumist-ios"},
+   "repository": {"full_name": "fuxinger/albumist-ios"},
+   "pull_requests": [{"number": 55, "head": {"sha": "7bd7f2a77e682bfd6fc8049ced04c19b54b84fb0"}}],
+   "created_at": "2026-11-30T17:19:37Z",
+   "updated_at": "2026-11-30T18:17:58Z"
+  },
+  "actions/runs/46472044986/attempts/1/jobs": {
+   "total_count": 13,
+   "jobs": [
+    {"id": 142036209647, "name": "UI plan (which groups run)", "status": "completed", "conclusion": "success", "runner_id": 1000005726},
+    {"id": 142036212160, "name": "Dependabot: UI by hand", "status": "completed", "conclusion": "skipped", "runner_id": null},
+    {
+     "id": 142037310657,
+     "name": "Core and app tests hard (macOS)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-11-30T17:21:16Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_name": "",
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {"id": 142037310785, "name": "UI build", "status": "completed", "conclusion": "success", "runner_id": 1000005735},
+    {"id": 142037310819, "name": "Core tests (Linux)", "status": "completed", "conclusion": "success", "runner_id": 1000005728},
+    {"id": 142037314396, "name": "UI known red (verdict will be red)", "status": "completed", "conclusion": "skipped", "runner_id": null},
+    {
+     "id": 142051209904,
+     "name": "UI accessibility (small iPhone) [accessibility app 4179327b8b90 tests 06f73678da8f]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_name": "",
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {
+     "id": 142051209975,
+     "name": "UI device conditions [device app 4179327b8b90 tests 672f5ad2763e]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_name": "",
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {
+     "id": 142051210038,
+     "name": "UI other flows, purchase and search [flow-other app 4179327b8b90 tests e1900ebc1682]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 1000005742,
+     "started_at": "2026-11-30T17:56:50Z",
+     "completed_at": "2026-11-30T18:16:36Z",
+     "runner_name": "GitHub Actions 1000005742",
+     "labels": ["xcode-27"],
+     "steps": [
+      {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:56:50Z"},
+      {"name": "Note when the job started", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:56:52Z"},
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:56:52Z"
+      },
+      {"name": "Select pinned Xcode", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:56:55Z"},
+      {"name": "Boot simulator (in the background)", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:57:01Z"},
+      {"name": "Download build products", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:57:01Z"},
+      {"name": "Unpack build products", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:57:02Z"},
+      {"name": "Wait for the simulator", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:57:03Z"},
+      {"name": "Built tests present", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T17:59:12Z"},
+      {"name": "Run UI tests", "status": "completed", "conclusion": "cancelled", "started_at": "2026-11-30T17:59:16Z"},
+      {
+       "name": "No test result (simulator or XCTest failed in every pass)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:11Z"
+      },
+      {"name": "Job summary", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T18:16:11Z"},
+      {"name": "Upload video of the sorting show", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T18:16:12Z"},
+      {"name": "Upload results", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T18:16:12Z"},
+      {"name": "Upload test output", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T18:16:12Z"},
+      {"name": "Keep the retry record for the run summary", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T18:16:14Z"},
+      {"name": "Wait before the second try of the retry record", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T18:16:15Z"},
+      {"name": "Keep the retry record for the run summary (second try)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T18:16:15Z"},
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:15Z"
+      },
+      {"name": "Complete job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T18:16:16Z"}
+     ]
+    },
+    {
+     "id": 142051210047,
+     "name": "UI full flow, video, atlas and library [flow-full app 4179327b8b90 tests 6e4f13e3d497]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_name": "",
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {
+     "id": 142072858224,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": null,
+     "started_at": "2026-11-30T18:15:59Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_name": null,
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {"id": 142073252629, "name": "UI summary (retries and flaky tests)", "status": "completed", "conclusion": "success", "runner_id": 1000005744},
+    {
+     "id": 142073256497,
+     "name": "UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick)) && 'quick') || ((((github.event_name == 'schedule') && 'night') || 'full'))))) }})",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": null,
+     "started_at": "2026-11-30T18:16:36Z",
+     "completed_at": "2026-11-30T18:16:36Z",
+     "runner_name": null,
+     "labels": ["ubuntu-24.04"],
+     "steps": []
+    }
+   ]
+  },
+  "check-runs/142037310657/annotations": [{"annotation_level": "failure", "title": "", "message": "The run was canceled by @fuxinger."}],
+  "check-runs/142051209904/annotations": [{"annotation_level": "failure", "title": "", "message": "The run was canceled by @fuxinger."}],
+  "check-runs/142051209975/annotations": [{"annotation_level": "failure", "title": "", "message": "The run was canceled by @fuxinger."}],
+  "check-runs/142051210038/annotations": [
+   {"annotation_level": "failure", "title": "", "message": "The run was canceled by @fuxinger."},
+   {"annotation_level": "failure", "title": "", "message": "The operation was canceled."}
+  ],
+  "check-runs/142051210047/annotations": [{"annotation_level": "failure", "title": "", "message": "The run was canceled by @fuxinger."}],
+  "check-runs/142072858224/annotations": [],
+  "check-runs/142073256497/annotations": [],
+  "pulls/55": {
+   "number": 55,
+   "state": "open",
+   "draft": false,
+   "head": {"sha": "7bd7f2a77e682bfd6fc8049ced04c19b54b84fb0", "ref": "claude/project-thread-24cm1r", "repo": {"full_name": "fuxinger/albumist-ios"}},
+   "base": {"ref": "main"}
+  },
+  "actions/workflows/417922234/runs": {
+   "total_count": 16,
+   "workflow_runs": [
+    {
+     "id": 46472044986,
+     "run_number": 472,
+     "status": "completed",
+     "head_sha": "7bd7f2a77e682bfd6fc8049ced04c19b54b84fb0",
+     "created_at": "2026-11-30T17:19:37Z"
+    },
+    {
+     "id": 46463243609,
+     "run_number": 470,
+     "status": "completed",
+     "head_sha": "7bd7f2a77e682bfd6fc8049ced04c19b54b84fb0",
+     "created_at": "2026-11-30T16:33:22Z"
+    },
+    {
+     "id": 46461954602,
+     "run_number": 469,
+     "status": "completed",
+     "head_sha": "6189ab7545ebb8db1d7fc7a656031bd49b97482d",
+     "created_at": "2026-11-30T16:26:44Z"
+    },
+    {
+     "id": 46448252131,
+     "run_number": 467,
+     "status": "completed",
+     "head_sha": "54c6c4f1498bb119e125f0d83fafe54c7f8dd340",
+     "created_at": "2026-11-30T15:15:43Z"
+    },
+    {
+     "id": 46342935079,
+     "run_number": 447,
+     "status": "completed",
+     "head_sha": "64ad98ab4488b02b8ffce995acff9e7c508db026",
+     "created_at": "2026-11-30T02:46:22Z"
+    },
+    {
+     "id": 46340996852,
+     "run_number": 445,
+     "status": "completed",
+     "head_sha": "c653642dee92e8cf5637e6be51c0af6578a019cd",
+     "created_at": "2026-11-30T02:27:32Z"
+    },
+    {
+     "id": 46339676525,
+     "run_number": 444,
+     "status": "completed",
+     "head_sha": "c653642dee92e8cf5637e6be51c0af6578a019cd",
+     "created_at": "2026-11-30T02:14:52Z"
+    },
+    {
+     "id": 46338412873,
+     "run_number": 443,
+     "status": "completed",
+     "head_sha": "894fa6c90adcc4c7c96c84d619a5960d984c42d0",
+     "created_at": "2026-11-30T02:02:35Z"
+    },
+    {
+     "id": 46321165863,
+     "run_number": 434,
+     "status": "completed",
+     "head_sha": "e13a437ae602bac89094a00fa14755ab2ae445eb",
+     "created_at": "2026-11-29T23:03:23Z"
+    },
+    {
+     "id": 46320660516,
+     "run_number": 433,
+     "status": "completed",
+     "head_sha": "c754cd2bcaf69af547a9972e5981f0bc984472cf",
+     "created_at": "2026-11-29T22:57:58Z"
+    },
+    {
+     "id": 46320003496,
+     "run_number": 432,
+     "status": "completed",
+     "head_sha": "76b3d8e96b5c0867e4eab92fbb921275c1db164a",
+     "created_at": "2026-11-29T22:50:30Z"
+    },
+    {
+     "id": 46318378863,
+     "run_number": 431,
+     "status": "completed",
+     "head_sha": "dc4d82b7e70a86577013788b7130e45f5d71e41f",
+     "created_at": "2026-11-29T22:32:46Z"
+    },
+    {
+     "id": 46315729157,
+     "run_number": 430,
+     "status": "completed",
+     "head_sha": "dc4d82b7e70a86577013788b7130e45f5d71e41f",
+     "created_at": "2026-11-29T22:04:58Z"
+    },
+    {
+     "id": 46315652333,
+     "run_number": 429,
+     "status": "completed",
+     "head_sha": "3a575c52f8f9ee796e6a7d2a5fc925c1104b3606",
+     "created_at": "2026-11-29T22:04:11Z"
+    },
+    {
+     "id": 46315442282,
+     "run_number": 428,
+     "status": "completed",
+     "head_sha": "51bbe9b17d274345b3b37ca8e6134281d9bfb958",
+     "created_at": "2026-11-29T22:02:02Z"
+    },
+    {
+     "id": 46315021345,
+     "run_number": 427,
+     "status": "completed",
+     "head_sha": "ed2e4e54d70fe0e333d232b4c44bdcf64fb42c8c",
+     "created_at": "2026-11-29T21:57:32Z"
+    }
+   ]
+  }
+ }
+}

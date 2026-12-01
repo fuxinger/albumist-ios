@@ -1,0 +1,87 @@
+name: Requeue jobs without a Mac
+# GitHub cancels a job for which it found no Mac for a while ("The job was not acquired by Runner
+# of type hosted even after multiple attempts", BEFUNDE Z28). Such a job ran no step, so no test
+# ran in it, but its run is red: on 30.11.2026 two UI runs of PR #53, a CI run of PR #55 and the
+# daily TestFlight build. When a watched run has ended red, this restarts exactly those jobs with
+# "Re-run failed jobs", counted and visible (.github/scripts/requeue_no_runner.py has the rules;
+# count and query: docs/TESTFLIGHT.md, "Jobs ohne Mac"). Machinery, not a re-run until green
+# (CLAUDE.md): a red job that ran a step blocks the restart, unless it only judges or collects
+# (the verdicts and summaries the script lists per workflow); at most two restarts per run; never
+# a fork, an outdated commit, a run with a newer one, or a run cancelled as a whole.
+#
+# GitHub starts workflow_run only from this file's copy on the default branch: on a branch or in
+# a pull request it does nothing until it is merged.
+#
+# Watched (the trigger matches a workflow's name:): the workflows with a Mac job that a merge, an
+# upload or the morning's look at the night waits for. In each, restarting a job that ran no step
+# hides no test result:
+#   UI flow (ui.yml): pull requests, main, the nightly UI run. Besides the lost groups only the
+#     verdict and the summary may be red: they judge results by app and test code, and the
+#     verdict counts a core-macos job without a step as machinery (earlier_attempts.py). A red
+#     "UI known red" blocks: its verdict is red anyway, a restart would only take Macs (A71).
+#   CI (ci.yml): its Mac job "iOS build and tests (macOS)"; no other red job is allowed.
+#   TestFlight (testflight.yml), the daily build's run too: its CI, UI flow and stress pass run
+#     inside it (workflow_call), so their lost jobs are TestFlight's. The daily build's "no re-run
+#     until green" (daily-build.yml, daily_build.py condition 4) only keeps the daily build from
+#     starting a NEW TestFlight run of a commit that was tested; a re-run of the same run is ruled
+#     by its upload job ("Earlier attempts of this run", earlier_attempts.py): a job without a step
+#     is machinery, any other red step of an earlier attempt stops the upload. Only "Repeats and
+#     flaky tests" may be red besides the lost jobs; the UI gate runs only after the UI flow and
+#     the stress pass passed, so a lost job never makes it red.
+#   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
+#   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
+# Left out:
+#   Daily build (daily-build.yml): no Mac job; the TestFlight run it starts is watched.
+#   Mac proof (mac-proof.yml): the proof of a new test approach (a push to a proof branch
+#     claude/mac-proof-**, or by hand), no gate; whoever runs it reads it and pushes again.
+#   Code checks (code-checks.yml) and CodeQL (codeql.yml): reports, never a gate of a merge or an
+#     upload, and they run again the next night.
+#   Thread Sanitizer (sanitize.yml) on its own (by hand) and Simulator snapshot probe
+#     (sim-snapshot-probe.yml: by hand, and in a pull request that changes it): no gate, whoever
+#     started it reads the result (sanitize.yml's Mac job in the nightly run is watched there).
+#   Store shots (store-shots.yml): the App Store pictures, by hand only, no gate; whoever started
+#     it reads the result and starts it again.
+# The run's name: the workflow's name (github.event.workflow), not the watched run's own name,
+# which is its run-name (for a pull request's UI run the title of the pull request).
+run-name: >-
+  Requeue ${{ github.event.workflow.name }} run ${{ github.event.workflow_run.id }}
+  attempt ${{ github.event.workflow_run.run_attempt }}
+on:
+  workflow_run:
+    workflows: [UI flow, CI, TestFlight, Nightly, UI stress]
+    types: [completed]
+
+permissions: {}
+
+# One guard job per run at a time; attempt 2 of the run starts its own guard job when it ends.
+concurrency:
+  group: ui-requeue-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  requeue:
+    name: Requeue jobs without a Mac
+    # Only runs of this repository's own branches (a fork's run never gets this job's write token)
+    # that did not end green; the script checks both again and everything else.
+    if: ${{ github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # actions: write for "Re-run failed jobs" (and to read runs and jobs), checks: read for the
+    # jobs' annotations, pull-requests: read for the pull request's head. No code of the run is
+    # checked out: workflow_run checks out the default branch, and only its scripts.
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Restart the jobs GitHub gave no Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: python3 .github/scripts/requeue_no_runner.py

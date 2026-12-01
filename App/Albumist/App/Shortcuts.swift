@@ -80,7 +80,7 @@ struct AlbumistShortcuts: AppShortcutsProvider {
             phrases: [
                 "Neue Fotos sortieren mit \(.applicationName)",
                 "Fotos mit \(.applicationName) sortieren",
-                "\(.applicationName) neue Fotos"
+                "Neue Fotos mit \(.applicationName) sortieren"
             ],
             shortTitle: "Neue Fotos sortieren",
             systemImageName: "rectangle.stack.badge.plus"

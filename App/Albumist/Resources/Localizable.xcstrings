@@ -5531,12 +5531,12 @@
         }
       }
     },
-    "Nur deine Entscheidungen, Regeln, Einstellungen, die Alben von Albumist und der Verlauf liegen zusätzlich als kleine, verschlüsselte Kopie im Backup deines Geräts, damit sie einen Gerätewechsel überstehen. Erkannter Text und Analyseergebnisse gehören nicht dazu." : {
+    "Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Bilder und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only your decisions, rules, settings, Albumist’s albums and the history are also kept as a small, encrypted copy in your device backup, so they survive a move to a new device. Recognized text and analysis results are not part of it."
+            "value" : "A small copy of your decisions is part of your device backup, so it survives a move to a new device: rules, exceptions, settings, your own names, your home with its time zone and your own places, which photos belong to which trip, the regions of your photos, chosen suggestions and the history with the album names. Images and recognized text are not part of it. It is protected like your backup."
           }
         }
       }
@@ -8191,12 +8191,12 @@
         }
       }
     },
-    "Deine Fotos bleiben auf deinem Gerät. Albumist hat keinen Server, kein Konto, keine Werbung und kein Tracking." : {
+    "Albumist lädt keine Fotos hoch und hat keinen Server, kein Konto, keine Werbung und kein Tracking." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your photos stay on your device. Albumist has no server, no account, no ads and no tracking."
+            "value" : "Albumist never uploads your photos and has no server, no account, no ads and no tracking."
           }
         }
       }
@@ -9011,12 +9011,12 @@
         }
       }
     },
-    "Albumist löscht und verändert nie ein Foto. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen." : {
+    "Albumist löscht und verändert nie eines deiner Fotos. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist never deletes or changes a photo. It only creates albums, and every step can be undone."
+            "value" : "Albumist never deletes or changes any of your photos. It only creates albums, and every step can be undone."
           }
         }
       }
@@ -10631,12 +10631,12 @@
         }
       }
     },
-    "Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen." : {
+    "Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your photos stay on your device. No photo is ever uploaded."
+            "value" : "No photo is ever uploaded. The analysis runs on your device."
           }
         }
       }

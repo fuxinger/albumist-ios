@@ -33,7 +33,12 @@ Orte und Text aller Fotos).
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
-(Album- und Foto-Kennungen, Albumtitel). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
+(Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
+(`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
+(`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.homeChangeNotice`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
+geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
+Computer-Backups). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
 Zuhause, wenn du sie festgelegt oder bestätigt hast, und jeder Ort, zu dem du die Frage „Bist du
 hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigenen Bezeichnung). Ohne
 sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,

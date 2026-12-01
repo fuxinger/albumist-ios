@@ -113,7 +113,7 @@ struct OnboardingView: View {
                 }
                 // Testers asked exactly here whether "full access" means the app may delete.
                 Label {
-                    Text("Albumist löscht und verändert nie ein Foto. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
+                    Text("Albumist löscht und verändert nie eines deiner Fotos. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
                 } icon: {
                     Image(systemName: "checkmark.shield").foregroundStyle(Theme.accent)
                 }
@@ -191,7 +191,7 @@ private struct WelcomePage: View {
             .frame(maxWidth: .infinity)
             .padding(.bottom, Theme.Spacing.m)
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                promise("iphone", "Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen.")
+                promise("iphone", "Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.")
                     .entrance(shown, order: 2, calm: reduceMotion)
                 promise("lock.shield", "Originale werden nie gelöscht, verändert oder kopiert.")
                     .entrance(shown, order: 3, calm: reduceMotion)

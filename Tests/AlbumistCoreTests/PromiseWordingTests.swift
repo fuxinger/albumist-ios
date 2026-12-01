@@ -146,7 +146,7 @@ struct PromiseWordingTests {
             "\(placeNamesAppDE). Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten."
                 + " Albumist lädt keine Fotos hoch.",
         ]),
-        ("App/Albumist/Views/OnboardingView.swift", ["Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen.",
+        ("App/Albumist/Views/OnboardingView.swift", ["Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.",
                                                    "\(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten."]),
         ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); das ist ab Werk an und in den Einstellungen abschaltbar",
                              "und die Sprache der Ortsnamen", "IP-Adresse"]),

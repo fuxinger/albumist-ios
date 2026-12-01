@@ -249,8 +249,9 @@ von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er tes
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
 (macOS)“, UI-Tests bauen in „UI build“; `test_workflows.py` `ReadyPullRequestTests` prüft es
 Schritt für Schritt). Vorher fragte so ein Push sechs Macs an, und `contrast` wartete 22 Min.
-(Lauf 46048374332). Entwürfe, `main`, Läufe von Hand und TestFlight behalten den CI-Mac-Job;
-der Text-Export für Übersetzungen (kein Test) kommt weiter von `main`. Wo der Mac-Job nicht läuft (TestFlight, schneller Lauf, Nachtlauf), ist `contrast` eine
+(Lauf 46048374332). Entwürfe, `main`, Läufe von Hand und TestFlight behalten den CI-Mac-Job; auf `main` seit A75
+nur, wenn der volle Lauf des Pull Requests nicht schon genau diesen Inhalt getestet hat (Abschnitt „Gleiches nicht
+doppelt prüfen“). Der Text-Export für Übersetzungen (kein Test) kommt von dort oder aus dem nächsten TestFlight-Lauf. Wo der Mac-Job nicht läuft (TestFlight, schneller Lauf, Nachtlauf), ist `contrast` eine
 gewöhnliche Gruppe. Einige Stunden am 27.11. lief der Kontrast-Test als zweite Phase von
 `accessibility` auf dem gelöschten Simulator; das kostete die Gruppe 5 Minuten Löschen und
 Neustart und machte sie zur längsten (45 Min., Lauf 45973048317). Verteilung seit 27.11. abends:
@@ -650,6 +651,25 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
 
+### Nur melden, gezählt: höchstens 7 Tage, leer vor einem Build für Tester (Fuchs 29.11. und 1.12.2026)
+
+Hängt oder scheitert ein UI-Test zum zweiten Mal an derselben Stelle ohne belegte App-Schuld, stellt ihn der Strang
+binnen einer Stunde auf „nur melden, gezählt“: ein Eintrag in `.github/ui-report-only.json` (Felder im Kopf der Datei)
+und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Eintrag erklärt, zählt dann im Tor als
+„green, REPORTED ONLY“, mit Warnung; jeder andere Fehlertext, ein Absturz oder ein Hänger bleibt rot
+(`ui_evidence.py`, `reported_only`). Seit der Entscheidung vom 1.12.2026 (E30-15, Punkt 13; `ui_evidence.py`,
+`report_only_split`, `report_only_notes`):
+
+- **Höchstens 7 Tage.** `since` beginnt mit dem Datum des Eintrags (JJJJ-MM-TT). 7 Tage danach erklärt der Eintrag
+  keinen Fehler mehr, und derselbe Fehler ist wieder rot. Plan und Urteil warnen dann („UI report only expired“).
+  Verlängern kann nur Fuchs: `extended_until` (Datum) und `extended_by` (seine Worte mit Datum).
+- **Leer vor einem Build für Tester oder den App Store.** Das große Tor von `testflight.yml` prüft mit
+  `ui_evidence.py gate --testers`: Steht ein Eintrag ohne Fuchs' Freigabe für Tester (`testers_ok`, seine Worte mit
+  Datum) in der Liste, ist das UI-Tor rot und nichts wird hochgeladen, auch wenn alle Gruppen grün sind. Der Tagesbuild
+  und der Schnell-Build (nur für Fuchs) prüfen das nicht.
+- Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
+  `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
+
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
 **1. „UI verdict (full)“ auf jedem Pull Request.** Bis S7 hatten `ci.yml`, `ui.yml` und
@@ -758,7 +778,8 @@ sobald ein beobachteter Lauf rot endet. **Das wirkt erst ab main**: GitHub start
 der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut sie nichts.
 
 - **Beobachtet**: UI flow, CI, TestFlight (auch der Tagesbuild), Nightly, UI stress. Nicht: Mac proof, Code checks,
-  CodeQL, Thread Sanitizer und Simulator-Probe für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`.
+  CodeQL und Thread Sanitizer für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`. Die einmalige
+  Simulator-Probe (`sim-snapshot-probe.yml`, Messung vom 28.11.: rund 80 s je Gruppe, nicht gebaut) ist seit A84 entfernt.
 - **Nur wenn alles stimmt**, sonst kein Neustart: Ein Job des letzten Versuchs lief keinen Schritt und trägt GitHubs
   Satz; jeder andere rote Job urteilt oder sammelt nur (etwa „UI verdict (full)“); der Lauf kommt aus diesem
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
@@ -802,6 +823,49 @@ done
 Erst auf main zu sehen: ob GitHub den Wächter auch nach einem Lauf startet, den das Token eines Workflows begonnen oder
 neu gestartet hat (so startet der Tagesbuild TestFlight, so startet der Wächter Versuch 2). Fehlt er nach Versuch 2,
 bleibt es bei einem Neustart je Lauf; fehlt er nach dem Tagesbuild, hilft dort weiter nur die Hand.
+
+## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
+
+Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der
+Mac-Job von CI lief nach 12 von 20 Merges auf `main` noch einmal für genau den Inhalt, den der volle Lauf des Pull
+Requests schon grün getestet hatte (352 von 569 Mac-Minuten). „Core and app tests hard (macOS)“ lief in 11 von 66
+Läufen für eine App und Kerntests, die schon grün getestet waren (296 von 1.586 Mac-Minuten). Seitdem gilt, wie bei
+den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends rot, läuft nicht noch einmal.
+
+- **Kerntests übernehmen** (`ui_evidence.py plan` und `gate --core`, `ui_groups.core_fingerprint`): Der Job „Core
+  and app tests hard (macOS)“ trägt wie die UI-Gruppen seine Fingerabdrücke im Namen, „Core and app tests hard
+  (macOS) [core app <App> tests <Tests>]“. Zum Test-Fingerabdruck gehören die Kerntests (`Tests/**`), die
+  Unit-Tests der App (`App/AlbumistTests/**`), die Dateien außerhalb der App, die die Unit-Tests der App oder ein
+  Kerntest mit Plattform-Bedingung (`#if os(…)`, `#if canImport(…)`) lesen (heute keine), und alles, worüber jede
+  UI-Gruppe läuft (Workflows und Skripte, oben). Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
+  (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
+  Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
+  für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
+  Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
+  TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
+  der 11 Läufe waren in Wirklichkeit rot. Einer an einem Kerntest, der im selben Lauf auch auf Linux rot war (Lauf
+  46373823523, das Urteil wäre trotzdem rot), einer an einer Zeitgrenze, die auf dem ausgelasteten Mac wackelte
+  (`blockingWorkIsBounded`, Lauf 46341539415). So ein Wackeln zeigt sich seitdem erst im nächsten Lauf mit anderem
+  Schlüssel oder im TestFlight-Lauf, nicht in jeder Wiederholung desselben Inhalts.
+- **CI auf `main` nur, wenn nötig** (`changes.py`): Nach einem Merge startet der Mac-Job von CI („iOS build and
+  tests (macOS)“) auf `main` nicht, wenn der volle UI-Lauf des Pull Requests einen Merge-Commit mit genau demselben
+  Inhalt (Git-Baum) grün getestet hat und sein Urteil dabei die Mac-Jobs geprüft hat (seine Schritte „macOS core
+  tests with hard time limits“ und „UI groups green for this app and test code“ grün, im neuesten Versuch). Seit
+  27.11. testet der volle Lauf alles, was dieser Job testet (`ReadyPullRequestTests`). Nicht gezählt werden ein
+  Doku-Lauf (kein Mac lief, sein Grün stützt sich auf den Stand davor), ein Entwurf (Rauchtest), ein Lauf aus einem
+  Fork und ein Pull Request, der nicht nach `main` ging. Änderte sich `main` zwischen dem Lauf und dem Merge
+  („Require branches to be up to date“ ist aus), ist der Inhalt ein anderer, und der Job läuft wie bisher. So ein
+  Commit gilt für den nächsten Push als getestet: Ein Doku-Merge danach wird mit ihm verglichen, nicht mit einem
+  älteren. Ist die API nicht lesbar, läuft der Job. **Grenzen:** Der Text-Export für Übersetzungen kommt dann aus
+  dem nächsten TestFlight-Lauf (Tagesbuild). Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt)
+  verlangt den Mac-Job auf genau dem Commit: dann CI von Hand auf ihm starten.
+- **Nachtlauf von Hand** (für A72): `ui.yml` hat die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
+  wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
+  (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
+  der Stunden zu spät kam (Z29).
+- **Noch nicht** (mit A72): die Nachtläufe (große Mediathek, nightly, CodeQL Swift, Periphery) nur, wenn sich `main`
+  seit dem letzten grünen geändert hat.
 
 ## Code-Scanning (CodeQL)
 
@@ -885,13 +949,18 @@ Jobs davor brauchen sie nicht.
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
-| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür | alle Gruppen, gleiche Regeln |
+| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
 | Bis zum Upload-Job | rund 70 Minuten (CI rund 20, dann bestimmt der Härtetest mit rund 45 die Dauer) | 2–2,5 Stunden (ohne UI-Gruppen rund 65–70 Minuten wie das kleine Tor) |
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
-| Für wen | nur dich (interne Tests); nicht an externe Tester geben | Tester und App Store |
+| Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
+
+Builds aus dem kleinen und dem schnellen Tor sperrt App Store Connect für externe Tester und die Einreichung: der
+Export setzt bei beiden `testFlightInternalTestingOnly` (beim kleinen Tor seit 1.12.2026, A85, Prüfbefund P-01; vorher
+hielt nur eine Absprache den Tagesbuild von Testern fern, und er ist meist der neueste in der Liste). An Tester und in
+den App Store geht nur ein Build des großen Tors.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)
 

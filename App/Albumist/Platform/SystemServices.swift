@@ -27,8 +27,9 @@ final class NetworkStatus: @unchecked Sendable {
 /// core, so this is called once per area, not once per photo.
 ///
 /// Note: `CLGeocoder` is deprecated in iOS 26 in favour of `MKReverseGeocodingRequest`.
-/// It still works and returns the structured address fields Albumist needs; the migration
-/// is tracked in docs/STATUS.md.
+/// It still works and returns the structured address fields Albumist needs. The successor lacks
+/// the region, district, lake, sea and landmark that trip names and place keys use, so Albumist
+/// stays with it for now (A79, decided 1.12.2026: docs/KNOWN_LIMITATIONS.md, docs/DECISIONS.md).
 struct SystemGeocoder: ReverseGeocoding {
     var locale: Locale
 

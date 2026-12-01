@@ -214,6 +214,7 @@ final class WorldMapUITests: XCTestCase {
             shot("w5-card-\(look)")
             guard tap(card, "open Deine Welt \(look)"), UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { continue }
             shot("w6-map-\(look)")
+            mapBarKeepsOneLine(look)
             if tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) {
                 UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
                 shot("w7-trip-\(look)")
@@ -226,6 +227,14 @@ final class WorldMapUITests: XCTestCase {
                 atlasShot(look)
             }
         }
+    }
+
+    /// The bar over the map keeps one line at the largest text (before 1.12.2026 "Deine Welt" broke into one letter per
+    /// line, about 650 pt tall, and covered the map and its pins; screenshot w6-map-largest).
+    private func mapBarKeepsOneLine(_ look: String) {
+        guard look == "largest" else { return }
+        let bar = page("worldmap.all").frame
+        XCTAssertLessThan(bar.height, 100, "The bar over the map is \(bar.height) pt tall at the largest text")
     }
 
     /// The map for laypeople (26.11.2026): every pin answers a tap, a trip opens with one main

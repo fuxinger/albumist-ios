@@ -31,8 +31,6 @@ struct WorldMapView: View {
     @State private var selection: WorldMapSelection = .home
     @State private var playing: PlayingFilm?
     @State private var size: CGSize = .zero
-    /// Round buttons grow with the text size (their size at the default text size).
-    @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
 
     /// The film being played, with a new identity for each start.
     struct PlayingFilm: Identifiable {
@@ -79,7 +77,20 @@ struct WorldMapView: View {
                 .id(playing.id)
             }
         }
-        .overlay(alignment: .top) { if playing == nil { topBar } }
+        .overlay(alignment: .top) {
+            if playing == nil {
+                WorldMapTopBar(onClose: { dismiss() }, onAll: {
+                    selection = .home
+                    showAll(animated: true)
+                })
+                // A bar over the map, like the system's toolbars: it stops growing at the largest normal text size,
+                // and a long press shows its buttons in the large content viewer (Apple's way for bars). Before, the
+                // close button grew so large at the accessibility sizes that "Deine Welt" broke into one letter per
+                // line down the map (screenshot w6-map-largest, 1.12.2026). Set out here, so the bar's own
+                // `@ScaledMetric` sees the cap.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
+        }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
         // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the
         // sheet the sheet's own escape does it (`WorldMapSheet`).
@@ -132,36 +143,6 @@ struct WorldMapView: View {
         .onMapCameraChange(frequency: .onEnd) { context in
             regroup(context.region)
         }
-    }
-
-    private var topBar: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Circle())
-            .accessibilityLabel(Text("Schließen"))
-            .accessibilityIdentifier("worldmap.close")
-            Spacer()
-            Button {
-                selection = .home
-                showAll(animated: true)
-            } label: {
-                Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Capsule())
-            .accessibilityIdentifier("worldmap.all")
-            Spacer()
-            // Keeps "Deine Welt" in the middle, as wide as the close button.
-            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
-        }
-        .padding(.horizontal, Theme.Spacing.l)
-        .padding(.top, Theme.Spacing.s)
     }
 
     // MARK: Moving the map
@@ -362,5 +343,41 @@ struct WorldMapPin: View {
                 .frame(width: side, height: side)
                 .background(Theme.accent, in: Circle())
         }
+    }
+}
+
+/// The bar over the map: close on the left, "Deine Welt" (all trips) in the middle. The map caps its text size.
+private struct WorldMapTopBar: View {
+    let onClose: () -> Void
+    let onAll: () -> Void
+    /// Round buttons grow with the text size (their size at the default text size), up to the map's cap.
+    @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
+
+    var body: some View {
+        HStack {
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: Circle())
+            .accessibilityLabel(Text("Schließen"))
+            .accessibilityIdentifier("worldmap.close")
+            .accessibilityShowsLargeContentViewer { Label("Schließen", systemImage: "xmark") }
+            Spacer()
+            Button(action: onAll) {
+                Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: Capsule())
+            .accessibilityIdentifier("worldmap.all")
+            .accessibilityShowsLargeContentViewer { Label("Deine Welt", systemImage: "globe.europe.africa") }
+            Spacer()
+            // Keeps "Deine Welt" in the middle, as wide as the close button.
+            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
+        }
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.top, Theme.Spacing.s)
     }
 }

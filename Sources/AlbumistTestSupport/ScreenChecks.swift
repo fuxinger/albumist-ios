@@ -16,7 +16,8 @@ import CoreGraphics
 /// - a format placeholder ("%lld", "%@") anywhere, a German interface word in English and an
 ///   English one in German (a picture in the wrong language never passes quietly)
 /// - text running off the side of the screen, unless it lies in a shelf that scrolls sideways
-/// - text cut on one line: its frame is one line high and narrower than the text needs
+/// - text cut on one line: its frame is one line high and narrower than the text needs; a text
+///   of a bar pinned to the bottom at the size that bar stops growing at (`pinnedBarTexts`)
 /// - the known single-line labels and rows: the folder label of the settings (P3-17), a country
 ///   row of the atlas at the largest size (P3-11), the mosaic's "+N" (P3-18) and "Animation
 ///   überspringen" in reach (P3-18)
@@ -85,16 +86,19 @@ public enum ScreenChecks {
     /// Photos: two cards and the edge of the third); `bars`: the system's bars (navigation bar,
     /// tab bar, toolbar), whose own buttons and titles are the system's (the UI walk left them to
     /// Apple's audit too; placeholders and German words count there as well); `fonts`: the text
-    /// styles at the screen's text size, for the one-line check (none: not checked).
+    /// styles at the screen's text size, for the one-line check (none: not checked); `pinnedFonts`:
+    /// the styles at the size the pinned bars stop growing at, for their texts (`pinnedBarTexts`;
+    /// none: the screen's).
     public static func findings(in elements: [Element], screen: CGRect, english: Bool, shelves: [CGRect] = [],
-                                bars: [CGRect] = [], fonts: [LineFont] = []) -> [Finding] {
+                                bars: [CGRect] = [], fonts: [LineFont] = [], pinnedFonts: [LineFont] = []) -> [Finding] {
         elements.flatMap { element -> [Finding] in
             let frame = element.frame
             guard !frame.isEmpty, frame.intersects(screen) else { return [] }
             let label = element.label.trimmingCharacters(in: .whitespacesAndNewlines)
             var problems = wordProblems(in: label, english: english)
             if !bars.contains(where: { $0.intersects(frame) }) {
-                problems += kindProblems(of: element, label: label, screen: screen, shelves: shelves, fonts: fonts)
+                let styles = !pinnedFonts.isEmpty && pinnedBarTexts.contains(element.identifier) ? pinnedFonts : fonts
+                problems += kindProblems(of: element, label: label, screen: screen, shelves: shelves, fonts: styles)
             }
             return problems.map { Finding(problem: $0.problem, label: label, frame: frame, detail: $0.detail) }
         }
@@ -133,6 +137,17 @@ public enum ScreenChecks {
             return []
         }
     }
+
+    /// The texts of the bars pinned to the bottom of a page (`pinnedBar()` in the app), which grow
+    /// at most to the first accessibility size (`DynamicTypeSize.accessibility1`) and show the
+    /// large content viewer beyond it. At the largest size the one-line check measures them with
+    /// the styles of that size (`pinnedFonts`): with the screen's, two lines of theirs are one line
+    /// of a style twice as large. The hint over "Continue" on the access page ("First choose how
+    /// precise your places should be.", two footnote lines of 23 pt, 55 pt high) read as one
+    /// footnote line of 44 pt (52.5 pt) cut to a third (PR #68, CI run 46729447483); and a pinned
+    /// text cut on one line of its own size (27 pt) was no line of the largest size, so it passed.
+    /// By identifier, as the accessibility tree does not say which bar an element is in.
+    public static let pinnedBarTexts: Set<String> = ["access.chooseFirst", "access.notStored"]
 
     // MARK: Labels
 

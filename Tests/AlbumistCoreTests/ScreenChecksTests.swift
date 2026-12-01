@@ -153,6 +153,33 @@ struct ScreenChecksTests {
         #expect(ScreenChecks.cutOnOneLine(label, frame: CGRect(x: 16, y: 0, width: 620, height: body), fonts: fonts) == nil)
     }
 
+    /// A text of a bar pinned to the bottom stops growing at the first accessibility size
+    /// (`pinnedBarTexts`, `pinnedBar()` in the app). PR #68, CI run 46729447483: the hint over
+    /// "Continue" on two footnote lines of that size was as high as one footnote line of the
+    /// largest size, and measured with the screen's styles it was "cut" to a third. Measured at
+    /// its own size it is two lines; cut on one line of its own size it fails, which no line of
+    /// the largest size showed.
+    @Test func aPinnedBarTextIsMeasuredAtItsOwnSize() {
+        let screenFonts = Self.fonts(scale: 2.9), pinnedFonts = Self.fonts(scale: 1.5)
+        let hint = "First choose how precise your places should be."  // 48 characters: 524 pt in the pinned footnote
+        let twoLines = CGRect(x: 30, y: 600, width: 300, height: 2 * 16 * 1.5)
+        func found(_ element: ScreenChecks.Element, pinned: Bool) -> [ScreenChecks.Problem] {
+            ScreenChecks.findings(in: [element], screen: CGRect(x: 0, y: 0, width: 375, height: 12_000), english: true,
+                                  fonts: screenFonts, pinnedFonts: pinned ? pinnedFonts : []).map(\.problem)
+        }
+        #expect(ScreenChecks.pinnedBarTexts.contains("access.chooseFirst"))
+        let wrapped = ScreenChecks.Element(.text, hint, identifier: "access.chooseFirst", frame: twoLines)
+        #expect(found(wrapped, pinned: false) == [.cutOnOneLine])  // the red run's reading
+        #expect(found(wrapped, pinned: true).isEmpty)
+        // A text not in a pinned bar keeps the screen's styles.
+        #expect(found(.init(.text, hint, identifier: "suggestion.note", frame: twoLines), pinned: true) == [.cutOnOneLine])
+        // Cut on one line of its own size: caught at that size, missed at the screen's.
+        let saved = "Your choice could not be saved. Free up some storage and try again."
+        let cut = ScreenChecks.Element(.text, saved, identifier: "access.notStored", frame: CGRect(x: 30, y: 600, width: 200, height: 16 * 1.5))
+        #expect(found(cut, pinned: true) == [.cutOnOneLine])
+        #expect(found(cut, pinned: false).isEmpty)
+    }
+
     /// The folder label (P3-17), as `checkFullyShown` measured it.
     @Test func theFolderLabelIsShownInFull() {
         #expect(!ScreenChecks.labelShownInFull(width: 120, height: 22, needed: 175, lineHeight: 22))

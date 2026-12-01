@@ -84,6 +84,26 @@ struct PinnedBarSourceTests {
         #expect(footer.upperBound < viewer.lowerBound && viewer.upperBound < cap.lowerBound, "\(body)")
     }
 
+    /// The texts the image tests measure at the cap (`ScreenChecks.pinnedBarTexts`, PR #68) are
+    /// texts of a capped bar, and the image tests take the styles at the cap: UIKit's
+    /// `.accessibilityMedium` is the first accessibility size, `DynamicTypeSize.accessibility1`.
+    @Test func theTextsMeasuredAtTheCapAreInACappedBar() throws {
+        let onboarding = AppSource.code(try AppSource.read("App/Albumist/Views/OnboardingView.swift"), keepStrings: true)
+        let access = try #require(AppSource.body(of: "private var access: some View", in: onboarding))
+        let footer = try #require(access.range(of: "footer: {"), "\(access)")
+        #expect(access[footer.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("accessButton"), "\(access)")
+        var bodies = [try #require(AppSource.body(of: "private var accessButton: some View", in: onboarding))]
+        for bar in Self.bars where !bar.file.hasSuffix("OnboardingView.swift") {
+            bodies.append(try #require(AppSource.body(of: bar.path, in: try AppSource.read(bar.file))))
+        }
+        for identifier in ScreenChecks.pinnedBarTexts {
+            #expect(bodies.contains { $0.contains(".accessibilityIdentifier(\"\(identifier)\")") }, "\(identifier) is in no capped bar")
+        }
+        let images = try AppSource.read("App/AlbumistTests/ScreenImageTests.swift")
+        #expect(images.contains("ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)"))
+        #expect(images.contains("pinnedFonts: pinnedFonts)"))
+    }
+
     /// The modifier lines right above `line` (comments between them are passed over, not kept):
     /// the chain it ends.
     static func chain(before line: String, in source: String) -> [String]? {

@@ -39,8 +39,10 @@ on:
 
 permissions: {}
 
+# Only main's runs share the group "conductor" (second review R2 K4: a run by hand on another branch,
+# whose job is skipped, would otherwise replace the waiting successor).
 concurrency:
-  group: conductor
+  group: ${{ github.ref == 'refs/heads/main' && 'conductor' || format('conductor-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -64,6 +66,7 @@ jobs:
         run: |
           date +%s > "$RUNNER_TEMP/conductor-started"
           planned=$(date -u -d '+290 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          echo "$planned" > "$RUNNER_TEMP/conductor-planned"
           for attempt in 1 2 3; do
             if timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$planned"; then
               echo "CONDUCTOR_NEXT_ASKED since=$planned"
@@ -98,6 +101,9 @@ jobs:
           SINCE: ${{ steps.clock.outputs.since }}
         run: |
           started=$(cat "$RUNNER_TEMP/conductor-started" 2>/dev/null || echo 0)
+          # R2 K1: without the clock's output (time limit, crash) the planned end, so the next run
+          # still reports a gap red instead of only warning.
+          if [ -z "$SINCE" ]; then SINCE=$(cat "$RUNNER_TEMP/conductor-planned" 2>/dev/null || true); fi
           wait=$((started + 900 - $(date +%s)))
           if [ "$wait" -gt 0 ]; then echo "CONDUCTOR_HOLD ${wait}s (a run never ends within 15 min)"; sleep "$wait"; fi
           for attempt in $(seq 1 15); do

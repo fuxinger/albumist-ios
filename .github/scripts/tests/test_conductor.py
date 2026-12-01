@@ -279,6 +279,31 @@ class ClockTests(unittest.TestCase):
         return runs
 
 
+class ApiTests(unittest.TestCase):
+    def test_a_start_is_never_sent_twice(self):
+        # R2 K3: a POST whose answer was cut off may have arrived; it is not sent again.
+        import http.client
+        calls = []
+
+        def urlopen(request, timeout):
+            calls.append(request.get_method())
+            raise http.client.RemoteDisconnected("cut off")
+        old = (conductor.urllib.request.urlopen, conductor.time.sleep, dict(os.environ))
+        conductor.urllib.request.urlopen, conductor.time.sleep = urlopen, lambda s: None
+        os.environ.update(GITHUB_REPOSITORY="o/r", GH_TOKEN="x")
+        try:
+            with self.assertRaises(conductor.ApiError):
+                conductor.api("actions/workflows/ui.yml/dispatches", method="POST", body={"ref": "main"})
+            self.assertEqual(calls, ["POST"])
+            with self.assertRaises(conductor.ApiError):
+                conductor.api("actions/workflows/ui.yml/runs")
+            self.assertEqual(calls.count("GET"), 4)
+        finally:
+            conductor.urllib.request.urlopen, conductor.time.sleep = old[0], old[1]
+            os.environ.clear()
+            os.environ.update(old[2])
+
+
 class CommandTests(unittest.TestCase):
     def test_writes_since_for_the_next_run(self):
         out = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"conductor-out-{os.getpid()}")

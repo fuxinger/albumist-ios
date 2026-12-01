@@ -26,9 +26,10 @@ A slot counts as done when its workflow has a run on main created at or after th
 GitHub's schedule started (event schedule) or a workflow started (workflow_dispatch by
 github-actions[bot], as this clock does); a run by hand does not count, so a test run by hand at
 night never makes the clock skip a night. While a slot's window is open (LATE_MINUTES after its
-time) and its workflow has no such run, the clock starts it. If the API cannot be read, the clock
-starts the workflow all the same: a missing night costs more than a doubled one, and each night
-workflow waits in its own concurrency group (it never runs twice at once).
+time) and its workflow has no such run, the clock starts it. If the run list cannot be read, the
+clock starts blind only a slot that came due since its last check (a missing night costs more than
+a doubled one; each night workflow waits in its own concurrency group) and looks again after
+RETRY_MINUTES. A start (POST) is never sent twice for one call: the next look decides.
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
@@ -50,7 +51,7 @@ API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 BOT = "github-actions[bot]"
 UTC = dt.timezone.utc
 # One run sleeps at most this long, then hands over to the next run (a GitHub-hosted job may run
-# 6 hours; conductor.yml gives the step HOP_MINUTES + 15 and the job HOP_MINUTES + 25).
+# 6 hours; conductor.yml gives the step HOP_MINUTES + 15 and the job HOP_MINUTES + 55).
 HOP_MINUTES = 290
 # Second review R1 (2): after a red check or an unreadable run list the clock looks again this soon,
 # not only at the next slot.
@@ -122,10 +123,14 @@ def api(path: str, method: str = "GET", body: dict | None = None, **params):
             last = error
             if error.code < 500 and error.code != 429:
                 break  # asking again gives the same answer
+            if method != "GET":
+                break  # R2 K3: a start may have arrived; the next look at the run list decides
         # OSError covers URLError, TimeoutError and a reset connection; HTTPException a response
         # cut off (RemoteDisconnected, IncompleteRead), which urllib passes on unwrapped (R1 (2)).
         except (OSError, http.client.HTTPException, ValueError) as error:
             last = error
+            if method != "GET":
+                break  # R2 K3: as above, never a second start for one answer cut off
         time.sleep(10 * (attempt + 1))
     raise ApiError(f"{method} {path}: {last}")
 

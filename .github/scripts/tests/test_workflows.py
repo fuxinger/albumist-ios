@@ -1757,7 +1757,12 @@ class ConductorTests(unittest.TestCase):
         self.assertEqual(workflow_inputs(self.text), ["since"])
 
     def test_one_run_at_a_time_and_only_on_main(self):
-        self.assertIn("\nconcurrency:\n  group: conductor\n  cancel-in-progress: false\n", self.code)
+        block = self.code.split("\nconcurrency:\n", 1)[1].split("\njobs:", 1)[0]
+        self.assertIn("  cancel-in-progress: false", block)
+        group = re.search(r"group: \$\{\{ (.*) \}\}", block).group(1)
+        self.assertEqual(gh_expr(group, dispatch_context("refs/heads/main", "Conductor")), "conductor")
+        # R2 K4: a run by hand on another branch never replaces main's waiting successor.
+        self.assertEqual(gh_expr(group, dispatch_context("refs/heads/x", "Conductor")), "conductor-refs/heads/x")
         self.assertEqual(sorted(job_blocks(self.text)), ["clock"])
         self.assertEqual(job_field(self.text, "clock", "if").strip(), "github.ref == 'refs/heads/main'")
         self.assertIn("ubuntu", job_field(self.text, "clock", "runs-on"))

@@ -24,25 +24,45 @@ struct UsabilityRestSourceTests {
     }
 
     /// U-12: a history row offers "Rückgängig machen" by swipe and long press, by the receipt's
-    /// rule and with the receipt's question; the receipt's button asks the same rule.
+    /// rule and with the receipt's question; the receipt's button asks the same rule. One row at a
+    /// time, the question on the row it is about, and the swiped row stays (second check, M1, M2).
     @Test func aHistoryRowTakesAChangeBack() throws {
         let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
-        let row = try #require(AppSource.body(of: "struct HistoryRow: View", in: settings))
-        #expect(row.contains(".modifier(HistoryRowUndo(plan: plan, onUndo: onUndo))"), "\(row)")
-        let undo = try #require(AppSource.body(of: "struct HistoryRowUndo: ViewModifier", in: settings))
-        // The list asks, not the row: a question on the swiped row did not show (smoke run 46547347846).
         let list = try #require(AppSource.body(of: "struct HistoryView: View", in: settings))
-        #expect(list.contains("HistoryRow(plan: plan, cover: covers[plan.id]) { undoAsk = $0 }"), "\(list)")
-        #expect(!undo.contains(".confirmationDialog"), "\(undo)")
+        let row = try #require(AppSource.body(of: "struct HistoryRow: View", in: settings))
+        let undo = try #require(AppSource.body(of: "struct HistoryRowUndo: ViewModifier", in: settings))
+        // The list keeps the one question and hands it to every row; leaving it drops a running check.
+        #expect(list.contains("@State private var undoQuestion = HistoryUndoQuestion()"), "\(list)")
+        #expect(list.contains("HistoryRow(plan: plan, cover: covers[plan.id], undoQuestion: $undoQuestion)"), "\(list)")
+        #expect(list.contains(".onDisappear { undoQuestion.checking = nil }"), "\(list)")
+        #expect(row.contains(".modifier(HistoryRowUndo(plan: plan, question: $undoQuestion))"), "\(row)")
+        #expect(settings.contains("var isBusy: Bool { checking != nil || ask != nil }"))
         #expect(undo.contains("PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id))"))
-        #expect(undo.contains(".swipeActions(edge: .trailing, allowsFullSwipe: false)"))
         #expect(undo.contains(".contextMenu"))
-        // The receipt's question, also for the rest of a plan taken back in part (second check of U-12).
-        #expect(list.contains(".confirmationDialog(UndoQuestion.title(rest: undoAsk?.rest ?? false), isPresented: undoAsked,"))
-        #expect(list.contains("UndoQuestion.button(rest: ask.rest)"))
-        #expect(list.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)"))
+        // The swipe's button has no role: a destructive one made iOS take the row away at the tap,
+        // and the question with it (smoke run 46547347846).
+        let swipe = try #require(AppSource.body(of: ".swipeActions(edge: .trailing, allowsFullSwipe: false)", in: undo))
+        #expect(!AppSource.code(swipe).contains("role:"), "\(swipe)")
+        #expect(swipe.contains("Button { ask() } label: {") && swipe.contains(".tint(.red)"), "\(swipe)")
+        // One row at a time; asked only if still offered when the check ends and the list is still there.
+        #expect(undo.contains("guard !question.isBusy else { return }"))
+        #expect(undo.contains("guard question.checking == plan.id else { return }"))
+        #expect(undo.contains("guard offered else { return nil }"))
+        #expect(undo.contains("guard await model.changesHaveFullAccess() else { return nil }"))
+        #expect(undo.contains("let deletes = await model.undoDeletesCollections(plan)"))
+        // Taken back in part before: the question is about the rest (second check of U-12).
         #expect(undo.contains("let rest = await model.undoneInPart(plan)"))
-        #expect(undo.contains("onUndo(HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest))"))
+        #expect(undo.contains("return HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest)"))
+        // The receipt's question, on its own row; closing it without an answer clears it.
+        #expect(undo.contains(".confirmationDialog(UndoQuestion.title(rest: question.ask?.rest ?? false), isPresented: asked,"))
+        #expect(undo.contains("titleVisibility: .visible, presenting: question.ask) { ask in"))
+        #expect(undo.contains("Binding(get: { question.ask?.plan.id == plan.id },"))
+        #expect(undo.contains("set: { if !$0, question.ask?.plan.id == plan.id { question.ask = nil } })"))
+        #expect(undo.contains("UndoQuestion.button(rest: ask.rest)"))
+        #expect(undo.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)"))
+        // The undo itself only from the question's button: once in the whole file.
+        #expect(AppSource.code(settings).components(separatedBy: "model.undo(").count - 1 == 1)
+        #expect(undo.contains("await model.undo(ask.plan)"))
         let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
         #expect(receipt.contains(".confirmationDialog(UndoQuestion.title(rest: partlyUndone)"))
         #expect(receipt.contains("UndoQuestion.button(rest: partlyUndone)"))
@@ -50,11 +70,6 @@ struct UsabilityRestSourceTests {
         let question = try #require(AppSource.body(of: "enum UndoQuestion", in: receipt))
         #expect(question.contains("rest ? Text(\"Den Rest rückgängig machen?\") : Text(\"Diese Änderungen rückgängig machen?\")"))
         #expect(question.contains("rest ? Text(\"Rest rückgängig machen\") : Text(\"Rückgängig machen\")"))
-        #expect(undo.contains("await model.changesHaveFullAccess()"))
-        #expect(undo.contains("let deletes = await model.undoDeletesCollections(plan)"))
-        // The undo itself only from the dialog's button.
-        #expect(!undo.contains("await model.undo("))
-        #expect(list.components(separatedBy: "await model.undo(ask.plan)").count - 1 == 1)
         #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
     }
 

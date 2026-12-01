@@ -1399,9 +1399,14 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
-    /// the receipt's question; closing it without an answer leaves the plan as it is. The row is closed again so
-    /// that its tap opens the receipt.
+    /// the receipt's question; closing it without an answer leaves the plan and the list as they
+    /// are. The row is closed again so that its tap opens the receipt.
     private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
+        // The list before the swipe: a destructive role took the swiped row away, and the steps
+        // after it went on with the next change (second check of U-12, M2).
+        let rows = app.buttons.matching(identifier: "history.row")
+        let count = rows.count
+        let label = row.label
         row.swipeLeft()
         // text: "Rückgängig machen" finds the swipe action where the identifier does not reach it.
         let undo = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
@@ -1417,13 +1422,17 @@ final class AlbumistFlowUITests: XCTestCase {
         let asked = question.waitForExistence(timeout: 15)
         print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
         XCTAssertTrue(asked, "The history row's undo did not ask first")
+        if asked { _ = settled(question, "history row undo question", tappable: false) }
         shot("21i-history-row-undo-question")
         // Its "Abbrechen", or on iOS 26 the popover's surroundings (smoke run 46552206215: no hittable "Abbrechen").
         let gone = closeDialog(question, "history row undo question")
         XCTAssertTrue(gone, "The undo question stayed after closing it without an answer")
-        // Still offered: closing the question took nothing back.
-        if UITestWait.holds(timeout: 3, { undo.exists && undo.isHittable }) { row.swipeRight() }
+        // The tap closed the swipe; should it still be open, close it.
+        if undo.exists && undo.isHittable { row.swipeRight() }
         _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
+        let kept = UITestWait.holds(timeout: 5) { rows.count == count && row.label == label }
+        print(kept ? "UI_STEP_OK history row stays after its question" : "UI_STEP_MISSING history row stays after its question")
+        XCTAssertTrue(kept, "The history changed after the row's undo question: \(rows.count) of \(count) rows, first \"\(row.label)\"")
     }
 
     /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the

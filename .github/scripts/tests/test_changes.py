@@ -96,6 +96,11 @@ class MainTestedByPullRequestTests(unittest.TestCase):
     else, or any failure, goes on to the usual check, which counts such a commit as tested."""
 
     def setUp(self):
+        # The fake API's repository: on GitHub's runners GITHUB_REPOSITORY is the real one, and changes.REPO
+        # was read from it at import (PR #63: these tests were red in CI only).
+        repo = mock.patch.object(changes, "REPO", "owner/repo")
+        repo.start()
+        self.addCleanup(repo.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.dir = folder.name

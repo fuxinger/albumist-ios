@@ -8,7 +8,7 @@ import AlbumistTestSupport
 /// The sample photos through the real analysis (second review A82, round 1: `SampleFilmTests`
 /// builds its trips itself). Each sample trip must stay one trip with all its photos; for the
 /// Dolomites round trip (review R-02) "Reise abspielen" would otherwise play a part of it.
-@Suite("Sample photos through the analysis")
+@Suite("Sample trips through the analysis")
 struct SamplePhotosAnalysisTests {
     static func samples() -> [AssetSnapshot] {
         SampleLibrary.specs().map {

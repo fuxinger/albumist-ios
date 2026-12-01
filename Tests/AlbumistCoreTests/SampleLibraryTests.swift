@@ -70,8 +70,11 @@ struct SampleLibraryTests {
         }
         // The same library on the whole library is offered them.
         #expect(SampleLibrary.isOffered(photos: 40, access: .full, samplesPresent: false, empty: .noPlaces(40), trialYear: nil))
-        // Why: every sample photo is from a year before the trial year of this case.
-        #expect(Set(SampleLibrary.specs().map { Calendar(identifier: .gregorian).component(.year, from: $0.date) }) == [2024, 2025])
+        // Why: every sample photo is from a year before the trial year of this case (in the time
+        // zone the sample dates are made in; photo 001 is New Year's morning there).
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        #expect(Set(SampleLibrary.specs().map { berlin.component(.year, from: $0.date) }) == [2024, 2025])
     }
 
     /// "Beispielfotos wieder entfernen" knows a sample photo by its name and date (`isSample`):

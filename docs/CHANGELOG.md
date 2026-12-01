@@ -278,6 +278,12 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 1.12. Außentexte nach den Fragen-Prüfungen (A82, Texte): Webseite und `PRIVACY.md` nennen alle Wege des Teilens und
+  den Kurzbefehl „Offene Vorschläge“ (V-05) und die Kartenbilder von Apple (R-04); Support, Store, Presse und Prüfnotiz
+  versprechen nicht mehr „alles wieder wie vorher“ (V-09, V-10); Pressemappe mit Backup und iCloud (V-03); Prüfnotiz
+  gekürzt, Video als Anhang (R-06), Weg zum Film mit den Beispielfotos; Start-Checkliste mit EU-Händlerstatus (R-03)
+  und den fehlenden Schritten (R-07); Featuring-Felder in Apples Grenzen (F-02, F-03); Englisch „movie“ (F-09);
+  Bedienungshilfen-Angaben auf dem Stand der Tests (F-08); Leitgedanke positiv (T-01). Neue Linux-Tests `LaunchTextsTests`.
 - 21.11. Beleg „Änderungen“: ein neues Album zeigt neben „Neu“ „16 Fotos“, wie die Vorschau es sagt, statt
   „+16 Fotos“; das „+“ bleibt für Fotos, die in ein schon vorhandenes Album kamen (Schliff nach den
   Bildschirmfotos von UI-Lauf 44852630315).

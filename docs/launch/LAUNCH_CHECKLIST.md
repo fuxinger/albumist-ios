@@ -24,6 +24,12 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.
 - [ ] Webseite mit Datenschutz, Support und Impressum online (PR 2, GitHub Pages).
+- [ ] **EU-Händlerstatus** (Gesetz über digitale Dienste, R-03): In App Store Connect › Business den
+      Status als Händler angeben, **früh**, denn Apple prüft die Angaben, und das kann dauern. Ohne
+      bestätigten Status bietet Apple die App in der EU nicht an. Als Händler zeigt Apple Anschrift,
+      Telefonnummer und E-Mail auf der EU-Produktseite; sie müssen zum Impressum passen (welche
+      Anschrift öffentlich steht, entscheidet Fuchs, gleiche Frage wie beim Impressum, A86;
+      Hintergrund in `website/ANLEITUNG.md`, „Händler-Angaben bei Apple“).
 
 ## App Store Connect: Pflichtangaben beim Einreichen (Plugin-Prüfung 15.11., W7, W8, K6)
 - [ ] **Version 1.0.0** im Projekt setzen: `App/project.yml` steht noch auf `MARKETING_VERSION: 0.1.0`
@@ -31,10 +37,17 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Erst kurz vor dem Einreichen ändern, nicht jetzt.
 - [ ] **Erster In-App-Kauf mit der ersten Version einreichen** (W7): Produkt `app.albumist.ios.unlock`
       (Nicht-Verbrauchsartikel) in App Store Connect anlegen, Preis, Name und Beschreibung (DE, EN),
-      **Screenshot der Freischalt-Karte** für die Prüfung, Prüfnotiz zum Kauf; auf der Versionsseite
+      **Screenshot der Freischalt-Karte** für die Prüfung, Prüfnotiz zum Kauf. Feldgrenzen: Anzeigename
+      höchstens 30, Beschreibung höchstens 45 Zeichen (Texte in `APP_STORE_DE.md` / `APP_STORE_EN.md`,
+      „In-App-Kauf“, R-07). Auf der Versionsseite
       unter „In-App-Käufe und Abonnements“ **an Version 1.0 anhängen**. Ohne das sieht der Prüfer
       „Preis wird geladen …“ (seit W7 nicht mehr tippbar) und lehnt nach 2.1 ab.
       Familienfreigabe: nach Entscheidung einschalten (die App zählt geteilte Käufe schon mit).
+- [ ] **Startwochenpreis** (R-07; 4,99 € statt 6,99 €, Entscheidung Fuchs 25.11.): beim In-App-Kauf
+      unter Preise (Price Schedule) den Startpreis und eine **geplante Preisänderung** mit Enddatum auf 6,99 €
+      anlegen, damit der Preis von selbst zurückgeht. Am letzten Tag des Startpreises den Werbetext
+      „Startwoche“ gegen „Danach“ tauschen (`APP_STORE_DE.md`, „Werbetext“; ohne neue Prüfung möglich).
+      Preise erst kurz vor dem Start und nur mit dem OK von Fuchs eintragen.
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
       die Sprache der Ortsnamen an Apples eigenen Kartendienst, nicht an uns; mit demselben Schalter lädt die Karte
@@ -42,7 +55,10 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       der Nutzer nur selbst über das Teilen-Menü (freiwillige Support-Anfrage, keine laufende Erfassung).
       Keine Tracking-Domains, kein Werbe-SDK. Datenschutz-URL eintragen (siehe unten).
 - [ ] **Datenschutz-Manifest** (`PrivacyInfo.xcprivacy`) mit den genutzten „Required Reason“-APIs
-      (UserDefaults, Dateizeitstempel) prüfen, vor dem Einreichen im Archiv nachsehen.
+      (UserDefaults, Dateizeitstempel, Systemstartzeit) prüfen, vor dem Einreichen im Archiv nachsehen.
+- [ ] **E-Mails nach dem Upload lesen** (R-07): Nach jedem Upload schickt Apple Hinweise per E-Mail
+      („ITMS-…“, etwa zu fehlenden Gründen im Datenschutz-Manifest oder veralteten Schnittstellen).
+      Sie blockieren oft nicht sofort, aber später das Einreichen: vor dem Einreichen alle lesen und beheben.
 - [ ] **Altersfreigabe-Fragebogen**: überall „Keine“ → 4+. Kein Webzugang, keine Nutzerinhalte zwischen Nutzern.
 - [ ] **Exportangabe** (Verschlüsselung): `ITSAppUsesNonExemptEncryption = false` steht schon in der
       Info.plist (nur Apples eigene HTTPS/Systemverschlüsselung, keine eigene Kryptografie). In App
@@ -75,9 +91,11 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.2
       (`.github/toolchain.json`). Vor dem Einreichen die Seite erneut lesen. Albumist ist nur für
       iPhone hochkant gebaut und nie auf Duo geprüft; die Anpassung steht auf „Später / 1.1“.
-- [ ] **Notiz für App Review** aus `docs/launch/APP_REVIEW_NOTES.md` (DE oder EN) einfügen, kein Login nötig.
-- [ ] **Bildschirmaufnahme** nach dem Drehbuch in `APP_REVIEW_NOTES.md` (echte Mediathek, ca. 60 s)
-      aufnehmen und in der Prüfnotiz verlinken oder als Anhang hochladen (K6).
+- [ ] **Notiz für App Review** aus `docs/launch/APP_REVIEW_NOTES.md` einfügen, **nur den englischen
+      Block** (R-07), kein Login nötig. Unter „Contact Information“ Name, Telefon und E-Mail für
+      Rückfragen von App Review eintragen (R-07).
+- [ ] **Bildschirmaufnahme** nach dem Drehbuch in `APP_REVIEW_NOTES.md` (echte Mediathek, ca. 70 s)
+      aufnehmen und bei der Prüfnotiz als Anhang hochladen (K6, R-06).
 - [ ] Kategorie (Foto & Video), Untertitel, Schlüsselwörter, Bildschirmfotos und Video nach
       `SCREENSHOTS_VIDEO_PLAN.md`, Texte aus `APP_STORE_DE.md` / `APP_STORE_EN.md`; Copyright-Zeile.
 - [ ] **Karte ohne Testseite** (A43): In der App-Store-Fassung öffnet „Deine Welt“ auf der Startseite die Karte;
@@ -89,6 +107,8 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
       anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).
       Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“ bietet denselben Knopf.
+      Mit den Beispielfotos auf der Karte die Reise in die Dolomiten antippen: „Reise abspielen“
+      spielt sie als Film (drei Stationen, R-02; so steht es in der Prüfnotiz).
 - [ ] Ab dem ersten Update: „Phasenweise Veröffentlichung für automatische Updates“ einschalten, täglich
       Abstürze und Rezensionen ansehen, bei Problemen pausieren (`docs/launch/PHASED_RELEASE.md`). Die
       Bewertungsbitte kommt nur nach neuen Alben ohne Fehler, höchstens einmal je Version

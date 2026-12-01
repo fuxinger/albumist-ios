@@ -1,0 +1,127 @@
+import Foundation
+import Testing
+
+/// The launch texts against App Store Connect's field limits and against what the app does
+/// (findings of the reviews of 30.11.2026, A82, Texte: R-04, R-06, V-05, V-09, V-10, F-02, F-03,
+/// F-09). The sentences that must read the same everywhere are in `PromiseWordingTests`; this
+/// file holds the checks that came with the A82 text pull request.
+@Suite("Launch texts")
+struct LaunchTextsTests {
+    static func text(_ path: String) throws -> String { try PromiseWordingTests.text(path) }
+    static func flat(_ path: String) throws -> String { try PromiseWordingTests.flat(path) }
+
+    /// The text of the first fenced block after `heading` (the lines between the two fences).
+    static func block(after heading: String, in path: String) throws -> String {
+        let source = try text(path)
+        let start = try #require(source.range(of: heading), "\(path): \(heading) not found")
+        let rest = source[start.upperBound...]
+        let open = try #require(rest.range(of: "```"), "\(path): no block after \(heading)")
+        let body = rest[open.upperBound...].drop { $0 != "\n" }.dropFirst()
+        let close = try #require(body.range(of: "\n```"), "\(path): block after \(heading) not closed")
+        return String(body[..<close.lowerBound])
+    }
+
+    /// R-06: the notes field takes 4,000. Whether App Store Connect counts characters or bytes is
+    /// not documented, and the typographic quotes are three bytes each, so the block stays within
+    /// 4,000 bytes. The video goes as an attachment, so no link is left to add.
+    @Test func reviewNotesFitTheField() throws {
+        let notes = try Self.block(after: "## English (paste this block)", in: "docs/launch/APP_REVIEW_NOTES.md")
+        #expect(notes.utf8.count <= 4000, "\(notes.utf8.count) bytes")
+        #expect(notes.hasPrefix("Albumist finds"))
+        #expect(!notes.contains("[LINK-VIDEO]"))
+        #expect(!notes.contains("60-second"), "the screen recording is about 70 seconds (R-06)")
+    }
+
+    /// The most the personal sentence of the nomination may take (recommendation B + C, about
+    /// 240 characters), so the details still fit with it.
+    static let personalSentenceRoom = 260
+
+    /// F-02: Apple's nomination template limits the name to 60, the description to 1,000 and
+    /// "Helpful Details" to 500 characters; the details keep room for the personal sentence.
+    @Test func featuringFieldsFitApplesLimits() throws {
+        let path = "docs/launch/FEATURING_NOMINATION.md"
+        let name = try Self.block(after: "**Nomination Name**", in: path)
+        let description = try Self.block(after: "**Description**", in: path)
+        let details = try Self.block(after: "**Helpful Details**", in: path)
+        #expect(name.count <= 60, "name: \(name.count)")
+        #expect(description.count <= 1000, "description: \(description.count)")
+        #expect(details.hasPrefix("[PERSONAL SENTENCE] "))
+        let withoutSentence = details.replacingOccurrences(of: "[PERSONAL SENTENCE] ", with: "")
+        #expect(withoutSentence.count + 1 + Self.personalSentenceRoom <= 500, "details: \(withoutSentence.count)")
+        let text = try Self.flat(path)
+        #expect(!text.contains("Apple nennt für keines der Felder eine Zeichengrenze"))
+    }
+
+    /// F-03: one sentence of the nomination said every trip plays as a film (a trip in one place
+    /// is a photo story), one said every TestFlight build passes the stress test and the audit
+    /// (the fast gate runs neither). F-09: the app says "movie", so the English texts do too.
+    @Test func featuringSaysOnlyWhatHolds() throws {
+        let text = try Self.flat("docs/launch/FEATURING_NOMINATION.md")
+        for wrong in ["plays any trip", "Before any TestFlight build goes out"] {
+            #expect(!text.contains(wrong), "\(wrong)")
+        }
+        #expect(text.contains("Every build for testers and the App Store must pass"))
+        for path in ["docs/launch/APP_STORE_EN.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md"] {
+            #expect(!(try Self.flat(path)).contains("calm film"), "\(path): film, not movie")
+        }
+    }
+
+    /// V-09, V-10: undo takes back what Albumist created and changed and names what it leaves
+    /// (`UndoRemainder`): albums taken over after an interruption, albums the user put photos in
+    /// or renamed again. So no outside text promises that everything is as it was.
+    @Test func noTextPromisesThatEverythingIsUndone() throws {
+        let paths = ["docs/launch/APP_STORE_DE.md", "docs/launch/APP_STORE_EN.md", "docs/launch/PRESS_KIT.md",
+                     "docs/launch/FEATURING_NOMINATION.md", "docs/launch/APP_REVIEW_NOTES.md",
+                     "website/pages/de/index.html", "website/pages/en/index.html",
+                     "website/pages/de/support.html", "website/pages/en/support.html"]
+        let wrong = ["ist alles wieder wie vorher", "puts everything back the way it was", "Everything can be undone",
+                     "reverts everything", "nimmt alles zurück", "und alles lässt sich rückgängig machen",
+                     "and everything can be undone", "kannst alles rückgängig machen", "you can undo everything",
+                     "jede Änderung in der App rückgängig", "undo every change", "legt nur Alben und Ordner",
+                     "only creates albums and folders"]
+        for path in paths {
+            let text = try Self.flat(path)
+            for sentence in wrong {
+                #expect(!text.contains(sentence), "\(path): \(sentence)")
+            }
+        }
+        #expect(try Self.flat("website/pages/de/support.html").contains("benennt es auch deine eigenen Alben um oder verschiebt sie"))
+        #expect(try Self.flat("website/pages/en/support.html").contains("it also renames or moves your own albums"))
+    }
+
+    /// V-05: every way something leaves through sharing is named, in PRIVACY.md and on the
+    /// website, and the start page no longer says the originals are never copied (sharing a
+    /// photo writes it to the app's temporary folder for the share sheet).
+    @Test func sharingNamesEveryWay() throws {
+        let privacy = try Self.flat("docs/PRIVACY.md")
+        for way in ["Reise-Atlas als Bild", "„Text teilen“", "„Liste teilen“", "Ein Foto", "Kurzbefehl „Offene Vorschläge“", "Diagnose"] {
+            #expect(privacy.contains(way), "PRIVACY.md: \(way)")
+        }
+        let de = try Self.flat("website/pages/de/datenschutz.html")
+        for way in ["Reise-Atlas als Bild", "„Deine Foto-Geschichte“ als Text", "die Liste der angelegten Alben", "einzelne Fotos",
+                    "Kurzbefehl „Offene Vorschläge“", "Kopie in ihrem eigenen Zwischenspeicher"] {
+            #expect(de.contains(way), "datenschutz.html: \(way)")
+        }
+        let en = try Self.flat("website/pages/en/privacy.html")
+        for way in ["Travel Atlas as an image", "“Your photo story” as text", "the list of albums created", "single photos",
+                    "“Open suggestions” shortcut", "copy in its own temporary storage"] {
+            #expect(en.contains(way), "privacy.html: \(way)")
+        }
+        #expect(!(try Self.flat("website/pages/de/index.html")).contains("verändert oder kopiert"))
+        #expect(!(try Self.flat("website/pages/en/index.html")).contains("changed or copied"))
+    }
+
+    /// R-04: the website's privacy policy names the map images from Apple, as PRIVACY.md does,
+    /// and that the map follows the place-name switch.
+    @Test func websiteNamesTheMapImages() throws {
+        let de = try Self.flat("website/pages/de/datenschutz.html")
+        #expect(de.contains("<h3>2.4 Karte „Deine Welt“ (abschaltbar)</h3>"))
+        #expect(de.contains("Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt."))
+        #expect(de.contains("Die Karte folgt demselben Schalter wie die Ortsnamen"))
+        let en = try Self.flat("website/pages/en/privacy.html")
+        #expect(en.contains("<h3>2.4 The “Your World” map (can be turned off)</h3>"))
+        #expect(en.contains("The “Your World” map loads its map images from Apple, only for the area it’s showing."))
+        #expect(en.contains("The map follows the same setting as place names"))
+        #expect(try Self.flat("docs/PRIVACY.md").contains("Die Karte lädt ihre Kartenbilder von Apple"))
+    }
+}

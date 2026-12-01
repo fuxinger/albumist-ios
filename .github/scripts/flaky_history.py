@@ -55,9 +55,10 @@ MAX_CALLS = 80
 RESERVE = 2 * ui_evidence.MAX_CALLS
 DEADLINE = 120  # seconds; the workflow step has timeout-minutes: 3
 MAX_PAGES = 5  # pages of 100 per list
-# The time limits (timeout-minutes) of the jobs that are no group job (ui.yml's groups:
+# The time limits (timeout-minutes) of the jobs that are no UI group job (ui.yml's groups:
 # ui_evidence.GROUP_TIMEOUT_MINUTES); test_flaky_history.py checks them against the workflows.
-TIME_LIMITS = {"stress": 170, "release-smoke": 75}
+# core-macos carries its key like a group job ("[core app ... tests ...]", A75).
+TIME_LIMITS = {"stress": 170, "release-smoke": 75, "core": ui_evidence.CORE_TIMEOUT_MINUTES}
 # What can break off while reading: the connection, the answer, the archive.
 READ_ERRORS = (urllib.error.URLError, OSError, http.client.HTTPException, zipfile.BadZipFile, zipfile.LargeZipFile,
                ValueError, KeyError, TypeError)
@@ -66,7 +67,7 @@ GROUP_JOB = re.compile(r"\[([a-z0-9-]+) app [0-9a-f]+ tests [0-9a-f]+\]\s*$")
 STRESS_JOB = re.compile(r"\bUI stress \d+ photos\s*$")
 SMOKE_JOB = re.compile(r"\bRelease build smoke test \(UI\)\s*$")  # testflight.yml release-smoke
 RECORD = re.compile(r"^(?:ui-)?flaky-([a-z0-9-]+)-attempt-(\d+)$")
-TEST_STEPS = (ui_evidence.TEST_STEP, "Stress run")
+TEST_STEPS = (ui_evidence.TEST_STEP, "Stress run", *ui_evidence.CORE_TEST_STEPS)
 NO_RESULT_STEP = "No test result"
 OUTCOMES = ("green", "test red", "no result", "machinery", "cancelled")
 INSIDE = "retried inside the test"  # ui_tests.INSIDE

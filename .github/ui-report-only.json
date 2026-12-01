@@ -1,4 +1,27 @@
 {
-  "_comment": "Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a UI test that hangs or fails twice at the same place without a proven app fault is switched by the strand within an hour to 'report only, counted' (never silent), with a line in BEFUNDE-STATUS.md, and investigated on. After the fix its entry is removed and the test is hard again. Real app faults always block. Each entry: test (Class/test), failure (the exact text of its error line, at least 20 characters; before it only XCTest's 'failed - ' or 'Failed to launch <...> '), jobs (the two job ids it failed in), a11y_fail (optional: exact A11Y_FAIL texts this failure writes), finding (id), evidence (the two job or run ids), since (date and strand). Read by .github/scripts/ui_evidence.py (REPORT_ONLY_FILE).",
-  "entries": []
+  "_comment": "Owner's rule of 29.11.2026 (Fuchs, decision card 20:49 UTC): a UI test that hangs or fails twice at the same place without a proven app fault is switched by the strand within an hour to 'report only, counted' (never silent), with a line in BEFUNDE-STATUS.md, and investigated on. After the fix its entry is removed and the test is hard again. Real app faults always block. Each entry: test (Class/test), failure (the exact text of its error line, at least 20 characters; before it only XCTest's 'failed - ' or 'Failed to launch <...> '), jobs (the two job ids it failed in), a11y_fail (optional: exact A11Y_FAIL texts this failure writes), finding (id), evidence (the two job or run ids), since (its date first, YYYY-MM-DD, then the strand). Owner's decision of 1.12.2026 (E30-15): an entry holds 7 calendar days counting the date in since (since 1.12. holds to 7.12.; a date in the future holds nothing), then its test is hard again, unless the owner extends it (extended_until YYYY-MM-DD and extended_by: his words with their date); a build for testers or the App Store (TestFlight's big gate) needs an empty list or his release of every entry (testers_ok: his words with their date). Read by .github/scripts/ui_evidence.py (REPORT_ONLY_FILE).",
+  "entries": [
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [1]",
+      "jobs": [
+        141089581869,
+        142408242522
+      ],
+      "finding": "Z38 (zweites Mal nach Z9)",
+      "evidence": "Lauf 46179044148 Job 141089581869 (28.11.2026, Flick 1 ohne Wirkung, Mac-Last Median 292, hoechstens 633) und Lauf 46577810046 Job 142408242522 (1.12.2026, PR #63 ohne App- oder Testaenderung: XCTests Wisch kam erst nach 125 s an, Mac-Last Median 222, hoechstens 624)",
+      "since": "2026-12-01 Bau-Strecke"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [2]",
+      "jobs": [
+        141089581869,
+        142408242522
+      ],
+      "finding": "Z38 (zweites Mal nach Z9)",
+      "evidence": "Lauf 46179044148 Job 141089581869 (28.11.2026, Flick 1 ohne Wirkung, Mac-Last Median 292, hoechstens 633) und Lauf 46577810046 Job 142408242522 (1.12.2026, PR #63 ohne App- oder Testaenderung: XCTests Wisch kam erst nach 125 s an, Mac-Last Median 222, hoechstens 624)",
+      "since": "2026-12-01 Bau-Strecke"
+    }
+  ]
 }

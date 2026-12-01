@@ -420,6 +420,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 1.12. „Deine Welt“ bei größter Schrift: Die Leiste über der Karte wächst nur bis zur größten normalen Schriftgröße
+  wie Apples Leisten, ein langer Druck zeigt ihre Knöpfe groß. Vorher zerfiel „Deine Welt“ in einzelne Buchstaben und
+  verdeckte Karte und Orte. Der Bedienungstest prüft jetzt die Höhe der Leiste.
 - Hintergrundzeit (`BGContinuedProcessingTask`, Sperrbildschirm und Dynamic Island) fragt nur noch ein Lauf an,
   den der Nutzer gestartet hat (Tippen, eigene Änderung), auch wieder nach Rückkehr in die App, solange derselbe
   Lauf läuft. Läufe, die die App selbst startet (Start, Folgelauf, Wiederholung, neue Fotos, Fortsetzung beim

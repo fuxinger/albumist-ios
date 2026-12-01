@@ -1541,16 +1541,6 @@
         }
       }
     },
-    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service; you can turn this off in Settings."
-          }
-        }
-      }
-    },
     "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld." : {
       "localizations" : {
         "de" : {
@@ -8241,12 +8231,12 @@
         }
       }
     },
-    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten. Albumist lädt keine Fotos hoch." : {
+    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern. Albumist lädt keine Fotos hoch." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service. This is on by default and can be turned off under “Refine places online”. Albumist never uploads your photos."
+            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service. You choose this at first launch and can change it under “Refine places online”. Albumist never uploads your photos."
           }
         }
       }
@@ -16797,6 +16787,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Wie genau sollen deine Orte sein?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How precise should your places be?"
+          }
+        }
+      }
+    },
+    "Mit Städten, Karte und Reise-Filmen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With Cities, Map and Trip Movies"
+          }
+        }
+      }
+    },
+    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo."
+          }
+        }
+      }
+    },
+    "Nur Länder und Regionen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Countries and Regions"
+          }
+        }
+      }
+    },
+    "Dein Gerät erkennt sie selbst. Keine Städte und Reise-Filme, statt der Karte ein Länder-Atlas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your device finds them by itself. No cities or trip movies, and a country atlas instead of the map."
+          }
+        }
+      }
+    },
+    "Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change this later in Settings under “Refine places online”."
+          }
+        }
+      }
+    },
+    "Wähle zuerst, wie genau deine Orte sein sollen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First choose how precise your places should be."
           }
         }
       }

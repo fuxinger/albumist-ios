@@ -135,6 +135,15 @@ enum UITestOnboarding {
         return true
     }
 
+    /// "Wie genau sollen deine Orte sein?" on the access page (A88 (7), E30-20): "Weiter" and
+    /// "Analyse starten" wait for the choice. The tests choose "Mit Städten, Karte und
+    /// Reise-Filmen", the setting every install had before the choice. Nothing where the row is
+    /// not shown (the "Kein Zugriff" screen after the onboarding asks nothing about places).
+    static func choosePlaceNames(_ app: XCUIApplication) {
+        let online = app.buttons["access.places.online"]
+        if online.waitForExistence(timeout: 2) && !online.isSelected { online.tap() }
+    }
+
     /// The access page after "Los geht’s" (H5, design wave 1): "Analyse starten"
     /// (`onboarding.start`) when the photos can be read already (the CI grants them before the
     /// run), else "Weiter" (`access.continue`) and the iOS question, after which the analysis
@@ -149,6 +158,7 @@ enum UITestOnboarding {
             print("UI_FACT onboarding: neither \"Analyse starten\" nor \"Weiter\" on the access page")
             return false
         }
+        choosePlaceNames(app)
         if ask.exists && !start.exists {
             ask.tap()
             allowPhotosIfAsked(app)

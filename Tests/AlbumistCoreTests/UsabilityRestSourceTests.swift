@@ -117,9 +117,11 @@ struct UsabilityRestSourceTests {
     @Test func thePrivacySentencesStandApart() throws {
         let onboarding = try Self.code("App/Albumist/Views/OnboardingView.swift")
         let access = try #require(AppSource.body(of: "private var access: some View", in: onboarding))
-        for symbol in ["lock.iphone", "mappin.and.ellipse", "checkmark.shield"] {
+        for symbol in ["lock.iphone", "checkmark.shield"] {
             #expect(access.contains("Image(systemName: \"\(symbol)\")"), "\(symbol)")
         }
+        // The place-name sentence stands in its own row of the choice since E30-20 (1.12.2026).
+        #expect(access.contains("PlaceNamesChoice(choice: $placeNames)"))
         #expect(access.contains("Text(\"Die Analyse passiert nur auf diesem Gerät.\").fontWeight(.semibold)"))
         let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
         let icloud = try #require(settings.range(of: "Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis)"))

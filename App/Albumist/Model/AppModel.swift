@@ -1137,13 +1137,22 @@ final class AppModel {
         if !UITestSupport.isRunning { startAnalysis() }
     }
 
-    func finishOnboarding(scope: OrganizationScope) {
+    func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) {
         onboardingDone = true
         phase = .ready
         if access.canRead { LibraryChangeWatcher.shared.start() }
-        // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
-        // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
-        startAnalysis(scope: scope, cause: .tap)
+        // The place-name choice of the access page (E30-20) is stored and reaches the pipeline
+        // before the first run starts, so "Nur Länder und Regionen" never asks Apple for a name.
+        settings.privacy.allowOnlineGeocoding = onlineGeocoding
+        let settings = settings
+        Task {
+            try? await store?.setValue(settings, forKey: Key.settings)
+            _ = await pipeline?.update(settings: settings)
+            saveSafetyBackup()
+            // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
+            // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
+            startAnalysis(scope: scope, cause: .tap)
+        }
     }
 
     /// "Nur 2026" or the whole library, also later in Settings and on the overview. A run in
@@ -3492,7 +3501,7 @@ final class AppModel {
         let iso = ISO8601DateFormatter()
         var lines = ["Albumist diagnostic report", "created \(iso.string(from: Date()))", ""]
         lines.append("app \(AppInfo.version), \(system), \(device), language \(Locale.current.language.languageCode?.identifier ?? "?")")
-        lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone)")
+        lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone), place names online \(settings.privacy.allowOnlineGeocoding)")
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

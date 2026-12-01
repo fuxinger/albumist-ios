@@ -130,6 +130,7 @@ final class WorldMapUITests: XCTestCase {
         if app.buttons["access.continue"].exists {
             // Photo access is not granted (the CI grant did not hold): granted, then opened once
             // more so the fast start runs as with access (as `prepare` in AlbumistFlowUITests).
+            UITestOnboarding.choosePlaceNames(app)
             app.buttons["access.continue"].tap()
             allowPhotosIfAsked()
             launch()

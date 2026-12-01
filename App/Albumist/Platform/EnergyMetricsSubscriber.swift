@@ -82,7 +82,12 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
             hangSeconds: (payload.hangDiagnostics ?? []).map { seconds($0.hangDuration) },
             cpuExceptionSeconds: (payload.cpuExceptionDiagnostics ?? []).map { seconds($0.totalCPUTime) },
             crashes: payload.crashDiagnostics?.count ?? 0,
-            diskWriteExceptions: payload.diskWriteExceptionDiagnostics?.count ?? 0
+            diskWriteExceptions: payload.diskWriteExceptionDiagnostics?.count ?? 0,
+            // A58: each crash's kind (exception type and signal only; no call stack, no
+            // termination text, no addresses).
+            crashKinds: (payload.crashDiagnostics ?? []).map {
+                EnergyMetricsLog.CrashKind.name(exceptionType: $0.exceptionType?.intValue, signal: $0.signal?.intValue)
+            }
         )
     }
 

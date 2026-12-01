@@ -51,7 +51,8 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
     }
 
     /// One `MXDiagnosticPayload`: the durations of its hangs and CPU exceptions, the number of
-    /// crashes. No call stacks.
+    /// crashes and the kind of each crash (A58: Mach exception type and signal, as
+    /// `CrashKind.name`). No call stacks, no addresses, no termination text.
     public struct Diagnostics: Codable, Sendable, Equatable {
         public var begin: Date
         public var end: Date
@@ -60,15 +61,55 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         public var cpuExceptionSeconds: [Double]
         public var crashes: Int
         public var diskWriteExceptions: Int
+        /// The kind of each crash ("EXC_BAD_ACCESS SIGSEGV"); empty in reports kept before A58.
+        public var crashKinds: [String]
 
         public init(begin: Date, end: Date, hangSeconds: [Double], cpuExceptionSeconds: [Double], crashes: Int,
-                    diskWriteExceptions: Int) {
+                    diskWriteExceptions: Int, crashKinds: [String] = []) {
             self.begin = begin
             self.end = end
             self.hangSeconds = hangSeconds
             self.cpuExceptionSeconds = cpuExceptionSeconds
             self.crashes = crashes
             self.diskWriteExceptions = diskWriteExceptions
+            self.crashKinds = crashKinds
+        }
+
+        /// A log stored before A58 has no crash kinds; it still reads (else the whole log is lost).
+        /// The keys and `encode(to:)` stay the synthesized ones.
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            begin = try container.decode(Date.self, forKey: .begin)
+            end = try container.decode(Date.self, forKey: .end)
+            hangSeconds = try container.decode([Double].self, forKey: .hangSeconds)
+            cpuExceptionSeconds = try container.decode([Double].self, forKey: .cpuExceptionSeconds)
+            crashes = try container.decode(Int.self, forKey: .crashes)
+            diskWriteExceptions = try container.decode(Int.self, forKey: .diskWriteExceptions)
+            crashKinds = try container.decodeIfPresent([String].self, forKey: .crashKinds) ?? []
+        }
+    }
+
+    /// A crash's kind from MetricKit's `MXCrashDiagnostic` (A58, finding Z14: a crash at a tester's
+    /// must show what kind it was): the Mach exception type and the signal, by their usual names.
+    /// Only these two numbers; an unknown number stays a number.
+    public enum CrashKind {
+        /// `<mach/exception_types.h>`.
+        static let exceptions = [1: "EXC_BAD_ACCESS", 2: "EXC_BAD_INSTRUCTION", 3: "EXC_ARITHMETIC", 4: "EXC_EMULATION",
+                                 5: "EXC_SOFTWARE", 6: "EXC_BREAKPOINT", 7: "EXC_SYSCALL", 8: "EXC_MACH_SYSCALL",
+                                 9: "EXC_RPC_ALERT", 10: "EXC_CRASH", 11: "EXC_RESOURCE", 12: "EXC_GUARD",
+                                 13: "EXC_CORPSE_NOTIFY"]
+        /// Darwin's `<sys/signal.h>` (not Linux's numbers: the app runs on iOS).
+        static let signals = [1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 7: "SIGEMT",
+                              8: "SIGFPE", 9: "SIGKILL", 10: "SIGBUS", 11: "SIGSEGV", 12: "SIGSYS", 13: "SIGPIPE",
+                              14: "SIGALRM", 15: "SIGTERM"]
+
+        /// "EXC_BAD_ACCESS SIGSEGV"; "exception 99", "signal 99" for unknown numbers; "unknown"
+        /// when MetricKit gave neither.
+        public static func name(exceptionType: Int?, signal: Int?) -> String {
+            var parts: [String] = []
+            if let exceptionType { parts.append(exceptions[exceptionType] ?? "exception \(exceptionType)") }
+            if let signal { parts.append(signals[signal] ?? "signal \(signal)") }
+            return parts.isEmpty ? "unknown" : parts.joined(separator: " ")
         }
     }
 
@@ -130,10 +171,21 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             }
             line += ", cpu exceptions \(cpu.count)"
             if !cpu.isEmpty { line += " (\(Self.minutes(cpu.reduce(0, +))) cpu)" }
-            line += ", crashes \(diagnostics.map(\.crashes).reduce(0, +)), disk write exceptions \(diagnostics.map(\.diskWriteExceptions).reduce(0, +))"
+            line += ", crashes \(diagnostics.map(\.crashes).reduce(0, +))"
+            let kinds = Self.kinds(diagnostics.flatMap(\.crashKinds))
+            if !kinds.isEmpty { line += " (\(kinds))" }
+            line += ", disk write exceptions \(diagnostics.map(\.diskWriteExceptions).reduce(0, +))"
             lines.append(line)
         }
         return lines.isEmpty ? ["metrickit no data yet (iOS sends it at most once a day)"] : lines
+    }
+
+    /// "EXC_BAD_ACCESS SIGSEGV 2, EXC_CRASH SIGABRT 1": each kind once with its count, most first.
+    private static func kinds(_ kinds: [String]) -> String {
+        var counts: [String: Int] = [:]
+        for kind in kinds { counts[kind, default: 0] += 1 }
+        return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .map { "\($0.key) \($0.value)" }.joined(separator: ", ")
     }
 
     /// "5 (longest up to 2.0 s)"; "-" when no day said.

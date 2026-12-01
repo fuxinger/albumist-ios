@@ -115,4 +115,43 @@ struct EnergyMetricsLogTests {
         let data = try JSONEncoder().encode(log)
         #expect(try JSONDecoder().decode(EnergyMetricsLog.self, from: data) == log)
     }
+
+    /// A58 (finding Z14): a crash must show its kind in the report, so a crash at the owner's or a
+    /// tester's iPhone can be told apart (exception type and signal, never a call stack).
+    @Test func crashesShowTheirKind() {
+        var log = EnergyMetricsLog()
+        var first = Self.diagnostics(0, crashes: 2)
+        first.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11),
+                            EnergyMetricsLog.CrashKind.name(exceptionType: 10, signal: 6)]
+        var second = Self.diagnostics(1, crashes: 1)
+        second.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11)]
+        log.add(first)
+        log.add(second)
+        let line = log.reportLines.last ?? ""
+        #expect(line.hasSuffix("crashes 3 (EXC_BAD_ACCESS SIGSEGV 2, EXC_CRASH SIGABRT 1), disk write exceptions 0"))
+    }
+
+    @Test func crashKindNames() {
+        typealias Kind = EnergyMetricsLog.CrashKind
+        #expect(Kind.name(exceptionType: 1, signal: 11) == "EXC_BAD_ACCESS SIGSEGV")
+        // Darwin's numbers: 10 is SIGBUS on iOS (Linux would say SIGUSR1).
+        #expect(Kind.name(exceptionType: 1, signal: 10) == "EXC_BAD_ACCESS SIGBUS")
+        #expect(Kind.name(exceptionType: 6, signal: 5) == "EXC_BREAKPOINT SIGTRAP")
+        #expect(Kind.name(exceptionType: 12, signal: nil) == "EXC_GUARD")
+        #expect(Kind.name(exceptionType: 99, signal: 77) == "exception 99 signal 77")
+        #expect(Kind.name(exceptionType: nil, signal: nil) == "unknown")
+    }
+
+    /// A log stored by a build before A58 has no crash kinds: it must still read, or the whole log
+    /// (seven days of numbers) would be lost at the update.
+    @Test func aLogStoredBeforeCrashKindsStillReads() throws {
+        let stored = """
+        {"days":[],"diagnostics":[{"begin":0,"end":86400,"hangSeconds":[1.5],"cpuExceptionSeconds":[],"crashes":1,"diskWriteExceptions":0}]}
+        """
+        let log = try JSONDecoder().decode(EnergyMetricsLog.self, from: Data(stored.utf8))
+        #expect(log.diagnostics.count == 1)
+        #expect(log.diagnostics[0].crashes == 1)
+        #expect(log.diagnostics[0].crashKinds == [])
+        #expect(log.reportLines.last?.contains("crashes 1, disk write exceptions 0") == true)
+    }
 }

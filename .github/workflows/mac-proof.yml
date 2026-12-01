@@ -25,7 +25,9 @@ on:
         default: 'true'
 
 permissions:
-  contents: read
+  # Proof branch only: the encrypted recording is pushed back to this branch, because the
+  # Karte strand's container cannot reach the artifact storage (blob.core.windows.net).
+  contents: write
 
 concurrency:
   group: mac-proof-${{ github.ref }}
@@ -124,25 +126,45 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
-      - name: Encrypt the recording
-        # Only this branch's public key (.github/station-proof-key.pem) is here; the private key
-        # never left the Karte strand's container, so the artifact is useless to anyone else.
+      - name: Trim and compress the recording
         if: always()
         run: |
           [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
+          command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
+          START=$(python3 -c '
+          import re
+          log = open("proof-log.txt").read()
+          rec = int(re.search(r"STATION_REC_START unix_ms=(\d+)", log).group(1))
+          first = int(re.search(r"STATION_PROOF start run=0 \S+ unix_ms=(\d+)", log).group(1))
+          print(max(0.0, (first - rec) / 1000 - 1))')
+          echo "STATION_TRIM_START seconds=$START"
+          ffmpeg -y -loglevel error -ss "$START" -i station.mov -vf "scale=trunc(iw/4)*2:-2" -r 30 \
+            -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p -movflags +faststart -an station.mp4
+          echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
+      - name: Encrypt the recording
+        # Only this branch's public key (.github/station-proof-key.pem) is here; the private key
+        # never left the Karte strand's container, so the file is useless to anyone else.
+        if: always()
+        run: |
+          [ -s station.mp4 ] || { echo "STATION_NO_SMALL_VIDEO"; exit 0; }
           KEY=$(openssl rand -hex 32)
           IV=$(openssl rand -hex 16)
-          openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in station.mov -out station.mov.enc
+          openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in station.mp4 -out station.mp4.enc
           printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out station.key.enc
-          rm -f station.mov
-          ls -la station.mov.enc station.key.enc
-      - name: Upload the encrypted recording
+          rm -f station.mov station.mp4
+          ls -la station.mp4.enc station.key.enc
+      - name: Push the encrypted recording back to this branch
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: station-proof
-          path: |
-            station.mov.enc
-            station.key.enc
-          retention-days: 1
-          if-no-files-found: warn
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -s station.mp4.enc ] || exit 0
+          mkdir -p proof-out
+          mv station.mp4.enc station.key.enc proof-out/
+          grep -E "STATION_" proof-log.txt > proof-out/marks.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add proof-out
+          git commit -q -m "Probe-Aufnahme Seceda, verschlüsselt [skip ci]"
+          git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/mac-proof-karte-station
+          echo "STATION_PUSHED $(git rev-parse --short HEAD)"

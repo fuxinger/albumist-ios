@@ -54,7 +54,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,776 characters):
+**Description** (max 4,000; this version 2,792 characters):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -65,11 +65,11 @@ Albumist automatically finds your trips — from long vacations to day trips, ev
 PREVIEW FIRST, THEN CREATE
 Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you confirm.
 
-EVERYTHING CAN BE UNDONE
-A list shows exactly what was created, and “Undo” puts everything back the way it was. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
+CHANGED YOUR MIND?
+A list shows exactly what Albumist created, and “Undo” takes it back. If anything stays, the app tells you. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
 YOUR WORLD
-A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm film over the area. Plus your Travel Atlas of every country, ready to share as an image.
+A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm movie over the area. Plus your Travel Atlas of every country, ready to share as an image.
 
 SEARCHES BECOME ALBUMS
 Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “barbecue at Grandma’s last summer.” Turn any search into an album.
@@ -150,8 +150,8 @@ for new photos”).
 
 Map (29 Nov): in 1.0, “Your World” is Apple’s flat map with pins (`App/Albumist/Map/World/`); the
 globe was only in the prototype (map thread, 29 Nov). So “A map of everywhere you’ve taken
-photos …” and ““Play Trip” shows a trip as a calm film” (“Play Trip” is the button’s English
-name in `Localizable.xcstrings`). “Stop by stop” and “share your world as an image” are gone:
+photos …” and ““Play Trip” shows a trip as a calm movie” (“Play Trip” is the button’s English
+name in `Localizable.xcstrings`; “movie”, not “film”, as the app says since #55, F-09 1 Dec). “Stop by stop” and “share your world as an image” are gone:
 only the Travel Atlas can be shared as an image (`Views/Atlas.swift`), not the map. Same wording
 in the press kit and the nomination.
 

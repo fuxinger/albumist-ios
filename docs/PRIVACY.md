@@ -154,11 +154,25 @@ standardmäßig ausgeschlossen. Sensible Dokumente werden nicht automatisch vorg
 Datenschutz-Manifest: `App/Albumist/Resources/PrivacyInfo.xcprivacy` (keine erhobenen Daten).
 
 ## Teilen
-Das Reise-Atlas-Bild wird auf dem Gerät gerendert und über das iOS-Teilen-Menü weitergegeben.
-Es enthält Länder, Zahlen und optional ein Foto vom Lieblingsziel (vor dem Teilen sichtbar und
-abschaltbar). Das gerenderte Bild hat keine EXIF- oder GPS-Daten.
-Teilst du in der Fotoansicht ein einzelnes Foto, gibt Albumist die Originaldatei weiter, mit
-ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort, wenn das Foto einen hat. Das Foto geht nur an das Ziel, das du im Teilen-Menü wählst (Sicherheitsprüfung K1, 30.11.2026).
+Was du teilst oder per Kurzbefehl abrufst, geht nur dorthin, wohin du es schickst, und nur, wenn du
+es auslöst. Albumist selbst schickt nichts davon an den Entwickler; bei ihm kommt nur an, was du ihm
+selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gibt es:
+- **Reise-Atlas als Bild:** wird auf dem Gerät gerendert und über das iOS-Teilen-Menü
+  weitergegeben. Es enthält Länder, Zahlen, den Namen des Lieblingsziels und optional ein Foto
+  davon (das Foto ist vor dem Teilen sichtbar und abschaltbar). Das gerenderte Bild hat keine EXIF-
+  oder GPS-Daten.
+- **„Text teilen“** („Deine Foto-Geschichte“ im Reise-Atlas): der gezeigte Text mit Ländern, Orten, Motiven und Zahlen.
+- **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
+- **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
+  bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,
+  wenn das Foto einen hat. Dafür legt die App kurz eine Kopie in ihrem eigenen vorübergehenden
+  Ordner (`tmp`) an und entfernt sie danach wieder (spätestens beim nächsten Start); das Original
+  in der Mediathek bleibt unverändert. Das Foto geht nur an das Ziel, das du im Teilen-Menü
+  wählst (Sicherheitsprüfung K1, 30.11.2026).
+- **Kurzbefehl „Offene Vorschläge“** (auch über Siri): gibt die Titel und Fotozahlen der offenen
+  Vorschläge an die App Kurzbefehle weiter, ohne dass Albumist sich öffnet; von dort gehen sie
+  dorthin, wohin dein Kurzbefehl sie schickt.
+- **Diagnose:** siehe „Sicherheitsprüfung“ unten; du siehst den Text vor dem Senden.
 
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |

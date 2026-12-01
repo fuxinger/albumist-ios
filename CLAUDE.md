@@ -101,9 +101,12 @@ Doku-PR, Dependabot-PR, PR aus fremdem Konto; fehlendes Secret; Mac-Minuten vorh
 Xcode-Version kommt in einem eigenen PR nur mit `.github/toolchain.json` und vollem Lauf, nie zusammen mit
 App-Änderungen; für Uploads nie eine Beta.
 
-Zweitprüfung: Fable nur für Analyse, Zählung, Alben anlegen/rückgängig und Käufe; sonst ein frischer
-Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und die
-schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die Korrekturen aus Runde 1.
+Zweitprüfung: Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert
+(was in welches Album kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den
+geänderten Teil (Fuchs 1.12.2026, E30-19: „nur ganz gezielt“). Texte, Aussehen und Bedienung dort und alles andere
+prüft ein frischer Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt
+erst, wenn der Code gebaut ist und die schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die
+Korrekturen aus Runde 1.
 Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
 Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
 Auch jede große Änderung bekommt eine Zweitprüfung. Groß ist eine Änderung mit neuem Datenweg, neuer Speicherung,
@@ -133,12 +136,13 @@ ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 ## Maßstab: die Besten ihres Fachs (Fuchs 1.12.2026, E30-18)
 
 Jeder Strang arbeitet wie die Besten seines Fachs und belegt es prüfbar: den besten Vergleich benennen, prüfbare
-Merkmale festlegen, vor Fuchs blind prüfen lassen (frischer Agent), messen statt behaupten. Ideen anderer Apps
-übernehmen, nie ihr Aussehen (App-Prüfregel 4.1).
+Merkmale festlegen, vor Fuchs blind prüfen lassen (frischer Agent, eine Kritik pro Entwurf, dann entscheidet Fuchs),
+messen statt behaupten. Erst entwerfen, dann neben die Vorbilder legen. Ideen anderer Apps übernehmen, nie ihr
+Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5).
 
 | Strang | Maßstab | Prüfbar durch |
 |---|---|---|
-| Karte, Design | Untergrenze Apples Regeln und eigene Apps; Wow wie die Gewinner des Apple Design Award; eigener Look aus Reisemagazinen, Plakaten, Pässen, Film und Landkarten | neben eine Apple-App und die beste Konkurrenz gelegt, keine Kopie; Bewegung als echte Aufnahme mit Bildrate, Ladezeit und Akku, ruhige Fassung bei „Bewegung reduzieren“; Laien bedienen es |
+| Karte, Design | Untergrenze Apples Regeln und die Qualität von Apples eigenen Apps; Wow wie die Gewinner des Apple Design Award; im Kern Apple-Standard (Richtung „Klar“), eine eigene Note nur in den Momenten, die man herzeigt (Film, Pass, Atlas, Startseite „Reisen“, Bilder zum Teilen), Ideen dafür aus Reisemagazinen, Plakaten, Pässen, Film und Landkarten; ein komplett eigener Look ist kein Muss (Fuchs 1.12.2026) | neben eine Apple-App und die beste Konkurrenz gelegt, keine Kopie; Bewegung als echte Aufnahme; Bildrate, Ladezeit und Akku nur auf einem iPhone gemessen (TestFlight, Diagnosebericht), ein Simulator-Video zeigt nur den Ablauf; ruhige Fassung bei „Bewegung reduzieren“; Laien bedienen es |
 | Texte | Apples beste Produkttexte: kurz, warm, ohne Fachwörter | ein frischer Agent liest wie ein Laie; `PromiseWordingTests` |
 | App-Store | die besten vorgestellten Produktseiten | Featuring-Kriterien; nach dem Start die Kaufquote in App Store Connect |
 | Bau-Strecke | die verlässlichsten Prüfstrecken | grün ohne Wiederholung, Mac-Minuten, Zeit bis zum Urteil (Kennzahl) |

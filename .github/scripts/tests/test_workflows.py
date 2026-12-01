@@ -1651,5 +1651,34 @@ class PinnedActionTests(unittest.TestCase):
         self.assertEqual(floating, [])
 
 
+
+class ConductorTests(unittest.TestCase):
+    """A72 step 1 (1.12.2026): conductor.yml only measures how GitHub starts an hourly schedule
+    (Z29: every schedule of this repository started 4.4 to 12.8 hours late). Until step 2 it reads
+    no secret, starts nothing and holds no Mac."""
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "conductor.yml"))
+        self.code = "\n".join(line.split(" #", 1)[0] for line in self.text.splitlines() if not line.lstrip().startswith("#"))
+
+    def test_an_hourly_schedule_away_from_the_full_hour(self):
+        crons = re.findall(r"cron: '([^']+)'", self.code)
+        self.assertEqual(len(crons), 1)
+        minute, *rest = crons[0].split()
+        self.assertEqual(rest, ["*", "*", "*", "*"])
+        self.assertTrue(minute.isdigit() and 5 <= int(minute) <= 55, crons[0])
+
+    def test_it_measures_only(self):
+        self.assertIn("\npermissions: {}\n", self.code)
+        self.assertNotIn("permissions:", self.code.split("\njobs:", 1)[1])
+        for word in ("secrets.", "actions: write", "dispatches", "workflow run", "gh api", "curl"):
+            with self.subTest(word=word):
+                self.assertNotIn(word, self.code)
+        self.assertEqual(sorted(job_blocks(self.text)), ["measure"])
+        self.assertIn("ubuntu", job_field(self.text, "measure", "runs-on"))
+        self.assertLessEqual(int(job_field(self.text, "measure", "timeout-minutes")), 5)
+        self.assertIn("CONDUCTOR_START", self.code)
+
+
 if __name__ == "__main__":
     unittest.main()

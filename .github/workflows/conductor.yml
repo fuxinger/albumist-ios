@@ -1,0 +1,42 @@
+name: Conductor (measure)
+
+# A72 (Fuchs 30.11.2026 „Ok“, BEFUNDE Z29): GitHub started every schedule of this repository hours
+# late. Measured 24.11. to 30.11.2026 (created_at of the scheduled runs): the daily build (03:30 UTC)
+# at 12:01 to 14:15 UTC, the nightly run (01:00) at 08:08 to 10:34, the UI night run (02:10) at
+# 10:11 to 11:27, code checks (23:30) at 03:53 to 07:02 the next morning; 4.4 to 12.8 hours late,
+# every day. So the night runs take Macs by day, beside the pull requests' runs.
+#
+# Step 1 (this file), measure only: an hourly schedule, at minute 17 (away from the full hour, when
+# GitHub's schedules are busiest), with a job that does nothing but say when it started. The list of
+# its runs (Actions > Conductor) shows whether GitHub starts an hourly schedule about every hour,
+# however late. Step 2, once a day of runs shows it: this workflow starts the night runs itself at
+# their time (workflow_dispatch with the run's own token, as daily-build.yml starts TestFlight), only
+# when main changed since their last green run (A75) and no pull request's full UI run holds the
+# Macs. Until then it reads no secret, starts nothing and holds no Mac.
+#
+# Scheduled workflows only run from the default branch's copy of this file.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: conductor
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: When GitHub started this run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Started
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          line="CONDUCTOR_START event=$EVENT schedule='$SCHEDULE' started=$(date -u +%Y-%m-%dT%H:%M:%SZ) run=$GITHUB_RUN_ID"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"

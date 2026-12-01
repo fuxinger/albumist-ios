@@ -1652,6 +1652,72 @@ class PinnedActionTests(unittest.TestCase):
 
 
 
+class CalledWorkflowPermissionTests(unittest.TestCase):
+    """A called workflow (`uses: ./.github/workflows/x.yml`) may never ask for more permissions
+    than its caller grants, also for a job that is skipped there: else GitHub refuses the whole run
+    before a job starts. Checked along every chain (testflight.yml > ci.yml > changes.yml; A75
+    added pull-requests: read, Zweitprüfung A75, k3)."""
+
+    LEVEL = {"none": 0, "read": 1, "write": 2}
+
+    def setUp(self):
+        if yaml is None:
+            self.skipTest("PyYAML is missing (it is on the hosted runners)")
+        folder = os.path.join(ROOT, ".github", "workflows")
+        self.flows = {os.path.basename(p): yaml.safe_load(read(p)) for p in glob.glob(os.path.join(folder, "*.yml"))}
+
+    def granted(self, flow, job):
+        perms = job.get("permissions", flow.get("permissions"))
+        if perms is None or perms == "write-all":
+            return None  # the repository's default token: everything this repository allows
+        if perms == "read-all":
+            return {"*": 1}
+        return {name: self.LEVEL[str(level)] for name, level in (perms or {}).items()}
+
+    def asked(self, name, seen=()):
+        """What the jobs of a called workflow ask for, nested calls included."""
+        flow, asked = self.flows[name], {}
+        for job in (flow.get("jobs") or {}).values():
+            uses = str(job.get("uses", ""))
+            wanted = self.granted(flow, job) or {}
+            if uses.startswith("./.github/workflows/") and uses not in seen:
+                for perm, level in self.asked(os.path.basename(uses), seen + (uses,)).items():
+                    wanted[perm] = max(wanted.get(perm, 0), level)
+            for perm, level in wanted.items():
+                asked[perm] = max(asked.get(perm, 0), level)
+        return asked
+
+    def test_every_caller_grants_what_its_called_workflow_asks_for(self):
+        chains = 0
+        for name, flow in self.flows.items():
+            for job_id, job in (flow.get("jobs") or {}).items():
+                uses = str(job.get("uses", ""))
+                if not uses.startswith("./.github/workflows/"):
+                    continue
+                grants = self.granted(flow, job)
+                if grants is None:
+                    continue
+                chains += 1
+                for perm, level in self.asked(os.path.basename(uses)).items():
+                    with self.subTest(caller=f"{name} {job_id}", called=uses, permission=perm):
+                        self.assertGreaterEqual(max(grants.get(perm, 0), grants.get("*", 0)), level)
+        self.assertGreaterEqual(chains, 5)
+
+    def test_the_changes_job_may_read_pull_requests(self):
+        self.assertEqual(self.asked("changes.yml").get("pull-requests"), 1)
+
+
+class CoreTimeLimitTests(unittest.TestCase):
+    """ui_evidence.classify_core reads a core-macos job that ran into its time limit as a hang
+    (red); the number must be the job's own (Zweitprüfung A75, S1)."""
+
+    def test_the_core_jobs_time_limit_is_the_one_the_scripts_know(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.assertEqual(str(job_field(ui, "core-macos", "timeout-minutes")), str(ui_evidence.CORE_TIMEOUT_MINUTES))
+
+
 class ConductorTests(unittest.TestCase):
     """A72 step 1 (1.12.2026): conductor.yml only measures how GitHub starts an hourly schedule
     (Z29: every schedule of this repository started 4.4 to 12.8 hours late). Until step 2 it reads

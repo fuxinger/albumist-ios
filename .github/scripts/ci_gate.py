@@ -140,9 +140,10 @@ def check():
             break
     if not ios:
         state = ", ".join(state[:4]) or "job missing"
-        return True, False, (f"the iOS tests did not run for this commit ({state}); only documentation "
-                             "changed since the last tested commit, so there is nothing new to ship (to test this exact "
-                             "commit anyway, start CI by hand on it)")
+        return True, False, (f"the iOS tests did not run for this commit ({state}): only documentation "
+                             "changed since the last tested commit, or (A75) the merged pull request's full UI run "
+                             "had passed exactly this content; this gate needs the iOS job on the commit itself, so "
+                             "start CI by hand on it")
     # The same for the UI flow, quick and smoke runs included: a red in any mode blocks
     # (as in ui_evidence.py). Then the newest UI flow run in full mode decides.
     ui_runs = runs(UI)

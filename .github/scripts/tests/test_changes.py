@@ -167,6 +167,48 @@ class MainTestedByPullRequestTests(unittest.TestCase):
         number, run = self.check_tested(self.squash)
         self.assertEqual((number, run["id"]), (61, 5))
 
+    def test_a_merge_that_changes_ci_yml_runs_the_job(self):
+        """Zweitprüfung A75, k5: the full UI run tested the content, not a new version of CI's job."""
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        self.commit({".github/workflows/ci.yml": "name: CI\n"})
+        changed = git(self.dir, "rev-parse", "HEAD")
+        self.assertTrue(changes.changes_ci(changed))
+        self.assertFalse(changes.changes_ci(self.squash))
+        self.assertTrue(changes.changes_ci(self.base))  # no parent: git cannot tell, the job runs
+        fake = self.api()
+        with mock.patch.object(changes, "api", fake), mock.patch.object(changes, "changes_ci", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertIsNone(changes.pull_request_tested(self.squash))
+        self.assertEqual(fake.calls, [])
+        self.assertIn("changes .github/workflows/ci.yml", log.getvalue())
+
+    def newer_run(self, jobs):
+        """The fake API with a newer run (6) of the same head before run 5, its jobs `jobs`."""
+        older = self.api()
+
+        def call(path, **params):
+            if path == "actions/workflows/ui.yml/runs":
+                runs = older(path, **params)["workflow_runs"]
+                return {"workflow_runs": [dict(runs[0], id=6, html_url="https://example/run/6")] + runs}
+            if path == "actions/runs/6/jobs":
+                return {"jobs": jobs}
+            return older(path, **params)
+        return call
+
+    def test_the_newest_full_verdict_of_the_head_decides(self):
+        """Zweitprüfung A75, k6: a red full run after a green one of the same head is never passed
+        over; a newer run without a full verdict (smoke, skipped, cancelled) says nothing."""
+        steps = [{"name": name, "conclusion": end} for name, end in self.MAC.items()]
+        cases = {"red": ([{"name": "UI verdict (full)", "conclusion": "failure", "steps": steps}], None),
+                 "smoke only": ([{"name": "UI verdict (smoke)", "conclusion": "success", "steps": []}], 5),
+                 "cancelled": ([{"name": "UI verdict (full)", "conclusion": "cancelled", "steps": []}], 5),
+                 "documentation only": ([{"name": "UI verdict (full)", "conclusion": "success",
+                                          "steps": [{"name": n, "conclusion": e} for n, e in self.DOCS.items()]}], None)}
+        for why, (jobs, expected) in cases.items():
+            with self.subTest(why=why), mock.patch.object(changes, "api", self.newer_run(jobs)):
+                found = changes.pull_request_tested(self.squash)
+                self.assertEqual(found and found[1]["id"], expected)
+
     def test_anything_else_is_not(self):
         self.assertIsNone(self.check_tested(self.squash_moved))  # main moved: another tree
         no_core = dict(self.MAC, **{"macOS core tests with hard time limits": "failure"})
@@ -272,8 +314,11 @@ class RealRunsTests(unittest.TestCase):
 
         def call(path, **params):
             return case["answers"][path + (f"?{changes.urllib.parse.urlencode(params)}" if params else "")]
+        # The API's part; whether a merge changed ci.yml is git's (test_a_merge_that_changes_ci_yml_runs_the_job),
+        # and a test checkout may lack these commits.
         with mock.patch.object(changes, "api", call), mock.patch.object(changes, "tree_of", return_value=case["tree"]), \
-                mock.patch.object(changes, "REPO", "fuxinger/albumist-ios"):  # the fixtures' repository (public)
+                mock.patch.object(changes, "REPO", "fuxinger/albumist-ios"), \
+                mock.patch.object(changes, "changes_ci", return_value=False):  # the fixtures' repository (public)
             return changes.pull_request_tested(case["head"])
 
     def test_main_after_pr_57_was_tested_by_its_full_run(self):

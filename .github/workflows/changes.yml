@@ -6,10 +6,11 @@ name: Changes
 # UI run already passed. A pull_request `paths` filter cannot do this: it looks at the whole PR diff, so a
 # docs-only push to an open PR still started every macOS job. See .github/scripts/changes.py.
 #
-# Use (the calling job needs `actions: read` to look up earlier runs):
+# Use (the calling job needs `actions: read` to look up earlier runs and `pull-requests: read` for
+# the pull request a commit on main came from, A75; without it a private repository would always run):
 #   changes:
 #     uses: ./.github/workflows/changes.yml
-#     permissions: { contents: read, actions: read }
+#     permissions: { contents: read, actions: read, pull-requests: read }
 #     with: { workflow: ui.yml, job-prefix: 'UI flow' }
 #   my-job:
 #     needs: changes
@@ -47,6 +48,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
       swift: ${{ steps.diff.outputs.swift }}

@@ -660,8 +660,9 @@ und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Ein
 (`ui_evidence.py`, `reported_only`). Seit der Entscheidung vom 1.12.2026 (E30-15, Punkt 13; `ui_evidence.py`,
 `report_only_split`, `report_only_notes`):
 
-- **Höchstens 7 Tage.** `since` beginnt mit dem Datum des Eintrags (JJJJ-MM-TT). 7 Tage danach erklärt der Eintrag
-  keinen Fehler mehr, und derselbe Fehler ist wieder rot. Plan und Urteil warnen dann („UI report only expired“).
+- **Höchstens 7 Tage.** `since` beginnt mit dem Datum des Eintrags (JJJJ-MM-TT). Der Eintrag gilt 7 Kalendertage, sein
+  Datum mitgezählt (seit 1.12. bis 7.12.); danach erklärt er keinen Fehler mehr, und derselbe Fehler ist wieder rot.
+  Ein Datum in der Zukunft gilt gar nicht (ein Tippfehler im Jahr hebelte sonst die Grenze aus). Plan und Urteil warnen dann („UI report only expired“).
   Verlängern kann nur Fuchs: `extended_until` (Datum) und `extended_by` (seine Worte mit Datum).
 - **Leer vor einem Build für Tester oder den App Store.** Das große Tor von `testflight.yml` prüft mit
   `ui_evidence.py gate --testers`: Steht ein Eintrag ohne Fuchs' Freigabe für Tester (`testers_ok`, seine Worte mit
@@ -840,7 +841,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   UI-Gruppe läuft (Workflows und Skripte, oben). Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (50 Minuten,
+  `ui_evidence.CORE_TIMEOUT_MINUTES`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet (Job 141422545063). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
   TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
@@ -854,12 +856,21 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   tests with hard time limits“ und „UI groups green for this app and test code“ grün, im neuesten Versuch). Seit
   27.11. testet der volle Lauf alles, was dieser Job testet (`ReadyPullRequestTests`). Nicht gezählt werden ein
   Doku-Lauf (kein Mac lief, sein Grün stützt sich auf den Stand davor), ein Entwurf (Rauchtest), ein Lauf aus einem
-  Fork und ein Pull Request, der nicht nach `main` ging. Änderte sich `main` zwischen dem Lauf und dem Merge
+  Fork und ein Pull Request, der nicht nach `main` ging. Es zählt nur der neueste volle Lauf des PR-Kopfs: Ist er rot,
+  läuft der Job, auch wenn ein früherer grün war. Ändert der Merge `ci.yml`, läuft der Job immer (der volle Lauf
+  prüfte den Inhalt, nicht den neuen Job). Für die Suche nach dem Pull Request darf „What changed“ Pull Requests
+  lesen (`pull-requests: read`, über `testflight.yml` und `ci.yml` weitergereicht). Änderte sich `main` zwischen dem Lauf und dem Merge
   („Require branches to be up to date“ ist aus), ist der Inhalt ein anderer, und der Job läuft wie bisher. So ein
   Commit gilt für den nächsten Push als getestet: Ein Doku-Merge danach wird mit ihm verglichen, nicht mit einem
   älteren. Ist die API nicht lesbar, läuft der Job. **Grenzen:** Der Text-Export für Übersetzungen kommt dann aus
   dem nächsten TestFlight-Lauf (Tagesbuild). Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt)
   verlangt den Mac-Job auf genau dem Commit: dann CI von Hand auf ihm starten.
+  **Was dabei wegfällt** (Zweitprüfung 1.12.2026): Von 23 CI-Läufen auf `main` seit 27.11. wären 15 entfallen, darunter
+  der einzige rote Mac-Job auf `main` in dieser Zeit (Lauf 46505258952, `ScreenImageTests` mainScreens en-light-375),
+  ein Wackler auf einem Inhalt, den der volle Lauf von PR #53 grün getestet hatte (Lauf 46487845723). So ein Wackler
+  erscheint seitdem nicht mehr als „Rot auf main“, sondern im nächtlichen Mac-Job (`nightly.yml`: sauberer Build und
+  alle App-Tests auf `main`, jede Nacht) oder in einem späteren Lauf mit anderem Inhalt; er wird gezählt und repariert
+  (Befund Z34). Zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
 - **Nachtlauf von Hand** (für A72): `ui.yml` hat die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,

@@ -1,0 +1,114 @@
+{
+ "what": "A job GitHub's time limit stopped (UI accessibility, run 46285968157, 29.11.2026): GitHub reports it \"cancelled\" (annotation \"exceeded the maximum execution time\"), its running step \"failure\". For ui_evidence.classify_core (Zweitprüfung A75, S1): a core-macos job that hangs ends the same way.",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 1.12.2026 (GET actions/jobs/141422545063),",
+  "cut to name, status, conclusion, started_at, completed_at, run_attempt and its steps (name, status, conclusion)"
+ ],
+ "jobs": {
+  "timed_out_141422545063": {
+   "name": "UI accessibility (small iPhone) [accessibility app 08f1dd47d101 tests a44adfccfb51]",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "started_at": "2026-11-29T17:37:56Z",
+   "completed_at": "2026-11-29T20:12:57Z",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "failure"
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "failure"
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "name": "Complete job",
+     "status": "in_progress",
+     "conclusion": null
+    }
+   ]
+  }
+ }
+}

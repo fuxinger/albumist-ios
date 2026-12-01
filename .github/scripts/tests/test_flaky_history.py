@@ -116,12 +116,19 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=75, step="cancelled")),
                          "test red")
         self.assertEqual(flaky_history.outcome(job(SMOKE, "failure", "Build for testing (Release)")), "test red")
+        # core-macos (A75): its own time limit and test steps (Zweitprüfung A75, k2).
+        core = "Core and app tests hard (macOS) [core app 0123456789ab tests ba9876543210]"
+        self.assertEqual(flaky_history.group_of(core), "core")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=50, step="failure")),
+                         "test red")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=10, step="cancelled")),
+                         "cancelled")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Download build products")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Built tests present")), "machinery")
         # The time limits are the workflows' own.
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
-        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke")):
+        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke"), ("ui.yml", "core")):
             with open(os.path.join(root, workflow), encoding="utf-8") as f:
                 text = f.read()
             limit = flaky_history.TIME_LIMITS[group]

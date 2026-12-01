@@ -240,11 +240,12 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       release: true
-    # CI's changes job (changes.yml) asks for actions: read; it is skipped here, but a called
-    # workflow may never ask for more than its caller grants.
+    # CI's changes job (changes.yml) asks for actions: read and pull-requests: read; it is skipped
+    # here, but a called workflow may never ask for more than its caller grants.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
 
   ui:
     name: UI flow

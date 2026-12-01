@@ -560,9 +560,13 @@ class RedFromTheLogTests(unittest.TestCase):
                 "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
                 "failed (1526.907 seconds).\nUI_RESULT small fail\n")
         utc = timezone.utc
-        last_day = datetime(2026, 12, 6, 23, 59, tzinfo=utc)  # 29.11. + 7 days
-        day_after = datetime(2026, 12, 7, 0, 1, tzinfo=utc)
-        self.assertEqual(str(ui_evidence.report_only_until(entry)), "2026-12-06")
+        last_day = datetime(2026, 12, 5, 23, 59, tzinfo=utc)  # 7 days counting 29.11. (Zweitprüfung A75, k1)
+        day_after = datetime(2026, 12, 6, 0, 1, tzinfo=utc)
+        self.assertEqual(str(ui_evidence.report_only_until(entry)), "2026-12-05")
+        # A date in the future (a mistyped year) holds nothing, so it cannot lift the limit.
+        future = dict(entry, since="2027-11-29 App/Bau")
+        self.assertEqual(ui_evidence.report_only_split([future], last_day), ([], [future]))
+        self.assertEqual(ui_evidence.report_only_split([entry], datetime(2026, 11, 28, 23, 59, tzinfo=utc)), ([], [entry]))
         self.assertEqual(ui_evidence.report_only_split([entry], last_day), ([entry], []))
         self.assertEqual(ui_evidence.report_only_split([entry], day_after), ([], [entry]))
         extended = dict(entry, extended_until="2026-12-10", extended_by="Fuchs 6.12.2026: „Ok, noch bis 10.12.“")
@@ -584,7 +588,7 @@ class RedFromTheLogTests(unittest.TestCase):
                 warnings, errors = ui_evidence.report_only_notes(day_after)
                 self.assertEqual(errors, [])
                 self.assertEqual(len(warnings), 1)
-                self.assertIn("expired after 2026-12-06", warnings[0])
+                self.assertIn("expired after 2026-12-05", warnings[0])
                 self.assertEqual(ui_evidence.report_only_notes(last_day), ([], []))
             # Refused: no date first, a date that does not exist, an extension without the owner's
             # words or not after since, a release for testers without words.
@@ -1347,8 +1351,20 @@ class CoreReuseTests(CommandTests):
         # Machinery (earlier_attempts.py): a simulator that did not boot, no runner, a cancel: no result.
         self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Fresh simulator (erased and booted)")), "none")
         self.assertEqual(ui_evidence.classify_core(dict(core_job("failure"), steps=[])), "none")
-        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Load test, hard limits")), "none")
         self.assertEqual(ui_evidence.classify_core(dict(core_job(), status="in_progress", conclusion=None)), "none")
+        # A cancel by a newer push: its running step "cancelled", long before the time limit: no result.
+        pushed = core_job("cancelled", end="2026-11-19T11:10:00Z")
+        pushed["steps"][-1]["conclusion"] = "cancelled"
+        self.assertEqual(ui_evidence.classify_core(pushed), "none")
+        # GitHub ends a job its time limit stopped "cancelled", the running step "failure" (S1): red.
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Build and test app",
+                                                            end="2026-11-19T11:50:00Z")), "red")
+        hung = core_job("cancelled", end="2026-11-19T11:50:00Z")  # 50 minutes, whatever step it hung in
+        hung["steps"][-1]["conclusion"] = "cancelled"
+        self.assertEqual(ui_evidence.classify_core(hung), "red")
+        # A step failed before a cancel: the job is red (its tests failed).
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Load test, hard limits",
+                                                            end="2026-11-19T11:10:00Z")), "red")
 
     def test_results_name_the_core_job_and_read_no_log(self):
         call = fake_api([])
@@ -1366,6 +1382,17 @@ class CoreReuseTests(CommandTests):
                     .replace("${{ needs.plan.outputs.core_tests }}", "ba9876543210"))
         self.assertTrue(rendered.startswith(ui_groups.CORE_JOB + " "))
         self.assertEqual(ui_evidence.JOB_NAME.search(rendered).groups(), ("core", "0123456789ab", "ba9876543210"))
+
+    def test_a_hang_until_the_time_limit_keeps_an_older_green_from_being_reused(self):
+        """Zweitprüfung A75, S1: run 1 tested the key green, run 2 with the same key hung in "Build
+        and test app" until the job's time limit (GitHub: "cancelled"). Run 3 must run the job."""
+        hung = core_job("cancelled", failed="Build and test app", end="2026-11-19T11:50:00Z", job_id=12)
+        runs = [run(2, "a" * 40, [hung], event="pull_request"), run(1, "a" * 40, [core_job(job_id=11)], event="pull_request")]
+        out, log = self.plan_core("auto", runs)
+        self.assertEqual(out["core"], "run", log)
+        # Had run 3 taken the older green anyway (no core job of its own), its gate would be red.
+        code, log = self.gate_core([run(3, "a" * 40, [], event="pull_request")] + runs, run_id=3)
+        self.assertNotEqual(code, 0, log)
 
     def test_plan_reuses_a_green_for_exactly_this_key(self):
         # A fix of a UI test (commit b after a): the groups of that file run, core-macos does not.
@@ -1478,6 +1505,20 @@ class CoreJobsOfRealRunsTests(unittest.TestCase):
         expected = {"green_46540643115": "green", "green_before_the_screen_images_step_46336722674": "none",
                     "red_test_46341539415": "red", "red_build_46324982847": "red", "no_mac_46443587120_attempt_1": "none"}
         self.assertEqual({name: ui_evidence.classify_core(job) for name, job in jobs.items()}, expected)
+
+    def test_a_real_job_its_time_limit_stopped_is_red(self):
+        """Zweitprüfung A75, S1: GitHub's own answer for a job that ran into its time limit."""
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "timed-out-job.json"),
+                  encoding="utf-8") as f:
+            job = json.load(f)["jobs"]["timed_out_141422545063"]
+        self.assertEqual(job["conclusion"], "cancelled")
+        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
+        self.assertEqual(ui_evidence.classify_core(job), "red")
+        # Without its times (the failed test step alone) it is red as well; a push's cancel is not.
+        self.assertEqual(ui_evidence.classify_core({k: v for k, v in job.items() if not k.endswith("_at")}), "red")
+        pushed = dict(job, completed_at=job["started_at"],
+                      steps=[dict(s, conclusion="cancelled") if s["conclusion"] == "failure" else s for s in job["steps"]])
+        self.assertEqual(ui_evidence.classify_core(pushed), "none")
 
 
 if __name__ == "__main__":

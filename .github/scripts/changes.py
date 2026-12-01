@@ -24,7 +24,9 @@ it again on the same content after the merge tests nothing new. A documentation-
 does not count (no Mac job ran; it stands on its base, which may be red or untested on main). When
 main moved between that run and the merge ("Require branches to be up to date" is off), the trees
 differ and the macOS job runs as before. Only runs from this repository count (not a fork's), only
-the newest attempt's verdict, and any API or git failure runs the job. Such a commit on main also
+the newest attempt's verdict, and of the head's full runs only the newest (a red one after a green
+one is never passed over). A merge that changes .github/workflows/ci.yml runs the job (the full run
+tested the content, not CI's new job). Any API or git failure runs the job. Such a commit on main also
 counts as tested for a later push (find_base), so a following documentation-only merge is compared
 with it and not with an older commit.
 
@@ -56,6 +58,7 @@ MAX_PULL_REQUEST_RUNS = 10
 MAC_STEPS = ("macOS core tests with hard time limits", "UI groups green for this app and test code")
 # Only CI's macOS job tests what a pull request's full UI run tests (A75).
 MAIN_SKIP_WORKFLOW = "ci.yml"
+CI_WORKFLOW_FILE = ".github/workflows/ci.yml"
 
 
 def api(path, **params):
@@ -127,6 +130,19 @@ def tested_job(run):
         return False
 
 
+def changes_ci(sha):
+    """Whether the commit changes CI's own workflow against its first parent (or git cannot say):
+    the full UI run tested the content, not the new version of CI's macOS job (Zweitprüfung A75, k5)."""
+    diff = git("diff", "--name-only", "--no-renames", f"{sha}^1", sha)
+    return diff.returncode != 0 or CI_WORKFLOW_FILE in diff.stdout.splitlines()
+
+
+def full_verdict(jobs):
+    """The run's newest attempt has a finished full verdict (green or red); a draft's smoke run,
+    a skipped or cancelled verdict says nothing about the content."""
+    return any(job.get("name") == UI_VERDICT and job.get("conclusion") in ("success", "failure") for job in jobs)
+
+
 def mac_verdict(jobs):
     """The jobs of a run's newest attempt hold a green full verdict that checked the Mac results:
     not a documentation-only one (no Mac job ran, its verdict rests on its base)."""
@@ -148,6 +164,9 @@ def pull_request_tested(head):
     tree = tree_of(head)
     if not tree:
         return None
+    if changes_ci(head):
+        print(f"CHANGES {head[:7]} changes {CI_WORKFLOW_FILE} (or git cannot tell): CI's macOS job runs")
+        return None
     for pull in api(f"commits/{head}/pulls"):
         same_repo = (pull.get("head", {}).get("repo") or {}).get("full_name") == REPO
         if not pull.get("merged_at") or pull.get("base", {}).get("ref") != "main" or not same_repo:
@@ -158,10 +177,14 @@ def pull_request_tested(head):
             merge = MERGE.match(run.get("display_title") or "")
             if not merge or (run.get("head_repository") or {}).get("full_name") != REPO:
                 continue
-            if not mac_verdict(api(f"actions/runs/{run['id']}/jobs", per_page=100).get("jobs", [])):
+            jobs = api(f"actions/runs/{run['id']}/jobs", per_page=100).get("jobs", [])
+            if not full_verdict(jobs):
                 continue
-            if api(f"git/commits/{merge.group(1)}").get("tree", {}).get("sha") == tree:
+            # Runs come newest first: the newest full verdict of this head decides, a green one
+            # behind a red one does not count (Zweitprüfung A75, k6).
+            if mac_verdict(jobs) and api(f"git/commits/{merge.group(1)}").get("tree", {}).get("sha") == tree:
                 return pull["number"], run
+            break
     return None
 
 

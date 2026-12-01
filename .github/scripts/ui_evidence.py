@@ -151,6 +151,8 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 # checks the names against ui.yml.
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
                    "Core tests (macOS), hard limits", "Load test, hard limits", "Build and test app", "Screen images in German")
+# timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
+CORE_TIMEOUT_MINUTES = 50
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.
 MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
 # timeout-minutes of ui.yml's group jobs (test_workflows.py checks it): a job that did not
@@ -266,7 +268,11 @@ def classify(job: dict, step: str = TEST_STEP) -> str:
 
 def classify_core(job: dict) -> str:
     """green, red or none for a job of core-macos (see the top of this file). No log is read: a
-    red there only keeps its green from being reused, and the job's own steps say it."""
+    red there only keeps its green from being reused, and the job's own steps say it. GitHub ends a
+    job its time limit stopped as "cancelled" (job 141422545063: "exceeded the maximum execution
+    time", its running step "failure"), a newer push's cancel marks the running step "cancelled":
+    a job that ran into CORE_TIMEOUT_MINUTES or has a failed step that is no machinery is red
+    (Zweitprüfung A75, S1: a hang must never let an older green of its key be reused)."""
     if job.get("status") not in (None, "completed"):
         return "none"
     if job.get("conclusion") == "success":
@@ -275,6 +281,11 @@ def classify_core(job: dict) -> str:
     if job.get("conclusion") in ("failure", "timed_out"):
         failed = earlier_attempts.failed_steps(job)
         return "red" if failed and not all(earlier_attempts.is_machinery(s) for s in failed) else "none"
+    if job.get("conclusion") == "cancelled":
+        failed = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") == "failure"]
+        if ran_out_of_time(job, CORE_TIMEOUT_MINUTES) or (failed and not all(earlier_attempts.is_machinery(s)
+                                                                             for s in failed)):
+            return "red"
     return "none"
 
 
@@ -434,18 +445,20 @@ def report_only_entries(path: str | None = None) -> list[dict]:
 
 
 def report_only_until(entry: dict) -> date:
-    """The last day an entry holds: REPORT_ONLY_DAYS days after its date, or the owner's later
-    `extended_until`. Entries come from report_only_entries (checked there)."""
-    last = report_only_date(entry["since"]) + timedelta(days=REPORT_ONLY_DAYS)
+    """The last day an entry holds: REPORT_ONLY_DAYS calendar days counting its date (since 1.12.
+    holds to 7.12.; on 8.12. the test is hard again), or the owner's later `extended_until`.
+    Entries come from report_only_entries (checked there)."""
+    last = report_only_date(entry["since"]) + timedelta(days=REPORT_ONLY_DAYS - 1)
     extended = report_only_date(entry.get("extended_until"))
     return max(last, extended) if extended else last
 
 
 def report_only_split(entries: list[dict], now: datetime | None = None) -> tuple[list[dict], list[dict]]:
-    """(entries that still hold today, expired ones): after report_only_until the test is hard
-    again (owner's decision of 1.12.2026)."""
+    """(entries that hold today, the others): from their date to report_only_until; after it the
+    test is hard again (owner's decision of 1.12.2026). An entry dated in the future holds nothing:
+    a mistyped year would lift the limit (Zweitprüfung A75, k1)."""
     today = (now or datetime.now(timezone.utc)).date()
-    holding = [e for e in entries if today <= report_only_until(e)]
+    holding = [e for e in entries if report_only_date(e["since"]) <= today <= report_only_until(e)]
     return holding, [e for e in entries if e not in holding]
 
 
@@ -455,7 +468,11 @@ def report_only_notes(now: datetime | None = None, testers: bool = False) -> tup
     testers or the App Store) every entry without the owner's release (testers_ok) is an error."""
     entries = report_only_entries()
     holding, expired = report_only_split(entries, now)
-    warnings = [f"{e['test']} ({e['finding']}): reported only since {report_only_date(e['since'])}, expired after "
+    today = (now or datetime.now(timezone.utc)).date()
+    warnings = [f"{e['test']} ({e['finding']}): since {report_only_date(e['since'])} lies in the future, so the "
+                "entry holds nothing and its test is hard. Correct the date in .github/ui-report-only.json"
+                if report_only_date(e["since"]) > today else
+                f"{e['test']} ({e['finding']}): reported only since {report_only_date(e['since'])}, expired after "
                 f"{report_only_until(e)}; its test is hard again. Remove the entry from .github/ui-report-only.json "
                 "(or the owner extends it: extended_until, extended_by)" for e in expired]
     errors = [f"{e['test']} ({e['finding']}) is listed in .github/ui-report-only.json without the owner's release "

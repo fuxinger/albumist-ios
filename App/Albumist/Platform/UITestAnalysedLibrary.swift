@@ -146,9 +146,9 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 ///
 /// Its steps go into the UI test's watch file (`UITestLifecycle.demoSteps`): begun, the photos
 /// fetched, every hundredth one read with its file name, ended (BEFUNDE Z44). Since this check came
-/// (S4, 30.11.2026) a group's first preparation takes 544 to 678 s instead of 180 to 261 s, and in
-/// night run 46722226192 the seed of test3 had not ended after 600 s; the log did not say which call
-/// took the time.
+/// (S4, 30.11.2026) a group's first preparation took 279 to 678 s (180 to 309 s before; 279 s and
+/// 678 s within one run, so the Mac's load counts much), and in night run 46722226192 the seed of
+/// test3 had not ended after 600 s; the log did not say which call took the time.
 enum AnalysedLibraryCheck {
     static func run(_ table: DemoAnalysis.Table) async {
         let watch = MainThreadWatch.shared

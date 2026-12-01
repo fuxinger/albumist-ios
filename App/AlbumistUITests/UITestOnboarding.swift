@@ -247,9 +247,10 @@ enum UITestOnboarding {
     /// snapshots: Timed out while evaluating UI query"), and a failed query ends the test. The
     /// wait asks only for the card's text and button, every 5 s.
     /// 900 s, as `prepare` waits for the demo library (BEFUNDE Z44): since the check of the analysed
-    /// library (S4, 30.11.2026) the first preparation of a group takes 544 to 678 s (UI runs
-    /// 46587879793, 46638044682, 46655663556, 46724749468; 180 to 261 s before), and test3 of night
-    /// run 46722226192 failed at the old 600 s with the seed still running. The time is its own finding.
+    /// library (S4, 30.11.2026) the first preparation of a group took 279 to 678 s (180 to 309 s
+    /// before; jobs 142674323397 and 142674323539 of one run: 279 s and 678 s), and test3 of night
+    /// run 46722226192 failed at the old 600 s with the seed still running. The time is its own finding
+    /// (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert").
     static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 900) -> Bool {
         let seeding = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beispielfotos werden angelegt")).firstMatch
         let offer = app.buttons["Beispiel-Mediathek anlegen"]

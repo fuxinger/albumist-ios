@@ -113,7 +113,7 @@ struct AnalysedLibrarySourceTests {
     }
 
     /// BEFUNDE Z44: since the check of the analysed library (S4) the first preparation of a group
-    /// takes 544 to 678 s instead of 180 to 261 s, and night run 46722226192 went red at the old 600 s
+    /// took 279 to 678 s (180 to 309 s before), and night run 46722226192 went red at the old 600 s
     /// with the seed still running, without a line on which step took the time. The seed and the check
     /// write their steps into the UI test's watch file, and the UI test prints them when it times out.
     @Test func theSeedAndItsCheckSayHowFarTheyCame() throws {

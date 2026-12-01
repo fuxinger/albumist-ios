@@ -595,13 +595,18 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   `FactsAssembler` dieselben Wege nehmen wie Visions (Themen, Dokument, Art des Bildschirmfotos).
 - **Erwartet:** je Gruppe außer „Ganzer Ablauf“ 2–5 Min. weniger. Erst ein Mac-Lauf belegt das
   (`UI_TIMING prepare` vorher und nachher).
-- **Gemessen (BEFUNDE Z44, 1.12.2026):** Die erste Vorbereitung einer Gruppe dauert seit S4 544–678 s
-  statt 180–261 s (UI-Läufe 46587879793, 46638044682, 46655663556, 46724749468); das Anlegen ohne
-  Prüfung (test1) bleibt bei 67 s. Der Nachtlauf 46722226192 wurde rot, weil `demoLibraryCreated` nur
-  600 s wartete; es wartet jetzt 900 s wie `prepare`. Welcher Schritt die Zeit kostet, schreiben Anlegen
-  und Prüfung in die Wachdatei (`UI_FACT app demo-written`, `demo-check-begin`, `demo-check-fetched-N`,
-  `demo-check-read-N`, `demo-check-end`); der Test druckt sie beim Zeitlimit. Prüfung:
+- **Gemessen (BEFUNDE Z44, 1.12.2026):** Die erste Vorbereitung einer Gruppe dauerte seit S4 279–678 s,
+  vorher 180–309 s; im selben Lauf einmal 279 s und einmal 678 s (Jobs 142674323397, 142674323539), die
+  Last des Macs zählt also stark mit. Das Anlegen ohne Prüfung (test1) bleibt bei 67–85 s. Der Nachtlauf
+  46722226192 wurde rot, weil `demoLibraryCreated` nur 600 s wartete; es wartet jetzt 900 s wie `prepare`
+  (`docs/IMPROVEMENTS.md`, „Zeitgrenze gelockert“). Welcher Schritt die Zeit kostet, schreiben Anlegen und
+  Prüfung in die Wachdatei (`UI_FACT app demo-written`, `demo-check-begin`, `demo-check-fetched-N`,
+  `demo-check-read-N`, `demo-check-end`); der Test druckt sie am Testende und beim Zeitlimit. Prüfung:
   `AnalysedLibrarySourceTests.theSeedAndItsCheckSayHowFarTheyCame`, `UITestLifecycleTests.theDemoLibrarysStepsAreReadBack`.
+- **Offen (BEFUNDE Z44):** Endet ein Test, während die Prüfung läuft, bleibt die Beispiel-Mediathek geschrieben, aber
+  unanalysiert: kein späterer Start holt die Analyse nach (UI-Läufe starten keine Analyse von selbst, Startregel
+  `AnalysisRunEndTests.theAppStartsByThisRule`), und die nächste Vorbereitung wartet umsonst (Nachtlauf 46722226192:
+  test11 900 s). Davor schützen nur die 900 s; ob sie nachts reichen, ist nicht belegt.
 
 ## S5: Bildtests statt Barrierefreiheits-Rundgang (29.11.2026)
 

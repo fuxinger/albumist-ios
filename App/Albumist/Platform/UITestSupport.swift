@@ -366,7 +366,8 @@ final class MainThreadWatch: @unchecked Sendable {
     }
 
     /// "~ <seconds since 1970> <step>" in the runner's file (`UITestLifecycle.loadFact`): when each
-    /// step of the app's start (`AppModel.load`) was done. Device test03 in UI run 46194213066
+    /// step of the app's start (`AppModel.load`) and of the demo library (`UITestLifecycle.demoSteps`,
+    /// from any thread) was done. Device test03 in UI run 46194213066
     /// (job 141145919700) showed "Albumist wird geladen" for about 80 s after the relaunch, with
     /// the main thread free; which await took the time was not in the log. Without the file
     /// (not a UI test) nothing is written.

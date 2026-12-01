@@ -143,9 +143,17 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 /// library is there in a launch with the argument: every photo with a demo file name is an entry
 /// and every entry is in Photos once, so a seed that drifted from the table ends the app (red).
 /// Only the photos whose capture date is one of the table's are read with their file names.
+///
+/// User-initiated, not utility (BEFUNDE Z44): the seed and the UI test wait for the check. In night
+/// run 46722226192 the check after a fresh seed did not end within 8 minutes at utility priority
+/// (the whole seed took 48 to 85 s in the runs before), while Photos' own services worked through the
+/// new photos; utility is the work the system holds back first when it is busy. Its steps go into the
+/// UI test's watch file (`UITestLifecycle.demoSteps`), so the log says how far it came.
 enum AnalysedLibraryCheck {
     static func run(_ table: DemoAnalysis.Table) async {
-        let refusal = await Task.detached(priority: .utility) { () -> DemoAnalysis.Refusal? in
+        let watch = MainThreadWatch.shared
+        watch.noteLoadStep("demo-check-begin")
+        let refusal = await Task.detached(priority: .userInitiated) { () -> DemoAnalysis.Refusal? in
             let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })
             let options = PHFetchOptions()
             options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
@@ -156,9 +164,11 @@ enum AnalysedLibraryCheck {
                 let second = Int(date.timeIntervalSince1970.rounded())
                 guard seconds.contains(second) || seconds.contains(second - 1) || seconds.contains(second + 1) else { return }
                 autoreleasepool { snapshots.append(PhotoKitLibrary.snapshot(asset, withResources: true)) }
+                if snapshots.count % 100 == 0 { watch.noteLoadStep("demo-check-read-\(snapshots.count)") }
             }
             return table.coverage(of: snapshots)
         }.value
+        watch.noteLoadStep("demo-check-end")
         if let refusal { AnalysedLibraryAnalyzer.refuse(refusal, "library") }
         NSLog("UITEST_ANALYSED_LIBRARY library holds every one of the %@ demo photos", "\(table.entries.count)")
     }

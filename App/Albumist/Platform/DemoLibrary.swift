@@ -23,6 +23,12 @@ final class DemoLibrary {
     private(set) var total = 0
     private(set) var isDone = UserDefaults.standard.bool(forKey: "demo.seeded")
 
+    /// Set when the seed hands the library it wrote to the analysis, right after `isDone`. A
+    /// launch that ended between the two left a written library that no launch analysed (BEFUNDE
+    /// Z44): `UITestSupport.didLaunch` starts that analysis then.
+    static let analysisStartedKey = "demo.analysisStarted"
+    static var analysisStarted: Bool { UserDefaults.standard.bool(forKey: analysisStartedKey) }
+
     // The plan of the library lives in `DemoLibraryPlan` (built on Linux too, rebuild stage S4).
     typealias Spot = DemoLibraryPlan.Spot
     typealias Trip = DemoLibraryPlan.Trip
@@ -90,6 +96,8 @@ final class DemoLibrary {
         // Every photo is written: a launch after a kill during the check below finds the library
         // seeded and never writes it twice (second check of Z20).
         UserDefaults.standard.set(true, forKey: "demo.seeded")
+        // In the UI test's watch file (`UITestLifecycle.demoSteps`): when every photo was written.
+        MainThreadWatch.shared.noteLoadStep("demo-written")
         #if DEBUG
         // The analysed library of the UI tests (rebuild stage S4): what was written against the
         // table of the fixed results, before any of them is used. A drift ends the app (red).
@@ -99,6 +107,7 @@ final class DemoLibrary {
         if UITestSupport.analysedLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
         #endif
         isDone = true
+        UserDefaults.standard.set(true, forKey: Self.analysisStartedKey)
         model.startAnalysis(cause: .tap)
     }
 

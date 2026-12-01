@@ -251,7 +251,14 @@ enum UITestOnboarding {
         let offer = app.buttons["Beispiel-Mediathek anlegen"]
         let started = Date()
         let created = waitStable(timeout: timeout, interval: 5) { !seeding.exists && !offer.exists }
-        if !created { print("UI_STEP_MISSING demo library created (timeout \(Int(timeout)) s)") }
+        if !created {
+            print("UI_STEP_MISSING demo library created (timeout \(Int(timeout)) s)")
+            // BEFUNDE Z44 (night run 46722226192): which step of the seed held it up. The card's line,
+            // and the app's own steps of this launch (`UITestLifecycle.demoSteps`) before a relaunch
+            // writes the watch file anew.
+            print("UI_FACT demo library at the timeout: card '\(seeding.exists ? seeding.label : "none")', offer \(offer.exists)")
+            UITestStalls.report()
+        }
         print("UI_TIMING demo library \(Int(Date().timeIntervalSince(started))) s")
         return created
     }

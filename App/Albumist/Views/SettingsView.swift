@@ -307,6 +307,9 @@ struct HistoryView: View {
     /// The cover of each change listed (`PlanCovers.mosaic`), worked out off the main thread;
     /// empty until then (the rows show the calm ground meanwhile).
     @State private var covers: [AlbumistID: PlanCovers.Mosaic] = [:]
+    /// A row's "Rückgängig machen" (U-12), asked from the list: a question on the row itself did
+    /// not show after its swipe (smoke run 46547347846, 1.12.2026).
+    @State private var undoAsk: HistoryUndoAsk?
 
     var body: some View {
         List {
@@ -318,7 +321,7 @@ struct HistoryView: View {
                     Text("Noch keine Änderungen").foregroundStyle(.secondary)
                 }
                 ForEach(model.history) { plan in
-                    HistoryRow(plan: plan, cover: covers[plan.id])
+                    HistoryRow(plan: plan, cover: covers[plan.id]) { undoAsk = $0 }
                 }
                 if model.historyHasMore {
                     Button("Ältere anzeigen") { Task { await model.loadMoreHistory() } }
@@ -333,6 +336,19 @@ struct HistoryView: View {
         }
         .navigationTitle("Verlauf und Rückgängig")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(UndoQuestion.title(rest: undoAsk?.rest ?? false), isPresented: undoAsked,
+                            titleVisibility: .visible, presenting: undoAsk) { ask in
+            Button(role: .destructive) {
+                Task {
+                    await model.undo(ask.plan)
+                    await model.refreshDerived()
+                }
+            } label: {
+                UndoQuestion.button(rest: ask.rest)
+            }
+        } message: { ask in
+            DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)
+        }
         // The covers of the changes listed, again when the facts change (the photos' dates and
         // ranks with them): a photo the analysis finds to be a sensitive document leaves its
         // cover at once.
@@ -344,6 +360,20 @@ struct HistoryView: View {
     }
 }
 
+extension HistoryView {
+    private var undoAsked: Binding<Bool> {
+        Binding(get: { undoAsk != nil }, set: { if !$0 { undoAsk = nil } })
+    }
+}
+
+/// What a history row's undo asks (U-12), worked out on the tap: the plan, whether iOS asks as
+/// well, and whether only the rest is taken back.
+struct HistoryUndoAsk {
+    let plan: ChangePlan
+    let deletes: Bool
+    let rest: Bool
+}
+
 /// One executed plan; opens its change receipt (with "Rückgängig machen" there). Its cover shows
 /// the albums of that run (DS-15, `ChangeCover`), the words beside it when and what. For VoiceOver
 /// one element, the button: date, what it did and whether it was taken back.
@@ -352,6 +382,8 @@ struct HistoryRow: View {
     var plan: ChangePlan
     /// The change's cover (`PlanCovers.mosaic`); nil while the history works it out.
     var cover: PlanCovers.Mosaic?
+    /// Its swipe's "Rückgängig machen": the list asks (`HistoryView`).
+    var onUndo: (HistoryUndoAsk) -> Void
 
     var body: some View {
         PushLink(.receipt(PlanToken(plan))) {
@@ -372,7 +404,7 @@ struct HistoryRow: View {
             .padding(.vertical, Theme.Spacing.xs)
         }
         .accessibilityIdentifier("history.row")
-        .modifier(HistoryRowUndo(plan: plan))
+        .modifier(HistoryRowUndo(plan: plan, onUndo: onUndo))
     }
 }
 
@@ -384,11 +416,9 @@ struct HistoryRow: View {
 struct HistoryRowUndo: ViewModifier {
     @Environment(AppModel.self) private var model
     var plan: ChangePlan
+    /// Hands the question to the list, which asks it (`HistoryView`).
+    var onUndo: (HistoryUndoAsk) -> Void
     @State private var asking = false
-    @State private var confirm = false
-    @State private var deletes = false
-    /// Taken back in part before: the question is about the rest, as on the receipt.
-    @State private var rest = false
 
     private var offered: Bool {
         PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
@@ -413,18 +443,6 @@ struct HistoryRowUndo: ViewModifier {
                     }
                 }
             }
-            .confirmationDialog(UndoQuestion.title(rest: rest), isPresented: $confirm, titleVisibility: .visible) {
-                Button(role: .destructive) {
-                    Task {
-                        await model.undo(plan)
-                        await model.refreshDerived()
-                    }
-                } label: {
-                    UndoQuestion.button(rest: rest)
-                }
-            } message: {
-                DeleteQuestionNote.message(UndoQuestion.note(rest: rest), deletes: deletes)
-            }
     }
 
     /// As the receipt's `askUndo`: full access first, then whether iOS will ask as well.
@@ -433,10 +451,11 @@ struct HistoryRowUndo: ViewModifier {
         asking = true
         Task {
             guard await model.changesHaveFullAccess() else { asking = false; return }
-            deletes = await model.undoDeletesCollections(plan)
-            rest = await model.undoneInPart(plan)
+            let deletes = await model.undoDeletesCollections(plan)
+            // Taken back in part before: the question is about the rest, as on the receipt.
+            let rest = await model.undoneInPart(plan)
             asking = false
-            confirm = true
+            onUndo(HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest))
         }
     }
 }

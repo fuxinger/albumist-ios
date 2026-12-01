@@ -28,16 +28,21 @@ struct UsabilityRestSourceTests {
     @Test func aHistoryRowTakesAChangeBack() throws {
         let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
         let row = try #require(AppSource.body(of: "struct HistoryRow: View", in: settings))
-        #expect(row.contains(".modifier(HistoryRowUndo(plan: plan))"), "\(row)")
+        #expect(row.contains(".modifier(HistoryRowUndo(plan: plan, onUndo: onUndo))"), "\(row)")
         let undo = try #require(AppSource.body(of: "struct HistoryRowUndo: ViewModifier", in: settings))
+        // The list asks, not the row: a question on the swiped row did not show (smoke run 46547347846).
+        let list = try #require(AppSource.body(of: "struct HistoryView: View", in: settings))
+        #expect(list.contains("HistoryRow(plan: plan, cover: covers[plan.id]) { undoAsk = $0 }"), "\(list)")
+        #expect(!undo.contains(".confirmationDialog"), "\(undo)")
         #expect(undo.contains("PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id))"))
         #expect(undo.contains(".swipeActions(edge: .trailing, allowsFullSwipe: false)"))
         #expect(undo.contains(".contextMenu"))
         // The receipt's question, also for the rest of a plan taken back in part (second check of U-12).
-        #expect(undo.contains(".confirmationDialog(UndoQuestion.title(rest: rest)"))
-        #expect(undo.contains("UndoQuestion.button(rest: rest)"))
-        #expect(undo.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: rest), deletes: deletes)"))
-        #expect(undo.contains("rest = await model.undoneInPart(plan)"))
+        #expect(list.contains(".confirmationDialog(UndoQuestion.title(rest: undoAsk?.rest ?? false), isPresented: undoAsked,"))
+        #expect(list.contains("UndoQuestion.button(rest: ask.rest)"))
+        #expect(list.contains("DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)"))
+        #expect(undo.contains("let rest = await model.undoneInPart(plan)"))
+        #expect(undo.contains("onUndo(HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest))"))
         let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
         #expect(receipt.contains(".confirmationDialog(UndoQuestion.title(rest: partlyUndone)"))
         #expect(receipt.contains("UndoQuestion.button(rest: partlyUndone)"))
@@ -46,9 +51,10 @@ struct UsabilityRestSourceTests {
         #expect(question.contains("rest ? Text(\"Den Rest rückgängig machen?\") : Text(\"Diese Änderungen rückgängig machen?\")"))
         #expect(question.contains("rest ? Text(\"Rest rückgängig machen\") : Text(\"Rückgängig machen\")"))
         #expect(undo.contains("await model.changesHaveFullAccess()"))
-        #expect(undo.contains("deletes = await model.undoDeletesCollections(plan)"))
+        #expect(undo.contains("let deletes = await model.undoDeletesCollections(plan)"))
         // The undo itself only from the dialog's button.
-        #expect(undo.components(separatedBy: "await model.undo(plan)").count - 1 == 1)
+        #expect(!undo.contains("await model.undo("))
+        #expect(list.components(separatedBy: "await model.undo(ask.plan)").count - 1 == 1)
         #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
     }
 

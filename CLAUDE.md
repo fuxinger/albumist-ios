@@ -41,9 +41,12 @@ dem Koordinator (E30-15).
   (Apple-Mitgliedschaft, Gewerbe).
 - Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12, `docs/DECISIONS.md`); neue
   Ideen kommen auf die Liste „Später / 1.1“. Ausnahmen beschließt nur Fuchs, jede steht in `docs/DECISIONS.md`:
-  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80) und E30-16 (Städtereisen als Film A91,
+  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80), E30-16 (Städtereisen als Film A91,
   Film-Angebot nach der ersten Analyse A92, Reisepass A93, jeweils zuerst als Entwurf für Fuchs; Teilen als Video nur,
-  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94). Sonst bleibt der Umfang eingefroren.
+  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94) und E30-17 (Albumist als Reise-App,
+  die Alben als Zusatz, die nicht vernachlässigt werden: Startseite „Reisen“ mit neuem Willkommenstext A95,
+  Store-Seite A96, Album am Filmende A97, jeweils zuerst als Entwurf; das Kaufmodell nur prüfen, ändern nur mit
+  Fuchs, A98). Sonst bleibt der Umfang eingefroren.
 - Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alle Ausnahmen sind fertig,
   bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
   kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.
@@ -111,8 +114,8 @@ Strang nie von sich aus.
 
 | Stufe | Stränge |
 |---|---|
-| max | Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang |
-| hoch | Design, Karte, Texte, App-Store |
+| max | Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang, Karte, Design (Fuchs 1.12.2026, E30-18) |
+| hoch | Texte, App-Store |
 
 Mittel nie. Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen als
 eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Der Koordinator bleibt auf niedrig
@@ -126,6 +129,25 @@ Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test
 einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
 die Zweitprüfung. Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
 ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
+
+## Maßstab: die Besten ihres Fachs (Fuchs 1.12.2026, E30-18)
+
+Jeder Strang arbeitet wie die Besten seines Fachs und belegt es prüfbar: den besten Vergleich benennen, prüfbare
+Merkmale festlegen, vor Fuchs blind prüfen lassen (frischer Agent), messen statt behaupten. Ideen anderer Apps
+übernehmen, nie ihr Aussehen (App-Prüfregel 4.1).
+
+| Strang | Maßstab | Prüfbar durch |
+|---|---|---|
+| Karte, Design | Untergrenze Apples Regeln und eigene Apps; Wow wie die Gewinner des Apple Design Award; eigener Look aus Reisemagazinen, Plakaten, Pässen, Film und Landkarten | neben eine Apple-App und die beste Konkurrenz gelegt, keine Kopie; Bewegung als echte Aufnahme mit Bildrate, Ladezeit und Akku, ruhige Fassung bei „Bewegung reduzieren“; Laien bedienen es |
+| Texte | Apples beste Produkttexte: kurz, warm, ohne Fachwörter | ein frischer Agent liest wie ein Laie; `PromiseWordingTests` |
+| App-Store | die besten vorgestellten Produktseiten | Featuring-Kriterien; nach dem Start die Kaufquote in App Store Connect |
+| Bau-Strecke | die verlässlichsten Prüfstrecken | grün ohne Wiederholung, Mac-Minuten, Zeit bis zum Urteil (Kennzahl) |
+| Kauf | kein falscher Kauf, Wiederherstellen klappt immer | Stufe A mit Fable, alle Fälle als Tests |
+| Senior-Prüfungen | erfahrene Prüfer wie bei Apples App-Prüfung | Prüfregeln, Barrierefreiheit, Datenschutz |
+| Fragen-Strang | Profi-Berater | Belege mit Quelle, ehrliche Grenzen |
+
+Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
+Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
 ## Wo was steht
 

@@ -45,14 +45,17 @@ final class StoreShotsUITests: XCTestCase {
 
     private var tabs: UITestScreens.Tabs { language == "de" ? .german : .english }
 
-    /// The store library created and analysed: the start page idle on three checks in a row.
+    /// The store library created and analysed: the start page idle on three checks in a row, and
+    /// the seed done. The demo card ("Demo", in both languages) shows until the seed is done
+    /// (`OverviewView`, `DemoLibrary.isDone`): Mac proof 46549218413 found the start page idle
+    /// after 11 s while the seed still wrote, and pictured "Mediathek wird gelesen 0 von 165".
     private func libraryReady() -> Bool {
         let started = Date()
         _ = UITestWait.holds(timeout: 30) { app.tabBars.firstMatch.exists }
         if app.tabBars.buttons[tabs.suggestions].exists { UITestScreens.tabButton(app, tabs.suggestions).tap() }
         var streak = 0
         let ready = UITestWait.holds(timeout: 900, interval: 2) {
-            streak = UITestOnboarding.analysisIdle(app) ? streak + 1 : 0
+            streak = UITestOnboarding.analysisIdle(app) && !app.staticTexts["Demo"].exists ? streak + 1 : 0
             return streak >= 3
         }
         print("STORESHOT_TIME library \(Int(Date().timeIntervalSince(started))) s \(ready ? "ready" : "NOT READY")")

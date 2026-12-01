@@ -6,6 +6,7 @@ import glob
 import os
 import sys
 import re
+import subprocess
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -436,13 +437,14 @@ class TestFlightWiringTests(unittest.TestCase):
     def test_ui_flow_ends_in_a_verdict_and_quick_never_uploads(self):
         text = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         verdict = text.split("\n  verdict:\n", 1)[1].split("\n  summary:\n", 1)[0]
-        quick = "(!inputs.release && github.event_name != 'pull_request' && inputs.quick)"
+        # The nightly run is never quick, also when started on time with the input night (A72).
+        quick = "(!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night)"
         draft = "(github.event_name == 'pull_request' && github.event.pull_request.draft)"
         # ci_gate.py and the merge look for "UI verdict (full)"; the gate runs also when no group
         # ran. Since stage 1 (26.11.2026) a ready pull request's run is full, a draft's the smoke test.
         # Since 27.11. the nightly run's verdict is "night" (ci_gate.py never takes it).
         self.assertIn(f"name: UI verdict (${{{{ {draft} && 'smoke' || ({quick} && 'quick' || "
-                      f"(github.event_name == 'schedule' && 'night' || 'full')) }}}})", verdict)
+                      f"((github.event_name == 'schedule' || inputs.night) && 'night' || 'full')) }}}})", verdict)
         # Runs also without a plan and is red then: a skipped required check counts as passed
         # (S7 second review 30.11.: a crashed plan or a Dependabot pull request merged untested).
         self.assertIn("if: ${{ !cancelled() && !inputs.release }}", verdict)
@@ -463,15 +465,18 @@ class TestFlightWiringTests(unittest.TestCase):
         # The hard macOS core tests belong to every full run, a ready pull request's too.
         core = text.split("\n  core-macos:\n", 1)[1].split("\n  build:\n", 1)[0]
         # Not at night (27.11.): the nightly run tests large-library only.
+        # A75 (1.12.2026): not when the plan reused its green for exactly its key.
         self.assertEqual(ReadyPullRequestTests.condition(text, "core-macos"),
                          f"needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release "
-                         f"&& !inputs.quick && github.event_name != 'schedule' && !{draft}")
+                         f"&& !inputs.quick && github.event_name != 'schedule' && !inputs.night && !{draft} "
+                         f"&& needs.plan.outputs.core != 'reuse'")
         self.assertIn("      ALBUMIST_TIMING: hard\n", core)
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
         testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20).
-        self.assertIn("python3 .github/scripts/ui_evidence.py gate --stress 10000-15\n", testflight)
+        # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20). The big gate
+        # builds for testers and the App Store, so report-only entries need the owner's release (E30-15).
+        self.assertIn("python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers\n", testflight)
         self.assertIn('python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15\n', testflight)
         self.assertIn("      release: true\n      quick: false\n", testflight)
 
@@ -905,12 +910,119 @@ class ReadyPullRequestTests(unittest.TestCase):
 
     def test_a_red_core_or_app_test_is_never_re_run_to_green(self):
         # Second review 27.11.: "Re-run failed jobs" of core-macos must not make the verdict green.
+        # Since A75 its name carries its key; the verdict names it exactly so.
         name = re.search(r"\n    name: (.*)\n", job_blocks(self.ui)["core-macos"]).group(1)
-        self.assertEqual(name, "Core and app tests hard (macOS)")
+        self.assertEqual(name, "Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} "
+                               "tests ${{ needs.plan.outputs.core_tests }}]")
         verdict = job_blocks(self.ui)["verdict"]
-        self.assertIn(f'earlier_attempts.py --attempt "$ATTEMPT" --job "{name}" "${{answers[@]}}"', verdict)
+        self.assertIn(f"          CORE_JOB: {name}\n", verdict)
+        self.assertIn('earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"', verdict)
         self.assertIn("ATTEMPT: ${{ github.run_attempt }}", verdict)
         self.assertIn("/attempts/$n/jobs?per_page=100", verdict)
+
+
+class CoreReuseWorkflowTests(unittest.TestCase):
+    """A75 (1.12.2026): core-macos runs unless the plan found its green for exactly its key and no
+    red (ui_evidence.py plan --late writes core=reuse); the verdict then checks that green again
+    (gate --core) and takes a skipped core-macos only after such a reuse."""
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def env(self, key):
+        return re.search(rf"^  {key}: \$\{{\{{ (.*) \}}\}}$", self.ui, re.M).group(1)
+
+    def test_every_test_step_the_evidence_needs_is_a_step_of_core_macos(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        names = [name for name, _, _ in job_steps(self.ui, "core-macos")]
+        for step in ui_evidence.CORE_TEST_STEPS:
+            with self.subTest(step=step):
+                self.assertIn(step, names)
+
+    def test_the_plan_decides_and_core_macos_follows(self):
+        plan = job_blocks(self.ui)["plan"]
+        for key in ("core", "core_app", "core_tests"):
+            self.assertIn(f"      {key}: ${{{{ steps.plan.outputs.{key} }}}}\n", plan)
+        self.assertIn("${UI_LATE:+--late}", plan)
+        core = ReadyPullRequestTests.condition(self.ui, "core-macos")
+        for decision, runs in (("reuse", False), ("run", True), (None, True)):
+            with self.subTest(core=decision):
+                needs = {"plan": {"result": "success", "outputs": {"core": decision} if decision else {}}}
+                self.assertEqual(bool(gh_expr(core, dict(pr_context(), needs=needs))), runs)
+
+    def test_the_verdict_takes_a_skip_only_after_a_reuse(self):
+        step = next(run for name, _, run in job_steps(self.ui, "verdict") if name == "macOS core tests with hard time limits")
+        cases = {("success", "run"): 0, ("success", ""): 0, ("skipped", "reuse"): 0, ("skipped", "run"): 1,
+                 ("skipped", ""): 1, ("failure", "reuse"): 1, ("cancelled", "run"): 1}
+        for (result, plan), code in cases.items():
+            with self.subTest(core_macos=result, plan=plan):
+                env = dict(os.environ, CORE_MACOS=result, CORE_PLAN=plan, ATTEMPT="1", CORE_JOB="x")
+                done = subprocess.run(["bash", "-e", "-c", step], env=env, capture_output=True, text=True)
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        gate = next(run for name, _, run in job_steps(self.ui, "verdict") if name == "UI groups green for this app and test code")
+        self.assertIn("${UI_LATE:+--core}", gate)
+
+    def test_the_gate_checks_core_macos_exactly_where_it_belongs_to_the_run(self):
+        # UI_LATE (the plan's --late, the gate's --core) holds exactly where core-macos may run.
+        late = self.env("UI_LATE")
+        core = ReadyPullRequestTests.condition(self.ui, "core-macos")
+        needs = {"plan": {"result": "success", "outputs": {}}}
+        contexts = {"draft": pr_context(draft=True), "ready": pr_context(),
+                    "hand": dispatch_context("refs/heads/claude/x"), "main": dispatch_context("refs/heads/main"),
+                    "quick": dict(dispatch_context("refs/heads/claude/x"), inputs={"quick": True}),
+                    "night": dict(dispatch_context("refs/heads/main"), inputs={"night": True}),
+                    "schedule": dispatch_context("refs/heads/main", event="schedule"),
+                    "release": dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")}
+        for kind, ctx in contexts.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(late, ctx)), bool(gh_expr(core, dict(ctx, needs=needs))))
+
+
+class NightInputTests(unittest.TestCase):
+    """A72 (Fuchs 30.11.2026, "Ok"): GitHub starts the schedules 4-13 hours late (BEFUNDE Z29). The
+    input night lets a workflow start the nightly UI run on time; it is then the same run as the
+    scheduled one: large-library only, verdict "night", no core-macos, never quick."""
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def expressions(self):
+        env = lambda key: re.search(rf"^ +{key}: \$\{{\{{ (.*) \}}\}}$", self.ui, re.M).group(1)  # noqa: E731
+        verdict = re.search(r"\n    name: UI verdict \(\$\{\{ (.*) \}\}\)\n", self.ui).group(1)
+        core_step = next(rule for name, rule, _ in job_steps(self.ui, "verdict")
+                         if name == "macOS core tests with hard time limits")
+        return {"UI_NIGHT": env("UI_NIGHT"), "UI_LATE": env("UI_LATE"), "UI_QUICK": env("UI_QUICK"),
+                "UI_GROUPS": env("UI_GROUPS"), "verdict": verdict,
+                "core-macos": ReadyPullRequestTests.condition(self.ui, "core-macos"),
+                "verdict core step": core_step.replace("${{", "").replace("}}", "")}
+
+    def test_the_input(self):
+        self.assertIn("night", workflow_inputs(self.ui))
+        block = self.ui.split("\n      night:\n", 1)[1].split("\n  # testflight.yml", 1)[0]
+        self.assertIn("        type: boolean\n        default: false", block)
+
+    def test_a_night_started_by_hand_is_the_scheduled_run(self):
+        needs = {"plan": {"result": "success", "outputs": {"docs_only": "false"}}}
+        scheduled = dict(dispatch_context("refs/heads/main", event="schedule"), needs=needs)
+        for inputs in ({"night": True}, {"night": True, "groups": "auto", "quick": True}, {"night": True, "groups": "all"}):
+            started = dict(dispatch_context("refs/heads/main"), inputs=inputs, needs=needs)
+            for name, expr in self.expressions().items():
+                with self.subTest(inputs=inputs, expression=name):
+                    self.assertEqual(gh_expr(expr, started), gh_expr(expr, scheduled))
+        self.assertEqual(gh_expr(self.expressions()["verdict"], scheduled), "night")
+        self.assertEqual(gh_expr(self.expressions()["UI_GROUPS"], scheduled), "large-library")
+        # Without it a run by hand stays what it was.
+        hand = dict(dispatch_context("refs/heads/main"), inputs={"groups": "auto"}, needs=needs)
+        self.assertEqual(gh_expr(self.expressions()["verdict"], hand), "full")
+        self.assertEqual(gh_expr(self.expressions()["UI_GROUPS"], hand), "auto")
+
+    def test_every_schedule_condition_knows_the_input(self):
+        for number, line in enumerate(self.ui.splitlines(), 1):
+            code = strip_comment(line)
+            if "'schedule'" in code:
+                with self.subTest(line=number):
+                    self.assertIn("inputs.night", code)
 
 
 class StressEveryNightTests(unittest.TestCase):
@@ -1205,6 +1317,46 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
         self.assertIn("needs.changes.outputs.code != 'false'", job_field(self.ci, "ios", "if"))
         with open(os.path.join(ROOT, ".github", "scripts", "changes.py"), encoding="utf-8") as f:
             self.assertIn('pull_request_docs_only(head) if event_name == "pull_request"', f.read())
+
+
+class MainSkipWorkflowTests(unittest.TestCase):
+    """A75 (1.12.2026): changes.py skips CI's macOS job on main only for a tree whose merged pull
+    request passed a full UI run that checked the Mac jobs. What it reads from ui.yml (run-name,
+    verdict name, the verdict's Mac steps) must stay as it is there, or the skip would match
+    nothing (more runs, never fewer) or, worse, a documentation-only verdict."""
+
+    def setUp(self):
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.changes_yml = read(os.path.join(ROOT, ".github", "workflows", "changes.yml"))
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        os.environ.setdefault("GITHUB_REPOSITORY", "owner/repo")
+        import changes
+        self.changes = changes
+
+    def test_the_merge_commit_is_read_from_the_run_name(self):
+        self.assertIn("format('[merge {0}] {1}', github.sha, github.event.pull_request.title)", self.ui)
+        found = self.changes.MERGE.match(f"[merge {'ab' * 20}] A pull request")
+        self.assertEqual(found.group(1), "ab" * 20)
+        self.assertIsNone(self.changes.MERGE.match(f"Re: [merge {'ab' * 20}] A pull request"))
+
+    def test_the_verdict_and_its_mac_steps_are_those_of_ui_yml(self):
+        name = job_field(self.ui, "verdict", "name")
+        self.assertEqual(self.changes.UI_VERDICT, "UI verdict (full)")
+        self.assertTrue(name.startswith("UI verdict (${{") and "'full'" in name, name)
+        rules = {step: rule for step, rule, _ in job_steps(self.ui, "verdict")}
+        draft = "!(github.event_name == 'pull_request' && github.event.pull_request.draft)"
+        for step in self.changes.MAC_STEPS:
+            with self.subTest(step=step):
+                # Skipped in a documentation-only run and in a draft's: neither verdict counts.
+                self.assertIn("needs.plan.outputs.docs_only != 'true'", rules[step])
+                self.assertIn(draft, rules[step])
+
+    def test_only_cis_mac_job_is_skipped_this_way(self):
+        self.assertEqual(self.changes.MAIN_SKIP_WORKFLOW, "ci.yml")
+        self.assertIn("default: ci.yml", self.changes_yml)
+        self.assertNotIn("with:", job_blocks(self.ci)["changes"])  # CI's own runs count as tested
+        self.assertIn("needs.changes.outputs.code != 'false'", job_field(self.ci, "ios", "if"))
 
 
 class LateGroupConditionTests(unittest.TestCase):

@@ -552,13 +552,15 @@ jobs:
         run: |
           # The stress pass of this run or, since the owner's decision of 20.11.2026, 17:20, the
           # one before the merge for exactly this content (ui-stress.yml skips it then). The fast
-          # gate (26.11.2026): the smoke test alone, no group and no stress pass.
+          # gate (26.11.2026): the smoke test alone, no group and no stress pass. The big gate (a
+          # build for testers or the App Store) also needs an empty .github/ui-report-only.json or
+          # the owner's release of every entry (--testers, owner's decision of 1.12.2026, E30-15).
           if [ "$GATE" = fast ]; then
             python3 .github/scripts/ui_evidence.py gate --smoke-only
           elif [ -n "$GATE_GROUPS" ]; then
             python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15
           else
-            python3 .github/scripts/ui_evidence.py gate --stress 10000-15
+            python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers
           fi
 
   release:
@@ -707,9 +709,11 @@ jobs:
         run: |
           plutil -create xml1 "$EXPORT_OPTIONS"
           plutil -insert method -string app-store-connect "$EXPORT_OPTIONS"
-          # The fast gate (26.11.2026, second review): App Store Connect itself keeps the build to
-          # internal testers; it can be added to no external group and never submitted for review.
-          if [ "$GATE" = fast ]; then
+          # The fast gate (26.11.2026, second review) and, since 1.12.2026 (A85, P-01), the small
+          # gate of the daily build: App Store Connect itself keeps the build to internal testers;
+          # it can be added to no external group and never submitted for review. Only a build of
+          # the big gate goes to testers or the App Store.
+          if [ "$GATE" = fast ] || [ "$GATE" = small ]; then
             plutil -insert testFlightInternalTestingOnly -bool YES "$EXPORT_OPTIONS"
           fi
           plutil -insert destination -string upload "$EXPORT_OPTIONS"

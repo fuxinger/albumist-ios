@@ -33,16 +33,21 @@ struct UITestLifecycleTests {
     }
 
     /// BEFUNDE Z44 (night run 46722226192): the seed's steps are printed with their clock, so a seed
-    /// that holds up the UI test shows whether the writing or the check took the time.
+    /// that holds up the UI test shows whether the writing, the fetch or the reading took the time.
     @Test func theDemoLibrarysStepsAreReadBack() throws {
-        for step in UITestLifecycle.demoSteps.sorted() + ["demo-check-read-100", "demo-check-read-700"] {
+        let steps = UITestLifecycle.demoSteps.sorted()
+            + ["demo-check-fetched-0", "demo-check-fetched-747", "demo-check-read-100", "demo-check-read-700"]
+        for step in steps {
             let fact = try #require(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")), "\(step)")
             #expect(fact == "UI_FACT app \(step) at 03:43:07.4 UTC")
             #expect(UITestLifecycle.fact(Substring("~ 1795232587.4 \(step)")) == nil)
         }
         // The app's start keeps its wording; a broken count or another demo word is no fact.
         #expect(UITestLifecycle.loadFact("~ 1795232587.4 ready") == "UI_FACT app load ready at 03:43:07.4 UTC")
-        for step in ["demo-check-read-", "demo-check-read-0", "demo-check-read--5", "demo-check-read-x", "demo-check", "demo-written-2", "demo"] {
+        let broken = ["demo-check-read-", "demo-check-read-0", "demo-check-read--5", "demo-check-read-+5", "demo-check-read-x",
+                      "demo-check-fetched-", "demo-check-fetched--1", "demo-check-fetched-+5", "demo-check-fetched-\u{0663}",
+                      "demo-check", "demo-written-2", "demo", "demo-analysis-resumed"]
+        for step in broken {
             #expect(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")) == nil, "\(step)")
         }
         #expect(UITestLifecycle.loadFact("demo-written") == nil)

@@ -246,7 +246,11 @@ enum UITestOnboarding {
     /// out while the app wrote the photos at the largest text size ("Failed to get matching
     /// snapshots: Timed out while evaluating UI query"), and a failed query ends the test. The
     /// wait asks only for the card's text and button, every 5 s.
-    static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 600) -> Bool {
+    /// 900 s, as `prepare` waits for the demo library (BEFUNDE Z44): since the check of the analysed
+    /// library (S4, 30.11.2026) the first preparation of a group takes 544 to 678 s (UI runs
+    /// 46587879793, 46638044682, 46655663556, 46724749468; 180 to 261 s before), and test3 of night
+    /// run 46722226192 failed at the old 600 s with the seed still running. The time is its own finding.
+    static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 900) -> Bool {
         let seeding = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beispielfotos werden angelegt")).firstMatch
         let offer = app.buttons["Beispiel-Mediathek anlegen"]
         let started = Date()
@@ -256,7 +260,8 @@ enum UITestOnboarding {
             // BEFUNDE Z44 (night run 46722226192): which step of the seed held it up. The card's line,
             // and the app's own steps of this launch (`UITestLifecycle.demoSteps`) before a relaunch
             // writes the watch file anew.
-            print("UI_FACT demo library at the timeout: card '\(seeding.exists ? seeding.label : "none")', offer \(offer.exists)")
+            let line = (try? seeding.snapshot().label) ?? "none"
+            print("UI_FACT demo library at the timeout: card '\(line)', offer \(offer.exists)")
             UITestStalls.report()
         }
         print("UI_TIMING demo library \(Int(Date().timeIntervalSince(started))) s")

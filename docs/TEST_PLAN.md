@@ -595,6 +595,13 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   `FactsAssembler` dieselben Wege nehmen wie Visions (Themen, Dokument, Art des Bildschirmfotos).
 - **Erwartet:** je Gruppe außer „Ganzer Ablauf“ 2–5 Min. weniger. Erst ein Mac-Lauf belegt das
   (`UI_TIMING prepare` vorher und nachher).
+- **Gemessen (BEFUNDE Z44, 1.12.2026):** Die erste Vorbereitung einer Gruppe dauert seit S4 544–678 s
+  statt 180–261 s (UI-Läufe 46587879793, 46638044682, 46655663556, 46724749468); das Anlegen ohne
+  Prüfung (test1) bleibt bei 67 s. Der Nachtlauf 46722226192 wurde rot, weil `demoLibraryCreated` nur
+  600 s wartete; es wartet jetzt 900 s wie `prepare`. Welcher Schritt die Zeit kostet, schreiben Anlegen
+  und Prüfung in die Wachdatei (`UI_FACT app demo-written`, `demo-check-begin`, `demo-check-fetched-N`,
+  `demo-check-read-N`, `demo-check-end`); der Test druckt sie beim Zeitlimit. Prüfung:
+  `AnalysedLibrarySourceTests.theSeedAndItsCheckSayHowFarTheyCame`, `UITestLifecycleTests.theDemoLibrarysStepsAreReadBack`.
 
 ## S5: Bildtests statt Barrierefreiheits-Rundgang (29.11.2026)
 
@@ -702,7 +709,7 @@ Jede Zeile ein Befund aus `docs/BEFUNDE-STATUS.md`, jeder mit einem Test, der vo
 | Eine Reise über die Datumsgrenze ist ein Halt | TripTests.aStayOnTheDateLineIsOneStop, aTripAcrossThePacificCountsItsStopsOnTheUsualGrid |
 | Reisen bearbeiten: Knöpfe warten auf das Neuberechnen, werden nach einem Fehler frei, genau ein weiterer Versuch | TripChangeLedgerTests.aRefreshThatCannotStartFreesTheControls, aNewerRefreshThatFailsIsTriedOnceMore, onlyTheNewestFailureWithAChangeLeftAsksAgain, theControlsWaitWhileTheTripsAreWorkedOutAgain |
 | „Analyse fertig“: keine Mitteilung für ein schon in der App gezeigtes Ende | FinishMomentTests.aFinishShownInTheAppIsNotNotifiedLater, onlyAFinishedLongRunOwesTheMoment |
-| Akku pro 1.000 Fotos und MetricKit im Diagnosebericht | BatteryUseTests.percentPerThousandPhotosForeachPlaceAndCombined, manyPhotosWithLittleDropGiveAnUpperBound, tooFewPhotosOrTooLittleDropSaysSo; EnergyMetricsLogTests.hangsAreTheSumOfTheBucketCounts, aSecondPayloadOfTheSameDayKeepsWhatTheFirstSaid |
+| Akku pro 1.000 Fotos und MetricKit im Diagnosebericht | BatteryUseTests.percentPerThousandPhotosForeachPlaceAndCombined, manyPhotosWithLittleDropGiveAnUpperBound, tooFewPhotosOrTooLittleDropSaysSo; EnergyMetricsLogTests.hangsAreTheSumOfTheBucketCounts, aSecondPayloadOfTheSameDayKeepsWhatTheFirstSaid; Art eines Absturzes (A58): EnergyMetricsLogTests.crashesShowTheirKind, crashKindNames, aLogStoredBeforeCrashKindsStillReads, crashesOfAReportWithoutKindsCountAsUnknown |
 | Absichtlich eingebaute Fehler werden von den schnellen Tests gefunden (P5-11): Schwelle 0,8 zum Ergänzen, unklarer Ausgang einer unterbrochenen Ergänzung, Album verschwindet beim Ergänzen oder Herausnehmen, unterbrochenes Herausnehmen | SeededFaultTests.anAlbumIsExtendedFromEightyPercentOfItsPhotosNotBelow, anInterruptedAddWithOnlySomePhotosInTheUsersAlbumStaysUnclear, anAlbumDeletedWhileAddingClaimsNothing, anAlbumDeletedWhileRemovingClaimsNothing, anInterruptedRemovalIsSettledByWhatLeftTheAlbum |
 | Englisch: „Sicher“ ist „Certain“, kein „analysing“, „trial run“ oder „Take Everything Back“, jeder Knopf groß geschrieben (P3-10) | .github/scripts/tests/test_english_rule.py (RealCatalogTests.test_the_catalog_breaks_no_rule, test_sicher_is_certain, test_the_buttons_the_review_named_are_title_case); CI `check_strings.py` |
 | Größte Schrift: kein SF-Symbol mit fester Breite in Punkten neben Text, das Symbol läuft sonst über das Wort (P3-12) | .github/scripts/tests/test_layout_rule.py (test_the_app_has_no_fixed_symbol_width und Regel-Tests); am Mac zusätzlich Bildschirmfoto `a11y-xxxl-search-results` (die Zeile ist ein einziges VoiceOver-Element, Symbol und Wort sind im Baum nicht getrennt messbar) |

@@ -35,19 +35,23 @@ enum UITestLifecycle {
     static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready", "failed"]
 
     /// The demo library's steps the app writes the same way (`DemoLibrary.seed`,
-    /// `AnalysedLibraryCheck.run`, `UITestSupport.didLaunch`): every photo written, the check of the
-    /// analysed library begun, each hundredth photo it read ("demo-check-read-300"), the check
-    /// ended, and the analysis a seed never started begun by a later launch. Night run 46722226192
-    /// (BEFUNDE Z44): the seed showed "Beispielfotos werden angelegt" for 600 s, and the log did not
-    /// say which of its steps took the time.
-    static let demoSteps: Set<String> = ["demo-written", "demo-check-begin", "demo-check-end", "demo-analysis-resumed"]
+    /// `AnalysedLibraryCheck.run`): every photo written, the check of the analysed library begun,
+    /// the photos it fetched ("demo-check-fetched-747"), each hundredth photo it read with its file
+    /// name ("demo-check-read-200"), the check ended. BEFUNDE Z44: the seed of night run
+    /// 46722226192 showed "Beispielfotos werden angelegt" for 600 s, and the log did not say which
+    /// of its steps took the time.
+    static let demoSteps: Set<String> = ["demo-written", "demo-check-begin", "demo-check-end"]
 
-    /// A step of `demoSteps` or "demo-check-read-<count>" with a count above 0.
+    /// A step of `demoSteps`, "demo-check-fetched-<count>" (0 or more) or "demo-check-read-<count>"
+    /// (above 0).
     static func isDemoStep(_ step: String) -> Bool {
         if demoSteps.contains(step) { return true }
-        let prefix = "demo-check-read-"
-        guard step.hasPrefix(prefix), let count = Int(step.dropFirst(prefix.count)) else { return false }
-        return count > 0
+        for (prefix, least) in [("demo-check-fetched-", 0), ("demo-check-read-", 1)] where step.hasPrefix(prefix) {
+            let digits = step.dropFirst(prefix.count)
+            guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber), let count = Int(digits) else { return false }
+            return count >= least
+        }
+        return false
     }
 
     /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>" of

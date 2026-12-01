@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
+  iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
+  „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.
 - 1.12. Beispielfotos für App-Prüfer (A82, R-01, R-02, E30-13): Die Beispielfotos ergeben eine Reise mit drei Orten
   in den Dolomiten, die als Film läuft. Angeboten werden sie auch, wenn die Analyse nichts vorzuschlagen hat (etwa bei
   vielen Fotos ohne Ort), nur für die ganze Mediathek. Der ungenutzte Karten-Prototyp ist entfernt (V-12); Datenschutz,

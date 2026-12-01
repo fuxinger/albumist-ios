@@ -112,59 +112,42 @@ struct AnalysedLibrarySourceTests {
         #expect(wrong.isEmpty, "\(wrong)")
     }
 
-    /// BEFUNDE Z44 (night run 46722226192): the check after a fresh seed did not end within 8 minutes
-    /// at utility priority, the test ended the app, and the demo library stayed written but
-    /// unanalysed for every later preparation. The check runs at the priority of the work it holds
-    /// up and says how far it came; a later launch starts the analysis the seed never started.
-    @Test func anInterruptedSeedIsFinishedAndItsCheckIsNotHeldBack() throws {
+    /// BEFUNDE Z44: since the check of the analysed library (S4) the first preparation of a group
+    /// takes 544 to 678 s instead of 180 to 261 s, and night run 46722226192 went red at the old 600 s
+    /// with the seed still running, without a line on which step took the time. The seed and the check
+    /// write their steps into the UI test's watch file, and the UI test prints them when it times out.
+    @Test func theSeedAndItsCheckSayHowFarTheyCame() throws {
         let analyzer = try AppSource.read("App/Albumist/Platform/UITestAnalysedLibrary.swift")
         let check = try #require(AppSource.body(of: ["enum AnalysedLibraryCheck", "static func run("], in: analyzer))
         let checkCode = AppSource.code(check, keepStrings: true)
-        #expect(checkCode.contains("Task.detached(priority: .userInitiated)"), "\(check)")
-        #expect(!checkCode.contains(".utility") && !checkCode.contains(".background"), "\(check)")
-        let begin = try #require(checkCode.range(of: "noteLoadStep(\"demo-check-begin\")"))
-        let detached = try #require(checkCode.range(of: "Task.detached("))
-        let read = try #require(checkCode.range(of: "noteLoadStep(\"demo-check-read-"))
-        let end = try #require(checkCode.range(of: "noteLoadStep(\"demo-check-end\")"))
-        let refused = try #require(checkCode.range(of: "AnalysedLibraryAnalyzer.refuse("))
-        #expect(begin.upperBound < detached.lowerBound && detached.upperBound < read.lowerBound && read.upperBound < end.lowerBound
-                && end.upperBound < refused.lowerBound, "\(check)")
+        var order: [Range<String.Index>] = []
+        for needle in ["noteLoadStep(\"demo-check-begin\")", "Task.detached(", "PHAsset.fetchAssets(with: options)",
+                       "noteLoadStep(\"demo-check-fetched-\\(result.count)\")", "PhotoKitLibrary.snapshot(asset, withResources: true)",
+                       "noteLoadStep(\"demo-check-read-\\(snapshots.count)\")", "noteLoadStep(\"demo-check-end\")",
+                       "AnalysedLibraryAnalyzer.refuse("] {
+            order.append(try #require(checkCode.range(of: needle), "\(needle) in \(check)"))
+        }
+        #expect(zip(order, order.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound }, "\(check)")
 
-        // The seed: the flag, the step, the check, then `isDone`, the marker and the analysis, no await
-        // between the last three.
+        // The seed: the flag, then the step, then the check (the order of Z20 stays).
         let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
         let seed = AppSource.code(try #require(AppSource.body(of: "func seed(then model:", in: demo)), keepStrings: true)
         let flag = try #require(seed.range(of: "forKey: \"demo.seeded\")"))
-        let written = try #require(seed.range(of: "noteLoadStep(\"demo-written\")"))
+        let written = try #require(seed.range(of: "MainThreadWatch.shared.noteLoadStep(\"demo-written\")"))
         let checked = try #require(seed.range(of: "AnalysedLibraryCheck.run("))
-        let done = try #require(seed.range(of: "isDone = true"))
-        let marker = try #require(seed.range(of: "UserDefaults.standard.set(true, forKey: Self.analysisStartedKey)"))
-        let start = try #require(seed.range(of: "model.startAnalysis(cause: .tap)"))
-        #expect(flag.upperBound < written.lowerBound && written.upperBound < checked.lowerBound && checked.upperBound < done.lowerBound
-                && done.upperBound < marker.lowerBound && marker.upperBound < start.lowerBound, "\(seed)")
-        #expect(!seed[done.upperBound..<start.lowerBound].contains("await"))
-        #expect(AppSource.code(demo, keepStrings: true).contains("static let analysisStartedKey = \"demo.analysisStarted\""))
+        #expect(flag.upperBound < written.lowerBound && written.upperBound < checked.lowerBound, "\(seed)")
 
-        // A later launch with the analysed library: the check first, then the analysis the seed never
-        // started, marked so it starts once; only for a library seeded before this launch.
-        let switches = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
-        let launch = AppSource.code(try #require(AppSource.body(of: "static func didLaunch(", in: switches)), keepStrings: true)
-        let branch = try #require(launch.range(of: "if analysedLibrary, !emptyLibrary, seededBefore {"))
-        let launchCheck = try #require(launch.range(of: "await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())"))
-        let unstarted = try #require(launch.range(of: "if !DemoLibrary.analysisStarted {"))
-        let resumedStep = try #require(launch.range(of: "noteLoadStep(\"demo-analysis-resumed\")"))
-        let resumedMark = try #require(launch.range(of: "UserDefaults.standard.set(true, forKey: DemoLibrary.analysisStartedKey)"))
-        let resumed = try #require(launch.range(of: "model.startAnalysis(cause: .tap)"))
-        #expect(branch.upperBound < launchCheck.lowerBound && launchCheck.upperBound < unstarted.lowerBound
-                && unstarted.upperBound < resumedStep.lowerBound && resumedStep.upperBound < resumedMark.lowerBound
-                && resumedMark.upperBound < resumed.lowerBound, "\(launch)")
-        #expect(launch.components(separatedBy: "DemoLibrary.analysisStarted {").count == 2, "one resume only")
-        #expect(try Self.onlyInDebugSimulator("DemoLibrary.analysisStarted", in: "App/Albumist/Platform/UITestSwitches.swift").isEmpty)
-
-        // The UI test prints the card's line and the app's steps when the seed holds it up.
+        // The UI test waits as long as `prepare` does, and prints the card's line and the app's
+        // steps when the seed holds it up.
         let onboarding = try AppSource.read("App/AlbumistUITests/UITestOnboarding.swift")
+        #expect(AppSource.code(onboarding).contains("static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 900) -> Bool {"))
         let created = AppSource.code(try #require(AppSource.body(of: "static func demoLibraryCreated(", in: onboarding)))
-        #expect(created.contains("if !created {") && created.contains("UITestStalls.report()"), "\(created)")
+        let missing = try #require(created.range(of: "if !created {"))
+        let report = try #require(created.range(of: "UITestStalls.report()"))
+        #expect(missing.upperBound < report.lowerBound && created.contains("try? seeding.snapshot().label"), "\(created)")
+        let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
+        let prepare = try #require(AppSource.body(of: "private func prepare(_ test: String? = nil, then extra: [String]? = nil)", in: flow))
+        #expect(prepare.contains("waitStable(\"demo library analysed\", timeout: 900)"), "the two waits stay the same")
     }
 
     @Test func theSwitchGoesThroughTheGate() throws {

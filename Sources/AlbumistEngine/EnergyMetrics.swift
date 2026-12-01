@@ -172,7 +172,10 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             line += ", cpu exceptions \(cpu.count)"
             if !cpu.isEmpty { line += " (\(Self.minutes(cpu.reduce(0, +))) cpu)" }
             line += ", crashes \(diagnostics.map(\.crashes).reduce(0, +))"
-            let kinds = Self.kinds(diagnostics.flatMap(\.crashKinds))
+            // A report kept before A58 has its crashes without their kinds: they count as
+            // "unknown", so the kinds add up to the crashes (second review of A58, finding 9).
+            let unnamed = diagnostics.reduce(0) { $0 + max(0, $1.crashes - $1.crashKinds.count) }
+            let kinds = Self.kinds(diagnostics.flatMap(\.crashKinds) + Array(repeating: "unknown", count: unnamed))
             if !kinds.isEmpty { line += " (\(kinds))" }
             line += ", disk write exceptions \(diagnostics.map(\.diskWriteExceptions).reduce(0, +))"
             lines.append(line)

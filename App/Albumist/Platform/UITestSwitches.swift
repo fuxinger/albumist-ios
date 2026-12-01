@@ -258,15 +258,6 @@ extension UITestSupport {
         // Photos, against the table (a seed in this launch checks it itself, `DemoLibrary.seed`).
         if analysedLibrary, !emptyLibrary, seededBefore {
             await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
-            // BEFUNDE Z44 (night run 46722226192): a seed's check ran past the test's 600 s, the
-            // test ended the app, and the demo library stayed written but unanalysed. In a UI run
-            // the app starts no analysis by itself, so the next preparation waited 900 s at "Alle
-            // 6 Fotos analysiert". The analysis the seed would have started starts here, checked.
-            if !DemoLibrary.analysisStarted {
-                MainThreadWatch.shared.noteLoadStep("demo-analysis-resumed")
-                UserDefaults.standard.set(true, forKey: DemoLibrary.analysisStartedKey)
-                model.startAnalysis(cause: .tap)
-            }
         }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)

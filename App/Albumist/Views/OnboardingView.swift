@@ -42,6 +42,8 @@ struct OnboardingView: View {
     @State private var placeNames: Bool?
     /// The choice could not be stored (a full disk): said above the button, nothing starts.
     @State private var notStored = false
+    private static let notStoredText: LocalizedStringResource =
+        "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal."
 
     var body: some View {
         NavigationStack(path: $path) { // Own path: the onboarding pages only, no PushLink (navigation_rule.py OWN_STACKS).
@@ -83,7 +85,7 @@ struct OnboardingView: View {
             if await !model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames) {
                 notStored = true
                 starting = false
-                AccessibilityNotification.Announcement(String(localized: "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal.")).post()
+                AccessibilityNotification.Announcement(String(localized: Self.notStoredText)).post()
             }
         }
     }
@@ -115,6 +117,8 @@ struct OnboardingView: View {
             // Fuchs 1.12.2026, E30-20, replaces "on by default" of 18.11.): first on the page, so
             // at the largest text the choice is seen before the button that waits for it.
             PlaceNamesChoice(choice: $placeNames)
+                // Fixed while the choice is stored: the rows show what is saved.
+                .disabled(starting)
             // The promises, one per line with its symbol, as on the welcome (usability review
             // U-08). The words are checked word for word (`PromiseWordingTests`).
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -165,7 +169,7 @@ struct OnboardingView: View {
             VStack(spacing: Theme.Spacing.s) {
                 // Waits for the place-name choice, and says so (a grey button alone gives no reason).
                 if notStored {
-                    Text("Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal.")
+                    Text(Self.notStoredText)
                         .font(.footnote).foregroundStyle(.noteText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)

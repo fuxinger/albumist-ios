@@ -136,7 +136,8 @@ struct PromiseWordingTests {
         for path in paths {
             let text = try Self.flat(path)
             for wrong in ["ab Werk eingeschaltet", "ab Werk an und", "an (ab Werk)", "Ab Werk gehen für Ortsnamen", "This is on by default",
-                          "is on (the default)", "to Apple by default", "Deine Fotos bleiben auf deinem Gerät",
+                          "is on (the default)", "to Apple by default",
+                          "sind alle ihre Daten weg", "removes all of its data", "Deine Fotos bleiben auf deinem Gerät",
                           "Your photos stay on your device", "keinen erkannten Text und keine Koordinaten",
                           "no recognized text and no coordinates"] {
                 #expect(!text.contains(wrong), "\(path): \(wrong)")

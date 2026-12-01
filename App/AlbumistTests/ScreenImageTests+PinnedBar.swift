@@ -16,7 +16,9 @@ extension ScreenImageTests {
     /// text cut on one line of its own size fails. Without a comma in either language, as the
     /// one-line check passes a label with one unjudged ("Name, 2013").
     @Test func pinnedBarTextsAreMeasuredAtTheirOwnSize() async throws {
-        let variant = try #require(ScreenVariant.forThisRun.first(where: \.largest))
+        // Outside `#require`: inside, the key path made the macro's call throwing (CI 46745761301).
+        let largest = ScreenVariant.forThisRun.first { $0.largest }
+        let variant = try #require(largest, "no variant at the largest text size in this run")
         let hint = variant.english ? "First choose how precise your places should be." : "Wähle zuerst die Genauigkeit deiner Orte aus."
         let cut = variant.english ? "Your choice could not be saved. Free up some storage and try again."
                                   : "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal."

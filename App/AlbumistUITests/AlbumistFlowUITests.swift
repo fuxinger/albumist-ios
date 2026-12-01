@@ -1399,7 +1399,7 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
-    /// the receipt's question; "Abbrechen" leaves the plan as it is. The row is closed again so
+    /// the receipt's question; closing it without an answer leaves the plan as it is. The row is closed again so
     /// that its tap opens the receipt.
     private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
         row.swipeLeft()
@@ -1418,11 +1418,10 @@ final class AlbumistFlowUITests: XCTestCase {
         print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
         XCTAssertTrue(asked, "The history row's undo did not ask first")
         shot("21i-history-row-undo-question")
-        let cancel = app.buttons["Abbrechen"] // text: the dialog's cancel button has no identifier of ours
-        if cancel.waitForExistence(timeout: 5), cancel.isHittable { cancel.tap() }
-        let gone = UITestWait.holds(timeout: 10) { !question.exists }
-        XCTAssertTrue(gone, "The undo question stayed after \"Abbrechen\"")
-        // Still offered: "Abbrechen" took nothing back.
+        // Its "Abbrechen", or on iOS 26 the popover's surroundings (smoke run 46552206215: no hittable "Abbrechen").
+        let gone = closeDialog(question, "history row undo question")
+        XCTAssertTrue(gone, "The undo question stayed after closing it without an answer")
+        // Still offered: closing the question took nothing back.
         if UITestWait.holds(timeout: 3, { undo.exists && undo.isHittable }) { row.swipeRight() }
         _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
     }

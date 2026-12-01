@@ -11,9 +11,8 @@ name: Nightly
 # it is on main. It tests the commit it runs on: main at night, or the branch chosen under
 # "Run workflow" when started by hand.
 on:
-  schedule:
-    # 01:00 UTC = 02:00 in Berlin in winter (03:00 in summer; cron has no time zones).
-    - cron: '0 1 * * *'
+  # A72: no schedule here any more; conductor.yml starts this on time (01:00 UTC, 02:00 in Berlin in winter; conductor.py TIMETABLE),
+  # because GitHub started schedules hours late or not at all (BEFUNDE Z29, Z43).
   workflow_dispatch:
     inputs:
       seeds:

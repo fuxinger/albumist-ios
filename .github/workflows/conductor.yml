@@ -1,24 +1,40 @@
-name: Conductor (measure)
+name: Conductor
 
-# A72 (Fuchs 30.11.2026 „Ok“, BEFUNDE Z29): GitHub started every schedule of this repository hours
-# late. Measured 24.11. to 30.11.2026 (created_at of the scheduled runs): the daily build (03:30 UTC)
-# at 12:01 to 14:15 UTC, the nightly run (01:00) at 08:08 to 10:34, the UI night run (02:10) at
-# 10:11 to 11:27, code checks (23:30) at 03:53 to 07:02 the next morning; 4.4 to 12.8 hours late,
-# every day. So the night runs take Macs by day, beside the pull requests' runs.
+# A72 (Fuchs 30.11.2026 „Ok“, BEFUNDE Z29, Z43): the clock that starts the night runs on time.
 #
-# Step 1 (this file), measure only: an hourly schedule, at minute 17 (away from the full hour, when
-# GitHub's schedules are busiest), with a job that does nothing but say when it started. The list of
-# its runs (Actions > Conductor) shows whether GitHub starts an hourly schedule about every hour,
-# however late. Step 2, once a day of runs shows it: this workflow starts the night runs itself at
-# their time (workflow_dispatch with the run's own token, as daily-build.yml starts TestFlight), only
-# when main changed since their last green run (A75) and no pull request's full UI run holds the
-# Macs. Until then it reads no secret, starts nothing and holds no Mac.
+# GitHub started every schedule of this repository hours late (24.11. to 30.11.2026: the daily
+# build, 03:30 UTC, at 12:01 to 14:15; the nightly run, 01:00, at 08:08 to 10:34; 4.4 to 12.8 hours
+# late, every day), and on 1.12.2026 some not at all: the daily build, the UI night run and this
+# file's own hourly measuring schedule (step 1, merged about 07:05 UTC: no run by 18:40 UTC) never
+# ran; the nightly run came at 16:51 UTC. GitHub's documentation: under high load scheduled runs
+# are delayed and some are dropped. So the night runs took Macs by day, and the daily build was
+# missing. The night workflows therefore have no schedule any more; this clock starts them.
 #
-# Scheduled workflows only run from the default branch's copy of this file.
+# How (conductor.py): a run sleeps until the next slot of conductor.py TIMETABLE (the times of the
+# old cron lines), starts that workflow on main with workflow_dispatch and the run's own token (as
+# daily-build.yml starts TestFlight; GitHub lets that token start workflow_dispatch runs), and so
+# on for at most 5 hours; then its last step starts the next run of this workflow (input since:
+# up to when it checked) and the run ends. A chain of runs, one at a time (group "conductor"): a run
+# that joins waits until the running one ends, and a newer waiting run replaces an older one, so
+# one chain survives. A slot is started only while its workflow has no run since the slot's time
+# that a schedule or a workflow started; a second chain never starts a night twice.
+#
+# If the chain breaks (a run cancelled, the API down at the hand-over), the next push to main or
+# this file's hourly schedule (when GitHub starts it at all) starts it again, and the clock starts
+# any night run whose window is still open. A slot whose window closed without a run makes the run
+# red (CONDUCTOR_MISSED). Costs: one Linux job all day, which is free in a public repository and
+# takes one of the 20 jobs that may run at once; no Mac, no secret.
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      since:
+        description: Up to when the previous run checked (ISO time; set by this workflow itself). Empty = the last day.
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -27,16 +43,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  measure:
-    name: When GitHub started this run
+  clock:
+    name: Start the night runs on time
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    # conductor.py HOP_MINUTES (300) of sleep, plus the hand-over; GitHub allows 360.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      actions: write
     steps:
-      - name: Started
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Start each night run at its time
+        id: clock
+        timeout-minutes: 315
         env:
-          EVENT: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+        run: python3 .github/scripts/conductor.py run --since "$SINCE"
+      # Also after a red or timed-out step: the chain goes on. Without the step's output (it crashed
+      # or timed out) the next run checks the last day itself. Not when the run was cancelled: so
+      # cancelling the running run stops the clock (until the next push to main or the hourly
+      # schedule); to stop it for good, disable this workflow (Actions > Conductor > Disable).
+      - name: Hand over to the next run
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.clock.outputs.since }}
         run: |
-          line="CONDUCTOR_START event=$EVENT schedule='$SCHEDULE' started=$(date -u +%Y-%m-%dT%H:%M:%SZ) run=$GITHUB_RUN_ID"
-          echo "$line"
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          for attempt in 1 2 3 4; do
+            if gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"; then
+              echo "CONDUCTOR_NEXT since=$SINCE"
+              exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::error::CONDUCTOR_CHAIN_BROKEN the next run could not be started; the next push to main or the hourly schedule starts the clock again"
+          exit 1

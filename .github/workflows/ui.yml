@@ -99,10 +99,10 @@ on:
     # Linux jobs: no Mac job starts, and the verdict is green within minutes.
   # Every night on main: large-library (DeviceConditionUITests test11 and the tap-through sweep
   # test3), which a pull request's run leaves out (27.11., "pull_requests": false in
-  # ui-groups.json). 02:10 UTC, after the nightly stress pass (ui-stress.yml, 00:40). GitHub
-  # starts it only from main's copy of this file.
-  schedule:
-    - cron: '10 2 * * *'
+  # ui-groups.json). 02:10 UTC, after the nightly stress pass (ui-stress.yml, 00:40). Since A72 step 2
+  # (1.12.2026) conductor.yml starts it on time with the input night (conductor.py TIMETABLE); the
+  # schedule is gone because GitHub started it hours late or not at all (BEFUNDE Z29, Z43). The
+  # expressions below still know the event schedule, so a schedule can come back unchanged.
   workflow_dispatch:
     inputs:
       groups:

@@ -282,7 +282,8 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("if: github.ref == 'refs/heads/main'", daily)
         self.assertNotRegex(daily, r"secrets[.\[]|secrets:\s*inherit")
         trigger = read(os.path.join(ROOT, ".github", "workflows", "daily-build.yml")).split("\non:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["schedule", "workflow_dispatch"])
+        # A72 step 2 (1.12.2026): no schedule any more; conductor.yml starts it on time (ConductorTests).
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["workflow_dispatch"])
         for path in WORKFLOWS:
             text = read(path)
             if "secrets.ASC_" not in text and not re.search(r"secrets:\s*inherit", text):
@@ -1036,22 +1037,35 @@ class StressEveryNightTests(unittest.TestCase):
     def env_expr(self, key):
         return re.search(rf"^  {key}: \$\{{\{{ (.*) \}}\}}$", self.text, re.M).group(1)
 
-    def context(self, schedule=None, photos=None):
+    def context(self, schedule=None, photos=None, minutes=None, night=None):
         event = "schedule" if schedule else "workflow_dispatch"
-        return {"github": {"event_name": event, "event": {"schedule": schedule} if schedule else {}},
-                "inputs": {"photos": photos, "minutes": None} if photos else {}}
+        inputs = {key: value for key, value in (("photos", photos), ("minutes", minutes), ("night", night)) if value}
+        return {"github": {"event_name": event, "event": {"schedule": schedule} if schedule else {},
+                           "workflow": "UI stress", "run_id": 7, "ref": "refs/heads/main"},
+                "inputs": inputs}
 
-    def test_two_schedules_and_their_sizes(self):
-        self.assertIn("    - cron: '40 0 * * 0'\n", self.text)
-        self.assertIn("    - cron: '40 0 * * 1-6'\n", self.text)
+    def test_the_nights_and_their_sizes(self):
+        # A72 step 2 (1.12.2026): conductor.yml starts the passes at night (input night) with the
+        # sizes the two old schedules had; the expressions still know the schedules.
+        self.assertNotIn("cron:", "\n".join(strip_comment(line) for line in self.text.splitlines()))
         photos, minutes = self.env_expr("STRESS_PHOTOS"), self.env_expr("STRESS_MINUTES")
         reuse = re.search(r"REUSE: \$\{\{ (.*) \}\}", self.text).group(1)
-        cases = {"40 0 * * 0": ("50000", "45", ""), "40 0 * * 1-6": ("10000", "15", "yes"), None: ("10000", "15", "yes")}
-        for schedule, (p, m, r) in cases.items():
-            with self.subTest(schedule=schedule):
-                ctx = self.context(schedule)
-                self.assertEqual((gh_expr(photos, ctx), gh_expr(minutes, ctx), gh_expr(reuse, ctx)), (p, m, r))
-        self.assertEqual(gh_expr(photos, self.context(photos="50000")), "50000")
+        group = concurrency_group(self.text)
+        cases = {"schedule Sunday": (self.context("40 0 * * 0"), ("50000", "45", "", "stress-night")),
+                 "schedule Mon-Sat": (self.context("40 0 * * 1-6"), ("10000", "15", "yes", "stress-night")),
+                 "by hand": (self.context(), ("10000", "15", "yes", "stress-main")),
+                 "by hand 50000": (self.context(photos="50000", minutes="45"), ("50000", "45", "yes", "stress-main")),
+                 "clock Sunday": (self.context(photos="50000", minutes="45", night=True), ("50000", "45", "", "stress-night")),
+                 "clock Mon-Sat": (self.context(photos="10000", minutes="15", night=True), ("10000", "15", "yes", "stress-night"))}
+        for name, (ctx, expected) in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual((gh_expr(photos, ctx), gh_expr(minutes, ctx), gh_expr(reuse, ctx), gh_expr(group, ctx)), expected)
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import conductor
+        nights = {slot.days: dict(slot.inputs) for slot in conductor.TIMETABLE if slot.workflow == "ui-stress.yml"}
+        self.assertEqual(nights, {(6,): {"night": "true", "photos": "50000", "minutes": "45"},
+                                  (0, 1, 2, 3, 4, 5): {"night": "true", "photos": "10000", "minutes": "15"}})
+        self.assertIn("night", workflow_inputs(self.text))
 
     def test_the_merge_needs_no_stress_pass(self):
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
@@ -1070,7 +1084,8 @@ class StressBeforeMergeTests(unittest.TestCase):
         plan = {n: r for n, _, r in job_steps(text, "plan")}["Key of this pass and whether it runs"]
         self.assertIn('ui_evidence.py stress-plan --photos "$STRESS_PHOTOS" --minutes "$STRESS_MINUTES" ${REUSE:+--reuse}', plan)
         # The weekly full pass never reuses; the nightly small one does (stage 1, 26.11.2026).
-        self.assertIn("REUSE: ${{ !(github.event.schedule == '40 0 * * 0') && 'yes' || '' }}", jobs["plan"])
+        self.assertIn("REUSE: ${{ !(github.event.schedule == '40 0 * * 0' || (inputs.night && inputs.photos == '50000')) && 'yes' || '' }}",
+                      jobs["plan"])
         self.assertIn("fetch-depth: 0", jobs["plan"])
         # The key in the job's name, where the gate and later plans find it.
         self.assertIn("[${{ needs.plan.outputs.group }} app ${{ needs.plan.outputs.app }} tests ${{ needs.plan.outputs.tests }}]",
@@ -1719,31 +1734,88 @@ class CoreTimeLimitTests(unittest.TestCase):
 
 
 class ConductorTests(unittest.TestCase):
-    """A72 step 1 (1.12.2026): conductor.yml only measures how GitHub starts an hourly schedule
-    (Z29: every schedule of this repository started 4.4 to 12.8 hours late). Until step 2 it reads
-    no secret, starts nothing and holds no Mac."""
+    """A72 step 2 (1.12.2026): conductor.yml is the clock that starts the night runs on time
+    (conductor.py; Z29: schedules 4.4 to 12.8 hours late, Z43: on 1.12. some never started). A
+    chain of Linux runs, one at a time; no secret, no Mac. The night workflows have no schedule."""
 
     def setUp(self):
         self.text = read(os.path.join(ROOT, ".github", "workflows", "conductor.yml"))
-        self.code = "\n".join(line.split(" #", 1)[0] for line in self.text.splitlines() if not line.lstrip().startswith("#"))
+        self.code = "\n".join(strip_comment(line) for line in self.text.splitlines())
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import conductor
+        self.conductor = conductor
 
-    def test_an_hourly_schedule_away_from_the_full_hour(self):
-        crons = re.findall(r"cron: '([^']+)'", self.code)
+    def test_its_triggers(self):
+        trigger = self.code.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["push", "schedule", "workflow_dispatch"])
+        self.assertIn("  push:\n    branches: [main]\n", trigger)
+        crons = re.findall(r"cron: '([^']+)'", trigger)
         self.assertEqual(len(crons), 1)
         minute, *rest = crons[0].split()
         self.assertEqual(rest, ["*", "*", "*", "*"])
         self.assertTrue(minute.isdigit() and 5 <= int(minute) <= 55, crons[0])
+        self.assertEqual(workflow_inputs(self.text), ["since"])
 
-    def test_it_measures_only(self):
+    def test_one_run_at_a_time_and_only_on_main(self):
+        self.assertIn("\nconcurrency:\n  group: conductor\n  cancel-in-progress: false\n", self.code)
+        self.assertEqual(sorted(job_blocks(self.text)), ["clock"])
+        self.assertEqual(job_field(self.text, "clock", "if").strip(), "github.ref == 'refs/heads/main'")
+        self.assertIn("ubuntu", job_field(self.text, "clock", "runs-on"))
+
+    def test_no_secret_and_only_what_it_needs(self):
         self.assertIn("\npermissions: {}\n", self.code)
-        self.assertNotIn("permissions:", self.code.split("\njobs:", 1)[1])
-        for word in ("secrets.", "actions: write", "dispatches", "workflow run", "gh api", "curl"):
-            with self.subTest(word=word):
-                self.assertNotIn(word, self.code)
-        self.assertEqual(sorted(job_blocks(self.text)), ["measure"])
-        self.assertIn("ubuntu", job_field(self.text, "measure", "runs-on"))
-        self.assertLessEqual(int(job_field(self.text, "measure", "timeout-minutes")), 5)
-        self.assertIn("CONDUCTOR_START", self.code)
+        job = job_blocks(self.text)["clock"]
+        self.assertIn("    permissions:\n      contents: read\n      actions: write\n    steps:", job)
+        self.assertNotRegex(self.code, r"secrets[.\[]|secrets:\s*inherit")
+        self.assertIn("persist-credentials: false", job)
+
+    def test_time_limits_fit_the_hop(self):
+        job = int(job_field(self.text, "clock", "timeout-minutes"))
+        step = int(re.search(r"id: clock\n        timeout-minutes: (\d+)\n", self.code).group(1))
+        hop = self.conductor.HOP_MINUTES
+        self.assertTrue(hop + 10 <= step < job <= 360, (hop, step, job))
+
+    def test_the_hand_over(self):
+        steps = {name: (rule, body) for name, rule, body in job_steps(self.text, "clock")}
+        self.assertEqual(list(steps), ["", "Start each night run at its time", "Hand over to the next run"])
+        rule, body = steps["Hand over to the next run"]
+        # Also after a red or timed-out clock step, never after a cancel (that is how to stop it).
+        self.assertEqual(rule.replace("${{", "").replace("}}", "").strip(), "!cancelled()")
+        self.assertIn('gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"', body)
+        self.assertIn("SINCE: ${{ steps.clock.outputs.since }}", self.text)
+        clock = steps["Start each night run at its time"][1]
+        self.assertIn('python3 .github/scripts/conductor.py run --since "$SINCE"', clock)
+
+    def test_every_slot_can_be_started_and_has_no_schedule_of_its_own(self):
+        for slot in self.conductor.TIMETABLE:
+            with self.subTest(workflow=slot.workflow, days=slot.days):
+                text = read(os.path.join(ROOT, ".github", "workflows", slot.workflow))
+                code = "\n".join(strip_comment(line) for line in text.splitlines())
+                trigger = code.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].split("\nenv:", 1)[0]
+                self.assertIn("  workflow_dispatch:", trigger)
+                self.assertNotIn("cron:", trigger)
+                self.assertNotIn("  schedule:", trigger)
+                dispatch = (yaml.safe_load(text).get("on", yaml.safe_load(text).get(True))["workflow_dispatch"] or {}).get("inputs", {}) \
+                    if yaml is not None else None
+                for name, value in slot.inputs:
+                    if dispatch is not None:
+                        self.assertIn(name, dispatch)
+                        if dispatch[name].get("type") == "boolean":
+                            self.assertIn(value, ("true", "false"))
+                    else:
+                        self.assertIn(name, workflow_inputs(text, plain=True))
+
+    def test_no_mac_workflow_waits_for_a_schedule(self):
+        # Only Linux work may still wait for GitHub's late schedules (asc-feedback.yml), and the
+        # clock itself (its schedule only restarts a broken chain).
+        scheduled = []
+        for path in WORKFLOWS:
+            code = "\n".join(strip_comment(line) for line in read(path).splitlines())
+            if re.search(r"^  schedule:", code.split("\njobs:", 1)[0], re.M):
+                scheduled.append(os.path.basename(path))
+                if os.path.basename(path) != "conductor.yml":
+                    self.assertNotRegex(code, r"runs-on: .*(macos|xcode)", path)
+        self.assertEqual(sorted(scheduled), ["asc-feedback.yml", "conductor.yml"])
 
 
 if __name__ == "__main__":

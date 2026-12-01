@@ -30,7 +30,8 @@ dem Koordinator (E30-15).
   `.github/ui-report-only.json` (Test, genauer Fehlertext, Befund, beide Läufe) und in den Befunden, weiter untersuchen,
   nach dem Fix den Eintrag löschen. Echte App-Fehler, Abstürze und jeder andere Fehlertext bleiben rot. Ein Eintrag gilt
   höchstens 7 Tage (Feld `since`), danach ist der Test wieder hart, außer Fuchs verlängert. Ein Build für Tester oder den
-  App Store braucht eine leere Liste oder Fuchs' Freigabe je Eintrag (E30-15). Ziel: `ui_evidence.py` prüft beides.
+  App Store braucht eine leere Liste oder Fuchs' Freigabe je Eintrag (E30-15). `ui_evidence.py` prüft beides
+  (`docs/TESTFLIGHT.md`, „Nur melden, gezählt“).
 - Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab. Einen eigenen Lauf nur
   abbrechen, wenn sein Stand sicher falsch ist; der Grund kommt in den PR.
 - Als Unter-Agent `mcp__hearthbot__*` aufrufen; mit Fuchs spricht nur der Strang.

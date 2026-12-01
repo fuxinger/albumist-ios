@@ -36,8 +36,9 @@ name: Requeue jobs without a Mac
 #     claude/mac-proof-**, or by hand), no gate; whoever runs it reads it and pushes again.
 #   Code checks (code-checks.yml) and CodeQL (codeql.yml): reports, never a gate of a merge or an
 #     upload, and they run again the next night.
-#   Thread Sanitizer (sanitize.yml) on its own (by hand): no gate, whoever started it reads the
-#     result (sanitize.yml's Mac job in the nightly run is watched there).
+#   Thread Sanitizer (sanitize.yml) on its own (by hand) and Simulator snapshot probe
+#     (sim-snapshot-probe.yml: by hand, and in a pull request that changes it): no gate, whoever
+#     started it reads the result (sanitize.yml's Mac job in the nightly run is watched there).
 # The run's name: the workflow's name (github.event.workflow), not the watched run's own name,
 # which is its run-name (for a pull request's UI run the title of the pull request).
 run-name: >-

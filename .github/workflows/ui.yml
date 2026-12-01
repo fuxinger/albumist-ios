@@ -113,13 +113,6 @@ on:
         description: Quick (ALBUMIST_UI_QUICK=1, device test11_LargeLibrary skips itself); a quick result never counts for an upload
         type: boolean
         default: false
-      night:
-        # A72 (Fuchs 30.11.2026, "Ok"): GitHub starts the schedule above 4-13 hours late (BEFUNDE
-        # Z29), so the nightly run can also be started on time by a workflow; then it is the same
-        # run as the scheduled one (groups and quick are ignored).
-        description: The nightly run (large-library only, verdict "night"), as if started by the schedule
-        type: boolean
-        default: false
   # testflight.yml runs the UI flow for the commit it uploads, in the same run (release: true).
   workflow_call:
     inputs:
@@ -154,21 +147,19 @@ env:
   # Quick mode (top of this file): runs started with quick by hand, never a pull request run
   # (a draft runs the smoke test, a ready pull request the full run) and never a TestFlight
   # run. The same expressions are in the name of the "UI verdict" job (no env there).
-  UI_QUICK: ${{ (!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night) && 'true' || '' }}
+  UI_QUICK: ${{ (!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'true' || '' }}
   # A draft pull request, or the fast gate of testflight.yml: only the smoke test (top of this file).
   UI_SMOKE: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.draft) || inputs.smoke) && 'true' || '' }}
   # A pull request's run (not TestFlight's): groups with "pull_requests": false (large-library)
   # are neither planned nor checked by its verdict (ui_evidence.py --pr, 27.11.). Every
   # TestFlight gate checks them; they run there, at night (schedule) and by hand.
   UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}
-  # The nightly run: only large-library, and its verdict checks only that group. Started by the
-  # schedule or on time by hand or by a workflow (input night, A72).
-  UI_NIGHT: ${{ (github.event_name == 'schedule' || inputs.night) && 'true' || '' }}
+  # The nightly run: only large-library, and its verdict checks only that group.
+  UI_NIGHT: ${{ github.event_name == 'schedule' && 'true' || '' }}
   # core-macos runs in this run (the same condition as its "if"): the groups with "after_core"
   # (contrast) go to the job ui-late, which starts when core-macos has ended (27.11.), if more
   # groups run than fit beside core-macos (A74, 30.11.: ui_evidence.MAC_GROUPS; never on a pull request).
-  # The verdict checks core-macos where this holds (ui_evidence.py gate --core, A75).
-  UI_LATE: ${{ (!inputs.release && !inputs.quick && github.event_name != 'schedule' && !inputs.night && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
+  UI_LATE: ${{ (!inputs.release && !inputs.quick && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
 
 # Since 26.11.2026 (coordinator's finding, rebuild): no shared "mac-queue" any more. GitHub keeps
 # one waiting run per concurrency group and cancels it silently when another one joins; with all
@@ -253,11 +244,6 @@ jobs:
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
       docs_only: ${{ steps.docs.outputs.docs_only }}
-      # core-macos (A75): its key for its job name, and reuse when its green for exactly that key
-      # stands for this run (ui_evidence.py plan --late).
-      core: ${{ steps.plan.outputs.core }}
-      core_app: ${{ steps.plan.outputs.core_app }}
-      core_tests: ${{ steps.plan.outputs.core_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,7 +263,7 @@ jobs:
         if: ${{ steps.docs.outputs.docs_only != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          UI_GROUPS: ${{ (inputs.night && 'large-library') || inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
+          UI_GROUPS: ${{ inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
         run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke} ${UI_PR:+--pr} ${UI_LATE:+--late}
       - name: Linux checks of this commit
         # A71 (Fuchs 30.11.2026: no long red runs): a pull request whose Linux checks have already
@@ -387,17 +373,12 @@ jobs:
     # (run 46048374332: 22 min). Only what the full run lacks: the Linux tests, the UI build
     # and the UI groups are already in it. Not in a draft's smoke run or a quick run, and not
     # in a TestFlight run (CI ran hard on main before it, and runs in that TestFlight run).
-    # Its key in its name like a group's (A75, 1.12.2026): the app fingerprint and the fingerprint of
-    # the core and app tests, the files the app tests read and the harness (ui_groups.core_fingerprint).
-    # Not run when the plan found a green of exactly that key and no red (core: reuse); the
-    # verdict checks that green again (ui_evidence.py gate --core).
-    name: Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]
+    name: Core and app tests hard (macOS)
     needs: plan
     # Not at night (27.11.): the nightly run tests large-library only.
     if: >-
       ${{ needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release && !inputs.quick
-      && github.event_name != 'schedule' && !inputs.night && !(github.event_name == 'pull_request' && github.event.pull_request.draft)
-      && needs.plan.outputs.core != 'reuse' }}
+      && github.event_name != 'schedule' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: xcode-27
     env:
       ALBUMIST_TIMING: hard
@@ -914,7 +895,7 @@ jobs:
     # "UI gate" of testflight.yml does this.
     # "night" for the nightly run (it checks large-library only): never the release gate's
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
-    name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night) && 'quick' || ((github.event_name == 'schedule' || inputs.night) && 'night' || 'full')) }})
+    name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick) && 'quick' || (github.event_name == 'schedule' && 'night' || 'full')) }})
     needs: [plan, ui, ui-late, core-macos, core-linux]
     # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
     # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
@@ -946,24 +927,15 @@ jobs:
         # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second
         # review 27.11.): from attempt 2 on, earlier_attempts.py reads that job in every earlier
         # attempt and fails on anything but machinery (a simulator that did not boot, a download).
-        # Skipped only when the plan reused its green for exactly its key (A75, 1.12.2026); the
-        # step "UI groups green for this app and test code" checks that green again (--core).
         if: >-
-          ${{ !inputs.quick && github.event_name != 'schedule' && !inputs.night && needs.plan.outputs.docs_only != 'true'
+          ${{ !inputs.quick && github.event_name != 'schedule' && needs.plan.outputs.docs_only != 'true'
           && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
           CORE_MACOS: ${{ needs.core-macos.result }}
-          CORE_PLAN: ${{ needs.plan.outputs.core }}
-          # The job's name, as in core-macos (test_workflows.py checks that they are the same).
-          CORE_JOB: Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]
           GH_TOKEN: ${{ github.token }}
           ATTEMPT: ${{ github.run_attempt }}
         run: |
-          echo "core-macos: $CORE_MACOS (plan: ${CORE_PLAN:-none})"
-          if [ "$CORE_MACOS" = skipped ] && [ "$CORE_PLAN" = reuse ]; then
-            echo "core-macos reused: its green for exactly this key is checked again in the next step but one (--core)"
-            exit 0
-          fi
+          echo "core-macos: $CORE_MACOS"
           [ "$CORE_MACOS" = success ] || { echo "::error title=Merge gate::Core and app tests hard (macOS) is $CORE_MACOS, not green"; exit 1; }
           [ "$ATTEMPT" = 1 ] && exit 0
           answers=()
@@ -974,7 +946,7 @@ jobs:
               || { echo "::error title=Earlier attempts::the jobs of attempt $n could not be read; re-run this job"; exit 1; }
             answers+=("$RUNNER_TEMP/jobs-$n.json")
           done
-          python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"
+          python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "Core and app tests hard (macOS)" "${answers[@]}"
       - name: Documentation only (no Mac job)
         # Rebuild stage S7 (30.11.2026): the plan found a pull request with documentation only and
         # the same app and test code as its base (step "Documentation only?"). Nothing a Mac
@@ -1014,9 +986,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           UI_KEPT_LOGS: kept-logs
-        # --core where core-macos belongs to the run (UI_LATE: the same condition): its green from
-        # this run, or reused for exactly its key with no red (A75).
-        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library} ${UI_LATE:+--core}
+        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library}
       - name: Merge content same as this commit
         # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,
         # 26.11.2026) tests the merge commit itself (refs/pull/N/merge), so its content is the

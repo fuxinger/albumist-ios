@@ -15,25 +15,11 @@ and for every event other than push and pull_request (manual and scheduled runs)
 `code=false`: a pull request whose merge commit changes only documentation against its base
 (the first parent), whatever was tested before (rebuild stage S7, 30.11.2026).
 
-And for a push to main in CI (A75, 1.12.2026: the same is not tested twice): `code=false` when
-the merged pull request's UI run (ui.yml) has a green "UI verdict (full)" for a merge commit with
-exactly this commit's tree, and that verdict checked the Mac results (its steps MAC_STEPS ran and
-passed). Since 27.11. a ready pull request's full run tests everything CI's macOS job tests ("UI
-build" and "Core and app tests hard (macOS)", test_workflows.py ReadyPullRequestTests), so running
-it again on the same content after the merge tests nothing new. A documentation-only run's verdict
-does not count (no Mac job ran; it stands on its base, which may be red or untested on main). When
-main moved between that run and the merge ("Require branches to be up to date" is off), the trees
-differ and the macOS job runs as before. Only runs from this repository count (not a fork's), only
-the newest attempt's verdict, and any API or git failure runs the job. Such a commit on main also
-counts as tested for a later push (find_base), so a following documentation-only merge is compared
-with it and not with an older commit.
-
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA,
 GITHUB_RUN_ID, GITHUB_OUTPUT, WORKFLOW (file name, e.g. ci.yml), JOB_PREFIX.
 """
 import json
 import os
-import re
 import subprocess
 import sys
 import urllib.error
@@ -47,15 +33,6 @@ JOB_PREFIX = os.environ.get("JOB_PREFIX", "iOS build and tests")
 RUN_ID = int(os.environ.get("GITHUB_RUN_ID", "0") or 0)
 MAX_RUNS_WITH_JOB_LOOKUP = 15
 SWIFT_FILES = ("Package.swift", "Package.resolved", "App/project.yml")
-# The merge check of a pull request (ui.yml) and the merge commit its run-name starts with.
-UI_WORKFLOW, UI_VERDICT = "ui.yml", "UI verdict (full)"
-MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
-MAX_PULL_REQUEST_RUNS = 10
-# The verdict's steps that check the Mac jobs (core-macos, the UI groups); a documentation-only
-# run skips both (test_workflows.py MainSkipWorkflowTests).
-MAC_STEPS = ("macOS core tests with hard time limits", "UI groups green for this app and test code")
-# Only CI's macOS job tests what a pull request's full UI run tests (A75).
-MAIN_SKIP_WORKFLOW = "ci.yml"
 
 
 def api(path, **params):
@@ -112,57 +89,7 @@ def has_commit(sha):
 
 def tested_job(run):
     jobs = api(f"actions/runs/{run['id']}/jobs", per_page=100).get("jobs", [])
-    if any(j["name"].startswith(JOB_PREFIX) and j.get("conclusion") == "success" for j in jobs):
-        return True
-    # A75: a push to main whose macOS job was skipped counts when the merged pull request's full
-    # UI run passed on exactly its tree (the same test as for HEAD in main()). Unreadable: not
-    # tested, the search goes on to older runs (more runs, never fewer).
-    skipped = any(j["name"].startswith(JOB_PREFIX) and j.get("conclusion") == "skipped" for j in jobs)
-    if not (skipped and WORKFLOW == MAIN_SKIP_WORKFLOW and run.get("event") == "push" and run.get("head_branch") == "main"):
-        return False
-    try:
-        return pull_request_tested(run["head_sha"]) is not None
-    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as error:
-        print(f"CHANGES pull request run of {run['head_sha'][:7]} not readable ({error}): not counted as tested")
-        return False
-
-
-def mac_verdict(jobs):
-    """The jobs of a run's newest attempt hold a green full verdict that checked the Mac results:
-    not a documentation-only one (no Mac job ran, its verdict rests on its base)."""
-    for job in jobs:
-        if job.get("name") == UI_VERDICT and job.get("conclusion") == "success":
-            steps = {step.get("name"): step.get("conclusion") for step in job.get("steps") or []}
-            return all(steps.get(name) == "success" for name in MAC_STEPS)
-    return False
-
-
-def tree_of(sha):
-    out = git("rev-parse", f"{sha}^{{tree}}")
-    return out.stdout.strip() if out.returncode == 0 else None
-
-
-def pull_request_tested(head):
-    """For a push to main: (pull request number, UI run) of the merged pull request whose newest
-    full verdict passed for a merge commit with exactly `head`'s tree; None otherwise."""
-    tree = tree_of(head)
-    if not tree:
-        return None
-    for pull in api(f"commits/{head}/pulls"):
-        same_repo = (pull.get("head", {}).get("repo") or {}).get("full_name") == REPO
-        if not pull.get("merged_at") or pull.get("base", {}).get("ref") != "main" or not same_repo:
-            continue
-        runs = api(f"actions/workflows/{UI_WORKFLOW}/runs", event="pull_request", head_sha=pull["head"]["sha"],
-                   status="completed", per_page=MAX_PULL_REQUEST_RUNS).get("workflow_runs", [])
-        for run in runs:
-            merge = MERGE.match(run.get("display_title") or "")
-            if not merge or (run.get("head_repository") or {}).get("full_name") != REPO:
-                continue
-            if not mac_verdict(api(f"actions/runs/{run['id']}/jobs", per_page=100).get("jobs", [])):
-                continue
-            if api(f"git/commits/{merge.group(1)}").get("tree", {}).get("sha") == tree:
-                return pull["number"], run
-    return None
+    return any(j["name"].startswith(JOB_PREFIX) and j.get("conclusion") == "success" for j in jobs)
 
 
 def find_base(head, branch):
@@ -204,19 +131,8 @@ def main():
 
     result = {"code": "true", "swift": "true", "base": ""}
     docs = pull_request_docs_only(head) if event_name == "pull_request" else None
-    tested = None
-    if event_name == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main" and WORKFLOW == MAIN_SKIP_WORKFLOW:
-        try:
-            tested = pull_request_tested(head)
-        except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as error:
-            print(f"CHANGES pull request run not readable ({error}): the usual check decides")
     if event_name not in ("push", "pull_request"):
         reason = f"{event_name} run: everything runs"
-    elif tested:
-        number, run = tested
-        result = {"code": "false", "swift": "false", "base": head}
-        reason = (f"pull request #{number} passed its full UI run {run['id']} ({run.get('html_url', '')}) on a merge "
-                  f"commit with exactly this tree; the macOS job would test the same content again")
     elif docs:
         parent = git("rev-parse", f"{head}^1").stdout.strip()
         result = {"code": "false", "swift": "false", "base": parent}
@@ -225,7 +141,7 @@ def main():
     else:
         try:
             base = find_base(head, branch)
-        except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as error:
+        except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as error:
             base, reason = None, f"could not look up earlier runs ({error}): everything runs"
         else:
             reason = f"no tested ancestor found for {head[:7]}: everything runs"
@@ -246,9 +162,7 @@ def main():
                 for f in files[:40]:
                     print(f"  {'docs ' if is_docs(f) else 'code '} {f}")
     print(f"CHANGES code={result['code']} swift={result['swift']}: {reason}")
-    if tested:
-        print(f"::notice title=Tested before the merge::{reason}; macOS jobs are skipped (A75).")
-    elif result["code"] == "false":
+    if result["code"] == "false":
         print(f"::notice title=Docs only::Only documentation changed since {result['base'][:7]}; "
               "macOS jobs are skipped.")
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:

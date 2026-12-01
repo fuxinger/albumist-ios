@@ -227,10 +227,7 @@ jobs:
     # this job as well a ready push asked for six Macs, one more than the account has, and the
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The
-    # strings export below is no test; main's CI uploads it after a merge when this job runs, and
-    # every TestFlight run (daily build) does. Not on main either when the merged pull request's
-    # full UI run passed for exactly this tree (A75, 1.12.2026, changes.py): the same content
-    # again would test nothing new. When main moved before the merge, the trees differ and it runs.
+    # strings export below is no test; main's CI still uploads it after every merge.
     needs: [changes, lint, swiftlint, core-linux]
     # Not for a Dependabot pull request: a version bump uses no Mac by itself; its UI run by hand
     # before the merge builds and tests the app (ui.yml, "concurrency").

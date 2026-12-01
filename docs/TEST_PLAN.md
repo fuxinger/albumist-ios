@@ -618,14 +618,16 @@ Der Rundgang `AccessibilityUITests` test1–5 (Gruppen `accessibility` und `cont
   die englischen, ein zweiter Durchgang nur von `ScreenImageTests` mit `-testLanguage de
   -testRegion DE` (Schritt „Screen images in German“ in `ci.yml` und `ui.yml`, eigenes Limit
   15 Minuten, rot, wenn er keine Zeile `SCREEN_LANGUAGE de`, keinen Bildschirm oder keinen Testfall
-  zeigt; geprüft von `test_workflows.py` `ScreenImageLanguageTests`) die deutschen. Ein Bild in der falschen Sprache
+  zeigt, gezählt von `screen_pass.py`; geprüft von `test_workflows.py` `ScreenImageLanguageTests` und
+  `test_screen_pass.py`) die deutschen. Ein Bild in der falschen Sprache
   besteht nie still: `theRunDrawsInItsOwnLanguage` lässt einen Durchgang scheitern, der nicht in
   der verlangten Sprache läuft, jeder deutsche Bildschirm scheitert an einem englischen
   Oberflächenwort (`ScreenChecksTests.anEnglishWordFailsOnlyInGerman`), jeder englische an einem
   deutschen, und `theChecksCatchBrokenViews` verlangt in jedem Durchgang beide Wege
   („Vorschläge“/„Einstellungen“ bzw. „Suggestions“/„Settings“).
 - **Apples Audit**: `AccessibilityUITests.test6_MainScreensAuditedOnce` in der Gruppe
-  `contrast` (kleines iPhone, weniger Bewegung, nach dem Mac-Job von CI), in zwei Starts: deutsch,
+  `contrast` (kleines iPhone, weniger Bewegung; im Pull Request seit A74 zugleich mit den anderen
+  Gruppen, nur von Hand mit `large-library` nach dem Mac-Job „Core and app tests hard (macOS)“), in zwei Starts: deutsch,
   hell, normale Schrift (dazu einmal das Willkommen) und englisch, dunkel, größte Schrift (wie
   vor S5 test1–3). Jedes Mal ein kurzer Rundgang (ohne die „… lower“-Stellen: Startseite,
   Vorschläge, ein Vorschlag, Startpaket-Vorschau, Atlas, Unsortiert, Alben, Einstellungen) und die

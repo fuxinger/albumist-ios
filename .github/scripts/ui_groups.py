@@ -936,7 +936,8 @@ def load_groups(tree) -> list[dict] | None:
 
 # Keys of a group that only report or schedule and never change what runs: left out of the test
 # fingerprint, so a new budget does not run a group again. "after_core" (27.11.) only says when
-# ui.yml starts the group (after CI's macOS job, job ui-late), not what it tests.
+# ui.yml starts the group (after core-macos, job ui-late, in a run with more groups than fit beside
+# it: ui_evidence.MAC_GROUPS, A74), not what it tests.
 REPORT_ONLY = ("budget_min", "after_core")
 
 
@@ -1011,8 +1012,9 @@ class Groups:
         return self.group(name).get("pull_requests", True) is not False
 
     def after_core(self, name: str) -> bool:
-        """Whether ui.yml starts the group after CI's macOS job, on the Mac that job frees (job
-        ui-late), in a run where that job runs ("after_core": true; 27.11., contrast)."""
+        """Whether ui.yml starts the group after core-macos, on the Mac that job frees (job
+        ui-late), in a run where that job runs and more groups run than fit beside it
+        ("after_core": true; 27.11., contrast; A74: ui_evidence.MAC_GROUPS)."""
         return self.group(name).get("after_core") is True
 
     def group(self, name: str) -> dict:

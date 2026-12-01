@@ -78,7 +78,12 @@ Secrets kann bis dahin jeder Workflow auf jedem Zweig lesen. Sobald die Umgebung
 `main` besteht, holt nur noch der Job in der Umgebung ab. Abgeholt wird nur auf `main`.
 
 1. In App Store Connect einen Team-Schlüssel `GitHub Feedback` mit Zugriff **Developer** (nicht
-   Admin) anlegen, falls es ihn noch nicht gibt. Hier nie den Admin-Schlüssel nehmen.
+   Admin) anlegen, falls es ihn noch nicht gibt. Hier nie den Admin-Schlüssel nehmen. Derselbe
+   Schlüssel liest ab dem Start auch die Diagnose der App-Store-Versionen (`asc_diagnostics.py`).
+   Meldet der erste Lauf danach eine Warnung zur Rolle (HTTP 403), entscheidet der Besitzer: dem
+   Schlüssel unter „Benutzer und Zugriff › Integrationen“ eine Rolle mit Zugriff auf die
+   App-Analyse geben (darf dann mehr als lesen) oder die Warnung stehen lassen (der Lauf bleibt
+   grün, nur die Diagnose fehlt).
 2. https://github.com/fuxinger/albumist-ios/settings/environments > **New environment**, Name
    genau `asc-feedback`, **Configure environment**. Keine „Required reviewers“.
 3. Unter „Deployment branches and tags“ **Selected branches and tags**, genau eine Regel `main`

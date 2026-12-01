@@ -46,6 +46,9 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 5. Pull Requests als Entwurf öffnen (nur Rauchtest). Mit dem letzten Commit auf „Ready for review“:
    das startet den vollen Bedienungsdurchgang, „UI verdict (full)“ ist das Merge-Tor
    (`.github/pull_request_template.md`, `docs/TESTFLIGHT.md`). Nicht auf das Go eines anderen Strangs warten.
+   „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
+   Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
+   die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
@@ -55,7 +58,8 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
    alles Prüfbare auf Linux oder im kurzen Mac-Lauf grün; Zwischenstände bleiben Entwurf, App-Änderungen werden
    vor main gebündelt, Doku- und Test-PRs brauchen keinen vollen Lauf. Jede neue Prüf- oder Schutzzeile der
    Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet, grüner und roter Fall (Befund Z26).
-   Ziel: Sind die Linux-Prüfungen eines Commits rot, startet sein Mac-Lauf nicht.
+   Der UI-Lauf eines Pull Requests startet keinen Mac, wenn App-Regeln oder SwiftLint seines Commits rot sind oder
+   seine Linux-Kerntests schon rot fertig sind (`linux_gate.py`); der Mac-Job von CI wartet auf alle drei.
 10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
 
 ## Prüfen nach Risiko

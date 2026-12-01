@@ -215,7 +215,8 @@ jobs:
   ios:
     name: iOS build and tests (macOS)
     # Fast first, then expensive (Fuchs 15.11.): the Mac job starts only when the Linux core
-    # tests and the app rules passed. It still runs unless the changes job positively found a
+    # tests, the app rules and, since A71 (30.11.2026, no long red runs), SwiftLint passed; a
+    # TestFlight run has no SwiftLint job. It still runs unless the changes job positively found a
     # docs-only change (also when that job failed).
     # The quick verdict of every push to main, of every push to a draft pull request, of a run
     # by hand and of a TestFlight run. Per branch only the newest CI run goes on (concurrency).
@@ -227,11 +228,12 @@ jobs:
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The
     # strings export below is no test; main's CI still uploads it after every merge.
-    needs: [changes, lint, core-linux]
+    needs: [changes, lint, swiftlint, core-linux]
     # Not for a Dependabot pull request: a version bump uses no Mac by itself; its UI run by hand
     # before the merge builds and tests the app (ui.yml, "concurrency").
     if: >-
       ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success'
+      && (needs.swiftlint.result == 'success' || inputs.release)
       && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]'
       && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: xcode-27
@@ -450,18 +452,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../screen-images-de.txt 2>&1
           status=$?
           grep -E "error:|SCREEN_|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../screen-images-de.txt | head -3000
-          # A pass that ran nothing is no pass (second review of S5): the language line of
-          # theRunDrawsInItsOwnLanguage, the screens of mainScreens and their test cases. The cases are
-          # Swift Testing's "Test run with 4 tests" and "✔ Test name() passed" lines; XCTest's "Test Case"
-          # lines never come (run 46443587120: 95 screens drawn, 0 cases counted, red).
-          language=$(grep -c "SCREEN_LANGUAGE de " ../screen-images-de.txt)
-          screens=$(grep -cE "SCREEN_TREE [a-zA-Z]+ de-" ../screen-images-de.txt)
-          cases=$(grep -cE "Test run with [1-9][0-9]* tests?|(✔|✘) Test [A-Za-z0-9_]+\(.* (passed|failed) after" ../screen-images-de.txt)
-          echo "SCREEN_PASS de: language lines $language, screens $screens, test case lines $cases"
-          if [ "$status" = 0 ] && { [ "$language" = 0 ] || [ "$screens" = 0 ] || [ "$cases" = 0 ]; }; then
-            echo "::error title=Screen images in German::the German pass ran no screen (language $language, screens $screens, cases $cases)"
-            status=1
-          fi
+          # A pass that ran nothing is no pass (second review of S5): screen_pass.py, tested against
+          # the real output of two Mac runs (A71; the inline grep before it made run 46443587120 red).
+          python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"
+          status=$?
           exit $status
       - name: StoreKit daemon log
         # Only when the StoreKit test environment never came up: what the simulator's StoreKit

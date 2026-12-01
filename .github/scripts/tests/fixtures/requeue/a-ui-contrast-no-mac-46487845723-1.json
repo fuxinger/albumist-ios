@@ -1,0 +1,270 @@
+{
+ "what": "PR #53, UI flow: contrast (ui-late) got no Mac, 19:32-19:47 UTC",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 30.11.2026 after the event, at about 20:25 UTC;",
+  "the run itself at 20:00 and PR #53 at 20:11, before PR #53 was merged (20:21):",
+  "run 46487845723 as of attempt 1 (GET actions/runs/46487845723/attempts/1),",
+  "the jobs of that attempt, the annotations of its red jobs, the pull requests it lists,",
+  "the newest runs of its workflow on its branch;",
+  "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
+ ],
+ "answers": {
+  "actions/runs/46487845723": {
+   "id": 46487845723,
+   "path": ".github/workflows/ui.yml",
+   "workflow_id": 417922234,
+   "run_number": 473,
+   "run_attempt": 1,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "failure",
+   "head_sha": "7fa6564808241afb6dacf074c33a619f607054f0",
+   "head_branch": "claude/project-thread-h6mv71",
+   "head_repository": {"full_name": "fuxinger/albumist-ios"},
+   "repository": {"full_name": "fuxinger/albumist-ios"},
+   "pull_requests": [{"number": 53, "head": {"sha": "7fa6564808241afb6dacf074c33a619f607054f0"}}],
+   "created_at": "2026-11-30T18:45:48Z",
+   "updated_at": "2026-11-30T19:48:06Z"
+  },
+  "actions/runs/46487845723/attempts/1/jobs": {
+   "total_count": 10,
+   "jobs": [
+    {"id": 142092099413, "name": "UI plan (which groups run)", "status": "completed", "conclusion": "success", "runner_id": 1000005753},
+    {"id": 142092102303, "name": "Dependabot: UI by hand", "status": "completed", "conclusion": "skipped", "runner_id": null},
+    {"id": 142093368943, "name": "Core tests (Linux)", "status": "completed", "conclusion": "success", "runner_id": 1000005758},
+    {"id": 142093369014, "name": "UI build", "status": "completed", "conclusion": "success", "runner_id": 1000005761},
+    {"id": 142093369042, "name": "Core and app tests hard (macOS)", "status": "completed", "conclusion": "success", "runner_id": 1000005762},
+    {"id": 142093372636, "name": "UI known red (verdict will be red)", "status": "completed", "conclusion": "skipped", "runner_id": null},
+    {
+     "id": 142098894192,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 142121823960,
+     "name": "UI one accessibility audit of the main screens (small iPhone) [contrast app 45e4be1c4b1f tests 9570b617dd1b]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-11-30T19:32:01Z",
+     "completed_at": "2026-11-30T19:47:01Z",
+     "runner_name": "",
+     "labels": ["xcode-27"],
+     "steps": []
+    },
+    {
+     "id": 142131468496,
+     "name": "UI verdict (full)",
+     "status": "completed",
+     "conclusion": "failure",
+     "runner_id": 1000005767,
+     "started_at": "2026-11-30T19:47:03Z",
+     "completed_at": "2026-11-30T19:48:05Z",
+     "runner_name": "GitHub Actions 1000005767",
+     "labels": ["ubuntu-24.04"],
+     "steps": [
+      {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:47:04Z"},
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T19:47:06Z"
+      },
+      {"name": "Plan ran", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "macOS core tests with hard time limits", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "Documentation only (no Mac job)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "Core tests (Linux) green", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "Smoke test green (draft)", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "Test output kept by the groups", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "UI groups green for this app and test code", "status": "completed", "conclusion": "failure", "started_at": "2026-11-30T19:47:12Z"},
+      {"name": "Merge content same as this commit", "status": "completed", "conclusion": "skipped", "started_at": "2026-11-30T19:48:03Z"},
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T19:48:03Z"
+      },
+      {"name": "Complete job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T19:48:04Z"}
+     ]
+    },
+    {"id": 142131468716, "name": "UI summary (retries and flaky tests)", "status": "completed", "conclusion": "success", "runner_id": 1000005766}
+   ]
+  },
+  "check-runs/142121823960/annotations": [
+   {"annotation_level": "failure", "title": "", "message": "The job was not acquired by Runner of type hosted even after multiple attempts"}
+  ],
+  "check-runs/142131468496/annotations": [
+   {"annotation_level": "failure", "title": "", "message": "Process completed with exit code 1."},
+   {"annotation_level": "failure", "title": "UI contrast", "message": "no green full result for this app and this test code"},
+   {
+    "annotation_level": "notice",
+    "title": "UI flow-full reused",
+    "message": "green for this app and test code in https://github.com/fuxinger/albumist-ios/actions/runs/46456160253/job/141993224070"
+   },
+   {
+    "annotation_level": "notice",
+    "title": "UI device reused",
+    "message": "green for this app and test code in https://github.com/fuxinger/albumist-ios/actions/runs/46456160253/job/141993223835"
+   },
+   {
+    "annotation_level": "notice",
+    "title": "UI flow-other reused",
+    "message": "green for this app and test code in https://github.com/fuxinger/albumist-ios/actions/runs/46456160253/job/141993223812"
+   }
+  ],
+  "pulls/53": {
+   "number": 53,
+   "state": "open",
+   "draft": false,
+   "head": {"sha": "7fa6564808241afb6dacf074c33a619f607054f0", "ref": "claude/project-thread-h6mv71", "repo": {"full_name": "fuxinger/albumist-ios"}},
+   "base": {"ref": "main"}
+  },
+  "actions/workflows/417922234/runs": {
+   "total_count": 81,
+   "workflow_runs": [
+    {
+     "id": 46505469518,
+     "run_number": 475,
+     "status": "in_progress",
+     "head_sha": "1966e59483f90997490e61accef012f2cbaac8fc",
+     "created_at": "2026-11-30T20:22:51Z"
+    },
+    {
+     "id": 46505456542,
+     "run_number": 474,
+     "status": "in_progress",
+     "head_sha": "1966e59483f90997490e61accef012f2cbaac8fc",
+     "created_at": "2026-11-30T20:22:47Z"
+    },
+    {
+     "id": 46487845723,
+     "run_number": 473,
+     "status": "completed",
+     "head_sha": "7fa6564808241afb6dacf074c33a619f607054f0",
+     "created_at": "2026-11-30T18:45:48Z"
+    },
+    {
+     "id": 46456160253,
+     "run_number": 468,
+     "status": "completed",
+     "head_sha": "87828a0bee703af89f24134efb54d653b3d171fb",
+     "created_at": "2026-11-30T15:56:55Z"
+    },
+    {
+     "id": 46443587120,
+     "run_number": 465,
+     "status": "completed",
+     "head_sha": "8ce5c6a893a8fa480c3a6138604dd7b3f6044b1c",
+     "created_at": "2026-11-30T14:51:16Z"
+    },
+    {
+     "id": 46393720937,
+     "run_number": 461,
+     "status": "completed",
+     "head_sha": "e9f267aa8258ed2572b5084ea7e83251aa9f9217",
+     "created_at": "2026-11-30T09:46:33Z"
+    },
+    {
+     "id": 46393323491,
+     "run_number": 460,
+     "status": "completed",
+     "head_sha": "13725a99226cb05bed15f31756b5b9208fd9ebef",
+     "created_at": "2026-11-30T09:44:02Z"
+    },
+    {
+     "id": 46392864115,
+     "run_number": 459,
+     "status": "completed",
+     "head_sha": "bb3c0b2cea4765e6b018c3881c7fdead0acfea3e",
+     "created_at": "2026-11-30T09:41:07Z"
+    },
+    {
+     "id": 46392863761,
+     "run_number": 458,
+     "status": "completed",
+     "head_sha": "bb3c0b2cea4765e6b018c3881c7fdead0acfea3e",
+     "created_at": "2026-11-30T09:41:07Z"
+    },
+    {
+     "id": 46390776587,
+     "run_number": 457,
+     "status": "completed",
+     "head_sha": "b2319b136809aa2a669df0560e926682ce9d8217",
+     "created_at": "2026-11-30T09:28:03Z"
+    },
+    {
+     "id": 46375923230,
+     "run_number": 453,
+     "status": "completed",
+     "head_sha": "c752e2f4edee85c1e91fe2d2792a2a88e85e49b4",
+     "created_at": "2026-11-30T07:43:26Z"
+    },
+    {
+     "id": 46373823523,
+     "run_number": 450,
+     "status": "completed",
+     "head_sha": "be07af56f45ad8c8f34f58066cd9b815b2ea49ab",
+     "created_at": "2026-11-30T07:27:12Z"
+    },
+    {
+     "id": 46358257049,
+     "run_number": 449,
+     "status": "completed",
+     "head_sha": "28ba9bf182d68e673a6c9af311e90b928ed953a8",
+     "created_at": "2026-11-30T05:14:34Z"
+    },
+    {
+     "id": 46347700768,
+     "run_number": 448,
+     "status": "completed",
+     "head_sha": "1f0b7967360adc1d701824619fdbc3c270b5aa9e",
+     "created_at": "2026-11-30T03:32:25Z"
+    },
+    {
+     "id": 46341539415,
+     "run_number": 446,
+     "status": "completed",
+     "head_sha": "ceb63094a3ae7a1bc27ed8696348907db3475caa",
+     "created_at": "2026-11-30T02:32:46Z"
+    },
+    {
+     "id": 46336722674,
+     "run_number": 442,
+     "status": "completed",
+     "head_sha": "0d72c5dacc81eb77556ffaf6a8aaa5eda842ac16",
+     "created_at": "2026-11-30T01:45:06Z"
+    },
+    {
+     "id": 46331427693,
+     "run_number": 441,
+     "status": "completed",
+     "head_sha": "4e48cbc56f1d52bf188f7ab13ecab8e371353f28",
+     "created_at": "2026-11-30T00:51:59Z"
+    },
+    {
+     "id": 46326316635,
+     "run_number": 440,
+     "status": "completed",
+     "head_sha": "a9be0bb5db335f0ac36f7c7286adbf943b42736c",
+     "created_at": "2026-11-30T00:00:20Z"
+    },
+    {
+     "id": 46324982847,
+     "run_number": 439,
+     "status": "completed",
+     "head_sha": "82a475de052b59c78e3fe19ae5904d8064c3da24",
+     "created_at": "2026-11-29T23:45:01Z"
+    },
+    {
+     "id": 46324924020,
+     "run_number": 438,
+     "status": "completed",
+     "head_sha": "110f850083499425133dae17c6a5f53278bcb58a",
+     "created_at": "2026-11-29T23:44:19Z"
+    }
+   ]
+  }
+ }
+}

@@ -773,3 +773,84 @@ class PullRequestGroupsTests(unittest.TestCase):
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             self.assertNotIn("--pr", f.read())
 
+
+
+class CoreFingerprintTests(unittest.TestCase):
+    """A75 (1.12.2026): core-macos's result stands for a later run while the app, the code of the
+    core and app tests, the files the app's unit tests read and the harness are the same. A change
+    to anything else (a UI test, the docs, a workflow no UI job runs) leaves its key."""
+
+    BASE = repo()
+
+    @staticmethod
+    def key(tree):
+        """The whole key, as the job name carries it: the app fingerprint and core_fingerprint."""
+        return ui_groups.app_fingerprint(tree), ui_groups.core_fingerprint(tree)
+
+    def test_what_changes_the_key(self):
+        base = self.key(self.BASE)
+        for key in ("Tests__AlbumistCoreTests__CoreTests.swift", "App__AlbumistTests__UnitTests.swift",
+                    ".github__scripts__ui_tests.py", ".github__workflows__ui.yml", ".github__toolchain.json",
+                    "Sources__AlbumistCore__Core.swift", "App__StoreKit__Albumist.storekit"):
+            with self.subTest(changed=key):
+                self.assertNotEqual(self.key(repo(**{key: "changed"})), base)
+
+    def test_what_leaves_it(self):
+        base = self.key(self.BASE)
+        for key in ("App__AlbumistUITests__UITestStalls.swift", "docs__TESTFLIGHT.md", "README.md",
+                    ".github__workflows__testflight.yml", ".github__scripts__ci_gate.py", ".github__ui-groups.json"):
+            with self.subTest(changed=key):
+                self.assertEqual(self.key(repo(**{key: "changed"})), base)
+
+    def test_a_file_an_app_test_reads_is_in_the_key(self):
+        reader = 'let text = try String(contentsOfFile: "\\(root)/docs/TESTFLIGHT.md")'
+        tree = repo(**{"App__AlbumistTests__UnitTests.swift": reader})
+        self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
+        changed = repo(**{"App__AlbumistTests__UnitTests.swift": reader, "docs__TESTFLIGHT.md": "# new"})
+        self.assertNotEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
+
+    def test_reads_fail_toward_read(self):
+        cases = {
+            'let folder = "docs/launch/\\(name)"': {"docs/TESTFLIGHT.md", "docs/launch/STORE.md"},
+            'root.appendingPathComponent("docs")': {"docs/TESTFLIGHT.md", "docs/launch/STORE.md"},
+            'let name = "STORE.md"': {"docs/launch/STORE.md"},
+            'read("README.md")': {"README.md"},
+            'let ui = "\\(root)/App/AlbumistUITests"': {p for p in self.BASE.files() if p.startswith("App/AlbumistUITests/")},
+            'let words = ["docs are", "fine"]': set(),
+        }
+        for line, expected in cases.items():
+            with self.subTest(line=line):
+                tree = repo(**{"App__AlbumistTests__UnitTests.swift": line, "docs__launch__STORE.md": "# store"})
+                self.assertEqual(ui_groups.core_reads(tree), expected)
+
+    def test_texts_only_package_tests_read_stay_out(self):
+        # PromiseWordingTests and the source tests under Tests/ run on Linux for every commit (job
+        # core-linux of the same run, checked by every verdict): what only they read is not in the key.
+        reader = 'let privacy = try AppSource.read("docs/TESTFLIGHT.md")'
+        tree = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": reader})
+        self.assertEqual(ui_groups.core_reads(tree), set())
+        self.assertEqual(ui_groups.core_reads(tree, ui_groups.CORE_TEST_PREFIXES), {"docs/TESTFLIGHT.md"})
+        changed = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": reader, "docs__TESTFLIGHT.md": "# new"})
+        self.assertEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
+
+    def test_a_package_test_only_the_mac_may_compile_reads_like_an_app_test(self):
+        """Its code may not run on Linux (core-linux), so what it reads is in the key."""
+        read = 'let text = try AppSource.read("docs/TESTFLIGHT.md")'
+        for guard in ("#if canImport(CoreGraphics)", "#if os(macOS)", "  #if !os(Linux)", "#if DEBUG\n#elseif arch(arm64)",
+                      "#if targetEnvironment(simulator)", "#if os (iOS) || os(macOS)"):
+            with self.subTest(guard=guard):
+                tree = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": f"{guard}\n{read}\n#endif"})
+                self.assertEqual(ui_groups.core_readers(tree), ["App/AlbumistTests/UnitTests.swift",
+                                                                "Tests/AlbumistCoreTests/CoreTests.swift"])
+                self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
+        for text in ("// #if os(macOS) one day", 'let s = "#if os(macOS)"', "#if DEBUG", "#if swift(>=6.0)"):
+            with self.subTest(no_condition=text):
+                tree = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": f"{text}\n{read}\n"})
+                self.assertEqual(ui_groups.core_reads(tree), set())
+
+    def test_never_a_group_key(self):
+        core = ui_groups.core_fingerprint(self.BASE)
+        groups = ui_groups.Groups(self.BASE)
+        self.assertNotIn(core, set(groups.fingerprints().values()) | set(groups.fingerprints(True).values()))
+        self.assertEqual(ui_groups.CORE_GROUP, "core")
+        self.assertNotIn(ui_groups.CORE_GROUP, groups.names())

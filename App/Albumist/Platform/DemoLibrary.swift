@@ -197,7 +197,9 @@ struct DemoLibraryCard: View {
 
     var body: some View {
         Card {
+            // Shows until the seed is done: StoreShotsUITests waits until it is gone.
             Label("Demo", systemImage: "wand.and.stars").font(.headline)
+                .accessibilityIdentifier("demo.card")
             if demo.isDone {
                 Text("Beispiel-Mediathek ist angelegt.").font(.subheadline).foregroundStyle(.noteText)
             } else if demo.isSeeding {

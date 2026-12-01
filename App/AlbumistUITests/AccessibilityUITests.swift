@@ -168,6 +168,7 @@ final class AccessibilityUITests: XCTestCase {
     /// the small iPhone with Reduce Motion: German, light, default text size, and English, dark,
     /// the largest accessibility size (as test1-3 audited them before S5). Each time the start
     /// page after the analysis, an area's suggestions and one suggestion, the starter plan, the
+    /// map "Deine Welt" with a trip and its film or photo story (`auditMap`, 1.12.2026), the
     /// atlas, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
     /// simulator (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
     /// The audit's retry rule is the one of CLAUDE.md (`afterTwoHangs`, `contrastHangRetry`).
@@ -383,6 +384,7 @@ final class AccessibilityUITests: XCTestCase {
         // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
         // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
         if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
+           auditMap(tag, english: english),
            tapInMapSheet(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
            opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
@@ -1728,6 +1730,49 @@ final class AccessibilityUITests: XCTestCase {
     /// xxxl dark: button frame y -71...196, "Not opened: atlas", every later screen on the map).
     /// The green run 46525126162 swiped it to y -732 and was saved only by XCTest's own scrolling,
     /// which does it here at once: XCTest scrolls the sheet to the button.
+    /// The map "Deine Welt" on the small iPhone (senior reviews 3 and 4, Mac part, 1.12.2026): its sheet with the trips,
+    /// a trip's sheet, and the film paused at its first station, or the photo story where a trip has no film. Before,
+    /// the walk only passed through the map to the atlas, and Apple's audit never saw it. Also the tree checks of V-01
+    /// (the story's photo names its place) and V-02 (the map's "Schließen" stays reachable while the sheet is open).
+    /// Returns whether the trips are shown again, for the way on to the atlas.
+    private func auditMap(_ tag: String, english: Bool) -> Bool {
+        let all = app.descendants(matching: .any)["worldmap.all"]
+        guard UITestWait.appears(all, "\(tag) map", timeout: 30) else { return false }
+        // pacing: the map's tiles and pins draw after it opens (as the atlas waits for its map)
+        sleep(3)
+        UITestWait.screenAtRest(app, "\(tag) map at rest")
+        XCTAssertTrue(app.buttons["worldmap.close"].isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
+        check("\(tag) map", english: english)
+        guard tapInMapSheet(app.descendants(matching: .any)["worldmap.trip"], "\(tag) map trip", timeout: 15) else { return false }
+        let sheetClose = app.buttons["worldmap.sheet.close"]
+        guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
+        UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
+        check("\(tag) map trip", english: english)
+        let play = app.buttons["worldmap.play"]
+        let story = app.buttons["worldmap.story"]
+        if play.exists, tap(play, "\(tag) play trip") {
+            // Paused at its first station, so the audit reads a still screen.
+            if UITestWait.appears(app.descendants(matching: .any)["worldmap.film.station"], "\(tag) film station", timeout: 15) {
+                tap(app.buttons["worldmap.film.pause"], "\(tag) pause film", timeout: 5)
+                UITestWait.screenAtRest(app, "\(tag) film paused")
+                check("\(tag) film station", english: english)
+            }
+            tap(app.buttons["worldmap.film.close"], "\(tag) close film")
+        } else if story.exists, tap(story, "\(tag) photo story") {
+            let photo = app.descendants(matching: .any)["worldmap.story.photo"]
+            if UITestWait.appears(photo, "\(tag) photo story photo", timeout: 10) {
+                XCTAssertFalse(photo.label.isEmpty, "\(tag) photo story: the photo has no label that names its place (V-01)")
+                print("UI_FACT \(tag) photo story photo label: \(photo.label)")
+                check("\(tag) photo story", english: english)
+            }
+            tap(app.buttons["worldmap.story.close"], "\(tag) close photo story")
+        } else {
+            XCTFail("\(tag) map: the trip has neither \"Abspielen\" nor \"Fotos ansehen\"")
+        }
+        guard tap(sheetClose, "\(tag) back to the trips") else { return false }
+        return UITestWait.appears(app.descendants(matching: .any)["worldmap.countryList"], "\(tag) trips again", timeout: 10)
+    }
+
     private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
         guard element.waitForExistence(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")

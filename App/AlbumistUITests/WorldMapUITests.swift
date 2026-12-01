@@ -167,6 +167,18 @@ final class WorldMapUITests: XCTestCase {
 
     // MARK: Test
 
+    /// Apple's map must show its logo and its legal link ("Rechtliches") where people can tap it
+    /// (review R-08, 30.11.2026: the sheet under the map may cover them). Reported, not yet a
+    /// failure: this run shows whether the fix is needed (CLAUDE.md, cause with evidence first).
+    private func mapLegalLink() {
+        let legal = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] 'Rechtliches' OR label CONTAINS[c] 'Legal'")).firstMatch
+        let found = legal.waitForExistence(timeout: 5)
+        let tappable = found && legal.isHittable
+        print(tappable ? "UI_STEP_OK map legal link tappable" : "UI_STEP_MISSING map legal link tappable (R-08, found \(found))")
+        if found { print("MAP_LEGAL frame \(legal.frame) window \(app.windows.firstMatch.frame)") }
+    }
+
     func testWorldMapFromTheStartPage() {
         continueAfterFailure = true
         prepareLibrary()
@@ -177,6 +189,7 @@ final class WorldMapUITests: XCTestCase {
         guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
         guard UITestWait.appears(page("worldmap.all"), "map for laypeople", timeout: 30) else { return }
         XCTAssertFalse(page("worldmap.more").exists, "The map still has the menu of the measuring page")
+        mapLegalLink()
         worldMap()
 
         // The list of countries stays one tap away: the map closes and the atlas opens.

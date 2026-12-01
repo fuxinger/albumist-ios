@@ -176,12 +176,14 @@ struct PromiseWordingTests {
         for sentence in sentences { #expect(text.contains(sentence), "\(path): \(sentence)") }
     }
 
-    /// The geocoder is `CLGeocoder` (Apple's map service), not MapKit, and the language goes
-    /// along, so no text says that nothing else is sent.
-    @Test func noTextNamesMapKitOrDeniesTheLanguage() throws {
+    /// The texts name Apple's service, never the interface behind it (`CLGeocoder` today, maybe
+    /// MapKit's successor tomorrow, A79; review R-05, 30.11.2026), and the language goes along, so
+    /// no text says that nothing else is sent.
+    @Test func noTextNamesAnAppleInterfaceOrDeniesTheLanguage() throws {
         for path in Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/LAUNCH_CHECKLIST.md"] {
             let text = try Self.flat(path)
-            for wrong in ["MapKit", "keine anderen Daten", "No photos, names or other data", "(nur Koordinaten)", "(coordinates only)"] {
+            for wrong in ["MapKit", "CLGeocoder", "MKReverseGeocoding", "keine anderen Daten", "No photos, names or other data",
+                          "(nur Koordinaten)", "(coordinates only)"] {
                 #expect(!text.contains(wrong), "\(path): \(wrong)")
             }
         }

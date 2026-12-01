@@ -5,8 +5,9 @@ import AlbumistEngine
 /// What the overview shows instead of "0 von 0 sortiert" when the analysis is done and there
 /// is nothing to suggest (plugin review K6: an App Review device with a handful of photos saw
 /// "nothing happens"). It says what Albumist needs (photos with a date and a place, from trips
-/// for example) and how to go on. For an empty or nearly empty library it offers the sample
-/// photos (`SamplePhotos`), and says first that they really go into Photos.
+/// for example) and how to go on. It offers the sample photos (`SamplePhotos`) when there is
+/// nothing to suggest (`SampleLibrary.isOffered`, E30-13), and says first that they really go
+/// into Photos.
 /// Which case applies is decided in `EmptyLibraryState` (tested on Linux).
 struct EmptyLibraryCard: View {
     @Environment(AppModel.self) private var model
@@ -38,7 +39,8 @@ struct EmptyLibraryCard: View {
         // Not beside an interrupted plan: its way out ("Rest anlegen") is the page's one filled
         // button then (design rule 3, filled_button_rule.py), and nothing new runs before it is
         // settled (`PlanGate`).
-        let offersSamples = SampleLibrary.isOffered(photos: model.facts.count, access: model.access, samplesPresent: samples.arePresent)
+        let offersSamples = SampleLibrary.isOffered(photos: model.facts.count, access: model.access, samplesPresent: samples.arePresent,
+                                                    empty: state)
             && model.interruptedPlan == nil
         ContentUnavailableView {
             Label(title, systemImage: symbol)

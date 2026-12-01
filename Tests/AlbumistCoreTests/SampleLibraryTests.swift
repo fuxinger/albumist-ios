@@ -37,6 +37,34 @@ struct SampleLibraryTests {
         #expect(!SampleLibrary.isOffered(photos: 0, access: .denied, samplesPresent: false))
     }
 
+    /// E30-13 (Fuchs 30.11.2026): also when the finished analysis has nothing to suggest, for a
+    /// library of any size (review R-01: many photos without a place left an App Reviewer nothing to try).
+    @Test func offeredWhenThereIsNothingToSuggest() {
+        for empty: EmptyLibraryState in [.emptyLibrary, .fewPhotos(5_000), .noPlaces(5_683), .nothingFound(240)] {
+            #expect(SampleLibrary.isOffered(photos: 5_683, access: .full, samplesPresent: false, empty: empty), "\(empty)")
+            // Still never twice, and never without full access.
+            #expect(!SampleLibrary.isOffered(photos: 5_683, access: .full, samplesPresent: true, empty: empty))
+            #expect(!SampleLibrary.isOffered(photos: 5_683, access: .limited, samplesPresent: false, empty: empty))
+        }
+        // A library with suggestions, an empty trial year (the whole library is one tap away) and
+        // an empty selection keep their way.
+        for empty: EmptyLibraryState? in [nil, .emptyTrialYear(2026), .nothingShared] {
+            #expect(!SampleLibrary.isOffered(photos: 5_683, access: .full, samplesPresent: false, empty: empty), "\(String(describing: empty))")
+        }
+        // A nearly empty library is offered them as before, whatever the overview says.
+        #expect(SampleLibrary.isOffered(photos: 6, access: .full, samplesPresent: false, empty: .emptyTrialYear(2026)))
+    }
+
+    /// "Beispielfotos wieder entfernen" knows a sample photo by its name and date (`isSample`):
+    /// a sample photo added by an earlier version must stay one. Places may change (R-02 made
+    /// the Dolomites a round trip), names and dates never.
+    @Test func namesAndDatesNeverChange() {
+        let specs = SampleLibrary.specs()
+        let text = specs.map { "\($0.filename) \(Int($0.date.timeIntervalSince1970))" }.joined(separator: "\n")
+        #expect(specs.first?.filename == "Albumist-Beispiel-001.jpg")
+        #expect(StableHash.fnv1a64(text) == 1_561_866_490_262_743_290, "\(StableHash.fnv1a64(text))")
+    }
+
     @Test func specsAreFixedWithDateAndPlace() {
         let specs = SampleLibrary.specs()
         #expect(specs == SampleLibrary.specs())

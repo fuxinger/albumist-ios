@@ -44,7 +44,7 @@ See everything in about one minute:
 
 Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoder (CLGeocoder) to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
@@ -91,7 +91,7 @@ wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion
 
 **Datenschutz:** Fotos werden nie hochgeladen, die Analyse läuft auf dem Gerät. Ist „Orte online
 genauer bestimmen“ an (ab Werk), gehen Koordinaten und die Sprache der Ortsnamen an Apples
-Kartendienst (CLGeocoder), um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
+Kartendienst, um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
 „Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
 sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
@@ -121,7 +121,7 @@ ist „History and Undo“. Schritt 5 entwirrt.
 
 Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.): Kartenbilder kommen jetzt von
 „Apple’s map service“ / „Apples Kartendienst“, ohne den Namen von Apples Karten-Framework
-(`PromiseWordingTests` lässt ihn hier nicht zu, weil die Ortsnamen über `CLGeocoder` kommen).
+(`PromiseWordingTests` lässt in diesen Texten keinen Namen einer Apple-Schnittstelle zu, R-05: die Technik dahinter wechselt, A79).
 „Full version“ → „Full Version“ wie in der App ab dem Design-Paket.
 
 Abgleich mit der App in `main` (29.11.): Der Ablauf folgt der Design-Welle (ohne Bereiche und

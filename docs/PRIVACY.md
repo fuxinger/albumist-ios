@@ -126,7 +126,7 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   Vorschläge, ohne Fotos, Orte oder Albumnamen auf dem Sperrbildschirm.
 
 ## Externe Dienste
-- **Apple-Geocoder** (`CLGeocoder`): Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
+- **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
   die IP-Adresse des Geräts. Ab Werk an (Entscheidung

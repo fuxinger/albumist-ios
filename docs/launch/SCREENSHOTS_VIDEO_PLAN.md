@@ -1,6 +1,6 @@
 # Plan: Bildschirmfotos, Vorschauvideo, Kopfbild
 
-Stand 21.11.2026, Bildzeilen lektoriert am 26.11. (nach unabhängiger Zweitprüfung). **Umsetzung
+Stand 21.11.2026, Bildzeilen lektoriert am 26.11. (nach unabhängiger Zweitprüfung), Größen und Fotos 1.12. **Umsetzung
 erst, wenn neues Design und Karte im Build sind.** Bis dahin ist das hier das Drehbuch. Bildtexte
 DE und EN stehen unten.
 
@@ -18,9 +18,19 @@ DE und EN stehen unten.
   A/B-Test. **Das ist unsere größte Chance**: Die Karte „Deine Welt“ als Kopfvideo.
 - Verboten in Bildern und Video: Preise und Rabatte, Webadressen, ©, Auszeichnungen von Apple,
   Logos anderer Plattformen, nicht belegbare Aussagen. Alles 4+.
-- Größen: 6,9″-iPhone-Bilder (1320 × 2868 hoch) sind Pflicht, kleinere rechnet Apple herunter.
-  Video 6,9″: 886 × 1920, 30 Bilder/s. (Vor dem Hochladen in App Store Connect › Hilfe
-  „Screenshot specifications“ und „App preview specifications“ gegenprüfen.)
+- **Größen (gelesen 30.11. und 1.12.2026 in Apples Hilfe zu App Store Connect, „Screenshot
+  specifications“, „App preview specifications“ und „Upload creative assets“):**
+  - Pflicht ist mindestens ein Bild für „iPhone with Dynamic Island (medium display)“:
+    **1206 × 2622** oder 1179 × 2556 hoch (iPhone 18 Pro, 17 Pro, 17). Dazu liefern wir das große
+    Display (18/17/16 Pro Max) in **1320 × 2868**. JPEG oder PNG, **ohne Alpha-Kanal**.
+  - Ab April 2027 (Bau mit dem iOS-27.1-SDK) verlangt Apple zusätzlich Bilder für das iPhone Duo
+    (1398 × 2034 außen, 2007 × 2853 innen); Merkposten F-16.
+  - Vorschauvideo: **886 × 1920** hoch gilt für alle iPhone-Klassen, 15 bis 30 s, H.264 mit 10 bis
+    12 Mbit/s, höchstens 30 Bilder/s, bis 500 MB. Ohne eigene Wahl ist das Standbild bei 5 s.
+  - Kopfbild (Asset Library): 21:9, **3840 × 1646** PNG, sicherer Bereich 1646 × 661 ab (1097, 493).
+    Suchbild: 3:2, mindestens 1920 × 1280, höchstens 3840 × 2560, sicherer Bereich 2168 × 1030 ab
+    (836, 765). Universelles Bild 16:9, 5244 × 2950 PNG. Kopf- und Suchvideo 5 bis 30 s, 30 oder 60
+    Bilder/s.
 
 ## Leitidee
 
@@ -61,10 +71,13 @@ werden gezeigt: Apple will die eigene App sehen, und so bleibt es einheitlich.
 
 ### Mediathek für die Aufnahmen
 
-- Eine **eigene Demo-Mediathek mit echten Reisefotos**, für die wir die Rechte haben: Fotos von
-  Fuchs (echte Reisen, Menschen höchstens von hinten, keine Kennzeichen). Gemeinfreie Bilder wirken
-  wie Archivfotos; nur als Lückenfüller. Die gezeichneten Beispielfotos der App
-  sind für die Prüfung gedacht, nicht schön genug für die Produktseite.
+- **Entscheidung E30-14 (Fuchs, 1.12.2026):** gemeinfreie Reisefotos mit klarer Lizenz, Fuchs liefert
+  nichts. Umgesetzt: **147 Fotos von Wikimedia Commons**, nur CC0 oder gemeinfrei, ohne
+  erkennbare Menschen, Kennzeichen oder Wasserzeichen, in `design/store-photos/photos/` (Git LFS).
+  Je Foto stehen Quelle, Urheber, Lizenz und Prüfsumme in `LICENSES.json`;
+  `tools/store_photos.py check` prüft das vor jeder Aufnahme. Unsplash und Pexels nur mit Fuchs' Ja.
+  Die Test-Mediathek (`-AlbumistUITestStoreLibrary`, nur im Simulator) gibt jedem Foto Datum und
+  Ort seiner Reise (`DemoLibraryPlan.storePlan`).
 - Reisen mit Wiedererkennung: Island, Toskana, Lissabon, New York, Japan, Dolomiten.
   Ländersumme realistisch (z. B. 18), nicht übertrieben.
 - Uhrzeit 9:41, volle Balken, voller Akku (Statusleiste wie bei Apple), Deutsch und Englisch je
@@ -72,12 +85,13 @@ werden gezeigt: Apple will die eigene App sehen, und so bleibt es einheitlich.
 
 ### Wie die Bilder entstehen
 
-1. Ein UI-Test „StoreShots“ (neue Testgruppe, nur von Hand gestartet) lädt die Demo-Mediathek in
-   den Simulator, stellt 9:41 ein (`xcrun simctl status_bar … override`), geht die sieben Bildschirme
-   ab und speichert Bilder in 1320 × 2868, je DE und EN, hell und dunkel. So sind die Bilder bei
-   jeder neuen Version mit einem Klick neu.
-2. Ein kleines Skript setzt Satz, Rahmen und Hintergrund (Vorlage als HTML, gerendert im Browser),
-   damit kein Designprogramm nötig ist. Fuchs sieht alle 14 Bilder (DE und EN) als Kontaktbogen
+1. Der UI-Test `StoreShotsUITests` (nur von Hand: `.github/workflows/store-shots.yml`, per Start
+   von Hand oder `design/store-shots/request.json`) lädt die freien Fotos in den Simulator, stellt
+   9:41 ein (`xcrun simctl status_bar … override`), geht die sieben Bildschirme ab und legt PNGs in
+   Simulatorgröße unter `design/store-shots/raw/` ab, je DE und EN. Motiv 3 und 6 dunkel.
+2. `tools/store_frames.py` setzt Satz (`design/store-shots/sentences.json`), Apples iPhone-Rahmen
+   und SF Pro (beide lädt `.github/workflows/store-frames.yml` bei jedem Lauf von Apple, sie liegen
+   nicht im Repo) und rendert im Browser. Fuchs sieht alle 14 Bilder (DE und EN) als Kontaktbogen
    und gibt frei.
 
 ## Vorschauvideo (30 Sekunden, stumm verständlich)
@@ -119,7 +133,7 @@ Zweites Video (optional, später): 15 s nur „Reise abspielen“, für Werbung 
 
 ## Reihenfolge der Arbeit (nach Design und Karte)
 
-1. Demo-Mediathek zusammenstellen (Fuchs liefert Reisefotos oder gibt CC0-Auswahl frei).
+1. Demo-Mediathek zusammenstellen: erledigt mit freien Fotos (E30-14).
 2. UI-Test „StoreShots“ bauen, Bilder erzeugen, Kontaktbogen an Fuchs.
 3. Rahmen und Sätze setzen, Fuchs gibt frei.
 4. Video am iPhone aufnehmen (Fuchs, nach einer Schritt-Liste) und schneiden; Kopfvideo aus der

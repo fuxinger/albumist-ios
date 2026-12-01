@@ -54,8 +54,16 @@ final class StoreShotsUITests: XCTestCase {
         _ = UITestWait.holds(timeout: 30) { app.tabBars.firstMatch.exists }
         if app.tabBars.buttons[tabs.suggestions].exists { UITestScreens.tabButton(app, tabs.suggestions).tap() }
         var streak = 0
+        var said = Date.distantPast
         let ready = UITestWait.holds(timeout: 900, interval: 2) {
             streak = UITestOnboarding.analysisIdle(app) && !app.element(id: "demo.card").exists ? streak + 1 : 0
+            // Every 30 s what the wait sees: proof 46553818578 waited 789 s in German, 43 s in English.
+            if Date().timeIntervalSince(said) >= 30 {
+                said = Date()
+                let line = UITestScreens.Analysis.line(app)
+                print("STORESHOT_WAIT \(Int(said.timeIntervalSince(started))) s demo \(app.element(id: "demo.card").exists) "
+                      + "pause \(app.buttons["Pause"].exists) line \(line.exists ? line.label : "-")") // text: the label is what the log shows
+            }
             return streak >= 3
         }
         print("STORESHOT_TIME library \(Int(Date().timeIntervalSince(started))) s \(ready ? "ready" : "NOT READY")")

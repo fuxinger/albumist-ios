@@ -87,6 +87,7 @@ jobs:
           for LANG in $LANGUAGES; do
             # A fresh simulator per language: place names and months are written in the language of
             # the analysis that made them.
+            echo "STORESHOT_STEP $LANG simulator $(date +%s)"
             xcrun simctl shutdown "$UDID" 2>/dev/null
             xcrun simctl erase "$UDID"
             xcrun simctl boot "$UDID"
@@ -95,6 +96,7 @@ jobs:
             # Full battery without the charging bolt (the proof's "charged" showed it).
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState discharging --batteryLevel 100 \
               --cellularBars 4 --wifiBars 3 --operatorName ''
+            echo "STORESHOT_STEP $LANG test $(date +%s)"
             REGION=$([ "$LANG" = de ] && echo DE || echo US)
             TEST_RUNNER_ALBUMIST_STORE_SHOTS="$MOTIFS" \
             TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE="$LANG" \
@@ -107,7 +109,7 @@ jobs:
               -testLanguage "$LANG" -testRegion "$REGION" > "shots-$LANG.txt" 2>&1
             code=$?
             [ "$code" != 0 ] && status=$code
-            grep -E "STORESHOT_(RUN|TIME|FILE)|error:|✘|recorded an issue|Test Case .* (passed|failed|skipped)|\*\* TEST|Fatal error|crashed" \
+            grep -E "STORESHOT_(RUN|TIME|FILE|WAIT)|error:|✘|recorded an issue|Test Case .* (passed|failed|skipped)|\*\* TEST|Fatal error|crashed" \
               "shots-$LANG.txt" | cut -c1-400 | head -80
             [ "$code" != 0 ] && tail -40 "shots-$LANG.txt"
             echo "SHOTS_END_$LANG=$(date +%s)" >> "$GITHUB_ENV"

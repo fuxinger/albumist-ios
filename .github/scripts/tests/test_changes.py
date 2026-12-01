@@ -255,5 +255,40 @@ class MainTestedByPullRequestTests(unittest.TestCase):
         self.assertIn("not counted as tested", log.getvalue())
 
 
+
+class RealRunsTests(unittest.TestCase):
+    """The A75 skip on real answers of GitHub's API (fixtures/a75, cut to the fields changes.py
+    reads; rule of 30.11.2026, Z26: tested on real output, both ways). main after PR #57 has the
+    tree of the merge commit its full UI run passed; main after PR #49 has not (main moved)."""
+
+    FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75")
+
+    def load(self, name):
+        with open(os.path.join(self.FIXTURES, name), encoding="utf-8") as f:
+            return json.load(f)
+
+    def replay(self, name):
+        case = self.load(name)
+
+        def call(path, **params):
+            return case["answers"][path + (f"?{changes.urllib.parse.urlencode(params)}" if params else "")]
+        with mock.patch.object(changes, "api", call), mock.patch.object(changes, "tree_of", return_value=case["tree"]), \
+                mock.patch.object(changes, "REPO", "fuxinger/albumist-ios"):  # the fixtures' repository (public)
+            return changes.pull_request_tested(case["head"])
+
+    def test_main_after_pr_57_was_tested_by_its_full_run(self):
+        number, run = self.replay("main-pr57-same-tree.json")
+        self.assertEqual((number, run["id"]), (57, 46540643115))
+
+    def test_main_after_pr_49_was_not(self):
+        self.assertIsNone(self.replay("main-pr49-main-moved.json"))
+
+    def test_only_a_full_verdict_that_checked_the_macs_counts(self):
+        jobs = self.load("verdicts.json")["jobs"]
+        found = {name: changes.mac_verdict([job]) for name, job in jobs.items()}
+        self.assertEqual(found, {"full_with_mac_46540643115": True, "full_documentation_only_46550852159": False,
+                                 "smoke_documentation_only_46550836245": False})
+
+
 if __name__ == "__main__":
     unittest.main()

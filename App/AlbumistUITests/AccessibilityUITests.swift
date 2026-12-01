@@ -1736,42 +1736,42 @@ final class AccessibilityUITests: XCTestCase {
     /// (the story's photo names its place) and V-02 (the map's "Schließen" stays reachable while the sheet is open).
     /// Returns whether the trips are shown again, for the way on to the atlas.
     private func auditMap(_ tag: String, english: Bool) -> Bool {
-        let all = app.descendants(matching: .any)["worldmap.all"]
+        let all = app.descendants(matching: .any)["worldmap.all"].firstMatch
         guard UITestWait.appears(all, "\(tag) map", timeout: 30) else { return false }
         // The map's pins draw after it opens: the first pin, then the screen at rest (no fixed sleep).
         let pin = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "worldmap.pin.")).firstMatch
         if !pin.waitForExistence(timeout: 10) { print("UI_FACT \(tag) map: no pin within 10 s, audited as it is") }
         UITestWait.screenAtRest(app, "\(tag) map at rest")
-        XCTAssertTrue(app.buttons["worldmap.close"].isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
+        XCTAssertTrue(app.buttons["worldmap.close"].firstMatch.isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
         check("\(tag) map", english: english)
-        guard tapInMapSheet(app.descendants(matching: .any)["worldmap.trip"], "\(tag) map trip", timeout: 15) else { return false }
-        let sheetClose = app.buttons["worldmap.sheet.close"]
+        guard tapInMapSheet(app.descendants(matching: .any)["worldmap.trip"].firstMatch, "\(tag) map trip", timeout: 15) else { return false }
+        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
         guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
         UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
         check("\(tag) map trip", english: english)
-        let play = app.buttons["worldmap.play"]
-        let story = app.buttons["worldmap.story"]
+        let play = app.buttons["worldmap.play"].firstMatch
+        let story = app.buttons["worldmap.story"].firstMatch
         if play.exists, tap(play, "\(tag) play trip") {
             // Paused at its first station, so the audit reads a still screen.
-            if UITestWait.appears(app.descendants(matching: .any)["worldmap.film.station"], "\(tag) film station", timeout: 15) {
-                tap(app.buttons["worldmap.film.pause"], "\(tag) pause film", timeout: 5)
+            if UITestWait.appears(app.descendants(matching: .any)["worldmap.film.station"].firstMatch, "\(tag) film station", timeout: 15) {
+                tap(app.buttons["worldmap.film.pause"].firstMatch, "\(tag) pause film", timeout: 5)
                 UITestWait.screenAtRest(app, "\(tag) film paused")
                 check("\(tag) film station", english: english)
             }
-            tap(app.buttons["worldmap.film.close"], "\(tag) close film")
+            tap(app.buttons["worldmap.film.close"].firstMatch, "\(tag) close film")
         } else if story.exists, tap(story, "\(tag) photo story") {
-            let photo = app.descendants(matching: .any)["worldmap.story.photo"]
+            let photo = app.descendants(matching: .any)["worldmap.story.photo"].firstMatch
             if UITestWait.appears(photo, "\(tag) photo story photo", timeout: 10) {
                 XCTAssertFalse(photo.label.isEmpty, "\(tag) photo story: the photo has no label that names its place (V-01)")
                 print("UI_FACT \(tag) photo story photo label: \(photo.label)")
                 check("\(tag) photo story", english: english)
             }
-            tap(app.buttons["worldmap.story.close"], "\(tag) close photo story")
+            tap(app.buttons["worldmap.story.close"].firstMatch, "\(tag) close photo story")
         } else {
             XCTFail("\(tag) map: the trip has neither \"Abspielen\" nor \"Fotos ansehen\"")
         }
         guard tap(sheetClose, "\(tag) back to the trips") else { return false }
-        return UITestWait.appears(app.descendants(matching: .any)["worldmap.countryList"], "\(tag) trips again", timeout: 10)
+        return UITestWait.appears(app.descendants(matching: .any)["worldmap.countryList"].firstMatch, "\(tag) trips again", timeout: 10)
     }
 
     private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {

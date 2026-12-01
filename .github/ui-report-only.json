@@ -33,6 +33,17 @@
       "finding": "Z38 (drittes Mal an derselben Stelle, neuer Text)",
       "evidence": "Lauf 46577810046 Job 142408242522 (1.12.2026, PR #63 ohne App- oder Testaenderung: XCTests Wisch 2 kehrte erst nach 125 s zurueck) und Lauf 46598542614 Job 142475846097 (1.12.2026, PR #64, Foto-Ansicht nicht geaendert: nach Wisch 1 (965 ms) kehrte XCTests Wisch 2 nicht zurueck, Abbruch nach 6,5 Min.; die App lief weiter, ihr Hauptthread-Waechter meldete in dieser Zeit keinen Stau)",
       "since": "2026-12-01 Karte"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "The photo viewer shows no position before flick swipe 2",
+      "jobs": [
+        142475846097,
+        142987434098
+      ],
+      "finding": "Z38 (fuenftes Mal an derselben Stelle, neuer Text)",
+      "evidence": "Lauf 46598542614 Job 142475846097 (1.12.2026, PR #64, Foto-Ansicht nicht geaendert: nach Wisch 1 (965 ms) kehrte XCTests Wisch 2 nicht zurueck) und Lauf 46724749468 Job 142987434098 (1.12.2026, PR #67 ohne App- oder Testaenderung: Wisch 1 ging nach 1272 ms von Foto 1 auf 2, danach las XCTest 3 s lang keine Position; die Wische dauerten zusammen 124,3 s, Mac-Last 556 zu Beginn um 21:19 UTC, kein Stillstand des Hauptthreads der App zwischen 21:19 und 21:21 UTC)",
+      "since": "2026-12-01 Bau-Strecke"
     }
   ]
 }

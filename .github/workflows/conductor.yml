@@ -13,8 +13,9 @@ name: Conductor
 # How (conductor.py): a run sleeps until the next slot of conductor.py TIMETABLE (the times of the
 # old cron lines), starts that workflow on main with workflow_dispatch and the run's own token (as
 # daily-build.yml starts TestFlight; GitHub lets that token start workflow_dispatch runs), and so
-# on for at most 5 hours; then its last step starts the next run of this workflow (input since:
-# up to when it checked) and the run ends. A chain of runs, one at a time (group "conductor"): a run
+# on for at most 290 minutes; then its last step starts the next run of this workflow (input
+# since: up to when it checked) and the run ends. Its first step already asks for that next run, so a
+# run that dies (runner lost, time limit) still has a successor waiting. A chain of runs, one at a time (group "conductor"): a run
 # that joins waits until the running one ends, and a newer waiting run replaces an older one, so
 # one chain survives. A slot is started only while its workflow has no run since the slot's time
 # that a schedule or a workflow started; a second chain never starts a night twice.
@@ -47,39 +48,64 @@ jobs:
     name: Start the night runs on time
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # conductor.py HOP_MINUTES (300) of sleep, plus the hand-over; GitHub allows 360.
-    timeout-minutes: 330
+    # conductor.py HOP_MINUTES (290) of sleep, then the hand-over (up to 20 min); GitHub allows 360.
+    timeout-minutes: 345
     permissions:
       contents: read
       actions: write
     steps:
+      # Second review R1 (1): the successor is asked for at the start already (since = this run's
+      # planned end). It waits in the group; the hand-over at the end replaces it with the real
+      # since. If this run never reaches its hand-over (runner lost, job time limit), the waiting
+      # one still carries the chain on. Needs no checkout.
+      - name: Ask for the next run now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          date +%s > "$RUNNER_TEMP/conductor-started"
+          planned=$(date -u -d '+290 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          for attempt in 1 2 3; do
+            if timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$planned"; then
+              echo "CONDUCTOR_NEXT_ASKED since=$planned"
+              exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::warning::CONDUCTOR_NEXT_NOT_ASKED the hand-over at the end tries again"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
       - name: Start each night run at its time
         id: clock
-        timeout-minutes: 315
+        timeout-minutes: 305
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ inputs.since }}
         run: python3 .github/scripts/conductor.py run --since "$SINCE"
       # Also after a red or timed-out step: the chain goes on. Without the step's output (it crashed
-      # or timed out) the next run checks the last day itself. Not when the run was cancelled: so
-      # cancelling the running run stops the clock (until the next push to main or the hourly
-      # schedule); to stop it for good, disable this workflow (Actions > Conductor > Disable).
+      # or timed out) the next run checks the last day itself. Never earlier than 15 minutes after
+      # the job began (R1 (2)): a run that fails at once (checkout, a broken conductor.py) must not
+      # start runs back to back. Tried for about 25 minutes, each call at most 60 s (R1 (1)).
+      # Not when the run was cancelled. To stop the clock: first cancel the run that waits in the
+      # group (the one asked for at the start, or a push's), then the running one; for good:
+      # Actions > Conductor > Disable workflow.
       - name: Hand over to the next run
         if: ${{ !cancelled() }}
+        timeout-minutes: 35
         env:
           GH_TOKEN: ${{ github.token }}
           SINCE: ${{ steps.clock.outputs.since }}
         run: |
-          for attempt in 1 2 3 4; do
-            if gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"; then
+          started=$(cat "$RUNNER_TEMP/conductor-started" 2>/dev/null || echo 0)
+          wait=$((started + 900 - $(date +%s)))
+          if [ "$wait" -gt 0 ]; then echo "CONDUCTOR_HOLD ${wait}s (a run never ends within 15 min)"; sleep "$wait"; fi
+          for attempt in $(seq 1 15); do
+            if timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"; then
               echo "CONDUCTOR_NEXT since=$SINCE"
               exit 0
             fi
-            sleep $((attempt * 20))
+            sleep 45
           done
-          echo "::error::CONDUCTOR_CHAIN_BROKEN the next run could not be started; the next push to main or the hourly schedule starts the clock again"
+          echo "::error::CONDUCTOR_CHAIN_BROKEN the next run could not be started; the run asked for at the start, the next push to main or the hourly schedule carries the clock on"
           exit 1

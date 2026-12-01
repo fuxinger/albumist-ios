@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import http.client
 import datetime as dt
 import json
 import os
@@ -50,7 +51,17 @@ BOT = "github-actions[bot]"
 UTC = dt.timezone.utc
 # One run sleeps at most this long, then hands over to the next run (a GitHub-hosted job may run
 # 6 hours; conductor.yml gives the step HOP_MINUTES + 15 and the job HOP_MINUTES + 25).
-HOP_MINUTES = 300
+HOP_MINUTES = 290
+# Second review R1 (2): after a red check or an unreadable run list the clock looks again this soon,
+# not only at the next slot.
+RETRY_MINUTES = 5
+# Second review R1 (9): catching up after a broken chain starts one slot later than this at a time
+# (the next after RETRY_MINUTES), so five Mac workflows (six Mac jobs) do not ask for the account's
+# five Macs at once.
+STAGGER_MINUTES = 10
+# A run created this long before its slot still counts for it (clock skew between GitHub's API and
+# the runner; second review R1 (4)).
+SKEW_MINUTES = 10
 DAILY = (0, 1, 2, 3, 4, 5, 6)  # Python's weekday(): Monday 0 ... Sunday 6
 
 
@@ -111,7 +122,9 @@ def api(path: str, method: str = "GET", body: dict | None = None, **params):
             last = error
             if error.code < 500 and error.code != 429:
                 break  # asking again gives the same answer
-        except (urllib.error.URLError, TimeoutError, ValueError) as error:
+        # OSError covers URLError, TimeoutError and a reset connection; HTTPException a response
+        # cut off (RemoteDisconnected, IncompleteRead), which urllib passes on unwrapped (R1 (2)).
+        except (OSError, http.client.HTTPException, ValueError) as error:
             last = error
         time.sleep(10 * (attempt + 1))
     raise ApiError(f"{method} {path}: {last}")
@@ -150,36 +163,41 @@ def counts(run: dict) -> bool:
 def ran(runs: list[dict], moment: dt.datetime) -> dict | None:
     """The first counting run created at or after the slot's time, or None."""
     for run in sorted(runs, key=lambda r: r["created_at"]):
-        if counts(run) and parse_time(run["created_at"]) >= moment:
+        if counts(run) and parse_time(run["created_at"]) >= moment - dt.timedelta(minutes=SKEW_MINUTES):
             return run
     return None
 
 
 def decide(now: dt.datetime, since: dt.datetime, runs_of) -> list[tuple]:
-    """What to do now: a list of (action, slot, time, detail), action "start", "done" or "missed".
-    runs_of(workflow) gives its runs on main (or raises ApiError). A slot whose window is open and
-    that has no counting run is started; a slot whose window closed after `since` and up to now
-    without a counting run was missed (each one is reported once along the chain)."""
+    """What to do now: a list of (action, slot, time, detail), action "start", "done", "missed" or
+    "unknown". runs_of(workflow) gives its runs on main (or raises ApiError). A slot whose window
+    is open and that has no counting run is started; a slot whose window closed after `since` and
+    up to now without a counting run was missed (each one is reported once along the chain). When
+    the runs cannot be read, only a slot that came due after `since` is started blind (a slot the
+    last check already saw was started then, or was there: second review R1 (4)); the others are
+    "unknown" and looked at again soon."""
     actions = []
-    earliest = min(since, now - dt.timedelta(minutes=max(s.late for s in TIMETABLE)))
+    earliest = min(since, now) - dt.timedelta(minutes=max(s.late for s in TIMETABLE))
     for slot, moment in occurrences(earliest - dt.timedelta(minutes=1), now):
         deadline = moment + dt.timedelta(minutes=slot.late)
-        window_open = now <= deadline
+        window_open = now < deadline
         closed_now = since < deadline <= now
         if not window_open and not closed_now:
             continue
         try:
             run = ran(runs_of(slot.workflow), moment)
         except ApiError as error:
-            run, detail = None, f"runs unreadable ({error}); starting all the same"
-        else:
-            detail = ""
+            if window_open and moment > since:
+                actions.append(("start", slot, moment, f"runs unreadable ({error}); starting all the same"))
+            else:
+                actions.append(("unknown", slot, moment, f"runs unreadable ({error})"))
+            continue
         if run:
             actions.append(("done", slot, moment, f"run {run['id']} ({run['event']}, {run['created_at']})"))
         elif window_open:
-            actions.append(("start", slot, moment, detail))
+            actions.append(("start", slot, moment, ""))
         else:
-            actions.append(("missed", slot, moment, detail or "no run in its window"))
+            actions.append(("missed", slot, moment, "no run in its window"))
     return actions
 
 
@@ -217,44 +235,70 @@ def say(line: str) -> None:
 
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
               hop_minutes: int = HOP_MINUTES) -> tuple[dt.datetime, int]:
-    """One hop. Returns (checked up to, number of problems)."""
+    """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
+    problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
     begun = clock()
-    # A run without since (push, schedule, by hand) reports what the last day missed.
+    # A run without since (the first run after the merge, a push or the hourly schedule after the
+    # chain broke) only warns about what the last day missed: those were reported already, or were
+    # before the clock (second review R1 (8)). Red is for gaps the chain itself saw close.
+    warn_only = since is None
     since = since or begun - dt.timedelta(days=1)
     end = begun + dt.timedelta(minutes=hop_minutes)
     started, problems = set(), 0
     say(f"CONDUCTOR_START started={iso(begun)} since={iso(since)} until={iso(end)}")
     while True:
         now = clock()
-        runs_of = reader(now - dt.timedelta(days=2))
-        for action, slot, moment, detail in decide(now, since, runs_of):
-            key = (slot.workflow, moment)
-            if action == "start" and key in started:
-                continue
-            if action == "start":
-                late = int((now - moment).total_seconds())
-                try:
-                    start(slot)
-                except ApiError as error:
-                    problems += 1
-                    say(f"::error::CONDUCTOR_ERROR {slot.workflow} slot={iso(moment)}: {error}")
+        soon = False
+        try:
+            runs_of = reader(now - dt.timedelta(days=2))
+            late_started = False
+            for action, slot, moment, detail in decide(now, since, runs_of):
+                key = (slot.workflow, moment)
+                if action == "start" and key in started:
                     continue
-                started.add(key)
-                say(f"CONDUCTOR_DISPATCH {slot.workflow} slot={iso(moment)} late={late}s "
-                    f"inputs={dict(slot.inputs)}{' ' + detail if detail else ''}")
-            elif action == "missed":
-                problems += 1
-                say(f"::error::CONDUCTOR_MISSED {slot.workflow} slot={iso(moment)}: {detail}")
-            else:
-                say(f"CONDUCTOR_DONE {slot.workflow} slot={iso(moment)}: {detail}")
-        since = now
+                if action == "start":
+                    late = int((now - moment).total_seconds())
+                    if late > STAGGER_MINUTES * 60:
+                        if late_started:
+                            soon = True  # the next late one in STAGGER_MINUTES
+                            continue
+                        late_started = True
+                    try:
+                        start(slot)
+                    except ApiError as error:
+                        problems += 1
+                        soon = True
+                        say(f"::error::CONDUCTOR_ERROR {slot.workflow} slot={iso(moment)}: {error}")
+                        continue
+                    started.add(key)
+                    say(f"CONDUCTOR_DISPATCH {slot.workflow} slot={iso(moment)} late={late}s "
+                        f"inputs={dict(slot.inputs)}{' ' + detail if detail else ''}")
+                elif action == "missed":
+                    if warn_only:
+                        say(f"::warning::CONDUCTOR_MISSED {slot.workflow} slot={iso(moment)}: {detail} (before this chain)")
+                    else:
+                        problems += 1
+                        say(f"::error::CONDUCTOR_MISSED {slot.workflow} slot={iso(moment)}: {detail}")
+                elif action == "unknown":
+                    soon = True
+                    say(f"::warning::CONDUCTOR_UNKNOWN {slot.workflow} slot={iso(moment)}: {detail}")
+                else:
+                    say(f"CONDUCTOR_DONE {slot.workflow} slot={iso(moment)}: {detail}")
+            since = now
+            warn_only = False
+        except Exception as error:  # noqa: BLE001 - the clock must never end early (R1 (2))
+            problems += 1
+            soon = True
+            say(f"::error::CONDUCTOR_ERROR check at {iso(now)}: {type(error).__name__}: {error}")
         if now >= end:
             say(f"CONDUCTOR_HOP checked up to {iso(since)}; the next run takes over")
             return since, problems
-        # Sleep until the next slot, or until this run's end (then check once more and hand over:
+        # Sleep until the next slot, a retry, or this run's end (then check once more and hand over:
         # a run never ends early, or the chain would start runs back to back).
         wake = min(next_slot(now), end)
+        if soon:
+            wake = min(wake, now + dt.timedelta(minutes=RETRY_MINUTES))
         while clock() < wake:
             sleep(min(1800.0, max(1.0, (wake - clock()).total_seconds())))
 

@@ -157,6 +157,15 @@ class FullGateTests(unittest.TestCase):
                     {"workflow_runs": [dict(r, event=event) for r in api(path)["workflow_runs"]]}
                     if path == "actions/workflows/ui.yml/runs" else api(path, **params))
                 self.assertEqual(ci_gate.check()[:2], (False, False))
+        # A72: the night run started on time by conductor.yml, still running and without a verdict
+        # job, never makes the release wait for it (second review R1 (6)).
+        night = self.fake(ui=("in_progress", None), verdict=None)
+        ci_gate.api = lambda path, **params: (
+            {"workflow_runs": [dict(r, event="workflow_dispatch", actor={"login": "github-actions[bot]"})
+                               for r in night(path)["workflow_runs"]]}
+            if path == "actions/workflows/ui.yml/runs" else night(path, **params))
+        done, ok, reason = ci_gate.check()
+        self.assertEqual((ok, "waiting" in reason), (False, False), reason)
         # A full run by hand on the commit decides as before.
         ci_gate.api = self.fake(ui=("completed", "success"), verdict=("night", "success"),
                                 more=[(10, "completed", "success", ("full", "success"))])

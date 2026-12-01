@@ -62,6 +62,17 @@ UI_NIGHT_VERDICT = "UI verdict (night)"
 # 27.11.) and the nightly run. A release needs a full run by hand (or TestFlight's) on the commit.
 NOT_ALL_GROUPS = ("pull_request", "schedule")
 NO_CI, NO_UI = "no CI run", "no UI flow run"
+# A72 (1.12.2026): the nightly UI run is started by conductor.yml (workflow_dispatch by
+# github-actions[bot]), no longer by a schedule. No other workflow starts ui.yml that way (a
+# TestFlight run calls it, which lists no run of ui.yml), so such a run is the night run, also
+# while it has no verdict job yet (second review R1 (6)).
+BOT = "github-actions[bot]"
+
+
+def started_by_a_workflow(run: dict) -> bool:
+    return run.get("event") == "workflow_dispatch" and (run.get("actor") or {}).get("login") == BOT
+
+
 RED = {"failure", "timed_out"}
 
 
@@ -155,7 +166,7 @@ def check():
     for ui in sorted(ui_runs, key=lambda r: -r["run_number"]):
         jobs = api(f"actions/runs/{ui['id']}/jobs", per_page=100).get("jobs", [])  # its newest attempt
         if any(j.get("name", "").endswith((UI_QUICK_VERDICT, UI_SMOKE_VERDICT, UI_NIGHT_VERDICT)) for j in jobs) \
-                or ui.get("event") in NOT_ALL_GROUPS:
+                or ui.get("event") in NOT_ALL_GROUPS or started_by_a_workflow(ui):
             quick += 1
             continue
         if ui["status"] != "completed":

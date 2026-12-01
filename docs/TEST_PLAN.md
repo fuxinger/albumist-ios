@@ -19,7 +19,7 @@
   Durchgang mit 10.000 Fotos und 15 Minuten Messung (rund 45 Minuten, die Vorgaben des
   Workflows; der TestFlight-Lauf startet ihn selbst und lädt nur hoch, wenn er grün ist); der
   **volle Durchgang**
-  mit 50.000 Fotos und 45 Minuten Messung nur **wöchentlich nachts** (Zeitplan Sonntag 00:40 UTC;
+  mit 50.000 Fotos und 45 Minuten Messung nur **wöchentlich nachts** (Sonntag 00:40 UTC, gestartet vom Taktgeber `conductor.yml`;
   läuft erst, wenn der Workflow in `main` ist) und **vor dem Start im App Store**. Pause und
   Fortsetzen prüft der Test nach 200 Fotos oder 2 Minuten der Bildinhalte (seit 9ff0dfc; vorher
   nach einem Zehntel, das der volle Durchgang nie erreichte), also in jedem Durchgang (Simulator

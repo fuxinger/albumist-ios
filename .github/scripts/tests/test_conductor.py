@@ -52,7 +52,7 @@ class FakeClock:
         self.now += dt.timedelta(seconds=seconds)
 
 
-def hop(start, since=None, runs=None, fail=(), quiet=True):
+def hop(start, since=None, runs=None, fail=(), reader=None, hop_minutes=300):
     clock = FakeClock(start)
     github = FakeGitHub(clock, runs, fail)
     said = []
@@ -60,7 +60,7 @@ def hop(start, since=None, runs=None, fail=(), quiet=True):
     conductor.say = said.append
     try:
         checked, problems = conductor.run_clock(t(since) if since else None, clock=clock, sleep=clock.sleep,
-                                                start=github.start, reader=github.reader)
+                                                start=github.start, reader=reader or github.reader, hop_minutes=hop_minutes)
     finally:
         conductor.say = old_say
     return checked, problems, github, clock, said
@@ -131,6 +131,44 @@ class ClockTests(unittest.TestCase):
         self.assertEqual(problems, 0)
         self.assertEqual([(w, when) for w, when, _ in github2.started], [("daily-build.yml", "2026-12-02T03:30:00Z")])
 
+    def test_a_chain_of_days_starts_each_slot_once_on_time(self):
+        # Second review R1: five days of real hops (HOP_MINUTES, hand-over a few minutes later).
+        runs, since, now, starts, problems = {}, "2026-12-01T19:00:00Z", t("2026-12-01T19:03:00Z"), [], 0
+        while now < t("2026-12-06T19:00:00Z"):
+            checked, bad, github, _, _ = hop(conductor.iso(now), since=since, runs=runs, hop_minutes=conductor.HOP_MINUTES)
+            runs, since, problems = github.runs, conductor.iso(checked), problems + bad
+            starts += github.started
+            now = checked + dt.timedelta(minutes=4)
+        expected = [(s.workflow, conductor.iso(m)) for s, m in conductor.occurrences(t("2026-12-01T19:00:00Z"), t("2026-12-06T19:00:00Z"))]
+        self.assertEqual(problems, 0)
+        self.assertEqual([(w, when) for w, when, _ in starts], expected)  # each once, at its minute
+        sunday = [i for w, when, i in starts if w == "ui-stress.yml" and when.startswith("2026-12-06")]
+        self.assertEqual(sunday, [{"night": "true", "photos": "50000", "minutes": "45"}])
+
+    def test_a_gap_is_reported_once_at_any_hop_boundary(self):
+        # R1 (3): the daily build never ran on 1.12.; whatever the hop boundaries, exactly one red.
+        runs = self.night_done("2026-12-01")
+        del runs["daily-build.yml"]
+        for first in ("2026-12-01T06:01:00Z", "2026-12-01T09:00:00Z", "2026-12-01T09:28:00Z"):
+            with self.subTest(first=first):
+                class NoStart(FakeGitHub):
+                    def start(self, slot):
+                        raise conductor.ApiError("blocked")
+                reds, since, now = 0, conductor.iso(t(first) - dt.timedelta(minutes=1)), t(first)
+                while now < t("2026-12-02T00:00:00Z"):
+                    clock = FakeClock(conductor.iso(now))
+                    github = NoStart(clock, runs)
+                    said = []
+                    old, conductor.say = conductor.say, said.append
+                    try:
+                        checked, _ = conductor.run_clock(t(since), clock=clock, sleep=clock.sleep, start=github.start,
+                                                         reader=github.reader, hop_minutes=conductor.HOP_MINUTES)
+                    finally:
+                        conductor.say = old
+                    reds += sum("CONDUCTOR_MISSED daily-build.yml" in line for line in said)
+                    since, now = conductor.iso(checked), checked + dt.timedelta(minutes=3)
+                self.assertEqual(reds, 1)
+
     def test_a_day_without_slots_holds_the_full_hop(self):
         checked, problems, github, clock, said = hop("2026-12-02T09:00:00Z", since="2026-12-02T08:59:00Z",
                                                      runs=self.night_done("2026-12-02"))
@@ -152,16 +190,26 @@ class ClockTests(unittest.TestCase):
         _, _, github, _, _ = hop("2026-12-02T01:05:00Z", since="2026-12-02T01:04:00Z", runs=runs)
         self.assertNotIn("nightly.yml", [w for w, _, _ in github.started])
 
-    def test_a_broken_chain_catches_up_inside_the_window(self):
-        # Restarted by a push at 02:30 after the chain died at 00:00: the slots since 23:30 are
-        # still in their windows (3 hours), so they start now, late.
-        _, problems, github, _, said = hop("2026-12-02T02:30:00Z")
-        self.assertEqual(sorted(w for w, when, _ in github.started if when == "2026-12-02T02:30:00Z"),
-                         ["code-checks.yml", "codeql.yml", "nightly.yml", "ui-stress.yml", "ui.yml"])
-        self.assertIn("late=10800s", "\n".join(said))  # code-checks, 23:30 -> 02:30
-        # The day before (no runs in the fake) was missed: red, once.
-        self.assertGreater(problems, 0)
-        self.assertIn("::error::CONDUCTOR_MISSED", "\n".join(said))
+    def test_a_run_listed_a_little_before_its_slot_counts(self):
+        # R1 (4): clock skew between the API and the runner.
+        runs = {"nightly.yml": [{"id": 5, "event": "workflow_dispatch", "head_branch": "main", "created_at": "2026-12-02T00:59:59Z",
+                                 "actor": {"login": conductor.BOT}}]}
+        _, _, github, _, _ = hop("2026-12-02T01:05:00Z", since="2026-12-02T01:04:00Z", runs=runs)
+        self.assertNotIn("nightly.yml", [w for w, _, _ in github.started])
+
+    def test_a_broken_chain_catches_up_one_at_a_time_and_only_warns_for_the_past(self):
+        # Restarted by a push at 02:29 (no since) after the chain died at 00:00: the slots since
+        # 23:30 are still in their windows (3 hours); they start late, one every RETRY_MINUTES (R1 (9)).
+        _, problems, github, _, said = hop("2026-12-02T02:29:00Z")
+        late = [(w, when) for w, when, _ in github.started if w != "daily-build.yml"]
+        self.assertEqual(sorted(w for w, _ in late), ["code-checks.yml", "codeql.yml", "nightly.yml", "ui-stress.yml", "ui.yml"])
+        times = [t(when) for _, when in late]
+        self.assertTrue(all(b - a >= dt.timedelta(minutes=conductor.RETRY_MINUTES) for a, b in zip(times, times[1:])), late)
+        self.assertIn("late=10740s", "\n".join(said))  # code-checks, 23:30 -> 02:29
+        # The day before (no runs in the fake) was missed before this chain: a warning, not red (R1 (8)).
+        self.assertEqual(problems, 0)
+        self.assertIn("::warning::CONDUCTOR_MISSED", "\n".join(said))
+        self.assertNotIn("::error::", "\n".join(said))
 
     def test_missed_slots_are_red_once_along_the_chain(self):
         runs = self.night_done("2026-12-01")
@@ -169,35 +217,54 @@ class ClockTests(unittest.TestCase):
         # Still inside its window (03:30 to 09:30): started late, not missed.
         _, problems, github, _, _ = hop("2026-12-01T08:00:00Z", since="2026-12-01T07:59:00Z", runs=runs)
         self.assertEqual((problems, [w for w, _, _ in github.started]), (0, ["daily-build.yml"]))
-        # The window closed between the last check (09:29) and now: red.
-        _, problems, github, _, said = hop("2026-12-01T09:31:00Z", since="2026-12-01T09:29:00Z", runs=runs)
-        self.assertEqual((problems, github.started), (1, []))
-        self.assertIn("::error::CONDUCTOR_MISSED daily-build.yml slot=2026-12-01T03:30:00Z", "\n".join(said))
+        runs = self.night_done("2026-12-01")
+        del runs["daily-build.yml"]
+        # Checked last at 06:01 (start failed), now 11:01 at the hop's end: the window closed: red (R1 (3)).
+        actions = conductor.decide(t("2026-12-01T11:01:00Z"), t("2026-12-01T06:01:00Z"), FakeGitHub(FakeClock("2026-12-01T11:01:00Z"), runs).reader(
+            t("2026-11-29T00:00:00Z")))
+        self.assertEqual([(a, s.workflow) for a, s, m, d in actions if a == "missed"], [("missed", "daily-build.yml")])
         # The next hop knows it was reported (since is after the window's end).
         _, problems, _, _, _ = hop("2026-12-01T14:31:00Z", since="2026-12-01T14:31:00Z", runs=runs)
         self.assertEqual(problems, 0)
 
-    def test_a_failed_start_is_red_and_tried_again(self):
-        _, problems, github, _, said = hop("2026-12-02T00:59:00Z", since="2026-12-02T00:58:00Z",
-                                           runs=self.night_done("2026-12-02", but=("nightly.yml", "codeql.yml", "ui.yml",
-                                                                                   "daily-build.yml")),
-                                           fail=("nightly.yml",))
-        self.assertGreaterEqual(problems, 1)
-        self.assertIn("::error::CONDUCTOR_ERROR nightly.yml", "\n".join(said))
-        # Tried again at the next wake (01:30), while its window is open.
-        self.assertIn(("nightly.yml", "2026-12-02T01:30:00Z"), [(w, when) for w, when, _ in github.started])
+    def test_a_failed_start_is_red_and_tried_again_soon(self):
+        # R1 (5): the last slot of the night is tried again after RETRY_MINUTES, not hours later.
+        _, problems, github, _, said = hop("2026-12-02T03:29:00Z", since="2026-12-02T03:28:00Z",
+                                           runs=self.night_done("2026-12-02", but=("daily-build.yml",)),
+                                           fail=("daily-build.yml",))
+        self.assertEqual(problems, 1)
+        self.assertIn("::error::CONDUCTOR_ERROR daily-build.yml", "\n".join(said))
+        self.assertEqual([(w, when) for w, when, _ in github.started], [("daily-build.yml", "2026-12-02T03:35:00Z")])
 
-    def test_unreadable_runs_start_all_the_same(self):
+    def test_unreadable_runs_start_only_what_came_due(self):
         clock = FakeClock("2026-12-02T01:00:00Z")
+
+        def runs_of(workflow):
+            raise conductor.ApiError("GET runs: HTTP Error 502")
+        actions = conductor.decide(clock.now, clock.now - dt.timedelta(minutes=1), runs_of)
+        self.assertEqual([s.workflow for a, s, m, d in actions if a == "start"], ["nightly.yml"])
+        # R1 (4): a second hop that cannot read the list does not start the night again.
+        actions = conductor.decide(t("2026-12-02T03:31:00Z"), t("2026-12-02T03:00:00Z"), runs_of)
+        self.assertEqual([s.workflow for a, s, m, d in actions if a == "start"], ["daily-build.yml"])
+        self.assertTrue({a for a, s, m, d in actions} <= {"start", "unknown"})
+
+    def test_a_crash_while_checking_never_ends_the_hop_early(self):
+        # R1 (2): a cut-off connection (http.client) inside a check is a red line, then the clock
+        # looks again soon and holds its hop; never runs back to back.
+        calls = []
 
         def reader(_):
             def runs_of(workflow):
-                raise conductor.ApiError("GET runs: HTTP Error 502")
+                calls.append(workflow)
+                if len(calls) < 3:
+                    raise ConnectionResetError("reset by peer")
+                return []
             return runs_of
-        actions = conductor.decide(clock.now, clock.now - dt.timedelta(minutes=1), reader(None))
-        starts = [(a, s.workflow) for a, s, m, d in actions if a == "start"]
-        self.assertIn(("start", "nightly.yml"), starts)
-        self.assertTrue(all("unreadable" in d for a, s, m, d in actions))
+        checked, problems, github, _, said = hop("2026-12-02T00:59:00Z", since="2026-12-02T00:58:00Z", reader=reader)
+        self.assertGreaterEqual(problems, 1)
+        self.assertIn("::error::CONDUCTOR_ERROR check at", "\n".join(said))
+        self.assertEqual(conductor.iso(checked), "2026-12-02T05:59:00Z")
+        self.assertIn("nightly.yml", [w for w, _, _ in github.started])
 
     @staticmethod
     def night_done(day, but=()):

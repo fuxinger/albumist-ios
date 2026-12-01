@@ -18,12 +18,11 @@ name: UI stress
 #     night): the small pass, reused when main's content already has a green one (the daily
 #     build's usually), so a quiet night costs no Mac.
 #   - weekly at night and before the App Store launch: the full pass, 50,000 photos and 45 min
-#     of measuring (~1.5 h, up to ~2.5 h when creating the photos is slow). The schedule below
-#     starts it every Sunday night; by hand:
+#     of measuring (~1.5 h, up to ~2.5 h when creating the photos is slow). conductor.yml
+#     starts it every Sunday night (A72); by hand:
 #       gh workflow run ui-stress.yml --ref BRANCH -f photos=50000 -f minutes=45
-# GitHub starts scheduled runs only from the copy of this file on the default branch (main),
-# and they test main's newest commit. Until this file is on main the schedule does nothing, and
-# "Run workflow" (gh workflow run) is not offered either.
+# The passes at night are started on main by conductor.yml (A72), and test main's newest commit.
+# "Run workflow" (gh workflow run) is offered only once this file is on main.
 #
 # Too long for every UI run, so not part of ui.yml: in its group "device conditions" test12
 # skips itself, because only this workflow sets ALBUMIST_STRESS_PHOTOS. Here a skipped test12 is

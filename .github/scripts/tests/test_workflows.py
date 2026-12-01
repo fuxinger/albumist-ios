@@ -1777,11 +1777,19 @@ class ConductorTests(unittest.TestCase):
 
     def test_the_hand_over(self):
         steps = {name: (rule, body) for name, rule, body in job_steps(self.text, "clock")}
-        self.assertEqual(list(steps), ["", "Start each night run at its time", "Hand over to the next run"])
+        self.assertEqual(list(steps), ["Ask for the next run now", "", "Start each night run at its time", "Hand over to the next run"])
+        # Second review R1 (1): the successor is asked for at the start (no checkout needed), so a
+        # run that dies on the way still has one waiting.
+        first = steps["Ask for the next run now"][1]
+        self.assertIn('timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$planned"', first)
+        self.assertIn(f"+{self.conductor.HOP_MINUTES} minutes", first)
+        self.assertIn('date +%s > "$RUNNER_TEMP/conductor-started"', first)
         rule, body = steps["Hand over to the next run"]
         # Also after a red or timed-out clock step, never after a cancel (that is how to stop it).
         self.assertEqual(rule.replace("${{", "").replace("}}", "").strip(), "!cancelled()")
         self.assertIn('gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"', body)
+        # R1 (2): never within 15 minutes of the job's start (no runs back to back).
+        self.assertIn("wait=$((started + 900 - $(date +%s)))", body)
         self.assertIn("SINCE: ${{ steps.clock.outputs.since }}", self.text)
         clock = steps["Start each night run at its time"][1]
         self.assertIn('python3 .github/scripts/conductor.py run --since "$SINCE"', clock)

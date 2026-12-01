@@ -5531,12 +5531,12 @@
         }
       }
     },
-    "Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Bilder und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup." : {
+    "Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Die Fotos selbst und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A small copy of your decisions is part of your device backup, so it survives a move to a new device: rules, exceptions, settings, your own names, your home with its time zone and your own places, which photos belong to which trip, the regions of your photos, chosen suggestions and the history with the album names. Images and recognized text are not part of it. It is protected like your backup."
+            "value" : "A small copy of your decisions is part of your device backup, so it survives a move to a new device: rules, exceptions, settings, your own names, your home with its time zone and your own places, which photos belong to which trip, the regions of your photos, chosen suggestions and the history with the album names. The photos themselves and recognized text are not part of it. It is protected like your backup."
           }
         }
       }

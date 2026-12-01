@@ -1738,8 +1738,9 @@ final class AccessibilityUITests: XCTestCase {
     private func auditMap(_ tag: String, english: Bool) -> Bool {
         let all = app.descendants(matching: .any)["worldmap.all"]
         guard UITestWait.appears(all, "\(tag) map", timeout: 30) else { return false }
-        // pacing: the map's tiles and pins draw after it opens (as the atlas waits for its map)
-        sleep(3)
+        // The map's pins draw after it opens: the first pin, then the screen at rest (no fixed sleep).
+        let pin = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "worldmap.pin.")).firstMatch
+        if !pin.waitForExistence(timeout: 10) { print("UI_FACT \(tag) map: no pin within 10 s, audited as it is") }
         UITestWait.screenAtRest(app, "\(tag) map at rest")
         XCTAssertTrue(app.buttons["worldmap.close"].isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
         check("\(tag) map", english: english)

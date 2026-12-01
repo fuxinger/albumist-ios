@@ -51,7 +51,7 @@ ist gestrichen.
 Bild 1–3 sind, was die Suche zeigt: **was passiert, dass es echt ist, das Wow.**
 
 Warum Bild 7 so heißt (Zweitprüfung 26.11.): „Alles bleibt auf deinem iPhone“ stimmt nicht ganz,
-denn ab Werk gehen für Ortsnamen Koordinaten an Apple (abschaltbar), und die Beschreibung auf
+denn für Ortsnamen können Koordinaten an Apple gehen (beim ersten Start gewählt), und die Beschreibung auf
 derselben Seite sagt das. „Analysiert“ und „nie hochgeladen“ stimmen immer. „Kein Abo“ ist eine
 Preisangabe und gehört nicht ins Bild (Apple, Richtlinie 2.3.7); es steht in Werbetext und
 Beschreibung.

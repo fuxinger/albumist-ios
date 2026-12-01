@@ -1137,22 +1137,30 @@ final class AppModel {
         if !UITestSupport.isRunning { startAnalysis() }
     }
 
-    func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) {
+    /// The end of the onboarding with the place-name choice of the access page (E30-20). The
+    /// choice is stored first: only once it is on disk does the onboarding end and the first run
+    /// start, with the pipeline already holding it, so "Nur Länder und Regionen" never asks Apple
+    /// for a name, in this run or after a relaunch. False when it could not be stored (a full
+    /// disk): the access page stays and says so (second review of A88 (7), finding 2).
+    @discardableResult
+    func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) async -> Bool {
+        var chosen = settings
+        chosen.privacy.allowOnlineGeocoding = onlineGeocoding
+        do {
+            try await store?.setValue(chosen, forKey: Key.settings)
+        } catch {
+            return false
+        }
+        settings = chosen
+        _ = await pipeline?.update(settings: chosen)
+        saveSafetyBackup()
         onboardingDone = true
         phase = .ready
         if access.canRead { LibraryChangeWatcher.shared.start() }
-        // The place-name choice of the access page (E30-20) is stored and reaches the pipeline
-        // before the first run starts, so "Nur Länder und Regionen" never asks Apple for a name.
-        settings.privacy.allowOnlineGeocoding = onlineGeocoding
-        let settings = settings
-        Task {
-            try? await store?.setValue(settings, forKey: Key.settings)
-            _ = await pipeline?.update(settings: settings)
-            saveSafetyBackup()
-            // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
-            // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
-            startAnalysis(scope: scope, cause: .tap)
-        }
+        // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
+        // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
+        startAnalysis(scope: scope, cause: .tap)
+        return true
     }
 
     /// "Nur 2026" or the whole library, also later in Settings and on the overview. A run in

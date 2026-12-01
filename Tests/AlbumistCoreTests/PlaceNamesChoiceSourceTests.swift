@@ -50,17 +50,25 @@ struct PlaceNamesChoiceSourceTests {
         #expect(choice.lowerBound < promise.lowerBound)
     }
 
-    /// The choice is stored and handed to the pipeline before the first run starts: with
-    /// "Nur Länder und Regionen" not one place goes to Apple. The diagnostic report says it.
+    /// The choice is stored first, and only once it is on disk does the onboarding end and the
+    /// first run start, with the pipeline holding it: with "Nur Länder und Regionen" not one
+    /// place goes to Apple, in this run or after a relaunch. Not stored: the page stays and says
+    /// so (second review, finding 2). The diagnostic report names the setting. The run itself:
+    /// `AppModelPlaceNamesChoiceTests` (Mac).
     @Test func theChoiceReachesTheFirstRun() throws {
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"), keepStrings: true)
-        let finish = try #require(AppSource.body(of: "func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool)", in: model))
-        let set = try #require(finish.range(of: "settings.privacy.allowOnlineGeocoding = onlineGeocoding"))
-        let store = try #require(finish.range(of: "await store?.setValue(settings, forKey: Key.settings)"))
-        let update = try #require(finish.range(of: "await pipeline?.update(settings: settings)"))
-        let run = try #require(finish.range(of: "startAnalysis(scope: scope, cause: .tap)"))
-        #expect(set.lowerBound < store.lowerBound && store.lowerBound < update.lowerBound && update.lowerBound < run.lowerBound,
-                "\(finish)")
+        let finish = try #require(AppSource.body(of: "func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) async -> Bool",
+                                                 in: model))
+        let steps = ["chosen.privacy.allowOnlineGeocoding = onlineGeocoding", "try await store?.setValue(chosen, forKey: Key.settings)",
+                     "return false", "await pipeline?.update(settings: chosen)", "onboardingDone = true",
+                     "startAnalysis(scope: scope, cause: .tap)"]
+        let places = try steps.map { step in try #require(finish.range(of: step), "\(step)").lowerBound }
+        #expect(places == places.sorted(), "\(finish)")
         #expect(model.contains("place names online \\(settings.privacy.allowOnlineGeocoding)"))
+        let view = try Self.onboarding()
+        let start = try #require(AppSource.body(of: "private func start()", in: view))
+        #expect(start.contains("if await !model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames) {"), "\(start)")
+        #expect(start.contains("notStored = true"), "\(start)")
+        #expect(start.contains("starting = false"), "\(start)")
     }
 }

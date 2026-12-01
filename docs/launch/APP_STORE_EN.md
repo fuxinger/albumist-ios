@@ -11,7 +11,7 @@ speaks as "I"; button names exactly as in the app.
 Privacy wording (same as the German page): "Albumist never uploads your photos" or "No photo is
 ever uploaded" (the app's words) and "all analysis happens on your iPhone", never "everything
 stays on your iPhone" or "no photo ever leaves your iPhone". Place-name lookups send coordinates
-and the language for place names to Apple by default (can be turned off), the map loads map
+and the language for place names to Apple if the user chooses it at first launch (can be changed), the map loads map
 images from Apple, and with iCloud Photos the photos are in iCloud anyway.
 
 Wording check in the code: `Tests/AlbumistCoreTests/PromiseWordingTests.swift` compares the

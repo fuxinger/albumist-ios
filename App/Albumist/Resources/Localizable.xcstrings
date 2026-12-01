@@ -16860,6 +16860,16 @@
           }
         }
       }
+    },
+    "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice could not be saved. Free up some storage and try again."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

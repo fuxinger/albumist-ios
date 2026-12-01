@@ -127,6 +127,23 @@ struct PromiseWordingTests {
         }
     }
 
+    /// E30-20 (1.12.2026): the place-name lookups are a choice on the first start with nothing
+    /// preselected, so no text says they are on by default; and none says the absolute "your
+    /// photos stay on your device" (V-04: sharing and iCloud Photos take photos elsewhere).
+    /// Second review of A88 (7): the review notes and store texts still said "(the default)".
+    @Test func noTextSaysPlaceNamesAreOnByDefault() throws {
+        let paths = Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md"]
+        for path in paths {
+            let text = try Self.flat(path)
+            for wrong in ["ab Werk eingeschaltet", "ab Werk an und", "an (ab Werk)", "Ab Werk gehen für Ortsnamen", "This is on by default",
+                          "is on (the default)", "to Apple by default", "Deine Fotos bleiben auf deinem Gerät",
+                          "Your photos stay on your device", "keinen erkannten Text und keine Koordinaten",
+                          "no recognized text and no coordinates"] {
+                #expect(!text.contains(wrong), "\(path): \(wrong)")
+            }
+        }
+    }
+
     @Test func onboardingSaysWhatLeavesTheDevice() throws {
         let onboarding = Self.withoutComments(try Self.text("App/Albumist/Views/OnboardingView.swift"))
         #expect(onboarding.contains("Kein Foto wird hochgeladen."))
@@ -153,9 +170,11 @@ struct PromiseWordingTests {
                              "und die Sprache der Ortsnamen", "IP-Adresse"]),
         ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – ob das geschieht, wählst du beim ersten Start",
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und keine Namen", "IP-Adresse",
-                                               "Einstellungen › Datenschutz › Orte online genauer bestimmen"]),
+                                               "Einstellungen › Datenschutz › Orte online genauer bestimmen",
+                                               "Die Kopie enthält keine Fotos und keinen erkannten Text; geschützt ist sie wie dein Backup."]),
         ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesEN). You choose whether this happens at first launch",
-                                           "only coordinates and the language for place names, no photos and no names", "IP address"]),
+                                           "only coordinates and the language for place names, no photos and no names", "IP address",
+                                           "The copy contains no photos and no recognized text; it is protected like your backup."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesDE) – das kannst du in der App ausschalten.",
                                          "<h3>Länder, auf Wunsch auch Städte</h3>"]),
         ("website/pages/en/index.html", ["No photo is ever uploaded.", "\(placeNamesEN); you can turn this off in the app.",

@@ -40,6 +40,8 @@ struct OnboardingView: View {
     @State private var starting = false
     /// "Wie genau sollen deine Orte sein?": nil until the user chooses (no choice made for them).
     @State private var placeNames: Bool?
+    /// The choice could not be stored (a full disk): said above the button, nothing starts.
+    @State private var notStored = false
 
     var body: some View {
         NavigationStack(path: $path) { // Own path: the onboarding pages only, no PushLink (navigation_rule.py OWN_STACKS).
@@ -75,7 +77,15 @@ struct OnboardingView: View {
     private func start() {
         guard !starting, let placeNames else { return }
         starting = true
-        model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames)
+        notStored = false
+        Task {
+            // Not stored (a full disk): the page stays, says so, and the button can be tapped again.
+            if await !model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames) {
+                notStored = true
+                starting = false
+                AccessibilityNotification.Announcement(String(localized: "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal.")).post()
+            }
+        }
     }
 
     /// "Weiter": the iOS question; with access (full or limited) the analysis starts at once.
@@ -154,7 +164,13 @@ struct OnboardingView: View {
         } else {
             VStack(spacing: Theme.Spacing.s) {
                 // Waits for the place-name choice, and says so (a grey button alone gives no reason).
-                if placeNames == nil {
+                if notStored {
+                    Text("Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal.")
+                        .font(.footnote).foregroundStyle(.noteText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("access.notStored")
+                } else if placeNames == nil {
                     Text("Wähle zuerst, wie genau deine Orte sein sollen.")
                         .font(.footnote).foregroundStyle(.noteText)
                         .multilineTextAlignment(.center)
@@ -188,6 +204,7 @@ struct OnboardingView: View {
 private struct PlaceNamesChoice: View {
     @Binding var choice: Bool?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
 
@@ -199,7 +216,7 @@ private struct PlaceNamesChoice: View {
             VStack(spacing: 0) {
                 row(online: true, title: "Mit Städten, Karte und Reise-Filmen",
                     note: "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
-                Divider().padding(.leading, 52)
+                Divider().padding(.leading, typeSize.isAccessibilitySize ? Theme.Spacing.l : 52)
                 row(online: false, title: "Nur Länder und Regionen",
                     note: "Dein Gerät erkennt sie selbst. Keine Städte und Reise-Filme, statt der Karte ein Länder-Atlas.")
             }
@@ -217,7 +234,8 @@ private struct PlaceNamesChoice: View {
     private func row(online: Bool, title: LocalizedStringKey, note: LocalizedStringKey) -> some View {
         let chosen = choice == online
         return Button { choice = online } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
+            // At the accessibility sizes the circle stands above the words, which keep the width.
+            AdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
                 Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(chosen ? Theme.accent : Theme.noteText)

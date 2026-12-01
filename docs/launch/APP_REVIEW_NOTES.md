@@ -36,7 +36,7 @@ Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startse
 Albumist finds the trips, places, and other themes in the user’s own photo library and, after showing a preview, creates real albums for them in the Photos app. Everything can be undone. All analysis happens on the device; there is no account and no developer server.
 
 See everything in about one minute:
-1. Launch the app, tap “Let’s Go”, then “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
+1. Launch the app, tap “Let’s Go”, choose “With Cities, Map and Trip Movies” (the map and trip movies need it), then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the analysis finds nothing to suggest (for example, only a few photos, or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds of analysis, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, look at the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away and then shows “Undo”; anything that changes one of the user’s own albums always shows the preview first.
 4. “Undo” on the result card reverts everything. Albums › “History and Undo” lists exactly what was done.
@@ -44,7 +44,7 @@ See everything in about one minute:
 
 Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (chosen at first launch, nothing is preselected), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
@@ -62,7 +62,8 @@ einer Vorschau echte Alben in der Fotos-App an. Alles lässt sich rückgängig m
 läuft auf dem Gerät; es gibt kein Konto und keinen Server des Entwicklers.
 
 **Alles in etwa einer Minute sehen**
-1. App starten, auf „Los geht’s“ und dann auf „Weiter“ tippen. Wenn iOS nach dem Fotozugriff fragt,
+1. App starten, auf „Los geht’s“ tippen, „Mit Städten, Karte und Reise-Filmen“ wählen (Karte und Film brauchen es),
+   dann „Weiter“. Wenn iOS nach dem Fotozugriff fragt,
    „Vollen Zugriff erlauben“ wählen (Alben lassen sich nur mit vollem Zugriff anlegen). Die Analyse
    beginnt gleich.
 2. Findet die Analyse nichts vorzuschlagen (etwa weil das Gerät nur wenige Fotos hat oder keine mit
@@ -91,7 +92,7 @@ Nicht-Verbrauchsartikel) hebt die Grenze auf; er wird mit dieser Version eingere
 wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion.
 
 **Datenschutz:** Fotos werden nie hochgeladen, die Analyse läuft auf dem Gerät. Ist „Orte online
-genauer bestimmen“ an (ab Werk), gehen Koordinaten und die Sprache der Ortsnamen an Apples
+genauer bestimmen“ an (beim ersten Start gewählt, ohne Vorbelegung), gehen Koordinaten und die Sprache der Ortsnamen an Apples
 Kartendienst, um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
 „Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
@@ -147,7 +148,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | Zeit | Bild | Was zu sehen sein muss |
 |---|---|---|
 | 0–8 s | Start mit App-Symbol und Versprechen, „Los geht’s“ | Das Versprechen: Fotos werden nicht hochgeladen |
-| 8–15 s | „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
+| 8–15 s | „Mit Städten, Karte und Reise-Filmen“, „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
 | 15–30 s | Startseite während der Analyse | Fortschritt, die eigenen Fotos im Mosaik, die ersten Reisen |
 | 30–40 s | Eine Reise-Karte öffnen, Fotos nach Tagen, Fotos wischen | Echte Reisen mit Ort und Datum |
 | 40–50 s | Startpaket, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |

@@ -60,7 +60,7 @@ Albumist feels like part of iOS: Siri checks for new photos, Spotlight finds cou
 (985 Zeichen; die Karte ist seit 30.11. in jeder Fassung, #51.)
 
 Warum so formuliert (Zweitprüfung 26.11.): „without uploading a single photo“ statt „without a
-single photo leaving the device“, weil ab Werk Koordinaten für Ortsnamen an Apple gehen und
+single photo leaving the device“, weil Koordinaten für Ortsnamen an Apple gehen können und
 iCloud-Fotos Fotos ohnehin in iCloud hält; „Upload“ stimmt immer. „can follow“ las sich wie
 „kommt in einem späteren Update“, darum „can get albums too“. „favorite places“ → „frequent
 places“ (so heißt die Funktion). „the Photos app“ statt „Apple Photos“: So schreibt Apples

@@ -1289,9 +1289,6 @@ class DocsOnlyCommandTests(unittest.TestCase):
         self.assertIn("not readable", log)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 # A75 (1.12.2026): the key of core-macos. TEST_ONLY changes a UI test only: the same core key as HEAD.
 CORE = ui_groups.core_fingerprint(TEST_ONLY)
@@ -1467,3 +1464,21 @@ class CoreReuseTests(CommandTests):
                 with contextlib.redirect_stdout(io.StringIO()) as log:
                     self.assertEqual(ui_evidence.main(["gate", "--core", *wrong]), 1)
                 self.assertIn("--core is for a full run with core-macos", log.getvalue())
+
+
+class CoreJobsOfRealRunsTests(unittest.TestCase):
+    """classify_core on real core-macos jobs (fixtures/a75/core-jobs.json: GitHub's answers, cut to
+    the fields it reads). Rule of 30.11.2026 (Z26): a new check is tested on real output, green and
+    red. A job from before a test step existed, or one that got no Mac, is no result."""
+
+    def test_real_jobs(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "core-jobs.json"),
+                  encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        expected = {"green_46540643115": "green", "green_before_the_screen_images_step_46336722674": "none",
+                    "red_test_46341539415": "red", "red_build_46324982847": "red", "no_mac_46443587120_attempt_1": "none"}
+        self.assertEqual({name: ui_evidence.classify_core(job) for name, job in jobs.items()}, expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

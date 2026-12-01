@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 1.12. Beispielfotos für App-Prüfer (A82, R-01, R-02, E30-13): Die Beispielfotos ergeben eine Reise mit drei Orten
+  in den Dolomiten, die als Film läuft. Angeboten werden sie auch, wenn die Analyse nichts vorzuschlagen hat (etwa bei
+  vielen Fotos ohne Ort), nur für die ganze Mediathek. Der ungenutzte Karten-Prototyp ist entfernt (V-12); Datenschutz,
+  Prüfnotizen und Start-Checkliste nennen keine Apple-Schnittstellen mehr (R-05).
 - 30.11. Bedienbarkeit (Entwürfe von Fuchs freigegeben 29. und 30.11., noch in keinem Build): Vor dem ersten
   sortierten Foto nennt die Startseite die offenen Vorschläge statt „0 von N“ oder „Nichts zu sortieren“ (A54);
   das Ergebnis nennt den Ordner der neuen Alben (A55); der Freischalt-Knopf zeigt den Preis aus dem App Store (A56);

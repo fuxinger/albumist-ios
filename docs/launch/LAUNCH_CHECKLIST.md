@@ -37,7 +37,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Familienfreigabe: nach Entscheidung einschalten (die App zählt geteilte Käufe schon mit).
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
-      die Sprache der Ortsnamen an Apples eigenen Kartendienst (`CLGeocoder`), nicht an uns; mit demselben Schalter lädt die Karte
+      die Sprache der Ortsnamen an Apples eigenen Kartendienst, nicht an uns; mit demselben Schalter lädt die Karte
       „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele; keine Fotos und keine Namen); der Kauf läuft über Apple; die Diagnose teilt
       der Nutzer nur selbst über das Teilen-Menü (freiwillige Support-Anfrage, keine laufende Erfassung).
       Keine Tracking-Domains, kein Werbe-SDK. Datenschutz-URL eintragen (siehe unten).
@@ -88,6 +88,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
       anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).
+      Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“ bietet denselben Knopf.
 - [ ] Ab dem ersten Update: „Phasenweise Veröffentlichung für automatische Updates“ einschalten, täglich
       Abstürze und Rezensionen ansehen, bei Problemen pausieren (`docs/launch/PHASED_RELEASE.md`). Die
       Bewertungsbitte kommt nur nach neuen Alben ohne Fehler, höchstens einmal je Version

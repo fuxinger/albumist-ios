@@ -22,6 +22,17 @@
       "finding": "Z38 (zweites Mal nach Z9)",
       "evidence": "Lauf 46179044148 Job 141089581869 (28.11.2026, Flick 1 ohne Wirkung, Mac-Last Median 292, hoechstens 633) und Lauf 46577810046 Job 142408242522 (1.12.2026, PR #63 ohne App- oder Testaenderung: XCTests Wisch kam erst nach 125 s an, Mac-Last Median 222, hoechstens 624)",
       "since": "2026-12-01 Bau-Strecke"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.",
+      "jobs": [
+        142408242522,
+        142475846097
+      ],
+      "finding": "Z38 (drittes Mal an derselben Stelle, neuer Text)",
+      "evidence": "Lauf 46577810046 Job 142408242522 (1.12.2026, PR #63 ohne App- oder Testaenderung: XCTests Wisch 2 kehrte erst nach 125 s zurueck) und Lauf 46598542614 Job 142475846097 (1.12.2026, PR #64, Foto-Ansicht nicht geaendert: nach Wisch 1 (965 ms) kehrte XCTests Wisch 2 nicht zurueck, Abbruch nach 6,5 Min.; die App lief weiter, ihr Hauptthread-Waechter meldete in dieser Zeit keinen Stau)",
+      "since": "2026-12-01 Karte"
     }
   ]
 }

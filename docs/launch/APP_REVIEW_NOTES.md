@@ -2,7 +2,7 @@
 
 Stand 29.11.2026 (Ablauf und Knopfnamen mit der App in `main` abgeglichen; Englisch lektoriert
 und unabhängig zweitgeprüft am 26.11.). In App Store Connect unter „App Review Information →
-Notes“ **nur den englischen Block** einfügen: 3.803 Zeichen, Grenze 4.000
+Notes“ **nur den englischen Block** einfügen: 3.820 Zeichen, Grenze 4.000
 (der Video-Link ersetzt noch `[LINK-VIDEO]`; vor dem Einfügen nachzählen). Das Feld ist reiner
 Text: Darum steht der Block ohne Fettdruck, ohne Code-Schrift und ohne Zeilenumbrüche mitten im
 Satz; mit der Kopieren-Taste des Blocks kopieren. Der deutsche Teil ist die Übersetzung zum
@@ -37,14 +37,14 @@ Albumist finds the trips, places, and other themes in the user’s own photo lib
 
 See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, then “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
-2. If the device has only a few photos, or none with location data, there is nothing to suggest yet. The start page (“Suggestions”) then says so (“Not Enough Photos Yet” or “No Photos Yet”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
+2. If the analysis finds nothing to suggest (for example, only a few photos, or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds of analysis, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, look at the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away and then shows “Undo”; anything that changes one of the user’s own albums always shows the preview first.
 4. “Undo” on the result card reverts everything. Albums › “History and Undo” lists exactly what was done.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes all of the app’s sample photos, including edited ones and ones added to other albums, plus the albums made only from them. The app finds these photos by their stored identifiers; iOS asks for confirmation, and the photos then stay in Recently Deleted for 30 days. No other photos or albums are touched. Removing needs full photo access and isn’t possible while albums are being created; the app says so if needed.
 
 Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoder (CLGeocoder) to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (the default), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can keep going after the user leaves the app; the system shows its progress on the Lock Screen and can stop it at any time. A local “Analysis complete” notification is sent only if the user has allowed notifications for the app. Nothing runs on a server.
 
@@ -65,10 +65,11 @@ läuft auf dem Gerät; es gibt kein Konto und keinen Server des Entwicklers.
 1. App starten, auf „Los geht’s“ und dann auf „Weiter“ tippen. Wenn iOS nach dem Fotozugriff fragt,
    „Vollen Zugriff erlauben“ wählen (Alben lassen sich nur mit vollem Zugriff anlegen). Die Analyse
    beginnt gleich.
-2. Hat das Gerät nur wenige Fotos oder keine mit Ortsangabe, gibt es noch nichts vorzuschlagen.
-   Die Startseite „Vorschläge“ sagt das („Noch zu wenige Fotos“ / „Noch keine Fotos“) und bietet **„Mit
-   Beispielfotos ausprobieren“** an. Vorher erklärt die App, dass die Beispielfotos wirklich in
-   der Fotomediathek angelegt werden (nur dort kann sie Alben daraus anlegen). Die Bilder erzeugt
+2. Findet die Analyse nichts vorzuschlagen (etwa weil das Gerät nur wenige Fotos hat oder keine mit
+   Ortsangabe), sagt die Startseite „Vorschläge“ das (etwa „Noch zu wenige Fotos“ oder „Fotos ohne Ort“)
+   und bietet **„Mit Beispielfotos ausprobieren“** an. Vorher erklärt die App, dass die
+   Beispielfotos wirklich in der Fotomediathek angelegt werden (nur dort kann sie Alben daraus
+   anlegen). Die Bilder erzeugt
    die App selbst: 78 Bilder aus dem Alltag zu Hause und von vier Reisen (Rom, Dolomiten,
    Lissabon, Kopenhagen), jedes mit Datum und Ort.
 3. Nach wenigen Sekunden Analyse zeigt die Startseite Vorschläge als Fotokarten. Auf das
@@ -91,7 +92,7 @@ wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion
 
 **Datenschutz:** Fotos werden nie hochgeladen, die Analyse läuft auf dem Gerät. Ist „Orte online
 genauer bestimmen“ an (ab Werk), gehen Koordinaten und die Sprache der Ortsnamen an Apples
-Kartendienst (CLGeocoder), um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
+Kartendienst, um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
 „Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
 sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
@@ -121,7 +122,7 @@ ist „History and Undo“. Schritt 5 entwirrt.
 
 Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.): Kartenbilder kommen jetzt von
 „Apple’s map service“ / „Apples Kartendienst“, ohne den Namen von Apples Karten-Framework
-(`PromiseWordingTests` lässt ihn hier nicht zu, weil die Ortsnamen über `CLGeocoder` kommen).
+(`PromiseWordingTests` lässt in diesen Texten keinen Namen einer Apple-Schnittstelle zu, R-05: die Technik dahinter wechselt, A79).
 „Full version“ → „Full Version“ wie in der App ab dem Design-Paket.
 
 Abgleich mit der App in `main` (29.11.): Der Ablauf folgt der Design-Welle (ohne Bereiche und

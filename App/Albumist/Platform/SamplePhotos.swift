@@ -7,8 +7,9 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// "Mit Beispielfotos ausprobieren" (plugin review K6, option 1, Fuchs 16.11.2026): for an
-/// empty or nearly empty library (an App Review device, a new iPhone), Albumist adds a small
-/// set of sample photos with dates and places, so everything it does can be tried at once.
+/// empty or nearly empty library (an App Review device, a new iPhone), and for one the analysis
+/// has nothing to suggest for (E30-13, `SampleLibrary.isOffered`), Albumist adds a small set of
+/// sample photos with dates and places, so everything it does can be tried at once.
 /// Part of the shipped app; the simulator's own demo library (`DemoLibrary`) stays separate.
 ///
 /// - The photos really go into Photos (only there can Albumist make albums of them). The

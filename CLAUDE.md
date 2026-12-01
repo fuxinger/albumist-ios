@@ -41,9 +41,12 @@ dem Koordinator (E30-15).
   (Apple-Mitgliedschaft, Gewerbe).
 - Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12, `docs/DECISIONS.md`); neue
   Ideen kommen auf die Liste „Später / 1.1“. Ausnahmen beschließt nur Fuchs, jede steht in `docs/DECISIONS.md`:
-  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80) und E30-16 (Städtereisen als Film A91,
+  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80), E30-16 (Städtereisen als Film A91,
   Film-Angebot nach der ersten Analyse A92, Reisepass A93, jeweils zuerst als Entwurf für Fuchs; Teilen als Video nur,
-  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94). Sonst bleibt der Umfang eingefroren.
+  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94) und E30-17 (Albumist als Reise-App,
+  die Alben als Zusatz, die nicht vernachlässigt werden: Startseite „Reisen“ mit neuem Willkommenstext A95,
+  Store-Seite A96, Album am Filmende A97, jeweils zuerst als Entwurf; das Kaufmodell nur prüfen, ändern nur mit
+  Fuchs, A98). Sonst bleibt der Umfang eingefroren.
 - Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alle Ausnahmen sind fertig,
   bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
   kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.

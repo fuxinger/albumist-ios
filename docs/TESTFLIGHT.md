@@ -870,7 +870,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   ein Wackler auf einem Inhalt, den der volle Lauf von PR #53 grün getestet hatte (Lauf 46487845723). So ein Wackler
   erscheint seitdem nicht mehr als „Rot auf main“, sondern im nächtlichen Mac-Job (`nightly.yml`: sauberer Build und
   alle App-Tests auf `main`, jede Nacht) oder in einem späteren Lauf mit anderem Inhalt; er wird gezählt und repariert
-  (Befund Z34). Zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
+  (Befund Z34). So entschieden vom Koordinator am 1.12.2026 (`docs/DECISIONS.md`); zurück auf den alten Stand geht es
+  mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
 - **Nachtlauf von Hand** (für A72): `ui.yml` hat die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,

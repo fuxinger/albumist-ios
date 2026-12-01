@@ -947,7 +947,7 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
 ## Kandidaten-Stopp: nach dem Release-Kandidaten nur Fehlerkorrekturen (Fuchs 1.12.2026, E30-15)
 
 Der **Release-Kandidat** ist der Build des großen Tors, der eingereicht werden soll; wann es so weit ist, sagt Fuchs.
-Alle Ausnahmen vom eingefrorenen Umfang (E30-5, E30-12, E30-16) sind fertig, bevor er entsteht. Danach kommen nach
+Alle Ausnahmen vom eingefrorenen Umfang (E30-5, E30-12, E30-16, E30-17) sind fertig, bevor er entsteht. Danach kommen nach
 `main` nur Fehlerkorrekturen (Prüfbefund D-04). Neue Technik, eine neue Xcode-Version und Funde des Wächters gegen
 veraltete Schnittstellen (A81) gehen in 1.0.1. Eingereicht wird nur ein Stand, der F1–F13 selbst erfüllt (Umfang 1.0
 in `docs/DECISIONS.md`). Was eine Änderung danach neu starten lässt (Tabelle: Bau-Strecke 1.12.2026 nach D-04, der

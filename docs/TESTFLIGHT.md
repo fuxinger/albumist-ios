@@ -865,12 +865,14 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   älteren. Ist die API nicht lesbar, läuft der Job. **Grenzen:** Der Text-Export für Übersetzungen kommt dann aus
   dem nächsten TestFlight-Lauf (Tagesbuild). Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt)
   verlangt den Mac-Job auf genau dem Commit: dann CI von Hand auf ihm starten.
-  **Was dabei wegfällt** (Zweitprüfung 1.12.2026): Von 23 CI-Läufen auf `main` seit 27.11. wären 15 entfallen, darunter
-  der einzige rote Mac-Job auf `main` in dieser Zeit (Lauf 46505258952, `ScreenImageTests` mainScreens en-light-375),
-  ein Wackler auf einem Inhalt, den der volle Lauf von PR #53 grün getestet hatte (Lauf 46487845723). So ein Wackler
-  erscheint seitdem nicht mehr als „Rot auf main“, sondern im nächtlichen Mac-Job (`nightly.yml`: sauberer Build und
-  alle App-Tests auf `main`, jede Nacht) oder in einem späteren Lauf mit anderem Inhalt; er wird gezählt und repariert
-  (Befund Z34). So entschieden vom Koordinator am 1.12.2026 (`docs/DECISIONS.md`); zurück auf den alten Stand geht es
+  **Was dabei wegfällt** (Zweitprüfung 1.12.2026, an den echten Läufen nachgerechnet): Weil 6 der 12 Merges oben
+  `ci.yml` änderten, entfallen in der Messzeit nur 6 Läufe, rund 168 statt 352 Mac-Minuten (etwa 40 am Tag; mehr, sobald
+  sich `ci.yml` seltener ändert); von 23 CI-Läufen auf `main` seit 27.11. 9 statt 15. Der einzige rote Mac-Job auf
+  `main` in dieser Zeit (Lauf 46505258952, `ScreenImageTests` mainScreens en-light-375, ein Wackler auf einem Inhalt,
+  den der volle Lauf von PR #53 grün getestet hatte, Lauf 46487845723) wäre trotzdem gelaufen, denn #53 änderte
+  `ci.yml`. Wackelt ein Test nach einem Merge ohne `ci.yml`, erscheint das nicht mehr als „Rot auf main“, sondern im
+  nächtlichen Mac-Job (`nightly.yml`: sauberer Build und alle App-Tests auf `main`, jede Nacht) oder in einem späteren
+  Lauf mit anderem Inhalt; der Wackler wird gezählt und repariert (Befund Z34). So entschieden vom Koordinator am 1.12.2026 (`docs/DECISIONS.md`); zurück auf den alten Stand geht es
   mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
 - **Nachtlauf von Hand** (für A72): `ui.yml` hat die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard

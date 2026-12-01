@@ -548,8 +548,8 @@ class RedFromTheLogTests(unittest.TestCase):
         ui_evidence.report_only_entries()
 
     def test_a_report_only_entry_holds_seven_days_unless_the_owner_extends_it(self):
-        """Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds at most 7 days after its
-        date; then the same red is red again. Only the owner extends it (extended_until with his
+        """Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds 7 calendar days counting
+        its date; then the same red is red again. Only the owner extends it (extended_until with his
         words), and an entry without a date, or an extension without his words, is refused."""
         entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
                  "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry",
@@ -1506,11 +1506,24 @@ class CoreJobsOfRealRunsTests(unittest.TestCase):
                     "red_test_46341539415": "red", "red_build_46324982847": "red", "no_mac_46443587120_attempt_1": "none"}
         self.assertEqual({name: ui_evidence.classify_core(job) for name, job in jobs.items()}, expected)
 
+    def time_limit_job(self, name):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "time-limit-jobs.json"),
+                  encoding="utf-8") as f:
+            return json.load(f)["jobs"][name]
+
+    def test_a_real_job_that_waited_long_for_a_mac_is_no_result(self):
+        """Zweitprüfung A75, Runde 2, N2: no runner for 54.7 minutes, then cancelled; GitHub gives no
+        steps and started_at = created_at. The wait is no hang (earlier_attempts.py: machinery)."""
+        job = self.time_limit_job("no_mac_142037310657")
+        self.assertEqual((job["conclusion"], job["steps"], job["started_at"]), ("cancelled", [], job["created_at"]))
+        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
+        self.assertEqual(ui_evidence.classify_core(job), "none")
+        waited = dict(core_job("cancelled", end="2026-11-19T12:23:00Z"), steps=[])  # 83 minutes without a Mac
+        self.assertEqual(ui_evidence.classify_core(waited), "none")
+
     def test_a_real_job_its_time_limit_stopped_is_red(self):
         """Zweitprüfung A75, S1: GitHub's own answer for a job that ran into its time limit."""
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "timed-out-job.json"),
-                  encoding="utf-8") as f:
-            job = json.load(f)["jobs"]["timed_out_141422545063"]
+        job = self.time_limit_job("timed_out_141422545063")
         self.assertEqual(job["conclusion"], "cancelled")
         self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
         self.assertEqual(ui_evidence.classify_core(job), "red")

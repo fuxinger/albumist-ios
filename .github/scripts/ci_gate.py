@@ -4,7 +4,8 @@ Used before a release tag (release.yml, without waiting). Green means:
   1. The newest CI run (ci.yml) for exactly this commit succeeded, and the job
      "iOS build and tests (macOS)" really ran and succeeded in it or in an earlier run of the
      same commit. When it was skipped everywhere (only documentation changed since the last
-     tested commit), there is nothing new to ship.
+     tested commit, or the merged pull request's full UI run had passed exactly this content,
+     A75), the gate is not green: start CI by hand on the commit.
      No CI run of this commit may have been red or re-run ("Re-run failed jobs" or a new run
      on the same commit never turns a red green; Fable P5-01).
   2. The newest UI flow run (ui.yml) for exactly this commit succeeded too, and no UI flow run

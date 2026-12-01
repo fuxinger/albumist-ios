@@ -91,9 +91,9 @@ key (recomputed from git, as for a group) and no red at all; otherwise core=run.
 the reuse: the job runs again and, as before A75, its own result decides (`gate --core`: the
 job of this run when it ran here, its attempts as earlier_attempts.py reads them; a reused green
 only while the key still has no red). Green: the job succeeded and each of its test steps
-(CORE_TEST_STEPS) passed. Red: it failed or ran out of time in a step that is not machinery
-(earlier_attempts.py). Everything else (a cancel, no runner, a simulator that did not boot) is no
-result.
+(CORE_TEST_STEPS) passed. Red: it failed in a step that is not machinery (earlier_attempts.py), or
+it ran into its time limit (GitHub: "cancelled"). Everything else (a newer push's cancel, no runner
+however long the job waited for one, a simulator that did not boot) is no result.
 
 Fails safe: when the API does not answer, `plan` runs every group and `gate` fails (re-run the
 gate job then).
@@ -271,8 +271,10 @@ def classify_core(job: dict) -> str:
     red there only keeps its green from being reused, and the job's own steps say it. GitHub ends a
     job its time limit stopped as "cancelled" (job 141422545063: "exceeded the maximum execution
     time", its running step "failure"), a newer push's cancel marks the running step "cancelled":
-    a job that ran into CORE_TIMEOUT_MINUTES or has a failed step that is no machinery is red
-    (Zweitprüfung A75, S1: a hang must never let an older green of its key be reused)."""
+    a job that ran steps into CORE_TIMEOUT_MINUTES or has a failed step that is no machinery is red
+    (Zweitprüfung A75, S1: a hang must never let an older green of its key be reused). A job no
+    runner took has no steps and started_at = created_at: its wait is no hang (Runde 2, N2; job
+    142037310657 waited 54.7 minutes)."""
     if job.get("status") not in (None, "completed"):
         return "none"
     if job.get("conclusion") == "success":
@@ -283,8 +285,8 @@ def classify_core(job: dict) -> str:
         return "red" if failed and not all(earlier_attempts.is_machinery(s) for s in failed) else "none"
     if job.get("conclusion") == "cancelled":
         failed = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") == "failure"]
-        if ran_out_of_time(job, CORE_TIMEOUT_MINUTES) or (failed and not all(earlier_attempts.is_machinery(s)
-                                                                             for s in failed)):
+        if (job.get("steps") and ran_out_of_time(job, CORE_TIMEOUT_MINUTES)) or (
+                failed and not all(earlier_attempts.is_machinery(s) for s in failed)):
             return "red"
     return "none"
 
@@ -376,8 +378,8 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 #   - any line that ui_tests.py does not count as real (ui_tests.REAL), and is no crash report,
 #     no XCTest restart and no hang.
 # Every failed test needs at least one listed error line, and no test may start and never end.
-# Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds at most REPORT_ONLY_DAYS days
-# after its date (`since`, which starts with YYYY-MM-DD); then its test is hard again, unless the
+# Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds REPORT_ONLY_DAYS calendar days
+# counting its date (`since`, which starts with YYYY-MM-DD; none before it); then its test is hard again, unless the
 # owner extended it (`extended_until` YYYY-MM-DD, with `extended_by`: his words and their date). An
 # expired entry turns no red into a report. A build for testers or the App Store (the big gate of
 # TestFlight, `gate --testers`) needs an empty list, or the owner's release of every entry for it

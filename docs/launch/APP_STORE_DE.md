@@ -95,8 +95,8 @@ Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurüc
 ERST ANSEHEN, DANN ANLEGEN
 Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du bestätigst, ändert sich etwas.
 
-DU KANNST ES RÜCKGÄNGIG MACHEN
-Eine Liste zeigt genau, was angelegt wurde, und „Rückgängig machen“ nimmt zurück, was Albumist angelegt hat; was ausnahmsweise bleibt, sagt dir die App. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
+ANDERS ÜBERLEGT?
+Eine Liste zeigt genau, was Albumist angelegt hat, und „Rückgängig machen“ nimmt es zurück. Bleibt doch etwas, sagt dir die App das. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 DEINE WELT
 Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reise-Atlas mit allen Ländern, als Bild zum Teilen.
@@ -158,7 +158,7 @@ Nach der unabhängigen Zweitprüfung (26.11.):
   „Unbegrenzte Alben“ (aus dem Englischen übersetzt).
 - Kleinigkeiten: „analysiert die App weiter“ (vorher zwei „es“ mit verschiedenem Bezug), „Neue
   Fotos sortierst du … ein“ (den Fingertipp macht der Mensch), „statt sie doppelt anzulegen“,
-  „ALLES LÄSST SICH RÜCKGÄNGIG MACHEN“ wie der Knopf (seit 1.12. „DU KANNST ES RÜCKGÄNGIG MACHEN“, siehe unten), „Flagge und Fotozahl für jedes Land“,
+  „ALLES LÄSST SICH RÜCKGÄNGIG MACHEN“ wie der Knopf (seit 1.12. „ANDERS ÜBERLEGT?“, V-09: Rückgängig lässt in seltenen Fällen etwas stehen und sagt es), „Flagge und Fotozahl für jedes Land“,
   „Albumist entwickle ich allein“ als Bezug für das „ich“ am Schluss.
 
 Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.):

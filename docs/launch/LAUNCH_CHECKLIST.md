@@ -28,7 +28,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Status als Händler angeben, **früh**, denn Apple prüft die Angaben, und das kann dauern. Ohne
       bestätigten Status bietet Apple die App in der EU nicht an. Als Händler zeigt Apple Anschrift,
       Telefonnummer und E-Mail auf der EU-Produktseite; sie müssen zum Impressum passen (welche
-      Anschrift öffentlich steht, entscheidet Fuchs, gleiche Frage wie beim Impressum, A86;
+      Anschrift öffentlich steht, entscheidet Fuchs, gleiche Frage wie beim Impressum A25; der Schritt selbst ist A86;
       Hintergrund in `website/ANLEITUNG.md`, „Händler-Angaben bei Apple“).
 
 ## App Store Connect: Pflichtangaben beim Einreichen (Plugin-Prüfung 15.11., W7, W8, K6)
@@ -42,11 +42,13 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       „In-App-Kauf“, R-07). Auf der Versionsseite
       unter „In-App-Käufe und Abonnements“ **an Version 1.0 anhängen**. Ohne das sieht der Prüfer
       „Preis wird geladen …“ (seit W7 nicht mehr tippbar) und lehnt nach 2.1 ab.
-      Familienfreigabe: nach Entscheidung einschalten (die App zählt geteilte Käufe schon mit).
+      Familienfreigabe: zum Start aus (E30-15, Punkt 5), nach den ersten Wochen neu entscheiden (die App zählt
+      geteilte Käufe schon mit).
 - [ ] **Startwochenpreis** (R-07; 4,99 € statt 6,99 €, Entscheidung Fuchs 25.11.): beim In-App-Kauf
       unter Preise (Price Schedule) den Startpreis und eine **geplante Preisänderung** mit Enddatum auf 6,99 €
       anlegen, damit der Preis von selbst zurückgeht. Am letzten Tag des Startpreises den Werbetext
-      „Startwoche“ gegen „Danach“ tauschen (`APP_STORE_DE.md`, „Werbetext“; ohne neue Prüfung möglich).
+      „Startwoche“ gegen „Danach“ tauschen, deutsch und englisch („Launch week“ gegen „After“; `APP_STORE_DE.md`
+      und `APP_STORE_EN.md`, „Werbetext“ / „Promotional text“; ohne neue Prüfung möglich).
       Preise erst kurz vor dem Start und nur mit dem OK von Fuchs eintragen.
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
@@ -105,10 +107,12 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       „Orte online genauer bestimmen“ (dann öffnet sich der Reise-Atlas).
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
-      anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).
-      Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“ bietet denselben Knopf.
-      Mit den Beispielfotos auf der Karte die Reise in die Dolomiten antippen: „Reise abspielen“
-      spielt sie als Film (drei Stationen, R-02; so steht es in der Prüfnotiz).
+      anlegen. Dann in „Deine Welt“ unter „Deine Reisen“ die Reise vom Februar 2025 (drei Stationen
+      in den Dolomiten) mit „Abspielen“ starten: Sie läuft als Film (R-02; so steht es in der
+      Prüfnotiz). Dafür beim ersten Start die Ortsnamen über Apple wählen (mit #68: „Mit Städten,
+      Karte und Reise-Filmen“). Zum Schluss Beispielfotos wieder entfernen (nur die Beispielfotos und
+      ihre Alben verschwinden). Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“
+      bietet denselben Knopf.
 - [ ] Ab dem ersten Update: „Phasenweise Veröffentlichung für automatische Updates“ einschalten, täglich
       Abstürze und Rezensionen ansehen, bei Problemen pausieren (`docs/launch/PHASED_RELEASE.md`). Die
       Bewertungsbitte kommt nur nach neuen Alben ohne Fehler, höchstens einmal je Version

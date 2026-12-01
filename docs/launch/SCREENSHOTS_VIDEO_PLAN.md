@@ -44,8 +44,8 @@ ist gestrichen.
 | 2 | Echte Alben in deiner Fotos-App. | Real albums in your Photos app. | Ergebnis nach dem Anlegen als Raster der neuen Alben mit Titelfoto und Namen, Knopf „Fotos-App öffnen“ |
 | 3 | Deine Welt auf einer Karte. | Your world on a map. | Karte mit Stecknadeln, unten das Blatt einer Reise (dunkel) |
 | 4 | Erst ansehen. Dann anlegen. | Preview first. Then create. | Vorschau mit Albenliste und „Jetzt anlegen“ |
-| 5 | Nichts ist endgültig. | Change your mind? Undo it all. | Liste der angelegten Alben mit „Rückgängig machen“ |
-| 6 | Erlebe jede Reise noch einmal. | Relive every trip. | Bild aus „Reise abspielen“: die Route mit ihren Stationen, unten die Fotos einer Station (dunkel) |
+| 5 | Anders überlegt? Rückgängig machen. | Changed your mind? Undo. | Liste der angelegten Alben mit „Rückgängig machen“ |
+| 6 | Erlebe deine Reisen noch einmal. | Relive your trips. | Bild aus „Reise abspielen“: die Route mit ihren Stationen, unten die Fotos einer Station (dunkel) |
 | 7 | Auf deinem iPhone analysiert. Nie hochgeladen. | Analyzed on your iPhone. Never uploaded. | Echter Bildschirm: Startseite „Vorschläge“ während der Analyse mit Mosaik, darunter klein „Kein Konto · Keine Werbung · Kein Tracking“ / “No account · No ads · No tracking”. Kein Bild nur aus Symbol und Text (Apple 2.3.3: Bildschirmfotos zeigen die App im Einsatz) |
 
 Bild 1–3 sind, was die Suche zeigt: **was passiert, dass es echt ist, das Wow.**

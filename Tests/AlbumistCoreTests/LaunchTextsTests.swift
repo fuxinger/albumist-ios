@@ -45,9 +45,14 @@ struct LaunchTextsTests {
         let details = try Self.block(after: "**Helpful Details**", in: path)
         #expect(name.count <= 60, "name: \(name.count)")
         #expect(description.count <= 1000, "description: \(description.count)")
-        #expect(details.hasPrefix("[PERSONAL SENTENCE] "))
-        let withoutSentence = details.replacingOccurrences(of: "[PERSONAL SENTENCE] ", with: "")
-        #expect(withoutSentence.count + 1 + Self.personalSentenceRoom <= 500, "details: \(withoutSentence.count)")
+        // While the placeholder stands, the rest keeps room for the sentence; once Fuchs put his
+        // sentence in, the whole field must fit.
+        if details.hasPrefix("[PERSONAL SENTENCE] ") {
+            let withoutSentence = details.replacingOccurrences(of: "[PERSONAL SENTENCE] ", with: "")
+            #expect(withoutSentence.count + 1 + Self.personalSentenceRoom <= 500, "details: \(withoutSentence.count)")
+        } else {
+            #expect(details.count <= 500, "details: \(details.count)")
+        }
         let text = try Self.flat(path)
         #expect(!text.contains("Apple nennt für keines der Felder eine Zeichengrenze"))
     }
@@ -59,6 +64,12 @@ struct LaunchTextsTests {
         let text = try Self.flat("docs/launch/FEATURING_NOMINATION.md")
         for wrong in ["plays any trip", "Before any TestFlight build goes out"] {
             #expect(!text.contains(wrong), "\(wrong)")
+        }
+        for path in ["docs/launch/PRESS_KIT.md", "docs/launch/SCREENSHOTS_VIDEO_PLAN.md"] {
+            let other = try Self.flat(path)
+            for wrong in ["jede Reise lässt sich als ruhiger Film", "Erlebe jede Reise", "Relive every trip"] {
+                #expect(!other.contains(wrong), "\(path): \(wrong)")
+            }
         }
         #expect(text.contains("Every build for testers and the App Store must pass"))
         for path in ["docs/launch/APP_STORE_EN.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md"] {
@@ -72,13 +83,15 @@ struct LaunchTextsTests {
     @Test func noTextPromisesThatEverythingIsUndone() throws {
         let paths = ["docs/launch/APP_STORE_DE.md", "docs/launch/APP_STORE_EN.md", "docs/launch/PRESS_KIT.md",
                      "docs/launch/FEATURING_NOMINATION.md", "docs/launch/APP_REVIEW_NOTES.md",
-                     "website/pages/de/index.html", "website/pages/en/index.html",
+                     "docs/launch/SCREENSHOTS_VIDEO_PLAN.md", "website/pages/de/index.html", "website/pages/en/index.html",
                      "website/pages/de/support.html", "website/pages/en/support.html"]
         let wrong = ["ist alles wieder wie vorher", "puts everything back the way it was", "Everything can be undone",
                      "reverts everything", "nimmt alles zurück", "und alles lässt sich rückgängig machen",
                      "and everything can be undone", "kannst alles rückgängig machen", "you can undo everything",
                      "jede Änderung in der App rückgängig", "undo every change", "legt nur Alben und Ordner",
-                     "only creates albums and folders"]
+                     "only creates albums and folders", "Jede Änderung vorher sichtbar und rückgängig",
+                     "Every change is previewed and can be undone", "Jede Änderung lässt sich rückgängig machen",
+                     "Every change can be undone", "Nichts ist endgültig", "Undo it all"]
         for path in paths {
             let text = try Self.flat(path)
             for sentence in wrong {
@@ -98,15 +111,21 @@ struct LaunchTextsTests {
             #expect(privacy.contains(way), "PRIVACY.md: \(way)")
         }
         let de = try Self.flat("website/pages/de/datenschutz.html")
-        for way in ["Reise-Atlas als Bild", "„Deine Foto-Geschichte“ als Text", "die Liste der angelegten Alben", "einzelne Fotos",
-                    "Kurzbefehl „Offene Vorschläge“", "Kopie in ihrem eigenen Zwischenspeicher"] {
+        for way in ["Reise-Atlas als Bild", "„Deine Foto-Geschichte“ als Text", "die Liste der Alben, die {{APP_NAME}} angelegt oder ergänzt hat",
+                    "einzelne Fotos", "Kurzbefehl „Offene Vorschläge“", "Kopie in einem eigenen, vorübergehenden Ordner",
+                    "den Namen deines Lieblingsziels"] {
             #expect(de.contains(way), "datenschutz.html: \(way)")
         }
         let en = try Self.flat("website/pages/en/privacy.html")
-        for way in ["Travel Atlas as an image", "“Your photo story” as text", "the list of albums created", "single photos",
-                    "“Open suggestions” shortcut", "copy in its own temporary storage"] {
+        for way in ["Travel Atlas as an image", "“Your photo story” as text", "the list of albums {{APP_NAME}} created or added to",
+                    "single photos", "“Open suggestions” shortcut", "copy in a temporary folder of its own",
+                    "the name of your favorite destination"] {
             #expect(en.contains(way), "privacy.html: \(way)")
         }
+        // The atlas image names the favourite destination (second check of A82, round 1).
+        #expect(!de.contains("Das Atlas-Bild enthält keine Ortsdaten"))
+        #expect(!en.contains("The atlas image contains no location data"))
+        #expect(privacy.contains("den Namen des Lieblingsziels"))
         #expect(!(try Self.flat("website/pages/de/index.html")).contains("verändert oder kopiert"))
         #expect(!(try Self.flat("website/pages/en/index.html")).contains("changed or copied"))
     }

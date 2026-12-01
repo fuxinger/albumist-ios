@@ -65,8 +65,8 @@ Albumist automatically finds your trips — from long vacations to day trips, ev
 PREVIEW FIRST, THEN CREATE
 Albumist shows you every album and its photos up front. Remove photos, rename albums, and split or merge trips. Nothing changes until you confirm.
 
-YOU CAN UNDO IT
-A list shows exactly what was created, and “Undo” takes back what Albumist did and tells you about anything it leaves. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
+CHANGED YOUR MIND?
+A list shows exactly what Albumist created, and “Undo” takes it back. If anything stays, the app tells you. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
 YOUR WORLD
 A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm movie over the area. Plus your Travel Atlas of every country, ready to share as an image.

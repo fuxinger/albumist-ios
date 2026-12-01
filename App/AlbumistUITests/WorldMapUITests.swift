@@ -230,7 +230,7 @@ final class WorldMapUITests: XCTestCase {
     }
 
     /// The bar over the map keeps one line at the largest text (before 1.12.2026 "Deine Welt" broke into one letter per
-    /// line, about 650 pt tall, and covered the map and its pins; screenshot w6-map-largest).
+    /// line, about 450 pt tall, and covered the map and its pins; screenshot w6-map-largest).
     private func mapBarKeepsOneLine(_ look: String) {
         guard look == "largest" else { return }
         let bar = page("worldmap.all").frame

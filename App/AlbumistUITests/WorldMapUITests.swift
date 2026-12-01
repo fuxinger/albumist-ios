@@ -176,7 +176,11 @@ final class WorldMapUITests: XCTestCase {
         let found = legal.waitForExistence(timeout: 5)
         let tappable = found && legal.isHittable
         print(tappable ? "UI_STEP_OK map legal link tappable" : "UI_STEP_MISSING map legal link tappable (R-08, found \(found))")
-        if found { print("MAP_LEGAL frame \(legal.frame) window \(app.windows.firstMatch.frame)") }
+        // Read from a snapshot: `frame` of a link that went away in between would fail the test,
+        // and this step only reports (second review A82).
+        if found, let snapshot = try? legal.snapshot() {
+            print("MAP_LEGAL frame \(snapshot.frame) window \(app.windows.firstMatch.frame)")
+        }
     }
 
     func testWorldMapFromTheStartPage() {

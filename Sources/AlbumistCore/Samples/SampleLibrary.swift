@@ -44,7 +44,7 @@ public enum SampleLibrary {
     }
 
     /// Bozen, Brixen and Cortina d'Ampezzo: the Dolomites trip as a round trip (Bozen to Brixen
-    /// 33 km, Brixen to Cortina 46 km; each further apart than a station of the film reaches).
+    /// 33 km, Brixen to Cortina 41 km; each further apart than a station of the film reaches).
     static let dolomites = [GeoCoordinate(latitude: 46.4983, longitude: 11.3548), GeoCoordinate(latitude: 46.7150, longitude: 11.6570),
                             GeoCoordinate(latitude: 46.5405, longitude: 12.1357)]
 
@@ -99,10 +99,14 @@ public enum SampleLibrary {
     /// has nothing to suggest for (`empty`: many photos without a place, or none Albumist could
     /// make an album of; Fuchs 30.11.2026, E30-13: an App Reviewer with such a library could
     /// otherwise try nothing). Always with full access (albums need it, and a selection would
-    /// hide the sample photos), and only while none is in the library. Not for an empty trial
-    /// year (the whole library is one tap away) nor an empty selection.
-    public static func isOffered(photos: Int, access: LibraryAccess, samplesPresent: Bool, empty: EmptyLibraryState? = nil) -> Bool {
-        guard access == .full, !samplesPresent else { return false }
+    /// hide the sample photos), only while none is in the library, and only while Albumist
+    /// works on the whole library: the sample photos are from 2024 and 2025, so a trial year
+    /// leaves them out (second review A82: "Nur 2026" with 40 photos without a place got the
+    /// sample photos and still nothing to suggest). The overview offers the whole library then
+    /// ("Ganze Mediathek dazunehmen"), and the sample photos after it if there is still nothing.
+    public static func isOffered(photos: Int, access: LibraryAccess, samplesPresent: Bool, empty: EmptyLibraryState? = nil,
+                                 trialYear: Int? = nil) -> Bool {
+        guard access == .full, !samplesPresent, trialYear == nil else { return false }
         if photos < nearlyEmptyLimit { return true }
         switch empty {
         case .emptyLibrary, .fewPhotos, .noPlaces, .nothingFound: return true

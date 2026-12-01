@@ -88,6 +88,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
       anlegen, Beispielfotos wieder entfernen (nur die Beispielfotos und ihre Alben verschwinden).
+      Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“ bietet denselben Knopf.
 - [ ] Ab dem ersten Update: „Phasenweise Veröffentlichung für automatische Updates“ einschalten, täglich
       Abstürze und Rezensionen ansehen, bei Problemen pausieren (`docs/launch/PHASED_RELEASE.md`). Die
       Bewertungsbitte kommt nur nach neuen Alben ohne Fehler, höchstens einmal je Version

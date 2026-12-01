@@ -3,9 +3,10 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// "Mit Beispielfotos ausprobieren" (K6, option 1): offered only for an empty or nearly empty
-/// library, and "Beispielfotos wieder entfernen" deletes only Albumist's own sample photos and
-/// the albums it made of nothing but them.
+/// "Mit Beispielfotos ausprobieren" (K6, option 1): offered for an empty or nearly empty library
+/// and when the analysis has nothing to suggest (E30-13), only while Albumist works on the whole
+/// library; "Beispielfotos wieder entfernen" deletes only Albumist's own sample photos and the
+/// albums it made of nothing but them.
 @Suite("Sample photos")
 struct SampleLibraryTests {
     let planner = OrganizationPlanner(rootFolderTitle: "", chunkSize: 50)
@@ -28,7 +29,7 @@ struct SampleLibraryTests {
         #expect(SampleLibrary.isOffered(photos: 0, access: .full, samplesPresent: false))
         #expect(SampleLibrary.isOffered(photos: 6, access: .full, samplesPresent: false))
         #expect(SampleLibrary.isOffered(photos: SampleLibrary.nearlyEmptyLimit - 1, access: .full, samplesPresent: false))
-        // A normal library never sees the offer.
+        // A library with suggestions (no explanation on the overview) never sees the offer.
         #expect(!SampleLibrary.isOffered(photos: SampleLibrary.nearlyEmptyLimit, access: .full, samplesPresent: false))
         #expect(!SampleLibrary.isOffered(photos: 5_683, access: .full, samplesPresent: false))
         // Not twice, and not with a selection of photos (albums need full access).
@@ -52,7 +53,25 @@ struct SampleLibraryTests {
             #expect(!SampleLibrary.isOffered(photos: 5_683, access: .full, samplesPresent: false, empty: empty), "\(String(describing: empty))")
         }
         // A nearly empty library is offered them as before, whatever the overview says.
-        #expect(SampleLibrary.isOffered(photos: 6, access: .full, samplesPresent: false, empty: .emptyTrialYear(2026)))
+        #expect(SampleLibrary.isOffered(photos: 6, access: .full, samplesPresent: false, empty: .fewPhotos(6)))
+    }
+
+    /// Second review A82 (1.12.2026): with "Albumist arbeitet mit: Nur 2026" and 40 photos of
+    /// 2026 without a place, the overview offered the sample photos, but they are from 2024 and
+    /// 2025: the trial year left them out, and there was still nothing to suggest. With a trial
+    /// year the overview offers the whole library instead ("Ganze Mediathek dazunehmen"), and
+    /// the sample photos after it.
+    @Test func notOfferedWhileATrialYearIsChosen() {
+        for empty: EmptyLibraryState? in [.emptyTrialYear(2026), .fewPhotos(6), .noPlaces(40), .nothingFound(240), nil] {
+            for photos in [0, 6, 40, 5_683] {
+                #expect(!SampleLibrary.isOffered(photos: photos, access: .full, samplesPresent: false, empty: empty, trialYear: 2026),
+                        "\(photos) \(String(describing: empty))")
+            }
+        }
+        // The same library on the whole library is offered them.
+        #expect(SampleLibrary.isOffered(photos: 40, access: .full, samplesPresent: false, empty: .noPlaces(40), trialYear: nil))
+        // Why: every sample photo is from a year before the trial year of this case.
+        #expect(Set(SampleLibrary.specs().map { Calendar(identifier: .gregorian).component(.year, from: $0.date) }) == [2024, 2025])
     }
 
     /// "Beispielfotos wieder entfernen" knows a sample photo by its name and date (`isSample`):

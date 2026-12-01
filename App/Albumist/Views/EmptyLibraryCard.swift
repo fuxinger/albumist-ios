@@ -16,6 +16,13 @@ struct EmptyLibraryCard: View {
     @State private var confirmAdd = false
     @State private var confirmRemove = false
 
+    /// The trial year Albumist works on, nil for the whole library (the sample photos are
+    /// offered only for the whole library, `SampleLibrary.isOffered`).
+    private var trialYear: Int? {
+        if case .year(let year) = model.analysisScope { return year }
+        return nil
+    }
+
     /// Nil when the overview shows its normal status.
     static func state(for model: AppModel) -> EmptyLibraryState? {
         let analysis = model.analysis
@@ -40,7 +47,7 @@ struct EmptyLibraryCard: View {
         // button then (design rule 3, filled_button_rule.py), and nothing new runs before it is
         // settled (`PlanGate`).
         let offersSamples = SampleLibrary.isOffered(photos: model.facts.count, access: model.access, samplesPresent: samples.arePresent,
-                                                    empty: state)
+                                                    empty: state, trialYear: trialYear)
             && model.interruptedPlan == nil
         ContentUnavailableView {
             Label(title, systemImage: symbol)

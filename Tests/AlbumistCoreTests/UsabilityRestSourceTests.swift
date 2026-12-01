@@ -73,6 +73,17 @@ struct UsabilityRestSourceTests {
         #expect(receipt.contains("} else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {"))
     }
 
+    /// The UI tests confirm the question about the rest with its own button, "Rest rückgängig
+    /// machen" (`UndoQuestion`): UI run 46569163299 looked for "Rückgängig machen" and stopped there.
+    @Test func theUITestsConfirmTheRestWithItsOwnWords() throws {
+        let receipt = try Self.code("App/Albumist/Views/PlanReceiptView.swift")
+        let question = try #require(AppSource.body(of: "enum UndoQuestion", in: receipt))
+        #expect(question.contains("rest ? Text(\"Rest rückgängig machen\") : Text(\"Rückgängig machen\")"))
+        let device = try Self.code("App/AlbumistUITests/DeviceConditionUITests.swift")
+        #expect(device.contains("confirm(\"Rest rückgängig machen\", \"confirm undo of the rest of"))
+        #expect(!device.contains("confirm(\"Rückgängig machen\", \"confirm undo of the rest of"))
+    }
+
     /// U-11: the tab "Unsortiert" does not say "Unsortiert" twice; the chosen filter says in a
     /// sentence what it shows, "Unsicher" too.
     @Test func theUnsortedTabsFiltersSayWhatTheyShow() throws {

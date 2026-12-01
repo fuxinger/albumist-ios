@@ -383,7 +383,7 @@ final class AccessibilityUITests: XCTestCase {
         // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
         // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
         if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
-           tap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
+           tapInMapSheet(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
            opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
             sleep(3)
@@ -1720,6 +1720,26 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.screenAtRest(app, "\(step): after the drags")
         let moved = XCUIScreen.main.screenshot().pngRepresentation != before
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
+    }
+
+    /// A button in the map's sheet ("Alle Länder als Liste"). The map covers the app's bars, but
+    /// they are still in the tree behind it, so `tap(_:_:)` took the button for one under the tab
+    /// bar, swiped the sheet past it and tapped the map above the sheet (UI run 46569163299, en
+    /// xxxl dark: button frame y -71...196, "Not opened: atlas", every later screen on the map).
+    /// The green run 46525126162 swiped it to y -732 and was saved only by XCTest's own scrolling,
+    /// which does it here at once: XCTest scrolls the sheet to the button.
+    private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
+        guard element.waitForExistence(timeout: timeout) else {
+            print("UI_STEP_MISSING \(step)")
+            shot("a11y-x-missing-" + slug(step))
+            XCTFail("Missing: \(step)")
+            return false
+        }
+        print("UI_FACT tap \(step): in the map's sheet at \(element.frame), hittable \(element.isHittable), XCTest scrolls it")
+        UITestOnboarding.clock("tap \(step)")
+        element.tap()
+        print("UI_STEP_OK \(step)")
+        return true
     }
 
     @discardableResult

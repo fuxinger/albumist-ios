@@ -31,8 +31,11 @@
   Korrektur 9ff0dfc ist in diesem Stand, ein neuer voller Durchgang steht aus.
 
 ## Tore: was einen Build aufhält (Entscheidungen 10 und 12, 18.11.2026)
-Ein **täglicher Build** geht nur an Fuchs und braucht das **kleine Tor**. Jeder Build für
-**Tester** (3–5 ab dem nächsten Build) und für den **App Store** braucht das **große Tor**. Ob ein
+Ein **täglicher Build** geht nur an Fuchs und braucht das **kleine Tor**. Ein **Schnell-Build** (drittes Tor,
+Entscheidung Fuchs 26.11.2026) geht nur an Fuchs als internen Tester: CI, Release-Kurztest und UI-Rauchtest, gesperrt
+bei Änderungen an Analyse, Alben, Kauf, Speicher und Bau-Strecke; App Store Connect lässt ihn keiner externen Gruppe
+zuweisen und nicht einreichen (`docs/TESTFLIGHT.md`, „Drittes Tor“). Jeder Build für **Tester** (10–20 über einen
+öffentlichen TestFlight-Link, E30-15) und für den **App Store** braucht das **große Tor**. Ob ein
 Fall der Tabellen unten ein Tor aufhält, sagt allein sein Stand (Legende unter „Abdeckung aller
 Fälle“):
 
@@ -53,8 +56,9 @@ So wird es heute durchgesetzt:
 - Beide Tore laufen in `.github/workflows/testflight.yml` (Eingabe **gate**, `docs/TESTFLIGHT.md`,
   „Zwei Tore“). Großes Tor: CI, alle UI-Gruppen mit vollem Ergebnis und der kleine Härtetest
   müssen grün sein. Kleines Tor (täglicher Build, `daily-build.yml`): CI, die UI-Gruppen
-  `flow-full`, `contrast` und der kleine Härtetest. Hochgeladen wird in beiden Fällen erst nach
-  der Freigabe durch Fuchs (Umgebung `testflight-upload`).
+  `flow-full`, `contrast` und der kleine Härtetest. Hochgeladen wird von selbst, nur von `main` und nur,
+  wenn alle Tore des Laufs grün sind (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
+  `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“).
 - ⛔ liest kein Workflow. Vor jeder Freigabe eines Builds an Tester sieht der Koordinator in die
   Tabellen dieses Plans; steht dort ein ⛔, bekommt nur Fuchs den Build.
 - Einen Notfall-Weg ohne Tests gibt es nicht mehr: „force“ ist seit 18.11. aus `testflight.yml`

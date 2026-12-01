@@ -4,6 +4,11 @@ Diese Datei liest jeder Agent zuerst, auch jeder Unter-Agent. Ein Auftrag an ein
 beginnt mit „Lies CLAUDE.md“. Sie fasst nur zusammen; die Einzelheiten stehen in den genannten
 Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 
+Die Projektvorgaben enthalten nur Grundsätze. Die Regeln für Stränge stehen hier, die Abläufe der Bau-Strecke in
+`docs/TESTFLIGHT.md`; das Gedächtnis verweist nur, es regelt nichts. Widersprechen sich zwei Stellen, gilt die mit der
+jüngeren Entscheidung von Fuchs (Datum); der Schutz der Fotos geht immer vor. Wer einen Widerspruch findet, meldet ihn
+dem Koordinator (E30-15).
+
 ## Schutz der Fotos (gilt immer, Wort für Wort aus den Projektvorgaben)
 
 - Fotos und Auswertungen verlassen nie das iPhone.
@@ -16,23 +21,32 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
 - Gegen den Schutz der Fotos verstoßen.
 - In `main` zusammenführen, bevor alle Tore grün sind („UI verdict (full)“, wo nötig die Zweitprüfung). Sind sie grün,
   mergt der Strang selbst und meldet es danach kurz (Fuchs 29.11.2026: „Mergen kannst du immer selber“).
-- Einen Lauf wiederholen, bis er grün ist. Ein wackelnder Test wird gezählt (`UI_FLAKY_RETRY`) und repariert.
-  Ausnahme Kontrastprüfung (Koordinator 27.11.2026): Hängt die Barrierefreiheitsprüfung zweimal, und die
-  drei anderen Prüfarten werden fertig, gibt es genau eine Wiederholung nur der Kontrastprüfung, nachdem die
-  App im Hintergrund war und zurückkam (derselbe Bildschirm), gezählt als `UI_FLAKY_RETRY` und in der
-  Tageskennzahl ausgewiesen (`AccessibilityUITests.contrastHangRetry`). Hängt sie wieder: echter Befund.
-  Eine Kontrastprüfung, die fertig wird und etwas findet, wird nie wiederholt.
+- Einen Lauf oder Test wiederholen, bis er grün ist. Ein wackelnder Test wird gezählt (`UI_FLAKY_RETRY`) und repariert.
+  Von selbst wiederholt wird nur, was die Tabelle „Erlaubte Wiederholungen“ in `docs/TESTFLIGHT.md` nennt, immer
+  gezählt (dort auch die Ausnahme für die Kontrastprüfung vom 27.11.2026). Eine neue Ausnahme braucht eine
+  Entscheidung mit Datum und eine Zeile in dieser Tabelle (Koordinator 1.12.2026, A85).
 - Einen Test still abschalten. Hängt oder scheitert ein Test zum zweiten Mal an derselben Stelle ohne belegte App-Schuld,
   stellt ihn der Strang binnen einer Stunde auf „nur melden, gezählt“ (Fuchs 29.11.2026): Eintrag in
   `.github/ui-report-only.json` (Test, genauer Fehlertext, Befund, beide Läufe) und in den Befunden, weiter untersuchen,
-  nach dem Fix den Eintrag löschen. Echte App-Fehler, Abstürze und jeder andere Fehlertext bleiben rot.
-- Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab.
+  nach dem Fix den Eintrag löschen. Echte App-Fehler, Abstürze und jeder andere Fehlertext bleiben rot. Ein Eintrag gilt
+  höchstens 7 Tage (Feld `since`), danach ist der Test wieder hart, außer Fuchs verlängert. Ein Build für Tester oder den
+  App Store braucht eine leere Liste oder Fuchs' Freigabe je Eintrag (E30-15). Ziel: `ui_evidence.py` prüft beides.
+- Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab. Einen eigenen Lauf nur
+  abbrechen, wenn sein Stand sicher falsch ist; der Grund kommt in den PR.
 - Als Unter-Agent `mcp__hearthbot__*` aufrufen; mit Fuchs spricht nur der Strang.
 - Termine als Ziel setzen: Fuchs sagt, wann etwas fertig ist und wann es in den App Store geht (Fuchs 29.11.2026).
   Zeitangaben nur als Schätzung (frühestens, wahrscheinlich, spätestens).
-- Geld ausgeben, etwa für bezahlte Macs oder Xcode Cloud (Fuchs 30.11.2026: „Ich brauch keine bezahlten macs“).
-- Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12,
-  `docs/DECISIONS.md`); neue Ideen kommen auf die Liste „Später / 1.1“.
+- Geld ausgeben oder etwas buchen: keine bezahlten Macs, kein Xcode Cloud, keine bezahlten Dienste, keine Werbung
+  (Fuchs 30.11.2026: „Ich brauch keine bezahlten macs“; E30-15). Ausgenommen sind Pflichtkosten, die Fuchs selbst trägt
+  (Apple-Mitgliedschaft, Gewerbe).
+- Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12, `docs/DECISIONS.md`); neue
+  Ideen kommen auf die Liste „Später / 1.1“. Ausnahmen beschließt nur Fuchs, jede steht in `docs/DECISIONS.md`:
+  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80) und E30-16 (Städtereisen als Film A91,
+  Film-Angebot nach der ersten Analyse A92, Reisepass A93, jeweils zuerst als Entwurf für Fuchs; Teilen als Video nur,
+  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94). Sonst bleibt der Umfang eingefroren.
+- Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alle Ausnahmen sind fertig,
+  bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
+  kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.
 
 ## Immer
 
@@ -56,25 +70,41 @@ Dateien. Gilt etwas noch nicht technisch, steht davor „Ziel:“.
    (Fuchs 30.11.2026, Befund Z21: S4 und S5 waren nur auf Linux geprüft und scheiterten erst auf dem Mac).
 9. Lange rote Läufe vermeiden, lange Prüfungen nur, wenn nötig (Fuchs 30.11.2026, E30-9, A71): vor „Ready“ ist
    alles Prüfbare auf Linux oder im kurzen Mac-Lauf grün; Zwischenstände bleiben Entwurf, App-Änderungen werden
-   vor main gebündelt, Doku- und Test-PRs brauchen keinen vollen Lauf. Jede neue Prüf- oder Schutzzeile der
+   vor main gebündelt. Doku-PRs bekommen ihr Urteil ohne Mac (rund 10 Minuten); Test-PRs lassen nur die betroffenen
+   Gruppen voll laufen. Jede neue Prüf- oder Schutzzeile der
    Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet, grüner und roter Fall (Befund Z26).
    Der UI-Lauf eines Pull Requests startet keinen Mac, wenn App-Regeln oder SwiftLint seines Commits rot sind oder
    seine Linux-Kerntests schon rot fertig sind (`linux_gate.py`); der Mac-Job von CI wartet auf alle drei.
-10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar).
+10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar). Sofort erfährt Fuchs nur:
+    Rot auf main, im TestFlight- oder im Nachtlauf; einen echten App-Fehler an Fotos, Alben, Rückgängig oder Kauf; eine
+    Kennzahl über ihrer Grenze. Alles andere steht gebündelt im Morgenbericht (E30-15).
+11. Auf der neuesten stabilen Technik bauen (Fuchs 30.11.2026, E30-12): Veraltetes wird ersetzt, sobald es einen
+    stabilen Nachfolger gibt; neue Funktionen kommen trotzdem auf „Später / 1.1“. Ziel: Ein Wächter (A81) zählt im Bau
+    die Warnungen zu veralteten Schnittstellen und meldet jede neue.
 
 ## Prüfen nach Risiko
 
 | Stufe | Bereiche | Was nötig ist |
 |---|---|---|
-| A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit, Bau-Strecke, Upload-Tor | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung |
-| B | Bildschirme | Entwurf für Fuchs vor dem Bau, Bildschirmfotos hell, dunkel, größte Schrift, betroffene Fälle der Prüfliste |
-| C | Texte, Tests, Doku | schnelle Tests, ein echter Lauf |
+| A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung |
+| A | Datenschutz und Datenspeicher: alles, was Daten aus der App bringt oder dauerhaft ablegt (Netz, Teilen, Sicherung, Diagnose, Zugriffsrechte, Datenschutz-Manifest, Datenbank-Umbau) | wie oben; im selben PR `docs/PRIVACY.md` und die Außentexte abgleichen (`PromiseWordingTests`) |
+| A | Bau-Strecke und Upload-Tor | die eigene Prüfliste unten als Tests; Zweitprüfung bei Änderungen an Toren, Upload, Secrets, Wiederholungen, Fingerabdrücken und Abbrüchen |
+| B | Bildschirme | Entwurf für Fuchs vor dem Bau bei neuen Bildschirmen oder geänderter Anordnung und Bedienung, sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
+| C | Texte, Tests, Doku; in der Bau-Strecke auch Zeitpläne und Anzeigen | schnelle Tests, ein echter Lauf |
+
+Prüfliste der Bau-Strecke (statt Pause, Akku und Co., die dort keinen Sinn ergeben; Koordinator 1.12.2026, A85):
+grüner und roter Fall gegen gespeicherte echte Mac-Ausgabe; Abbruch, Zeitlimit, kein Mac; zwei Läufe zugleich;
+Doku-PR, Dependabot-PR, PR aus fremdem Konto; fehlendes Secret; Mac-Minuten vorher und nachher. Eine neue stabile
+Xcode-Version kommt in einem eigenen PR nur mit `.github/toolchain.json` und vollem Lauf, nie zusammen mit
+App-Änderungen; für Uploads nie eine Beta.
 
 Zweitprüfung: Fable nur für Analyse, Zählung, Alben anlegen/rückgängig und Käufe; sonst ein frischer
 Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und die
 schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die Korrekturen aus Runde 1.
 Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
 Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
+Auch jede große Änderung bekommt eine Zweitprüfung. Groß ist eine Änderung mit neuem Datenweg, neuer Speicherung,
+neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeilen App-Code (Koordinator 1.12.2026, A85).
 
 Denkstufe (Fuchs 30.11.2026, E30-10): fest je Strang, nur Fuchs ändert sie in eigenen Worten, ein
 Strang nie von sich aus.
@@ -86,7 +116,10 @@ Strang nie von sich aus.
 
 Mittel nie. Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen als
 eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Der Koordinator bleibt auf niedrig
-(mehr erlaubt der Projekt-Chat nicht).
+(mehr erlaubt der Projekt-Chat nicht). Er verteilt, fasst zusammen und spricht mit Fuchs. Regeltexte, Ausnahmen bei
+Tests und Toren, Technik-Entscheidungen mit Wirkung auf Daten, Tore oder Kosten und die Prüfung vor einem Build für
+Tester bereitet ein Agent auf Denkstufe max vor (Unter-Agent oder Fragen-Strang); der Koordinator übernimmt dessen
+Ergebnis oder legt es Fuchs vor (E30-15).
 
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
@@ -100,7 +133,7 @@ ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 |---|---|
 | Entscheidungen von Fuchs | `docs/DECISIONS.md` |
 | Testplan und Tore | `docs/TEST_PLAN.md`, `docs/TEST_COVERAGE_MAP.txt` |
-| Bau-Strecke, TestFlight | `docs/TESTFLIGHT.md`, `.github/workflows/`, `.github/scripts/` |
+| Bau-Strecke, TestFlight, erlaubte Wiederholungen, Kandidaten-Stopp | `docs/TESTFLIGHT.md`, `.github/workflows/`, `.github/scripts/` |
 | Feste Kennungen für Bedienungstests | `docs/UI_IDENTIFIERS.md` |
 | Bekannte Grenzen | `docs/KNOWN_LIMITATIONS.md` |
 | Start-Checkliste | `docs/launch/LAUNCH_CHECKLIST.md` |

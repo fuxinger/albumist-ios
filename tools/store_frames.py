@@ -19,6 +19,7 @@ Rendered with Playwright's Chromium (node, require('playwright')).
 from __future__ import annotations
 
 import base64
+import html
 import json
 import re
 import subprocess
@@ -63,9 +64,10 @@ def page(shot: Path, motif: str, language: str, width: int, height: int, bezel: 
     kind = "image/jpeg" if shot.suffix == ".jpg" else "image/png"
     sub = entry.get("sub", {}).get(language, "")
     ink, soft, ground = ("#f5f5f7", "#a1a1a6", "#000000") if dark else ("#1d1d1f", "#6e6e73", "#ffffff")
-    # The device: 84 % of the width, its top about a quarter down, cut off a little at the bottom.
+    # The device: 84 % of the width, at the same place on every picture (they are seen side by side),
+    # cut off a little at the bottom. The sentence above it shrinks until it fits (`FIT`).
     device_w = round(width * 0.84)
-    top = round(height * 0.235 if not sub else height * 0.265)
+    top = round(height * entry.get("device_top", 0.215))
     font_face = ""
     family = "-apple-system, 'SF Pro Display', 'Inter Display', 'Inter', system-ui, sans-serif"
     if font:
@@ -96,16 +98,34 @@ def page(shot: Path, motif: str, language: str, width: int, height: int, bezel: 
 html, body {{ margin:0; width:{width}px; height:{height}px; overflow:hidden; background:{ground}; }}
 .text {{ position:absolute; left:{width * 0.08:.0f}px; right:{width * 0.08:.0f}px; top:{height * 0.058:.0f}px;
   font-family:{family}; font-weight:700; color:{ink}; text-align:center; }}
-h1 {{ margin:0; font-size:{size:.1f}px; line-height:1.12; letter-spacing:-0.015em; font-weight:700; }}
+h1 {{ margin:0; font-size:{size:.1f}px; line-height:1.12; letter-spacing:-0.015em; font-weight:700; white-space:pre; }}
 p {{ margin:{size * 0.45:.1f}px 0 0; font-size:{size * 0.48:.1f}px; font-weight:600; color:{soft}; letter-spacing:0; }}
 .device {{ position:absolute; left:{(width - device_w) / 2:.1f}px; top:{top}px; width:{device_w}px; height:{device_h}px; }}
 .shot {{ position:absolute; object-fit:cover; }}
 .bezel {{ position:absolute; left:0; top:0; }}
 .rim {{ position:absolute; left:0; top:0; background:#1d1d1f; box-shadow:0 0 0 {max(2, device_w * 0.004):.1f}px #3a3a3c; }}
 </style></head><body>
-<div class="text"><h1>{text}</h1>{f"<p>{sub}</p>" if sub else ""}</div>
+<div class="text"><h1>{html.escape(text)}</h1>{f"<p>{html.escape(sub)}</p>" if sub else ""}</div>
 <div class="device">{frame}</div>
+<script>{FIT % (width * 0.84, top - height * 0.035)}</script>
 </body></html>"""
+
+
+# The sentence keeps its own line breaks and shrinks (with its second line) until no line is wider
+# than the text column and the whole sentence ends above the device.
+FIT = """
+document.fonts.ready.then(() => {
+  const box = document.querySelector('.text'), h1 = box.querySelector('h1'), p = box.querySelector('p');
+  const fits = () => h1.scrollWidth <= %f + 1 && box.getBoundingClientRect().bottom <= %f;
+  let size = parseFloat(getComputedStyle(h1).fontSize);
+  for (let i = 0; i < 40 && !fits(); i++) {
+    size *= 0.97;
+    h1.style.fontSize = size + 'px';
+    if (p) p.style.fontSize = (size * 0.48) + 'px';
+  }
+  document.body.dataset.fitted = fits() ? 'yes' : 'no';
+});
+"""
 
 
 RENDER = r"""
@@ -116,7 +136,8 @@ const jobs = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
   for (const job of jobs) {
     const page = await browser.newPage({ viewport: { width: job.width, height: job.height }, deviceScaleFactor: 1 });
     await page.goto('file://' + job.html);
-    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => document.body.dataset.fitted !== undefined);
+    if (await page.evaluate(() => document.body.dataset.fitted) !== 'yes') throw new Error('sentence does not fit: ' + job.html);
     await page.screenshot({ path: job.png, fullPage: false });
     await page.close();
   }

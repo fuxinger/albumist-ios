@@ -50,6 +50,8 @@ jobs:
           [ -f payload/Payload~ ] && 7z x -y -opayload2 payload/Payload~ > /dev/null || true
           find bezel -iname '*.png' | sed 's#^#BEZEL #' | head -60
           find . -name 'SF-Pro-Display-Bold.otf' | head -3
+      - name: Tests of the tools (with Pillow)
+        run: python3 -m unittest discover -s .github/scripts/tests -p 'test_store_pictures.py' -v
       - name: Frame
         run: |
           RAW=$(python3 -c 'import json; print(json.load(open("design/store-shots/frames.json"))["raw"])')

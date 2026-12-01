@@ -79,7 +79,7 @@ Karte-Strang (29.11., `App/Albumist/Map/World/`):
   keine Kontrastzusage für die Karte. Neue Seiten kommen in `AccessibilityUITests` (Regel für jede
   neue Seite).
 - **Stand der Prüfung (F-08, 1.12.2026):** Apples Audit durchquert die Karte nur auf dem Weg zum
-  Reise-Atlas; die Karte selbst, das Reiseblatt und der Film „Reise abspielen“ sind nicht im Audit.
+  Reise-Atlas; die Karte selbst, das Reiseblatt und der Film „Reise abspielen“ sind nicht im Audit und nicht in den Bildtests.
   Vor „Publish“ kommen sie in den Audit (Bau-Strecke und Senior-Prüfung), und die offenen mittleren
   Befunde der Senior-Prüfung 4 (S-20) müssen erledigt sein. Bis dahin für Karte und Film nur ankreuzen,
   was der kurze Test am iPhone unten zeigt.

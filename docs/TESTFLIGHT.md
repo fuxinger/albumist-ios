@@ -546,10 +546,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, Lasttest, seit
   27.11. auch App-Bau und App-Unit-Tests). „UI verdict (full)“ ist nur grün, wenn „Core and app tests hard (macOS)“
   grün ist. Nur diese fehlenden Teile, keine zweite App-Build oder UI-Gruppe.
-- **Damit GitHub es erzwingt** (nur Fuchs, Einstellung, P5-09): Schutzregel für `main` mit
-  Pflicht-Prüfung „UI verdict (full)“ (seit 26.11. ohne „UI stress verdict“, unten) und „Require
-  branches to be up to date before merging“.
-  Bis dahin gilt es als Regel für Agenten und Fuchs.
+- **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
+  eingerichtet, P5-09): `main` lässt sich nicht löschen und nicht per Force-Push ändern, Änderungen kommen nur über
+  einen Pull Request (ohne Pflicht-Freigabe), und dessen letzter Commit braucht diese Pflicht-Prüfungen: „UI verdict
+  (full)“ (seit 26.11. ohne „UI stress verdict“, unten), „iOS build and tests (macOS)“, „Core tests (Linux)“, „App
+  rules and strings“ und „SwiftLint“. Ein Doku-PR bekommt sie ohne Mac (Abschnitt „Umbau-Stufe S7“). „Require
+  branches to be up to date before merging“ bleibt aus (Koordinator 1.12.2026, A85): Ändert `main` nach dem grünen
+  Urteil App- oder Testcode, prüfen CI beim Push auf `main` und der nächste UI-Lauf dort (nachts, Tagesbuild,
+  TestFlight: nur Gruppen ohne Grün für genau diesen Stand) das Zusammenspiel.
 - **TestFlight (großes Tor)**: unverändert `ui_groups: auto`; es laufen nur Gruppen ohne volles
   Grün für genau diesen Inhalt (nach Stufe 1 meist keine), das UI-Tor prüft alle Gruppen wie
   bisher. Härtetest, Release-Kurztest, frühere Versuche, Upload-Bedingungen und Freigabe bleiben
@@ -619,21 +623,32 @@ Noch nicht umgesetzt, Entscheidung nötig:
 5. **P5-05 Stufe 1** (eine vorbereitete Demo-Mediathek je Gruppe statt Onboarding in jedem Test):
    rund 4–5 Minuten je Gruppe; braucht Testcode-Änderungen.
 
-### Umgebungsfehler: was einmal automatisch wiederholt wird (Stand 20.11.)
+### Erlaubte Wiederholungen (Umgebungsfehler): die einzige Liste (Stand 1.12.2026)
 
-Regel: Wackelndes wird gezählt und an der Ursache behoben, nie still wiederholt. Wiederholt wird
-nur bei genau erkannten Umgebungsfehlern; im Zweifel ist es ein echter Fehler.
+Regel: Wackelndes wird gezählt und an der Ursache behoben, nie still wiederholt, und kein Lauf oder Test wird
+wiederholt, bis er grün ist. Von selbst wiederholt wird nur, was diese Tabelle nennt, immer gezählt; im Zweifel ist es
+ein echter Fehler. Eine neue Ausnahme braucht eine Entscheidung mit Datum und eine Zeile hier (Koordinator 1.12.2026,
+A85, Prüfbefund P-07; vorher standen die Fälle verteilt in `CLAUDE.md`, den Projektvorgaben und hier). Wie diese
+Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen, entscheidet Fuchs.
 
 | Fehler | Wiederholung | sichtbar | gezählt |
 |---|---|---|---|
-| Simulator startet nicht (UI-Gruppen, Härtetest) | bis 3 Boot-Versuche, `FLAKY_BOOT` | Zusammenfassung, Anmerkung | ja, `flaky_history.py` („Failed boot attempts“) |
-| Simulator/XCTest bricht in einem UI-Durchgang ab (genaue Muster `ui_tests.py INFRA`, `STRONG_REAL` geht vor) | einmal, nur die nicht bestandenen Tests, `FLAKY_RETRY` | Zusammenfassung, Anmerkung | ja („passed on repeat“) |
-| Simulator startet nicht (CI-Mac-Job) | bis 3 Boot-Versuche | seit 20.11. Anmerkung und Zusammenfassung | nein (nur im Log und in der Anmerkung) |
+| Simulator startet nicht (UI-Gruppen, Härtetest, Release-Kurztest); auch: der Simulator verlässt „Booted“ vor dem ersten Test (`UI_WATCHDOG`) | bis 3 Boot-Versuche, `FLAKY_BOOT` | Zusammenfassung, Anmerkung | ja, `flaky_history.py` („Failed boot attempts“) |
+| Simulator startet nicht (CI-Mac-Job) | bis 3 Boot-Versuche, `FLAKY_BOOT` | Anmerkung und Zusammenfassung | nein (nur Log und Anmerkung; `flaky_history.py` liest CI nicht) |
+| Simulator oder XCTest bricht in einem UI-Durchgang ab (genaue Muster `ui_tests.py` `INFRA`, `STRONG_REAL` geht vor), auch ein Absturz von testmanagerd in einem laufenden Test (Entscheidung 18.11.) | einmal, nur die nicht bestandenen Tests, auf gelöschtem Simulator, `FLAKY_RETRY`; stürzt testmanagerd im selben Test wieder ab: rot | Zusammenfassung, Anmerkung | ja („passed on repeat“) |
+| App-Start zu spät: jeder Fehler des Durchgangs ist ein Start-Fehler, kein Absturzbericht, der App-Prozess startete 30 s oder später nach der Anfrage (Regel 26.11.) | einmal auf frischem Simulator; ist die Wiederholung nicht grün: rot, echter Befund | Zusammenfassung, Anmerkung | ja |
+| XCTest verlor die App, obwohl sie oben war (Z4, 27.11., `lost_while_up`) | einmal; nicht grün: rot | Zusammenfassung, Anmerkung | ja |
+| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`) | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
+| Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
+| Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
+| Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
+| Kein Mac zugeteilt (seit 30.11., A73) | bis 2 Neustarts je Lauf, `ui-requeue.yml` | Anmerkung, Zusammenfassung | per API („Jobs ohne Mac“, Abschnitt unten) |
+| „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
+| StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein; andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
-| Kein Mac zugeteilt (seit 30.11.) | bis 2 Neustarts je Lauf, `ui-requeue.yml` | Anmerkung, Zusammenfassung | per API („Jobs ohne Mac“) |
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -928,3 +943,22 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
   bis zum Upload-Job. Den Härtetest verlangen deine Regel vom 17.11. und Entscheidung 4 vor jedem
   Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der Härtetest (rund 45
   Minuten nach CI), nicht die UI-Tests; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.
+
+## Kandidaten-Stopp: nach dem Release-Kandidaten nur Fehlerkorrekturen (Fuchs 1.12.2026, E30-15)
+
+Der **Release-Kandidat** ist der Build des großen Tors, der eingereicht werden soll; wann es so weit ist, sagt Fuchs.
+Alle Ausnahmen vom eingefrorenen Umfang (E30-5, E30-12, E30-16) sind fertig, bevor er entsteht. Danach kommen nach
+`main` nur Fehlerkorrekturen (Prüfbefund D-04). Neue Technik, eine neue Xcode-Version und Funde des Wächters gegen
+veraltete Schnittstellen (A81) gehen in 1.0.1. Eingereicht wird nur ein Stand, der F1–F13 selbst erfüllt (Umfang 1.0
+in `docs/DECISIONS.md`). Was eine Änderung danach neu starten lässt (Tabelle: Bau-Strecke 1.12.2026 nach D-04, der
+Koordinator kann sie ändern):
+
+| Änderung nach dem Kandidaten | startet neu |
+|---|---|
+| Store-Texte, Store-Bilder, Doku, Regeln; Bau-Strecke bei gleichem App-Fingerabdruck | nichts |
+| nur Testcode (App nachweislich gleich) | die betroffenen Testgruppen (F2) |
+| Oberfläche: Texte in der App, Anordnung, Bedienung, Farben | ein neuer Build des großen Tors mit allen Prüfungen des Stands: F2 bis F5 und F11 (die Härtetests laufen vor jedem Upload ohnehin) |
+| Analyse, Zählung, Alben anlegen oder rückgängig, Kauf, Hintergrundarbeit, Datenspeicher, neue Xcode-Version | dazu die Fristen mit Menschen: F6 (14 Tage ohne Absturz), F7 (7 Tage ohne Hänger am iPhone), F12 (14 Tage ohne Meldung zu falschen Alben, Rückgängig oder verlorenen Entscheidungen); bei der Analyse auch F8 und F9 neu messen |
+
+F1 (unechte rote Läufe, 7 Tage) zählt fortlaufend über alle Läufe und startet nie neu. F10 (keine offenen Befunde)
+und F13 (Start-Checkliste) gelten immer für den eingereichten Stand.

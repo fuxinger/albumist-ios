@@ -41,7 +41,11 @@
   des Fixes, 18.11.).
 - Die Karte der nächtlichen Verfeinerung (bei geöffneter App) nennt keine Fertig-Uhrzeit, und
   ihr Titel ist der Name des Schritts, nicht „Verfeinerung“.
-- `CLGeocoder` ist in iOS 26 als veraltet markiert; der Nachfolger in MapKit ist geplant.
+- `CLGeocoder` ist seit iOS 26 als veraltet markiert. Albumist bleibt vorerst dabei (A79, Fuchs 30.11.2026): Apples
+  Nachfolger (`MKReverseGeocodingRequest`) liefert keine Region (Bundesland), keinen Stadtteil, keinen See, kein Meer
+  und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
+  geprüft 1.12.2026; Apple rät bis dahin zu `CLPlacemark`). Ziel: Der Wächter A81 meldet neue Felder je Xcode-Version,
+  dann folgt der Umstieg.
 - Umstrittene Gebiete (Entscheidung Fuchs 18.11., `DisputedAreas`): Krim, Westsahara, Kaschmir,
   Nordzypern, Kosovo, Taiwan, Golanhöhen und Abchasien heißen mit ihrem eigenen Namen statt eines
   Landes, ihr Vorschlag ist „Unsicher“. Die Umrisse von Westsahara, Golanhöhen und Aksai Chin

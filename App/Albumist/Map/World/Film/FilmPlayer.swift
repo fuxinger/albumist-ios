@@ -66,6 +66,8 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
+    /// The marker the Mac proof follows (`noteMarker`).
+    @ObservationIgnored private var marking: FilmMarking?
     #endif
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
@@ -127,6 +129,9 @@ final class FilmPlayer {
     fileprivate func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
         var drawn = map.isDrawnForView
+        #if DEBUG
+        if let log { noteMarker(drawn: drawn, now: now, log: log) }
+        #endif
         // Under the cover: where the map draws the stop the hidden map looks at, so it lands in the middle (`FilmAim`).
         if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {
             #if DEBUG
@@ -165,6 +170,31 @@ final class FilmPlayer {
             log(String(format: "FILM_AIM t=%.2f stop=%ld lift=%.0f was=%.0f measurements=%ld", playback.time, index, lift, before[index],
                        playback.aim.measurements[index]))
         }
+    }
+
+    /// The Mac proof's notes of the marker of the stop the hidden map looks at, for a second from when the map has drawn
+    /// the view: at first, whenever it moves by half a point, and at the end (second check 2.12.2026, N2: whether the
+    /// map keeps a marker at sea level after it has drawn, and how long).
+    private func noteMarker(drawn: Bool, now: Double, log: @MainActor (String) -> Void) {
+        guard let stop = playback.stopToAim else {
+            marking = nil
+            return
+        }
+        if marking?.stop != stop || marking?.move != map.shownMoves {
+            marking = nil
+            guard drawn else { return }
+        }
+        guard let below = map.below(ofStop: stop) else { return }
+        var mark = marking ?? FilmMarking(stop: stop, since: now, move: map.shownMoves)
+        let after = now - mark.since
+        guard !mark.ended else { return }
+        if mark.below == nil || abs(below - (mark.below ?? below)) >= 0.5 || after >= 1 {
+            log(String(format: "FILM_MARK t=%.2f stop=%ld after=%.3f below=%.1f height=%.0f drawn=%d", playback.time, stop, after, below,
+                       flight.stops[stop].height, drawn ? 1 : 0))
+            mark.below = below
+            mark.ended = after >= 1
+        }
+        marking = mark
     }
 
     /// The Mac proof's notes (`log`).
@@ -302,3 +332,15 @@ final class FilmPlayer {
         player.tick(link)
     }
 }
+
+#if DEBUG
+/// A stop's marker as the Mac proof follows it for a second (`FilmPlayer.noteMarker`): from when the map had drawn the
+/// view looking at it, for which move of the camera, and the offset noted last.
+private struct FilmMarking {
+    let stop: Int
+    let since: Double
+    let move: Int
+    var below: Double?
+    var ended = false
+}
+#endif

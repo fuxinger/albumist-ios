@@ -153,22 +153,30 @@
 
 ## Reisefilm
 
-- Reisen über fast die halbe Erde (Orte mehr als etwa 14.000 km auseinander, etwa München und
-  Sydney in einer Reise): Kein Bild zeigt die ganze Reise über dem Abspann. Das Schlussbild und
-  die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise. Beide Enden sind im Bild,
-  eines kann aber hinter dem Abspann liegen. Liegen zwei Orte fast gegenüber (über etwa
-  17.000 km, etwa München und Auckland), ist ein Ende hinter dem Horizont (Zweitprüfung
-  2.12.2026, S1; Test `farTripsEndOnTheTrip`). Reisen bis etwa 11.000 km (etwa Lissabon–Tokio,
-  München–Kapstadt) enden ganz über dem Abspann.
+- Reisen über fast die halbe Erde: Ab etwa 11.500 km zwischen zwei Orten, vor allem von Nord
+  nach Süd (etwa München–Buenos Aires, München–Perth, München–Sydney), passt die ganze Reise oft
+  nicht über den Abspann. Das Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der
+  Mitte der Reise. Beide Enden sind im Bild, eines kann aber hinter dem Abspann liegen. Liegen
+  zwei Orte fast gegenüber (über etwa 17.000 km, etwa München und Auckland), ist ein Ende hinter
+  dem Horizont (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`). Reisen bis etwa
+  11.200 km (etwa Lissabon–Tokio, München–Kapstadt) enden immer ganz über dem Abspann, manche
+  weitere auch (etwa Lissabon–Singapur).
 - Etappen über etwa 18.000 km (fast gegenüberliegende Orte, etwa München–Auckland): Am höchsten
   Punkt des Flugs sind nicht beide Enden im Bild, die Erde verdeckt eines. Geometrisch kaum
   lösbar.
-- Das Schlussbild weiter Reisen liegt bis zu 60.000 km über der Erde. Wie weit Apples Karte
-  hinauszoomt, ist noch nicht auf dem Mac gemessen (Ziel: bei der nächsten Aufnahme).
+- Das Schlussbild weiter Reisen liegt bis zu 60.000 km über der Erde, im letzten Gleiten bis
+  etwa 64.000 km. Wie weit Apples Karte hinauszoomt, ist noch nicht auf dem Mac gemessen (Ziel:
+  bei der nächsten Aufnahme).
 - Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
   Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
   ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt
   für die ganze Karte und braucht einen Entwurf (Befunde-Liste).
+- Feinabgleich der Kamera: Liegt ein Ort unter etwa 900 m und zielt Apples Karte dort etwas zu
+  hoch, sieht die Messung genauso aus wie ein Ortspunkt, den die Karte noch auf Meereshöhe zeichnet.
+  Dann bleibt der Ort, wo er ohne Feinabgleich wäre, im Test etwa 33 pt unter der Mitte, außer der
+  Punkt stieg sichtbar auf (Zweitprüfung 2.12.2026, N2; Tests `readingsThatCouldBeAtSeaLevel`,
+  `markerAtSeaLevelFirst`). Ob und wie lange Apples Karte Punkte so zeichnet, schreibt die
+  Mac-Aufnahme mit (`FILM_MARK`).
 - Lädt keines der drei besten Fotos einer Station (etwa nur „Ausgewählte Fotos“ freigegeben oder
   alle seit der Analyse gelöscht), wächst an ihrer Stelle eine dunkle Fläche mit dem Ortsnamen
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).

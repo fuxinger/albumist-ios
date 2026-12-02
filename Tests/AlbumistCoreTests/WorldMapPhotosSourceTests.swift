@@ -98,17 +98,28 @@ struct WorldMapFilmSourceTests {
         #expect(player.contains("playback.pause(at: now)") && player.contains("playback.resume(at: CACurrentMediaTime())"))
     }
 
-    /// Second check, 2.12.2026 (M4, K3, K10): the titles stop growing where they still fit the screen (drawn in each size
+    /// Second check, 2.12.2026 (M4, K3, K10, N1): the titles stop growing where they still fit the screen (drawn in each size
     /// by `ScreenImageTests.filmTitlesFitTheScreen` on the Mac), their band and the wash under a photo's name darken with
     /// Increase Contrast, and the paused film says "Fortsetzen" ("Resume"), not the "Weiter" ("Continue") of a step.
     @Test func theFilmsWordsStayReadable() throws {
         let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmTitleCard", "var body"], in: titles))
         #expect(card.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
+        // N1: VoiceOver's frame is the words, set before the card spreads over the screen, and they keep clear of the
+        // buttons at the top.
+        let element = try #require(card.range(of: ".accessibilityElement(children: .ignore)"))
+        let spread = try #require(card.range(of: ".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)"))
+        #expect(element.lowerBound < spread.lowerBound)
+        #expect(card.contains(".padding(.vertical, FilmStyle.controlsClearance)"))
         let end = try #require(AppSource.body(of: ["struct FilmEndCard", "var body"], in: titles))
         #expect(end.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
         #expect(end.contains("let band = contrast == .increased ? 0.85 : 0.7"))
-        #expect(end.contains(".padding(.top, typeSize.isAccessibilitySize ? 48 : 120)"))
+        #expect(end.contains("let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120"))
+        #expect(end.contains(".padding(.top, fade)") && end.contains("FilmEndBand(fade: fade, opacity: band)"))
+        #expect(end.contains("ScrollView { words }"))
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        #expect(map.contains("static let largestType = DynamicTypeSize.accessibility1"))
+        #expect(map.contains("static let controlsClearance: CGFloat = 72"))
         let facts = try #require(AppSource.body(of: ["struct FilmFactsRow", "private func item"], in: titles))
         #expect(facts.contains("typeSize.isAccessibilitySize ? Font.title3 : Font.title"))
         #expect(facts.contains("FilmStyle.warmWhite.opacity(contrast == .increased ? 1 : 0.75)"))
@@ -118,6 +129,10 @@ struct WorldMapFilmSourceTests {
         let words = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"), keepStrings: true)
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "private func pause"], in: words))
         #expect(controls.contains("Text(\"Fortsetzen\")") && !controls.contains("Text(\"Weiter\")"))
+        // The buttons the cards keep clear of: 8 pt from the top, 44 pt grown at most to the largest normal size.
+        let buttons = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
+        #expect(buttons.contains(".padding(.top, Theme.Spacing.s)") && buttons.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
+        #expect(view.contains("@ScaledMetric(relativeTo: .body) private var side: CGFloat = 44"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when
@@ -140,9 +155,9 @@ struct WorldMapFilmSourceTests {
     /// Second check, 2.12.2026 (K9): what the Mac proof notes (where the camera looks, to five decimals), the map's
     /// helpers for it and the proof's own film are only in the test build; the app built for the iPhone has none of it.
     @Test func theProofsNotesAreOnlyInTheTestBuild() throws {
-        let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged"],
+        let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged", "noteMarker(", "marking", "FilmMarking"],
                      "TripFlightView": ["var log", "made.log", "init(title:"],
-                     "FilmMap": ["groundPoint(", "logoFrames("]]
+                     "FilmMap": ["groundPoint(", "logoFrames(", "shownMoves"]]
         var found = 0
         for (file, words) in words {
             let source = try AppSource.read("App/Albumist/Map/World/Film/\(file).swift")

@@ -23,24 +23,38 @@ struct FilmTitleCard: View {
         if shown > 0 {
             let parts = FilmTitleText.parts(title: request.title, when: request.when)
             let still = reduceMotion || numbersAtOnce
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                FilmTitleLines(name: parts.name, when: parts.when)
-                FilmFactsRow(facts: request.facts, counted: counted || still)
-                    .opacity(numbersShown || still ? 1 : 0)
-                FilmLoadingLine(share: player?.loaded ?? 0)
-                    .opacity(player?.waitsForMap == true ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
+            let lines = FilmTitleLines(name: parts.name, when: parts.when)
+            let loading = FilmLoadingLine(share: player?.loaded ?? 0)
+                .opacity(player?.waitsForMap == true ? 1 : 0)
+                .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
+            // Without the numbers only where even the largest size does not leave room for them (bold text and a long
+            // name on the smallest iPhone): VoiceOver reads them all the same, and the closing titles show them.
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    lines
+                    FilmFactsRow(facts: request.facts, counted: counted || still)
+                        .opacity(numbersShown || still ? 1 : 0)
+                    loading
+                }
+                VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                    lines
+                    loading
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.Spacing.xl)
             // The largest sizes make the card taller than the screen (second check 2.12.2026, M4); its words are read
             // whole by VoiceOver, and the film's own buttons grow on their own (`FilmControls`).
             .dynamicTypeSize(...FilmStyle.largestType)
-            .opacity(shown)
+            // VoiceOver's frame is the words, not the whole screen (second check 2.12.2026, N1: it lay under the buttons).
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)))
             .accessibilityValue(player?.waitsForMap == true ? Text("Karte wird geladen") : Text(verbatim: ""))
             .accessibilityIdentifier("worldmap.film.title")
+            // In the middle of the screen, as far from its bottom as the film's buttons reach down from its top: never
+            // under them, however large the text.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.vertical, FilmStyle.controlsClearance)
+            .opacity(shown)
             .allowsHitTesting(false)
             .onChange(of: player?.isWarm == true, initial: true) { _, warm in
                 guard warm, !reduceMotion, !counted else { return }
@@ -173,10 +187,12 @@ struct FilmClosingTitles: View {
 }
 
 /// The closing titles as they stand, the buttons faded in by `buttons` (0 ... 1). A dark band behind them keeps the text
-/// readable over snow and sand, darker with Increase Contrast, and fades out above Apple's logo and legal link, which
-/// nothing covers. At the accessibility sizes the text stops growing at `FilmStyle.largestType` and the band starts
-/// lower, so the card fits under the film's buttons on the smallest iPhone (second check 2.12.2026, M4: about
-/// 1,000 pt tall at the largest size, the time and name above the screen).
+/// readable over snow and sand, darker with Increase Contrast: it fades in above the words, stays whole behind them and
+/// the buttons (second check 2.12.2026, N1: the time stood where the band was still faint), and ends above Apple's logo
+/// and legal link, which nothing covers. The text stops growing at `FilmStyle.largestType`, so the card fits under the
+/// film's buttons on the smallest iPhone (second check 2.12.2026, M4: about 1,000 pt tall at the largest size, the time
+/// and name above the screen); where it still does not (bold text and a long name), the words scroll and the buttons
+/// stay.
 struct FilmEndCard: View {
     let title: String
     let when: String
@@ -193,15 +209,25 @@ struct FilmEndCard: View {
     var body: some View {
         let parts = FilmTitleText.parts(title: title, when: when)
         let band = contrast == .increased ? 0.85 : 0.7
+        // The band fades in over this, above the words: at the accessibility sizes as far as the film's buttons reach
+        // down, so the words never stand under them, even when the card fills the screen.
+        let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120
+        let words = VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+            FilmTitleLines(name: parts.name, when: parts.when)
+            FilmFactsRow(facts: facts, counted: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: facts)))
+        .accessibilityIdentifier("worldmap.film.end")
+        .accessibilityFocused($titlesFocused)
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                FilmTitleLines(name: parts.name, when: parts.when)
-                FilmFactsRow(facts: facts, counted: true)
+            ViewThatFits(in: .vertical) {
+                words
+                ScrollView { words }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicatorsFlash(onAppear: true)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: facts)))
-            .accessibilityIdentifier("worldmap.film.end")
-            .accessibilityFocused($titlesFocused)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Spacing.s) {
                     again
@@ -219,13 +245,10 @@ struct FilmEndCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.xl)
-        .padding(.top, typeSize.isAccessibilitySize ? 48 : 120)
+        .padding(.top, fade)
+        .padding(.bottom, FilmEndBand.ending)
         .background {
-            LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0),
-                                   Gradient.Stop(color: .black.opacity(band), location: 0.4),
-                                   Gradient.Stop(color: .black.opacity(band), location: 0.8),
-                                   Gradient.Stop(color: .clear, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            FilmEndBand(fade: fade, opacity: band)
                 .ignoresSafeArea(edges: .horizontal)
                 .allowsHitTesting(false)
         }
@@ -256,5 +279,26 @@ struct FilmEndCard: View {
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         .tint(FilmStyle.warmWhite)
         .accessibilityIdentifier("worldmap.film.done")
+    }
+}
+
+/// The dark band behind the closing titles: it fades in smoothly over `fade` above the words, stays whole behind them and
+/// the buttons, and fades out over its last `ending` points.
+private struct FilmEndBand: View {
+    static let ending: CGFloat = Theme.Spacing.m
+    let fade: CGFloat
+    let opacity: Double
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // An eased ramp: a straight one shows an edge where it reaches the band.
+            LinearGradient(stops: [0, 0.156, 0.5, 0.844, 1].enumerated().map { index, share in
+                Gradient.Stop(color: .black.opacity(opacity * share), location: Double(index) / 4)
+            }, startPoint: .top, endPoint: .bottom)
+            .frame(height: fade)
+            Color.black.opacity(opacity)
+            LinearGradient(colors: [.black.opacity(opacity), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.ending)
+        }
     }
 }

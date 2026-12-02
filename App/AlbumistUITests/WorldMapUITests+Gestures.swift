@@ -28,7 +28,8 @@ extension WorldMapUITests {
     /// its title it fills the screen with the title still in sight (the sheet grew, its list did not scroll the title
     /// away); pulled down it is low again. Then the same by its main button, as a finger does: straight away, slower,
     /// resting a moment before it lets go (Fuchs' iPhone, 18:15, with I-06's fix in the build: it moved "nur wenn ich
-    /// ganz genau den kleinen Schieber erwische"; the fix of I-06 had never run here before it was merged).
+    /// ganz genau den kleinen Schieber erwische"; the fix of I-06 had never run here before it was merged). Then by a
+    /// trip in the list: low, the list does not scroll, the sheet grows (Mac proof 46935504623: the list scrolled).
     func sheetMoves() {
         let title = page("worldmap.sheet.title")
         guard UITestWait.appears(title, "the sheet's title", timeout: 10) else { return }
@@ -53,16 +54,23 @@ extension WorldMapUITests {
             XCTAssertTrue(back, "Pulled down \(how), the sheet did not go back down")
         }
         moves("by its title", up: { pull("the sheet up", by: -height * 0.45) }, down: { pull("the sheet down", by: height * 0.45) })
-        let button = page("worldmap.countryList")
-        guard UITestWait.appears(button, "the sheet's main button", timeout: 5) else { return }
-        func drag(_ step: String, by distance: CGFloat) {
-            let from = button.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        func drag(_ element: XCUIElement, _ step: String, by distance: CGFloat) {
+            let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
             UITestOnboarding.clock("drag \(step)")
             from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow,
                        thenHoldForDuration: 0.2)
         }
-        moves("by its button", up: { drag("the sheet up", by: -height * 0.45) }, down: { drag("the sheet down", by: height * 0.45) })
+        let button = page("worldmap.countryList")
+        guard UITestWait.appears(button, "the sheet's main button", timeout: 5) else { return }
+        moves("by its button", up: { drag(button, "the sheet up", by: -height * 0.45) },
+              down: { drag(button, "the sheet down", by: height * 0.45) })
         // Dragged, not tapped: the map is still there with its sheet.
         XCTAssertTrue(title.exists, "A drag on \"Alle Länder als Liste\" opened the list instead of moving the sheet")
+        let trip = page("worldmap.trip")
+        guard UITestWait.appears(trip, "a trip in the sheet", timeout: 5) else { return }
+        moves("by a trip", up: { drag(trip, "the sheet up by a trip", by: -height * 0.45) },
+              down: { pull("the sheet down", by: height * 0.45) })
+        // Dragged, not tapped: still the trips, no trip's sheet with its close button.
+        XCTAssertFalse(page("worldmap.sheet.close").exists, "A drag on a trip opened it instead of moving the sheet")
     }
 }

@@ -33,6 +33,8 @@ public struct FilmFollow: Sendable {
     private var speed = 0.0
     /// The `extra` the correction moves towards: from the last reading.
     private var wanted: Double?
+    /// The last reading taken (`FilmAim.reading`), to tell a marker still at sea level (`atSea`).
+    private var taken: Double?
     /// The film's camera the map was given for the frame it shows now, with `FilmAim`'s lift and `extra` then.
     private var shown: Given?
     private var lastNow: Double?
@@ -55,6 +57,10 @@ public struct FilmFollow: Sendable {
     static let largestExtra = 1_500.0
     /// A frame later than this after the one before counts as this long: after a hitch the spring goes on calmly.
     static let longestStep = 1.0 / 30
+    /// Under this many metres of ground a marker at sea level cannot be told from Apple's own changes: from one frame to
+    /// the next a reading changed by up to about 260 m as a leg began (eighth and ninth recordings, 2.12.2026: the point
+    /// 91 points under the middle from 4.1 km), and `atSea` counts a change as the marker's from half the ground on.
+    static let toldFrom = 800.0
 
     /// A camera given to the map: the film's, and the lift added for it by `FilmAim` and by the correction.
     private struct Given: Sendable {
@@ -71,6 +77,7 @@ public struct FilmFollow: Sendable {
         isFollowing = false
         shown = nil
         wanted = nil
+        taken = nil
         speed = 0
         extra = 0
         lastNow = nil
@@ -112,10 +119,22 @@ public struct FilmFollow: Sendable {
         let camera = shown.camera
         guard camera.distance <= Self.farthest, camera.pitch >= Self.steepEnough,
               let reading = FilmAim.reading(below: below, camera: camera, height: height, lift: shown.aim + shown.extra),
-              abs(reading) <= Self.largestReading else { return }
+              abs(reading) <= Self.largestReading, !Self.atSea(reading, after: taken, ground: camera.aim) else { return }
+        taken = reading
         wanted = min(max(reading - shown.aim, -Self.largestExtra), Self.largestExtra)
         readings += 1
         farthestOff = max(farthestOff, abs(below))
+    }
+
+    /// Whether `reading` is rather the point's marker still at sea level than on its ground (second check of the follow,
+    /// 2.12.2026, M1). The map may draw a marker at sea level before it lifts it onto the ground it loaded (`FilmAim`,
+    /// N2); read then, the marker gives Apple's height plus the ground's. So after a reading taken (`last`), one that
+    /// lies nearer to that plus the `ground` the film estimates under the point (`FilmCamera.aim`) than to it is not
+    /// taken: the correction stays as it was until the marker stands on its ground again. Where the ground is lower than
+    /// `toldFrom`, or before the first reading, every reading counts.
+    static func atSea(_ reading: Double, after last: Double?, ground: Double) -> Bool {
+        guard let last, abs(ground) >= toldFrom else { return false }
+        return abs(reading - last - ground) < abs(reading - last)
     }
 
     /// The distance from the lens's centre to the picture on a map `height` points tall, in points.

@@ -36,8 +36,6 @@ final class FilmMap: NSObject {
     #endif
     private var tips: [Double]
     private var opacities: [Double]
-    /// When the lines are drawn again whole (`FilmLineRedraw`).
-    private var redraw = FilmLineRedraw()
     private var markers: [FilmMarker]
     private var penShown = false
     private var houseOpacity = 0.0
@@ -98,18 +96,13 @@ final class FilmMap: NSObject {
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
-        // Apple's map draws a line's tiles as wide as the camera's distance says then: every line that shows is drawn
-        // whole again once the camera has come nearer or gone farther by more than a little (`FilmLineRedraw`; the
-        // eighth recording: thick behind the pen, thin at it), else only the piece a line grew by (blind check of the
-        // fifth recording, M2: drawn whole each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes
-        // all of a line.
-        let whole = zip(frame.lineTips, frame.lineOpacities).contains { $0 > 0 && $1 > 0 } && redraw.whole(at: camera.distance)
         for index in tips.indices where index < frame.lineTips.count {
             let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
-            let changes = tip != tips[index] || opacity != opacities[index]
-            guard changes || (whole && tip > 0 && opacity > 0) else { continue }
+            guard tip != tips[index] || opacity != opacities[index] else { continue }
             let leg = flight.route.legs[index]
-            let changed = !whole && opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: camera.distance) : nil
+            // Only the piece the line grew by is drawn again (blind check of the fifth recording, M2: drawn again whole
+            // each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes all of it.
+            let changed = opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: frame.camera.distance) : nil
             tips[index] = tip
             opacities[index] = opacity
             let share = leg.drawnShare(along: tip)
@@ -141,19 +134,13 @@ final class FilmMap: NSObject {
     }
 
     /// The part of the map where `leg`'s line changes as its end moves from `from` to `to` (shares of the way), with room
-    /// for the line's width and round end seen from `distance` metres; nil where that is not one piece of the flat map
-    /// (across the date line), and the whole line is drawn again.
+    /// for the line's width and round end seen from `distance` metres. Worked out from the same points as the line, with
+    /// their longitudes beyond 180° across the date line (`FilmRoute.Leg.stretch`): it lies where the line lies. Nil
+    /// where that would span half the flat map: the whole line is drawn again.
     static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
-        let start = min(from, to), end = max(from, to)
-        let count = leg.points.count
-        var points = [leg.point(along: start), leg.point(along: end)]
-        for index in 0..<count {
-            let share = Double(index) / Double(count - 1)
-            if share > start, share < end { points.append(leg.points[index]) }
-        }
+        let points = leg.stretch(from: from, to: to)
         var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
         for point in points {
-            guard abs(point.longitude) <= 180 else { return nil }
             let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
             low = (min(low.x, mapPoint.x), min(low.y, mapPoint.y))
             high = (max(high.x, mapPoint.x), max(high.y, mapPoint.y))

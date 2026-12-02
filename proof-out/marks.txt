@@ -1,340 +1,1272 @@
-STATION_BUILD status=0 seconds=198
+STATION_BUILD status=0 seconds=174
 STATION_INSTALL status=0
 STATION_GRANT attempt=1 status=0
-STATION_WARM attempt=1 0 com.apple.Preferences: 7133 
-STATION_REC_START unix_ms=1796217735305
-STATION_PROOF zoom start size=390x844 range=-1...-1 unix_ms=1796217851427
-STATION_PROOF ZOOM wanted=2000000 pitch=0 got=2000000 gotPitch=0.0 altitude=2000000 center=12.000,80.000 top=15.918,80.000 drawn=1 waited=2.8 unix_ms=1796217855442
-STATION_PROOF ZOOM wanted=2000000 pitch=25 got=2000000 gotPitch=25.0 altitude=1812616 center=12.000,80.000 top=16.785,80.000 drawn=0 waited=8.1 unix_ms=1796217864551
-STATION_PROOF ZOOM wanted=8000000 pitch=0 got=8000000 gotPitch=0.0 altitude=8000000 center=12.000,80.000 top=27.164,80.000 drawn=1 waited=1.9 unix_ms=1796217867511
-STATION_PROOF ZOOM wanted=8000000 pitch=25 got=8000000 gotPitch=25.0 altitude=7250462 center=12.000,80.000 top=30.329,80.000 drawn=1 waited=2.1 unix_ms=1796217870595
-STATION_PROOF ZOOM wanted=16000000 pitch=0 got=16000000 gotPitch=0.0 altitude=16000000 center=12.000,80.000 top=40.523,80.000 drawn=1 waited=1.2 unix_ms=1796217872803
-STATION_PROOF ZOOM wanted=16000000 pitch=25 got=16000000 gotPitch=0.0 altitude=16000000 center=12.000,80.000 top=40.523,80.000 drawn=0 waited=8.1 unix_ms=1796217881877
-STATION_PROOF ZOOM wanted=24000000 pitch=0 got=24000000 gotPitch=0.0 altitude=24000000 center=12.000,80.000 top=51.668,80.000 drawn=1 waited=1.3 unix_ms=1796217884194
-STATION_PROOF ZOOM wanted=24000000 pitch=25 got=24000000 gotPitch=0.0 altitude=24000000 center=12.000,80.000 top=51.668,80.000 drawn=0 waited=8.1 unix_ms=1796217893289
-STATION_PROOF ZOOM wanted=32000000 pitch=0 got=32000000 gotPitch=0.0 altitude=32000000 center=12.000,80.000 top=60.618,80.000 drawn=1 waited=0.8 unix_ms=1796217895162
-STATION_PROOF ZOOM wanted=32000000 pitch=25 got=32000000 gotPitch=0.0 altitude=32000000 center=12.000,80.000 top=60.618,80.000 drawn=0 waited=8.1 unix_ms=1796217904241
-STATION_PROOF ZOOM wanted=45000000 pitch=0 got=38953233 gotPitch=0.0 altitude=38953233 center=12.000,80.000 top=66.808,80.000 drawn=0 waited=8.1 unix_ms=1796217913342
-STATION_PROOF ZOOM wanted=45000000 pitch=25 got=38953233 gotPitch=0.0 altitude=38953233 center=12.000,80.000 top=66.808,80.000 drawn=0 waited=8.1 unix_ms=1796217922434
-STATION_PROOF ZOOM wanted=60000000 pitch=0 got=38953233 gotPitch=0.0 altitude=38953233 center=12.000,80.000 top=66.808,80.000 drawn=0 waited=8.0 unix_ms=1796217931508
-STATION_PROOF ZOOM wanted=60000000 pitch=25 got=38953233 gotPitch=0.0 altitude=38953233 center=12.000,80.000 top=66.808,80.000 drawn=0 waited=8.1 unix_ms=1796217940610
-STATION_PROOF zoom end unix_ms=1796217940610
-STATION_PROOF slate start far unix_ms=1796217940885
-STATION_PROOF film start far language=de_DE preferred=de unix_ms=1796217942401
-STATION_PROOF state app=0 seconds=1 unix_ms=1796217943411
-unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keySTATION_PROOF state app=0 seconds=2 unix_ms=1796217944463
-STATION_PROOF state app=0 seconds=3 unix_ms=1796217945480
-STATION_PROOF state app=0 seconds=4 unix_ms=1796217946504
-STATION_PROOF state app=0 seconds=5 unix_ms=1796217947511
-STATION_PROOF state app=0 seconds=6 unix_ms=1796217948568
-STATION_PROOF state app=0 seconds=7 unix_ms=1796217949586
-STATION_PROOF state app=0 seconds=8 unix_ms=1796217950602
-STATION_PROOF state app=0 seconds=9 unix_ms=1796217951623
-STATION_PROOF state app=0 seconds=10 unix_ms=1796217952636
-STATION_PROOF state app=0 seconds=11 unix_ms=1796217953658
-STATION_PROOF state app=0 seconds=12 unix_ms=1796217954677
-STATION_PROOF state app=0 seconds=13 unix_ms=1796217955695
-STATION_PROOF state app=0 seconds=14 unix_ms=1796217956715
-STATION_PROOF state app=0 seconds=15 unix_ms=1796217957731
-STATION_PROOF state app=0 seconds=16 unix_ms=1796217958751
-STATION_PROOF state app=0 seconds=17 unix_ms=1796217959762
-STATION_PROOF state app=0 seconds=18 unix_ms=1796217960780
-STATION_PROOF state app=0 seconds=19 unix_ms=1796217961796
-STATION_PROOF state app=0 seconds=20 unix_ms=1796217962811
-STATION_PROOF state app=0 seconds=21 unix_ms=1796217963832
-STATION_PROOF state app=0 seconds=22 unix_ms=1796217964848
-STATION_PROOF state app=0 seconds=23 unix_ms=1796217965868
-STATION_PROOF state app=0 seconds=24 unix_ms=1796217966886
-STATION_PROOF state app=0 seconds=25 unix_ms=1796217967896
-STATION_PROOF state app=0 seconds=26 unix_ms=1796217968911
-STATION_PROOF state app=0 seconds=27 unix_ms=1796217969926
-STATION_PROOF state app=0 seconds=28 unix_ms=1796217970944
-STATION_PROOF state app=0 seconds=29 unix_ms=1796217971964
-STATION_PROOF state app=0 seconds=30 unix_ms=1796217972984
-STATION_PROOF state app=0 seconds=31 unix_ms=1796217974004
-STATION_PROOF state app=0 seconds=32 unix_ms=1796217975021
-STATION_PROOF state app=0 seconds=33 unix_ms=1796217976038
-STATION_PROOF state app=0 seconds=34 unix_ms=1796217977047
-STATION_PROOF state app=0 seconds=35 unix_ms=1796217978072
-STATION_PROOF state app=0 seconds=36 unix_ms=1796217979074
-STATION_PROOF state app=0 seconds=37 unix_ms=1796217980092
-STATION_PROOF state app=0 seconds=38 unix_ms=1796217981111
-STATION_PROOF state app=0 seconds=39 unix_ms=1796217982130
-STATION_PROOF state app=0 seconds=40 unix_ms=1796217983144
-STATION_PROOF state app=0 seconds=41 unix_ms=1796217984165
-STATION_PROOF state app=0 seconds=42 unix_ms=1796217985171
-STATION_PROOF state app=0 seconds=43 unix_ms=1796217986184
-STATION_PROOF state app=0 seconds=44 unix_ms=1796217987199
-STATION_PROOF state app=0 seconds=45 unix_ms=1796217988216
-STATION_PROOF state app=0 seconds=46 unix_ms=1796217989236
-STATION_PROOF state app=0 seconds=47 unix_ms=1796217990245
-STATION_PROOF state app=0 seconds=48 unix_ms=1796217991266
-STATION_PROOF state app=0 seconds=49 unix_ms=1796217992286
-STATION_PROOF state app=0 seconds=50 unix_ms=1796217993306
-STATION_PROOF state app=0 seconds=51 unix_ms=1796217994322
-STATION_PROOF state app=0 seconds=52 unix_ms=1796217995330
-STATION_PROOF state app=0 seconds=53 unix_ms=1796217996349
-STATION_PROOF state app=0 seconds=54 unix_ms=1796217997368
-STATION_PROOF state app=0 seconds=55 unix_ms=1796217998386
-STATION_PROOF state app=0 seconds=56 unix_ms=1796217999400
-STATION_PROOF state app=0 seconds=58 unix_ms=1796218000415
-STATION_PROOF state app=0 seconds=59 unix_ms=1796218001431
-STATION_PROOF state app=0 seconds=60 unix_ms=1796218002452
-STATION_PROOF state app=0 seconds=61 unix_ms=1796218003456
-STATION_PROOF state app=0 seconds=62 unix_ms=1796218004473
-STATION_PROOF state app=0 seconds=63 unix_ms=1796218005487
-STATION_PROOF state app=0 seconds=64 unix_ms=1796218006504
-STATION_PROOF state app=0 seconds=65 unix_ms=1796218007523
-STATION_PROOF state app=0 seconds=66 unix_ms=1796218008538
-STATION_PROOF state app=0 seconds=67 unix_ms=1796218009555
-STATION_PROOF state app=0 seconds=68 unix_ms=1796218010576
-STATION_PROOF state app=0 seconds=69 unix_ms=1796218011585
-STATION_PROOF state app=0 seconds=70 unix_ms=1796218012587
-STATION_PROOF state app=0 seconds=71 unix_ms=1796218013609
-STATION_PROOF state app=0 seconds=72 unix_ms=1796218014632
-STATION_PROOF state app=0 seconds=73 unix_ms=1796218015649
-STATION_PROOF state app=0 seconds=74 unix_ms=1796218016665
-STATION_PROOF state app=0 seconds=75 unix_ms=1796218017682
-STATION_PROOF state app=0 seconds=76 unix_ms=1796218018698
-STATION_PROOF state app=0 seconds=77 unix_ms=1796218019717
-STATION_PROOF state app=0 seconds=78 unix_ms=1796218020729
-STATION_PROOF state app=0 seconds=79 unix_ms=1796218021744
-STATION_PROOF state app=0 seconds=80 unix_ms=1796218022762
-STATION_PROOF state app=0 seconds=81 unix_ms=1796218023776
-STATION_PROOF state app=0 seconds=82 unix_ms=1796218024796
-STATION_PROOF state app=0 seconds=83 unix_ms=1796218025810
-STATION_PROOF state app=0 seconds=84 unix_ms=1796218026821
-STATION_PROOF state app=0 seconds=85 unix_ms=1796218027843
-STATION_PROOF state app=0 seconds=86 unix_ms=1796218028860
-STATION_PROOF state app=0 seconds=87 unix_ms=1796218029878
-STATION_PROOF state app=0 seconds=88 unix_ms=1796218030883
-STATION_PROOF state app=0 seconds=89 unix_ms=1796218031903
-STATION_PROOF state app=0 seconds=90 unix_ms=1796218032924
-STATION_PROOF state app=0 seconds=91 unix_ms=1796218033930
-STATION_PROOF state app=0 seconds=92 unix_ms=1796218034947
-STATION_PROOF state app=0 seconds=93 unix_ms=1796218035964
-STATION_PROOF state app=0 seconds=94 unix_ms=1796218036979
-STATION_PROOF state app=0 seconds=95 unix_ms=1796218037996
-STATION_PROOF state app=0 seconds=96 unix_ms=1796218039008
-STATION_PROOF state app=0 seconds=97 unix_ms=1796218040025
-STATION_PROOF state app=0 seconds=98 unix_ms=1796218041042
-STATION_PROOF state app=0 seconds=99 unix_ms=1796218042051
-STATION_PROOF state app=0 seconds=100 unix_ms=1796218043072
-STATION_PROOF state app=0 seconds=101 unix_ms=1796218044093
-STATION_PROOF state app=0 seconds=102 unix_ms=1796218045112
-STATION_PROOF state app=0 seconds=103 unix_ms=1796218046135
-STATION_PROOF state app=0 seconds=104 unix_ms=1796218047153
-STATION_PROOF state app=0 seconds=105 unix_ms=1796218048162
-STATION_PROOF state app=0 seconds=106 unix_ms=1796218049167
-STATION_PROOF state app=0 seconds=107 unix_ms=1796218050186
-STATION_PROOF state app=0 seconds=108 unix_ms=1796218051188
-STATION_PROOF state app=0 seconds=109 unix_ms=1796218052201
-STATION_PROOF state app=0 seconds=110 unix_ms=1796218053211
-STATION_PROOF state app=0 seconds=111 unix_ms=1796218054228
-STATION_PROOF state app=0 seconds=112 unix_ms=1796218055249
-STATION_PROOF state app=0 seconds=113 unix_ms=1796218056263
-STATION_PROOF state app=0 seconds=114 unix_ms=1796218057282
-STATION_PROOF state app=0 seconds=115 unix_ms=1796218058303
-STATION_PROOF state app=0 seconds=116 unix_ms=1796218059330
-STATION_PROOF state app=0 seconds=117 unix_ms=1796218060383
-STATION_PROOF state app=0 seconds=119 unix_ms=1796218061410
-STATION_PROOF state app=0 seconds=120 unix_ms=1796218062434
-STATION_PROOF state app=0 seconds=121 unix_ms=1796218063452
-STATION_PROOF state app=0 seconds=122 unix_ms=1796218064475
-STATION_PROOF state app=0 seconds=123 unix_ms=1796218065529
-STATION_PROOF state app=0 seconds=124 unix_ms=1796218066535
-STATION_PROOF state app=0 seconds=125 unix_ms=1796218067555
-STATION_PROOF state app=0 seconds=126 unix_ms=1796218068580
-STATION_PROOF state app=0 seconds=127 unix_ms=1796218069597
-STATION_PROOF state app=0 seconds=128 unix_ms=1796218070616
-STATION_PROOF state app=0 seconds=129 unix_ms=1796218071634
-STATION_PROOF state app=0 seconds=130 unix_ms=1796218072648
-STATION_PROOF state app=0 seconds=131 unix_ms=1796218073666
-STATION_PROOF state app=0 seconds=132 unix_ms=1796218074716
-STATION_PROOF state app=0 seconds=133 unix_ms=1796218075732
-STATION_PROOF state app=0 seconds=134 unix_ms=1796218076753
-STATION_PROOF state app=0 seconds=135 unix_ms=1796218077765
-STATION_PROOF state app=0 seconds=136 unix_ms=1796218078787
-STATION_PROOF state app=0 seconds=137 unix_ms=1796218079793
-STATION_PROOF state app=0 seconds=138 unix_ms=1796218080816
-STATION_PROOF state app=0 seconds=139 unix_ms=1796218081820
-STATION_PROOF state app=0 seconds=140 unix_ms=1796218082837
-STATION_PROOF state app=0 seconds=141 unix_ms=1796218083848
-STATION_PROOF state app=0 seconds=142 unix_ms=1796218084869
-STATION_PROOF state app=0 seconds=143 unix_ms=1796218085892
-STATION_PROOF state app=0 seconds=144 unix_ms=1796218086913
-STATION_PROOF state app=0 seconds=145 unix_ms=1796218087933
-STATION_PROOF state app=0 seconds=146 unix_ms=1796218088944
-STATION_PROOF state app=0 seconds=147 unix_ms=1796218089954
-STATION_PROOF state app=0 seconds=148 unix_ms=1796218090965
-STATION_PROOF state app=0 seconds=149 unix_ms=1796218091968
-STATION_PROOF state app=0 seconds=150 unix_ms=1796218092971
-STATION_PROOF film end far unix_ms=1796218092971
-STATION_PROOF FILM_REPORT map film last: stops 2, calm no, length 49.7 s, played 0.0 s, closed before it started unix_ms=1796218093217
-STATION_PROOF FILM_REPORT map film app frames 0 (the screen's ticks the app got, not the map's own drawing), 0 a second, late 0, hitches 0, longest 0 ms unix_ms=1796218093217
-STATION_PROOF FILM_REPORT map film iPhone at the start: low power no, warmth nominal; at the end: low power no, warmth nominal unix_ms=1796218093217
-STATION_PROOF FILM_REPORT map film title card 0.2 s (warm-up 0 ms); waits for the map 0 (0.0 s), shown undrawn 0; photos 2 sharp of 2, missing 0, no answer at first 0; hidden map views drawn 0, undrawn 0, skipped 0 unix_ms=1796218093217
-STATION_PROOF FILM_REPORT map film parts: intro -; flight -; photo -; ending - unix_ms=1796218093217
-STATION_PROOF slate end far unix_ms=1796218094526
-STATION_PROOF slate start dolomites unix_ms=1796218094660
-STATION_PROOF film start dolomites language=de_DE preferred=de unix_ms=1796218096176
-STATION_PROOF state app=0 seconds=1 unix_ms=1796218097268
-STATION_PROOF state app=0 seconds=2 unix_ms=1796218098279
-STATION_PROOF state app=0 seconds=3 unix_ms=1796218099299
-STATION_PROOF state app=0 seconds=4 unix_ms=1796218100359
-STATION_PROOF state app=0 seconds=5 unix_ms=1796218101372
-STATION_PROOF state app=0 seconds=6 unix_ms=1796218102417
-STATION_PROOF state app=0 seconds=7 unix_ms=1796218103440
-STATION_PROOF state app=0 seconds=8 unix_ms=1796218104460
-STATION_PROOF state app=0 seconds=9 unix_ms=1796218105471
-STATION_PROOF state app=0 seconds=10 unix_ms=1796218106491
-STATION_PROOF state app=0 seconds=11 unix_ms=1796218107511
-STATION_PROOF state app=0 seconds=12 unix_ms=1796218108534
-STATION_PROOF state app=0 seconds=13 unix_ms=1796218109554
-STATION_PROOF state app=0 seconds=14 unix_ms=1796218110563
-STATION_PROOF state app=0 seconds=15 unix_ms=1796218111584
-STATION_PROOF state app=0 seconds=16 unix_ms=1796218112602
-STATION_PROOF state app=0 seconds=17 unix_ms=1796218113619
-STATION_PROOF state app=0 seconds=18 unix_ms=1796218114638
-STATION_PROOF state app=0 seconds=19 unix_ms=1796218115651
-STATION_PROOF state app=0 seconds=20 unix_ms=1796218116671
-STATION_PROOF state app=0 seconds=21 unix_ms=1796218117675
-STATION_PROOF state app=0 seconds=22 unix_ms=1796218118690
-STATION_PROOF state app=0 seconds=23 unix_ms=1796218119702
-STATION_PROOF state app=0 seconds=24 unix_ms=1796218120721
-STATION_PROOF state app=0 seconds=25 unix_ms=1796218121767
-STATION_PROOF state app=0 seconds=26 unix_ms=1796218122798
-STATION_PROOF state app=0 seconds=27 unix_ms=1796218123830
-STATION_PROOF state app=0 seconds=28 unix_ms=1796218124905
-STATION_PROOF state app=0 seconds=29 unix_ms=1796218125934
-STATION_PROOF state app=0 seconds=30 unix_ms=1796218126957
-STATION_PROOF state app=0 seconds=31 unix_ms=1796218127983
-STATION_PROOF state app=0 seconds=32 unix_ms=1796218129000
-STATION_PROOF state app=0 seconds=33 unix_ms=1796218130019
-STATION_PROOF state app=0 seconds=34 unix_ms=1796218131039
-STATION_PROOF state app=0 seconds=35 unix_ms=1796218132043
-STATION_PROOF state app=0 seconds=36 unix_ms=1796218133054
-STATION_PROOF state app=0 seconds=37 unix_ms=1796218134075
-STATION_PROOF state app=0 seconds=38 unix_ms=1796218135094
-STATION_PROOF state app=0 seconds=39 unix_ms=1796218136116
-STATION_PROOF state app=0 seconds=40 unix_ms=1796218137140
-STATION_PROOF state app=0 seconds=41 unix_ms=1796218138160
-STATION_PROOF state app=0 seconds=43 unix_ms=1796218139182
-STATION_PROOF state app=0 seconds=44 unix_ms=1796218140201
-STATION_PROOF state app=0 seconds=45 unix_ms=1796218141224
-STATION_PROOF state app=0 seconds=46 unix_ms=1796218142246
-STATION_PROOF state app=0 seconds=47 unix_ms=1796218143258
-STATION_PROOF state app=0 seconds=48 unix_ms=1796218144280
-STATION_PROOF state app=0 seconds=49 unix_ms=1796218145298
-STATION_PROOF state app=0 seconds=50 unix_ms=1796218146318
-STATION_PROOF state app=0 seconds=51 unix_ms=1796218147336
-STATION_PROOF state app=0 seconds=52 unix_ms=1796218148358
-STATION_PROOF state app=0 seconds=53 unix_ms=1796218149377
-STATION_PROOF state app=0 seconds=54 unix_ms=1796218150400
-STATION_PROOF state app=0 seconds=55 unix_ms=1796218151419
-STATION_PROOF state app=0 seconds=56 unix_ms=1796218152439
-STATION_PROOF state app=0 seconds=57 unix_ms=1796218153459
-STATION_PROOF state app=0 seconds=58 unix_ms=1796218154480
-STATION_PROOF state app=0 seconds=59 unix_ms=1796218155499
-STATION_PROOF state app=0 seconds=60 unix_ms=1796218156515
-STATION_PROOF state app=0 seconds=61 unix_ms=1796218157519
-STATION_PROOF state app=0 seconds=62 unix_ms=1796218158522
-STATION_PROOF state app=0 seconds=63 unix_ms=1796218159544
-STATION_PROOF state app=0 seconds=64 unix_ms=1796218160547
-STATION_PROOF state app=0 seconds=65 unix_ms=1796218161570
-STATION_PROOF state app=0 seconds=66 unix_ms=1796218162572
-STATION_PROOF state app=0 seconds=67 unix_ms=1796218163593
-STATION_PROOF state app=0 seconds=68 unix_ms=1796218164611
-STATION_PROOF state app=0 seconds=69 unix_ms=1796218165631
-STATION_PROOF state app=0 seconds=70 unix_ms=1796218166654
-STATION_PROOF state app=0 seconds=71 unix_ms=1796218167676
-STATION_PROOF state app=0 seconds=72 unix_ms=1796218168698
-STATION_PROOF state app=0 seconds=73 unix_ms=1796218169710
-STATION_PROOF state app=0 seconds=74 unix_ms=1796218170729
-STATION_PROOF state app=0 seconds=75 unix_ms=1796218171750
-STATION_PROOF state app=0 seconds=76 unix_ms=1796218172769
-STATION_PROOF state app=0 seconds=77 unix_ms=1796218173791
-STATION_PROOF state app=0 seconds=78 unix_ms=1796218174809
-STATION_PROOF state app=0 seconds=79 unix_ms=1796218175815
-STATION_PROOF state app=0 seconds=80 unix_ms=1796218176835
-STATION_PROOF state app=0 seconds=81 unix_ms=1796218177841
-STATION_PROOF state app=0 seconds=82 unix_ms=1796218178897
-STATION_PROOF state app=0 seconds=83 unix_ms=1796218179917
-STATION_PROOF state app=0 seconds=84 unix_ms=1796218180922
-STATION_PROOF state app=0 seconds=85 unix_ms=1796218181935
-STATION_PROOF state app=0 seconds=86 unix_ms=1796218182957
-STATION_PROOF state app=0 seconds=87 unix_ms=1796218183979
-STATION_PROOF state app=0 seconds=88 unix_ms=1796218184995
-STATION_PROOF state app=0 seconds=89 unix_ms=1796218186011
-STATION_PROOF state app=0 seconds=90 unix_ms=1796218187027
-STATION_PROOF state app=0 seconds=91 unix_ms=1796218188047
-STATION_PROOF state app=0 seconds=92 unix_ms=1796218189069
-STATION_PROOF state app=0 seconds=93 unix_ms=1796218190089
-STATION_PROOF state app=0 seconds=94 unix_ms=1796218191111
-STATION_PROOF state app=0 seconds=95 unix_ms=1796218192129
-STATION_PROOF state app=0 seconds=96 unix_ms=1796218193150
-STATION_PROOF state app=0 seconds=97 unix_ms=1796218194163
-STATION_PROOF state app=0 seconds=99 unix_ms=1796218195183
-STATION_PROOF state app=0 seconds=100 unix_ms=1796218196199
-STATION_PROOF state app=0 seconds=101 unix_ms=1796218197211
-STATION_PROOF state app=0 seconds=102 unix_ms=1796218198231
-STATION_PROOF state app=0 seconds=103 unix_ms=1796218199254
-STATION_PROOF state app=0 seconds=104 unix_ms=1796218200272
-STATION_PROOF state app=0 seconds=105 unix_ms=1796218201293
-STATION_PROOF state app=0 seconds=106 unix_ms=1796218202313
-STATION_PROOF state app=0 seconds=107 unix_ms=1796218203334
-STATION_PROOF state app=0 seconds=108 unix_ms=1796218204351
-STATION_PROOF state app=0 seconds=109 unix_ms=1796218205362
-STATION_PROOF state app=0 seconds=110 unix_ms=1796218206380
-STATION_PROOF state app=0 seconds=111 unix_ms=1796218207396
-STATION_PROOF state app=0 seconds=112 unix_ms=1796218208411
-STATION_PROOF state app=0 seconds=113 unix_ms=1796218209419
-STATION_PROOF state app=0 seconds=114 unix_ms=1796218210438
-STATION_PROOF state app=0 seconds=115 unix_ms=1796218211457
-STATION_PROOF state app=0 seconds=116 unix_ms=1796218212475
-STATION_PROOF state app=0 seconds=117 unix_ms=1796218213499
-STATION_PROOF state app=0 seconds=118 unix_ms=1796218214512
-STATION_PROOF state app=0 seconds=119 unix_ms=1796218215525
-STATION_PROOF state app=0 seconds=120 unix_ms=1796218216537
-STATION_PROOF state app=0 seconds=121 unix_ms=1796218217555
-STATION_PROOF state app=0 seconds=122 unix_ms=1796218218576
-STATION_PROOF state app=0 seconds=123 unix_ms=1796218219594
-STATION_PROOF state app=0 seconds=124 unix_ms=1796218220596
-STATION_PROOF state app=0 seconds=125 unix_ms=1796218221607
-STATION_PROOF state app=0 seconds=126 unix_ms=1796218222621
-STATION_PROOF state app=0 seconds=127 unix_ms=1796218223640
-STATION_PROOF state app=0 seconds=128 unix_ms=1796218224640
-STATION_PROOF state app=0 seconds=129 unix_ms=1796218225659
-STATION_PROOF state app=0 seconds=130 unix_ms=1796218226660
-STATION_PROOF state app=0 seconds=131 unix_ms=1796218227674
-STATION_PROOF state app=0 seconds=132 unix_ms=1796218228690
-STATION_PROOF state app=0 seconds=133 unix_ms=1796218229712
-STATION_PROOF state app=0 seconds=134 unix_ms=1796218230733
-STATION_PROOF state app=0 seconds=135 unix_ms=1796218231756
-STATION_PROOF state app=0 seconds=136 unix_ms=1796218232763
-STATION_PROOF state app=0 seconds=137 unix_ms=1796218233784
-STATION_PROOF state app=0 seconds=138 unix_ms=1796218234799
-STATION_PROOF state app=0 seconds=139 unix_ms=1796218235820
-STATION_PROOF state app=0 seconds=140 unix_ms=1796218236838
-STATION_PROOF state app=0 seconds=141 unix_ms=1796218237855
-STATION_PROOF state app=0 seconds=142 unix_ms=1796218238878
-STATION_PROOF state app=0 seconds=143 unix_ms=1796218239900
-STATION_PROOF state app=0 seconds=144 unix_ms=1796218240905
-STATION_PROOF state app=0 seconds=145 unix_ms=1796218241920
-STATION_PROOF state app=0 seconds=146 unix_ms=1796218242940
-STATION_PROOF state app=0 seconds=147 unix_ms=1796218243961
-STATION_PROOF state app=0 seconds=148 unix_ms=1796218244968
-STATION_PROOF state app=0 seconds=149 unix_ms=1796218245990
-STATION_PROOF state app=0 seconds=150 unix_ms=1796218247007
-STATION_PROOF film end dolomites unix_ms=1796218247007
-STATION_PROOF FILM_REPORT map film last: stops 3, calm no, length 54.9 s, played 0.0 s, closed before it started unix_ms=1796218247319
-STATION_PROOF FILM_REPORT map film app frames 0 (the screen's ticks the app got, not the map's own drawing), 0 a second, late 0, hitches 0, longest 0 ms unix_ms=1796218247319
-STATION_PROOF FILM_REPORT map film iPhone at the start: low power no, warmth nominal; at the end: low power no, warmth nominal unix_ms=1796218247319
-STATION_PROOF FILM_REPORT map film title card 0.4 s (warm-up 0 ms); waits for the map 0 (0.0 s), shown undrawn 0; photos 2 sharp of 2, missing 0, no answer at first 0; hidden map views drawn 0, undrawn 0, skipped 0 unix_ms=1796218247319
-STATION_PROOF FILM_REPORT map film parts: intro -; flight -; photo -; ending - unix_ms=1796218247319
-STATION_PROOF slate end dolomites unix_ms=1796218248677
-STATION_REC_STOP status=0 unix_ms=1796218254909
-STATION_REC_LOG Note: No display specified. Defaulting to display: E7DDEC56-30D1-4893-BAAF-2A6C833380EF (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
-STATION_REC_FILE bytes=16490143
-STATION_MOV stream|avg_frame_rate=237300/150029|start_time=0.000000|nb_frames=791
-STATION_MOV format|start_time=0.000000|duration=500.096667
+STATION_WARM attempt=1 0 com.apple.Preferences: 6697 
+STATION_REC_START unix_ms=1796220263446
+STATION_PROOF zoom start unix_ms=1796220294603
+STATION_PROOF ZOOM size=390x844 wanted=8500000 pitch=10 got=8500000 gotPitch=10.0 drawn=1 waited=4.2 unix_ms=1796220299300
+STATION_PROOF ZOOM size=390x844 wanted=9000000 pitch=10 got=9000000 gotPitch=10.0 drawn=1 waited=0.3 unix_ms=1796220300132
+STATION_PROOF ZOOM size=390x844 wanted=9500000 pitch=10 got=9500000 gotPitch=10.0 drawn=1 waited=0.4 unix_ms=1796220301082
+STATION_PROOF ZOOM size=390x844 wanted=10000000 pitch=10 got=10000000 gotPitch=10.0 drawn=0 waited=3.1 unix_ms=1796220304659
+STATION_PROOF ZOOM size=390x844 wanted=11000000 pitch=10 got=11000000 gotPitch=10.0 drawn=1 waited=1.4 unix_ms=1796220306540
+STATION_PROOF ZOOM size=390x844 wanted=12000000 pitch=10 got=12000000 gotPitch=10.0 drawn=1 waited=1.0 unix_ms=1796220308080
+STATION_PROOF ZOOM size=390x844 wanted=13000000 pitch=10 got=13000000 gotPitch=10.0 drawn=1 waited=0.8 unix_ms=1796220309399
+STATION_PROOF ZOOM size=390x844 wanted=14000000 pitch=10 got=14000000 gotPitch=10.0 drawn=1 waited=1.2 unix_ms=1796220311127
+STATION_PROOF ZOOM size=390x844 wanted=15000000 pitch=10 got=15000000 gotPitch=0.0 drawn=1 waited=0.4 unix_ms=1796220312060
+STATION_PROOF ZOOM size=195x422 wanted=9000000 pitch=10 got=9000000 gotPitch=0.0 drawn=1 waited=0.6 unix_ms=1796220313167
+STATION_PROOF ZOOM size=195x422 wanted=12000000 pitch=10 got=12000000 gotPitch=0.0 drawn=1 waited=0.5 unix_ms=1796220314215
+STATION_PROOF ZOOM size=195x422 wanted=60000000 pitch=0 got=38953233 gotPitch=0.0 drawn=1 waited=0.4 unix_ms=1796220315172
+STATION_PROOF zoom end unix_ms=1796220315172
+STATION_PROOF slate start far unix_ms=1796220315360
+STATION_PROOF film start far language=de_DE preferred=de unix_ms=1796220316868
+STATION_PROOF FILM_CAM t=-2.60 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220317379
+STATION_PROOF FILM_CAM t=-2.60 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220317641
+STATION_PROOF FILM_WARM warmUp=0.35 title=0.65 unix_ms=1796220317675
+STATION_PROOF FILM_PRELOAD t=-2.60 window=0 view=1/3 visit=1/3 mapDrawn=0 drawn=0 undrawn=0 skipped=0 unix_ms=1796220317675
+STATION_PROOF FILM_CAM t=-2.53 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220317741
+STATION_PROOF FILM_CAM t=-2.43 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220317858
+STATION_PROOF state app=0 seconds=1 unix_ms=1796220317871
+STATION_PROOF FILM_CAM t=-2.33 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220317958
+STATION_PROOF FILM_CAM t=-2.23 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318058
+STATION_PROOF FILM_CAM t=-2.10 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318175
+STATION_PROOF FILM_CAM t=-2.00 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318291
+STATION_PROOF FILM_CAM t=-1.90 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318391
+STATION_PROOF FILM_CAM t=-1.80 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318492
+STATION_PROOF FILM_CAM t=-1.70 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318591
+STATION_PROOF FILM_CAM t=-1.60 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318691
+STATION_PROOF FILM_CAM t=-1.45 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318871
+STATION_PROOF state app=0 seconds=2 unix_ms=1796220318873
+STATION_PROOF FILM_CAM t=-1.34 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220318960
+STATION_PROOF FILM_CAM t=-1.24 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319075
+STATION_PROOF FILM_CAM t=-1.14 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319175
+STATION_PROOF FILM_CAM t=-1.04 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319275
+unrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keyunrecognised property keySTATION_PROOF FILM_CAM t=-0.94 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319375
+STATION_PROOF FILM_CAM t=-0.77 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319571
+STATION_PROOF FILM_CAM t=-0.67 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319666
+STATION_PROOF FILM_CAM t=-0.57 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319759
+STATION_PROOF FILM_CAM t=-0.47 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319860
+STATION_PROOF state app=0 seconds=3 unix_ms=1796220319883
+STATION_PROOF FILM_CAM t=-0.37 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220319960
+STATION_PROOF FILM_CAM t=-0.27 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220320066
+STATION_PROOF FILM_CAM t=-0.17 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220320161
+STATION_PROOF FILM_PRELOAD t=-0.15 window=0 view=2/3 visit=2/3 mapDrawn=0 drawn=0 undrawn=1 skipped=0 unix_ms=1796220320179
+STATION_PROOF FILM_CAM t=-0.05 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=0 unix_ms=1796220320283
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=0 unix_ms=1796220320376
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=0 unix_ms=1796220320483
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=0 unix_ms=1796220320577
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=0 unix_ms=1796220320686
+STATION_PROOF FILM_MARK t=0.00 stop=0 after=0.000 below=-0.2 height=0 drawn=1 unix_ms=1796220320790
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=1 unix_ms=1796220320791
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,3800,33.0,79.5 apple=48.13700,11.57500,3800,33.0,79.5 drawn=1 unix_ms=1796220320878
+STATION_PROOF state app=0 seconds=4 unix_ms=1796220320899
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=3/3 visit=3/3 mapDrawn=1 drawn=1 undrawn=1 skipped=0 unix_ms=1796220320929
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220320989
+STATION_PROOF FILM_CAM t=0.00 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=0 unix_ms=1796220321098
+STATION_PROOF FILM_MARK t=0.00 stop=0 after=0.000 below=-0.2 height=0 drawn=1 unix_ms=1796220321115
+STATION_PROOF FILM_WAIT t=0.00 seconds=0.77 drawn=1 unix_ms=1796220321116
+STATION_PROOF FILM_CAM t=0.17 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=1 unix_ms=1796220321284
+STATION_PROOF FILM_CAM t=0.26 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=1 unix_ms=1796220321377
+STATION_PROOF FILM_CAM t=0.36 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=1 unix_ms=1796220321477
+STATION_PROOF FILM_CAM t=0.46 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=1 unix_ms=1796220321577
+STATION_PROOF FILM_CAM t=0.58 plan=48.13700,11.57500,8360,32.2,79.5 apple=48.13700,11.57500,8360,32.2,79.5 drawn=1 unix_ms=1796220321685
+STATION_PROOF FILM_CAM t=0.68 plan=48.13700,11.57500,8354,32.2,79.5 apple=48.13700,11.57500,8354,32.2,79.5 drawn=1 unix_ms=1796220321784
+STATION_PROOF FILM_CAM t=0.78 plan=48.13700,11.57500,8332,32.2,79.5 apple=48.13700,11.57500,8332,32.2,79.5 drawn=1 unix_ms=1796220321892
+STATION_PROOF state app=0 seconds=5 unix_ms=1796220321905
+STATION_PROOF FILM_CAM t=0.88 plan=48.13700,11.57500,8278,32.3,79.5 apple=48.13700,11.57500,8278,32.3,79.5 drawn=1 unix_ms=1796220321988
+STATION_PROOF FILM_CAM t=0.98 plan=48.13700,11.57500,8181,32.3,79.5 apple=48.13700,11.57500,8181,32.3,79.5 drawn=1 unix_ms=1796220322101
+STATION_PROOF FILM_CAM t=1.08 plan=48.13700,11.57500,8038,32.4,79.5 apple=48.13700,11.57500,8038,32.4,79.5 drawn=1 unix_ms=1796220322206
+STATION_PROOF FILM_CAM t=1.18 plan=48.13700,11.57500,7852,32.5,79.5 apple=48.13700,11.57500,7852,32.5,79.5 drawn=1 unix_ms=1796220322308
+STATION_PROOF FILM_CAM t=1.30 plan=48.13700,11.57500,7596,32.6,79.5 apple=48.13700,11.57500,7596,32.6,79.5 drawn=1 unix_ms=1796220322402
+STATION_PROOF FILM_CAM t=1.40 plan=48.13700,11.57500,7360,32.7,79.5 apple=48.13700,11.57500,7360,32.7,79.5 drawn=1 unix_ms=1796220322506
+STATION_PROOF FILM_CAM t=1.50 plan=48.13700,11.57500,7123,32.8,79.5 apple=48.13700,11.57500,7123,32.8,79.5 drawn=1 unix_ms=1796220322606
+STATION_PROOF FILM_CAM t=1.60 plan=48.13700,11.57500,6893,32.9,79.5 apple=48.13700,11.57500,6893,32.9,79.5 drawn=1 unix_ms=1796220322702
+STATION_PROOF FILM_CAM t=1.70 plan=48.13700,11.57500,6670,32.9,79.5 apple=48.13700,11.57500,6670,32.9,79.5 drawn=1 unix_ms=1796220322803
+STATION_PROOF FILM_CAM t=1.80 plan=48.13700,11.57500,6455,33.0,79.5 apple=48.13700,11.57500,6455,33.0,79.5 drawn=1 unix_ms=1796220322903
+STATION_PROOF state app=0 seconds=6 unix_ms=1796220322919
+STATION_PROOF FILM_CAM t=1.90 plan=48.13700,11.57500,6246,33.0,79.5 apple=48.13700,11.57500,6246,33.0,79.5 drawn=1 unix_ms=1796220323002
+STATION_PROOF FILM_CAM t=2.00 plan=48.13700,11.57500,6045,33.0,79.5 apple=48.13700,11.57500,6045,33.0,79.5 drawn=1 unix_ms=1796220323103
+STATION_PROOF FILM_CAM t=2.10 plan=48.13700,11.57500,5849,33.0,79.5 apple=48.13700,11.57500,5849,33.0,79.5 drawn=1 unix_ms=1796220323202
+STATION_PROOF FILM_CAM t=2.20 plan=48.13700,11.57500,5661,33.0,79.5 apple=48.13700,11.57500,5661,33.0,79.5 drawn=1 unix_ms=1796220323302
+STATION_PROOF FILM_CAM t=2.30 plan=48.13700,11.57500,5478,33.0,79.5 apple=48.13700,11.57500,5478,33.0,79.5 drawn=1 unix_ms=1796220323405
+STATION_PROOF FILM_CAM t=2.40 plan=48.13700,11.57500,5301,33.0,79.5 apple=48.13700,11.57500,5301,33.0,79.5 drawn=1 unix_ms=1796220323502
+STATION_PROOF FILM_CAM t=2.50 plan=48.13700,11.57500,5130,33.0,79.5 apple=48.13700,11.57500,5130,33.0,79.5 drawn=1 unix_ms=1796220323602
+STATION_PROOF FILM_CAM t=2.60 plan=48.13700,11.57500,4964,33.0,79.5 apple=48.13700,11.57500,4964,33.0,79.5 drawn=0 unix_ms=1796220323713
+STATION_PROOF FILM_CAM t=2.70 plan=48.13700,11.57500,4804,33.0,79.5 apple=48.13700,11.57500,4804,33.0,79.5 drawn=0 unix_ms=1796220323819
+STATION_PROOF FILM_CAM t=2.81 plan=48.13700,11.57500,4625,33.0,79.5 apple=48.13700,11.57500,4625,33.0,79.5 drawn=0 unix_ms=1796220323921
+STATION_PROOF state app=0 seconds=7 unix_ms=1796220323922
+STATION_PROOF FILM_CAM t=2.91 plan=48.13700,11.57500,4482,33.0,79.5 apple=48.13700,11.57500,4482,33.0,79.5 drawn=0 unix_ms=1796220324018
+STATION_PROOF FILM_CAM t=3.01 plan=48.13700,11.57500,4352,33.0,79.5 apple=48.13700,11.57500,4352,33.0,79.5 drawn=1 unix_ms=1796220324120
+STATION_PROOF FILM_CAM t=3.11 plan=48.13700,11.57500,4236,33.0,79.5 apple=48.13700,11.57500,4236,33.0,79.5 drawn=1 unix_ms=1796220324222
+STATION_PROOF FILM_CAM t=3.21 plan=48.13700,11.57500,4138,33.0,79.5 apple=48.13700,11.57500,4138,33.0,79.5 drawn=1 unix_ms=1796220324326
+STATION_PROOF FILM_CAM t=3.33 plan=48.13700,11.57500,4043,33.0,79.5 apple=48.13700,11.57500,4043,33.0,79.5 drawn=1 unix_ms=1796220324450
+STATION_PROOF FILM_CAM t=3.43 plan=48.13700,11.57500,3979,33.0,79.5 apple=48.13700,11.57500,3979,33.0,79.5 drawn=1 unix_ms=1796220324550
+STATION_PROOF FILM_CAM t=3.53 plan=48.13700,11.57500,3928,33.0,79.5 apple=48.13700,11.57500,3928,33.0,79.5 drawn=1 unix_ms=1796220324656
+STATION_PROOF FILM_CAM t=3.63 plan=48.13700,11.57500,3887,33.0,79.5 apple=48.13700,11.57500,3887,33.0,79.5 drawn=1 unix_ms=1796220324755
+STATION_PROOF FILM_CAM t=3.73 plan=48.13700,11.57500,3852,33.0,79.5 apple=48.13700,11.57500,3852,33.0,79.5 drawn=1 unix_ms=1796220324857
+STATION_PROOF state app=0 seconds=8 unix_ms=1796220324937
+STATION_PROOF FILM_CAM t=3.83 plan=48.13700,11.57500,3821,33.0,79.5 apple=48.13700,11.57500,3821,33.0,79.5 drawn=1 unix_ms=1796220324950
+STATION_PROOF FILM_CAM t=3.93 plan=48.13700,11.57500,3791,33.0,79.5 apple=48.13700,11.57500,3791,33.0,79.5 drawn=1 unix_ms=1796220325053
+STATION_PROOF FILM_CAM t=4.03 plan=48.13700,11.57500,3762,33.0,79.5 apple=48.13700,11.57500,3762,33.0,79.5 drawn=1 unix_ms=1796220325149
+STATION_PROOF FILM_PHOTO t=4.06 stop=0 marker=194.7,427.3 ground=195.0,428.5 growth=0.000 mapDrawn=1 unix_ms=1796220325185
+STATION_PROOF FILM_CAM t=4.16 plan=48.13700,11.57500,3729,33.0,79.5 apple=48.13700,11.57500,3729,33.0,79.5 drawn=1 unix_ms=1796220325271
+STATION_PROOF FILM_CAM t=4.26 plan=48.13700,11.57500,3706,33.0,79.5 apple=48.13700,11.57500,3706,33.0,79.5 drawn=1 unix_ms=1796220325386
+STATION_PROOF FILM_CAM t=4.43 plan=48.13700,11.57500,3672,33.0,79.5 apple=48.13700,11.57500,3672,33.0,79.5 drawn=1 unix_ms=1796220325534
+STATION_PROOF FILM_PRELOAD t=4.45 window=1 view=1/10 visit=1/10 mapDrawn=1 drawn=1 undrawn=1 skipped=0 unix_ms=1796220325556
+STATION_PROOF FILM_CAM t=4.61 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=0 unix_ms=1796220325719
+STATION_PROOF FILM_CAM t=4.75 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=0 unix_ms=1796220325847
+STATION_PROOF state app=0 seconds=9 unix_ms=1796220325944
+STATION_PROOF FILM_MARK t=4.83 stop=0 after=0.000 below=-2.5 height=0 drawn=1 unix_ms=1796220325956
+STATION_PROOF FILM_CAM t=4.85 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220325958
+STATION_PROOF FILM_PRELOAD t=4.85 window=1 view=2/10 visit=2/10 mapDrawn=1 drawn=2 undrawn=1 skipped=0 unix_ms=1796220325958
+STATION_PROOF FILM_CAM t=4.95 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326062
+STATION_PROOF FILM_CAM t=5.05 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326162
+STATION_PROOF FILM_CAM t=5.15 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326262
+STATION_PROOF FILM_CAM t=5.25 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326365
+STATION_PROOF FILM_CAM t=5.35 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326462
+STATION_PROOF FILM_CAM t=5.45 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326568
+STATION_PROOF FILM_CAM t=5.58 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326689
+STATION_PROOF FILM_CAM t=5.68 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326781
+STATION_PROOF FILM_CAM t=5.78 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220326881
+STATION_PROOF state app=0 seconds=10 unix_ms=1796220326955
+STATION_PROOF FILM_CAM t=5.94 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327054
+STATION_PROOF FILM_CAM t=6.04 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327148
+STATION_PROOF FILM_CAM t=6.14 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327253
+STATION_PROOF FILM_CAM t=6.24 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327353
+STATION_PROOF FILM_CAM t=6.34 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327449
+STATION_PROOF FILM_CAM t=6.44 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327554
+STATION_PROOF FILM_CAM t=6.54 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=0 unix_ms=1796220327648
+STATION_PROOF FILM_PRELOAD t=6.60 window=1 view=3/10 visit=3/10 mapDrawn=1 drawn=3 undrawn=1 skipped=0 unix_ms=1796220327729
+STATION_PROOF FILM_CAM t=6.67 plan=48.13701,11.57507,48523,15.0,0.0 apple=48.13701,11.57507,48523,15.0,-0.0 drawn=0 unix_ms=1796220327785
+STATION_PROOF FILM_CAM t=6.82 plan=48.13701,11.57507,48523,15.0,0.0 apple=48.13701,11.57507,48523,15.0,-0.0 drawn=0 unix_ms=1796220327935
+STATION_PROOF state app=0 seconds=11 unix_ms=1796220327961
+STATION_PROOF FILM_CAM t=6.92 plan=48.13701,11.57507,48523,15.0,0.0 apple=48.13701,11.57507,48523,15.0,-0.0 drawn=0 unix_ms=1796220328035
+STATION_PROOF FILM_CAM t=7.02 plan=48.13701,11.57507,48523,15.0,0.0 apple=48.13701,11.57507,48523,15.0,-0.0 drawn=0 unix_ms=1796220328143
+STATION_PROOF FILM_PRELOAD t=7.09 window=1 view=4/10 visit=4/10 mapDrawn=1 drawn=4 undrawn=1 skipped=0 unix_ms=1796220328200
+STATION_PROOF FILM_CAM t=7.12 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328238
+STATION_PROOF FILM_CAM t=7.22 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328353
+STATION_PROOF FILM_CAM t=7.35 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328469
+STATION_PROOF FILM_CAM t=7.45 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328580
+STATION_PROOF FILM_CAM t=7.55 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328680
+STATION_PROOF FILM_CAM t=7.65 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328785
+STATION_PROOF FILM_CAM t=7.81 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220328976
+STATION_PROOF state app=0 seconds=12 unix_ms=1796220329118
+STATION_PROOF FILM_CAM t=7.97 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329216
+STATION_PROOF FILM_CAM t=8.07 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329315
+STATION_PROOF FILM_CAM t=8.17 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329414
+STATION_PROOF FILM_CAM t=8.27 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329515
+STATION_PROOF FILM_CAM t=8.37 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329615
+STATION_PROOF FILM_CAM t=8.47 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329716
+STATION_PROOF FILM_CAM t=8.57 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329823
+STATION_PROOF FILM_CAM t=8.67 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220329914
+STATION_PROOF FILM_CAM t=8.77 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220330020
+STATION_PROOF FILM_CAM t=8.87 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220330114
+STATION_PROOF state app=0 seconds=13 unix_ms=1796220330132
+STATION_PROOF FILM_CAM t=8.97 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220330221
+STATION_PROOF FILM_CAM t=9.07 plan=48.13835,11.58594,615635,10.0,0.0 apple=48.13835,11.58594,615635,10.0,-0.0 drawn=0 unix_ms=1796220330316
+STATION_PROOF FILM_PRELOAD t=9.12 window=1 view=5/10 visit=5/10 mapDrawn=1 drawn=5 undrawn=1 skipped=0 unix_ms=1796220330382
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220330431
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220330538
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220330684
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220330857
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220330932
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220331037
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220331131
+STATION_PROOF state app=0 seconds=14 unix_ms=1796220331148
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220331232
+STATION_PROOF FILM_CAM t=9.15 plan=48.35748,13.50441,8120238,10.0,0.0 apple=48.35748,13.50441,8120238,10.0,-0.0 drawn=0 unix_ms=1796220331333
+STATION_PROOF FILM_PRELOAD t=9.15 window=1 view=6/10 visit=6/10 mapDrawn=1 drawn=6 undrawn=1 skipped=0 unix_ms=1796220331385
+STATION_PROOF FILM_CAM t=9.15 plan=44.60390,56.41832,35203004,10.0,0.0 apple=44.60390,56.41832,28481371,0.0,-0.0 drawn=0 unix_ms=1796220331440
+STATION_PROOF FILM_CAM t=9.15 plan=44.60390,56.41832,35203004,10.0,0.0 apple=44.60390,56.41832,28481371,0.0,-0.0 drawn=0 unix_ms=1796220331593
+STATION_PROOF FILM_CAM t=9.15 plan=44.60390,56.41832,35203004,10.0,0.0 apple=44.60390,56.41832,28481371,0.0,-0.0 drawn=0 unix_ms=1796220331761
+STATION_PROOF FILM_PRELOAD t=9.15 window=1 view=7/10 visit=7/10 mapDrawn=1 drawn=7 undrawn=1 skipped=0 unix_ms=1796220331796
+STATION_PROOF FILM_CAM t=9.15 plan=-33.77225,151.05959,2833219,10.0,0.0 apple=-33.77225,151.05959,2833219,10.0,-0.0 drawn=0 unix_ms=1796220331848
+STATION_PROOF FILM_PRELOAD t=9.15 window=1 view=10/10 visit=10/10 mapDrawn=0 drawn=7 undrawn=1 skipped=3 unix_ms=1796220331905
+STATION_PROOF FILM_CAM t=9.15 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=0 unix_ms=1796220331954
+STATION_PROOF FILM_CAM t=9.15 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=0 unix_ms=1796220332054
+STATION_PROOF FILM_CAM t=9.15 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=0 unix_ms=1796220332184
+STATION_PROOF state app=0 seconds=15 unix_ms=1796220332185
+STATION_PROOF FILM_CAM t=9.15 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=1 unix_ms=1796220332287
+STATION_PROOF FILM_CAM t=9.15 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=1 unix_ms=1796220332382
+STATION_PROOF FILM_WAIT t=9.15 seconds=2.02 drawn=1 unix_ms=1796220332424
+STATION_PROOF FILM_CAM t=9.31 plan=48.13700,11.57500,3800,33.0,0.0 apple=48.13700,11.57500,3800,33.0,-0.0 drawn=1 unix_ms=1796220332601
+STATION_PROOF FILM_CAM t=9.45 plan=48.13700,11.57500,3803,33.0,0.0 apple=48.13700,11.57500,3803,33.0,-0.0 drawn=1 unix_ms=1796220332750
+STATION_PROOF FILM_CAM t=9.62 plan=48.13700,11.57500,3818,33.0,0.0 apple=48.13700,11.57500,3818,33.0,-0.0 drawn=1 unix_ms=1796220332916
+STATION_PROOF FILM_CAM t=9.75 plan=48.13700,11.57500,3848,33.0,0.0 apple=48.13700,11.57500,3848,33.0,-0.0 drawn=1 unix_ms=1796220333045
+STATION_PROOF FILM_CAM t=9.88 plan=48.13700,11.57500,3902,33.0,0.0 apple=48.13700,11.57500,3902,33.0,-0.0 drawn=0 unix_ms=1796220333184
+STATION_PROOF state app=0 seconds=16 unix_ms=1796220333196
+STATION_PROOF FILM_CAM t=10.02 plan=48.13700,11.57500,3993,33.0,0.0 apple=48.13700,11.57500,3993,33.0,-0.0 drawn=0 unix_ms=1796220333308
+STATION_PROOF FILM_CAM t=10.12 plan=48.13700,11.57500,4092,33.0,0.0 apple=48.13700,11.57500,4092,33.0,-0.0 drawn=0 unix_ms=1796220333407
+STATION_PROOF FILM_CAM t=10.27 plan=48.13700,11.57500,4312,33.0,0.0 apple=48.13700,11.57500,4312,33.0,-0.0 drawn=0 unix_ms=1796220333565
+STATION_PROOF FILM_CAM t=10.42 plan=48.13700,11.57500,4622,33.0,0.0 apple=48.13700,11.57500,4622,33.0,-0.0 drawn=0 unix_ms=1796220333714
+STATION_PROOF FILM_CAM t=10.59 plan=48.13700,11.57500,5146,33.0,0.0 apple=48.13700,11.57500,5146,33.0,-0.0 drawn=0 unix_ms=1796220333883
+STATION_PROOF FILM_CAM t=10.78 plan=48.13700,11.57500,6085,33.0,0.0 apple=48.13700,11.57500,6085,33.0,-0.0 drawn=0 unix_ms=1796220334064
+STATION_PROOF state app=0 seconds=17 unix_ms=1796220334215
+STATION_PROOF FILM_CAM t=10.95 plan=48.13700,11.57500,7279,32.7,0.0 apple=48.13700,11.57500,7279,32.7,-0.0 drawn=0 unix_ms=1796220334232
+STATION_PROOF FILM_CAM t=11.08 plan=48.13700,11.57500,8624,32.1,0.0 apple=48.13700,11.57500,8624,32.1,360.0 drawn=0 unix_ms=1796220334383
+STATION_PROOF FILM_CAM t=11.23 plan=48.13700,11.57500,10735,30.7,0.0 apple=48.13700,11.57500,10735,30.7,-0.0 drawn=0 unix_ms=1796220334516
+STATION_PROOF FILM_CAM t=11.33 plan=48.13700,11.57500,12629,29.4,0.0 apple=48.13700,11.57500,12629,29.4,-0.0 drawn=0 unix_ms=1796220334623
+STATION_PROOF FILM_CAM t=11.46 plan=48.13700,11.57501,15818,27.3,0.0 apple=48.13700,11.57501,15818,27.3,-0.0 drawn=0 unix_ms=1796220334744
+STATION_PROOF FILM_CAM t=11.57 plan=48.13700,11.57501,19383,25.2,0.0 apple=48.13700,11.57501,19383,25.2,-0.0 drawn=0 unix_ms=1796220334844
+STATION_PROOF FILM_CAM t=11.67 plan=48.13700,11.57502,23760,22.9,0.0 apple=48.13700,11.57502,23760,22.9,-0.0 drawn=0 unix_ms=1796220334945
+STATION_PROOF FILM_CAM t=11.77 plan=48.13700,11.57502,29451,20.4,0.0 apple=48.13700,11.57502,29451,20.4,-0.0 drawn=0 unix_ms=1796220335047
+STATION_PROOF FILM_CAM t=11.92 plan=48.13701,11.57505,41422,16.6,0.0 apple=48.13701,11.57505,41422,16.6,-0.0 drawn=0 unix_ms=1796220335208
+STATION_PROOF state app=0 seconds=18 unix_ms=1796220335228
+STATION_PROOF FILM_CAM t=12.02 plan=48.13701,11.57508,52591,14.3,0.0 apple=48.13701,11.57508,52591,14.3,-0.0 drawn=0 unix_ms=1796220335313
+STATION_PROOF FILM_CAM t=12.18 plan=48.13702,11.57518,79631,11.2,0.0 apple=48.13702,11.57518,79631,11.2,-0.0 drawn=0 unix_ms=1796220335463
+STATION_PROOF FILM_CAM t=12.28 plan=48.13704,11.57531,103007,10.2,0.0 apple=48.13704,11.57531,103007,10.2,-0.0 drawn=0 unix_ms=1796220335561
+STATION_PROOF FILM_CAM t=12.38 plan=48.13706,11.57552,133897,10.0,0.0 apple=48.13706,11.57552,133897,10.0,-0.0 drawn=0 unix_ms=1796220335682
+STATION_PROOF FILM_CAM t=12.50 plan=48.13712,11.57596,182685,10.0,0.0 apple=48.13712,11.57596,182685,10.0,-0.0 drawn=0 unix_ms=1796220335782
+STATION_PROOF FILM_CAM t=12.60 plan=48.13720,11.57665,239077,10.0,0.0 apple=48.13720,11.57665,239077,10.0,-0.0 drawn=0 unix_ms=1796220335881
+STATION_PROOF FILM_CAM t=12.75 plan=48.13746,11.57874,359782,10.0,0.0 apple=48.13746,11.57874,359782,10.0,-0.0 drawn=0 unix_ms=1796220336062
+STATION_PROOF FILM_CAM t=12.85 plan=48.13779,11.58142,471556,10.0,0.0 apple=48.13779,11.58142,471556,10.0,-0.0 drawn=0 unix_ms=1796220336159
+STATION_PROOF state app=0 seconds=19 unix_ms=1796220336240
+2026-12-02 14:05:36.214995+0000 Albumist[7816:31577] [] CVPixelBufferCreate returned eSTATION_PROOF FILM_CAM t=13.00 plan=48.13877,11.58940,706087,10.0,0.0 apple=48.13877,11.58940,706087,10.0,-0.0 drawn=0 unix_ms=17962203363112026-12-02 14:05:36.307123+0000 Albumist[7816:33125] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=13.10 plan=48.14002,11.59955,921951,10.0,0.0 apple=48.14002,11.59955,921951,10.0,-0.0 drawn=0 unix_ms=1796220336407
+STATION_PROOF FILM_CAM t=13.20 plan=48.14212,11.61665,1200827,10.0,0.0 apple=48.14212,11.61665,1200827,10.0,-0.0 drawn=0 unix_ms=1796220336516
+STATION_PROOF FILM_CAM t=13.30 plan=48.14563,11.64524,1559332,10.0,0.0 apple=48.14563,11.64524,1559332,10.0,-0.0 drawn=0 unix_ms=1796220336610
+STATION_PROOF FILM_CAM t=13.40 plan=48.15142,11.69264,2017709,10.0,0.0 apple=48.15142,11.69264,2017709,10.0,-0.0 drawn=0 unix_ms=1796220336714
+STATION_PROOF FILM_CAM t=13.50 plan=48.16089,11.77043,2599879,10.0,0.0 apple=48.16089,11.77043,2599879,10.0,-0.0 drawn=0 unix_ms=1796220336811
+STATION_PROOF FILM_CAM t=13.65 plan=48.18682,11.98590,3767005,10.0,0.0 apple=48.18682,11.98590,3767005,10.0,-0.0 drawn=0 unix_ms=1796220336960
+STATION_PROOF FILM_CAM t=13.75 plan=48.21685,12.23991,4787678,10.0,0.0 apple=48.21685,12.23991,4787678,10.0,-0.0 drawn=0 unix_ms=1796220337064
+STATION_PROOF FILM_CAM t=13.85 plan=48.26260,12.63715,6042824,10.0,0.0 apple=48.26260,12.63715,6042824,10.0,-0.0 drawn=0 unix_ms=1796220337174
+STATION_PROOF state app=0 seconds=20 unix_ms=1796220337292
+STATION_PROOF FILM_CAM t=13.98 plan=48.35845,13.51364,8139379,10.0,0.0 apple=48.35845,13.51364,8139379,10.0,-0.0 drawn=0 unix_ms=1796220337307
+STATION_PROOF FILM_CAM t=14.13 plan=48.52848,15.25826,11153758,10.0,0.0 apple=48.52848,15.25826,11153758,0.0,-0.0 drawn=0 unix_ms=17962203374532026-12-02 14:05:37.434269+0000 Albumist[7816:32987] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=14.31 plan=48.79401,18.87077,15517168,10.0,0.0 apple=48.79401,18.87077,15517168,0.0,-0.0 drawn=0 unix_ms=1796220337650
+STATION_PROOF FILM_CAM t=14.57 plan=48.90711,29.70823,23720291,10.0,0.0 apple=48.90711,29.70823,23720291,0.0,-0.0 drawn=0 unix_ms=1796220337969
+STATION_PROOF FILM_CAM t=14.76 plan=47.62218,43.07777,30298451,10.0,0.0 apple=47.62218,43.07777,26976921,0.0,-0.0 drawn=0 unix_ms=1796220338147
+STATION_PROOF FILM_CAM t=14.89 plan=45.17544,54.43331,34545213,10.0,0.0 apple=45.17544,54.43331,28202554,0.0,-0.0 drawn=0 unix_ms=1796220338268
+STATION_PROOF state app=0 seconds=21 unix_ms=1796220338302
+STATION_PROOF FILM_CAM t=14.99 plan=42.20391,63.42144,37353024,10.0,0.0 apple=42.20391,63.42144,29620317,0.0,-0.0 drawn=0 unix_ms=1796220338365
+STATION_PROOF FILM_CAM t=15.09 plan=38.20204,72.29643,39706228,10.0,0.0 apple=38.20204,72.29643,31401146,0.0,-0.0 drawn=0 unix_ms=1796220338477
+STATION_PROOF FILM_CAM t=15.21 plan=32.34517,82.06989,41755798,10.0,0.0 apple=32.34517,82.06989,33726459,0.0,-0.0 drawn=0 unix_ms=1796220338585
+STATION_PROOF FILM_CAM t=15.33 plan=25.38175,91.12041,42973189,10.0,0.0 apple=25.38175,91.12041,36030058,0.0,-0.0 drawn=0 unix_ms=1796220338711
+STATION_PROOF FILM_CAM t=15.44 plan=17.96746,99.10923,43274261,10.0,0.0 apple=17.96746,99.10923,37901063,0.0,-0.0 drawn=0 unix_ms=1796220338837
+STATION_PROOF FILM_CAM t=15.58 plan=9.06428,107.51646,42518665,10.0,0.0 apple=9.06428,107.51646,39318915,0.0,-0.0 drawn=0 unix_ms=1796220338961
+STATION_PROOF FILM_CAM t=15.71 plan=0.33381,115.20219,40619660,10.0,0.0 apple=0.33381,115.20219,39805571,0.0,-0.0 drawn=0 unix_ms=1796220339083
+STATION_PROOF FILM_CAM t=15.88 plan=-9.85718,124.18499,36701973,10.0,0.0 apple=-9.85718,124.18499,36701973,0.0,-0.0 drawn=0 unix_ms=1796220339314
+STATION_PROOF state app=0 seconds=22 unix_ms=1796220339315
+STATION_PROOF FILM_CAM t=15.98 plan=-14.99784,128.96753,33799220,10.0,0.0 apple=-14.99784,128.96753,33799220,0.0,-0.0 drawn=0 unix_ms=1796220339418
+STATION_PROOF FILM_CAM t=16.08 plan=-19.41214,133.34121,30590802,10.0,0.0 apple=-19.41214,133.34121,30590802,0.0,-0.0 drawn=0 unix_ms=1796220339518
+STATION_PROOF FILM_CAM t=16.32 plan=-26.83668,141.59994,22657708,10.0,0.0 apple=-26.83668,141.59994,22657708,0.0,-0.0 drawn=0 unix_ms=1796220339998
+STATION_PROOF FILM_CAM t=16.56 plan=-30.98156,146.97476,15070563,10.0,0.0 apple=-30.98156,146.97476,15070563,0.0,-0.0 drawn=0 unix_ms=1796220340795
+STATION_PROOF state app=0 seconds=23 unix_ms=1796220340802
+STATION_PROOF FILM_CAM t=16.84 plan=-32.95358,149.81422,8650260,10.0,0.0 apple=-32.95358,149.81422,8650260,10.0,-0.0 drawn=0 unix_ms=1796220341115
+STATION_PROOF FILM_CAM t=17.01 plan=-33.45202,150.56739,5867118,10.0,0.0 apple=-33.45202,150.56739,5867118,10.0,-0.0 drawn=0 unix_ms=1796220341339
+STATION_PROOF FILM_CAM t=17.11 plan=-33.60851,150.80709,4644065,10.0,0.0 apple=-33.60851,150.80709,4644065,10.0,-0.0 drawn=0 unix_ms=1796220341434
+STATION_PROOF FILM_CAM t=17.26 plan=-33.74326,151.01476,3229713,10.0,0.0 apple=-33.74326,151.01476,3229713,10.0,-0.0 drawn=0 unix_ms=1796220341609
+STATION_PROOF FILM_CAM t=17.37 plan=-33.79500,151.09480,2477717,10.0,0.0 apple=-33.79500,151.09480,2477717,10.0,-0.0 drawn=0 unix_ms=1796220341710
+STATION_PROOF FILM_CAM t=17.47 plan=-33.82443,151.14042,1921666,10.0,0.0 apple=-33.82443,151.14042,1921666,10.0,-0.0 drawn=0 unix_ms=1796220341811
+STATION_PROOF state app=0 seconds=24 unix_ms=1796220341812
+STATION_PROOF FILM_CAM t=17.57 plan=-33.84232,151.16818,1484870,10.0,0.0 apple=-33.84232,151.16818,1484870,10.0,-0.0 drawn=0 unix_ms=1796220341910
+STATION_PROOF FILM_CAM t=17.67 plan=-33.85308,151.18488,1144255,10.0,0.0 apple=-33.85308,151.18488,1144255,10.0,-0.0 drawn=0 unix_ms=1796220342011
+STATION_PROOF FILM_CAM t=17.82 plan=-33.86182,151.19845,762624,10.0,0.0 apple=-33.86182,151.19845,762624,10.0,-0.0 drawn=0 unix_ms=1796220342177
+STATION_PROOF FILM_CAM t=17.92 plan=-33.86468,151.20289,586173,10.0,0.0 apple=-33.86468,151.20289,586173,10.0,-0.0 drawn=0 unix_ms=1796220342276
+STATION_PROOF FILM_CAM t=18.02 plan=-33.86636,151.20551,450868,10.0,0.0 apple=-33.86636,151.20551,450868,10.0,-0.0 drawn=0 unix_ms=1796220342380
+STATION_PROOF FILM_CAM t=18.12 plan=-33.86735,151.20705,347363,10.0,0.0 apple=-33.86735,151.20705,347363,10.0,-0.0 drawn=0 unix_ms=1796220342480
+STATION_PROOF FILM_CAM t=18.22 plan=-33.86794,151.20796,268305,10.0,0.0 apple=-33.86794,151.20796,268305,10.0,-0.0 drawn=0 unix_ms=1796220342587
+STATION_PROOF FILM_CAM t=18.32 plan=-33.86828,151.20849,207957,10.0,0.0 apple=-33.86828,151.20849,207957,10.0,-0.0 drawn=0 unix_ms=1796220342689
+STATION_PROOF state app=0 seconds=25 unix_ms=1796220342862
+STATION_PROOF FILM_CAM t=18.48 plan=-33.86856,151.20893,140373,10.0,0.0 apple=-33.86856,151.20893,140373,10.0,-0.0 drawn=0 unix_ms=1796220342959
+STATION_PROOF FILM_CAM t=18.58 plan=-33.86865,151.20907,110179,10.1,0.0 apple=-33.86865,151.20907,110179,10.1,-0.0 drawn=0 unix_ms=1796220343063
+STATION_PROOF FILM_CAM t=18.68 plan=-33.86871,151.20916,87017,10.7,0.0 apple=-33.86871,151.20916,87017,10.7,-0.0 drawn=0 unix_ms=1796220343163
+STATION_PROOF FILM_CAM t=18.83 plan=-33.86875,151.20923,61882,12.9,0.0 apple=-33.86875,151.20923,61882,12.9,-0.0 drawn=0 unix_ms=1796220343315
+STATION_PROOF FILM_CAM t=18.93 plan=-33.86877,151.20925,49779,14.8,0.0 apple=-33.86877,151.20925,49779,14.8,-0.0 drawn=0 unix_ms=1796220343412
+STATION_PROOF FILM_CAM t=19.03 plan=-33.86878,151.20927,40375,16.9,0.0 apple=-33.86878,151.20927,40375,16.9,-0.0 drawn=0 unix_ms=1796220343509
+STATION_PROOF FILM_CAM t=19.13 plan=-33.86879,151.20928,33037,19.1,0.0 apple=-33.86879,151.20928,33037,19.1,-0.0 drawn=0 unix_ms=1796220343612
+STATION_PROOF FILM_CAM t=19.23 plan=-33.86879,151.20929,27280,21.3,0.0 apple=-33.86879,151.20929,27280,21.3,-0.0 drawn=0 unix_ms=1796220343709
+STATION_PROOF FILM_CAM t=19.33 plan=-33.86879,151.20929,22741,23.4,0.0 apple=-33.86879,151.20929,22741,23.4,-0.0 drawn=0 unix_ms=1796220343811
+STATION_PROOF state app=0 seconds=27 unix_ms=1796220343879
+STATION_PROOF FILM_CAM t=19.43 plan=-33.86880,151.20929,19144,25.3,0.0 apple=-33.86880,151.20929,19144,25.3,-0.0 drawn=0 unix_ms=1796220343913
+STATION_PROOF FILM_CAM t=19.53 plan=-33.86880,151.20930,16277,27.0,0.0 apple=-33.86880,151.20930,16277,27.0,-0.0 drawn=0 unix_ms=1796220344030
+STATION_PROOF FILM_CAM t=19.63 plan=-33.86880,151.20930,13979,28.5,0.0 apple=-33.86880,151.20930,13979,28.5,-0.0 drawn=0 unix_ms=1796220344126
+STATION_PROOF FILM_CAM t=19.73 plan=-33.86880,151.20930,12129,29.8,0.0 apple=-33.86880,151.20930,12129,29.8,-0.0 drawn=0 unix_ms=1796220344238
+STATION_PROOF FILM_CAM t=19.85 plan=-33.86880,151.20930,10411,31.0,0.0 apple=-33.86880,151.20930,10411,31.0,-0.0 drawn=0 unix_ms=1796220344350
+STATION_PROOF FILM_CAM t=19.95 plan=-33.86880,151.20930,9233,31.7,0.0 apple=-33.86880,151.20930,9233,31.7,-0.0 drawn=0 unix_ms=1796220344445
+STATION_PROOF FILM_CAM t=20.10 plan=-33.86880,151.20930,7823,32.5,0.0 apple=-33.86880,151.20930,7823,32.5,-0.0 drawn=0 unix_ms=1796220344596
+STATION_PROOF FILM_CAM t=20.20 plan=-33.86880,151.20930,7112,32.8,0.0 apple=-33.86880,151.20930,7112,32.8,-0.0 drawn=0 unix_ms=1796220344695
+STATION_PROOF FILM_CAM t=20.30 plan=-33.86880,151.20930,6527,32.9,0.0 apple=-33.86880,151.20930,6527,32.9,-0.0 drawn=0 unix_ms=1796220344797
+STATION_PROOF state app=0 seconds=28 unix_ms=1796220344894
+STATION_PROOF FILM_CAM t=20.40 plan=-33.86880,151.20930,6044,33.0,0.0 apple=-33.86880,151.20930,6044,33.0,-0.0 drawn=0 unix_ms=1796220344910
+STATION_PROOF FILM_CAM t=20.50 plan=-33.86880,151.20930,5644,33.0,0.0 apple=-33.86880,151.20930,5644,33.0,-0.0 drawn=0 unix_ms=1796220345010
+STATION_PROOF FILM_CAM t=20.62 plan=-33.86880,151.20930,5264,33.0,0.0 apple=-33.86880,151.20930,5264,33.0,-0.0 drawn=0 unix_ms=1796220345127
+STATION_PROOF FILM_CAM t=20.75 plan=-33.86880,151.20930,4921,33.0,0.0 apple=-33.86880,151.20930,4921,33.0,-0.0 drawn=0 unix_ms=1796220345275
+STATION_PROOF FILM_CAM t=20.95 plan=-33.86880,151.20930,4547,33.0,0.0 apple=-33.86880,151.20930,4547,33.0,-0.0 drawn=0 unix_ms=1796220345462
+STATION_PROOF FILM_CAM t=21.05 plan=-33.86880,151.20930,4408,33.0,0.0 apple=-33.86880,151.20930,4408,33.0,-0.0 drawn=0 unix_ms=1796220345566
+STATION_PROOF FILM_CAM t=21.17 plan=-33.86880,151.20930,4277,33.0,0.0 apple=-33.86880,151.20930,4277,33.0,-0.0 drawn=0 unix_ms=1796220345674
+STATION_PROOF FILM_CAM t=21.27 plan=-33.86880,151.20930,4187,33.0,0.0 apple=-33.86880,151.20930,4187,33.0,-0.0 drawn=0 unix_ms=1796220345764
+STATION_PROOF FILM_CAM t=21.37 plan=-33.86880,151.20930,4114,33.0,0.0 apple=-33.86880,151.20930,4114,33.0,-0.0 drawn=1 unix_ms=1796220345868
+STATION_PROOF state app=0 seconds=29 unix_ms=1796220345900
+STATION_PROOF FILM_CAM t=21.47 plan=-33.86880,151.20930,4053,33.0,0.0 apple=-33.86880,151.20930,4053,33.0,-0.0 drawn=1 unix_ms=1796220345965
+STATION_PROOF FILM_CAM t=21.57 plan=-33.86880,151.20930,4002,33.0,0.0 apple=-33.86880,151.20930,4002,33.0,-0.0 drawn=1 unix_ms=1796220346068
+STATION_PROOF FILM_CAM t=21.67 plan=-33.86880,151.20930,3959,33.0,0.0 apple=-33.86880,151.20930,3959,33.0,-0.0 drawn=1 unix_ms=1796220346167
+STATION_PROOF FILM_CAM t=21.77 plan=-33.86880,151.20930,3921,33.0,0.0 apple=-33.86880,151.20930,3921,33.0,-0.0 drawn=1 unix_ms=1796220346267
+STATION_PROOF FILM_CAM t=21.87 plan=-33.86880,151.20930,3887,33.0,0.0 apple=-33.86880,151.20930,3887,33.0,-0.0 drawn=1 unix_ms=1796220346371
+STATION_PROOF FILM_CAM t=21.97 plan=-33.86880,151.20930,3855,33.0,0.0 apple=-33.86880,151.20930,3855,33.0,-0.0 drawn=1 unix_ms=1796220346532
+STATION_PROOF FILM_CAM t=22.13 plan=-33.86880,151.20930,3807,33.0,0.0 apple=-33.86880,151.20930,3807,33.0,-0.0 drawn=1 unix_ms=1796220346640
+STATION_PROOF FILM_CAM t=22.23 plan=-33.86880,151.20930,3778,33.0,0.0 apple=-33.86880,151.20930,3778,33.0,-0.0 drawn=1 unix_ms=1796220346741
+STATION_PROOF FILM_PHOTO t=22.31 stop=1 marker=195.0,378.3 ground=195.0,428.5 growth=0.000 mapDrawn=1 unix_ms=1796220346817
+STATION_PROOF FILM_CAM t=22.34 plan=-33.86880,151.20930,3746,33.0,0.0 apple=-33.86880,151.20930,3746,33.0,-0.0 drawn=1 unix_ms=1796220346849
+STATION_PROOF state app=0 seconds=30 unix_ms=1796220346904
+STATION_PROOF FILM_CAM t=22.44 plan=-33.86880,151.20930,3722,33.0,0.0 apple=-33.86880,151.20930,3722,33.0,-0.0 drawn=1 unix_ms=1796220346951
+STATION_PROOF FILM_CAM t=22.54 plan=-33.86880,151.20930,3700,33.0,0.0 apple=-33.86880,151.20930,3700,33.0,-0.0 drawn=1 unix_ms=1796220347045
+STATION_PROOF FILM_CAM t=22.64 plan=-33.86880,151.20930,3679,33.0,0.0 apple=-33.86880,151.20930,3679,33.0,-0.0 drawn=1 unix_ms=1796220347151
+STATION_PROOF FILM_PRELOAD t=22.71 window=2 view=1/10 visit=1/10 mapDrawn=1 drawn=7 undrawn=1 skipped=3 unix_ms=1796220347216
+STATION_PROOF FILM_CAM t=22.74 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347242
+STATION_PROOF FILM_CAM t=22.93 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347448
+STATION_PROOF FILM_CAM t=23.03 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347540
+STATION_PROOF FILM_CAM t=23.13 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347639
+STATION_PROOF FILM_MARK t=23.19 stop=1 after=0.000 below=-49.8 height=0 drawn=1 unix_ms=1796220347723
+STATION_PROOF FILM_CAM t=23.23 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347740
+STATION_PROOF FILM_CAM t=23.33 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86880,151.20930,3800,33.0,-0.0 drawn=1 unix_ms=1796220347840
+STATION_PROOF FILM_AIM t=23.36 stop=1 lift=-202 was=0 measurements=1 unix_ms=1796220347890
+STATION_PROOF state app=0 seconds=31 unix_ms=1796220347921
+STATION_PROOF FILM_CAM t=23.44 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=0 unix_ms=1796220347942
+STATION_PROOF FILM_MARK t=23.53 stop=1 after=0.000 below=1.2 height=0 drawn=1 unix_ms=1796220348056
+STATION_PROOF FILM_CAM t=23.54 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220348057
+STATION_PROOF FILM_CAM t=23.64 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220348156
+STATION_PROOF FILM_PRELOAD t=23.69 window=2 view=2/10 visit=2/10 mapDrawn=1 drawn=8 undrawn=1 skipped=3 unix_ms=1796220348209
+STATION_PROOF FILM_CAM t=23.78 plan=19.18009,97.88172,36769406,8.0,0.0 apple=19.18011,97.88172,36769419,0.0,-0.0 drawn=0 unix_ms=1796220348292
+STATION_PROOF FILM_CAM t=23.88 plan=19.18009,97.88172,36769406,8.0,0.0 apple=19.18011,97.88172,36769419,0.0,-0.0 drawn=0 unix_ms=1796220348395
+STATION_PROOF FILM_PRELOAD t=23.91 window=2 view=3/10 visit=3/10 mapDrawn=1 drawn=9 undrawn=1 skipped=3 unix_ms=1796220348423
+STATION_PROOF FILM_CAM t=23.98 plan=-33.86880,151.20930,12722,29.1,0.0 apple=-33.86779,151.20930,12953,29.1,-0.0 drawn=0 unix_ms=1796220348493
+STATION_PROOF FILM_CAM t=24.08 plan=-33.86880,151.20930,12722,29.1,0.0 apple=-33.86779,151.20930,12953,29.1,-0.0 drawn=0 unix_ms=1796220348598
+STATION_PROOF FILM_CAM t=24.18 plan=-33.86880,151.20930,12722,29.1,0.0 apple=-33.86779,151.20930,12953,29.1,-0.0 drawn=0 unix_ms=1796220348696
+STATION_PROOF FILM_CAM t=24.29 plan=-33.86880,151.20930,12722,29.1,0.0 apple=-33.86779,151.20930,12953,29.1,-0.0 drawn=0 unix_ms=1796220348804
+STATION_PROOF FILM_MARK t=24.29 stop=1 after=0.000 below=0.2 height=0 drawn=1 unix_ms=1796220348816
+STATION_PROOF FILM_PRELOAD t=24.31 window=2 view=4/10 visit=4/10 mapDrawn=1 drawn=10 undrawn=1 skipped=3 unix_ms=1796220348817
+STATION_PROOF FILM_CAM t=24.39 plan=-33.86877,151.20926,41347,15.2,0.0 apple=-33.86828,151.20926,41556,15.2,-0.0 drawn=0 unix_ms=1796220348907
+STATION_PROOF state app=0 seconds=32 unix_ms=1796220348926
+STATION_PROOF FILM_CAM t=24.49 plan=-33.86877,151.20926,41347,15.2,0.0 apple=-33.86828,151.20926,41556,15.2,-0.0 drawn=0 unix_ms=1796220349009
+STATION_PROOF FILM_CAM t=24.61 plan=-33.86877,151.20926,41347,15.2,0.0 apple=-33.86828,151.20926,41556,15.2,-0.0 drawn=0 unix_ms=1796220349118
+STATION_PROOF FILM_CAM t=24.76 plan=-33.86877,151.20926,41347,15.2,0.0 apple=-33.86828,151.20926,41556,15.2,-0.0 drawn=0 unix_ms=1796220349288
+STATION_PROOF FILM_MARK t=24.76 stop=1 after=0.000 below=0.2 height=0 drawn=1 unix_ms=1796220349315
+STATION_PROOF FILM_PRELOAD t=24.79 window=2 view=5/10 visit=5/10 mapDrawn=1 drawn=11 undrawn=1 skipped=3 unix_ms=1796220349317
+STATION_PROOF FILM_CAM t=24.89 plan=-33.86850,151.20884,136385,8.0,0.0 apple=-33.86825,151.20884,136589,8.0,-0.0 drawn=0 unix_ms=1796220349391
+STATION_PROOF FILM_CAM t=24.99 plan=-33.86850,151.20884,136385,8.0,0.0 apple=-33.86825,151.20884,136589,8.0,-0.0 drawn=0 unix_ms=1796220349495
+STATION_PROOF FILM_CAM t=25.09 plan=-33.86850,151.20884,136385,8.0,0.0 apple=-33.86825,151.20884,136589,8.0,-0.0 drawn=0 unix_ms=17962203496002026-12-02 14:05:49.581050+0000 Albumist[7816:31750] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_PRELOAD t=25.14 window=2 view=6/10 visit=6/10 mapDrawn=1 drawn=12 undrawn=1 skipped=3 unix_ms=1796220349651
+STATION_PROOF FILM_CAM t=25.19 plan=-33.86556,151.20427,449861,8.0,0.0 apple=-33.86531,151.20427,450065,8.0,-0.0 drawn=0 unix_ms=1796220349696
+STATION_PROOF FILM_CAM t=25.29 plan=-33.86556,151.20427,449861,8.0,0.0 apple=-33.86531,151.20427,450065,8.0,-0.0 drawn=0 unix_ms=1796220349797
+STATION_PROOF FILM_CAM t=25.39 plan=-33.86556,151.20427,449861,8.0,0.0 apple=-33.86531,151.20427,450065,8.0,-0.0 drawn=0 unix_ms=1796220349896
+STATION_PROOF state app=0 seconds=33 unix_ms=1796220349931
+STATION_PROOF FILM_PRELOAD t=25.44 window=2 view=7/10 visit=7/10 mapDrawn=1 drawn=13 undrawn=1 skipped=3 unix_ms=1796220349949
+STATION_PROOF FILM_CAM t=25.49 plan=-33.83357,151.15459,1483356,8.0,0.0 apple=-33.83331,151.15459,1483560,8.0,-0.0 drawn=0 unix_ms=1796220349994
+STATION_PROOF FILM_CAM t=25.59 plan=-33.83357,151.15459,1483356,8.0,0.0 apple=-33.83331,151.15459,1483560,8.0,-0.0 drawn=0 unix_ms=1796220350097
+STATION_PROOF FILM_CAM t=25.69 plan=-33.83357,151.15459,1483356,8.0,0.0 apple=-33.83331,151.15459,1483560,8.0,-0.0 drawn=0 unix_ms=1796220350192
+STATION_PROOF FILM_CAM t=25.79 plan=-33.83357,151.15459,1483356,8.0,0.0 apple=-33.83331,151.15459,1483560,8.0,-0.0 drawn=0 unix_ms=1796220350294
+STATION_PROOF FILM_PRELOAD t=25.87 window=2 view=8/10 visit=8/10 mapDrawn=1 drawn=14 undrawn=1 skipped=3 unix_ms=1796220350385
+STATION_PROOF FILM_CAM t=25.91 plan=-33.48804,150.62241,4858512,8.0,0.0 apple=-33.48778,150.62241,4858716,8.0,-0.0 drawn=0 unix_ms=1796220350415
+STATION_PROOF FILM_CAM t=26.01 plan=-33.48804,150.62241,4858512,8.0,0.0 apple=-33.48778,150.62241,4858716,8.0,-0.0 drawn=0 unix_ms=1796220350514
+STATION_PROOF FILM_CAM t=26.11 plan=-33.48804,150.62241,4858512,8.0,0.0 apple=-33.48778,150.62241,4858716,8.0,-0.0 drawn=0 unix_ms=1796220350614
+STATION_PROOF FILM_CAM t=26.21 plan=-33.48804,150.62241,4858512,8.0,0.0 apple=-33.48778,150.62241,4858716,8.0,-0.0 drawn=0 unix_ms=17962203507142026-12-02 14:05:50.715015+0000 Albumist[7816:33127] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=26.32 plan=-33.48804,150.62241,4858512,8.0,0.0 apple=-33.48778,150.62241,4858716,8.0,-0.0 drawn=0 uerRowAlignment = 64]
+STATION_PROOF state app=0 seconds=34 unix_ms=1796220350933
+STATION_PROOF FILM_PRELOAD t=26.44 window=2 view=9/10 visit=9/10 mapDrawn=1 drawn=15 undrawn=1 skipped=3 unix_ms=1796220350955
+STATION_PROOF FILM_CAM t=26.47 plan=-29.44420,144.89747,15914178,8.0,0.0 apple=-29.44395,144.89747,15914376,0.0,-0.0 drawn=0 unix_ms=1796220350998
+STATION_PROOF FILM_CAM t=26.57 plan=-29.44420,144.89747,15914178,8.0,0.0 apple=-29.44395,144.89747,15914376,0.0,-0.0 drawn=0 unix_ms=1796220351089
+STATION_PROOF FILM_CAM t=26.67 plan=-29.44420,144.89747,15914178,8.0,0.0 apple=-29.44395,144.89747,15914376,0.0,-0.0 drawn=02026-12-02 14:05:51.219289+0000 Albumist[7816:33300] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=26.89 plan=-29.44420,144.89747,15914178,8.0,0.0 apple=-29.44395,144.89747,15914376,0.0,-0.0 drawn=0 unix_ms=1796220351517
+STATION_PROOF FILM_PRELOAD t=26.95 window=2 view=10/10 visit=10/10 mapDrawn=1 drawn=16 undrawn=1 skipped=3 unix_ms=1796220351586
+STATION_PROOF FILM_CAM t=27.01 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=0 unix_ms=1796220351633
+STATION_PROOF FILM_CAM t=27.16 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=0 unix_ms=1796220351782
+STATION_PROOF FILM_MARK t=27.21 stop=1 after=0.000 below=6.2 height=0 drawn=1 unix_ms=1796220351850
+STATION_PROOF FILM_CAM t=27.26 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220351883
+STATION_PROOF state app=0 seconds=35 unix_ms=1796220351948
+STATION_PROOF FILM_CAM t=27.36 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220351977
+STATION_PROOF FILM_CAM t=27.48 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220352109
+STATION_PROOF FILM_CAM t=27.58 plan=-33.86880,151.20930,3800,33.0,0.0 apple=-33.86762,151.20930,4041,33.0,-0.0 drawn=1 unix_ms=1796220352216
+STATION_PROOF FILM_CAM t=27.68 plan=-33.86880,151.20930,3802,33.0,0.0 apple=-33.86762,151.20930,4043,33.0,-0.0 drawn=1 unix_ms=1796220352302
+STATION_PROOF FILM_CAM t=27.78 plan=-33.86880,151.20930,3807,33.0,0.0 apple=-33.86762,151.20930,4048,33.0,-0.0 drawn=1 unix_ms=1796220352403
+STATION_PROOF FILM_CAM t=27.88 plan=-33.86880,151.20930,3816,33.0,0.0 apple=-33.86762,151.20930,4057,33.0,-0.0 drawn=1 unix_ms=1796220352502
+STATION_PROOF FILM_CAM t=27.98 plan=-33.86880,151.20930,3834,33.0,0.0 apple=-33.86762,151.20930,4074,33.0,-0.0 drawn=1 unix_ms=1796220352599
+STATION_PROOF FILM_CAM t=28.08 plan=-33.86880,151.20930,3861,33.0,0.0 apple=-33.86762,151.20930,4102,33.0,-0.0 drawn=1 unix_ms=1796220352702
+STATION_PROOF FILM_CAM t=28.18 plan=-33.86880,151.20930,3902,33.0,0.0 apple=-33.86762,151.20930,4143,33.0,-0.0 drawn=1 unix_ms=1796220352803
+STATION_PROOF FILM_CAM t=28.28 plan=-33.86880,151.20930,3959,33.0,0.0 apple=-33.86762,151.20930,4200,33.0,-0.0 drawn=0 unix_ms=1796220352904
+STATION_PROOF state app=0 seconds=36 unix_ms=1796220352950
+STATION_PROOF FILM_CAM t=28.38 plan=-33.86880,151.20930,4036,33.0,0.0 apple=-33.86762,151.20930,4277,33.0,-0.0 drawn=0 unix_ms=1796220353001
+STATION_PROOF FILM_CAM t=28.48 plan=-33.86880,151.20930,4138,33.0,0.0 apple=-33.86762,151.20930,4379,33.0,-0.0 drawn=0 unix_ms=1796220353100
+STATION_PROOF FILM_CAM t=28.58 plan=-33.86880,151.20930,4267,33.0,0.0 apple=-33.86762,151.20930,4508,33.0,-0.0 drawn=0 unix_ms=1796220353203
+STATION_PROOF FILM_CAM t=28.68 plan=-33.86880,151.20930,4429,33.0,0.0 apple=-33.86762,151.20930,4670,33.0,-0.0 drawn=0 unix_ms=1796220353301
+STATION_PROOF FILM_CAM t=28.78 plan=-33.86880,151.20930,4629,33.0,0.0 apple=-33.86762,151.20930,4870,33.0,-0.0 drawn=0 unix_ms=1796220353400
+STATION_PROOF FILM_CAM t=28.88 plan=-33.86880,151.20930,4873,33.0,0.0 apple=-33.86762,151.20930,5114,33.0,-0.0 drawn=0 unix_ms=1796220353498
+STATION_PROOF FILM_CAM t=28.98 plan=-33.86880,151.20930,5168,33.0,0.0 apple=-33.86762,151.20930,5409,33.0,-0.0 drawn=0 unix_ms=1796220353603
+STATION_PROOF FILM_CAM t=29.08 plan=-33.86880,151.20930,5523,33.0,0.0 apple=-33.86762,151.20930,5764,33.0,-0.0 drawn=0 unix_ms=1796220353706
+STATION_PROOF FILM_CAM t=29.18 plan=-33.86880,151.20930,5945,33.0,0.0 apple=-33.86762,151.20930,6186,33.0,-0.0 drawn=0 unix_ms=1796220353819
+STATION_PROOF FILM_CAM t=29.31 plan=-33.86880,151.20930,6635,32.9,0.0 apple=-33.86762,151.20930,6875,32.9,360.0 drawn=0 unix_ms=1796220353936
+STATION_PROOF state app=0 seconds=37 unix_ms=1796220353956
+STATION_PROOF FILM_CAM t=29.41 plan=-33.86880,151.20930,7262,32.7,0.0 apple=-33.86763,151.20930,7502,32.7,-0.0 drawn=0 unix_ms=1796220354036
+STATION_PROOF FILM_CAM t=29.53 plan=-33.86880,151.20930,8169,32.3,0.0 apple=-33.86765,151.20930,8408,32.3,-0.0 drawn=1 unix_ms=1796220354175
+STATION_PROOF FILM_CAM t=29.66 plan=-33.86880,151.20930,9357,31.5,0.0 apple=-33.86768,151.20930,9594,31.5,360.0 drawn=0 unix_ms=1796220354290
+STATION_PROOF FILM_CAM t=29.76 plan=-33.86880,151.20930,10454,30.7,0.0 apple=-33.86772,151.20930,10689,30.7,-0.0 drawn=0 unix_ms=1796220354393
+STATION_PROOF FILM_CAM t=29.86 plan=-33.86880,151.20930,11732,29.8,0.0 apple=-33.86776,151.20930,11965,29.8,-0.0 drawn=0 unix_ms=1796220354484
+STATION_PROOF FILM_CAM t=29.96 plan=-33.86880,151.20930,13216,28.7,0.0 apple=-33.86780,151.20930,13446,28.7,-0.0 drawn=0 unix_ms=1796220354583
+STATION_PROOF FILM_CAM t=30.06 plan=-33.86880,151.20929,14933,27.5,0.0 apple=-33.86785,151.20929,15161,27.5,-0.0 drawn=0 unix_ms=1796220354681
+STATION_PROOF FILM_CAM t=30.16 plan=-33.86880,151.20929,16913,26.1,0.0 apple=-33.86791,151.20929,17138,26.1,-0.0 drawn=1 unix_ms=1796220354785
+STATION_PROOF FILM_CAM t=30.26 plan=-33.86879,151.20929,19186,24.6,0.0 apple=-33.86796,151.20929,19409,24.6,-0.0 drawn=0 unix_ms=1796220354884
+STATION_PROOF state app=0 seconds=38 unix_ms=1796220354967
+STATION_PROOF FILM_CAM t=30.36 plan=-33.86879,151.20929,21789,23.1,0.0 apple=-33.86802,151.20929,22009,23.1,-0.0 drawn=0 unix_ms=1796220354984
+STATION_PROOF FILM_CAM t=30.46 plan=-33.86879,151.20929,24759,21.5,0.0 apple=-33.86807,151.20929,24976,21.5,-0.0 drawn=0 unix_ms=1796220355085
+STATION_PROOF FILM_CAM t=30.56 plan=-33.86879,151.20928,28139,19.9,0.0 apple=-33.86813,151.20928,28354,19.9,-0.0 drawn=0 unix_ms=1796220355183
+STATION_PROOF FILM_CAM t=30.66 plan=-33.86878,151.20927,31982,18.3,0.0 apple=-33.86818,151.20927,32195,18.3,-0.0 drawn=0 unix_ms=1796220355286
+STATION_PROOF FILM_CAM t=30.76 plan=-33.86878,151.20927,36349,16.8,0.0 apple=-33.86823,151.20927,36560,16.8,-0.0 drawn=0 unix_ms=1796220355382
+STATION_PROOF FILM_CAM t=30.86 plan=-33.86877,151.20926,41313,15.2,0.0 apple=-33.86828,151.20926,41523,15.2,-0.0 drawn=0 unix_ms=1796220355485
+STATION_PROOF FILM_CAM t=30.96 plan=-33.86876,151.20925,46955,13.8,0.0 apple=-33.86832,151.20925,47163,13.8,-0.0 drawn=0 unix_ms=1796220355584
+STATION_PROOF FILM_CAM t=31.06 plan=-33.86875,151.20923,53368,12.5,0.0 apple=-33.86835,151.20923,53575,12.5,-0.0 drawn=0 unix_ms=1796220355684
+STATION_PROOF FILM_CAM t=31.16 plan=-33.86874,151.20921,60656,11.3,0.0 apple=-33.86838,151.20921,60862,11.3,-0.0 drawn=0 unix_ms=1796220355785
+STATION_PROOF FILM_CAM t=31.26 plan=-33.86872,151.20918,68939,10.3,0.0 apple=-33.86840,151.20918,69145,10.3,-0.0 drawn=0 unix_ms=1796220355884
+STATION_PROOF state app=0 seconds=39 unix_ms=1796220355970
+STATION_PROOF FILM_CAM t=31.36 plan=-33.86870,151.20915,78354,9.4,0.0 apple=-33.86840,151.20915,78559,9.4,-0.0 drawn=0 unix_ms=1796220355983
+STATION_PROOF FILM_CAM t=31.46 plan=-33.86867,151.20910,89055,8.7,0.0 apple=-33.86840,151.20910,89259,8.7,-0.0 drawn=0 unix_ms=1796220356082
+STATION_PROOF FILM_CAM t=31.56 plan=-33.86864,151.20905,101216,8.2,0.0 apple=-33.86837,151.20905,101420,8.2,-0.0 drawn=1 unix_ms=1796220356183
+STATION_PROOF FILM_CAM t=31.66 plan=-33.86859,151.20897,115039,8.0,0.0 apple=-33.86833,151.20897,115243,8.0,-0.0 drawn=0 unix_ms=1796220356282
+STATION_PROOF FILM_CAM t=31.76 plan=-33.86853,151.20888,130749,8.0,0.0 apple=-33.86827,151.20888,130953,8.0,-0.0 drawn=0 unix_ms=1796220356391
+STATION_PROOF FILM_CAM t=31.86 plan=-33.86845,151.20875,148605,8.0,0.0 apple=-33.86819,151.20875,148809,8.0,-0.0 drawn=1 unix_ms=1796220356484
+STATION_PROOF FILM_CAM t=31.96 plan=-33.86834,151.20859,168899,8.0,0.0 apple=-33.86809,151.20859,169103,8.0,-0.0 drawn=1 unix_ms=1796220356582
+STATION_PROOF FILM_CAM t=32.06 plan=-33.86821,151.20838,191964,8.0,0.0 apple=-33.86796,151.20838,192168,8.0,-0.0 drawn=0 unix_ms=1796220356682
+STATION_PROOF FILM_CAM t=32.16 plan=-33.86804,151.20812,218180,8.0,0.0 apple=-33.86778,151.20812,218384,8.0,-0.0 drawn=0 unix_ms=1796220356785
+STATION_PROOF FILM_CAM t=32.26 plan=-33.86782,151.20777,247975,8.0,0.0 apple=-33.86756,151.20777,248179,8.0,-0.0 drawn=0 unix_ms=1796220356884
+STATION_PROOF FILM_CAM t=32.36 plan=-33.86753,151.20733,281839,8.0,0.0 apple=-33.86727,151.20733,282043,8.0,-0.0 drawn=0 unix_ms=1796220356984
+STATION_PROOF state app=0 seconds=40 unix_ms=1796220356984
+STATION_PROOF FILM_CAM t=32.46 plan=-33.86716,151.20675,320327,8.0,0.0 apple=-33.86690,151.20675,320531,8.0,-0.0 drawn=0 unix_ms=1796220357083
+STATION_PROOF FILM_CAM t=32.56 plan=-33.86668,151.20600,364070,8.0,0.0 apple=-33.86642,151.20600,364274,8.0,-0.0 drawn=0 unix_ms=1796220357182
+STATION_PROOF FILM_CAM t=32.66 plan=-33.86606,151.20504,413787,8.0,0.0 apple=-33.86580,151.20504,413991,8.0,-0.0 drawn=1 unix_ms=1796220357290
+STATION_PROOF FILM_CAM t=32.76 plan=-33.86526,151.20380,470291,8.0,0.0 apple=-33.86501,151.20380,470496,8.0,-0.0 drawn=0 unix_ms=1796220357383
+STATION_PROOF FILM_CAM t=32.86 plan=-33.86423,151.20220,534511,8.0,0.0 apple=-33.86397,151.20220,534715,8.0,-0.0 drawn=0 unix_ms=1796220357482
+STATION_PROOF FILM_CAM t=32.96 plan=-33.86289,151.20012,607497,8.0,0.0 apple=-33.86264,151.20012,607701,8.0,-0.0 drawn=0 unix_ms=1796220357582
+STATION_PROOF FILM_CAM t=33.06 plan=-33.86117,151.19745,690446,8.0,0.0 apple=-33.86092,151.19745,690651,8.0,-0.0 drawn=0 unix_ms=1796220357684
+STATION_PROOF FILM_CAM t=33.16 plan=-33.85894,151.19399,784718,8.0,0.0 apple=-33.85869,151.19399,784922,8.0,-0.0 drawn=0 unix_ms=1796220357785
+STATION_PROOF FILM_CAM t=33.26 plan=-33.85607,151.18952,891853,8.0,0.0 apple=-33.85581,151.18952,892057,8.0,-0.0 drawn=0 unix_ms=1796220357886
+STATION_PROOF FILM_CAM t=33.36 plan=-33.85235,151.18376,1013606,8.0,0.0 apple=-33.85210,151.18376,1013810,8.0,-0.0 drawn=0 unix_ms=17962203579862026-12-02 14:05:57.949283+0000 Albumist[7816:33125] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF state app=0 seconds=41 unix_ms=1796220357993
+STATION_PROOF FILM_CAM t=33.46 plan=-33.84756,151.17631,1151966,8.0,0.0 apple=-33.84730,151.17631,1152170,8.0,-0.0 drawn=1 unix_ms=1796220358086
+STATION_PROOF FILM_CAM t=33.56 plan=-33.84136,151.16668,1309191,8.0,0.0 apple=-33.84110,151.16668,1309395,8.0,-0.0 drawn=0 unix_ms=1796220358186
+STATION_PROOF FILM_CAM t=33.66 plan=-33.83335,151.15426,1487844,8.0,0.0 apple=-33.83310,151.15426,1488048,8.0,-0.0 drawn=0 unix_ms=1796220358287
+STATION_PROOF FILM_CAM t=33.76 plan=-33.82301,151.13822,1690831,8.0,0.0 apple=-33.82275,151.13822,1691035,8.0,-0.0 drawn=0 unix_ms=1796220358386
+STATION_PROOF FILM_CAM t=33.86 plan=-33.80965,151.11751,1921444,8.0,0.0 apple=-33.80939,151.11751,1921648,8.0,-0.0 drawn=0 unix_ms=1796220358486
+STATION_PROOF FILM_CAM t=33.96 plan=-33.79239,151.09077,2183412,8.0,0.0 apple=-33.79214,151.09077,2183616,8.0,-0.0 drawn=0 unix_ms=1796220358584
+STATION_PROOF FILM_CAM t=34.06 plan=-33.77010,151.05626,2480952,8.0,0.0 apple=-33.76985,151.05626,2481157,8.0,-0.0 drawn=0 unix_ms=1796220358688
+STATION_PROOF FILM_CAM t=34.16 plan=-33.74132,151.01175,2818779,8.0,0.0 apple=-33.74106,151.01175,2818983,8.0,-0.0 drawn=0 unix_ms=1796220358786
+STATION_PROOF FILM_CAM t=34.26 plan=-33.70417,150.95438,3202010,8.0,0.0 apple=-33.70391,150.95438,3202214,8.0,-0.0 drawn=0 unix_ms=1796220358888
+STATION_PROOF FILM_CAM t=34.36 plan=-33.65629,150.88058,3636096,8.0,0.0 apple=-33.65603,150.88058,3636301,8.0,-0.0 drawn=0 unix_ms=1796220358988
+STATION_PROOF state app=0 seconds=42 unix_ms=1796220359003
+STATION_PROOF FILM_CAM t=34.46 plan=-33.59471,150.78589,4126720,8.0,0.0 apple=-33.59446,150.78589,4126924,8.0,-0.0 drawn=0 unix_ms=1796220359089
+STATION_PROOF FILM_CAM t=34.56 plan=-33.51575,150.66481,4679718,8.0,0.0 apple=-33.51549,150.66481,4679922,8.0,-0.0 drawn=0 unix_ms=1796220359190
+STATION_PROOF FILM_CAM t=34.66 plan=-33.41484,150.51067,5300899,8.0,0.0 apple=-33.41459,150.51067,5301103,8.0,-0.0 drawn=0 unix_ms=1796220359287
+STATION_PROOF FILM_CAM t=34.76 plan=-33.28646,150.31551,5995781,8.0,0.0 apple=-33.28621,150.31551,5995985,8.0,-0.0 drawn=0 unix_ms=1796220359387
+STATION_PROOF FILM_CAM t=34.86 plan=-33.12396,150.06994,6769509,8.0,0.0 apple=-33.12370,150.06994,6769713,8.0,-0.0 drawn=0 unix_ms=1796220359486
+STATION_PROOF FILM_CAM t=34.96 plan=-32.91947,149.76323,7626333,8.0,0.0 apple=-32.91921,149.76323,7626537,8.0,-0.0 drawn=0 unix_ms=1796220359589
+STATION_PROOF FILM_CAM t=35.06 plan=-32.66388,149.38341,8569366,8.0,0.0 apple=-32.66362,149.38341,8569570,8.0,-0.0 drawn=0 unix_ms=1796220359687
+STATION_PROOF FILM_CAM t=35.16 plan=-32.34672,148.91744,9600365,8.0,0.0 apple=-32.34647,148.91744,9600569,8.0,-0.0 drawn=0 unix_ms=1796220359791
+STATION_PROOF FILM_CAM t=35.33 plan=-31.64945,147.91283,11512073,8.0,0.0 apple=-31.64920,147.91283,11512276,8.0,-0.0 drawn=0 unix_ms=1796220359957
+STATION_PROOF state app=0 seconds=43 unix_ms=1796220360023
+STATION_PROOF FILM_CAM t=35.43 plan=-31.10886,147.15181,12769830,8.0,0.0 apple=-31.10861,147.15181,12770033,8.0,-0.0 drawn=0 unix_ms=1796220360057
+STATION_PROOF FILM_CAM t=35.60 plan=-29.92416,145.53437,15094081,8.0,0.0 apple=-29.92391,145.53437,15094281,0.0,-0.0 drawn=0 unix_ms=1796220360264
+STATION_PROOF FILM_CAM t=35.86 plan=-27.39130,142.27999,18898485,8.0,0.0 apple=-27.39106,142.27999,18898677,0.0,-0.0 drawn=0 unix_ms=1796220360548
+STATION_PROOF FILM_CAM 2026-12-02 14:06:00.723456+0000 Albumist[7816:33956] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=36.22 plan=-22.09086,136.16458,24358242,8.0,0.0 apple=-22.09064,136.16458,24358417,0.0,-0.0 drawn=0 unix_ms=1796220360914
+STATION_PROOF state app=0 seconds=44 unix_ms=1796220361029
+STATION_PROOF FILM_CAM t=36.39 plan=-19.04835,132.96873,26661524,8.0,0.0 apple=-19.04815,132.96873,26661688,0.0,-0.0 drawn=0 unix_ms=1796220361065
+STATION_PROOF FILM_CAM t=36.49 plan=-17.04388,130.95732,27961730,8.0,0.0 apple=-17.04368,130.95732,27961886,0.0,-0.0 drawn=0 unix_ms=1796220361176
+STATION_PROOF FILM_CAM t=36.62 plan=-14.21505,128.22099,29563827,8.0,0.0 apple=-14.21487,128.22099,29563972,0.0,-0.0 drawn=0 unix_ms=1796220361300
+STATION_PROOF FILM_CAM t=36.77 plan=-10.86901,125.10625,31169437,8.0,0.0 apple=-10.86884,125.10625,31169569,0.0,-0.0 drawn=0 unix_ms=1796220361444
+STATION_PROOF FILM_CAM t=36.93 plan=-7.32163,121.90902,32589056,8.0,0.0 apple=-7.32149,121.90902,32589174,0.0,-0.0 drawn=0 unix_ms=1796220361617
+STATION_PROOF FILM_CAM t=37.17 plan=-1.61694,116.89942,34369352,8.0,0.0 apple=-1.61682,116.89942,34369447,0.0,-0.0 drawn=1 unix_ms=1796220361858
+STATION_PROOF FILM_CAM t=37.27 plan=0.75421,114.83648,34950708,8.0,0.0 apple=0.75432,114.83648,34950792,0.0,-0.0 drawn=1 unix_ms=1796220361965
+STATION_PROOF state app=0 seconds=45 unix_ms=1796220362066
+STATION_PROOF FILM_CAM t=37.43 plan=4.60530,111.47500,35716291,8.0,0.0 apple=4.60539,111.47500,35716360,0.0,-0.0 drawn=0 unix_ms=1796220362125
+STATION_PROOF FILM_CAM t=37.53 plan=6.96938,109.38911,36082360,8.0,0.0 apple=6.96945,109.38911,36082418,0.0,-0.0 drawn=0 unix_ms=1796220362225
+STATION_PROOF FILM_CAM t=37.68 plan=10.53892,106.18028,36491039,8.0,0.0 apple=10.53897,106.18028,36491083,0.0,-0.0 drawn=0 unix_ms=1796220362461
+STATION_PROOF FILM_CAM t=37.78 plan=12.88338,104.01755,36666570,8.0,0.0 apple=12.88342,104.01755,36666604,0.0,-0.0 drawn=1 unix_ms=1796220362556
+STATION_PROOF FILM_LOGO t=37.87 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220362675
+STATION_PROOF FILM_CAM t=37.91 plan=15.92890,101.11932,36784352,8.0,0.0 apple=15.92893,101.11932,36784375,0.0,-0.0 drawn=1 unix_ms=1796220362693
+STATION_PROOF FILM_CAM t=38.02 plan=18.29126,98.78394,36788259,8.0,0.0 apple=18.29128,98.78394,36788274,0.0,-0.0 drawn=1 unix_ms=1796220362793
+STATION_PROOF FILM_CAM t=38.12 plan=19.18009,97.88172,36731493,8.0,0.0 apple=19.18011,97.88172,36731505,0.0,-0.0 drawn=1 unix_ms=1796220362890
+STATION_PROOF FILM_CAM t=38.22 plan=19.18009,97.88172,36671125,8.0,0.0 apple=19.18011,97.88172,36671137,0.0,-0.0 drawn=1 unix_ms=1796220362992
+STATION_PROOF state app=0 seconds=46 unix_ms=1796220363076
+STATION_PROOF FILM_CAM t=38.32 plan=19.18009,97.88172,36612831,8.0,0.0 apple=19.18011,97.88172,36612843,0.0,-0.0 drawn=1 unix_ms=1796220363095
+STATION_PROOF FILM_LOGO t=38.40 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220363174
+STATION_PROOF FILM_CAM t=38.42 plan=19.18009,97.88172,36556536,8.0,0.0 apple=19.18011,97.88172,36556548,0.0,-0.0 drawn=1 unix_ms=1796220363190
+STATION_PROOF FILM_CAM t=38.52 plan=19.18009,97.88172,36502169,8.0,0.0 apple=19.18011,97.88172,36502180,0.0,-0.0 drawn=1 unix_ms=1796220363290
+STATION_PROOF FILM_CAM t=38.62 plan=19.18009,97.88172,36449661,8.0,0.0 apple=19.18011,97.88172,36449672,0.0,-0.0 drawn=1 unix_ms=1796220363421
+STATION_PROOF FILM_CAM t=38.75 plan=19.18009,97.88172,36382430,8.0,0.0 apple=19.18011,97.88172,36382440,0.0,-0.0 drawn=1 unix_ms=1796220363529
+STATION_PROOF FILM_CAM t=38.85 plan=19.18009,97.88172,36334008,8.0,0.0 apple=19.18011,97.88172,36334018,0.0,-0.0 drawn=1 unix_ms=1796220363628
+STATION_PROOF FILM_LOGO t=38.95 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220363723
+STATION_PROOF FILM_CAM t=38.97 plan=19.18009,97.88172,36279595,8.0,0.0 apple=19.18010,97.88172,36279606,0.0,-0.0 drawn=1 unix_ms=1796220363744
+STATION_PROOF FILM_CAM t=39.13 plan=19.18009,97.88172,36205575,8.0,0.0 apple=19.18010,97.88172,36205585,0.0,-0.0 drawn=1 unix_ms=1796220363915
+STATION_PROOF FILM_CAM t=39.25 plan=19.18009,97.88172,36156238,8.0,0.0 apple=19.18010,97.88172,36156248,0.0,-0.0 drawn=1 unix_ms=1796220364027
+STATION_PROOF state app=0 seconds=47 unix_ms=1796220364097
+STATION_PROOF FILM_CAM t=39.37 plan=19.18009,97.88172,36108847,8.0,0.0 apple=19.18010,97.88172,36108856,0.0,-0.0 drawn=1 unix_ms=1796220364143
+STATION_PROOF FILM_CAM t=39.48 plan=19.18009,97.88172,36063321,8.0,0.0 apple=19.18010,97.88172,36063331,0.0,-0.0 drawn=1 unix_ms=1796220364256
+STATION_PROOF FILM_LOGO t=39.57 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220364340
+STATION_PROOF FILM_CAM t=39.58 plan=19.18009,97.88172,36025727,8.0,0.0 apple=19.18010,97.88172,36025737,0.0,-0.0 drawn=1 unix_ms=1796220364374
+STATION_PROOF FILM_CAM t=39.68 plan=19.18009,97.88172,35989403,8.0,0.0 apple=19.18010,97.88172,35989413,0.0,-0.0 drawn=1 unix_ms=1796220364474
+STATION_PROOF FILM_CAM t=39.78 plan=19.18009,97.88172,35954305,8.0,0.0 apple=19.18010,97.88172,35954314,0.0,-0.0 drawn=1 unix_ms=1796220364572
+STATION_PROOF FILM_CAM t=39.88 plan=19.18009,97.88172,35920390,8.0,0.0 apple=19.18010,97.88172,35920399,0.0,-0.0 drawn=1 unix_ms=1796220364672
+STATION_PROOF FILM_CAM t=39.98 plan=19.18009,97.88172,35887617,8.0,0.0 apple=19.18010,97.88172,35887626,0.0,-0.0 drawn=1 unix_ms=1796220364772
+STATION_PROOF FILM_LOGO t=40.07 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220364855
+STATION_PROOF FILM_CAM t=40.08 plan=19.18009,97.88172,35855947,8.0,0.0 apple=19.18010,97.88172,35855956,0.0,-0.0 drawn=1 unix_ms=1796220364874
+STATION_PROOF FILM_CAM t=40.18 plan=19.18009,97.88172,35825342,8.0,0.0 apple=19.18010,97.88172,35825350,0.0,-0.0 drawn=1 unix_ms=1796220364978
+STATION_PROOF FILM_CAM t=40.28 plan=19.18009,97.88172,35795765,8.0,0.0 apple=19.18010,97.88172,35795773,0.0,-0.0 drawn=1 unix_ms=1796220365072
+STATION_PROOF state app=0 seconds=48 unix_ms=1796220365109
+STATION_PROOF FILM_CAM t=40.38 plan=19.18009,97.88172,35767181,8.0,0.0 apple=19.18010,97.88172,35767189,0.0,-0.0 drawn=1 unix_ms=1796220365175
+STATION_PROOF FILM_CAM t=40.48 plan=19.18009,97.88172,35739555,8.0,0.0 apple=19.18010,97.88172,35739564,0.0,-0.0 drawn=1 unix_ms=1796220365272
+STATION_PROOF FILM_LOGO t=40.57 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220365355
+STATION_PROOF FILM_CAM t=40.58 plan=19.18009,97.88172,35712856,8.0,0.0 apple=19.18010,97.88172,35712864,0.0,-0.0 drawn=1 unix_ms=1796220365374
+STATION_PROOF FILM_CAM t=40.68 plan=19.18009,97.88172,35687051,8.0,0.0 apple=19.18010,97.88172,35687059,0.0,-0.0 drawn=1 unix_ms=1796220365476
+STATION_PROOF FILM_CAM t=40.78 plan=19.18009,97.88172,35662110,8.0,0.0 apple=19.18010,97.88172,35662118,0.0,-0.0 drawn=1 unix_ms=1796220365573
+STATION_PROOF FILM_CAM t=40.88 plan=19.18009,97.88172,35638003,8.0,0.0 apple=19.18010,97.88172,35638011,0.0,-0.0 drawn=1 unix_ms=1796220365673
+STATION_PROOF FILM_CAM t=40.98 plan=19.18009,97.88172,35614702,8.0,0.0 apple=19.18010,97.88172,35614710,0.0,-0.0 drawn=1 unix_ms=1796220365776
+STATION_PROOF FILM_LOGO t=41.07 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220365864
+STATION_PROOF FILM_CAM t=41.10 plan=19.18009,97.88172,35588481,8.0,0.0 apple=19.18010,97.88172,35588489,0.0,-0.0 drawn=1 unix_ms=1796220365878
+STATION_PROOF FILM_CAM t=41.20 plan=19.18009,97.88172,35566851,8.0,0.0 apple=19.18010,97.88172,35566859,0.0,-0.0 drawn=1 unix_ms=1796220365977
+STATION_PROOF FILM_CAM t=41.30 plan=19.18009,97.88172,35545925,8.0,0.0 apple=19.18010,97.88172,35545933,0.0,-0.0 drawn=1 unix_ms=1796220366104
+STATION_PROOF state app=0 seconds=49 unix_ms=1796220366126
+STATION_PROOF FILM_CAM t=41.43 plan=19.18009,97.88172,35519105,8.0,0.0 apple=19.18010,97.88172,35519113,0.0,-0.0 drawn=1 unix_ms=1796220366212
+STATION_PROOF FILM_CAM t=41.53 plan=19.18009,97.88172,35499771,8.0,0.0 apple=19.18010,97.88172,35499778,0.0,-0.0 drawn=1 unix_ms=1796220366308
+STATION_PROOF FILM_LOGO t=41.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220366393
+STATION_PROOF FILM_CAM t=41.63 plan=19.18009,97.88172,35481080,8.0,0.0 apple=19.18010,97.88172,35481088,0.0,-0.0 drawn=1 unix_ms=1796220366411
+STATION_PROOF FILM_CAM t=41.73 plan=19.18009,97.88172,35463012,8.0,0.0 apple=19.18010,97.88172,35463019,0.0,-0.0 drawn=1 unix_ms=1796220366510
+STATION_PROOF FILM_CAM t=41.83 plan=19.18009,97.88172,35445545,8.0,0.0 apple=19.18010,97.88172,35445552,0.0,-0.0 drawn=1 unix_ms=1796220366609
+STATION_PROOF FILM_CAM t=41.93 plan=19.18009,97.88172,35428658,8.0,0.0 apple=19.18010,97.88172,35428666,0.0,-0.0 drawn=1 unix_ms=1796220366710
+STATION_PROOF FILM_CAM t=42.03 plan=19.18009,97.88172,35412333,8.0,0.0 apple=19.18010,97.88172,35412340,0.0,-0.0 drawn=1 unix_ms=1796220366815
+STATION_PROOF FILM_LOGO t=42.12 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220366892
+STATION_PROOF FILM_CAM t=42.13 plan=19.18009,97.88172,35396550,8.0,0.0 apple=19.18010,97.88172,35396557,0.0,-0.0 drawn=1 unix_ms=1796220366907
+STATION_PROOF FILM_CAM t=42.23 plan=19.18009,97.88172,35381291,8.0,0.0 apple=19.18010,97.88172,35381299,0.0,-0.0 drawn=1 unix_ms=1796220367011
+STATION_PROOF FILM_CAM t=42.33 plan=19.18009,97.88172,35366539,8.0,0.0 apple=19.18010,97.88172,35366546,0.0,-0.0 drawn=1 unix_ms=1796220367108
+STATION_PROOF state app=0 seconds=50 unix_ms=1796220367140
+STATION_PROOF FILM_CAM t=42.43 plan=19.18009,97.88172,35352277,8.0,0.0 apple=19.18010,97.88172,35352284,0.0,-0.0 drawn=1 unix_ms=1796220367209
+STATION_PROOF FILM_CAM t=42.53 plan=19.18009,97.88172,35338487,8.0,0.0 apple=19.18010,97.88172,35338494,0.0,-0.0 drawn=1 unix_ms=1796220367309
+STATION_PROOF FILM_LOGO t=42.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220367394
+STATION_PROOF FILM_CAM t=42.63 plan=19.18009,97.88172,35325154,8.0,0.0 apple=19.18010,97.88172,35325161,0.0,-0.0 drawn=1 unix_ms=1796220367409
+STATION_PROOF FILM_CAM t=42.73 plan=19.18009,97.88172,35312264,8.0,0.0 apple=19.18010,97.88172,35312271,0.0,-0.0 drawn=1 unix_ms=1796220367509
+STATION_PROOF FILM_CAM t=42.83 plan=19.18009,97.88172,35299800,8.0,0.0 apple=19.18010,97.88172,35299807,0.0,-0.0 drawn=1 unix_ms=1796220367609
+STATION_PROOF FILM_CAM t=42.93 plan=19.18009,97.88172,35287750,8.0,0.0 apple=19.18010,97.88172,35287756,0.0,-0.0 drawn=1 unix_ms=1796220367707
+STATION_PROOF FILM_CAM t=43.03 plan=19.18009,97.88172,35276098,8.0,0.0 apple=19.18010,97.88172,35276105,0.0,-0.0 drawn=1 unix_ms=1796220367810
+STATION_PROOF FILM_LOGO t=43.12 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220367896
+STATION_PROOF FILM_CAM t=43.13 plan=19.18009,97.88172,35264832,8.0,0.0 apple=19.18010,97.88172,35264838,0.0,-0.0 drawn=1 unix_ms=1796220367908
+STATION_PROOF FILM_CAM t=43.23 plan=19.18009,97.88172,35253938,8.0,0.0 apple=19.18010,97.88172,35253945,0.0,-0.0 drawn=1 unix_ms=1796220368016
+STATION_PROOF FILM_CAM t=43.33 plan=19.18009,97.88172,35243405,8.0,0.0 apple=19.18010,97.88172,35243412,0.0,-0.0 drawn=1 unix_ms=1796220368108
+STATION_PROOF state app=0 seconds=51 unix_ms=1796220368144
+STATION_PROOF FILM_CAM t=43.43 plan=19.18009,97.88172,35233221,8.0,0.0 apple=19.18010,97.88172,35233227,0.0,-0.0 drawn=1 unix_ms=1796220368212
+STATION_PROOF FILM_CAM t=43.53 plan=19.18009,97.88172,35223373,8.0,0.0 apple=19.18010,97.88172,35223379,0.0,-0.0 drawn=1 unix_ms=1796220368310
+STATION_PROOF FILM_LOGO t=43.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220368392
+STATION_PROOF FILM_CAM t=43.63 plan=19.18009,97.88172,35213850,8.0,0.0 apple=19.18010,97.88172,35213857,0.0,-0.0 drawn=1 unix_ms=1796220368409
+STATION_PROOF FILM_CAM t=43.73 plan=19.18009,97.88172,35204642,8.0,0.0 apple=19.18010,97.88172,35204649,0.0,-0.0 drawn=1 unix_ms=1796220368510
+STATION_PROOF FILM_CAM t=43.83 plan=19.18009,97.88172,35195738,8.0,0.0 apple=19.18010,97.88172,35195745,0.0,-0.0 drawn=1 unix_ms=1796220368610
+STATION_PROOF FILM_CAM t=43.93 plan=19.18009,97.88172,35187129,8.0,0.0 apple=19.18010,97.88172,35187135,0.0,-0.0 drawn=1 unix_ms=1796220368709
+STATION_PROOF FILM_CAM t=44.03 plan=19.18009,97.88172,35178803,8.0,0.0 apple=19.18010,97.88172,35178810,0.0,-0.0 drawn=1 unix_ms=1796220368812
+STATION_PROOF FILM_LOGO t=44.12 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220368896
+STATION_PROOF FILM_CAM t=44.13 plan=19.18009,97.88172,35170753,8.0,0.0 apple=19.18010,97.88172,35170759,0.0,-0.0 drawn=1 unix_ms=1796220368909
+STATION_PROOF FILM_CAM t=44.23 plan=19.18009,97.88172,35162968,8.0,0.0 apple=19.18010,97.88172,35162974,0.0,-0.0 drawn=1 unix_ms=1796220369010
+STATION_PROOF FILM_CAM t=44.33 plan=19.18009,97.88172,35155440,8.0,0.0 apple=19.18010,97.88172,35155446,0.0,-0.0 drawn=1 unix_ms=1796220369110
+STATION_PROOF state app=0 seconds=52 unix_ms=1796220369162
+STATION_PROOF FILM_CAM t=44.43 plan=19.18009,97.88172,35148160,8.0,0.0 apple=19.18010,97.88172,35148166,0.0,-0.0 drawn=1 unix_ms=1796220369210
+STATION_PROOF FILM_CAM t=44.53 plan=19.18009,97.88172,35141120,8.0,0.0 apple=19.18010,97.88172,35141127,0.0,-0.0 drawn=1 unix_ms=1796220369309
+STATION_PROOF FILM_LOGO t=44.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220369394
+STATION_PROOF FILM_CAM t=44.63 plan=19.18009,97.88172,35134313,8.0,0.0 apple=19.18010,97.88172,35134319,0.0,-0.0 drawn=1 unix_ms=1796220369410
+STATION_PROOF FILM_CAM t=44.73 plan=19.18009,97.88172,35127730,8.0,0.0 apple=19.18010,97.88172,35127736,0.0,-0.0 drawn=1 unix_ms=1796220369508
+STATION_PROOF FILM_CAM t=44.83 plan=19.18009,97.88172,35121364,8.0,0.0 apple=19.18010,97.88172,35121370,0.0,-0.0 drawn=1 unix_ms=1796220369610
+STATION_PROOF FILM_CAM t=44.93 plan=19.18009,97.88172,35115207,8.0,0.0 apple=19.18010,97.88172,35115214,0.0,-0.0 drawn=1 unix_ms=1796220369710
+STATION_PROOF FILM_CAM t=45.03 plan=19.18009,97.88172,35109254,8.0,0.0 apple=19.18010,97.88172,35109260,0.0,-0.0 drawn=1 unix_ms=1796220369808
+STATION_PROOF FILM_LOGO t=45.12 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220369891
+STATION_PROOF FILM_CAM t=45.13 plan=19.18009,97.88172,35103497,8.0,0.0 apple=19.18010,97.88172,35103503,0.0,-0.0 drawn=1 unix_ms=1796220369910
+STATION_PROOF FILM_CAM t=45.23 plan=19.18009,97.88172,35097929,8.0,0.0 apple=19.18010,97.88172,35097935,0.0,-0.0 drawn=1 unix_ms=1796220370008
+STATION_PROOF FILM_CAM t=45.33 plan=19.18009,97.88172,35092545,8.0,0.0 apple=19.18010,97.88172,35092551,0.0,-0.0 drawn=1 unix_ms=1796220370111
+STATION_PROOF state app=0 seconds=53 unix_ms=1796220370176
+STATION_PROOF FILM_CAM t=45.43 plan=19.18009,97.88172,35087338,8.0,0.0 apple=19.18010,97.88172,35087344,0.0,-0.0 drawn=1 unix_ms=1796220370208
+STATION_PROOF FILM_CAM t=45.53 plan=19.18009,97.88172,35082302,8.0,0.0 apple=19.18010,97.88172,35082308,0.0,-0.0 drawn=1 unix_ms=1796220370308
+STATION_PROOF FILM_LOGO t=45.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220370394
+STATION_PROOF FILM_CAM t=45.63 plan=19.18009,97.88172,35077432,8.0,0.0 apple=19.18010,97.88172,35077439,0.0,-0.0 drawn=1 unix_ms=1796220370409
+STATION_PROOF FILM_CAM t=45.73 plan=19.18009,97.88172,35072723,8.0,0.0 apple=19.18010,97.88172,35072729,0.0,-0.0 drawn=1 unix_ms=1796220370509
+STATION_PROOF FILM_CAM t=45.83 plan=19.18009,97.88172,35068168,8.0,0.0 apple=19.18010,97.88172,35068175,0.0,-0.0 drawn=1 unix_ms=1796220370610
+STATION_PROOF FILM_CAM t=45.93 plan=19.18009,97.88172,35063764,8.0,0.0 apple=19.18010,97.88172,35063770,0.0,-0.0 drawn=1 unix_ms=1796220370712
+STATION_PROOF FILM_CAM t=46.03 plan=19.18009,97.88172,35059504,8.0,0.0 apple=19.18010,97.88172,35059510,0.0,-0.0 drawn=1 unix_ms=1796220370809
+STATION_PROOF FILM_LOGO t=46.12 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220370894
+STATION_PROOF FILM_CAM t=46.13 plan=19.18009,97.88172,35055385,8.0,0.0 apple=19.18010,97.88172,35055391,0.0,-0.0 drawn=1 unix_ms=1796220370910
+STATION_PROOF FILM_CAM t=46.23 plan=19.18009,97.88172,35051401,8.0,0.0 apple=19.18010,97.88172,35051407,0.0,-0.0 drawn=1 unix_ms=1796220371011
+STATION_PROOF FILM_CAM t=46.33 plan=19.18009,97.88172,35047548,8.0,0.0 apple=19.18010,97.88172,35047554,0.0,-0.0 drawn=1 unix_ms=1796220371111
+STATION_PROOF state app=0 seconds=54 unix_ms=1796220371177
+STATION_PROOF FILM_CAM t=46.43 plan=19.18009,97.88172,35043821,8.0,0.0 apple=19.18010,97.88172,35043827,0.0,-0.0 drawn=1 unix_ms=1796220371211
+STATION_PROOF FILM_CAM t=46.53 plan=19.18009,97.88172,35040218,8.0,0.0 apple=19.18010,97.88172,35040224,0.0,-0.0 drawn=1 unix_ms=1796220371308
+STATION_PROOF FILM_LOGO t=46.62 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220371392
+STATION_PROOF FILM_CAM t=46.63 plan=19.18009,97.88172,35036732,8.0,0.0 apple=19.18010,97.88172,35036739,0.0,-0.0 drawn=1 unix_ms=1796220371408
+STATION_PROOF FILM_CAM t=46.73 plan=19.18009,97.88172,35033362,8.0,0.0 apple=19.18010,97.88172,35033368,0.0,-0.0 drawn=1 unix_ms=1796220371509
+STATION_PROOF FILM_CAM t=46.83 plan=19.18009,97.88172,35030102,8.0,0.0 apple=19.18010,97.88172,35030108,0.0,-0.0 drawn=1 unix_ms=1796220371610
+STATION_PROOF FILM_CAM t=46.93 plan=19.18009,97.88172,35026949,8.0,0.0 apple=19.18010,97.88172,35026955,0.0,-0.0 drawn=1 unix_ms=1796220371710
+STATION_PROOF FILM_CAM t=47.03 plan=19.18009,97.88172,35023900,8.0,0.0 apple=19.18010,97.88172,35023906,0.0,-0.0 drawn=1 unix_ms=1796220371811
+STATION_PROOF FILM_REPORT map film last: stops 2, calm no, length 49.7 s, played 54.1 s, to the end unix_ms=1796220371855
+STATION_PROOF FILM_REPORT map film app frames 2809 (the screen's ticks the app got, not the map's own drawing), 52 a second of 60 allowed, late 216, hitches 55, longest 616 ms unix_ms=1796220371855
+STATION_PROOF FILM_REPORT map film iPhone at the start: low power no, warmth nominal; at the end: low power no, warmth nominal unix_ms=1796220371855
+STATION_PROOF FILM_REPORT map film title card 4.1 s (warm-up 353 ms); waits for the map 2 (2.8 s), shown undrawn 0; photos 2 sharp of 2, missing 0, no answer at first 0; hidden map views drawn 16, undrawn 1, skipped 3 unix_ms=1796220371855
+STATION_PROOF FILM_REPORT map film parts: intro 55 a second, hitches 2, longest 96 ms; flight 50 a second, hitches 36, longest 616 ms; photo 52 a second, hitches 16, longest 177 ms; ending 58 a second, hitches 1, longest 148 ms unix_ms=1796220371855
+STATION_PROOF state app=0 seconds=55 unix_ms=1796220372185
+STATION_PROOF state app=0 seconds=56 unix_ms=1796220373214
+STATION_PROOF state app=0 seconds=57 unix_ms=1796220374231
+STATION_PROOF state app=0 seconds=58 unix_ms=1796220375259
+STATION_PROOF state app=0 seconds=59 unix_ms=1796220376290
+STATION_PROOF film end far unix_ms=1796220376290
+STATION_PROOF slate end far unix_ms=1796220377825
+STATION_PROOF slate start dolomites unix_ms=1796220377876
+STATION_PROOF film start dolomites language=de_DE preferred=de unix_ms=1796220379403
+STATION_PROOF FILM_CAM t=-2.60 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220379813
+STATION_PROOF FILM_CAM t=-2.60 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380108
+STATION_PROOF FILM_WARM warmUp=0.53 title=0.76 unix_ms=1796220380174
+STATION_PROOF FILM_PRELOAD t=-2.60 window=0 view=1/9 visit=1/9 mapDrawn=0 drawn=0 undrawn=0 skipped=0 unix_ms=1796220380174
+STATION_PROOF FILM_CAM t=-2.57 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380207
+STATION_PROOF FILM_CAM t=-2.47 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380323
+STATION_PROOF state app=0 seconds=1 unix_ms=1796220380410
+STATION_PROOF FILM_CAM t=-2.37 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380422
+STATION_PROOF FILM_CAM t=-2.27 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380540
+STATION_PROOF FILM_CAM t=-2.15 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=0 unix_ms=1796220380644d err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_PRELOAD t=-2.01 window=0 view=2/9 visit=2/9 mapDrawn=1 drawn=1 undrawn=0 skipped=0 unix_ms=1796220380782
+STATION_PROOF FILM_CAM t=-1.97 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60080,11.72350,3800,33.0,174.5 drawn=0 unix_ms=1796220380813
+STATION_PROOF FILM_CAM t=-1.87 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60080,11.72350,3800,33.0,174.5 drawn=0 unix_ms=1796220380930
+STATION_PROOF FILM_CAM t=-1.76 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60080,11.72350,3800,33.0,174.5 drawn=0 unix_ms=1796220381027
+STATION_PROOF FILM_CAM t=-1.66 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60080,11.72350,3800,33.0,174.5 drawn=0 unix_ms=1796220381151
+STATION_PROOF FILM_MARK t=-1.66 stop=0 after=0.000 below=2.2 height=2518 drawn=1 unix_ms=1796220381163
+STATION_PROOF FILM_CAM t=-1.54 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60080,11.72350,3800,33.0,174.5 drawn=1 unix_ms=1796220381247
+STATION_PROOF FILM_AIM t=-1.47 stop=0 lift=9 was=0 measurements=1 unix_ms=1796220381325
+STATION_PROOF FILM_CAM t=-1.44 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381346
+STATION_PROOF state app=0 seconds=2 unix_ms=1796220381427
+STATION_PROOF FILM_CAM t=-1.34 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381456
+STATION_PROOF FILM_CAM t=-1.24 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381561
+STATION_PROOF FILM_CAM t=-1.14 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381656
+STATION_PROOF FILM_CAM t=-1.04 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381756
+STATION_PROOF FILM_MARK t=-0.97 stop=0 after=0.000 below=0.2 height=2518 drawn=1 unix_ms=1796220381840
+STATION_PROOF FILM_CAM t=-0.94 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381857
+STATION_PROOF FILM_CAM t=-0.84 plan=46.60080,11.72350,3800,33.0,174.5 apple=46.60085,11.72349,3789,33.0,174.5 drawn=1 unix_ms=1796220381957
+STATION_PROOF FILM_PRELOAD t=-0.79 window=0 view=3/9 visit=3/9 mapDrawn=1 drawn=2 undrawn=0 skipped=0 unix_ms=1796220382009
+STATION_PROOF FILM_CAM t=-0.72 plan=47.68507,11.56872,170710,14.5,174.4 apple=47.68507,11.56872,170710,14.5,174.4 drawn=0 unix_ms=1796220382079
+STATION_PROOF FILM_CAM t=-0.62 plan=47.68507,11.56872,170710,14.5,174.4 apple=47.68507,11.56872,170710,14.5,174.4 drawn=0 unix_ms=1796220382176
+STATION_PROOF FILM_CAM t=-0.52 plan=47.68507,11.56872,170710,14.5,174.4 apple=47.68507,11.56872,170710,14.5,174.4 drawn=0 unix_ms=1796220382278
+STATION_PROOF FILM_CAM t=-0.42 plan=47.68507,11.56872,170710,14.5,174.4 apple=47.68507,11.56872,170710,14.5,174.4 drawn=0 unix_ms=1796220382384
+STATION_PROOF FILM_PRELOAD t=-0.41 window=0 view=4/9 visit=4/9 mapDrawn=1 drawn=3 undrawn=0 skipped=0 unix_ms=1796220382398
+STATION_PROOF state app=0 seconds=3 unix_ms=1796220382431
+STATION_PROOF FILM_CAM t=-0.32 plan=47.08596,11.65503,321257,10.0,174.4 apple=47.08597,11.65503,321254,10.0,174.4 drawn=0 unix_ms=1796220382473
+STATION_PROOF FILM_CAM t=-0.22 plan=47.08596,11.65503,321257,10.0,174.4 apple=47.08597,11.65503,321254,10.0,174.4 drawn=0 unix_ms=1796220382581
+STATION_PROOF FILM_CAM t=-0.12 plan=47.08596,11.65503,321257,10.0,174.4 apple=47.08597,11.65503,321254,10.0,174.4 drawn=0 unix_ms=1796220382674
+STATION_PROOF FILM_CAM t=-0.02 plan=47.08596,11.65503,321257,10.0,174.4 apple=47.08597,11.65503,321254,10.0,174.4 drawn=0 unix_ms=1796220382781 format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=5/9 visit=5/9 mapDrawn=1 drawn=4 undrawn=0 skipped=0 unix_ms=1796220382868
+STATION_PROOF FILM_CAM t=0.00 plan=46.64127,11.71784,119173,23.0,174.5 apple=46.64130,11.71783,119163,23.0,174.5 drawn=0 unix_ms=1796220382920
+STATION_PROOF FILM_CAM t=0.00 plan=46.64127,11.71784,119173,23.0,174.5 apple=46.64130,11.71783,119163,23.0,174.5 drawn=0 unix_ms=1796220383026
+STATION_PROOF FILM_CAM t=0.00 plan=46.64127,11.71784,119173,23.0,174.5 apple=46.64130,11.71783,119163,23.0,174.5 drawn=0 unix_ms=1796220383124
+STATION_PROOF FILM_CAM t=0.00 plan=46.64127,11.71784,119173,23.0,174.5 apple=46.64130,11.71783,119163,23.0,174.5 drawn=0 unix_ms=1796220383224 format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=6/9 visit=6/9 mapDrawn=1 drawn=5 undrawn=0 skipped=0 unix_ms=1796220383316
+STATION_PROOF FILM_CAM t=0.00 plan=46.60634,11.72272,44916,33.0,174.5 apple=46.60640,11.72272,44905,33.0,174.5 drawn=0 unix_ms=1796220383354
+STATION_PROOF state app=0 seconds=4 unix_ms=1796220383433
+STATION_PROOF FILM_CAM t=0.00 plan=46.60634,11.72272,44916,33.0,174.5 apple=46.60640,11.72272,44905,33.0,174.5 drawn=0 unix_ms=1796220383455
+STATION_PROOF FILM_CAM t=0.00 plan=46.60634,11.72272,44916,33.0,174.5 apple=46.60640,11.72272,44905,33.0,174.5 drawn=0 unix_ms=1796220383559
+STATION_PROOF FILM_CAM t=0.00 plan=46.60634,11.72272,44916,33.0,174.5 apple=46.60640,11.72272,44905,33.0,174.5 drawn=0 unix_ms=1796220383669
+STATION_PROOF FILM_CAM t=0.00 plan=46.60634,11.72272,44916,33.0,174.5 apple=46.60640,11.72272,44905,33.0,174.5 drawn=0 unix_ms=1796220383768
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=7/9 visit=7/9 mapDrawn=1 drawn=6 undrawn=0 skipped=0 unix_ms=1796220383784
+STATION_PROOF FILM_CAM t=0.00 plan=46.60153,11.72340,16703,33.0,174.5 apple=46.60158,11.72339,16692,33.0,174.5 drawn=0 unix_ms=1796220383874
+STATION_PROOF FILM_CAM t=0.00 plan=46.60153,11.72340,16703,33.0,174.5 apple=46.60158,11.72339,16692,33.0,174.5 drawn=0 unix_ms=1796220383975
+STATION_PROOF FILM_CAM t=0.00 plan=46.60153,11.72340,16703,33.0,174.5 apple=46.60158,11.72339,16692,33.0,174.5 drawn=0 unix_ms=1796220384085
+STATION_PROOF FILM_CAM t=0.00 plan=46.60153,11.72340,16703,33.0,174.5 apple=46.60158,11.72339,16692,33.0,174.5 drawn=0 unix_ms=17962203841832026-12-02 14:06:24.198746+0000 Albumist[7816:33959] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=8/9 visit=8/9 mapDrawn=1 drawn=7 undrawn=0 skipped=0 unix_ms=1796220384268
+STATION_PROOF FILM_CAM t=0.00 plan=46.60087,11.72349,6329,33.0,174.5 apple=46.60092,11.72348,6318,33.0,174.5 drawn=0 unix_ms=1796220384324
+STATION_PROOF FILM_CAM t=0.00 plan=46.60087,11.72349,6329,33.0,174.5 apple=46.60092,11.72348,6318,33.0,174.5 drawn=0 unix_ms=1796220384436
+STATION_PROOF state app=0 seconds=5 unix_ms=1796220384436
+STATION_PROOF FILM_CAM t=0.00 plan=46.60087,11.72349,6329,33.0,174.5 apple=46.60092,11.72348,6318,33.0,174.5 drawn=0 unix_ms=1796220384532
+STATION_PROOF FILM_CAM t=0.00 plan=46.60087,11.72349,6329,33.0,174.5 apple=46.60092,11.72348,6318,33.0,174.5 drawn=0 unix_ms=1796220384627
+STATION_PROOF FILM_PRELOAD t=0.00 window=0 view=9/9 visit=9/9 mapDrawn=1 drawn=8 undrawn=0 skipped=0 unix_ms=1796220384684
+STATION_PROOF FILM_CAM t=0.00 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220384742
+STATION_PROOF FILM_CAM t=0.00 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220384842
+STATION_PROOF FILM_CAM t=0.00 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220384942
+STATION_PROOF FILM_CAM t=0.00 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385046
+STATION_PROOF FILM_CAM t=0.00 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385141
+STATION_PROOF FILM_WAIT t=0.00 seconds=2.38 drawn=1 unix_ms=1796220385191
+STATION_PROOF FILM_CAM t=0.05 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385242
+STATION_PROOF FILM_CAM t=0.15 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385342
+STATION_PROOF FILM_CAM t=0.25 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385442
+STATION_PROOF state app=0 seconds=6 unix_ms=1796220385443
+STATION_PROOF FILM_CAM t=0.35 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385542
+STATION_PROOF FILM_CAM t=0.45 plan=47.76060,11.55770,63215,33.0,174.4 apple=47.76060,11.55770,63215,33.0,174.4 drawn=1 unix_ms=1796220385642
+STATION_PROOF FILM_CAM t=0.64 plan=47.76060,11.55770,63222,33.0,174.4 apple=47.76060,11.55770,63222,33.0,174.4 drawn=1 unix_ms=1796220385835
+STATION_PROOF FILM_CAM t=0.75 plan=47.76057,11.55770,63286,33.0,174.4 apple=47.76057,11.55770,63286,33.0,174.4 drawn=1 unix_ms=1796220385937
+STATION_PROOF FILM_CAM t=0.85 plan=47.76051,11.55771,63474,33.0,174.4 apple=47.76051,11.55771,63474,33.0,174.4 drawn=1 unix_ms=1796220386037
+STATION_PROOF FILM_CAM t=0.95 plan=47.76036,11.55774,63887,33.0,174.4 apple=47.76036,11.55774,63887,33.0,174.4 drawn=1 unix_ms=1796220386155
+STATION_PROOF FILM_CAM t=1.07 plan=47.76003,11.55778,64805,33.0,174.4 apple=47.76003,11.55778,64805,33.0,174.4 drawn=1 unix_ms=1796220386253
+STATION_PROOF FILM_CAM t=1.17 plan=47.75955,11.55785,66113,32.9,174.4 apple=47.75955,11.55785,66113,32.9,174.4 drawn=1 unix_ms=1796220386355
+STATION_PROOF FILM_CAM t=1.27 plan=47.75882,11.55796,68047,32.8,174.4 apple=47.75882,11.55796,68047,32.8,174.4 drawn=0 unix_ms=1796220386453
+STATION_PROOF state app=0 seconds=7 unix_ms=1796220386453
+STATION_PROOF FILM_CAM t=1.37 plan=47.75775,11.55812,70767,32.6,174.4 apple=47.75775,11.55812,70767,32.6,174.4 drawn=0 unix_ms=1796220386556
+STATION_PROOF FILM_CAM t=1.47 plan=47.75625,11.55834,74445,32.1,174.4 apple=47.75625,11.55834,74445,32.1,174.4 drawn=0 unix_ms=1796220386670
+STATION_PROOF FILM_CAM t=1.58 plan=47.75372,11.55871,80211,31.2,174.4 apple=47.75372,11.55871,80211,31.2,174.4 drawn=0 unix_ms=1796220386783
+STATION_PROOF FILM_CAM t=1.70 plan=47.75003,11.55924,87908,29.7,174.4 apple=47.75003,11.55924,87908,29.7,174.4 drawn=0 unix_ms=1796220386886
+STATION_PROOF FILM_CAM t=1.80 plan=47.74557,11.55990,96344,27.9,174.4 apple=47.74557,11.55990,96344,27.9,174.4 drawn=0 unix_ms=1796220386994
+STATION_PROOF FILM_CAM t=1.92 plan=47.73804,11.56100,108985,25.1,174.4 apple=47.73804,11.56100,108985,25.1,174.4 drawn=0 unix_ms=1796220387126
+2026-12-02 14:06:27.267884+0000 Albumist[7816:33565] [] CVPixelBufferCreate returned err -6680. width 5STATION_PROOF FILM_CAM t=2.08 plan=47.72179,11.56337,131754,20.5,174.4 apple=47.72179,11.56337,131754,20.5,174.4 drawn=0 unix_ms=17962203872712026-12-02 14:06:27.276777+0000 Albumist[7816:35317] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=2.25 plan=47.69485,11.56730,161510,15.7,174.4 apple=47.69485,11.56730,161510,15.7,174.4 drawn=0 unix_ms=1796220387449
+STATION_PROOF state app=0 seconds=8 unix_ms=1796220387496
+STATION_PROOF FILM_CAM t=2.37 plan=47.66738,11.57130,185798,12.9,174.4 apple=47.66738,11.57130,185798,12.9,174.4 drawn=0 unix_ms=1796220387553
+STATION_PROOF FILM_CAM t=2.47 plan=47.63714,11.57570,207998,11.2,174.4 apple=47.63714,11.57570,207998,11.2,174.4 drawn=1 unix_ms=1796220387653
+STATION_PROOF FILM_CAM t=2.57 plan=47.60053,11.58102,230409,10.3,174.4 apple=47.60053,11.58102,230409,10.3,174.4 drawn=0 unix_ms=1796220387752
+STATION_PROOF FILM_CAM t=2.67 plan=47.55812,11.58718,251859,10.0,174.4 apple=47.55812,11.58718,251859,10.0,174.4 drawn=0 unix_ms=1796220387854
+STATION_PROOF FILM_CAM t=2.77 plan=47.51119,11.59397,271249,10.0,174.4 apple=47.51119,11.59397,271249,10.0,174.4 drawn=0 unix_ms=1796220387951
+STATION_PROOF FILM_CAM t=2.87 plan=47.46150,11.60116,287796,10.0,174.4 apple=47.46150,11.60116,287796,10.0,174.4 drawn=0 unix_ms=1796220388052
+STATION_PROOF FILM_CAM t=2.97 plan=47.41081,11.60847,301141,10.0,174.4 apple=47.41081,11.60847,301141,10.0,174.4 drawn=0 unix_ms=1796220388151
+STATION_PROOF FILM_CAM t=3.07 plan=47.36059,11.61571,311288,10.0,174.4 apple=47.36059,11.61571,311288,10.0,174.4 drawn=0 unix_ms=1796220388253
+STATION_PROOF FILM_CAM t=3.17 plan=47.31178,11.62273,318496,10.0,174.4 apple=47.31178,11.62273,318496,10.0,174.4 drawn=0 unix_ms=1796220388353
+STATION_PROOF FILM_CAM t=3.27 plan=47.26468,11.62949,323140,10.0,174.4 apple=47.26468,11.62949,323140,10.0,174.4 drawn=0 unix_ms=1796220388456
+STATION_PROOF state app=0 seconds=9 unix_ms=1796220388527
+STATION_PROOF FILM_CAM t=3.37 plan=47.21898,11.63603,325569,10.0,174.4 apple=47.21898,11.63603,325568,10.0,174.4 drawn=0 unix_ms=1796220388563
+STATION_PROOF FILM_CAM t=3.50 plan=47.15961,11.64452,325740,10.0,174.4 apple=47.15961,11.64452,325738,10.0,174.4 drawn=0 unix_ms=1796220388686
+STATION_PROOF FILM_CAM t=3.60 plan=47.11336,11.65112,323541,10.0,174.4 apple=47.11337,11.65112,323538,10.0,174.4 drawn=0 unix_ms=1796220388786
+STATION_PROOF FILM_CAM t=3.72 plan=47.05847,11.65894,318216,10.0,174.4 apple=47.05848,11.65894,318213,10.0,174.4 drawn=0 unix_ms=1796220388909
+STATION_PROOF FILM_CAM t=3.82 plan=47.00958,11.66589,310876,10.0,174.4 apple=47.00958,11.66589,310872,10.0,174.4 drawn=0 unix_ms=1796220389015
+STATION_PROOF FILM_CAM t=3.97 plan=46.93393,11.67662,294241,10.0,174.4 apple=46.93394,11.67662,294235,10.0,174.4 drawn=0 unix_ms=1796220389154
+STATION_PROOF FILM_CAM t=4.07 plan=46.88358,11.68374,279125,10.0,174.4 apple=46.88359,11.68374,279118,10.0,174.4 drawn=0 unix_ms=1796220389257
+STATION_PROOF FILM_CAM t=4.17 plan=46.83515,11.69058,260938,10.0,174.4 apple=46.83516,11.69058,260931,10.0,174.4 drawn=0 unix_ms=1796220389356
+STATION_PROOF FILM_CAM t=4.27 plan=46.79033,11.69690,240217,10.1,174.4 apple=46.79034,11.69690,240209,10.1,174.4 drawn=0 unix_ms=1796220389455
+STATION_PROOF state app=0 seconds=10 unix_ms=1796220389542
+STATION_PROOF FILM_CAM t=4.37 plan=46.75051,11.70250,217790,10.7,174.4 apple=46.75053,11.70250,217782,10.7,174.4 drawn=0 unix_ms=1796220389557
+STATION_PROOF FILM_CAM t=4.47 plan=46.71652,11.70728,194642,12.1,174.5 apple=46.71653,11.70728,194633,12.1,174.5 drawn=0 unix_ms=1796220389656
+STATION_PROOF FILM_CAM t=4.57 plan=46.68855,11.71121,171737,14.4,174.5 apple=46.68857,11.71120,171727,14.4,174.5 drawn=0 unix_ms=1796220389754
+STATION_PROOF FILM_CAM t=4.68 plan=46.66308,11.71478,146387,17.9,174.5 apple=46.66311,11.71478,146378,17.9,174.5 drawn=0 unix_ms=1796220389877
+STATION_PROOF FILM_CAM t=4.78 plan=46.64659,11.71709,126465,21.5,174.5 apple=46.64662,11.71709,126455,21.5,174.5 drawn=0 unix_ms=1796220389975
+STATION_PROOF FILM_CAM t=4.88 plan=46.63414,11.71883,108524,25.2,174.5 apple=46.63418,11.71883,108514,25.2,174.5 drawn=0 unix_ms=1796220390070
+STATION_PROOF FILM_CAM t=4.98 plan=46.62490,11.72013,92657,28.7,174.5 apple=46.62494,11.72012,92646,28.7,174.5 drawn=0 unix_ms=1796220390170
+STATION_PROOF FILM_CAM t=5.10 plan=46.61719,11.72121,76695,31.8,174.5 apple=46.61724,11.72120,76684,31.8,174.5 drawn=0 unix_ms=1796220390294
+STATION_PROOF FILM_CAM t=5.20 plan=46.61253,11.72186,65038,33.0,174.5 apple=46.61258,11.72185,65027,33.0,174.5 drawn=0 unix_ms=1796220390402
+STATION_PROOF FILM_CAM t=5.30 plan=46.60917,11.72233,55053,33.0,174.5 apple=46.60922,11.72232,55042,33.0,174.5 drawn=0 unix_ms=1796220390504
+STATION_PROOF state app=0 seconds=11 unix_ms=1796220390554
+STATION_PROOF FILM_CAM t=5.40 plan=46.60676,11.72267,46543,33.0,174.5 apple=46.60681,11.72266,46532,33.0,174.5 drawn=0 unix_ms=1796220390603
+STATION_PROOF FILM_CAM t=5.50 plan=46.60503,11.72291,39320,33.0,174.5 apple=46.60509,11.72290,39309,33.0,174.5 drawn=0 unix_ms=1796220390719
+STATION_PROOF FILM_CAM t=5.65 plan=46.60333,11.72315,30536,33.0,174.5 apple=46.60339,11.72314,30525,33.0,174.5 drawn=0 unix_ms=1796220390874
+STATION_PROOF FILM_CAM t=5.78 plan=46.60241,11.72328,24447,33.0,174.5 apple=46.60246,11.72327,24436,33.0,174.5 drawn=0 unix_ms=1796220390988
+STATION_PROOF FILM_CAM t=5.92 plan=46.60183,11.72336,19665,33.0,174.5 apple=46.60188,11.72335,19654,33.0,174.5 drawn=0 unix_ms=1796220391114
+STATION_PROOF FILM_CAM t=6.07 plan=46.60143,11.72341,15553,33.0,174.5 apple=46.60148,11.72340,15542,33.0,174.5 drawn=0 unix_ms=1796220391280
+STATION_PROOF FILM_CAM t=6.17 plan=46.60125,11.72344,13381,33.0,174.5 apple=46.60131,11.72343,13370,33.0,174.5 drawn=0 unix_ms=1796220391373
+STATION_PROOF FILM_CAM t=6.27 plan=46.60113,11.72345,11591,33.0,174.5 apple=46.60118,11.72345,11580,33.0,174.5 drawn=1 unix_ms=1796220391483
+STATION_PROOF state app=0 seconds=12 unix_ms=1796220391555
+STATION_PROOF FILM_CAM t=6.40 plan=46.60102,11.72347,9688,33.0,174.5 apple=46.60107,11.72346,9677,33.0,174.5 drawn=0 unix_ms=1796220391617
+STATION_PROOF FILM_CAM t=6.50 plan=46.60096,11.72348,8555,33.0,174.5 apple=46.60102,11.72347,8544,33.0,174.5 drawn=0 unix_ms=1796220391731
+STATION_PROOF FILM_CAM t=6.63 plan=46.60091,11.72348,7356,33.0,174.5 apple=46.60096,11.72348,7345,33.0,174.5 drawn=0 unix_ms=1796220391851
+STATION_PROOF FILM_CAM t=6.73 plan=46.60088,11.72349,6646,33.0,174.5 apple=46.60094,11.72348,6635,33.0,174.5 drawn=0 unix_ms=1796220391940
+STATION_PROOF FILM_CAM t=6.83 plan=46.60086,11.72349,6065,33.0,174.5 apple=46.60092,11.72348,6054,33.0,174.5 drawn=0 unix_ms=1796220392038
+STATION_PROOF FILM_CAM t=6.93 plan=46.60085,11.72349,5593,33.0,174.5 apple=46.60090,11.72349,5582,33.0,174.5 drawn=1 unix_ms=1796220392135
+STATION_PROOF FILM_CAM t=7.03 plan=46.60083,11.72350,5210,33.0,174.5 apple=46.60089,11.72349,5199,33.0,174.5 drawn=1 unix_ms=1796220392234
+STATION_PROOF FILM_CAM t=7.13 plan=46.60083,11.72350,4901,33.0,174.5 apple=46.60088,11.72349,4890,33.0,174.5 drawn=0 unix_ms=1796220392347
+STATION_PROOF FILM_CAM t=7.23 plan=46.60082,11.72350,4653,33.0,174.5 apple=46.60087,11.72349,4642,33.0,174.5 drawn=0 unix_ms=1796220392439
+STATION_PROOF FILM_CAM t=7.33 plan=46.60081,11.72350,4457,33.0,174.5 apple=46.60087,11.72349,4446,33.0,174.5 drawn=0 unix_ms=12026-12-02 14:06:32.553145+0000 Albumist[7816:33300] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF state app=0 seconds=13 unix_ms=1796220392572
+STATION_PROOF FILM_CAM t=7.47 plan=46.60081,11.72350,4258,33.0,174.5 apple=46.60086,11.72349,4247,33.0,174.5 drawn=1 unix_ms=1796220392669
+STATION_PROOF FILM_CAM t=7.57 plan=46.60081,11.72350,4147,33.0,174.5 apple=46.60086,11.72349,4136,33.0,174.5 drawn=1 unix_ms=1796220392767
+STATION_PROOF FILM_CAM t=7.67 plan=46.60081,11.72350,4061,33.0,174.5 apple=46.60086,11.72349,4050,33.0,174.5 drawn=1 unix_ms=1796220392866
+STATION_PROOF FILM_CAM t=7.77 plan=46.60080,11.72350,3995,33.0,174.5 apple=46.60086,11.72349,3984,33.0,174.5 drawn=1 unix_ms=1796220392966
+STATION_PROOF FILM_CAM t=7.87 plan=46.60080,11.72350,3944,33.0,174.5 apple=46.60086,11.72349,3933,33.0,174.5 drawn=1 unix_ms=1796220393068
+STATION_PROOF FILM_CAM t=7.97 plan=46.60080,11.72350,3902,33.0,174.5 apple=46.60086,11.72349,3891,33.0,174.5 drawn=1 unix_ms=1796220393165
+STATION_PROOF FILM_CAM t=8.07 plan=46.60080,11.72350,3867,33.0,174.5 apple=46.60085,11.72349,3856,33.0,174.5 drawn=1 unix_ms=1796220393268
+STATION_PROOF FILM_CAM t=8.17 plan=46.60080,11.72350,3835,33.0,174.5 apple=46.60085,11.72349,3824,33.0,174.5 drawn=1 unix_ms=1796220393365
+STATION_PROOF FILM_CAM t=8.27 plan=46.60080,11.72350,3805,33.0,174.5 apple=46.60085,11.72349,3794,33.0,174.5 drawn=1 unix_ms=1796220393466
+STATION_PROOF FILM_CAM t=8.37 plan=46.60080,11.72350,3775,33.0,174.5 apple=46.60085,11.72349,3764,33.0,174.5 drawn=1 unix_ms=1796220393582
+STATION_PROOF state app=0 seconds=14 unix_ms=1796220393582
+STATION_PROOF FILM_PHOTO t=8.43 stop=0 marker=194.3,-369.0 ground=195.0,426.4 growth=0.000 mapDrawn=1 unix_ms=1796220393650
+STATION_PROOF FILM_CAM t=8.50 plan=46.60080,11.72350,3740,33.0,174.5 apple=46.60085,11.72349,3729,33.0,174.5 drawn=1 unix_ms=1796220393700
+STATION_PROOF FILM_CAM t=8.60 plan=46.60080,11.72350,3716,33.0,174.5 apple=46.60085,11.72349,3705,33.0,174.5 drawn=1 unix_ms=1796220393803
+STATION_PROOF FILM_CAM t=8.70 plan=46.60080,11.72350,3694,33.0,174.5 apple=46.60085,11.72349,3683,33.0,174.5 drawn=1 unix_ms=1796220393901
+STATION_PROOF FILM_CAM t=8.80 plan=46.60080,11.72350,3674,33.0,174.5 apple=46.60085,11.72349,3663,33.0,174.5 drawn=1 unix_ms=1796220394003
+STATION_PROOF FILM_PRELOAD t=8.83 window=1 view=1/8 visit=1/8 mapDrawn=1 drawn=8 undrawn=0 skipped=0 unix_ms=1796220394035
+STATION_PROOF FILM_CAM t=8.95 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220394150
+STATION_PROOF FILM_CAM t=9.10 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220394316
+STATION_PROOF FILM_CAM t=9.20 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220394413
+STATION_PROOF FILM_CAM t=9.30 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220394513
+STATION_PROOF FILM_MARK t=9.32 stop=0 after=0.000 below=-784.2 height=2518 drawn=1 unix_ms=1796220394547
+STATION_PROOF FILM_PRELOAD t=9.33 window=1 view=2/8 visit=2/8 mapDrawn=1 drawn=9 undrawn=0 skipped=0 unix_ms=1796220394549
+STATION_PROOF state app=0 seconds=15 unix_ms=1796220394585
+STATION_PROOF FILM_CAM t=9.40 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69300,12.08560,3800,33.0,69.8 drawn=0 unix_ms=1796220394613
+STATION_PROOF FILM_CAM t=9.52 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69300,12.08560,3800,33.0,69.8 drawn=0 unix_ms=1796220394740
+STATION_PROOF FILM_CAM t=9.63 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69300,12.08560,3800,33.0,69.8 drawn=0 unix_ms=17962203948502026-12-02 14:06:34.850820+0000 Albumist[7816:35316] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_MARK t=9.70 stop=1 after=0.000 below=36.5 height=1494 drawn=1 unix_ms=1796220394940
+STATION_PROOF FILM_CAM t=9.78 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69300,12.08560,3800,33.0,69.8 drawn=1 unix_ms=1796220394982
+STATION_PROOF FILM_AIM t=9.87 stop=1 lift=160 was=0 measurements=1 unix_ms=1796220395096
+STATION_PROOF FILM_CAM t=9.88 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69268,12.08432,3609,33.0,69.8 drawn=1 unix_ms=1796220395098
+STATION_PROOF FILM_CAM t=9.98 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69268,12.08432,3609,33.0,69.8 drawn=0 unix_ms=1796220395197
+STATION_PROOF FILM_CAM t=10.08 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69268,12.08432,3609,33.0,69.8 drawn=0 unix_ms=1796220395297
+STATION_PROOF FILM_CAM t=10.18 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69268,12.08432,3609,33.0,69.8 drawn=0 unix_ms=1796220395404
+STATION_PROOF FILM_MARK t=10.20 stop=1 after=0.000 below=1.2 height=1494 drawn=1 unix_ms=1796220395438
+STATION_PROOF FILM_CAM t=10.28 plan=46.69300,12.08560,3800,33.0,69.8 apple=46.69268,12.08432,3609,33.0,69.8 drawn=1 unix_ms=1796220395497
+STATION_PROOF FILM_PRELOAD t=10.37 window=1 view=3/8 visit=3/8 mapDrawn=1 drawn=10 undrawn=0 skipped=0 unix_ms=1796220395582
+STATION_PROOF FILM_CAM t=10.38 plan=46.60117,11.72496,10052,31.2,69.6 apple=46.60116,11.72489,10041,31.2,69.6 drawn=1 unix_ms=1796220395620
+STATION_PROOF state app=0 seconds=16 unix_ms=1796220395621
+STATION_PROOF FILM_CAM t=10.52 plan=46.60117,11.72496,10052,31.2,69.6 apple=46.60116,11.72489,10041,31.2,69.6 drawn=0 unix_ms=1796220395755
+STATION_PROOF FILM_CAM t=10.65 plan=46.60117,11.72496,10052,31.2,69.6 apple=46.60116,11.72489,10041,31.2,69.6 drawn=0 unix_ms=1796220395870
+STATION_PROOF FILM_PRELOAD t=10.78 window=1 view=4/8 visit=4/8 mapDrawn=1 drawn=11 undrawn=0 skipped=0 unix_ms=1796220396007
+STATION_PROOF FILM_CAM t=10.80 plan=46.60408,11.73627,27400,21.3,69.6 apple=46.60407,11.73623,27390,21.3,69.6 drawn=1 unix_ms=1796220396020
+STATION_PROOF FILM_CAM t=10.90 plan=46.60408,11.73627,27400,21.3,69.6 apple=46.60407,11.73623,27390,21.3,69.6 drawn=0 unix_ms=1796220396099
+STATION_PROOF FILM_CAM t=11.00 plan=46.60408,11.73627,27400,21.3,69.6 apple=46.60407,11.73623,27390,21.3,69.6 drawn=0 unix_ms=1796220396210
+STATION_PROOF FILM_CAM t=11.10 plan=46.60408,11.73627,27400,21.3,69.6 apple=46.60407,11.73623,27390,21.3,69.6 drawn=0 unix_ms=1796220396314
+STATION_PROOF FILM_PRELOAD t=11.18 window=1 view=5/8 visit=5/8 mapDrawn=1 drawn=12 undrawn=0 skipped=0 unix_ms=1796220396396
+STATION_PROOF FILM_CAM t=11.22 plan=46.63616,11.86169,71511,11.8,69.6 apple=46.63616,11.86168,71507,11.8,69.6 drawn=0 unix_ms=1796220396427
+STATION_PROOF FILM_CAM t=11.32 plan=46.63616,11.86169,71511,11.8,69.6 apple=46.63616,11.86168,71507,11.8,69.6 drawn=0 unix_ms=1796220396537
+STATION_PROOF FILM_CAM t=11.42 plan=46.63616,11.86169,71511,11.8,69.6 apple=46.63616,11.86168,71507,11.8,69.6 drawn=0 unix_ms=1796220396615
+STATION_PROOF state app=0 seconds=17 unix_ms=1796220396633
+STATION_PROOF FILM_CAM t=11.55 plan=46.63616,11.86169,71511,11.8,69.6 apple=46.63616,11.86168,71507,11.8,69.6 drawn=0 unix_ms=1796220396762
+STATION_PROOF FILM_PRELOAD t=11.58 window=1 view=6/8 visit=6/8 mapDrawn=1 drawn=13 undrawn=0 skipped=0 unix_ms=1796220396797
+STATION_PROOF FILM_CAM t=11.65 plan=46.68979,12.07289,27292,21.3,69.7 apple=46.68959,12.07213,27122,21.3,69.7 drawn=0 unix_ms=1796220396850
+STATION_PROOF FILM_CAM t=11.75 plan=46.68979,12.07289,27292,21.3,69.7 apple=46.68959,12.07213,27122,21.3,69.7 drawn=0 unix_ms=1796220396975
+STATION_PROOF FILM_CAM t=11.85 plan=46.68979,12.07289,27292,21.3,69.7 apple=46.68959,12.07213,27122,21.3,69.7 drawn=0 unix_ms=1796220397050
+STATION_PROOF FILM_CAM t=11.95 plan=46.68979,12.07289,27292,21.3,69.7 apple=46.68959,12.07213,27122,21.3,69.7 drawn=0 unix_ms=1796220397163
+STATION_PROOF FILM_PRELOAD t=12.00 window=1 view=7/8 visit=7/8 mapDrawn=1 drawn=14 undrawn=0 skipped=0 unix_ms=1796220397208
+STATION_PROOF FILM_CAM t=12.05 plan=46.69262,12.08410,10166,31.1,69.7 apple=46.69232,12.08291,9978,31.1,69.7 drawn=0 unix_ms=1796220397252
+STATION_PROOF FILM_CAM t=12.18 plan=46.69262,12.08410,10166,31.1,69.7 apple=46.69232,12.08291,9978,31.1,69.7 drawn=0 unix_ms=1796220397402
+STATION_PROOF FILM_CAM t=12.28 plan=46.69262,12.08410,10166,31.1,69.7 apple=46.69232,12.08291,9978,31.1,69.7 drawn=0 unix_ms=1796220397482
+STATION_PROOF FILM_CAM t=12.38 plan=46.69262,12.08410,10166,31.1,69.7 apple=46.69232,12.08291,9978,31.1,69.7 drawn=0 unix_ms=1796220397610
+2026-12-02 14:06:37.633546+0000 Albumist[7816:33300] [] CVPixelBufferCreate returned eSTATION_PROOF state app=0 seconds=18 unix_ms=1796220397671rr -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=12.50 plan=46.69262,12.08410,10166,31.1,69.7 apple=46.69232,12.08291,9978,31.1,69.7 drawn=0 unix_ms=1796220397736
+STATION_PROOF FILM_PRELOAD t=12.66 window=1 view=8/8 visit=8/8 mapDrawn=1 drawn=15 undrawn=0 skipped=0 unix_ms=1796220397952
+STATION_PROOF FILM_CAM t=12.67 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220397973
+STATION_PROOF FILM_CAM t=12.81 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=0 unix_ms=1796220398095
+STATION_PROOF FILM_CAM t=12.91 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=0 unix_ms=1796220398191
+STATION_PROOF FILM_CAM t=13.04 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=0 unix_ms=1796220398320
+STATION_PROOF FILM_MARK t=13.14 stop=0 after=0.000 below=1.5 height=2518 drawn=1 unix_ms=1796220398441
+STATION_PROOF FILM_CAM t=13.19 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220398465
+STATION_PROOF FILM_CAM t=13.29 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220398566
+STATION_PROOF FILM_CAM t=13.39 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220398674
+STATION_PROOF state app=0 seconds=19 unix_ms=1796220398684
+STATION_PROOF FILM_CAM t=13.49 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220398782
+STATION_PROOF FILM_CAM t=13.61 plan=46.60080,11.72350,3800,33.0,69.5 apple=46.60078,11.72343,3789,33.0,69.5 drawn=1 unix_ms=1796220398893
+STATION_PROOF FILM_CAM t=13.74 plan=46.60080,11.72350,3802,33.0,69.5 apple=46.60078,11.72343,3791,33.0,69.5 drawn=1 unix_ms=1796220399037
+STATION_PROOF FILM_CAM t=13.84 plan=46.60080,11.72350,3811,33.0,69.5 apple=46.60078,11.72343,3800,33.0,69.5 drawn=1 unix_ms=1796220399131
+STATION_PROOF FILM_CAM t=13.94 plan=46.60080,11.72350,3831,33.0,69.5 apple=46.60078,11.72343,3820,33.0,69.5 drawn=1 unix_ms=1796220399240
+STATION_PROOF FILM_CAM t=14.06 plan=46.60080,11.72351,3879,33.0,69.5 apple=46.60078,11.72344,3868,33.0,69.5 drawn=1 unix_ms=1796220399354
+STATION_PROOF FILM_CAM t=14.21 plan=46.60081,11.72353,3999,33.0,69.5 apple=46.60079,11.72345,3988,33.0,69.5 drawn=1 unix_ms=1796220399504
+STATION_PROOF FILM_CAM t=14.31 plan=46.60081,11.72354,4129,33.0,69.5 apple=46.60079,11.72347,4118,33.0,69.5 drawn=1 unix_ms=1796220399605
+STATION_PROOF state app=0 seconds=20 unix_ms=1796220399725
+STATION_PROOF FILM_CAM t=14.45 plan=46.60082,11.72358,4410,33.0,69.5 apple=46.60080,11.72351,4399,33.0,69.5 drawn=1 unix_ms=1796220399746
+STATION_PROOF FILM_CAM t=14.61 plan=46.60084,11.72366,4892,33.0,69.5 apple=46.60082,11.72359,4881,33.0,69.5 dr2026-12-02 14:06:40.091967+0000 Albumist[7816:35922] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=14.83 plan=46.60089,11.72386,5997,33.0,69.5 apple=46.60087,11.72379,5986,33.0,69.5 drawn=0 unix_ms=1796220400288
+STATION_PROOF FILM_CAM t=14.98 plan=46.60096,11.72411,7150,32.8,69.5 apple=46.60094,11.72404,7139,32.8,69.5 drawn=0 unix_ms=1796220400434
+STATION_PROOF FILM_CAM t=15.13 plan=46.60107,11.72454,8736,32.0,69.5 apple=46.60105,11.72447,8725,32.0,69.5 drawn=0 unix_ms=1796220400583
+STATION_PROOF FILM_CAM t=15.23 plan=46.60118,11.72498,10113,31.1,69.6 apple=46.60116,11.72491,10102,31.1,69.6 drawn=0 unix_ms=1796220400705
+STATION_PROOF state app=0 seconds=21 unix_ms=1796220400743
+STATION_PROOF FILM_CAM t=15.41 plan=46.60152,11.72631,13460,28.9,69.6 apple=46.60151,11.72625,13450,28.9,69.6 drawn=0 unix_ms=1796220400875
+STATION_PROOF FILM_CAM t=15.59 plan=46.60215,11.72877,18017,26.0,69.6 apple=46.60214,11.72871,18007,26.0,69.6 drawn=0 unix_ms=1796220401086
+STATION_PROOF FILM_CAM t=15.76 plan=46.60316,11.73271,23470,23.0,69.6 apple=46.60315,11.73266,23460,23.0,69.6 drawn=0 unix_ms=1796220401228
+2026-12-02 14:06:41.333125+0000 Albumist[7816:35316] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel formatSTATION_PROOF FILM_CAM t=15.86 plan=46.60410,11.73636,27489,21.2,69.6 apple=46.60409,11.73632,27479,21.2,69.6 drawn=0 unix_ms=1796220401346 RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=16.03 plan=46.60635,11.74515,35077,18.4,69.6 apple=46.60634,11.74511,35068,18.4,69.6 drawn=0 unix_ms=1796220401517
+STATION_PROOF FILM_CAM t=16.16 plan=46.60898,11.755392026-12-02 14:06:41.652106+0000 Albumist[7816:35922] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF state app=0 seconds=22 unix_ms=1796220401748
+STATION_PROOF FILM_CAM t=16.29 plan=46.61245,11.76895,48870,15.0,69.6 apple=46.61245,11.76892,48862,15.0,69.6 drawn=0 unix_ms=1796220401773
+STATION_PROOF FILM_CAM t=16.43 plan=46.61676,11.78577,55621,13.8,69.6 apple=46.61675,11.78575,55613,13.8,69.6 drawn=0 unix_ms=1796220401899
+STATION_PROOF FILM_CAM t=16.53 plan=46.62044,11.80015,60187,13.1,69.6 apple=46.62043,11.80013,60180,13.1,69.6 drawn=0 unix_ms=1796220401993
+STATION_PROOF FILM_CAM t=16.63 plan=46.62437,11.81552,64125,12.6,69.6 apple=46.62436,11.81550,64119,12.6,69.6 drawn=0 unix_ms=1796220402099
+STATION_PROOF FILM_CAM t=16.73 plan=46.62840,11.83131,67335,12.2,69.6 apple=46.62840,11.83130,67330,12.2,69.6 drawn=0 unix_ms=1796220402196
+STATION_PROOF FILM_CAM t=16.83 plan=46.63242,11.84705,69802,12.0,69.6 apple=46.63242,11.84704,69798,12.0,69.6 drawn=0 unix_ms=1796220402298
+STATION_PROOF FILM_CAM t=16.93 plan=46.63633,11.86236,71577,11.8,69.6 apple=46.63633,11.86235,71573,11.8,69.6 drawn=0 unix_ms=1796220402398
+STATION_PROOF FILM_CAM t=17.03 plan=46.64009,11.87712,72745,11.7,69.6 apple=46.64009,11.87710,72738,11.7,69.6 drawn=0 unix_ms=1796220402507
+STATION_PROOF FILM_CAM t=17.16 plan=46.64492,11.89606,73505,11.6,69.6 apple=46.64491,11.89601,73486,11.6,69.6 drawn=0 unix_ms=1796220402636
+STATION_PROOF FILM_CAM t=17.26 plan=46.64847,11.91002,73548,11.6,69.6 apple=46.64846,11.90994,73517,11.6,69.6 drawn=0 unix_ms=1796220402730
+STATION_PROOF state app=0 seconds=23 unix_ms=1796220402763
+STATION_PROOF FILM_CAM t=17.38 plan=46.65266,11.92648,73035,11.7,69.7 apple=46.65264,11.92637,72990,11.7,69.7 drawn=0 unix_ms=1796220402848
+STATION_PROOF FILM_CAM t=17.48 plan=46.65637,11.94105,72064,11.8,69.7 apple=46.65633,11.94091,72005,11.8,69.7 drawn=0 unix_ms=1796220402949
+STATION_PROOF FILM_CAM t=17.58 plan=46.66022,11.95619,70518,11.9,69.7 apple=46.66017,11.95600,70445,11.9,69.7 drawn=0 unix_ms=1796220403042
+STATION_PROOF FILM_CAM t=17.68 plan=46.66419,11.97182,68309,12.1,69.7 apple=46.66413,11.97159,68220,12.1,69.7 drawn=0 unix_ms=1796220403148
+STATION_PROOF FILM_CAM t=17.78 plan=46.66821,11.98767,65368,12.5,69.7 apple=46.66814,11.98740,65265,12.5,69.7 drawn=0 unix_ms=1796220403250
+STATION_PROOF FILM_CAM t=17.88 plan=46.67217,12.00328,61685,12.9,69.7 apple=46.67209,12.00296,61569,12.9,69.7 drawn=0 unix_ms=1796220403345
+STATION_PROOF FILM_CAM t=17.98 plan=46.67592,12.01811,57329,13.5,69.7 apple=46.67583,12.01774,57201,13.5,69.7 drawn=0 unix_ms=1796220403448
+STATION_PROOF FILM_CAM t=18.08 plan=46.67935,12.03162,52452,14.3,69.7 apple=46.67924,12.03120,52312,14.3,69.7 drawn=0 unix_ms=1796220403547
+STATION_PROOF FILM_CAM t=18.18 plan=46.68234,12.04344,47263,15.3,69.7 apple=46.68222,12.04296,47114,15.3,69.7 drawn=1 unix_ms=1796220403646
+STATION_PROOF FILM_CAM t=18.28 plan=46.68485,12.05337,41995,16.5,69.7 apple=46.68471,12.05282,41839,16.5,69.7 drawn=1 unix_ms=1796220403742
+STATION_PROOF state app=0 seconds=24 unix_ms=1796220403790
+STATION_PROOF FILM_CAM t=18.39 plan=46.68719,12.06261,36012,18.2,69.7 apple=46.68703,12.06199,35849,18.2,69.7 drawn=0 unix_ms=1796220403867
+STATION_PROOF FILM_CAM t=18.58 plan=46.68970,12.07254,27643,21.2,69.7 apple=46.68951,12.07178,27472,21.2,69.7 drawn=0 unix_ms=1796220404106
+STATION_PROOF FILM_CAM t=18.74 plan=46.69103,12.07779,21667,23.9,69.7 apple=46.69081,12.07692,21492,23.9,69.7 drawn=0 unix_ms=1796220404252
+STATION_PROOF FILM_CAM t=18.85 plan=46.69165,12.08026,18098,25.9,69.7 apple=46.69141,12.07930,17920,25.9,69.7 drawn=0 unix_ms=1796220404384
+STATION_PROOF FILM_CAM t=19.09 plan=46.69237,12.08311,12727,29.4,69.7 apple=46.69209,12.08199,12543,29.4,69.7 drawn=0 unix_ms=1796220404615
+STATION_PROOF FILM_CAM t=19.27 plan=46.69264,12.08416,9984,31.2,69.7 apple=46.69233,12.08297,9796,31.2,69.7 drawn=0 unix_ms=1796220404804
+STATION_PROOF state app=0 seconds=25 unix_ms=1796220404805
+STATION_PROOF FILM_CAM t=19.43 plan=46.69278,12.08474,8103,32.4,69.7 apple=46.69247,12.08349,7913,32.4,69.7 drawn=0 unix_ms=1796220404967
+STATION_PROOF FILM_CAM t=19.60 plan=46.69287,12.08507,6781,32.9,69.8 apple=46.69254,12.08379,6590,32.9,69.8 drawn=0 unix_ms=1796220405215
+STATION_PROOF FILM_CAM t=19.71 plan=46.69290,12.08522,6095,33.0,69.8 apple=46.69258,12.08394,5904,33.0,69.8 drawn=0 unix_ms=1796220405340
+STATION_PROOF FILM_CAM t=19.85 plan=46.69293,12.08534,5472,33.0,69.8 apple=46.69261,12.08406,5280,33.0,69.8 drawn=0 unix_ms=1796220405451
+STATION_PROOF FILM_CAM t=19.95 plan=46.69295,12.08540,5107,33.0,69.8 apple=46.69263,12.08412,4916,33.0,69.8 drawn=0 unix_ms=1796220405550
+STATION_PROOF FILM_CAM t=20.05 plan=46.69296,12.08545,4815,33.0,69.8 apple=46.69264,12.08417,4623,33.0,69.8 drawn=0 unix_ms=1796220405652
+STATION_PROOF FILM_CAM t=20.20 plan=46.69298,12.08550,4484,33.0,69.8 apple=46.69265,12.08422,4293,33.0,69.8 drawn=0 unix_ms=1796220405865
+STATION_PROOF state app=0 seconds=26 unix_ms=1796220405866
+STATION_PROOF FILM_CAM t=20.35 p2026-12-02 14:06:45.987553+0000 Albumist[7816:36475] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=20.50 plan=46.69299,12.08556,4094,33.0,69.8 apple=46.69267,12.08428,3903,33.0,69.8 drawn=0 unix_ms=1796220406112
+STATION_PROOF FILM_CAM t=20.65 plan=46.69299,12.08558,3989,33.0,69.8 apple=46.69267,12.08429,3798,33.0,69.8 drawn=0 unix_ms=1796220406294
+STATION_PROOF FILM_CAM t=20.75 plan=46.69300,12.08558,3937,33.0,69.8 apple=46.69267,12.08430,3745,33.0,69.8 drawn=0 unix_ms=1796220406396
+STATION_PROOF FILM_CAM t=20.85 plan=46.69300,12.08559,3896,33.0,69.8 apple=46.69267,12.08431,3705,33.0,69.8 drawn=0 unix_ms=1796220406510
+STATION_PROOF FILM_CAM t=20.95 plan=46.69300,12.08559,3861,33.0,69.8 apple=46.69267,12.08431,3670,33.0,69.8 drawn=0 unix_ms=1796220406614
+STATION_PROOF FILM_CAM t=21.07 plan=46.69300,12.08560,3825,33.0,69.8 apple=46.69268,12.08432,3633,33.0,69.8 drawn=0 unix_ms=1796220406720
+STATION_PROOF FILM_CAM t=21.17 plan=46.69300,12.08560,3794,33.0,69.8 apple=46.69268,12.08432,3603,33.0,69.8 drawn=0 unix_ms=1796220406825
+STATION_PROOF state app=0 seconds=27 unix_ms=1796220406905
+STATION_PROOF FILM_CAM t=21.31 plan=46.69300,12.08560,3753,33.0,69.8 apple=46.69268,12.08432,3562,33.0,69.8 drawn=1 unix_ms=1796220407008
+STATION_PROOF FILM_PHOTO t=21.31 stop=1 marker=193.0,28.0 ground=195.0,390.3 growth=0.000 mapDrawn=1 unix_ms=1796220407008
+STATION_PROOF FILM_CAM t=21.43 plan=46.69300,12.08560,3724,33.0,69.8 apple=46.69268,12.08432,3533,33.0,69.8 drawn=1 unix_ms=1796220407112
+STATION_PROOF FILM_CAM t=21.53 plan=46.69300,12.08560,3702,33.0,69.8 apple=46.69268,12.08432,3510,33.0,69.8 drawn=1 unix_ms=1796220407214
+STATION_PROOF FILM_CAM t=21.63 plan=46.69300,12.08560,3681,33.0,69.8 apple=46.69268,12.08432,3490,33.0,69.8 drawn=1 unix_ms=1796220407321
+STATION_PROOF FILM_PRELOAD t=21.73 window=2 view=1/8 visit=1/8 mapDrawn=1 drawn=15 undrawn=0 skipped=0 unix_ms=1796220407426
+STATION_PROOF FILM_CAM t=21.76 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=0 unix_ms=1796220407459
+STATION_PROOF FILM_CAM t=21.96 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=0 unix_ms=1796220407643
+STATION_PROOF FILM_MARK t=22.11 stop=1 after=0.000 below=-387.2 height=1494 drawn=1 unix_ms=1796220407830
+STATION_PROOF FILM_CAM t=22.14 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=1 unix_ms=1796220407833
+STATION_PROOF FILM_PRELOAD t=22.14 window=2 view=2/8 visit=2/8 mapDrawn=1 drawn=16 undrawn=0 skipped=0 unix_ms=1796220407833
+STATION_PROOF state app=0 seconds=28 unix_ms=1796220407907
+STATION_PROOF FILM_CAM t=22.24 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220407940
+STATION_PROOF FILM_CAM t=22.34 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220408036
+STATION_PROOF FILM_CAM t=22.44 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220408136
+STATION_PROOF FILM_CAM t=22.54 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220408236
+STATION_PROOF FILM_CAM t=22.64 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220408336
+STATION_PROOF FILM_CAM t=22.74 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=0 unix_ms=1796220408442
+STATION_PROOF FILM_MARK t=22.87 stop=2 after=0.000 below=-90.2 height=2400 drawn=1 unix_ms=1796220408615
+STATION_PROOF FILM_CAM t=22.93 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=1 unix_ms=1796220408637
+STATION_PROOF FILM_CAM t=23.03 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61870,12.30460,3800,33.0,116.4 drawn=1 unix_ms=1796220408739
+STATION_PROOF FILM_AIM t=23.04 stop=2 lift=-353 was=0 measurements=1 unix_ms=1796220408779
+STATION_PROOF FILM_CAM t=23.13 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220408839
+STATION_PROOF state app=0 seconds=29 unix_ms=1796220408924
+STATION_PROOF FILM_CAM t=23.23 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220408939
+STATION_PROOF FILM_CAM t=23.33 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220409038
+STATION_PROOF FILM_CAM t=23.43 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220409138
+STATION_PROOF FILM_CAM t=23.53 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220409239
+STATION_PROOF FILM_MARK t=23.56 stop=2 after=0.000 below=-2.2 height=2400 drawn=1 unix_ms=1796220409289
+STATION_PROOF FILM_CAM t=23.63 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61778,12.30729,4221,33.0,116.4 drawn=1 unix_ms=1796220409338
+STATION_PROOF FILM_AIM t=23.71 stop=2 lift=-362 was=-353 measurements=2 unix_ms=1796220409437
+STATION_PROOF FILM_CAM t=23.73 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409438
+STATION_PROOF FILM_CAM t=23.83 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409539
+STATION_PROOF FILM_CAM t=23.93 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409639
+STATION_PROOF FILM_CAM t=24.03 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409738
+STATION_PROOF FILM_CAM t=24.13 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409839
+STATION_PROOF FILM_MARK t=24.21 stop=2 after=0.000 below=-0.2 height=2400 drawn=1 unix_ms=1796220409938
+STATION_PROOF FILM_CAM t=24.23 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220409939
+STATION_PROOF state app=0 seconds=30 unix_ms=1796220409940
+STATION_PROOF FILM_CAM t=24.33 plan=46.61870,12.30460,3800,33.0,116.4 apple=46.61776,12.30736,4232,33.0,116.4 drawn=1 unix_ms=1796220410040
+STATION_PROOF FILM_PRELOAD t=24.39 window=2 view=3/8 visit=3/8 mapDrawn=1 drawn=17 undrawn=0 skipped=0 unix_ms=1796220410106
+STATION_PROOF FILM_CAM t=24.43 plan=46.69225,12.08781,10039,31.2,116.2 apple=46.69264,12.08667,9851,31.2,116.2 drawn=0 unix_ms=1796220410161
+STATION_PROOF FILM_CAM t=24.56 plan=46.69225,12.08781,10039,31.2,116.2 apple=46.69264,12.08667,9851,31.2,116.2 drawn=0 unix_ms=1796220410296
+STATION_PROOF FILM_CAM t=24.69 plan=46.69225,12.08781,10039,31.2,116.2 apple=46.69264,12.08667,9851,31.2,116.2 drawn=0 unix_ms=1796220410419
+STATION_PROOF FILM_CAM t=24.79 plan=46.69225,12.08781,10039,31.2,116.2 apple=46.69264,12.08667,9851,31.2,116.2 drawn=0 unix_ms=1796220410526
+STATION_PROOF FILM_PRELOAD t=24.93 window=2 view=4/8 visit=4/8 mapDrawn=1 drawn=18 undrawn=0 skipped=0 unix_ms=1796220410650
+STATION_PROOF FILM_CAM t=24.94 plan=46.68668,12.10430,26241,21.8,116.3 apple=46.68692,12.10360,26078,21.8,116.3 drawn=1 unix_ms=1796220410673
+STATION_PROOF FILM_CAM t=25.04 plan=46.68668,12.10430,26241,21.8,116.3 apple=46.68692,12.10360,26078,21.8,116.3 drawn=0 unix_ms=1796220410754
+STATION_PROOF FILM_CAM t=25.14 plan=46.68668,12.10430,26241,21.8,116.3 apple=46.68692,12.10360,26078,21.8,116.3 drawn=0 unix_ms=1796220410863
+STATION_PROOF state app=0 seconds=31 unix_ms=1796220410951
+STATION_PROOF FILM_CAM t=25.24 plan=46.64573,12.22513,44863,15.8,116.3 apple=46.64556,12.22565,45027,15.8,116.3 drawn=1 unix_ms=1796220410964
+STATION_PROOF FILM_PRELOAD t=25.24 window=2 view=5/8 visit=5/8 mapDrawn=1 drawn=19 undrawn=0 skipped=0 unix_ms=1796220410964
+STATION_PROOF FILM_CAM t=25.34 plan=46.64573,12.22513,44863,15.8,116.3 apple=46.64556,12.22565,45027,15.8,116.3 drawn=0 unix_ms=1796220411057
+STATION_PROOF FILM_CAM t=25.44 plan=46.64573,12.22513,44863,15.8,116.3 apple=46.64556,12.22565,45027,15.8,116.3 drawn=0 unix_ms=1796220411155
+STATION_PROOF FILM_PRELOAD t=25.53 window=2 view=6/8 visit=6/8 mapDrawn=1 drawn=20 undrawn=0 skipped=0 unix_ms=1796220411246
+STATION_PROOF FILM_CAM t=25.54 plan=46.62112,12.29748,16924,26.6,116.3 apple=46.62040,12.29960,17326,26.6,116.3 drawn=1 unix_ms=1796220411269
+STATION_PROOF FILM_CAM t=25.64 plan=46.62112,12.29748,16924,26.6,116.3 apple=46.62040,12.29960,17326,26.6,116.3 drawn=0 unix_ms=1796220411369
+STATION_PROOF FILM_CAM t=25.74 plan=46.62112,12.29748,16924,26.6,116.3 apple=46.62040,12.29960,17326,26.6,116.3 drawn=0 unix_ms=1796220411455
+STATION_PROOF FILM_CAM t=25.84 plan=46.62112,12.29748,16924,26.6,116.3 apple=46.62040,12.29960,17326,26.6,116.3 drawn=0 unix_ms=1796220411585
+STATION_PROOF FILM_PRELOAD t=25.91 window=2 view=7/8 visit=7/8 mapDrawn=1 drawn=21 undrawn=0 skipped=0 unix_ms=1796220411628
+STATION_PROOF FILM_CAM t=25.96 plan=46.61893,12.30394,6368,33.0,116.4 apple=46.61799,12.30669,6799,33.0,116.4 drawn=0 unix_ms=1796220411678
+STATION_PROOF FILM_CAM t=26.06 plan=46.61893,12.30394,6368,33.0,116.4 apple=46.61799,12.30669,6799,33.0,116.4 drawn=0 unix_ms=1796220411786
+STATION_PROOF FILM_CAM t=26.16 plan=46.61893,12.30394,6368,33.0,116.4 apple=46.61799,12.30669,6799,33.0,116.4 drawn=0 unix_ms=1796220411873
+STATION_PROOF state app=0 seconds=32 unix_ms=1796220411953
+STATION_PROOF FILM_CAM t=26.26 plan=46.61893,12.30394,6368,33.0,116.4 apple=46.61799,12.30669,6799,33.0,116.4 drawn=0 unix_ms=1796220411990
+STATION_PROOF FILM_PRELOAD t=26.29 window=2 view=8/8 visit=8/8 mapDrawn=1 drawn=22 undrawn=0 skipped=0 unix_ms=1796220412015
+STATION_PROOF FILM_CAM t=26.36 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=0 unix_ms=1796220412092
+STATION_PROOF FILM_CAM t=26.40 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=0 unix_ms=1796220412194
+STATION_PROOF FILM_MARK t=26.40 stop=1 after=0.000 below=-38.2 height=1494 drawn=1 unix_ms=1796220412294
+STATION_PROOF FILM_CAM t=26.40 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=1 unix_ms=1796220412294
+STATION_PROOF FILM_WAIT t=26.40 seconds=0.15 drawn=1 unix_ms=1796220412294
+STATION_PROOF FILM_CAM t=26.50 plan=46.69300,12.08560,3800,33.0,116.2 apple=46.69341,12.08437,3609,33.0,116.2 drawn=1 unix_ms=1796220412399
+STATION_PROOF FILM_CAM t=26.61 plan=46.69300,12.08560,3804,33.0,116.2 apple=46.69341,12.08438,3613,33.0,116.2 drawn=1 unix_ms=1796220412504
+STATION_PROOF FILM_CAM t=26.71 plan=46.69300,12.08560,3817,33.0,116.2 apple=46.69341,12.08438,3625,33.0,116.2 drawn=1 unix_ms=1796220412607
+STATION_PROOF FILM_CAM t=26.81 plan=46.69300,12.08561,3847,33.0,116.2 apple=46.69341,12.08438,3656,33.0,116.2 drawn=1 unix_ms=1796220412703
+STATION_PROOF FILM_CAM t=26.91 plan=46.69299,12.08562,3905,33.0,116.2 apple=46.69341,12.08440,3714,33.0,116.2 drawn=1 unix_ms=1796220412803
+STATION_PROOF FILM_CAM t=27.03 plan=46.69299,12.08564,4021,33.0,116.2 apple=46.69340,12.08442,3830,33.0,116.2 drawn=1 unix_ms=1796220412920
+STATION_PROOF state app=0 seconds=33 unix_ms=1796220412963
+STATION_PROOF FILM_CAM t=27.13 plan=46.69297,12.08568,4177,33.0,116.2 apple=46.69339,12.08445,3986,33.0,116.2 drawn=0 unix_ms=1796220413023
+STATION_PROOF FILM_CAM t=27.23 plan=46.69296,12.08572,4398,33.0,116.2 apple=46.69337,12.08450,4207,33.0,116.2 drawn=0 unix_ms=1796220413131
+STATION_PROOF FILM_CAM t=27.35 plan=46.69293,12.08581,4766,33.0,116.2 apple=46.69334,12.08458,4575,33.0,116.2 drawn=0 unix_ms=1796220413249
+STATION_PROOF FILM_CAM t=27.46 plan=46.69289,12.08594,5266,33.0,116.2 apple=46.69330,12.08471,5075,33.0,116.2 drawn=0 unix_ms=1796220413351
+STATION_PROOF FILM_CAM t=27.58 plan=46.69282,12.08613,5949,33.0,116.2 apple=46.69323,12.08491,5758,33.0,116.2 drawn=0 unix_ms=1796220413470
+STATION_PROOF FILM_CAM t=27.68 plan=46.69274,12.08638,6710,32.9,116.2 apple=46.69315,12.08516,6519,32.9,116.2 drawn=0 unix_ms=1796220413576
+STATION_PROOF FILM_CAM t=27.82 plan=46.69256,12.08689,8058,32.4,116.2 apple=46.69297,12.08569,7868,32.4,116.2 drawn=0 unix_ms=1796220413715
+STATION_PROOF FILM_CAM t=27.91 plan=46.69238,12.08745,9309,31.7,116.2 apple=46.69277,12.08629,9120,31.7,116.2 drawn=0 unix_ms=1796220413821
+STATION_PROOF FILM_CAM t=28.03 plan=46.69205,12.08843,11151,30.5,116.2 apple=46.69242,12.08732,10965,30.5,116.2 drawn=0 unix_ms=1796220413928
+STATION_PROOF state app=0 seconds=34 unix_ms=1796220414000
+STATION_PROOF FILM_CAM t=28.15 plan=46.69152,12.08997,13530,28.8,116.3 apple=46.69188,12.08893,13347,28.8,116.3 drawn=0 unix_ms=1796220414058
+STATION_PROOF FILM_CAM t=28.30 plan=46.69054,12.09290,17097,26.5,116.3 apple=46.69085,12.09196,16918,26.5,116.3 drawn=0 unix_ms=1796220414202
+STATION_PROOF FILM_CAM t=28.55 plan=46.68754,12.10175,24577,22.5,116.3 apple=46.68779,12.10101,24412,22.5,116.3 drawn=0 unix_ms=1796220414435
+STATION_PROOF FILM_CAM t=28.72 plan=46.68397,12.11233,30646,20.0,116.3 apple=46.68417,12.11172,30495,20.0,116.3 drawn=0 unix_ms=1796220414708
+STATION_PROOF FILM_CAM t=28.90 plan=46.67896,12.12711,36613,18.0,116.3 apple=46.67913,12.12664,36482,18.0,116.3 drawn=0 unix_ms=1796220414840
+STATION_PROOF FILM_CAM t=29.00 plan=46.67573,12.13666,39472,17.2,116.3 apple=46.67587,12.13626,39355,17.2,116.3 drawn=0 unix_ms=1796220414951
+STATION_PROOF state2026-12-02 14:06:55.045712+0000 Albumist[7816:36475] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_CAM t=29.17 plan=46.67013,12.15319,43094,16.2,116.3 apple=46.67024,12.15289,43002,16.2,116.3 drawn=0 unix_ms=1796220415115
+STATION_PROOF FILM_CAM t=29.28 plan=46.66622,12.16474,44806,15.8,116.3 apple=46.66630,12.16450,44732,15.8,116.3 drawn=0 unix_ms=1796220415227
+STATION_PROOF FILM_CAM t=29.38 plan=46.66303,12.17416,45769,15.6,116.3 apple=46.66309,12.17399,45715,15.6,116.3 drawn=0 unix_ms=1796220415330
+STATION_PROOF FILM_CAM t=29.53 plan=46.65854,12.18741,46513,15.4,116.3 apple=46.65854,12.18740,46509,15.4,116.3 drawn=0 unix_ms=1796220415633
+STATION_PROOF FILM_CAM t=29.64 plan=46.65551,12.19635,46627,15.4,116.3 apple=46.65547,12.19646,46665,15.4,116.3 drawn=0 unix_ms=1796220415733
+STATION_PROOF FILM_CAM t=29.74 plan=46.65261,12.20486,46448,15.5,116.3 apple=46.65253,12.20511,46527,15.5,116.3 drawn=1 unix_ms=1796220415838
+STATION_PROOF FILM_CAM t=29.84 plan=46.64962,12.21367,45964,15.6,116.3 apple=46.64950,12.21405,46083,15.6,116.3 drawn=1 unix_ms=1796220415933
+STATION_PROOF FILM_CAM t=29.94 plan=46.64647,12.22295,45115,15.8,116.3 apple=46.64631,12.22345,45272,15.8,116.3 drawn=1 unix_ms=1796220416035
+STATION_PROOF state app=0 seconds=36 unix_ms=1796220416083
+STATION_PROOF FILM_CAM t=30.04 plan=46.64316,12.23270,43825,16.1,116.3 apple=46.64295,12.23332,44017,16.1,116.3 drawn=1 unix_ms=1796220416136
+STATION_PROOF FILM_CAM t=30.14 plan=46.63974,12.24276,42027,16.5,116.3 apple=46.63949,12.24351,42255,16.5,116.3 drawn=1 unix_ms=1796220416232
+STATION_PROOF FILM_CAM t=30.24 plan=46.63633,12.25279,39698,17.1,116.3 apple=46.63603,12.25370,39959,17.1,116.3 drawn=0 unix_ms=1796220416346
+STATION_PROOF FILM_CAM t=30.36 plan=46.63255,12.26391,36365,18.0,116.3 apple=46.63218,12.26500,36663,18.0,116.3 drawn=0 unix_ms=1796220416482
+STATION_PROOF FILM_CAM t=30.51 plan=46.62832,12.27634,31406,19.7,116.3 apple=46.62787,12.27768,31742,19.7,116.3 drawn=0 unix_ms=1796220416613
+STATION_PROOF FILM_CAM t=30.64 plan=46.62535,12.28508,26771,21.5,116.3 apple=46.62482,12.28664,27134,21.5,116.3 drawn=0 unix_ms=1796220416739
+STATION_PROOF FILM_CAM t=30.74 plan=46.62363,12.29012,23421,23.1,116.3 apple=46.62304,12.29186,23799,23.1,116.3 drawn=0 unix_ms=1796220416839
+STATION_PROOF FILM_CAM t=30.88 plan=46.62191,12.29519,19240,25.3,116.3 apple=46.62123,12.29717,19635,25.3,116.3 drawn=0 unix_ms=1796220416989
+STATION_PROOF state app=0 seconds=37 unix_ms=1796220417113
+STATION_PROOF FILM_CAM t=31.06 plan=46.62048,12.29938,14683,28.1,116.3 apple=46.61971,12.30165,15093,28.1,116.3 drawn=0 unix_ms=1796220417161
+STATION_PROOF FILM_CAM t=31.23 plan=46.61970,12.30166,11360,30.3,116.4 apple=46.61886,12.30414,11780,30.3,116.4 drawn=0 unix_ms=1796220417342
+STATION_PROOF FILM_CAM t=31.35 plan=46.61938,12.30259,9647,31.4,116.4 apple=46.61850,12.30519,10072,31.4,116.4 drawn=0 unix_ms=1796220417462
+STATION_PROOF FILM_CAM t=31.46 plan=46.61917,12.30322,8281,32.3,116.4 apple=46.61826,12.30590,8710,32.3,116.4 drawn=0 unix_ms=1796220417595
+STATION_PROOF FILM_CAM t=31.64 plan=46.61897,12.30381,6748,32.9,116.4 apple=46.61803,12.30656,7180,32.9,116.4 drawn=0 unix_ms=1796220417753
+STATION_PROOF FILM_CAM t=31.77 plan=46.61888,12.30408,5912,33.0,116.4 apple=46.61794,12.30684,6344,33.0,116.4 drawn=0 unix_ms=1796220417895
+STATION_PROOF FILM_CAM t=31.87 plan=46.61883,12.30422,5427,33.0,116.4 apple=46.61789,12.30698,5859,33.0,116.4 drawn=0 unix_ms=1796220417998
+STATION_PROOF FILM_CAM t=32.00 plan=46.61879,12.30435,4949,33.0,116.4 apple=46.61785,12.30710,5381,33.0,116.4 drawn=1 unix_ms=1796220418114
+STATION_PROOF state app=0 seconds=38 unix_ms=1796220418115
+STATION_PROOF FILM_CAM t=32.11 plan=46.61876,12.30442,4651,33.0,116.4 apple=46.61782,12.30718,5083,33.0,116.4 drawn=1 unix_ms=1796220418226
+STATION_PROOF FILM_CAM t=32.21 plan=46.61874,12.30447,4433,33.0,116.4 apple=46.61781,12.30723,4865,33.0,116.4 drawn=0 unix_ms=1796220418327
+STATION_PROOF FILM_CAM t=32.33 plan=46.61873,12.30451,4225,33.0,116.4 apple=46.61779,12.30727,4657,33.0,116.4 drawn=0 unix_ms=1796220418502
+STATION_PROOF FILM_CAM t=32.52 plan=46.61872,12.30455,4032,33.0,116.4 apple=46.61778,12.30731,4463,33.0,116.4 drawn=0 unix_ms=1796220418641
+STATION_PROOF FILM_CAM t=32.62 plan=46.61871,12.30457,3965,33.0,116.4 apple=46.61777,12.30733,4397,33.0,116.4 drawn=0 unix_ms=1796220418742
+STATION_PROOF FILM_CAM t=32.78 plan=46.61871,12.30458,3892,33.0,116.4 apple=46.61777,12.30734,4324,33.0,116.4 drawn=0 unix_ms=1796220418907
+STATION_PROOF FILM_CAM t=32.88 plan=46.61870,12.30459,3857,33.0,116.4 apple=46.61776,12.30735,4288,33.0,116.4 drawn=0 unix_ms=1796220419011
+STATION_PROOF FILM_CAM t=32.98 plan=46.61870,12.30460,3825,33.0,116.4 apple=46.61776,12.30735,4257,33.0,116.4 drawn=0 unix_ms=1796220419113
+STATION_PROOF state app=0 seconds=39 unix_ms=1796220419129
+STATION_PROOF FILM_CAM t=33.11 plan=46.61870,12.30460,3785,33.0,116.4 apple=46.61776,12.30736,4216,33.0,116.4 drawn=0 unix_ms=1796220419253
+STATION_PROOF FILM_PHOTO t=33.21 stop=2 marker=194.0,337.0 ground=195.0,505.4 growth=0.000 mapDrawn=1 unix_ms=1796220419357
+STATION_PROOF FILM_CAM t=33.25 plan=46.61870,12.30460,3747,33.0,116.4 apple=46.61776,12.30736,4179,33.0,116.4 drawn=1 unix_ms=1796220419387
+STATION_PROOF FILM_CAM t=33.38 plan=46.61870,12.30460,3716,33.0,116.4 apple=46.61776,12.30736,4148,33.0,116.4 drawn=1 unix_ms=1796220419507
+STATION_PROOF FILM_CAM t=33.56 plan=46.61870,12.30460,3678,33.0,116.4 apple=46.61776,12.30736,4110,33.0,116.4 drawn=1 unix_ms=1796220419686
+STATION_PROOF FILM_PRELOAD t=33.61 window=3 view=1/7 visit=1/7 mapDrawn=1 drawn=22 undrawn=0 skipped=0 unix_ms=1796220419741
+STATION_PROOF FILM_CAM t=33.70 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=0 unix_ms=1796220419827
+STATION_PROOF FILM_CAM t=33.88 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=0 unix_ms=1796220420006
+STATION_PROOF FILM_CAM t=34.00 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=0 unix_ms=1796220420129
+STATION_PROOF state app=0 seconds=40 unix_ms=1796220420165
+STATION_PROOF FILM_CAM t=34.10 plan=46.61870,12.30460,3800,33.0,0.0 app2026-12-02 14:07:00.278704+0000 Albumist[7816:33516] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF FILM_MARK t=34.20 stop=2 after=0.000 below=-69.5 height=2400 drawn=1 unix_ms=1796220420362
+STATION_PROOF FILM_PRELOAD t=34.21 window=3 view=2/7 visit=2/7 mapDrawn=1 drawn=23 undrawn=0 skipped=0 unix_ms=1796220420364
+STATION_PROOF FILM_CAM t=34.30 plan=46.43886,12.03784,245009,27.9,0.0 apple=46.43917,12.03784,245083,27.9,-0.0 drawn=0 unix_ms=1796220420482
+STATION_PROOF FILM_CAM t=34.40 plan=46.43886,12.03784,245009,27.9,0.0 apple=46.43917,12.03784,245083,27.9,-0.0 drawn=0 unix_ms=1796220420642
+STATION_PROOF FILM_CAM t=34.56 plan=46.43886,12.03784,245009,27.9,0.0 apple=46.43917,12.03784,245083,27.9,-0.0 drawn=0 unix_ms=1796220420805
+STATION_PROOF FILM_PRELOAD t=34.66 window=3 view=3/7 visit=3/7 mapDrawn=1 drawn=24 undrawn=0 skipped=0 unix_ms=1796220420906
+STATION_PROOF FILM_CAM t=34.71 plan=46.61849,12.30429,10287,32.6,0.0 apple=46.62057,12.30429,10717,32.6,-0.0 drawn=0 unix_ms=1796220420952
+STATION_PROOF FILM_CAM t=34.81 plan=46.61849,12.30429,10287,32.6,0.0 apple=46.62057,12.30429,10717,32.6,-0.0 drawn=0 unix_ms=1796220421057
+STATION_PROOF FILM_CAM t=34.91 plan=46.61849,12.30429,10287,32.6,0.0 apple=46.62057,12.30429,10717,32.6,-0.0 drawn=0 unix_ms=1796220421145
+STATION_PROOF state app=0 seconds=41 unix_ms=1796220421173
+STATION_PROOF FILM_PRELOAD t=34.98 window=3 view=4/7 visit=4/7 mapDrawn=1 drawn=25 undrawn=0 skipped=0 unix_ms=1796220421222
+STATION_PROOF FILM_CAM t=35.01 plan=46.61702,12.30210,27194,30.4,0.0 apple=46.61894,12.30210,27614,30.4,360.0 drawn=0 unix_ms=1796220421266
+STATION_PROOF FILM_CAM t=35.20 plan=46.61702,12.30210,27194,30.4,0.0 apple=46.61894,12.30210,27614,30.4,360.0 drawn=0 unix_ms=1796220421591
+STATION_PROOF FILM_CAM t=35.30 plan=46.61702,12.30210,27194,30.4,0.0 apple=46.61894,12.30210,27614,30.4,360.0 drawn=0 unix_ms=1796220421738
+STATION_PROOF FILM_PRELOAD t=35.36 window=3 view=5/7 visit=5/7 mapDrawn=1 drawn=26 undrawn=0 skipped=0 unix_ms=1796220421754
+STATION_PROOF FILM_CAM t=35.45 plan=46.60690,12.28702,71091,28.3,0.0 apple=46.60866,12.28702,71502,28.3,-0.0 drawn=0 unix_ms=1796220421827
+STATION_PROOF FILM_CAM t=35.55 plan=46.60690,12.28702,71091,28.3,0.0 apple=46.60866,12.28702,71502,28.3,-0.0 drawn=0 unix_ms=1796220421937
+STATION_PROOF FILM_CAM t=35.70 plan=46.60690,12.28702,71091,28.3,0.0 apple=46.60866,12.28702,71502,28.3,-0.0 drawn=0 unix_ms=1796220422101
+STATION_PROOF FILM_PRELOAD t=35.72 window=3 view=6/7 visit=6/7 mapDrawn=1 drawn=27 undrawn=0 skipped=0 unix_ms=1796220422118
+STATION_PROOF state app=0 seconds=42 unix_ms=1796220422179
+STATION_PROOF FILM_CAM t=35.80 plan=46.52828,12.17015,186228,27.9,0.0 apple=46.52880,12.17015,186350,27.9,-0.0 drawn=1 unix_ms=1796220422195
+STATION_PROOF FILM_CAM t=35.90 plan=46.52828,12.17015,186228,27.9,0.0 apple=46.52880,12.17015,186350,27.9,-0.0 drawn=1 unix_ms=1796220422295
+STATION_PROOF FILM_CAM t=36.00 plan=46.52828,12.17015,186228,27.9,0.0 apple=46.52880,12.17015,186350,27.9,-0.0 drawn=1 unix_ms=1796220422395
+STATION_PROOF FILM_CAM t=36.10 plan=46.52828,12.17015,186228,27.9,0.0 apple=46.52880,12.17015,186350,27.9,-0.0 drawn=1 unix_ms=1796220422496
+STATION_PROOF FILM_CAM t=36.20 plan=46.52828,12.17015,186228,27.9,0.0 apple=46.52880,12.17015,186350,27.9,-0.0 drawn=1 unix_ms=1796220422610
+STATION_PROOF FILM_PRELOAD t=36.22 window=3 view=7/7 visit=7/7 mapDrawn=1 drawn=28 undrawn=0 skipped=0 unix_ms=1796220422628
+STATION_PROOF FILM_CAM t=36.34 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=0 unix_ms=1796220422738
+STATION_PROOF FILM_CAM t=36.44 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=0 unix_ms=1796220422837
+STATION_PROOF FILM_MARK t=36.47 stop=2 after=0.000 below=-4.2 height=2400 drawn=1 unix_ms=1796220422904
+STATION_PROOF FILM_CAM t=36.55 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220422952
+STATION_PROOF FILM_CAM t=36.65 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423045
+STATION_PROOF FILM_CAM t=36.75 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423144
+STATION_PROOF state app=0 seconds=43 unix_ms=1796220423180
+STATION_PROOF FILM_CAM t=36.85 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423261
+STATION_PROOF FILM_CAM t=36.95 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423361
+STATION_PROOF FILM_CAM t=37.05 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423461
+STATION_PROOF FILM_CAM t=37.15 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423561
+STATION_PROOF FILM_CAM t=37.25 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423661
+STATION_PROOF FILM_CAM t=37.35 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423761
+STATION_PROOF FILM_CAM t=37.45 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423861
+STATION_PROOF FILM_MARK t=37.49 stop=2 after=1.000 below=-4.2 height=2400 drawn=1 unix_ms=1796220423911
+STATION_PROOF FILM_CAM t=37.55 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220423961
+STATION_PROOF FILM_CAM t=37.65 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424061
+STATION_PROOF FILM_CAM t=37.75 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424161
+STATION_PROOF state app=0 seconds=44 unix_ms=1796220424181
+STATION_PROOF FILM_CAM t=37.85 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424261
+STATION_PROOF FILM_CAM t=37.95 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424361
+STATION_PROOF FILM_CAM t=38.05 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424461
+STATION_PROOF FILM_CAM t=38.15 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424561
+STATION_PROOF FILM_CAM t=38.25 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424661
+STATION_PROOF FILM_CAM t=38.35 plan=46.61870,12.30460,3800,33.0,0.0 apple=46.62081,12.30460,4232,33.0,-0.0 drawn=1 unix_ms=1796220424773
+STATION_PROOF FILM_CAM t=38.47 plan=46.61870,12.30460,3802,33.0,0.0 apple=46.62081,12.30460,4234,33.0,-0.0 drawn=1 unix_ms=1796220424882
+STATION_PROOF FILM_CAM t=38.57 plan=46.61870,12.30460,3814,33.0,0.0 apple=46.62081,12.30460,4246,33.0,-0.0 drawn=1 unix_ms=1796220424984
+STATION_PROOF FILM_CAM t=38.69 plan=46.61870,12.30460,3855,33.0,0.0 apple=46.62081,12.30460,4287,33.0,-0.0 drawn=1 unix_ms=1796220425111
+STATION_PROOF state app=0 seconds=45 unix_ms=1796220425189
+STATION_PROOF FILM_CAM t=38.80 plan=46.61870,12.30460,3947,33.0,0.0 apple=46.62081,12.30460,4378,33.0,-0.0 drawn=1 unix_ms=1796220425223
+STATION_PROOF FILM_CAM t=38.92 plan=46.61869,12.30459,4112,33.0,0.0 apple=46.62081,12.30459,4544,33.0,-0.0 drawn=1 unix_ms=1796220425335
+STATION_PROOF FILM_CAM t=39.05 plan=46.61869,12.30458,4421,33.0,0.0 apple=46.62080,12.30458,4853,33.0,-0.0 drawn=1 unix_ms=1796220425462
+STATION_PROOF FILM_CAM t=39.15 plan=46.61868,12.30457,4759,33.0,0.0 apple=46.62080,12.30457,5191,33.0,-0.0 drawn=0 unix_ms=1796220425570
+STATION_PROOF FILM_CAM t=39.25 plan=46.61867,12.30456,5205,33.0,0.0 apple=46.62079,12.30456,5637,33.0,-0.0 drawn=0 unix_ms=1796220425666
+STATION_PROOF FILM_CAM t=39.40 plan=46.61865,12.30452,6050,33.0,0.0 apple=46.62076,12.30452,6482,33.0,-0.0 drawn=0 unix_ms=1796220425810
+STATION_PROOF FILM_CAM t=39.53 plan=46.61862,12.30448,7104,33.0,0.0 apple=46.62073,12.30448,7535,33.0,-0.0 drawn=0 unix_ms=1796220425942
+STATION_PROOF FILM_CAM t=39.64 plan=46.61858,12.30442,8181,32.8,0.0 apple=46.62068,12.30442,8612,32.8,-0.0 drawn=0 unix_ms=1796220426058
+STATION_PROOF FILM_CAM t=39.77 plan=46.61851,12.30432,9758,32.6,0.0 apple=46.62060,12.30432,10188,32.6,-0.0 drawn=0 unix_ms=1796220426179
+STATION_PROOF state app=0 seconds=46 unix_ms=1796220426225
+STATION_PROOF FILM_CAM t=39.87 plan=46.61845,12.30422,11143,32.4,0.0 apple=46.62052,12.30422,11572,32.4,-0.0 drawn=0 unix_ms=1796220426283
+STATION_PROOF FILM_CAM t=39.97 plan=46.61836,12.30409,12724,32.2,0.0 apple=46.62041,12.30409,13152,32.2,-0.0 drawn=0 unix_ms=1796220426379
+STATION_PROOF FILM_CAM t=40.07 plan=46.61825,12.30392,14529,31.9,0.0 apple=46.62028,12.30392,14956,31.9,-0.0 drawn=0 unix_ms=1796220426484
+STATION_PROOF FILM_CAM t=40.20 plan=46.61804,12.30362,17340,31.5,0.0 apple=46.62004,12.30362,17765,31.5,-0.0 drawn=0 unix_ms=1796220426614
+STATION_PROOF FILM_CAM t=40.30 plan=46.61783,12.30330,19797,31.2,0.0 apple=46.61980,12.30330,20221,31.2,-0.0 drawn=0 unix_ms=1796220426722
+STATION_PROOF FILM_CAM t=40.42 plan=46.61750,12.30281,23106,30.8,0.0 apple=46.61945,12.30281,23527,30.8,-0.0 drawn=0 unix_ms=1796220426824
+STATION_PROOF FILM_CAM t=40.57 plan=46.61690,12.30192,28178,30.3,0.0 apple=46.61881,12.30192,28597,30.3,-0.0 drawn=0 unix_ms=1796220426978
+STATION_PROOF FILM_CAM t=40.67 plan=46.61634,12.30109,32157,30.0,0.0 apple=46.61822,12.30109,32576,30.0,-0.0 drawn=0 unix_ms=1796220427073
+STATION_PROOF FILM_CAM t=40.77 plan=46.61562,12.30001,36691,29.7,0.0 apple=46.61747,12.30001,37108,29.7,-0.0 drawn=0 unix_ms=1796220427178
+STATION_PROOF state app=0 seconds=47 unix_ms=1796220427250
+STATION_PROOF FILM_CAM t=40.87 plan=46.61467,12.29860,41852,29.4,0.0 apple=46.61651,12.29860,42268,29.4,-0.0 drawn=0 unix_ms=1796220427284
+STATION_PROOF FILM_CAM t=40.97 plan=46.61345,12.29677,47722,29.1,0.0 apple=46.61526,12.29677,48136,29.1,-0.0 drawn=0 unix_ms=1796220427376
+STATION_PROOF FILM_CAM t=41.07 plan=46.61185,12.29440,54388,28.8,0.0 apple=46.61364,12.29440,54802,28.8,-0.0 drawn=0 unix_ms=1796220427476
+STATION_PROOF FILM_CAM t=41.19 plan=46.60938,12.29072,63302,28.5,0.0 apple=46.61115,12.29072,63714,28.5,-0.0 drawn=0 unix_ms=1796220427606
+STATION_PROOF FILM_CAM t=41.30 plan=46.60604,12.28574,73592,28.3,0.0 apple=46.60778,12.28574,74000,28.3,-0.0 drawn=0 unix_ms=1796220427709
+STATION_PROOF FILM_CAM t=41.40 plan=46.60226,12.28011,83633,28.1,0.0 apple=46.60380,12.28011,83996,28.1,-0.0 drawn=0 unix_ms=1796220427819
+STATION_PROOF FILM_CAM t=41.56 plan=46.59429,12.26823,101351,28.0,0.0 apple=46.59546,12.26823,101628,28.0,-0.0 drawn=0 unix_ms=1796220427971
+STATION_PROOF FILM_CAM t=41.66 plan=46.58723,12.25772,114524,27.9,0.0 apple=46.58821,12.25772,114757,27.9,-0.0 drawn=0 unix_ms=1796220428090
+STATION_PROOF FILM_CAM t=41.81 plan=46.57334,12.23706,136181,27.9,0.0 apple=46.57413,12.23706,136369,27.9,-0.0 drawn=0 unix_ms=1796220428237
+STATION_PROOF state app=0 seconds=48 unix_ms=1796220428269
+STATION_PROOF FILM_CAM t=41.97 plan=46.55420,12.20861,160237,27.9,0.0 apple=46.55486,12.20861,160393,27.9,-0.0 drawn=0 unix_ms=1796220428404
+STATION_PROOF FILM_CAM t=42.08 plan=46.53763,12.18402,177531,27.9,0.0 apple=46.53819,12.18402,177664,27.9,-0.0 drawn=0 unix_ms=1796220428512
+STATION_PROOF FILM_CAM t=42.18 plan=46.52248,12.16154,191300,27.9,0.0 apple=46.52297,12.16154,191417,27.9,-0.0 drawn=0 unix_ms=1796220428610
+STATION_PROOF FILM_CAM t=42.28 plan=46.50721,12.13891,203602,27.9,0.0 apple=46.50765,12.13891,203707,27.9,-0.0 drawn=0 unix_ms=1796220428709
+STATION_PROOF FILM_CAM t=42.38 plan=46.49262,12.11731,214131,27.9,0.0 apple=46.49302,12.11731,214227,27.9,-0.0 drawn=0 unix_ms=1796220428808
+STATION_PROOF FILM_CAM t=42.48 plan=46.47944,12.09780,222765,27.9,0.0 apple=46.47982,12.09780,222854,27.9,-0.0 drawn=1 unix_ms=1796220428925
+STATION_PROOF FILM_CAM t=42.60 plan=46.46628,12.07834,230649,27.9,0.0 apple=46.46663,12.07834,230733,27.9,-0.0 drawn=1 unix_ms=1796220429048
+STATION_PROOF FILM_CAM t=42.75 plan=46.45437,12.06075,237205,27.9,0.0 apple=46.45471,12.06075,237284,27.9,-0.0 drawn=1 unix_ms=1796220429176
+STATION_PROOF state app=0 seconds=49 unix_ms=1796220429288
+STATION_PROOF FILM_CAM t=42.90 plan=46.44685,12.04965,241088,27.9,0.0 apple=46.44718,12.04965,241164,27.9,-0.0 drawn=1 unix_ms=1796220429323
+STATION_PROOF FILM_CAM t=43.00 plan=46.44381,12.04516,242603,27.9,0.0 apple=46.44413,12.04516,242678,27.9,-0.0 drawn=1 unix_ms=1796220429422
+STATION_PROOF FILM_CAM t=43.10 plan=46.44179,12.04217,243595,27.9,0.0 apple=46.44211,12.04217,243670,27.9,-0.0 drawn=1 unix_ms=1796220429521
+STATION_PROOF FILM_LOGO t=43.18 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220429605
+STATION_PROOF FILM_CAM t=43.20 plan=46.44031,12.03999,244312,27.9,0.0 apple=46.44062,12.03999,244387,27.9,-0.0 drawn=1 unix_ms=1796220429622
+STATION_PROOF FILM_CAM t=43.30 plan=46.43901,12.03807,244935,27.9,0.0 apple=46.43932,12.03807,245009,27.9,-0.0 drawn=1 unix_ms=1796220429722
+STATION_PROOF FILM_CAM t=43.40 plan=46.43886,12.03784,245541,27.9,0.0 apple=46.43917,12.03784,245614,27.9,0.0 drawn=1 unix_ms=1796220429821
+STATION_PROOF FILM_CAM t=43.50 plan=46.43886,12.03784,246128,27.9,0.0 apple=46.43917,12.03784,246201,27.9,0.0 drawn=1 unix_ms=1796220429920
+STATION_PROOF FILM_CAM t=43.60 plan=46.43886,12.03784,246697,27.9,0.0 apple=46.43917,12.03784,246771,27.9,0.0 drawn=1 unix_ms=1796220430022
+STATION_PROOF FILM_LOGO t=43.68 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220430105
+STATION_PROOF FILM_CAM t=43.70 plan=46.43886,12.03784,247248,27.9,0.0 apple=46.43917,12.03784,247322,27.9,0.0 drawn=1 unix_ms=1796220430121
+STATION_PROOF FILM_CAM t=43.80 plan=46.43886,12.03784,247783,27.9,0.0 apple=46.43917,12.03784,247857,27.9,0.0 drawn=1 unix_ms=1796220430223
+STATION_PROOF state app=0 seconds=50 unix_ms=1796220430305
+STATION_PROOF FILM_CAM t=43.90 plan=46.43886,12.03784,248301,27.9,0.1 apple=46.43917,12.03784,248375,27.9,0.1 drawn=1 unix_ms=1796220430325
+STATION_PROOF FILM_CAM t=44.00 plan=46.43886,12.03784,248804,27.9,0.1 apple=46.43917,12.03784,248878,27.9,0.1 drawn=1 unix_ms=1796220430421
+STATION_PROOF FILM_CAM t=44.10 plan=46.43886,12.03784,249291,27.9,0.1 apple=46.43917,12.03784,249365,27.9,0.1 drawn=1 unix_ms=1796220430521
+STATION_PROOF FILM_LOGO t=44.18 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220430606
+STATION_PROOF FILM_CAM t=44.20 plan=46.43886,12.03784,249762,27.9,0.1 apple=46.43917,12.03784,249836,27.9,0.1 drawn=1 unix_ms=1796220430623
+STATION_PROOF FILM_CAM t=44.30 plan=46.43886,12.03784,250220,27.9,0.2 apple=46.43917,12.03785,250294,27.9,0.2 drawn=1 unix_ms=1796220430724
+STATION_PROOF FILM_CAM t=44.40 plan=46.43886,12.03784,250663,27.9,0.2 apple=46.43917,12.03785,250737,27.9,0.2 drawn=1 unix_ms=1796220430823
+STATION_PROOF FILM_CAM t=44.50 plan=46.43886,12.03784,251092,27.9,0.2 apple=46.43917,12.03785,251166,27.9,0.2 drawn=1 unix_ms=1796220430921
+STATION_PROOF FILM_CAM t=44.60 plan=46.43886,12.03784,251508,27.9,0.3 apple=46.43917,12.03785,251582,27.9,0.3 drawn=1 unix_ms=1796220431022
+STATION_PROOF FILM_LOGO t=44.73 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220431220
+STATION_PROOF FILM_CAM t=44.76 plan=46.43886,12.03784,252137,27.9,0.3 apple=46.43917,12.03785,252211,27.9,0.3 drawn=1 unix_ms=1796220431239
+STATION_PROOF state app=0 seconds=51 unix_ms=1796220431308
+STATION_PROOF FILM_CAM t=44.86 plan=46.43886,12.03784,252520,27.9,0.4 apple=46.43917,12.03785,252594,27.9,0.4 drawn=1 unix_ms=1796220431354
+STATION_PROOF FILM_CAM t=44.96 plan=46.43886,12.03784,252892,27.9,0.4 apple=46.43917,12.03785,252966,27.9,0.4 drawn=1 unix_ms=1796220431453
+STATION_PROOF FILM_CAM t=45.06 plan=46.43886,12.03784,253251,27.9,0.5 apple=46.43917,12.03785,253325,27.9,0.5 drawn=1 unix_ms=1796220431559
+STATION_PROOF FILM_CAM t=45.16 plan=46.43886,12.03784,253599,27.9,0.5 apple=46.43917,12.03785,253673,27.9,0.5 drawn=1 unix_ms=1796220431654
+STATION_PROOF FILM_LOGO t=45.24 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220431739
+STATION_PROOF FILM_CAM t=45.26 plan=46.43886,12.03784,253937,27.9,0.6 apple=46.43917,12.03785,254011,27.9,0.6 drawn=1 unix_ms=1796220431754
+STATION_PROOF FILM_CAM t=45.36 plan=46.43886,12.03784,254263,27.9,0.7 apple=46.43917,12.03785,254337,27.9,0.7 drawn=1 unix_ms=1796220431857
+STATION_PROOF FILM_CAM t=45.46 plan=46.43886,12.03784,254580,27.9,0.7 apple=46.43917,12.03785,254653,27.9,0.7 drawn=1 unix_ms=1796220431955
+STATION_PROOF FILM_CAM t=45.56 plan=46.43886,12.03784,254886,27.9,0.8 apple=46.43917,12.03785,254960,27.9,0.8 drawn=1 unix_ms=1796220432053
+STATION_PROOF FILM_CAM t=45.66 plan=46.43886,12.03784,255183,27.9,0.8 apple=46.43917,12.03785,255256,27.9,0.8 drawn=1 unix_ms=1796220432156
+STATION_PROOF FILM_LOGO t=45.74 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220432239
+STATION_PROOF FILM_CAM t=45.76 plan=46.43886,12.03784,255470,27.9,0.9 apple=46.43917,12.03785,255544,27.9,0.9 drawn=1 unix_ms=1796220432256
+STATION_PROOF state app=0 seconds=52 unix_ms=1796220432325
+STATION_PROOF FILM_CAM t=45.86 plan=46.43886,12.03784,255748,27.9,1.0 apple=46.43917,12.03785,255822,27.9,1.0 drawn=1 unix_ms=1796220432355
+STATION_PROOF FILM_CAM t=45.96 plan=46.43886,12.03784,256017,27.9,1.0 apple=46.43917,12.03785,256091,27.9,1.0 drawn=1 unix_ms=1796220432454
+STATION_PROOF FILM_CAM t=46.06 plan=46.43886,12.03784,256278,27.9,1.1 apple=46.43917,12.03785,256352,27.9,1.1 drawn=1 unix_ms=1796220432552
+STATION_PROOF FILM_CAM t=46.16 plan=46.43886,12.03784,256530,27.9,1.2 apple=46.43917,12.03785,256604,27.9,1.2 drawn=1 unix_ms=1796220432661
+STATION_PROOF FILM_LOGO t=46.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220432790
+STATION_PROOF FILM_CAM t=46.31 plan=46.43886,12.03784,256901,27.9,1.3 apple=46.43917,12.03785,256975,27.9,1.3 drawn=1 unix_ms=1796220432805
+STATION_PROOF FILM_CAM t=46.41 plan=46.43886,12.03784,257134,27.9,1.4 apple=46.43917,12.03785,257208,27.9,1.4 drawn=1 unix_ms=1796220432909
+STATION_PROOF FILM_CAM t=46.51 plan=46.43886,12.03784,257359,27.9,1.4 apple=46.43917,12.03786,257433,27.9,1.4 drawn=1 unix_ms=1796220433009
+STATION_PROOF FILM_CAM t=46.61 plan=46.43886,12.03784,257577,27.9,1.5 apple=46.43917,12.03786,257651,27.9,1.5 drawn=1 unix_ms=1796220433106
+STATION_PROOF FILM_CAM t=46.71 plan=46.43886,12.03784,257788,27.9,1.6 apple=46.43917,12.03786,257862,27.9,1.6 drawn=1 unix_ms=1796220433208
+STATION_PROOF FILM_LOGO t=46.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220433290
+STATION_PROOF FILM_CAM t=46.81 plan=46.43886,12.03784,257992,27.9,1.7 apple=46.43917,12.03786,258066,27.9,1.7 drawn=1 unix_ms=1796220433307
+STATION_PROOF state app=0 seconds=53 unix_ms=1796220433338
+STATION_PROOF FILM_CAM t=46.91 plan=46.43886,12.03784,258190,27.9,1.8 apple=46.43917,12.03786,258264,27.9,1.8 drawn=1 unix_ms=1796220433406
+STATION_PROOF FILM_CAM t=47.01 plan=46.43886,12.03784,258381,27.9,1.8 apple=46.43917,12.03786,258455,27.9,1.8 drawn=1 unix_ms=1796220433522
+STATION_PROOF FILM_CAM t=47.11 plan=46.43886,12.03784,258567,27.9,1.9 apple=46.43917,12.03786,258640,27.9,1.9 drawn=1 unix_ms=1796220433623
+STATION_PROOF FILM_CAM t=47.21 plan=46.43886,12.03784,258746,27.9,2.0 apple=46.43917,12.03786,258820,27.9,2.0 drawn=1 unix_ms=1796220433720
+STATION_PROOF FILM_LOGO t=47.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220433804
+STATION_PROOF FILM_CAM t=47.31 plan=46.43886,12.03784,258919,27.9,2.1 apple=46.43917,12.03786,258993,27.9,2.1 drawn=1 unix_ms=1796220433821
+STATION_PROOF FILM_CAM t=47.41 plan=46.43886,12.03784,259087,27.9,2.2 apple=46.43917,12.03786,259161,27.9,2.2 drawn=1 unix_ms=1796220433922
+STATION_PROOF FILM_CAM t=47.51 plan=46.43886,12.03784,259250,27.9,2.2 apple=46.43917,12.03786,259324,27.9,2.2 drawn=1 unix_ms=1796220434022
+STATION_PROOF FILM_CAM t=47.61 plan=46.43886,12.03784,259407,27.9,2.3 apple=46.43917,12.03786,259481,27.9,2.3 drawn=1 unix_ms=1796220434122
+STATION_PROOF FILM_CAM t=47.71 plan=46.43886,12.03784,259559,27.9,2.4 apple=46.43917,12.03786,259633,27.9,2.4 drawn=1 unix_ms=1796220434223
+STATION_PROOF FILM_LOGO t=47.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220434305
+STATION_PROOF FILM_CAM t=47.81 plan=46.43886,12.03784,259707,27.9,2.5 apple=46.43917,12.03786,259781,27.9,2.5 drawn=1 unix_ms=1796220434322
+STATION_PROOF state app=0 seconds=54 unix_ms=1796220434340
+STATION_PROOF FILM_CAM t=47.91 plan=46.43886,12.03784,259849,27.9,2.6 apple=46.43917,12.03786,259923,27.9,2.6 drawn=1 unix_ms=1796220434422
+STATION_PROOF FILM_CAM t=48.01 plan=46.43886,12.03784,259987,27.9,2.7 apple=46.43917,12.03786,260061,27.9,2.7 drawn=1 unix_ms=1796220434522
+STATION_PROOF FILM_CAM t=48.11 plan=46.43886,12.03784,260121,27.9,2.7 apple=46.43917,12.03787,260195,27.9,2.7 drawn=1 unix_ms=1796220434621
+STATION_PROOF FILM_CAM t=48.21 plan=46.43886,12.03784,260250,27.9,2.8 apple=46.43917,12.03787,260324,27.9,2.8 drawn=1 unix_ms=1796220434721
+STATION_PROOF FILM_LOGO t=48.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220434806
+STATION_PROOF FILM_CAM t=48.31 plan=46.43886,12.03784,260375,27.9,2.9 apple=46.43917,12.03787,260449,27.9,2.9 drawn=1 unix_ms=1796220434822
+STATION_PROOF FILM_CAM t=48.41 plan=46.43886,12.03784,260496,27.9,3.0 apple=46.43917,12.03787,260570,27.9,3.0 drawn=1 unix_ms=1796220434923
+STATION_PROOF FILM_CAM t=48.51 plan=46.43886,12.03784,260613,27.9,3.1 apple=46.43917,12.03787,260687,27.9,3.1 drawn=1 unix_ms=1796220435020
+STATION_PROOF FILM_CAM t=48.61 plan=46.43886,12.03784,260727,27.9,3.2 apple=46.43917,12.03787,260800,27.9,3.2 drawn=1 unix_ms=1796220435122
+STATION_PROOF FILM_CAM t=48.71 plan=46.43886,12.03784,260836,27.9,3.2 apple=46.43917,12.03787,260910,27.9,3.2 drawn=0 unix_ms=1796220435224
+STATION_PROOF FILM_LOGO t=48.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220435309
+STATION_PROOF FILM_CAM t=48.81 plan=46.43886,12.03784,260942,27.9,3.3 apple=46.43917,12.03787,261016,27.9,3.3 drawn=0 unix_ms=1796220435323
+STATION_PROOF state app=0 seconds=55 unix_ms=1796220435341
+STATION_PROOF FILM_CAM t=48.91 plan=46.43886,12.03784,261045,27.9,3.4 apple=46.43917,12.03787,261119,27.9,3.4 drawn=0 unix_ms=1796220435426
+STATION_PROOF FILM_CAM t=49.01 plan=46.43886,12.03784,261144,27.9,3.5 apple=46.43917,12.03787,261218,27.9,3.5 drawn=1 unix_ms=1796220435522
+STATION_PROOF FILM_CAM t=49.11 plan=46.43886,12.03784,261240,27.9,3.6 apple=46.43917,12.03787,261314,27.9,3.6 drawn=1 unix_ms=1796220435624
+STATION_PROOF FILM_CAM t=49.21 plan=46.43886,12.03784,261333,27.9,3.6 apple=46.43917,12.03787,261407,27.9,3.6 drawn=1 unix_ms=1796220435723
+STATION_PROOF FILM_LOGO t=49.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220435812
+STATION_PROOF FILM_CAM t=49.31 plan=46.43886,12.03784,261423,27.9,3.7 apple=46.43917,12.03787,261497,27.9,3.7 drawn=1 unix_ms=1796220435827
+STATION_PROOF FILM_CAM t=49.41 plan=46.43886,12.03784,261510,27.9,3.8 apple=46.43917,12.03787,261584,27.9,3.8 drawn=1 unix_ms=1796220435922
+STATION_PROOF FILM_CAM t=49.51 plan=46.43886,12.03784,261595,27.9,3.8 apple=46.43917,12.03787,261668,27.9,3.8 drawn=1 unix_ms=1796220436023
+STATION_PROOF FILM_CAM t=49.61 plan=46.43886,12.03784,261676,27.9,3.9 apple=46.43917,12.03787,261750,27.9,3.9 drawn=1 unix_ms=1796220436124
+STATION_PROOF FILM_CAM t=49.71 plan=46.43886,12.03784,261755,27.9,4.0 apple=46.43917,12.03788,261829,27.9,4.0 drawn=1 unix_ms=1796220436223
+STATION_PROOF FILM_LOGO t=49.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220436310
+STATION_PROOF FILM_CAM t=49.81 plan=46.43886,12.03784,261831,27.9,4.1 apple=46.43917,12.03788,261905,27.9,4.1 drawn=1 unix_ms=1796220436325
+STATION_PROOF state app=0 seconds=56 unix_ms=1796220436356
+STATION_PROOF FILM_CAM t=49.91 plan=46.43886,12.03784,261905,27.9,4.1 apple=46.43917,12.03788,261979,27.9,4.1 drawn=1 unix_ms=1796220436426
+STATION_PROOF FILM_CAM t=50.01 plan=46.43886,12.03784,261976,27.9,4.2 apple=46.43917,12.03788,262050,27.9,4.2 drawn=1 unix_ms=1796220436523
+STATION_PROOF FILM_CAM t=50.11 plan=46.43886,12.03784,262045,27.9,4.2 apple=46.43917,12.03788,262119,27.9,4.2 drawn=1 unix_ms=1796220436624
+STATION_PROOF FILM_CAM t=50.21 plan=46.43886,12.03784,262112,27.9,4.3 apple=46.43917,12.03788,262186,27.9,4.3 drawn=1 unix_ms=1796220436723
+STATION_PROOF FILM_LOGO t=50.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220436806
+STATION_PROOF FILM_CAM t=50.31 plan=46.43886,12.03784,262177,27.9,4.4 apple=46.43917,12.03788,262251,27.9,4.4 drawn=1 unix_ms=1796220436822
+STATION_PROOF FILM_CAM t=50.41 plan=46.43886,12.03784,262239,27.9,4.4 apple=46.43917,12.03788,262313,27.9,4.4 drawn=1 unix_ms=1796220436923
+STATION_PROOF FILM_CAM t=50.51 plan=46.43886,12.03784,262300,27.9,4.5 apple=46.43917,12.03788,262374,27.9,4.5 drawn=1 unix_ms=1796220437024
+STATION_PROOF FILM_CAM t=50.61 plan=46.43886,12.03784,262358,27.9,4.5 apple=46.43917,12.03788,262432,27.9,4.5 drawn=1 unix_ms=1796220437124
+STATION_PROOF FILM_CAM t=50.71 plan=46.43886,12.03784,262415,27.9,4.6 apple=46.43917,12.03788,262489,27.9,4.6 drawn=1 unix_ms=1796220437221
+STATION_PROOF FILM_LOGO t=50.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220437308
+STATION_PROOF FILM_CAM t=50.81 plan=46.43886,12.03784,262470,27.9,4.6 apple=46.43917,12.03788,262544,27.9,4.6 drawn=1 unix_ms=1796220437325
+STATION_PROOF state app=0 seconds=57 unix_ms=1796220437359
+STATION_PROOF FILM_CAM t=50.91 plan=46.43886,12.03784,262523,27.9,4.7 apple=46.43917,12.03788,262597,27.9,4.7 drawn=1 unix_ms=1796220437423
+STATION_PROOF FILM_CAM t=51.01 plan=46.43886,12.03784,262574,27.9,4.7 apple=46.43917,12.03788,262648,27.9,4.7 drawn=1 unix_ms=1796220437524
+STATION_PROOF FILM_CAM t=51.11 plan=46.43886,12.03784,262624,27.9,4.8 apple=46.43917,12.03788,262698,27.9,4.8 drawn=1 unix_ms=1796220437623
+STATION_PROOF FILM_CAM t=51.21 plan=46.43886,12.03784,262672,27.9,4.8 apple=46.43917,12.03788,262746,27.9,4.8 drawn=1 unix_ms=1796220437724
+STATION_PROOF FILM_LOGO t=51.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220437812
+STATION_PROOF FILM_CAM t=51.31 plan=46.43886,12.03784,262718,27.9,4.8 apple=46.43917,12.03788,262792,27.9,4.8 drawn=1 unix_ms=1796220437825
+STATION_PROOF FILM_CAM t=51.41 plan=46.43886,12.03784,262763,27.9,4.9 apple=46.43917,12.03788,262837,27.9,4.9 drawn=1 unix_ms=1796220437927
+STATION_PROOF FILM_CAM t=51.51 plan=46.43886,12.03784,262807,27.9,4.9 apple=46.43917,12.03788,262880,27.9,4.9 drawn=1 unix_ms=1796220438025
+STATION_PROOF FILM_CAM t=51.61 plan=46.43886,12.03784,262849,27.9,4.9 apple=46.43917,12.03788,262922,27.9,4.9 drawn=1 unix_ms=1796220438127
+STATION_PROOF FILM_CAM t=51.71 plan=46.43886,12.03784,262889,27.9,4.9 apple=46.43917,12.03788,262963,27.9,4.9 drawn=1 unix_ms=1796220438225
+STATION_PROOF FILM_LOGO t=51.79 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220438309
+STATION_PROOF FILM_CAM t=51.81 plan=46.43886,12.03784,262929,27.9,5.0 apple=46.43917,12.03788,263002,27.9,5.0 drawn=1 unix_ms=1796220438325
+STATION_PROOF state app=0 seconds=58 unix_ms=1796220438377
+STATION_PROOF FILM_CAM t=51.91 plan=46.43886,12.03784,262967,27.9,5.0 apple=46.43917,12.03788,263040,27.9,5.0 drawn=1 unix_ms=1796220438425
+STATION_PROOF FILM_CAM t=52.01 plan=46.43886,12.03784,263003,27.9,5.0 apple=46.43917,12.03788,263077,27.9,5.0 drawn=1 unix_ms=1796220438523
+STATION_PROOF FILM_CAM t=52.11 plan=46.43886,12.03784,263039,27.9,5.0 apple=46.43917,12.03788,263113,27.9,5.0 drawn=1 unix_ms=1796220438625
+STATION_PROOF FILM_CAM t=52.21 plan=46.43886,12.03784,263073,27.9,5.0 apple=46.43917,12.03788,263147,27.9,5.0 drawn=1 unix_ms=1796220438724
+STATION_PROOF FILM_LOGO t=52.29 MKAttributionLabel=80,789,102x11 hidden=false MKAppleLogoLabel=9,773,60x39 hidden=false unix_ms=1796220438806
+STATION_PROOF FILM_CAM t=52.31 plan=46.43886,12.03784,263107,27.9,5.0 apple=46.43917,12.03788,263180,27.9,5.0 drawn=1 unix_ms=1796220438824
+STATION_PROOF FILM_REPORT map film last: stops 3, calm no, length 54.9 s, played 58.6 s, to the end unix_ms=1796220438852
+STATION_PROOF FILM_REPORT map film app frames 3052 (the screen's ticks the app got, not the map's own drawing), 52 a second of 60 allowed, late 273, hitches 54, longest 228 ms unix_ms=1796220438852
+STATION_PROOF FILM_REPORT map film iPhone at the start: low power no, warmth nominal; at the end: low power no, warmth nominal unix_ms=1796220438852
+STATION_PROOF FILM_REPORT map film title card 5.8 s (warm-up 533 ms); waits for the map 2 (2.5 s), shown undrawn 0; photos 3 sharp of 3, missing 0, no answer at first 0; hidden map views drawn 28, undrawn 0, skipped 0 unix_ms=1796220438852
+STATION_PROOF FILM_REPORT map film parts: intro 57 a second, hitches 1, longest 72 ms; flight 49 a second, hitches 31, longest 228 ms; photo 52 a second, hitches 19, longest 214 ms; ending 59 a second, hitches 3, longest 126 ms unix_ms=1796220438852
+STATION_PROOF state app=0 seconds=59 unix_ms=1796220439400
+STATION_PROOF state app=0 seconds=61 unix_ms=1796220440414
+STATION_PROOF state app=0 seconds=62 unix_ms=1796220441444
+STATION_PROOF state app=0 seconds=63 unix_ms=1796220442467
+STATION_PROOF state app=0 seconds=64 unix_ms=1796220443485
+STATION_PROOF film end dolomites unix_ms=1796220443486
+STATION_PROOF slate end dolomites unix_ms=1796220445008
+STATION_REC_STOP status=0 unix_ms=1796220447431
+STATION_REC_LOG Note: No display specified. Defaulting to display: 369321FA-9724-49B5-BE1F-A67BFB574790 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
+STATION_REC_FILE bytes=452266270
+STATION_MOV stream|avg_frame_rate=230310/5497|start_time=0.000000|nb_frames=7677
+STATION_MOV format|start_time=0.000000|duration=183.233333

@@ -101,6 +101,16 @@ class LinuxGateTests(unittest.TestCase):
         self.assertEqual((status, clock.slept), (0, [10]))
         self.assertLessEqual(clock.now, 60 + 50)
 
+    def test_the_second_look_after_the_mac_queue_reads_once_and_never_waits(self):
+        # A100 (second review of step 2, M2): after up to 90 min in the queue the plan job reads the checks
+        # again with --wait 0: core tests that ended red by then stop the Macs; open quick checks never hold.
+        self.assertEqual(self.gate(runs("be07af56"), wait=0)[0], 1)
+        pending = [dict(run, status="in_progress", conclusion=None) for run in runs("87828a0b")]
+        reads = []
+        status, out, clock = self.gate(lambda: reads.append(1) or pending, wait=0)
+        self.assertEqual((status, clock.slept, len(reads)), (0, [], 1))
+        self.assertIn("still running after 0 s: App rules and strings, SwiftLint", out[0])
+
     def test_the_slow_core_tests_are_not_awaited(self):
         core_running = [dict(run, status="in_progress", conclusion=None) if run["name"] == "Core tests (Linux)" else run
                         for run in runs("87828a0b")]

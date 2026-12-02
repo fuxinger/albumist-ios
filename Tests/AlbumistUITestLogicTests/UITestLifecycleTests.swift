@@ -32,6 +32,53 @@ struct UITestLifecycleTests {
         }
     }
 
+    /// BEFUNDE Z44 (night run 46722226192): the seed's steps are printed with their clock, so a seed
+    /// that holds up the UI test shows whether the writing, the fetch or the reading took the time.
+    @Test func theDemoLibrarysStepsAreReadBack() throws {
+        let steps = UITestLifecycle.demoSteps.sorted()
+            + ["demo-check-fetched-0", "demo-check-fetched-747", "demo-check-read-100", "demo-check-read-700",
+               "demo-count-240-of-240", "demo-count-0-of-240", "demo-count-480-of-240"]
+        for step in steps {
+            let fact = try #require(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")), "\(step)")
+            #expect(fact == "UI_FACT app \(step) at 03:43:07.4 UTC")
+            #expect(UITestLifecycle.fact(Substring("~ 1795232587.4 \(step)")) == nil)
+        }
+        // The app's start keeps its wording; a broken count or another demo word is no fact.
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 ready") == "UI_FACT app load ready at 03:43:07.4 UTC")
+        let broken = ["demo-check-read-", "demo-check-read-0", "demo-check-read--5", "demo-check-read-+5", "demo-check-read-x",
+                      "demo-check-fetched-", "demo-check-fetched--1", "demo-check-fetched-+5", "demo-check-fetched-\u{0663}",
+                      "demo-check", "demo-written-2", "demo", "demo-analysis-resumed", "demo-check-end",
+                      "demo-count-", "demo-count-240", "demo-count-240-of-", "demo-count-240-of-0", "demo-count--1-of-240",
+                      "demo-count-240-of-240-of-240", "demo-count-x-of-240", "demo-count-240-of-+240"]
+        for step in broken {
+            #expect(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step)")) == nil, "\(step)")
+        }
+        #expect(UITestLifecycle.loadFact("demo-written") == nil)
+        #expect(UITestLifecycle.loadFact("~ soon demo-written") == nil)
+    }
+
+    /// A100 1a: the check of the demo library runs once per run, in the contrast group's first
+    /// launch, and that test fails without "demo-check-ok" in the watch file. Its begin, its steps,
+    /// an old end line or a broken line are no result; "demo-check-refused", which the app writes
+    /// just before the refusal ends it, fails the test at once (second review of 1a-1c, K2).
+    @Test func theDemoCheckPassedOnlyWithItsOkLine() {
+        let begun = "~ 1795232587.4 demo-written\n~ 1795232587.5 demo-check-begin\n~ 1795232588.0 demo-check-fetched-246\n"
+            + "~ 1795232589.1 demo-check-read-100\n~ 1795232590.0 demo-check-read-200\n1795232590.200 2300\n"
+        #expect(UITestLifecycle.demoCheckResult("") == nil)
+        #expect(UITestLifecycle.demoCheckResult(begun) == nil)
+        #expect(UITestLifecycle.demoCheckResult(begun + "~ 1795232590.4 demo-check-ok\n") == true)
+        #expect(UITestLifecycle.demoCheckResult(begun + "~ 1795232590.4 demo-check-refused\n") == false)
+        // The last line of a file the app is still writing has no line break yet.
+        #expect(UITestLifecycle.demoCheckResult(begun + "~ 1795232590.4 demo-check-ok") == true)
+        #expect(UITestLifecycle.demoCheckResult(begun + "~ 1795232590.4 demo-check-refused") == false)
+        for line in ["~ 1795232590.4 demo-check-end", "^ 1795232590.4 demo-check-ok", "~ soon demo-check-ok", "~ 1795232590.4 demo-check-ok-2",
+                     "~ 1795232590.4 demo-check-okay", "~ 1795232590.4", "demo-check-ok", "~ 1795232590.4 demo-check-ok x",
+                     "~ soon demo-check-refused", "demo-check-refused", "~ 1795232590.4 demo-check-refused x",
+                     "~ 1795232590.4 demo-count-240-of-240"] {
+            #expect(UITestLifecycle.demoCheckResult(begun + line + "\n") == nil, "\(line)")
+        }
+    }
+
     @Test func otherLinesOfTheFileAreNotLifecycleLines() {
         // A stall, the process line, a stack, the marked work, an unknown event, a broken time.
         for line in ["1795232587.400 2200", "@ 27835 1795232544.5 1795232551.4", "# after 2.0 s of the stall: a | b",

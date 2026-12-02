@@ -45,7 +45,7 @@ struct SuggestionMenuTests {
     }
 
     /// A place only the user can name ("Benennen …"): the word opens the suggestion, as the
-    /// card's button does; "Anpassen" stays (its "Titel" is the name).
+    /// card's button does; "Anpassen" stays (its name field is the name).
     @Test func aSuggestionWithoutANameStartsWithBenennen() {
         #expect(Self.groups(Self.menu(.name)) == [[.action(.name), .adjust], [.notNow]])
     }

@@ -182,6 +182,36 @@ struct ManagedAlbumTests {
         #expect(r.updatedStates[0].addedByAlbumist == ["1", "3"])
     }
 
+    /// Each decision answers for exactly its photo and its album or suggestion (second check of
+    /// A101, Fable R2-2: once kept by album and suggestion, the answers had no test of their own).
+    @Test func eachDecisionAnswersForItsOwnAlbumAndSuggestion() {
+        let source = AlbumistID("p"), other = AlbumistID("q")
+        let overrides = OverrideSet([UserOverride(scope: .assetInAlbum("out", "a"), decision: .neverAdd),
+                                     UserOverride(scope: .assetInSource("left", source), decision: .neverAdd),
+                                     UserOverride(scope: .asset("ignored"), decision: .ignoreAsset),
+                                     UserOverride(scope: .asset("excluded"), decision: .excludeFromAnalysis)])
+        // Taken out of album "a" by hand: that album only.
+        #expect(overrides.tookOut("out", of: "a") && !overrides.tookOut("out", of: "b"))
+        #expect(!overrides.mayAdd("out", toAlbum: "a") && overrides.mayAdd("out", toAlbum: "b") && overrides.mayAdd("out", toSource: source))
+        #expect(overrides.takenOut(of: "a") == ["out"] && overrides.takenOut(of: "b").isEmpty)
+        // Taken out of suggestion "p": that suggestion only.
+        #expect(!overrides.mayAdd("left", toSource: source) && overrides.mayAdd("left", toSource: other) && overrides.mayAdd("left", toAlbum: "a"))
+        // Ignored or left out of the analysis: nowhere.
+        for asset: AssetID in ["ignored", "excluded"] {
+            #expect(!overrides.mayAdd(asset, toAlbum: "a") && !overrides.mayAdd(asset, toAlbum: "b"), "\(asset)")
+            #expect(!overrides.mayAdd(asset, toSource: source) && !overrides.mayAdd(asset, toSource: other), "\(asset)")
+            #expect(!overrides.tookOut(asset, of: "a"), "\(asset)")
+        }
+        // Counting by the decisions gives what asking photo by photo gives.
+        let all: Set<AssetID> = ["out", "left", "ignored", "excluded", "free"]
+        for album: CollectionID in ["a", "b"] {
+            for suggestion in [source, other] {
+                #expect(overrides.countAddable(all, toAlbum: album, source: suggestion)
+                        == all.filter { overrides.mayAdd($0, toAlbum: album) && overrides.mayAdd($0, toSource: suggestion) }.count)
+            }
+        }
+    }
+
     @Test("Scenario F: renamed album keeps its identity")
     func scenarioF() {
         let state = ManagedAlbumState(albumID: "a", sourceID: AlbumistID("p"), lastKnownTitle: "Rom · 2024", lastKnownParentID: nil,

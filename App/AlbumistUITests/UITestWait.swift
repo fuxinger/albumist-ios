@@ -14,7 +14,7 @@ enum UITestWait {
     static func appears(_ element: XCUIElement, _ what: String, timeout: TimeInterval,
                         file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let start = Date()
-        let shown = element.waitForExistence(timeout: timeout)
+        let shown = exists(element, timeout: timeout)
         report(shown, what, since: start, timeout: timeout, file: file, line: line)
         return shown
     }
@@ -24,8 +24,7 @@ enum UITestWait {
     static func disappears(_ element: XCUIElement, _ what: String, timeout: TimeInterval,
                            file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let start = Date()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        let done = XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        let done = gone(element, timeout: timeout)
         report(done, what, since: start, timeout: timeout, file: file, line: line)
         return done
     }
@@ -45,14 +44,16 @@ enum UITestWait {
     /// or checks itself right after (a tab bar that expands after a swipe), and for something
     /// that may or may not come (a system alert). Every condition wait of this file polls here.
     static func holds(timeout: TimeInterval, interval: TimeInterval = 0.5, _ condition: () -> Bool) -> Bool {
-        let start = Date()
-        var met = condition()
-        while !met, Date().timeIntervalSince(start) < timeout {
+        poll(timeout: timeout, pause: { _ in interval }, condition)
+    }
+
+    /// The one poll of the waits here (`holds`; the quick looks of `exists` and `gone` in
+    /// UITestWait+Elements.swift): `UITestPolling.poll` on the real clock.
+    static func poll(timeout: TimeInterval, pause: (TimeInterval) -> TimeInterval, _ look: () -> Bool) -> Bool {
+        UITestPolling.poll(timeout: timeout, pause: pause, idle: { seconds in
             // pacing: the poll's interval
-            usleep(UInt32(interval * 1_000_000))
-            met = condition()
-        }
-        return met
+            usleep(UInt32(seconds * 1_000_000))
+        }, look)
     }
 
     /// `element` lies above the bottom of the navigation bar `bar` and not inside it: content

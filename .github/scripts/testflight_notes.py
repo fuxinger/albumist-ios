@@ -4,8 +4,10 @@
       Prints the text: the part of the notes file between the markers
       <!-- testflight:start --> and <!-- testflight:end -->, as plain text, plus a line with the
       build number and commit. At most 4000 characters (App Store Connect's limit). Every
-      build has passed its tests (testflight.yml has no way to upload without them), so the
-      text carries no warning of its own. A build of the small gate (the daily build for the
+      build has passed its tests (testflight.yml has no way to upload without them), except a
+      red that .github/ui-report-only.json covers (counted, at most 7 days; a build for testers
+      needs the owner's release of each entry); the tag build-<n> names such a red, and whoever tells
+      the owner of the build names it in that build's 5-minute checklist (docs/TESTFLIGHT.md). The text carries no warning of its own. A build of the small gate (the daily build for the
       owner, testflight.yml gate small) says so in that last line: it is for the owner's own
       iPhone, not for testers (the owner's decision 10 of 18.11.2026).
   python3 testflight_notes.py upload --notes ... --build 28 --sha ... --bundle-id app.albumist.ios [--gate small]

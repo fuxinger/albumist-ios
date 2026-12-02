@@ -6,7 +6,8 @@ import AlbumistEngine
 /// MetricKit for the diagnostic report (owner, 19.11.2026: "Sollte auch noch Batterie
 /// verbraucht analysieren"): iOS sends Albumist's CPU and GPU time, time on screen and in the
 /// background, hangs and the reasons it ended the app in the background, at most once a day,
-/// and hang and CPU exception reports. Only their numbers are kept (`EnergyMetricsLog`,
+/// and hang, CPU exception and crash reports (of a crash only its kind: Mach exception type and
+/// signal, A58). Only their numbers are kept (`EnergyMetricsLog`,
 /// AlbumistEngine, the last week, `UserDefaults`); no call stacks, nothing about the photos, and
 /// nothing leaves the phone unless the user shares the report.
 ///
@@ -82,7 +83,12 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
             hangSeconds: (payload.hangDiagnostics ?? []).map { seconds($0.hangDuration) },
             cpuExceptionSeconds: (payload.cpuExceptionDiagnostics ?? []).map { seconds($0.totalCPUTime) },
             crashes: payload.crashDiagnostics?.count ?? 0,
-            diskWriteExceptions: payload.diskWriteExceptionDiagnostics?.count ?? 0
+            diskWriteExceptions: payload.diskWriteExceptionDiagnostics?.count ?? 0,
+            // A58: each crash's kind (exception type and signal only; no call stack, no
+            // termination text, no addresses).
+            crashKinds: (payload.crashDiagnostics ?? []).map {
+                EnergyMetricsLog.CrashKind.name(exceptionType: $0.exceptionType?.intValue, signal: $0.signal?.intValue)
+            }
         )
     }
 

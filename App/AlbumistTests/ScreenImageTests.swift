@@ -31,8 +31,10 @@ import AlbumistTestSupport
 /// The screens: welcome and access, start, suggestions, a suggestion, atlas, its share picture and
 /// a country, the library and the photo viewer, albums, history, settings, search empty and typed
 /// (chips, hits, "nicht erkannt"), the preview of a plan, its sorting show, its result and its
-/// receipt (the plan carried out on a library in memory). Each must show something of its own
-/// (`Screen.expected`) and fit the tall page (`RenderedScreen.overflow`), or it fails.
+/// receipt (the plan carried out on a library in memory), and the sheets "Anpassen" (I-03) and
+/// "Sortiert" (I-02) that Fuchs' iPhone found too long or unclear (second check of A101, K13:
+/// `ScreenImageTests+Sheets.swift`). Each must show something of its own (`Screen.expected`) and
+/// fit the tall page (`RenderedScreen.overflow`), or it fails.
 ///
 /// Language: `Text` takes its words from the view's locale, `String(localized:)` from the run's
 /// language (the test host's). So each run draws only the variants of its own language
@@ -45,7 +47,7 @@ import AlbumistTestSupport
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
         case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, atlasShare, country, library, photoViewer, albums,
-             history, settings, search, searchResults, plan, sortingShow, result, receipt
+             history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
 
         /// What only this screen's own content shows (an identifier "x.y", identifiers starting
         /// "x.", or words of a label): a screen that did not draw fails, even though the tab bar
@@ -71,6 +73,8 @@ struct ScreenImageTests {
             case .sortingShow: return ["show.skip"]
             case .result: return ["result.receipt"]
             case .receipt: return ["receipt.undo", trips[0], trips[1]]
+            case .adjust: return ["adjust.newAlbum", "adjust.otherAlbum"]
+            case .sorted: return ["sorted.settings", "learnMore.open"]
             }
         }
     }
@@ -280,6 +284,8 @@ extension ScreenImageTests {
             return libraryView(screen, model: model, plans: plans)
         case .plan, .result, .receipt, .sortingShow:
             return planView(screen, model: model, plans: plans)
+        case .adjust, .sorted:
+            return try sheetView(screen, model: model)
         }
     }
 

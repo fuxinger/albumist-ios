@@ -51,7 +51,8 @@ Es werden **keine Bildkopien** gespeichert. Wenige Werte liegen in `UserDefaults
 Kauf-Transaktionen, Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,
 Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-Abschnitte der
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
-MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, keine Aufrufstapel) sowie die Kennungen der von
+MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
+keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet).
 Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
 liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
@@ -84,8 +85,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
 ### Sensible Dokumente in Vorschauen
 Fotos von Bankkarten, Kontoauszügen, Ausweisen und medizinischen Dokumenten erscheinen nicht als
 Vorschau oder Titelbild, **wenn die Analyse sie erkannt hat** (`PreviewRank`, `PreviewPicker`;
-iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Zwiesel“ zeigte unter seinen acht
-Vorschaufotos eine DKB-Karte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
+iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte unter seinen acht
+Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) („Vorschauen und Titelbilder“). Im Zweifel wird ein
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
 Titelbilder in den Listen (Vorschläge, Startpaket, Alben, „Schon gefunden“, Tage der
@@ -190,7 +191,7 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 | Bereich | Ergebnis |
 |---|---|
 | Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ und ihres Reise-Films (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
-| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, Zahl der Fotos, Stromsparmodus und Wärme des iPhones; `FilmMeasurement`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
+| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, Zahl der Fotos, Stromsparmodus und Wärme des iPhones; `FilmMeasurement`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |
 | Käufe | Nur von Apple signierte Transaktionen (`.verified`) schalten frei; Test-Freischaltung existiert nur in Debug-Builds. |

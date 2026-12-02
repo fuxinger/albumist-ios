@@ -881,6 +881,66 @@
         }
       }
     },
+    "%lld %@ Videos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@videos@"
+          },
+          "substitutions" : {
+            "videos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Video"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Videos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@videos@"
+          },
+          "substitutions" : {
+            "videos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ video"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ videos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld %@ Fotos ergänzen" : {
       "localizations" : {
         "en" : {
@@ -1311,12 +1371,12 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto." : {
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo."
+            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the areas it shows."
           }
         }
       }
@@ -3371,26 +3431,6 @@
         }
       }
     },
-    "Angelegt wird erst mit „Album anlegen“." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is created until you tap “Create Album”."
-          }
-        }
-      }
-    },
-    "Ergänzt wird erst, wenn du in der Vorschau bestätigst." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is added until you confirm in the preview."
-          }
-        }
-      }
-    },
     "„%@“ anlegen" : {
       "localizations" : {
         "en" : {
@@ -4971,6 +5011,16 @@
         }
       }
     },
+    "Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
     "Name des neuen Albums" : {
       "localizations" : {
         "en" : {
@@ -5467,6 +5517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No albums yet"
+          }
+        }
+      }
+    },
+    "Keine weiteren Alben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other albums"
           }
         }
       }
@@ -6261,16 +6321,6 @@
         }
       }
     },
-    "Titel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Title"
-          }
-        }
-      }
-    },
     "Umbenannt" : {
       "localizations" : {
         "en" : {
@@ -6537,16 +6587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist recognizes your existing albums and adds to them instead of making duplicates."
-          }
-        }
-      }
-    },
-    "Vorhandenes Album ergänzen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to existing album"
           }
         }
       }
@@ -7961,16 +8001,6 @@
         }
       }
     },
-    "Anderes Album wählen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Another Album"
-          }
-        }
-      }
-    },
     "Album wählen" : {
       "localizations" : {
         "en" : {
@@ -8267,6 +8297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service. You choose this at first launch and can change it under “Refine places online”. Albumist never uploads your photos."
+          }
+        }
+      }
+    },
+    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The “Your World” map loads its map images from Apple, only for the areas it shows. Apple sees those areas and your device’s IP address, never a photo, a name, or a pin. You turn the map off under “Refine places online” too."
           }
         }
       }
@@ -10661,6 +10701,16 @@
         }
       }
     },
+    "Kein Foto wird hochgeladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo is ever uploaded."
+          }
+        }
+      }
+    },
     "Öffne Albumist, um die Vorschläge zu prüfen." : {
       "localizations" : {
         "en" : {
@@ -10757,16 +10807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist can’t read your photos right now. As soon as you allow access again, it continues where you left off. Your choices and your albums stay as they are."
-          }
-        }
-      }
-    },
-    "Dazu %@ teilweise sortiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus %@ partly sorted"
           }
         }
       }
@@ -11171,12 +11211,112 @@
         }
       }
     },
-    "Neues Album wählen" : {
+    "Wohin sollen die Fotos?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose New Album"
+            "value" : "Where should the photos go?"
+          }
+        }
+      }
+    },
+    "In ein neues Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into a new album"
+          }
+        }
+      }
+    },
+    "In dein Album „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into your album “%@”"
+          }
+        }
+      }
+    },
+    "In ein anderes Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into another album"
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos kommen dazu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto kommt dazu"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos kommen dazu"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo will be added"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos will be added"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Alle Fotos sind schon darin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already has all the photos"
           }
         }
       }
@@ -11452,66 +11592,6 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "Suggestion with %2$@ photos"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld %@ gemeinsame Fotos" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ gemeinsames Foto"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ gemeinsame Fotos"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ shared photo"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ shared photos"
                     }
                   }
                 }
@@ -15061,146 +15141,6 @@
         }
       }
     },
-    "Zuhause geändert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home changed"
-          }
-        }
-      }
-    },
-    "%lld Vorschläge passen nicht mehr und sind weggefallen." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorschlag passt nicht mehr und ist weggefallen."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorschläge passen nicht mehr und sind weggefallen."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld suggestion no longer fits and was removed."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld suggestions no longer fit and were removed."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld neue Vorschläge." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld neuer Vorschlag."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld neue Vorschläge."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new suggestion."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new suggestions."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld ausgewählte Vorschläge bleiben, wie du sie gewählt hast." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ausgewählter Vorschlag bleibt, wie du ihn gewählt hast."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ausgewählte Vorschläge bleiben, wie du sie gewählt hast."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld selected suggestion stays as you chose it."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld selected suggestions stay as you chose them."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "An deinen Alben in Fotos hat sich nichts geändert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing changed in your albums in Photos."
-          }
-        }
-      }
-    },
     "Wo du wohnst und welche Orte keine Reisen sind." : {
       "localizations" : {
         "en" : {
@@ -16011,12 +15951,22 @@
         }
       }
     },
-    "Alle %@" : {
+    "%@, alle anzeigen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All %@"
+            "value" : "%@, See All"
+          }
+        }
+      }
+    },
+    "Alle anzeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See All"
           }
         }
       }
@@ -16897,6 +16847,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your choice could not be saved. Free up some storage and try again."
+          }
+        }
+      }
+    },
+    "Dein Zuhause wurde geändert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your home was updated"
+          }
+        }
+      }
+    },
+    "Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions have been updated. Your albums are unchanged."
+          }
+        }
+      }
+    },
+    "Die Vorschläge wurden angepasst. Deine Auswahl und deine Alben bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions have been updated. Your selection and albums are unchanged."
+          }
+        }
+      }
+    },
+    "Deine Auswahl und deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your selection and your albums stay as they are."
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos sind teilweise sortiert: Sie liegen schon in einem passenden Album, aber noch nicht in allen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto ist teilweise sortiert: Es liegt schon in einem passenden Album, aber noch nicht in allen."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos sind teilweise sortiert: Sie liegen schon in einem passenden Album, aber noch nicht in allen."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo is partly sorted: it’s already in one matching album, but not yet in all of them."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos are partly sorted: they’re already in one matching album, but not yet in all of them."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

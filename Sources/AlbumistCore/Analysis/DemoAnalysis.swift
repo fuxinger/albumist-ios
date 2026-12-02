@@ -91,8 +91,10 @@ public enum DemoAnalysis {
         }
 
         /// The library against the table: every photo with a demo file name is an entry, and every
-        /// entry is in the library once. Nil when they agree. Read with file names (the check
-        /// after seeding, `AnalysedLibraryCheck` in the app).
+        /// entry is in the library. Nil when they agree. A photo that is there twice is not seen here
+        /// (the entries found are a set; second review of A100 1a-1c, round 2, N2): the count in the
+        /// app sees it (`AnalysedLibraryCheck.count`). Read with file names (the check after seeding,
+        /// `AnalysedLibraryCheck` in the app).
         public func coverage(of assets: [AssetSnapshot]) -> Refusal? {
             var found = Set<Int>()
             for asset in assets {

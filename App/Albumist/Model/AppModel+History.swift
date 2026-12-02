@@ -31,14 +31,17 @@ extension AppModel {
         // they say which are sensitive documents.
         guard !facts.isEmpty else { return [:] }
         await makeDatesAndRanksOffMain() // Design W3 H13: the history never makes the two tables on the main actor
-        let dates = creationDates, ranks = previewRanks
+        let dates = creationDates, ranks = previewRanks, facts = factsByID
         return await Task.detached(priority: .userInitiated) {
+            // A dark or blurred photo only after the others, as in the tab "Alben" (I-07).
+            let poorlyRated = { (id: AssetID) in PreviewPicker.isPoorlyRated(facts[id]) }
             var covers: [AlbumistID: PlanCovers.Mosaic] = [:]
             for plan in plans {
-                covers[plan.id] = PlanCovers.mosaic(of: plan, dates: dates, ranks: ranks)
+                covers[plan.id] = PlanCovers.mosaic(of: plan, dates: dates, ranks: ranks, poorlyRated: poorlyRated)
             }
             if let interrupted {
-                covers[interrupted.id] = PlanCovers.mosaic(of: interrupted, applied: false, dates: dates, ranks: ranks)
+                covers[interrupted.id] = PlanCovers.mosaic(of: interrupted, applied: false, dates: dates, ranks: ranks,
+                                                           poorlyRated: poorlyRated)
             }
             return covers
         }.value
@@ -50,9 +53,9 @@ extension AppModel {
     func receiptCovers(for plan: ChangePlan) async -> [String: PlanCovers.Cover]? {
         guard !facts.isEmpty else { return nil }
         await makeDatesAndRanksOffMain() // Design W3 H13: the receipt never makes the two tables on the main actor
-        let dates = creationDates, ranks = previewRanks
+        let dates = creationDates, ranks = previewRanks, facts = factsByID
         return await Task.detached(priority: .userInitiated) {
-            PlanCovers.albums(of: plan, dates: dates, ranks: ranks)
+            PlanCovers.albums(of: plan, dates: dates, ranks: ranks, poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
         }.value
     }
 
@@ -63,9 +66,10 @@ extension AppModel {
     func previewCovers(for plan: ChangePlan) async -> [String: PlanCovers.Cover]? {
         guard !facts.isEmpty else { return nil }
         await makeDatesAndRanksOffMain() // Design W3 H13: the preview never makes the two tables on the main actor
-        let dates = creationDates, ranks = previewRanks
+        let dates = creationDates, ranks = previewRanks, facts = factsByID
         return await Task.detached(priority: .userInitiated) {
-            PlanCovers.albums(of: plan, applied: false, dates: dates, ranks: ranks)
+            PlanCovers.albums(of: plan, applied: false, dates: dates, ranks: ranks,
+                              poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
         }.value
     }
 }

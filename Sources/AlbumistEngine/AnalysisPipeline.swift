@@ -2432,14 +2432,21 @@ public actor AnalysisPipeline {
         // decided on stays, even when the full analysis would not make it any more (review
         // minor: a decision must not lose its suggestion).
         var keptMatches: [AlbumistID: MatchResult] = [:]
+        var keptEarly = Set<AlbumistID>()
         if !early, let previous = try await latestProposals(), previous.isEarly,
            let decided = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
             for p in previous.proposals where !present.contains(p.id) && (decided[p.id] ?? .undecided) != .undecided {
                 suggestions.open.append(p)
+                keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
             }
         }
+        // One name in one area also beside what the user chose before (I-11): those keep their
+        // names, a new suggestion of the same name is numbered (nothing to do without them: the
+        // engine's names are told apart already).
+        suggestions.distinguishTitles(keeping: Set(held.map(\.id)).union(keptEarly), labels: Labels(settings.titleLanguage),
+                                      placeOf: ProposalEngine.lazyPlaces(of: facts))
         let tripSets = trips.map { Set($0.allAssetIDs) }
         let unlocated = Set(all.filter { $0.usableLocation == nil }.map(\.id))
         let found = suggestions, albums = inventory

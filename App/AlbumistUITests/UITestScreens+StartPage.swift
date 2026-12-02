@@ -35,10 +35,10 @@ extension UITestScreens {
             while !all.exists && swipes < 6 {
                 app.swipeUp()
                 swipes += 1
-                _ = all.waitForExistence(timeout: 1)
+                _ = all.waitUntilExists(timeout: 1)
                 all = allSuggestions(app, area: area)
             }
-            guard all.waitForExistence(timeout: timeout) else {
+            guard all.waitUntilExists(timeout: timeout) else {
                 print("UI_FACT \(what): no \"Alle N\" of an area on the start page; it shows \(facts(app))")
                 return false
             }
@@ -87,7 +87,7 @@ extension UITestScreens {
                 Cards.reach(starter, in: app)
                 starter.tap()
                 print("UI_STEP_OK \(what): Dein Startpaket")
-                return app.navigationBars["Vorschau"].waitForExistence(timeout: 30)
+                return app.navigationBars["Vorschau"].waitUntilExists(timeout: 30)
             }
             guard openList(app, what, timeout: 5) else {
                 print("UI_FACT \(what): neither \"Dein Startpaket\" nor \"Alle N\" on the start page")
@@ -110,12 +110,12 @@ extension UITestScreens {
         /// its cards only once they come near. Nil when none shows within `swipes` swipes.
         static func card(_ app: XCUIApplication, containing text: String, swipes: Int = 8) -> XCUIElement? {
             let card = cards(app).containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            if card.waitForExistence(timeout: 5) { return card }
+            if card.waitUntilExists(timeout: 5) { return card }
             var tries = 0
             while !card.exists && tries < swipes {
                 app.swipeUp()
                 tries += 1
-                _ = card.waitForExistence(timeout: 1)
+                _ = card.waitUntilExists(timeout: 1)
             }
             return card.exists ? card : nil
         }
@@ -126,7 +126,7 @@ extension UITestScreens {
         @discardableResult
         static func select(_ app: XCUIApplication, _ what: String) -> Bool {
             let select = app.buttons["suggestions.select"]
-            guard select.waitForExistence(timeout: 10) else {
+            guard select.waitUntilExists(timeout: 10) else {
                 print("UI_FACT \(what): no \"Auswählen\" in the list")
                 return false
             }
@@ -135,7 +135,7 @@ extension UITestScreens {
                 return false
             }
             select.tap()
-            return app.buttons["suggestions.selectAll"].waitForExistence(timeout: 5)
+            return app.buttons["suggestions.selectAll"].waitUntilExists(timeout: 5)
         }
 
         /// "N Alben anlegen" (`suggestions.createSelected`) while the list ticks.
@@ -156,7 +156,7 @@ extension UITestScreens {
             }
             print("UI_STEP_OK \(what): '\(create.label)'")
             create.tap()
-            return app.navigationBars["Vorschau"].waitForExistence(timeout: 30)
+            return app.navigationBars["Vorschau"].waitUntilExists(timeout: 30)
         }
     }
 
@@ -214,7 +214,7 @@ extension UITestScreens {
             }
             for swipe in 0...4 {
                 if swipe > 0 { app.swipeUp(velocity: .slow) }
-                guard photos.firstMatch.waitForExistence(timeout: swipe == 0 ? 3 : 1) else { continue }
+                guard photos.firstMatch.waitUntilExists(timeout: swipe == 0 ? 3 : 1) else { continue }
                 if let photo = photos.allElementsBoundByIndex.prefix(12).first(where: clear) { return photo }
             }
             return nil
@@ -296,7 +296,7 @@ extension UITestScreens {
             guard UITestWait.appears(sheet(app), "\(what): purchase sheet", timeout: 10, file: file, line: line) else { return false }
             for (identifier, name) in [("unlock.buy", "price button"), ("unlock.restore", "Kauf wiederherstellen"),
                                        ("unlock.redeem", "Code einlösen")] {
-                let shown = app.buttons[identifier].waitForExistence(timeout: 3)
+                let shown = app.buttons[identifier].waitUntilExists(timeout: 3)
                 print(shown ? "UI_STEP_OK \(what): \(name)" : "UI_STEP_MISSING \(what): \(name)")
                 XCTAssertTrue(shown, "\(what): the purchase sheet has no \(name) (\(identifier))", file: file, line: line)
             }
@@ -310,7 +310,7 @@ extension UITestScreens {
                               file: file, line: line)
             }
             let close = app.buttons["unlock.close"]
-            guard close.waitForExistence(timeout: 3) else {
+            guard close.waitUntilExists(timeout: 3) else {
                 print("UI_STEP_MISSING \(what): Schließen")
                 XCTFail("\(what): the purchase sheet has no \"Schließen\" (unlock.close)", file: file, line: line)
                 return false

@@ -68,10 +68,11 @@ class RefusedTests(unittest.TestCase):
                 self.assertIn("plutil -insert method -string app-store-connect x.plist", out)
         # The big gate's UI check also wants an empty report-only list (owner's decision 1.12.2026).
         gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        # "${red[@]}": --ui-red after a red UI flow (Build 53, test_workflows.py, Build53GateTests).
         self.assertEqual([line.strip() for line in gate.splitlines() if "ui_evidence.py gate" in line], [
-            "python3 .github/scripts/ui_evidence.py gate --smoke-only",
-            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15',
-            "python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers"])
+            'python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"'])
 
 
 class CheckTests(unittest.TestCase):

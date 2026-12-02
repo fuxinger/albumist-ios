@@ -1,0 +1,20 @@
+2026-12-02T04:50:40.5875690Z UI_LIVE <unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.
+2026-12-02T04:50:47.1398910Z UI_LIVE Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (468.369 seconds).
+2026-12-02T05:00:07.2733290Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' started.
+2026-12-02T05:00:09.7262290Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' passed (531.292 seconds).
+2026-12-02T05:00:09.7263080Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' started.
+2026-12-02T05:00:10.4027890Z <unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.
+2026-12-02T05:00:10.4082620Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (468.369 seconds).
+2026-12-02T05:00:10.4083180Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' started.
+2026-12-02T05:00:11.0390930Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' passed (180.264 seconds).
+2026-12-02T05:00:11.0391480Z 	 Executed 3 tests, with 1 failure (0 unexpected) in 1179.925 (1180.043) seconds
+2026-12-02T05:00:11.0391880Z Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' started.
+2026-12-02T05:00:11.0412700Z Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' passed (107.743 seconds).
+2026-12-02T05:00:11.0413270Z Test Case '-[AlbumistUITests.PerformanceUITests test2_LibraryScroll]' started.
+2026-12-02T05:00:11.0419610Z Test Case '-[AlbumistUITests.PerformanceUITests test2_LibraryScroll]' passed (62.542 seconds).
+2026-12-02T05:00:11.0420080Z Test Case '-[AlbumistUITests.PerformanceUITests test3_AnalysisTime]' started.
+2026-12-02T05:00:11.0429140Z Test Case '-[AlbumistUITests.PerformanceUITests test3_AnalysisTime]' passed (170.697 seconds).
+2026-12-02T05:00:11.0429970Z 	 Executed 6 tests, with 1 failure (0 unexpected) in 1520.907 (1521.049) seconds
+2026-12-02T05:00:11.0430350Z 	 Executed 6 tests, with 1 failure (0 unexpected) in 1520.907 (1521.054) seconds
+2026-12-02T05:00:11.0431350Z UI_VERDICT flow-full first: fail (an error was recorded; a test failed; a test suite failed; failures counted; result bundle: Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.)
+2026-12-02T05:00:18.3834840Z UI_RESULT flow-full fail

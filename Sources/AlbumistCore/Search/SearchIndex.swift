@@ -59,6 +59,8 @@ public struct SearchIndex: Sendable {
     /// source of truth as trips and suggestions (`HomeSettings.home(at:)` through `HomeContext`).
     let abroad: Bitset
     let vocabulary: SearchVocabulary
+    /// The videos (I-12): a count of nothing but videos says "Videos", not "Fotos".
+    let videos: Bitset
     /// Autocomplete candidates with their photo counts.
     private(set) var suggestionPool: [SuggestionCandidate] = []
 
@@ -77,6 +79,8 @@ public struct SearchIndex: Sendable {
         var count: Int
         /// Offered on the empty search field (`featuredSuggestions`).
         var startingPoint = true
+        /// Everything it finds is a video (`SearchSuggestion.videos`, I-12).
+        var videos = false
     }
 
     /// `namedPlaces`: the places the user named (`NamedPlace.resolve`), found by their names;
@@ -206,6 +210,7 @@ public struct SearchIndex: Sendable {
         self.favorites = favorites
         self.located = located
         self.postings = postings
+        videos = Bitset(count: sorted.count, positions: postings[.kind(.video)] ?? [])
         strongCategories = strong
         terms = termSets.keys.sorted()
         termPostings = terms.map { termSets[$0]! }
@@ -551,32 +556,26 @@ public struct SearchIndex: Sendable {
                                      merchantNames: [String: String], inventory: CollectionInventory) -> [SuggestionCandidate] {
         var pool: [SuggestionCandidate] = []
         for (key, name) in placeNames {
-            let n = postings[.place(key)]?.count ?? 0
-            if n > 0 { pool.append(.init(keys: [key], englishKeys: [], german: name, english: name, kind: .place, count: n)) }
+            pool += named([key], name, .place, postings[.place(key)])
         }
         // Places the user named: one entry for the place and an album made with its name, with
         // the photos the search then finds; a town of the same name stands for it. Not offered on
         // the empty search field, which starts from the library's towns and topics.
         for (key, name) in namedPlaces where placeNames[key] == nil {
-            let n = vocabulary.names[key].map { count(of: .any($0.map(\.criterion))) } ?? 0
-            if n > 0 {
-                pool.append(.init(keys: [key], englishKeys: [], german: name, english: name, kind: .place, count: n, startingPoint: false))
-            }
+            guard let names = vocabulary.names[key] else { continue }
+            pool += named([key], name, .place, photos(of: .any(names.map(\.criterion))), startingPoint: false)
         }
         for (code, names) in countryNames {
             let display = names.max { $0.value < $1.value }!.key
             let keys = Set(names.keys.map(SearchText.key) + [SearchText.key(CountryNames.name(code, english: false)), SearchText.key(CountryNames.name(code, english: true))])
-            let n = postings[.country(code)]?.count ?? 0
-            if n > 0 { pool.append(.init(keys: keys.sorted(), englishKeys: [], german: display, english: display, kind: .country, count: n)) }
+            pool += named(keys.sorted(), display, .country, postings[.country(code)])
         }
         for (key, name) in merchantNames {
-            let n = postings[.merchant(key)]?.count ?? 0
             let display = name.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-            if n > 0 { pool.append(.init(keys: [key], englishKeys: [], german: display, english: display, kind: .merchant, count: n)) }
+            pool += named([key], display, .merchant, postings[.merchant(key)])
         }
         for album in inventory.albums where !album.title.isEmpty && namedPlaces[SearchText.key(album.title)] == nil {
-            let n = postings[.album(album.id)]?.count ?? 0
-            if n > 0 { pool.append(.init(keys: [SearchText.key(album.title)], englishKeys: [], german: album.title, english: album.title, kind: .album, count: n)) }
+            pool += named([SearchText.key(album.title)], album.title, .album, postings[.album(album.id)])
         }
         // Topics, documents and media types that occur, under all their forms.
         let lexicon = SearchLexicon.shared
@@ -584,18 +583,42 @@ public struct SearchIndex: Sendable {
         for (key, forms) in lexicon.forms { for f in forms { formsByEntry[f.entry, default: []].append((key, f.language)) } }
         let evaluator = Evaluator(index: self, statuses: [:])
         for (i, entry) in lexicon.entries.enumerated() where entry.suggest && entry.kind != .status && entry.kind != .field {
-            let n = evaluator.evaluate(entry.criterion).all.cardinality
+            let found = evaluator.evaluate(entry.criterion).all
+            let n = found.cardinality
             guard n > 0, let forms = formsByEntry[i] else { continue }
             pool.append(.init(keys: forms.map(\.0).sorted(), englishKeys: Set(forms.filter { $0.1 == .english }.map(\.0)),
-                              german: entry.german, english: entry.english, kind: entry.kind, count: n))
+                              german: entry.german, english: entry.english, kind: entry.kind, count: n, videos: onlyVideos(found)))
         }
-        if let years = yearRange {
-            for y in years {
-                let n = evaluator.evaluate(.year(y)).all.cardinality
-                if n > 0 { pool.append(.init(keys: [String(y)], englishKeys: [], german: String(y), english: String(y), kind: .year, count: n)) }
-            }
+        for year in yearRange.map(Array.init) ?? [] {
+            pool += named([String(year)], String(year), .year, evaluator.evaluate(.year(year)).all)
         }
         return pool.sorted { $0.count != $1.count ? $0.count > $1.count : $0.german < $1.german }
+    }
+
+    /// The candidate of one name (a place, a country, a shop, an album), none without a photo.
+    private func named(_ keys: [String], _ name: String, _ kind: SearchToken.Kind, _ positions: [Int32]?) -> [SuggestionCandidate] {
+        guard let positions, !positions.isEmpty else { return [] }
+        return [SuggestionCandidate(keys: keys, englishKeys: [], german: name, english: name, kind: kind, count: positions.count,
+                                    videos: onlyVideos(positions))]
+    }
+
+    /// The same for the photos a criterion finds (a place the user named, a year).
+    private func named(_ keys: [String], _ name: String, _ kind: SearchToken.Kind, _ found: Bitset,
+                       startingPoint: Bool = true) -> [SuggestionCandidate] {
+        let count = found.cardinality
+        guard count > 0 else { return [] }
+        return [SuggestionCandidate(keys: keys, englishKeys: [], german: name, english: name, kind: kind, count: count,
+                                    startingPoint: startingPoint, videos: onlyVideos(found))]
+    }
+
+    /// Whether everything in `found` is a video (I-12): its count says "Videos", not "Fotos".
+    func onlyVideos(_ found: Bitset) -> Bool {
+        !found.isEmpty && found.isSubset(of: videos)
+    }
+
+    /// Whether every photo at these positions is a video; `false` for none.
+    func onlyVideos(_ positions: [Int32]) -> Bool {
+        !positions.isEmpty && positions.allSatisfy { videos.contains(Int($0)) }
     }
 
     /// Completions for the word being typed, from the user's own library, most photos first.
@@ -626,7 +649,8 @@ public struct SearchIndex: Sendable {
             let english = matching.allSatisfy(candidate.englishKeys.contains)
             let label = english ? candidate.english : candidate.german
             guard seen.insert(label.lowercased()).inserted else { continue }
-            result.append(SearchSuggestion(completion: String(text[..<start]) + label, label: label, kind: candidate.kind, count: candidate.count))
+            result.append(SearchSuggestion(completion: String(text[..<start]) + label, label: label, kind: candidate.kind, count: candidate.count,
+                                           videos: candidate.videos))
             if result.count == limit { break }
         }
         return result
@@ -639,12 +663,14 @@ public struct SearchIndex: Sendable {
         func take(_ kinds: Set<SearchToken.Kind>, _ n: Int) -> [SearchSuggestion] {
             suggestionPool.filter { kinds.contains($0.kind) && $0.startingPoint }.prefix(n).map {
                 let label = english ? $0.english : $0.german
-                return SearchSuggestion(completion: label, label: label, kind: $0.kind, count: $0.count)
+                return SearchSuggestion(completion: label, label: label, kind: $0.kind, count: $0.count, videos: $0.videos)
             }
         }
         var result = take([.place], 2) + take([.category], 2)
         if let year = yearRange?.upperBound, count(of: .year(year)) > 0 {
-            result.append(SearchSuggestion(completion: String(year), label: String(year), kind: .year, count: count(of: .year(year))))
+            let found = photos(of: .year(year))
+            result.append(SearchSuggestion(completion: String(year), label: String(year), kind: .year, count: found.cardinality,
+                                           videos: onlyVideos(found)))
         }
         result += take([.mediaType], 2) + take([.document], 1)
         return Array(result.prefix(limit))

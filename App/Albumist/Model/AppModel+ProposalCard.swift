@@ -13,18 +13,18 @@ extension AppModel {
     }
 
     /// The card of `proposal` as it stands: the user's decision and name for it, the photos taken
-    /// out of it, the folder for new albums. `typedTitle`: a name typed in the open suggestion
+    /// out of it or kept out of an album (`userOverrides`), the folder for new albums. `typedTitle`: a name typed in the open suggestion
     /// that is not stored yet (blank is no name).
     func proposalCard(for proposal: AlbumProposal, typedTitle: String? = nil) -> ProposalCardText {
         ProposalCardText(proposal: proposal, decision: shownDecision(for: proposal, typedTitle: typedTitle),
                          userTitle: typedTitle ?? userTitles[proposal.id], match: match(for: proposal),
-                         inventory: inventory, removed: removedFromProposals[proposal.id] ?? [],
+                         inventory: inventory, removed: removedFromProposals[proposal.id] ?? [], overrides: userOverrides,
                          hidesPreview: previewHidden(for: proposal),
                          rootFolderTitle: settings.rootFolderTitle, words: proposalWords)
     }
 
     /// The user's decision as the card shows it. A name typed in the open suggestion is the new
-    /// album's name, also over one chosen before under "Anpassen" ("Neues Album wählen" stores it
+    /// album's name, also over one chosen before under "Anpassen" ("Fertig" stores it
     /// with the decision, where it would win over the field: second review of design wave 1);
     /// with the field blank there is no name yet.
     private func shownDecision(for proposal: AlbumProposal, typedTitle: String?) -> ProposalDecision? {
@@ -34,7 +34,8 @@ extension AppModel {
     }
 
     /// The photos a cover of `proposal` tries, best first (`PreviewPicker.coverCandidates`): its
-    /// own cover, then favourites (`favorites`), then the newest analysed photos; never a
+    /// own cover, then favourites (`favorites`), then the newest analysed photos, those Vision
+    /// rates poorly (dark, blurred) after the others; never a
     /// screenshot, a document or a sensitive photo, and none it no longer holds. Kept per
     /// suggestion until its photos, its cover or the photos' facts change
     /// (`CoverCandidatesCache`): the start page and the list ask for every card in each pass of
@@ -48,8 +49,11 @@ extension AppModel {
                                                  cover: proposal.coverAssetID, favorites: favorites)
         return CoverCandidatesCache.shared.candidates(of: proposal.id, from: source, dates: dates, ranks: ranks) {
             MainThreadWatch.shared.section("cover candidates") {
-                PreviewPicker.coverCandidates(proposal.assetIDs.subtracting(removed), cover: coverID(for: proposal),
-                                              dates: dates, ranks: ranks, favorites: favorites)
+                // A dark or blurred photo only when no better one is there (I-07).
+                let facts = factsByID
+                return PreviewPicker.coverCandidates(proposal.assetIDs.subtracting(removed), cover: coverID(for: proposal),
+                                                     dates: dates, ranks: ranks, favorites: favorites,
+                                                     poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
             }
         }
     }

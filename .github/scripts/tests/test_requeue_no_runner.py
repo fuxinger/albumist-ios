@@ -160,6 +160,27 @@ class RealRunTests(unittest.TestCase):
         self.assertEqual(decide(api), requeue_no_runner.Decision(
             True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
 
+    def test_b_a_group_red_while_waiting_for_its_build_stops_the_restart(self):
+        # Derived (second review B3, M1, a documented limit): after "Re-run failed jobs" by hand, "UI build has a Mac" is
+        # carried over and the groups start beside their build; when that build then gets no runner, they end red in
+        # their step "Wait for the UI build" (wait_build.py done) after their first steps ran. The guard does not tell
+        # that step from a test: no automatic restart, a person re-runs (docs/TESTFLIGHT.md, B3). Rare: a build red with
+        # a Mac, a re-run by hand, and then no runner for the build.
+        api = Api(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        build = api.job("UI build")
+        at = "2026-11-30T15:08:00Z"
+        steps = [{"name": name, "status": "completed", "conclusion": "success", "started_at": at}
+                 for name in ("Set up job", "Note when the job started", "Select pinned Xcode",
+                              "Boot simulator (in the background)")]
+        steps += [{"name": "Wait for the UI build", "status": "completed", "conclusion": "failure", "started_at": at}]
+        api.jobs().append(dict(build, id=build["id"] + 2, conclusion="failure", runner_id=1000007001,
+                               name="UI device conditions [device app c6f6ade6a6e7 tests 6f058671700b]",
+                               runner_name="GitHub Actions 1000007001", labels=["xcode-27"], steps=steps))
+        found = decide(api)
+        self.assertFalse(found.requeue)
+        self.assertIn("after its steps had started", found.reason)
+
     def test_b_as_read_hours_later_it_is_outdated(self):
         self.assertEqual(decide(Api(B)).reason, "pull request #53 is at 7fa65648 now, this run tested 8ce5c6a8: an outdated "
                                                 "state is never restarted (ui-supersede.yml cancels such runs)")

@@ -11,15 +11,22 @@ UI build"):
 
   started  Job "UI build has a Mac" (Linux), which the groups need instead of the build: ends green once the build
            has a Mac (running) or has ended green, so no group asks for a Mac before its build has one. Else four
-           groups could take the free Macs and wait for a build that waits for a Mac. Red when the build ended
-           otherwise (no runner, failed, cancelled): then no group starts, as before.
+           groups could take the free Macs and wait for a build that waits for a Mac. Red when it finds the build
+           ended otherwise (no runner, failed, cancelled): then no group starts, as before. A build that ends red
+           after this job saw it running finds its groups started; they end red with it (a few Mac minutes each,
+           run 46921210017).
   done     Step "Wait for the UI build" of a group, while its simulator boots: green once the build ended green; red
-           when it ended otherwise (no test ran in this group, the build's own job says why).
+           when it ended otherwise (no test ran in this group, the build's own job says why). Red too when the build
+           of this attempt still has no Mac after QUEUED_LIMIT although this group has one: that happens only when
+           "Re-run failed jobs" by hand carried "UI build has a Mac" over from an earlier attempt and started the
+           groups beside their build (second review B3, M1); the group frees its Mac instead of holding it for an
+           hour while the build may wait for exactly that Mac.
 
-Fails closed: a build job missing, more than one, or no readable answer until the limit ends the wait red. Both are
-machinery for earlier_attempts.py (no test ran), and "UI build has a Mac" only waits (requeue_no_runner.py WATCHED:
-its red never stops the restart of a build that got no runner). Each read is one try of at most READ_TIMEOUT seconds a
-page. Prints UI_BUILD_WAIT lines: what it waited for, how long, how many reads (the job summary gets the same).
+Fails closed: a build job missing (after MISSING_GRACE: GitHub may list it a moment after this job), more than one,
+or no readable answer until the limit ends the wait red. Both are machinery for earlier_attempts.py (no test ran), and
+"UI build has a Mac" only waits (requeue_no_runner.py WATCHED: its red never stops the restart of a build that got no
+runner). Each read is one try of at most READ_TIMEOUT seconds a page. Prints UI_BUILD_WAIT lines: what it waited
+for, how long, how many reads (the job summary gets the same).
 
 Usage: wait_build.py started|done [--limit seconds] [--poll seconds]
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_API_URL, GITHUB_STEP_SUMMARY.
@@ -40,10 +47,17 @@ WAITING = ("queued", "waiting", "pending", "requested")
 LIMITS = {"started": 150 * 60, "done": 60 * 60}
 # started: every second counts (the groups start after it); done: the boot takes longer than the build anyway.
 POLLS = {"started": 10, "done": 30}
-# After 10 min (the build waits for a Mac that other runs hold, or gets none, Z28) every 30 s: the token of a run
-# shares 1,000 API calls an hour with every run of this repository (mac_queue.py, ui_evidence.py), so a wait of an
-# hour reads about 160 times instead of 360.
+# After 10 min (the build waits for a Mac that other runs hold, or gets none, Z28) every 30 s: the token's calls of
+# the hour are shared with every job and run of this repository (mac_queue.py, ui_evidence.py, ui_replace.py), so a
+# wait of an hour reads about 160 times instead of 360. The API answered with 5,000 calls an hour on 2.12.2026
+# (MAC_QUEUE_API_CALLS ... left in the hour: 4977, run 46912414660); GitHub documents 1,000 for some tokens, so
+# the waits stay sparing.
 SLOW_AFTER, SLOW_POLL = 10 * 60, 30
+# done: the longest a group with a Mac waits for a build of its attempt that has none (M1 above); in a run that
+# starts the groups as designed the build always has its Mac before them, so this never ends a healthy wait.
+QUEUED_LIMIT = 5 * 60
+# Both: how long a missing "UI build" counts as not listed yet (never seen; second review B3) before the wait fails.
+MISSING_GRACE = 2 * 60
 READ_TIMEOUT = 20
 PAGES = 3
 
@@ -54,10 +68,11 @@ def build_jobs(jobs):
 
 
 def state(jobs, mode):
-    """('wait' | 'go' | 'red', what) for the jobs of this attempt. `mode`: started or done."""
+    """('wait' | 'queued' | 'missing' | 'go' | 'red', what) for the jobs of this attempt. `mode`: started or done.
+    queued: the build has no Mac yet; missing: no build job listed (wait() decides how long either may last)."""
     found = [job for job in build_jobs(jobs) if job.get("conclusion") != "skipped"]
     if not found:
-        return "red", f"no job \"{BUILD}\" in this run attempt"
+        return "missing", f"no job \"{BUILD}\" in this run attempt"
     if len(found) > 1:
         return "red", f"{len(found)} jobs \"{BUILD}\" in this run attempt: {', '.join(j['name'] for j in found)}"
     job = found[0]
@@ -68,7 +83,7 @@ def state(jobs, mode):
         runner = "" if job.get("runner_name") or job.get("steps") else ", no runner"
         return "red", f"{job['name']} ended {conclusion}{runner}"
     if status in WAITING:
-        return "wait", f"{job['name']} {status}"
+        return "queued", f"{job['name']} {status}"
     if mode == "started":
         return "go", f"{job['name']} has a Mac ({job.get('runner_name') or status}, since {job.get('started_at') or '?'})"
     return "wait", f"{job['name']} {status}"
@@ -76,17 +91,32 @@ def state(jobs, mode):
 
 def wait(mode, read, limit, poll, sleep=time.sleep, clock=time.monotonic):
     """(exit status, lines to print). `read()` gives the jobs of this run attempt; an error is one unreadable read."""
-    start, reads, errors, last = clock(), 0, 0, ""
+    start, reads, errors, last, queued_since = clock(), 0, 0, "", None
     while True:
         reads += 1
         try:
             verdict, what = state(read(), mode)
         except Exception as error:  # noqa: BLE001 - read again until the limit, then fail closed
             errors += 1
-            verdict, what = "wait", f"unreadable ({error})"
+            verdict, what = "unreadable", f"unreadable ({error})"
         last = what
         waited = clock() - start
         counted = f"waited {waited:.0f} s, {reads} reads" + (f", {errors} unreadable" if errors else "")
+        # How long the build has been without a Mac in a row; an unreadable read keeps the count.
+        if verdict == "queued":
+            queued_since = waited if queued_since is None else queued_since
+        elif verdict != "unreadable":
+            queued_since = None
+        if mode == "done" and verdict == "queued" and waited - queued_since >= QUEUED_LIMIT:
+            return 1, [f"UI_BUILD_WAIT done red: {what} for {(waited - queued_since) / 60:.0f} min while this group "
+                       f"has a Mac; {counted}",
+                       f"::error title=UI build::{what}: the UI build of this run attempt has no Mac after "
+                       f"{QUEUED_LIMIT // 60} min, but this group has one (\"Re-run failed jobs\" by hand started the "
+                       "groups beside their build). The group ends to free its Mac; no test ran here. Re-run the "
+                       "failed jobs again once the UI build has run (docs/TESTFLIGHT.md, B3)."]
+        if verdict == "missing" and waited >= MISSING_GRACE:
+            return 1, [f"UI_BUILD_WAIT {mode} red: {what} after {MISSING_GRACE // 60} min; {counted}",
+                       f"::error title=UI build::{what} after {MISSING_GRACE // 60} min: no test ran here."]
         if verdict == "go":
             return 0, [f"UI_BUILD_WAIT {mode}: {what}; {counted}"]
         if verdict == "red":

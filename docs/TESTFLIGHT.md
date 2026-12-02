@@ -662,7 +662,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
 | Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
-| „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
+| „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
@@ -1116,7 +1116,9 @@ Mac, während der frühere 46748528487 auch noch wartete.
   alle 10 Minuten und vor der Freigabe wieder alles. Am 1.12. abends nachgespielt: 12 Abrufe beim Start, 83 in 39 Min.
   Warten; drei wartende Läufe zugleich brauchen rund 380 je Stunde. Laut GitHub hat das Token 1.000 Abrufe je Stunde
   und Repository; die Logs vom 1.12. passen nur knapp dazu. Wie viele der Stunde übrig sind, steht deshalb in
-  `MAC_QUEUE_API_CALLS` und wird nach dem Merge gemessen (R2-M1).
+  `MAC_QUEUE_API_CALLS` und wird nach dem Merge gemessen (R2-M1). Gemessen am 2.12.: Die API gab dem Token 5.000
+  Abrufe je Stunde (`MAC_QUEUE_API_CALLS 4 (left in the hour: 4977)`, Lauf 46912414660); gerechnet wird weiter
+  sparsam, falls GitHub die kleinere Zahl wieder anwendet.
 - **Grenzen** (Zweitprüfung, Runde 1; selten oder ohne Wirkung auf Tore):
   - „UI known red“ und die Linux-Kerntests von `ui.yml` brauchen den Plan-Job und starten erst nach dem Warten; ein
     schon bekannt roter Lauf wartet seine Reihe ab und meldet sich dann (M2b). Spätere volle Läufe warten hinter ihm,
@@ -1156,17 +1158,23 @@ Mac, während der frühere 46748528487 auch noch wartete.
   und auf einen Build warten, der selbst auf einen Mac wartet. Erwartet: rund 3 Minuten weniger je vollem Lauf; eine
   Gruppe gewinnt nichts, solange Build, macOS-Job und vier Gruppen zusammen sechs Macs wären (die Messung vorher und
   nachher steht im PR).
-  Endet der Build nicht grün (kein Mac, Fehler, Abbruch), wird „UI build has a Mac“ rot und keine Gruppe startet, wie
-  bisher; in einer schon gestarteten Gruppe wird „Wait for the UI build“ rot (kein Test lief, der Build-Job sagt warum).
-  Beide Schritte zählen als Technik (`earlier_attempts.py`), und ein Rot von „UI build has a Mac“ verhindert den
-  Neustart eines Builds ohne Mac nicht (`requeue_no_runner.py`). Fehlt der Build-Job, gibt es zwei, oder antwortet die
+  Endet der Build ohne Mac (Z28) oder abgebrochen, bevor er lief, wird „UI build has a Mac“ rot und keine Gruppe
+  startet, wie bisher. Endet er rot, nachdem er seinen Mac hatte (etwa ein Übersetzungsfehler), sind die Gruppen schon
+  gestartet: Ihr Schritt „Wait for the UI build“ wird rot, sobald der Build rot ist (kein Test lief, der Build-Job sagt
+  warum). Das kostet je Gruppe die Minuten bis dahin, im Beweislauf 46921210017 rund 3 bis 5 Mac-Minuten je Gruppe,
+  vorher 0 (Zweitprüfung B3, K2). Beide Schritte zählen als Technik (`earlier_attempts.py`), und ein Rot von „UI build
+  has a Mac“ verhindert den Neustart eines Builds ohne Mac nicht (`requeue_no_runner.py`). Gibt es zwei Build-Jobs, fehlt er auch nach 2 Minuten noch, oder antwortet die
   API bis zur Grenze nicht (150 bzw. 60 Minuten), ist das Warten rot. Gelesen wird alle 10 s (nach 10 Minuten alle
   30 s, die API-Abfragen des Tokens teilen sich alle Läufe) bzw. alle 30 s; die Zeile `UI_BUILD_WAIT` nennt die
   Wartezeit und die Zahl der Abfragen. In `ui-late` (braucht den Build selbst) endet der Schritt nach einer Abfrage.
   Grenze: Startet jemand nach einem Build, der mit Mac rot endete (etwa der Upload seiner Produkte), „Re-run failed
-  jobs“, bleibt „UI build has a Mac“ aus dem früheren Versuch grün; die Gruppen holen sich dann gleich Macs und warten
-  dort auf den neuen Build (höchstens 60 Minuten). Den Neustart eines Builds ohne Mac (Z28) betrifft das nicht: Dort
-  ist „UI build has a Mac“ rot und läuft mit.
+  jobs“, bleibt „UI build has a Mac“ aus dem früheren Versuch grün; die Gruppen holen sich dann gleich Macs neben
+  ihrem neuen Build. Bekommt der Build so binnen 5 Minuten keinen Mac, endet jede schon gestartete Gruppe rot
+  (`UI_BUILD_WAIT done red: … for 5 min while this group has a Mac`), statt bis zu 60 Minuten einen Mac zu halten,
+  auf den der Build vielleicht wartet (Zweitprüfung B3, M1); dann noch einmal „Re-run failed jobs“, sobald der Build
+  gelaufen ist. Bekommt der Build dabei gar keinen Mac, startet `ui-requeue.yml` ihn nicht von selbst neu (die roten
+  Gruppen haben Schritte begonnen); dann von Hand. Den Neustart eines Builds ohne Mac aus Versuch 1 (Z28) betrifft das
+  nicht: Dort ist „UI build has a Mac“ rot und läuft mit.
 - **Mac-Beweis für die UI-Maschinerie** (`mac-proof.yml`, Modus `ui`; `ui_tests.py watch`): ein Mac, nur eine
   UI-Testklasse, keine Tore. Der Beweis schaut dem frisch gestarteten Simulator feste Minuten zu (`SIM_WATCH`-Zeilen mit
   den fleißigsten Prozessen), lässt die Tests laufen und kann danach (Eingabe `control`) den Simulator löschen, neu

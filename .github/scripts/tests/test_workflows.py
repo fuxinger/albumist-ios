@@ -1525,10 +1525,12 @@ class ReplacementWiringTests(unittest.TestCase):
         }
 
     @staticmethod
-    def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None):
+    def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None,
+                started=None):
         github = dict(ctx["github"], run_attempt=attempt, job="ui-watch")
-        # build-started (B3) as the build: green once it has a Mac, so here green or not with it.
-        needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build}, "build-started": {"result": build}}
+        # build-started (B3) as the build: green once it has a Mac, so here green or not with it, unless `started`.
+        needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build},
+                 "build-started": {"result": started or build}}
         if watch is not None:
             needs["ui-watch"] = watch
         return dict(ctx, github=github, needs=needs, first_group=first, vars={} if switch is None else {"UI_REPLACE_LOST": switch})
@@ -1544,6 +1546,10 @@ class ReplacementWiringTests(unittest.TestCase):
             # #75 (46848285102): the UI build got no Mac; no group ran, nothing to replace (ui-requeue.yml restarts).
             "UI build without a Mac": (dict(build="cancelled"), False),
             "UI build red": (dict(build="failure"), False),
+            # Second review B3, K1: "UI build has a Mac" red (API unreadable, its runner lost) and the build green: no
+            # group started; the watcher would read for 72 min and hold the verdict.
+            "UI build has a Mac red, the build green": (dict(started="failure"), False),
+            "UI build has a Mac cancelled, the build green": (dict(started="cancelled"), False),
             "documentation only, every group green already, Dependabot (no plan)": (dict(build="skipped"), False),
             "Dependabot": (dict(build="skipped", plan="skipped"), False),
             "every group after core-macos (ui-late)": (dict(first="none"), False),
@@ -1586,7 +1592,7 @@ class ReplacementWiringTests(unittest.TestCase):
                     self.assertEqual(bool(gh_expr(ui, context)), False if proof else bool(gh_expr(old, context)))
 
     def test_verdict_and_summary_wait_for_the_replacement(self):
-        self.assertEqual(job_field(self.ui, "ui-watch", "needs"), "plan, build")
+        self.assertEqual(job_field(self.ui, "ui-watch", "needs"), "plan, build, build-started")
         self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, ui-watch")
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
         self.assertEqual(sorted(verdict), sorted(["plan", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
@@ -2533,6 +2539,15 @@ class BuildWaitTests(unittest.TestCase):
         # The wait comes after the background boot and before the build products are downloaded.
         self.assertLess(shared.index("Boot simulator (in the background)"), shared.index("Wait for the UI build"))
         self.assertLess(shared.index("Wait for the UI build"), shared.index("Download build products"))
+
+    def test_the_upload_names_the_wait_steps_as_they_are(self):
+        # earlier_attempts.py counts both waits as machinery (no test ran), by name: a renamed step must fail here.
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        for job, step in (("ui", "Wait for the UI build"), ("build-started", "Wait until the UI build has a Mac")):
+            with self.subTest(step=step):
+                self.assertIn(f"      - name: {step}\n", job_blocks(self.ui)[job])
+                self.assertIn(step, earlier_attempts.MACHINERY_STEPS)
 
 
 if __name__ == "__main__":

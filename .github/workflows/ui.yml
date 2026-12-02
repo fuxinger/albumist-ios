@@ -1031,11 +1031,14 @@ jobs:
     # no Mac ("not acquired") to ui-replace, once, byte for byte the plan's entry. A healthy run: done in a minute or
     # two (every group has its Mac); no Mac job, and the verdict waits for the groups anyway. Never in a TestFlight
     # run (release), a run by hand (except the Mac proof, input replace_proof), the nightly run, a draft, a fork or a
-    # Dependabot pull request (no plan, no build). Off with the repository variable UI_REPLACE_LOST=off.
+    # Dependabot pull request (no plan, no build). Off with the repository variable UI_REPLACE_LOST=off. Not when
+    # "UI build has a Mac" (BAU-LISTE B3) is red: then no group started, and nothing is left to watch (second review
+    # B3, K1: it would read for its whole limit of 72 min, and the verdict with it).
     name: UI groups without a Mac (replace once, Z28)
-    needs: [plan, build]
+    needs: [plan, build, build-started]
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && vars.UI_REPLACE_LOST != 'off' && github.run_attempt == '1'
+      ${{ !cancelled() && needs.build.result == 'success' && needs.build-started.result == 'success'
+      && vars.UI_REPLACE_LOST != 'off' && github.run_attempt == '1'
       && !inputs.release && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'
       && ((github.event_name == 'pull_request' && !github.event.pull_request.draft && !github.event.pull_request.head.repo.fork)
       || (github.event_name == 'workflow_dispatch' && inputs.replace_proof)) }}

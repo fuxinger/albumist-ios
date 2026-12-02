@@ -92,7 +92,7 @@ class StateTests(unittest.TestCase):
         for mode in ("started", "done"):
             with self.subTest(mode=mode):
                 self.assertEqual(wait_build.state(jobs("ui-46912414660-attempt-2-queued"), mode),
-                                 ("wait", "UI build queued"))
+                                 ("queued", "UI build queued"))
 
     def test_a_running_build_lets_only_the_groups_start(self):
         # The queued build of attempt 2 as GitHub lists it once a Mac took it (status in_progress, a runner name).
@@ -118,7 +118,7 @@ class StateTests(unittest.TestCase):
     def test_no_build_job_or_two_fail_closed(self):
         # The TestFlight run before its UI flow is listed: only the skipped fast-gate call.
         self.assertEqual(wait_build.state(jobs("testflight-46916890340-early"), "started"),
-                         ("red", "no job \"UI build\" in this run attempt"))
+                         ("missing", "no job \"UI build\" in this run attempt"))
         both = testflight_jobs() + changed([j for j in testflight_jobs() if j["name"] == "UI flow / UI build"],
                                            "UI flow / UI build", name="UI smoke test (fast gate) / UI build")
         verdict, what = wait_build.state(both, "done")
@@ -127,7 +127,7 @@ class StateTests(unittest.TestCase):
 
     def test_a_skipped_build_is_no_build(self):
         skipped = changed(jobs("ui-46866312711-attempt-2"), "UI build", conclusion="skipped")
-        self.assertEqual(wait_build.state(skipped, "started")[0], "red")
+        self.assertEqual(wait_build.state(skipped, "started")[0], "missing")
 
     def test_only_the_job_named_ui_build_counts(self):
         names = [j["name"] for j in jobs("ui-46866312711-attempt-2")]
@@ -176,11 +176,63 @@ class WaitTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith("::error title=UI build::no green \"UI build\" within 0 min"), lines)
 
     def test_a_long_wait_reads_every_30_s_after_10_min(self):
-        # The token's 1,000 calls an hour are shared by every run of the repository (a build waiting an hour for a Mac).
+        # The token's calls of the hour are shared by every run of the repository (a build waiting an hour for a Mac).
         status, lines, clock = run("started", [jobs("ui-46912414660-attempt-2-queued")], limit=700, poll=10)
         self.assertEqual(status, 1)
         self.assertEqual(clock.slept, [10] * 60 + [30, 30, 30, 10])
         self.assertIn("still UI build queued after 700 s; waited 700 s, 65 reads", lines[0])
+
+    def test_done_frees_the_mac_when_its_build_has_none_for_5_min(self):
+        # Second review B3, M1: "Re-run failed jobs" by hand after a build red with a Mac carries "UI build has a Mac"
+        # over, so the groups start beside their build, which may wait for exactly their Macs. The state a group sees
+        # then is the saved answer of PR #81's restart: its UI build queued again.
+        queued = jobs("ui-46912414660-attempt-2-queued")
+        status, lines, clock = run("done", [queued], limit=3600, poll=30)
+        self.assertEqual(status, 1)
+        self.assertEqual(clock.slept, [30] * 10)
+        self.assertEqual(lines[0], "UI_BUILD_WAIT done red: UI build queued for 5 min while this group has a Mac; "
+                                   "waited 300 s, 11 reads")
+        self.assertTrue(lines[1].startswith("::error title=UI build::UI build queued: the UI build of this run attempt "
+                                            "has no Mac after 5 min, but this group has one"), lines)
+        self.assertIn("Re-run the failed jobs again once the UI build has run", lines[1])
+
+    def test_done_waits_on_when_the_build_gets_its_mac_within_5_min(self):
+        queued = jobs("ui-46912414660-attempt-2-queued")
+        running = changed(queued, "UI build", status="in_progress", runner_name="GitHub Actions 1")
+        green = changed(running, "UI build", status="completed", conclusion="success")
+        status, lines, clock = run("done", [queued] * 9 + [running] * 9 + [green], limit=3600, poll=30)
+        self.assertEqual(status, 0)
+        self.assertIn("waited 540 s, 19 reads", lines[0])
+        # The count starts again: a build without a Mac twice for 4.5 min is no 5 min in a row.
+        status, _, _ = run("done", [queued] * 10 + [running] + [queued] * 10 + [green], limit=3600, poll=30)
+        self.assertEqual(status, 0)
+
+    def test_an_unreadable_read_keeps_the_count_of_a_build_without_a_mac(self):
+        queued = jobs("ui-46912414660-attempt-2-queued")
+        status, lines, _ = run("done", [queued] * 5 + [OSError("HTTP 502")] + [queued], limit=3600, poll=30)
+        self.assertEqual(status, 1)
+        self.assertIn("queued for 5 min", lines[0])
+        self.assertIn("11 reads, 1 unreadable", lines[0])
+
+    def test_started_waits_for_a_build_without_a_mac_as_long_as_it_takes(self):
+        # The build may wait for a Mac that other runs hold; the groups have none yet, so no limit but the job's.
+        status, lines, clock = run("started", [jobs("ui-46912414660-attempt-2-queued")], limit=1200, poll=10)
+        self.assertEqual(status, 1)
+        self.assertIn("still UI build queued after 1200 s", lines[0])
+
+    def test_a_missing_build_is_read_again_for_2_min(self):
+        # Second review B3: GitHub might list the build a moment after this job (never seen); before, the first read
+        # ended it red at once and no group started.
+        early, listed = jobs("testflight-46916890340-early"), testflight_jobs()
+        status, lines, clock = run("started", [early] * 12 + [listed], limit=9000, poll=10)
+        self.assertEqual((status, clock.slept), (0, [10] * 12))
+        self.assertIn("waited 120 s, 13 reads", lines[0])
+        status, lines, _ = run("done", [early], limit=3600, poll=30)
+        self.assertEqual(status, 1)
+        self.assertEqual(lines[0], "UI_BUILD_WAIT done red: no job \"UI build\" in this run attempt after 2 min; "
+                                   "waited 120 s, 5 reads")
+        self.assertEqual(lines[1], "::error title=UI build::no job \"UI build\" in this run attempt after 2 min: no test "
+                                   "ran here.")
 
     def test_unreadable_until_the_limit_fails_closed(self):
         status, lines, _ = run("done", [OSError("HTTP 403 rate limit")], limit=60, poll=30)
@@ -193,6 +245,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual(wait_build.LIMITS, {"started": 9000, "done": 3600})
         self.assertEqual(wait_build.POLLS, {"started": 10, "done": 30})
         self.assertEqual((wait_build.SLOW_AFTER, wait_build.SLOW_POLL), (600, 30))
+        self.assertEqual((wait_build.QUEUED_LIMIT, wait_build.MISSING_GRACE), (300, 120))
 
     def test_main_reads_this_attempt_and_writes_the_summary(self):
         seen = {}

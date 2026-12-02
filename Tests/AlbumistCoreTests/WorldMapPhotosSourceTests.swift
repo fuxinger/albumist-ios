@@ -76,6 +76,21 @@ struct WorldMapFilmSourceTests {
         #expect(map.contains("if let shown = shownCamera, Self.same(shown, camera) { return }"))
     }
 
+    /// The eighth recording (2.12.2026): the line thick behind the pen and thin at it while the camera came down, and
+    /// the wash around a meadow photo black in its lower third. The rules are tested on Linux (`FilmLineRedraw`) and
+    /// drawn by Core Image on the Mac (`FilmPictureCutTests`); this keeps the app on them.
+    @Test func theLineAndTheWashKeepTheirLook() throws {
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera)", in: map))
+        #expect(show.contains("redraw.whole(at: camera.distance)"))
+        #expect(show.contains("guard changes || (whole && tip > 0 && opacity > 0) else { continue }"))
+        #expect(show.contains("let changed = !whole && opacity == opacities[index] ? Self.grown("))
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"), keepStrings: true)
+        let soft = try #require(AppSource.body(of: "nonisolated static func soft", in: pictures))
+        #expect(soft.contains("\"CIExposureAdjust\""), "darker by a share of each colour's light")
+        #expect(!soft.contains("kCIInputBrightnessKey"), "a brightness takes the same off every colour: the dark ones go black")
+    }
+
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)"))

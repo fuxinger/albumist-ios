@@ -156,7 +156,10 @@ enum FilmPictureCut {
 
     /// The photo as a soft wash of its own colours, about a hundred pixels tall: shown over the whole screen it is
     /// blurred enough that no edge of it shows (the fifth recording, M3: the map went black around the growing photo,
-    /// five times a film, "wie ein Blitz").
+    /// five times a film, "wie ein Blitz"). A little darker than the photo, by `softening` stops of light: every colour
+    /// keeps its share (the eighth recording: a brightness of -0.1 took a tenth of white off every colour in Core
+    /// Image's linear light, and the lower third around a meadow photo went black, as a model of it showed to a few
+    /// levels).
     nonisolated static func soft(_ image: UIImage) -> UIImage? {
         guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 0 else { return nil }
         let scale = 112 / CGFloat(max(cgImage.width, cgImage.height))
@@ -164,11 +167,15 @@ enum FilmPictureCut {
         let extent = small.extent.integral
         let soft = small.clampedToExtent()
             .applyingGaussianBlur(sigma: 7)
-            .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: -0.1, kCIInputSaturationKey: 1.1])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.1])
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: softening])
             .cropped(to: extent)
         guard let output = CIContext().createCGImage(soft, from: extent) else { return nil }
         return UIImage(cgImage: output)
     }
+
+    /// How many stops of light the wash is darker than its photo: a little under a fifth less light.
+    static let softening = -0.3
 
     /// The part of an image of `size` (points of the image, as drawn) with the screen's shape, as large as it fits,
     /// its middle as near to `focus` (a share of the width and the height from the top left) as the edges allow.

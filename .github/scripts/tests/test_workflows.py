@@ -2478,5 +2478,57 @@ class MacProofUiTests(unittest.TestCase):
         self.assertIn("\n        id: products\n", self.job)
 
 
+
+def jobs_running(text, script):
+    """The job ids whose steps run `script`, shared steps included (`steps: &name` in one job, `steps: *name` in others,
+    as ui-late and ui-replace take the steps of ui)."""
+    blocks, anchors = job_blocks(text), {}
+    for block in blocks.values():
+        found = re.search(r"\n    steps: &([A-Za-z0-9_-]+)\n", "\n" + block)
+        if found:
+            anchors[found.group(1)] = script in block.split(found.group(0).strip(), 1)[1]
+    running = []
+    for job, block in blocks.items():
+        alias = re.search(r"\n    steps: \*([A-Za-z0-9_-]+)", "\n" + block)
+        if script in block or (alias and anchors.get(alias.group(1))):
+            running.append(job)
+    return running
+
+
+class BuildWaitTests(unittest.TestCase):
+    """BAU-LISTE B3 (2.12.2026): the groups boot while the UI build runs and read this run's jobs with the run's token
+    (wait_build.py). ui.yml grants only contents: read at the top, so every job that runs it needs actions: read of its
+    own; without it GitHub refuses the read (403), the wait reads again until its limit (60 min) and the group ends red
+    without a test. Z28's ui-replace runs the same steps as ui (YAML alias) and so needs it too."""
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def test_every_job_that_waits_for_the_build_may_read_the_jobs_of_the_run(self):
+        waiting = jobs_running(self.ui, "wait_build.py")
+        self.assertEqual(sorted(waiting), ["build-started", "ui", "ui-late", "ui-replace"])
+        top = self.ui.split("\njobs:\n", 1)[0]
+        self.assertRegex(top, r"\npermissions:\n  contents: read\n")
+        self.assertNotIn("actions:", top)
+        granted = r"\n    permissions:\n(?:      [a-z-]+: [a-z]+\n)*      actions: read\n"
+        for job in waiting:
+            with self.subTest(job=job):
+                self.assertRegex("\n" + job_blocks(self.ui)[job] + "\n", granted)
+        # Red case: ui-replace as Z28 first wrote it (no permissions of its own) is found.
+        bare = re.sub(r"(\n  ui-replace:\n(?:    .*\n|\s*\n)*?)    permissions:\n      contents: read\n      actions: read\n",
+                      r"\1", self.ui, count=1)
+        self.assertNotEqual(bare, self.ui)
+        self.assertNotRegex("\n" + job_blocks(bare)["ui-replace"] + "\n", granted)
+
+    def test_the_two_waits_and_where_they_run(self):
+        self.assertIn("python3 .github/scripts/wait_build.py started", job_blocks(self.ui)["build-started"])
+        self.assertIn("ubuntu", job_field(self.ui, "build-started", "runs-on"))
+        shared = job_blocks(self.ui)["ui"]
+        self.assertIn("python3 .github/scripts/wait_build.py done", shared)
+        # The wait comes after the background boot and before the build products are downloaded.
+        self.assertLess(shared.index("Boot simulator (in the background)"), shared.index("Wait for the UI build"))
+        self.assertLess(shared.index("Wait for the UI build"), shared.index("Download build products"))
+
+
 if __name__ == "__main__":
     unittest.main()

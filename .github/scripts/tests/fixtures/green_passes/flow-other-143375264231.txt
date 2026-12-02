@@ -1,0 +1,58 @@
+2026-12-02T10:42:14.7851410Z UI_PASS_TIME flow-other first 2134 s (exit 0)
+2026-12-02T10:42:14.8519730Z 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+2026-12-02T10:42:14.8522330Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' started.
+2026-12-02T10:42:15.9453410Z A11Y_ISSUE split preview | type 1 | Contrast failed | label '12 Fotos' | 48 | id '' | 52,746 51x15
+2026-12-02T10:42:15.9453950Z A11Y_ISSUE split preview | type 1 | Contrast failed | label '2' | 48 | id '' | 207,726 24x24
+2026-12-02T10:42:15.9454700Z A11Y_ISSUE split preview | type 1 | Contrast failed | label '5.–7. August 2023' | 48 | id '' | 235,726 124x18
+2026-12-02T10:42:15.9455260Z A11Y_ISSUE split preview | type 1 | Contrast failed | label '10 Fotos' | 48 | id '' | 235,746 51x15
+2026-12-02T10:42:15.9455820Z A11Y_ISSUE split preview | type 1 | Contrast failed | label 'Reise aufteilen' | 48 | id '' | 24,770 354x50
+2026-12-02T10:42:15.9456460Z A11Y_ISSUE split preview | type 1 | Contrast failed | label 'Donnerstag, 3. August' | 48 | id '' | 64,56 178x20
+2026-12-02T10:42:15.9461630Z A11Y_ISSUE split preview | type 1 | Contrast failed | label 'Fiskihöfn und Reykjavík · 3 Fotos' | 48 | id '' | 64,78 223x18
+2026-12-02T10:42:15.9462340Z A11Y_ISSUE split preview | type 1 | Contrast failed | label 'Montag, 7. August' | 48 | id '' | 64,766 143x20
+2026-12-02T10:42:15.9463060Z A11Y_ISSUE split preview | type 1 | Contrast failed | label 'Vík und Mýrdalsvík · 3 Fotos' | 48 | id '' | 64,788 192x18
+2026-12-02T10:42:19.0655070Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' passed (292.844 seconds).
+2026-12-02T10:42:19.0656740Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test6_AnalysisKeepsGoingThroughBackgroundAndTabs]' started.
+2026-12-02T10:42:21.2503510Z A11Y_ISSUE analysis done | type 1 | Contrast failed | label 'Rom, Mai 2024' | 48 | id '' | 214,859 119x20
+2026-12-02T10:42:21.2504120Z A11Y_ISSUE analysis done | type 1 | Contrast failed | label 'Kyoto, Oktober 2024' | 48 | id '' | 26,859 123x42
+2026-12-02T10:42:22.7810100Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test6_AnalysisKeepsGoingThroughBackgroundAndTabs]' passed (366.036 seconds).
+2026-12-02T10:42:22.7810820Z Test Case '-[AlbumistUITests.AlbumistFlowUITests testRemovePhotoFromSuggestion]' started.
+2026-12-02T10:42:23.3342970Z Test Case '-[AlbumistUITests.AlbumistFlowUITests testRemovePhotoFromSuggestion]' passed (271.784 seconds).
+2026-12-02T10:42:23.3343650Z 	 Executed 3 tests, with 0 failures (0 unexpected) in 930.664 (931.553) seconds
+2026-12-02T10:42:23.3344440Z Test Case '-[AlbumistUITests.AlbumistLockedUITests test8_CardWithoutFreeAlbumsOpensThePurchaseSheet]' started.
+2026-12-02T10:42:24.2912270Z Test Case '-[AlbumistUITests.AlbumistLockedUITests test8_CardWithoutFreeAlbumsOpensThePurchaseSheet]' passed (98.041 seconds).
+2026-12-02T10:42:24.2912860Z 	 Executed 1 test, with 0 failures (0 unexpected) in 98.041 (98.081) seconds
+2026-12-02T10:42:24.2913550Z Test Case '-[AlbumistUITests.AlbumistSearchUITests testSearchUnderstandsRealQueries]' started.
+2026-12-02T10:42:25.9130280Z Test Case '-[AlbumistUITests.AlbumistSearchUITests testSearchUnderstandsRealQueries]' passed (118.144 seconds).
+2026-12-02T10:42:25.9135230Z 	 Executed 1 test, with 0 failures (0 unexpected) in 118.144 (118.170) seconds
+2026-12-02T10:42:25.9135830Z Test Case '-[AlbumistUITests.DeviceConditionUITests test05_UndoWhenDeletionIsDeclinedOrIgnored]' started.
+2026-12-02T10:42:26.5695320Z Test Case '-[AlbumistUITests.DeviceConditionUITests test05_UndoWhenDeletionIsDeclinedOrIgnored]' passed (75.161 seconds).
+2026-12-02T10:42:26.5696040Z Test Case '-[AlbumistUITests.DeviceConditionUITests test08_RemoveManagedAlbumAndUndo]' started.
+2026-12-02T10:42:26.9950130Z Test Case '-[AlbumistUITests.DeviceConditionUITests test08_RemoveManagedAlbumAndUndo]' passed (228.170 seconds).
+2026-12-02T10:42:26.9950850Z 	 Executed 2 tests, with 0 failures (0 unexpected) in 303.330 (303.335) seconds
+2026-12-02T10:42:26.9951310Z Test Case '-[AlbumistUITests.FrameUITests test1_TabNamesInGermanAndEnglish]' started.
+2026-12-02T10:42:27.3366220Z Test Case '-[AlbumistUITests.FrameUITests test1_TabNamesInGermanAndEnglish]' passed (55.756 seconds).
+2026-12-02T10:42:27.3366750Z Test Case '-[AlbumistUITests.FrameUITests test2_UnsortedTabHasThreeFilters]' started.
+2026-12-02T10:42:27.7957860Z Test Case '-[AlbumistUITests.FrameUITests test2_UnsortedTabHasThreeFilters]' passed (21.911 seconds).
+2026-12-02T10:42:27.7958410Z Test Case '-[AlbumistUITests.FrameUITests test3_CreateFromCardThenUndo]' started.
+2026-12-02T10:42:29.0640780Z Test Case '-[AlbumistUITests.FrameUITests test3_CreateFromCardThenUndo]' passed (26.097 seconds).
+2026-12-02T10:42:29.0641290Z Test Case '-[AlbumistUITests.FrameUITests test4_LongPressMenus]' started.
+2026-12-02T10:42:30.8025220Z Test Case '-[AlbumistUITests.FrameUITests test4_LongPressMenus]' passed (74.176 seconds).
+2026-12-02T10:42:30.8025770Z 	 Executed 4 tests, with 0 failures (0 unexpected) in 177.940 (177.982) seconds
+2026-12-02T10:42:30.8026290Z Test Case '-[AlbumistUITests.PhotoGridUITests test1_DragTicksARangeAcrossRowsAndDays]' started.
+2026-12-02T10:42:31.6336530Z Test Case '-[AlbumistUITests.PhotoGridUITests test1_DragTicksARangeAcrossRowsAndDays]' passed (40.969 seconds).
+2026-12-02T10:42:31.6337160Z Test Case '-[AlbumistUITests.PhotoGridUITests test2_TwoFingersShowThreeFiveOrSevenInARow]' started.
+2026-12-02T10:42:33.0045350Z Test Case '-[AlbumistUITests.PhotoGridUITests test2_TwoFingersShowThreeFiveOrSevenInARow]' passed (105.338 seconds).
+2026-12-02T10:42:33.0046100Z Test Case '-[AlbumistUITests.PhotoGridUITests test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting]' started.
+2026-12-02T10:42:33.5830310Z Test Case '-[AlbumistUITests.PhotoGridUITests test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting]' passed (56.698 seconds).
+2026-12-02T10:42:33.5831410Z 	 Executed 3 tests, with 0 failures (0 unexpected) in 203.004 (203.036) seconds
+2026-12-02T10:42:33.5832080Z Test Case '-[AlbumistUITests.ReleaseSmokeUITests test1_ReleaseBuildOnboardsAnalysesAndApplies]' started.
+2026-12-02T10:42:33.5832800Z Test Case '-[AlbumistUITests.ReleaseSmokeUITests test1_ReleaseBuildOnboardsAnalysesAndApplies]' skipped (0.238 seconds).
+2026-12-02T10:42:33.5833500Z 	 Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.238 (0.239) seconds
+2026-12-02T10:42:33.5835260Z 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+2026-12-02T10:42:33.5836510Z Test Case '-[AlbumistUITests.WorldMapUITests testWorldMapFromTheStartPage]' started.
+2026-12-02T10:42:36.1866820Z Test Case '-[AlbumistUITests.WorldMapUITests testWorldMapFromTheStartPage]' passed (190.882 seconds).
+2026-12-02T10:42:36.1867390Z 	 Executed 1 test, with 0 failures (0 unexpected) in 190.882 (190.883) seconds
+2026-12-02T10:42:36.1868040Z 	 Executed 16 tests, with 1 test skipped and 0 failures (0 unexpected) in 2022.243 (2023.296) seconds
+2026-12-02T10:42:36.1868820Z 	 Executed 16 tests, with 1 test skipped and 0 failures (0 unexpected) in 2022.243 (2023.304) seconds
+2026-12-02T10:42:36.1869200Z ** TEST EXECUTE SUCCEEDED **
+2026-12-02T10:42:36.1869390Z UI_VERDICT flow-other first: pass

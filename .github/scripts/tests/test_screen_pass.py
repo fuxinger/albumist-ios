@@ -8,13 +8,16 @@ rule. The pass that ran nothing and the missing file are written by hand.
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import screen_pass  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "screen_pass")
+WORKFLOWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
 
 
 def fixture(name):
@@ -60,5 +63,58 @@ class ScreenPassTests(unittest.TestCase):
         self.assertEqual(screen_pass.main(["/nonexistent/screen-images-de.txt", "--status", "0"]), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class EnglishStepTests(unittest.TestCase):
+    """Z45 (2.12.2026): the English app test step of core-macos (ci.yml, ui.yml) prints the SCREEN_ lines of the picture
+    tests after its big grep, on a budget of their own; before, a red picture test showed only "recorded an issue ...
+    ScreenImageTests.swift:123" (PR #68, run 46729447483). Its grep lines run here against the same real outputs as
+    above, as the step's build log; the step's exit status stays xcodebuild's."""
+
+    def step(self, workflow):
+        with open(os.path.join(WORKFLOWS, workflow), encoding="utf-8") as f:
+            text = f.read()
+        start = text.index("TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=en xcodebuild test")
+        block = text[text.rindex("run: |", 0, start):text.index("exit $status", start) + len("exit $status")]
+        return [line.strip() for line in block.splitlines()]
+
+    def run_greps(self, workflow, log, status):
+        greps = [line for line in self.step(workflow) if line.startswith("grep -E ")]
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "App"))
+            if log is not None:
+                with open(os.path.join(folder, "build-log.txt"), "w", encoding="utf-8") as f:
+                    f.write(log)
+            # As GitHub runs the step after xcodebuild: errexit off, the status kept, the greps, its exit.
+            script = "\n".join(["set +e", f"status={status}", *greps, "exit $status"])
+            return subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=os.path.join(folder, "App"),
+                                   capture_output=True, text=True, timeout=60)
+
+    def test_the_screen_lines_come_after_the_saved_status(self):
+        for workflow in ("ci.yml", "ui.yml"):
+            with self.subTest(workflow=workflow):
+                lines = self.step(workflow)
+                status = lines.index("status=$?")
+                self.assertLess(lines.index("set +e"), status)
+                screen = [i for i, line in enumerate(lines) if line.startswith('grep -E "SCREEN_"')]
+                self.assertEqual(len(screen), 1)
+                self.assertTrue(status < screen[0] < lines.index("exit $status"))
+
+    def test_the_real_red_finding_shows_and_the_status_stays(self):
+        for workflow in ("ci.yml", "ui.yml"):
+            for name, status in (("green-run-46443587120.txt", 0), ("red-run-46393720937.txt", 65)):
+                with self.subTest(workflow=workflow, fixture=name):
+                    log = fixture(name)
+                    done = self.run_greps(workflow, log, status)
+                    self.assertEqual(done.returncode, status)
+                    screen = [line for line in log.splitlines() if "SCREEN_" in line]
+                    printed = done.stdout.splitlines()
+                    self.assertEqual(printed[-len(screen):], screen)
+        # The red pass's finding: before only its "recorded an issue" line showed, now the text that is cut and where.
+        printed = self.run_greps("ci.yml", fixture("red-run-46393720937.txt"), 65).stdout
+        self.assertIn("SCREEN_FAIL receipt de-light-375 | text cut on one line 'Das hat Albumist geändert'", printed)
+
+    def test_no_build_log_keeps_the_status(self):
+        # xcodebuild wrote nothing (cancelled before it began): the greps fail, the step ends as xcodebuild did.
+        for status in (0, 65):
+            with self.subTest(status=status):
+                done = self.run_greps("ui.yml", None, status)
+                self.assertEqual((done.returncode, done.stdout), (status, ""))

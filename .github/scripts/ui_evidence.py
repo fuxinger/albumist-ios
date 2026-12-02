@@ -180,6 +180,7 @@ RESERVED_CALLS = 60
 RESULT_LINE = re.compile(r"^(?:\ufeff)?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?UI_RESULT (\S+) (pass|fail|infra)\s*$", re.M)
 RED_IN_LOG = re.compile(r"Test Case '-\[[^\]]+\]' failed|UI_LIVE .*: error: -\[|UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red"
                         r"|has exceeded the maximum execution time")
+FAILED_PASS = re.compile(r"UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red")
 
 
 class ApiError(Exception):
@@ -307,6 +308,13 @@ def red_in_log(log: str | None, group: str) -> bool:
     verdicts = [v for g, v in RESULT_LINE.findall(log) if g == group]
     if verdicts:
         return verdicts[-1] == "fail"
+    # A pass ui_tests.py judged machinery ("UI_VERDICT <group> <pass>: retry") runs once more; the
+    # failures it echoed are no result. Only its fail verdicts count before the last such line
+    # (job 142475965033: cancelled in the repeat after a late launch, "no test found a problem").
+    retries = [m.end() for m in re.finditer(rf"^(?:\ufeff)?(?:\d{{4}}-\d\d-\d\dT[\d:.]+Z )?UI_VERDICT "
+                                            rf"{re.escape(group)} \S+: retry\b.*$", log, re.M)]
+    if retries:
+        return bool(FAILED_PASS.search(log[:retries[-1]]) or RED_IN_LOG.search(log[retries[-1]:]))
     return bool(RED_IN_LOG.search(log))
 
 

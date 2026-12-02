@@ -1,0 +1,31 @@
+2026-12-02T10:40:39.8648130Z UI_PASS_TIME device first 1882 s (exit 0)
+2026-12-02T10:40:40.0330240Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory]' started.
+2026-12-02T10:40:42.8760500Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory]' passed (323.530 seconds).
+2026-12-02T10:40:42.8761920Z 	 Executed 1 test, with 0 failures (0 unexpected) in 323.530 (323.567) seconds
+2026-12-02T10:40:42.8763430Z Test Case '-[AlbumistUITests.DeviceConditionUITests test03_BackgroundExpiryAndRelaunchContinue]' started.
+2026-12-02T10:40:43.8771720Z Test Case '-[AlbumistUITests.DeviceConditionUITests test03_BackgroundExpiryAndRelaunchContinue]' passed (151.490 seconds).
+2026-12-02T10:40:43.8772950Z Test Case '-[AlbumistUITests.DeviceConditionUITests test07_InterruptedPlanContinueAndUndo]' started.
+2026-12-02T10:40:44.7515990Z Test Case '-[AlbumistUITests.DeviceConditionUITests test07_InterruptedPlanContinueAndUndo]' passed (274.447 seconds).
+2026-12-02T10:40:44.7516760Z Test Case '-[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked]' started.
+2026-12-02T10:40:46.6601790Z Test Case '-[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked]' passed (288.847 seconds).
+2026-12-02T10:40:46.6603330Z Test Case '-[AlbumistUITests.DeviceConditionUITests test10_EmptyLibrary]' started.
+2026-12-02T10:40:47.0744340Z Test Case '-[AlbumistUITests.DeviceConditionUITests test10_EmptyLibrary]' passed (37.851 seconds).
+2026-12-02T10:40:47.0746200Z Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline]' started.
+2026-12-02T10:40:47.0746970Z Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline]' skipped (0.336 seconds).
+2026-12-02T10:40:47.0747680Z 	 Executed 5 tests, with 1 test skipped and 0 failures (0 unexpected) in 752.971 (752.982) seconds
+2026-12-02T10:40:47.0748330Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test1_FirstFullAnalysisShowsItsHundredPercentOnce]' started.
+2026-12-02T10:40:47.3976250Z A11Y_ISSUE start page after the first 100 % | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:40:47.3978570Z A11Y_ISSUE start page after the first 100 % | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:40:47.7131340Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test1_FirstFullAnalysisShowsItsHundredPercentOnce]' passed (483.657 seconds).
+2026-12-02T10:40:47.7132920Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test2_SortingShowCountsThePhotosItSorts]' started.
+2026-12-02T10:40:48.0279050Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test2_SortingShowCountsThePhotosItSorts]' passed (92.237 seconds).
+2026-12-02T10:40:48.0279860Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test3_SuggestionPageTakesItsCoversCalmColour]' started.
+2026-12-02T10:40:48.3190930Z A11Y_ISSUE suggestion page in its cover's colour, light | type 1 | Contrast failed | label 'Kyoto, Oktober 2024' | 48 | id '' | 72,73 127x20
+2026-12-02T10:40:48.3194300Z A11Y_ISSUE suggestion page in its cover's colour, light | type 1 | Contrast failed | label 'Auswählen' | 9 | id 'proposalPhotos.select' | 217,66 108x36
+2026-12-02T10:40:48.6655560Z A11Y_ISSUE suggestion page in its cover's colour, dark | type 1 | Contrast failed | label 'Kyoto, Oktober 2024' | 48 | id '' | 72,73 127x20
+2026-12-02T10:40:48.6737590Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test3_SuggestionPageTakesItsCoversCalmColour]' passed (93.979 seconds).
+2026-12-02T10:40:48.6738300Z 	 Executed 3 tests, with 0 failures (0 unexpected) in 669.874 (669.890) seconds
+2026-12-02T10:40:48.6754520Z 	 Executed 9 tests, with 1 test skipped and 0 failures (0 unexpected) in 1746.374 (1746.461) seconds
+2026-12-02T10:40:48.6756000Z 	 Executed 9 tests, with 1 test skipped and 0 failures (0 unexpected) in 1746.374 (1746.466) seconds
+2026-12-02T10:40:48.6756990Z ** TEST EXECUTE SUCCEEDED **
+2026-12-02T10:40:48.6757520Z UI_VERDICT device first: pass

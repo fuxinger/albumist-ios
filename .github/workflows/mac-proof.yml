@@ -38,7 +38,9 @@ env:
   # Fifth recording (2.12.2026): Apple's farthest camera, a trip across half the globe and the Dolomites film, each
   # given to -only-testing on its own (space-separated); then, not recorded, the screen images of the film's cards.
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmAimProofTests/testHowFarAppleZooms AlbumistTests/FilmProofTests' }}
-  SCREENS: AlbumistTests/ScreenImageTests
+  # Fifth recording, second try: the screen images passed in the first try (run 46879681186, 12 of 12 in German) on the
+  # same app code, so they are not drawn again.
+  SCREENS: ''
   MARKER: ${{ inputs.marker || 'STATION_|SCREEN_(OK|FAIL|TREE) film|PREVIEW_JPEG screen-film' }}
   # Fourth proof (2.12.2026): the map's sheet and X from Fuchs' iPhone test (I-05, I-06), a UI test.
   SCHEME: Albumist
@@ -101,6 +103,18 @@ jobs:
               echo "STATION_GRANT attempt=$attempt status=$grant" >> ../proof-log.txt
               [ "$grant" = 0 ] && break
             done
+            # Fifth recording, second try (2.12.2026): in the first try the simulator's home screen was still loading for 3 min
+            # and xcodebuild could not start the app ("did not return a process handle", run 46879681186). As ui_tests.py's
+            # preflight: a system app is started and ended first, again after 30 s, at most 3 times.
+            for attempt in 1 2 3; do
+              warm=$(python3 -c 'import subprocess, sys; r = subprocess.run(sys.argv[1:], timeout=90, capture_output=True, text=True)
+          print(r.returncode, (r.stdout + r.stderr).strip()[-160:])' xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences 2>&1)
+              echo "STATION_WARM attempt=$attempt $(echo "$warm" | tr '\n' ' ' | cut -c1-200)" >> ../proof-log.txt
+              case "$warm" in "0 "*) break;; esac
+              sleep 30
+            done
+            xcrun simctl terminate "$UDID" com.apple.Preferences >> ../proof-log.txt 2>&1
+            sleep 5
             xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
             REC=$!
             for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done

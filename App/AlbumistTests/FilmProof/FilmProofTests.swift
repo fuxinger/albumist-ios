@@ -38,14 +38,21 @@ final class FilmProofTests: XCTestCase {
         Self.mark("slate start")
         try await Task.sleep(for: .seconds(1.5))
         var closed = false
-        let request = FilmRequest(title: "Dolomiten", when: "Juli 2025", stops: Self.stops, home: Self.home, captions: Self.captions,
-                                  given: photos)
-        let film = TripFlightView(request: request, onClose: { closed = true }, onAgain: {}, log: { Self.mark($0) })
+        var finished: Date?
+        // Third recording (2.12.2026): the title card with the trip's numbers, the start low over home, the hidden map
+        // loading each flight under the photos, the closing titles; in German, as Fuchs sees it.
+        let facts = FilmFacts(days: 6, places: 3, photos: 184, highest: 2_518)
+        let request = FilmRequest(title: "Dolomiten", when: "Juli 2025", facts: facts, stops: Self.stops, home: Self.home,
+                                  captions: Self.captions, given: photos)
+        let film = TripFlightView(request: request, onClose: { closed = true }, onAgain: {}, log: { line in
+            Self.mark(line)
+            if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
+        })
         window.rootViewController = UIHostingController(rootView: AnyView(film))
-        Self.mark("film start")
+        Self.mark("film start language=\(Locale.current.identifier) preferred=\(Locale.preferredLanguages.first ?? "-")")
         let started = Date()
-        // The film is about a minute long, with up to 3 s of waiting for the map at each of its four reveals.
-        while Date().timeIntervalSince(started) < 95, !closed {
+        // About 75 s with the waits; the closing titles stay 4 s after the film's end, then the slate.
+        while Date().timeIntervalSince(started) < 150, !closed, finished.map({ Date().timeIntervalSince($0) < 4 }) ?? true {
             try await Task.sleep(for: .seconds(1))
             Self.mark("state app=\(UIApplication.shared.applicationState.rawValue) seconds=\(Int(Date().timeIntervalSince(started)))")
         }

@@ -44,7 +44,7 @@ jobs:
     name: Mac proof (one test class)
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,6 +107,7 @@ jobs:
               -derivedDataPath ../DD \
               -parallel-testing-enabled NO \
               -only-testing:"$ONLY_TESTING" \
+              -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
             status=$?

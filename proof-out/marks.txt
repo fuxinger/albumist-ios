@@ -1,187 +1,206 @@
-STATION_BUILD status=0 seconds=202
+STATION_BUILD status=0 seconds=207
 STATION_INSTALL status=0
 STATION_GRANT attempt=1 status=0
-STATION_REC_START unix_ms=1796175091173
-STATION_PROOF slate run=0 name=still-target unix_ms=1796175124069
-STATION_PROOF start run=0 name=still-target unix_ms=1796175125592
-STATION_PROOF end run=0 name=still-target unix_ms=1796175131601
-STATION_PROOF slate run=1 name=apple-warmup unix_ms=1796175131610
-STATION_PROOF start run=1 name=apple-warmup unix_ms=1796175133126
-STATION_PROOF camera lat=46.57310 lon=11.61290 dist=20000 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175133292
-STATION_PROOF flight name=apple-warmup unix_ms=1796175135796
-STATION_PROOF camera lat=46.57310 lon=11.61290 dist=20000 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175135838
-STATION_PROOF camera lat=46.57336 lon=11.61395 dist=19824 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175135949
-STATION_PROOF camera lat=46.57401 lon=11.61654 dist=19388 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136050
-STATION_PROOF camera lat=46.57506 lon=11.62073 dist=18681 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136154
-STATION_PROOF camera lat=46.57638 lon=11.62600 dist=17795 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136266
-STATION_PROOF camera lat=46.57799 lon=11.63242 dist=16713 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136380
-STATION_PROOF camera lat=46.57968 lon=11.63916 dist=15581 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136495
-STATION_PROOF camera lat=46.58132 lon=11.64571 dist=14478 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136609
-STATION_PROOF camera lat=46.58260 lon=11.65082 dist=13620 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136711
-STATION_PROOF camera lat=46.58376 lon=11.65545 dist=12842 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136826
-STATION_PROOF camera lat=46.58470 lon=11.65921 dist=12211 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175136926
-STATION_PROOF camera lat=46.58551 lon=11.66247 dist=11664 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137032
-STATION_PROOF camera lat=46.58641 lon=11.66604 dist=11066 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137145
-STATION_PROOF camera lat=46.58713 lon=11.66894 dist=10582 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137245
-STATION_PROOF camera lat=46.58793 lon=11.67213 dist=10048 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137362
-STATION_PROOF camera lat=46.58864 lon=11.67495 dist=9577 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137474
-STATION_PROOF camera lat=46.58932 lon=11.67764 dist=9127 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137582
-STATION_PROOF camera lat=46.59001 lon=11.68043 dist=8662 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137699
-STATION_PROOF camera lat=46.59069 lon=11.68313 dist=8212 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137811
-STATION_PROOF camera lat=46.59134 lon=11.68572 dist=7780 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175137929
-STATION_PROOF camera lat=46.59195 lon=11.68814 dist=7376 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138048
-STATION_PROOF camera lat=46.59251 lon=11.69042 dist=6998 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138159
-STATION_PROOF camera lat=46.59298 lon=11.69226 dist=6692 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138260
-STATION_PROOF camera lat=46.59341 lon=11.69401 dist=6402 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138363
-STATION_PROOF camera lat=46.59390 lon=11.69595 dist=6079 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138478
-STATION_PROOF camera lat=46.59430 lon=11.69753 dist=5815 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796175138579
-STATION_PROOF camera lat=46.59468 lon=11.69906 dist=5561 pitch=35.0 heading=44.1 name=apple-warmup unix_ms=1796175138681
-STATION_PROOF camera lat=46.59511 lon=11.70078 dist=5273 pitch=35.0 heading=44.2 name=apple-warmup unix_ms=1796175138801
-STATION_PROOF camera lat=46.59550 lon=11.70233 dist=5014 pitch=35.0 heading=44.4 name=apple-warmup unix_ms=1796175138901
-STATION_PROOF camera lat=46.59583 lon=11.70366 dist=4789 pitch=35.0 heading=44.6 name=apple-warmup unix_ms=1796175139008
-STATION_PROOF camera lat=46.59642 lon=11.70602 dist=4393 pitch=35.0 heading=44.9 name=apple-warmup unix_ms=1796175139200
-STATION_PROOF camera lat=46.59675 lon=11.70734 dist=4170 pitch=35.0 heading=45.2 name=apple-warmup unix_ms=1796175139312
-STATION_PROOF camera lat=46.59702 lon=11.70840 dist=3990 pitch=35.0 heading=45.5 name=apple-warmup unix_ms=1796175139413
-STATION_PROOF camera lat=46.59731 lon=11.70958 dist=3789 pitch=35.0 heading=45.8 name=apple-warmup unix_ms=1796175139530
-STATION_PROOF camera lat=46.59759 lon=11.71070 dist=3596 pitch=35.0 heading=46.2 name=apple-warmup unix_ms=1796175139645
-STATION_PROOF camera lat=46.59783 lon=11.71162 dist=3437 pitch=35.0 heading=46.6 name=apple-warmup unix_ms=1796175139749
-STATION_PROOF camera lat=46.59805 lon=11.71252 dist=3283 pitch=35.0 heading=47.0 name=apple-warmup unix_ms=1796175139850
-STATION_PROOF camera lat=46.59829 lon=11.71350 dist=3111 pitch=35.0 heading=47.6 name=apple-warmup unix_ms=1796175139962
-STATION_PROOF camera lat=46.59849 lon=11.71426 dist=2974 pitch=35.0 heading=48.1 name=apple-warmup unix_ms=1796175140064
-STATION_PROOF camera lat=46.59869 lon=11.71509 dist=2823 pitch=35.0 heading=48.8 name=apple-warmup unix_ms=1796175140181
-STATION_PROOF camera lat=46.59889 lon=11.71587 dist=2682 pitch=35.0 heading=49.6 name=apple-warmup unix_ms=1796175140295
-STATION_PROOF camera lat=46.59904 lon=11.71649 dist=2567 pitch=55.3 heading=50.2 name=apple-warmup unix_ms=1796175140399
-STATION_PROOF camera lat=46.59921 lon=11.71714 dist=2448 pitch=55.4 heading=50.9 name=apple-warmup unix_ms=1796175140501
-STATION_PROOF camera lat=46.59938 lon=11.71782 dist=2324 pitch=55.7 heading=51.7 name=apple-warmup unix_ms=1796175140619
-STATION_PROOF camera lat=46.59952 lon=11.71840 dist=2220 pitch=55.9 heading=52.4 name=apple-warmup unix_ms=1796175140719
-STATION_PROOF camera lat=46.59967 lon=11.71898 dist=2117 pitch=56.2 heading=53.1 name=apple-warmup unix_ms=1796175140820
-STATION_PROOF camera lat=46.59982 lon=11.71959 dist=2014 pitch=56.7 heading=53.8 name=apple-warmup unix_ms=1796175140928
-STATION_PROOF camera lat=46.59996 lon=11.72013 dist=1931 pitch=57.3 heading=54.7 name=apple-warmup unix_ms=1796175141042
-STATION_PROOF camera lat=46.60007 lon=11.72060 dist=1861 pitch=58.1 heading=55.5 name=apple-warmup unix_ms=1796175141148
-STATION_PROOF camera lat=46.60018 lon=11.72104 dist=1795 pitch=59.0 heading=56.4 name=apple-warmup unix_ms=1796175141263
-STATION_PROOF camera lat=46.60027 lon=11.72139 dist=1736 pitch=59.9 heading=57.3 name=apple-warmup unix_ms=1796175141369
-STATION_PROOF camera lat=46.60034 lon=11.72165 dist=1686 pitch=60.0 heading=58.0 name=apple-warmup unix_ms=1796175141473
-STATION_PROOF camera lat=46.60040 lon=11.72191 dist=1633 pitch=60.0 heading=59.0 name=apple-warmup unix_ms=1796175141600
-STATION_PROOF camera lat=46.60044 lon=11.72208 dist=1592 pitch=60.0 heading=59.8 name=apple-warmup unix_ms=1796175141703
-STATION_PROOF camera lat=46.60048 lon=11.72223 dist=1556 pitch=60.0 heading=60.6 name=apple-warmup unix_ms=1796175141804
-STATION_PROOF camera lat=46.60052 lon=11.72239 dist=1520 pitch=60.0 heading=61.4 name=apple-warmup unix_ms=1796175141916
-STATION_PROOF camera lat=46.60056 lon=11.72254 dist=1486 pitch=60.0 heading=62.2 name=apple-warmup unix_ms=1796175142033
-STATION_PROOF camera lat=46.60059 lon=11.72264 dist=1460 pitch=60.0 heading=63.0 name=apple-warmup unix_ms=1796175142134
-STATION_PROOF camera lat=46.60061 lon=11.72275 dist=1434 pitch=60.0 heading=63.7 name=apple-warmup unix_ms=1796175142239
-STATION_PROOF camera lat=46.60064 lon=11.72285 dist=1408 pitch=60.0 heading=64.5 name=apple-warmup unix_ms=1796175142353
-STATION_PROOF camera lat=46.60066 lon=11.72293 dist=1388 pitch=60.0 heading=65.1 name=apple-warmup unix_ms=1796175142456
-STATION_PROOF camera lat=46.60068 lon=11.72301 dist=1368 pitch=60.0 heading=65.8 name=apple-warmup unix_ms=1796175142567
-STATION_PROOF camera lat=46.60070 lon=11.72308 dist=1350 pitch=60.0 heading=66.4 name=apple-warmup unix_ms=1796175142668
-STATION_PROOF camera lat=46.60071 lon=11.72314 dist=1333 pitch=60.0 heading=67.0 name=apple-warmup unix_ms=1796175142782
-STATION_PROOF camera lat=46.60072 lon=11.72319 dist=1317 pitch=60.0 heading=67.6 name=apple-warmup unix_ms=1796175142900
-STATION_PROOF camera lat=46.60073 lon=11.72322 dist=1303 pitch=60.0 heading=68.1 name=apple-warmup unix_ms=1796175143002
-STATION_PROOF camera lat=46.60073 lon=11.72324 dist=1291 pitch=60.0 heading=68.5 name=apple-warmup unix_ms=1796175143103
-STATION_PROOF camera lat=46.60074 lon=11.72326 dist=1280 pitch=70.0 heading=68.9 name=apple-warmup unix_ms=1796175143205
-STATION_PROOF camera lat=46.60074 lon=11.72327 dist=1270 pitch=70.0 heading=69.2 name=apple-warmup unix_ms=1796175143308
-STATION_PROOF camera lat=46.60075 lon=11.72330 dist=1259 pitch=70.0 heading=69.5 name=apple-warmup unix_ms=1796175143419
-STATION_PROOF camera lat=46.60075 lon=11.72332 dist=1250 pitch=70.0 heading=69.7 name=apple-warmup unix_ms=1796175143521
-STATION_PROOF camera lat=46.60076 lon=11.72334 dist=1242 pitch=70.0 heading=69.8 name=apple-warmup unix_ms=1796175143633
-STATION_PROOF camera lat=46.60077 lon=11.72337 dist=1234 pitch=70.0 heading=69.9 name=apple-warmup unix_ms=1796175143739
-STATION_PROOF dive name=apple-warmup unix_ms=1796175143802
-STATION_PROOF camera lat=46.60077 lon=11.72339 dist=1226 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796175143850
-STATION_PROOF camera lat=46.60078 lon=11.72342 dist=1219 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796175143957
-STATION_PROOF camera lat=46.60079 lon=11.72345 dist=1210 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796175144068
-STATION_PROOF camera lat=46.60080 lon=11.72348 dist=1204 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796175144182
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1200 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796175144286
-STATION_PROOF end run=1 name=apple-warmup unix_ms=1796175148666
-STATION_PROOF slate run=2 name=apple unix_ms=1796175148680
-STATION_PROOF start run=2 name=apple unix_ms=1796175150188
-STATION_PROOF camera lat=46.57310 lon=11.61290 dist=20000 pitch=35.0 heading=44.0 name=apple unix_ms=1796175150325
-STATION_PROOF flight name=apple unix_ms=1796175152849
-STATION_PROOF camera lat=46.57310 lon=11.61290 dist=20000 pitch=35.0 heading=44.0 name=apple unix_ms=1796175152859
-STATION_PROOF camera lat=46.57336 lon=11.61394 dist=19825 pitch=35.0 heading=44.0 name=apple unix_ms=1796175152970
-STATION_PROOF camera lat=46.57415 lon=11.61708 dist=19295 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153084
-STATION_PROOF camera lat=46.57515 lon=11.62109 dist=18621 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153186
-STATION_PROOF camera lat=46.57638 lon=11.62598 dist=17798 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153291
-STATION_PROOF camera lat=46.57799 lon=11.63241 dist=16716 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153406
-STATION_PROOF camera lat=46.57967 lon=11.63914 dist=15584 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153519
-STATION_PROOF camera lat=46.58131 lon=11.64569 dist=14481 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153634
-STATION_PROOF camera lat=46.58269 lon=11.65119 dist=13556 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153744
-STATION_PROOF camera lat=46.58383 lon=11.65574 dist=12792 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153851
-STATION_PROOF camera lat=46.58470 lon=11.65920 dist=12212 pitch=35.0 heading=44.0 name=apple unix_ms=1796175153954
-STATION_PROOF camera lat=46.58564 lon=11.66298 dist=11578 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154067
-STATION_PROOF camera lat=46.58653 lon=11.66653 dist=10985 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154184
-STATION_PROOF camera lat=46.58725 lon=11.66939 dist=10505 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154285
-STATION_PROOF camera lat=46.58799 lon=11.67234 dist=10012 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154393
-STATION_PROOF camera lat=46.58864 lon=11.67494 dist=9578 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154496
-STATION_PROOF camera lat=46.58926 lon=11.67743 dist=9163 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154598
-STATION_PROOF camera lat=46.58991 lon=11.68003 dist=8729 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154702
-STATION_PROOF camera lat=46.59050 lon=11.68236 dist=8341 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154807
-STATION_PROOF camera lat=46.59115 lon=11.68499 dist=7902 pitch=35.0 heading=44.0 name=apple unix_ms=1796175154922
-STATION_PROOF camera lat=46.59177 lon=11.68746 dist=7490 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155036
-STATION_PROOF camera lat=46.59227 lon=11.68945 dist=7158 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155138
-STATION_PROOF camera lat=46.59282 lon=11.69165 dist=6793 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155253
-STATION_PROOF camera lat=46.59334 lon=11.69372 dist=6450 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155369
-STATION_PROOF camera lat=46.59376 lon=11.69540 dist=6171 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155473
-STATION_PROOF camera lat=46.59423 lon=11.69727 dist=5860 pitch=35.0 heading=44.0 name=apple unix_ms=1796175155585
-STATION_PROOF camera lat=46.59462 lon=11.69881 dist=5603 pitch=35.0 heading=44.1 name=apple unix_ms=1796175155690
-STATION_PROOF camera lat=46.59508 lon=11.70066 dist=5294 pitch=35.0 heading=44.2 name=apple unix_ms=1796175155811
-STATION_PROOF camera lat=46.59547 lon=11.70221 dist=5034 pitch=35.0 heading=44.4 name=apple unix_ms=1796175155925
-STATION_PROOF camera lat=46.59583 lon=11.70366 dist=4790 pitch=35.0 heading=44.6 name=apple unix_ms=1796175156029
-STATION_PROOF camera lat=46.59617 lon=11.70502 dist=4561 pitch=35.0 heading=44.8 name=apple unix_ms=1796175156140
-STATION_PROOF camera lat=46.59652 lon=11.70640 dist=4328 pitch=35.0 heading=45.0 name=apple unix_ms=1796175156255
-STATION_PROOF camera lat=46.59684 lon=11.70769 dist=4110 pitch=35.0 heading=45.3 name=apple unix_ms=1796175156370
-STATION_PROOF camera lat=46.59710 lon=11.70874 dist=3932 pitch=35.0 heading=45.6 name=apple unix_ms=1796175156471
-STATION_PROOF camera lat=46.59739 lon=11.70990 dist=3733 pitch=35.0 heading=45.9 name=apple unix_ms=1796175156585
-STATION_PROOF camera lat=46.59763 lon=11.71085 dist=3570 pitch=35.0 heading=46.3 name=apple unix_ms=1796175156687
-STATION_PROOF camera lat=46.59786 lon=11.71177 dist=3412 pitch=35.0 heading=46.7 name=apple unix_ms=1796175156787
-STATION_PROOF camera lat=46.59809 lon=11.71266 dist=3258 pitch=35.0 heading=47.1 name=apple unix_ms=1796175156890
-STATION_PROOF camera lat=46.59833 lon=11.71362 dist=3088 pitch=35.0 heading=47.7 name=apple unix_ms=1796175157004
-STATION_PROOF camera lat=46.59852 lon=11.71438 dist=2952 pitch=35.0 heading=48.2 name=apple unix_ms=1796175157104
-STATION_PROOF camera lat=46.59872 lon=11.71521 dist=2803 pitch=35.0 heading=48.9 name=apple unix_ms=1796175157220
-STATION_PROOF camera lat=46.59889 lon=11.71586 dist=2683 pitch=35.0 heading=49.6 name=apple unix_ms=1796175157321
-STATION_PROOF camera lat=46.59904 lon=11.71649 dist=2568 pitch=55.3 heading=50.2 name=apple unix_ms=1796175157421
-STATION_PROOF camera lat=46.59921 lon=11.71714 dist=2448 pitch=55.4 heading=50.9 name=apple unix_ms=1796175157533
-STATION_PROOF camera lat=46.59941 lon=11.71796 dist=2298 pitch=55.7 heading=51.9 name=apple unix_ms=1796175157671
-STATION_PROOF camera lat=46.59957 lon=11.71859 dist=2186 pitch=56.0 heading=52.6 name=apple unix_ms=1796175157776
-STATION_PROOF camera lat=46.59973 lon=11.71922 dist=2075 pitch=56.4 heading=53.4 name=apple unix_ms=1796175157884
-STATION_PROOF camera lat=46.59987 lon=11.71980 dist=1980 pitch=56.9 heading=54.1 name=apple unix_ms=1796175157998
-STATION_PROOF camera lat=46.60001 lon=11.72035 dist=1897 pitch=57.7 heading=55.0 name=apple unix_ms=1796175158111
-STATION_PROOF camera lat=46.60013 lon=11.72082 dist=1828 pitch=58.6 heading=56.0 name=apple unix_ms=1796175158227
-STATION_PROOF camera lat=46.60023 lon=11.72123 dist=1763 pitch=59.5 heading=56.9 name=apple unix_ms=1796175158345
-STATION_PROOF camera lat=46.60032 lon=11.72157 dist=1702 pitch=60.0 heading=57.8 name=apple unix_ms=1796175158460
-STATION_PROOF camera lat=46.60038 lon=11.72183 dist=1650 pitch=60.0 heading=58.7 name=apple unix_ms=1796175158583
-STATION_PROOF camera lat=46.60043 lon=11.72203 dist=1604 pitch=60.0 heading=59.5 name=apple unix_ms=1796175158693
-STATION_PROOF camera lat=46.60047 lon=11.72219 dist=1565 pitch=60.0 heading=60.4 name=apple unix_ms=1796175158804
-STATION_PROOF camera lat=46.60051 lon=11.72235 dist=1531 pitch=60.0 heading=61.1 name=apple unix_ms=1796175158908
-STATION_PROOF camera lat=46.60055 lon=11.72250 dist=1496 pitch=60.0 heading=62.0 name=apple unix_ms=1796175159020
-STATION_PROOF camera lat=46.60058 lon=11.72262 dist=1467 pitch=60.0 heading=62.8 name=apple unix_ms=1796175159130
-STATION_PROOF camera lat=46.60061 lon=11.72273 dist=1438 pitch=60.0 heading=63.6 name=apple unix_ms=1796175159242
-STATION_PROOF camera lat=46.60063 lon=11.72282 dist=1416 pitch=60.0 heading=64.3 name=apple unix_ms=1796175159343
-STATION_PROOF camera lat=46.60065 lon=11.72291 dist=1394 pitch=60.0 heading=64.9 name=apple unix_ms=1796175159446
-STATION_PROOF camera lat=46.60067 lon=11.72300 dist=1372 pitch=60.0 heading=65.7 name=apple unix_ms=1796175159558
-STATION_PROOF camera lat=46.60069 lon=11.72306 dist=1355 pitch=60.0 heading=66.2 name=apple unix_ms=1796175159660
-STATION_PROOF camera lat=46.60071 lon=11.72312 dist=1339 pitch=60.0 heading=66.8 name=apple unix_ms=1796175159773
-STATION_PROOF camera lat=46.60072 lon=11.72318 dist=1323 pitch=60.0 heading=67.4 name=apple unix_ms=1796175159876
-STATION_PROOF camera lat=46.60073 lon=11.72321 dist=1309 pitch=60.0 heading=67.9 name=apple unix_ms=1796175159976
-STATION_PROOF camera lat=46.60073 lon=11.72323 dist=1297 pitch=60.0 heading=68.3 name=apple unix_ms=1796175160077
-STATION_PROOF camera lat=46.60074 lon=11.72325 dist=1286 pitch=70.0 heading=68.7 name=apple unix_ms=1796175160182
-STATION_PROOF camera lat=46.60074 lon=11.72327 dist=1274 pitch=70.0 heading=69.1 name=apple unix_ms=1796175160298
-STATION_PROOF camera lat=46.60075 lon=11.72329 dist=1263 pitch=70.0 heading=69.4 name=apple unix_ms=1796175160401
-STATION_PROOF camera lat=46.60075 lon=11.72331 dist=1253 pitch=70.0 heading=69.6 name=apple unix_ms=1796175160514
-STATION_PROOF camera lat=46.60076 lon=11.72333 dist=1245 pitch=70.0 heading=69.8 name=apple unix_ms=1796175160614
-STATION_PROOF camera lat=46.60076 lon=11.72336 dist=1237 pitch=70.0 heading=69.9 name=apple unix_ms=1796175160725
-STATION_PROOF camera lat=46.60077 lon=11.72338 dist=1230 pitch=70.0 heading=70.0 name=apple unix_ms=1796175160825
-STATION_PROOF dive name=apple unix_ms=1796175160862
-STATION_PROOF camera lat=46.60078 lon=11.72340 dist=1223 pitch=70.0 heading=70.0 name=apple unix_ms=1796175160925
-STATION_PROOF camera lat=46.60078 lon=11.72343 dist=1215 pitch=70.0 heading=70.1 name=apple unix_ms=1796175161026
-STATION_PROOF camera lat=46.60079 lon=11.72347 dist=1207 pitch=70.0 heading=70.0 name=apple unix_ms=1796175161142
-STATION_PROOF camera lat=46.60080 lon=11.72349 dist=1202 pitch=70.0 heading=70.0 name=apple unix_ms=1796175161242
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1200 pitch=70.0 heading=70.0 name=apple unix_ms=1796175161344
-STATION_PROOF end run=2 name=apple unix_ms=1796175165708
-STATION_PROOF slate run=3 name=apple-calm unix_ms=1796175165733
-STATION_PROOF start run=3 name=apple-calm unix_ms=1796175167243
-STATION_PROOF calm name=apple-calm unix_ms=1796175169858
-STATION_PROOF dive name=apple-calm unix_ms=1796175172377
-STATION_PROOF end run=3 name=apple-calm unix_ms=1796175177816
-STATION_PROOF slate final name=end unix_ms=1796175177841
-STATION_REC_STOP unix_ms=1796175181347
-STATION_REC_LOG Note: No display specified. Defaulting to display: 4E26DD3B-F1B3-4720-8EEC-AD20C4B679A8 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
-STATION_REC_FILE bytes=186688621
-STATION_MOV stream|avg_frame_rate=566100/27007|start_time=0.000000|nb_frames=1887
-STATION_MOV format|start_time=0.000000|duration=90.023333
+STATION_REC_START unix_ms=1796176487436
+STATION_PROOF slate run=0 name=probe-1000 unix_ms=1796176542285
+STATION_PROOF start run=0 name=probe-1000 unix_ms=1796176543809
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=70.0 heading=70.0 name=probe-1000 unix_ms=1796176544942
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=70.0 heading=70.0 name=probe-1000 unix_ms=1796176544942
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=30.0 heading=70.0 name=probe-1000 unix_ms=1796176546364
+STATION_PROOF end run=0 name=probe-1000 unix_ms=1796176548895
+STATION_PROOF slate run=1 name=probe-600 unix_ms=1796176548903
+STATION_PROOF start run=1 name=probe-600 unix_ms=1796176550412
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=70.0 heading=70.0 name=probe-600 unix_ms=1796176550516
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=70.0 heading=70.0 name=probe-600 unix_ms=1796176550517
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=30.0 heading=70.0 name=probe-600 unix_ms=1796176550563
+STATION_PROOF end run=1 name=probe-600 unix_ms=1796176555425
+STATION_PROOF slate run=2 name=probe-350 unix_ms=1796176555432
+STATION_PROOF start run=2 name=probe-350 unix_ms=1796176556946
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=70.0 heading=70.0 name=probe-350 unix_ms=1796176557068
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=70.0 heading=70.0 name=probe-350 unix_ms=1796176557068
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=30.0 heading=70.0 name=probe-350 unix_ms=1796176557151
+STATION_PROOF end run=2 name=probe-350 unix_ms=1796176562023
+STATION_PROOF slate run=3 name=probe-200 unix_ms=1796176562041
+STATION_PROOF start run=3 name=probe-200 unix_ms=1796176563555
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=75.0 heading=70.0 name=probe-200 unix_ms=1796176563651
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=75.0 heading=70.0 name=probe-200 unix_ms=1796176563651
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=30.0 heading=70.0 name=probe-200 unix_ms=1796176563778
+STATION_PROOF end run=3 name=probe-200 unix_ms=1796176568575
+STATION_PROOF slate run=4 name=apple-warmup unix_ms=1796176568579
+STATION_PROOF start run=4 name=apple-warmup unix_ms=1796176570096
+STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176570206
+STATION_PROOF flight name=apple-warmup unix_ms=1796176572695
+STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572714
+STATION_PROOF camera lat=46.59164 lon=11.68693 dist=6617 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572818
+STATION_PROOF camera lat=46.59185 lon=11.68775 dist=6478 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572918
+STATION_PROOF camera lat=46.59222 lon=11.68924 dist=6228 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573033
+STATION_PROOF camera lat=46.59262 lon=11.69085 dist=5957 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573136
+STATION_PROOF camera lat=46.59316 lon=11.69298 dist=5599 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573252
+STATION_PROOF camera lat=46.59372 lon=11.69522 dist=5222 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573371
+STATION_PROOF camera lat=46.59427 lon=11.69741 dist=4853 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573482
+STATION_PROOF camera lat=46.59473 lon=11.69927 dist=4541 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573590
+STATION_PROOF camera lat=46.59514 lon=11.70091 dist=4264 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573706
+STATION_PROOF camera lat=46.59546 lon=11.70216 dist=4055 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573822
+STATION_PROOF camera lat=46.59575 lon=11.70333 dist=3859 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=17961765739252026-12-02 01:56:13.906772+0000 Albumist[6980:28355] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.59602 lon=11.70443 dist=3675 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574033
+STATION_PROOF camera lat=46.59626 lon=11.70539 dist=3515 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574134
+STATION_PROOF camera lat=46.59649 lon=11.70630 dist=3362 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574236
+STATION_PROOF camera lat=46.59675 lon=11.70731 dist=3193 pitch=34.8 heading=44.0 name=apple-warmup unix_ms=1796176574348
+STATION_PROOF camera lat=46.59695 lon=11.70814 dist=3054 pitch=34.8 heading=44.0 name=apple-warmup unix_ms=1796176574448
+STATION_PROOF camera lat=46.59715 lon=11.70895 dist=2920 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574552
+STATION_PROOF camera lat=46.59735 lon=11.70972 dist=2790 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574653
+STATION_PROOF camera lat=46.59757 lon=11.71060 dist=2644 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176574770
+STATION_PROOF camera lat=46.59779 lon=11.71149 dist=2496 pitch=35.2 heading=44.0 name=apple-warmup unix_ms=1796176574895
+STATION_PROOF camera lat=46.59797 lon=11.71221 dist=2377 pitch=35.3 heading=44.0 name=apple-warmup unix_ms=1796176575003
+STATION_PROOF camera lat=46.59817 lon=11.71298 dist=2247 pitch=35.5 heading=44.0 name=apple-warmup unix_ms=1796176575123
+STATION_PROOF camera lat=46.59835 lon=11.71371 dist=2126 pitch=35.7 heading=44.0 name=apple-warmup unix_ms=1796176575252
+STATION_PROOF camera lat=46.59851 lon=11.71436 dist=2019 pitch=36.0 heading=44.0 name=apple-warmup unix_ms=1796176575367
+STATION_PROOF camera lat=46.59881 lon=11.71556 dist=1819 pitch=36.8 heading=44.2 name=apple-warmup unix_ms=1796176575598
+STATION_PROOF camera lat=46.59893 lon=11.71605 dist=1737 pitch=37.2 heading=44.3 name=apple-warmup unix_ms=1796176575702
+STATION_PROOF camera lat=46.59913 lon=11.71681 dist=1609 pitch=38.2 heading=44.5 name=apple-warmup unix_ms=1796176575871
+STATION_PROOF camera lat=46.59926 lon=11.71734 dist=1520 pitch=39.0 heading=44.8 name=apple-warmup unix_ms=1796176575990
+STATION_PROOF camera lat=46.59937 lon=11.71780 dist=1443 pitch=39.9 heading=45.0 name=apple-warmup unix_ms=1796176576110
+STATION_PROOF camera lat=46.59947 lon=11.71817 dist=1380 pitch=40.7 heading=45.3 name=apple-warmup unix_ms=1796176576213
+STATION_PROOF camera lat=46.59957 lon=11.71858 dist=1311 pitch=41.7 heading=45.6 name=apple-warmup unix_ms=1796176576330
+STATION_PROOF camera lat=46.59968 lon=11.71902 dist=1235 pitch=42.9 heading=46.0 name=apple-warmup unix_ms=1796176576459
+STATION_PROOF camera lat=46.59976 lon=11.71934 dist=1181 pitch=43.8 heading=46.4 name=apple-warmup unix_ms=1796176576562
+STATION_PROOF camera lat=46.59984 lon=11.71967 dist=1125 pitch=44.8 heading=46.8 name=apple-warmup unix_ms=1796176576671
+STATION_PROOF camera lat=46.59992 lon=11.72001 dist=1065 pitch=45.9 heading=47.3 name=apple-warmup unix_ms=1796176576786
+STATION_PROOF camera lat=46.60000 lon=11.72030 dist=1014 pitch=47.0 heading=47.9 name=apple-warmup unix_ms=1796176576897
+STATION_PROOF camera lat=46.60007 lon=11.72058 dist=963 pitch=48.3 heading=48.5 name=apple-warmup unix_ms=1796176577009
+STATION_PROOF camera lat=46.60014 lon=11.72085 dist=914 pitch=49.6 heading=49.2 name=apple-warmup unix_ms=1796176577123
+STATION_PROOF camera lat=46.60019 lon=11.72108 dist=872 pitch=50.8 heading=49.9 name=apple-warmup unix_ms=1796176577235
+STATION_PROOF camera lat=46.60025 lon=11.72131 dist=828 pitch=52.1 heading=50.7 name=apple-warmup unix_ms=1796176577353
+STATION_PROOF camera lat=46.60030 lon=11.72151 dist=792 pitch=53.3 heading=51.4 name=apple-warmup unix_ms=1796176577453
+STATION_PROOF camera lat=46.60036 lon=11.72173 dist=752 pitch=54.6 heading=52.2 name=apple-warmup unix_ms=1796176577570
+STATION_PROOF camera lat=46.60041 lon=11.72194 dist=714 pitch=55.8 heading=52.9 name=apple-warmup unix_ms=1796176577680
+STATION_PROOF camera lat=46.60046 lon=11.72214 dist=681 pitch=57.0 heading=53.6 name=apple-warmup unix_ms=1796176577781
+STATION_PROOF camera lat=46.60051 lon=11.72234 dist=650 pitch=58.3 heading=54.5 name=apple-warmup unix_ms=1796176577891
+STATION_PROOF camera lat=46.60055 lon=11.72249 dist=627 pitch=59.5 heading=55.2 name=apple-warmup unix_ms=1796176577991
+STATION_PROOF camera lat=46.60058 lon=11.72262 dist=608 pitch=60.7 heading=56.0 name=apple-warmup unix_ms=1796176578094
+STATION_PROOF camera lat=46.60062 lon=11.72276 dist=585 pitch=62.1 heading=57.0 name=apple-warmup unix_ms=1796176578216
+STATION_PROOF camera lat=46.60064 lon=11.72286 dist=566 pitch=63.3 heading=57.8 name=apple-warmup unix_ms=1796176578323
+STATION_PROOF camera lat=46.60066 lon=11.72294 dist=550 pitch=64.5 heading=58.7 name=apple-warmup unix_ms=1796176578435
+STATION_PROOF camera lat=46.60068 lon=11.72301 dist=535 pitch=65.8 heading=59.5 name=apple-warmup unix_ms=1796176578552
+STATION_PROOF camera lat=46.60069 lon=11.72307 dist=522 pitch=67.0 heading=60.4 name=apple-warmup unix_ms=1796176578661
+STATION_PROOF camera lat=46.60071 lon=11.72313 dist=508 pitch=68.3 heading=61.3 name=apple-warmup unix_ms=1796176578783
+STATION_PROOF camera lat=46.60072 lon=11.72317 dist=497 pitch=69.4 heading=62.1 name=apple-warmup unix_ms=1796176578895
+STATION_PROOF camera lat=46.60073 lon=11.72321 dist=488 pitch=70.0 heading=62.9 name=apple-warmup unix_ms=1796176579006
+STATION_PROOF camera lat=46.60074 lon=11.72325 dist=478 pitch=70.0 heading=63.7 name=apple-warmup unix_ms=1796176579121
+STATION_PROOF camera lat=46.60075 lon=11.72328 dist=470 pitch=70.0 heading=64.5 name=apple-warmup unix_ms=1796176579229
+STATION_PROOF camera lat=46.60075 lon=11.72331 dist=462 pitch=70.0 heading=65.2 name=apple-warmup unix_ms=1796176579338
+STATION_PROOF camera lat=46.60076 lon=11.72334 dist=456 pitch=70.0 heading=65.9 name=apple-warmup unix_ms=1796176579448
+STATION_PROOF camera lat=46.60077 lon=11.72336 dist=450 pitch=70.0 heading=66.4 name=apple-warmup unix_ms=1796176579555
+STATION_PROOF camera lat=46.60077 lon=11.72338 dist=445 pitch=70.0 heading=67.0 name=apple-warmup unix_ms=1796176579655
+STATION_PROOF camera lat=46.60077 lon=11.72340 dist=440 pitch=70.0 heading=67.5 name=apple-warmup unix_ms=1796176579758
+STATION_PROOF camera lat=46.60078 lon=11.72341 dist=435 pitch=70.0 heading=68.0 name=apple-warmup unix_ms=1796176579859
+STATION_PROOF camera lat=46.60078 lon=11.72341 dist=431 pitch=70.0 heading=68.5 name=apple-warmup unix_ms=1796176579979
+STATION_PROOF camera lat=46.60078 lon=11.72342 dist=426 pitch=70.0 heading=68.9 name=apple-warmup unix_ms=1796176580092
+STATION_PROOF camera lat=46.60078 lon=11.72343 dist=422 pitch=70.0 heading=69.3 name=apple-warmup unix_ms=1796176580215
+STATION_PROOF camera lat=46.60078 lon=11.72343 dist=419 pitch=70.0 heading=69.5 name=apple-warmup unix_ms=1796176580316
+STATION_PROOF camera lat=46.60079 lon=11.72344 dist=416 pitch=70.0 heading=69.7 name=apple-warmup unix_ms=1796176580432
+STATION_PROOF camera lat=46.60079 lon=11.72345 dist=413 pitch=70.0 heading=69.9 name=apple-warmup unix_ms=1796176580542
+STATION_PROOF camera lat=46.60079 lon=11.72346 dist=410 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580656
+STATION_PROOF dive name=apple-warmup unix_ms=1796176580702
+STATION_PROOF camera lat=46.60079 lon=11.72347 dist=408 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580768
+STATION_PROOF camera lat=46.60079 lon=11.72348 dist=405 pitch=70.0 heading=70.1 name=apple-warmup unix_ms=1796176580881
+STATION_PROOF camera lat=46.60080 lon=11.72349 dist=403 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580990
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=401 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176581090
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176581201
+STATION_PROOF end run=4 name=apple-warmup unix_ms=1796176585605
+STATION_PROOF slate run=5 name=apple unix_ms=1796176585618
+STATION_PROOF start run=5 name=apple unix_ms=1796176587139
+STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple unix_ms=1796176587320
+STATION_PROOF flight name=apple unix_ms=1796176589849
+STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple unix_ms=1796176589879
+STATION_PROOF camera lat=46.59165 lon=11.68698 dist=6608 pitch=35.0 heading=44.0 name=apple unix_ms=1796176589983
+STATION_PROOF camera lat=46.59187 lon=11.68785 dist=6463 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590087
+STATION_PROOF camera lat=46.59222 lon=11.68924 dist=6227 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590195
+STATION_PROOF camera lat=46.59266 lon=11.69100 dist=5932 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590305
+STATION_PROOF camera lat=46.59312 lon=11.69283 dist=5625 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590407
+STATION_PROOF camera lat=46.59364 lon=11.69490 dist=5275 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590515
+STATION_PROOF camera lat=46.59415 lon=11.69696 dist=4929 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590619
+2026-12-02 01:56:30.770363+0000 Albumist[6980:31863] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixelSTATION_PROOF camera lat=46.59476 lon=11.69940 dist=4518 pitch=35.0 heading=44.0 name=apple unix_ms=17961765907632026-12-02 01:56:30.772616+0000 Albumist[6980:31864] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.59522 lon=11.70121 dist=4214 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590895
+STATION_PROOF camera lat=46.59552 lon=11.70244 dist=4009 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591000
+STATION_PROOF camera lat=46.59579 lon=11.70350 dist=3830 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591103
+STATION_PROOF camera lat=46.59609 lon=11.70467 dist=3634 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591217
+STATION_PROOF camera lat=46.59632 lon=11.70562 dist=3475 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591317
+STATION_PROOF camera lat=46.59655 lon=11.70652 dist=3325 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591421
+STATION_PROOF camera lat=46.59676 lon=11.70739 dist=3180 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591523
+STATION_PROOF camera lat=46.59701 lon=11.70835 dist=3020 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591635
+STATION_PROOF camera lat=46.59724 lon=11.70927 dist=2865 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591751
+STATION_PROOF camera lat=46.59746 lon=11.71017 dist=2716 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591867
+STATION_PROOF camera lat=46.59765 lon=11.71091 dist=2593 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591969
+STATION_PROOF camera lat=46.59783 lon=11.71166 dist=2468 pitch=35.2 heading=44.0 name=apple unix_ms=1796176592081
+STATION_PROOF camera lat=46.59806 lon=11.71258 dist=2315 pitch=35.4 heading=44.0 name=apple unix_ms=1796176592221
+STATION_PROOF camera lat=46.59827 lon=11.71338 dist=2181 pitch=35.6 heading=44.0 name=apple unix_ms=1796176592354
+STATION_PROOF camera lat=46.59841 lon=11.71395 dist=2087 pitch=35.8 heading=44.0 name=apple unix_ms=1796176592454
+STATION_PROOF camera lat=46.59854 lon=11.71449 dist=1996 pitch=36.0 heading=44.0 name=apple unix_ms=1796176592554
+STATION_PROOF camera lat=46.59871 lon=11.71514 dist=1888 pitch=36.4 heading=44.1 name=apple unix_ms=1796176592676
+STATION_PROOF camera lat=46.59883 lon=11.71564 dist=1805 pitch=36.8 heading=44.2 name=apple unix_ms=1796176592776
+STATION_PROOF camera lat=46.59897 lon=11.71621 dist=1710 pitch=37.4 heading=44.3 name=apple unix_ms=1796176592892
+STATION_PROOF camera lat=46.59912 lon=11.71678 dist=1615 pitch=38.1 heading=44.5 name=apple unix_ms=1796176593021
+STATION_PROOF camera lat=46.59924 lon=11.71727 dist=1531 pitch=38.9 heading=44.7 name=apple unix_ms=17961765931352026-12-02 01:56:33.137688+0000 Albumist[6980:28290] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.59935 lon=11.71771 dist=1459 pitch=39.7 heading=45.0 name=apple unix_ms=1796176593244
+STATION_PROOF camera lat=46.59945 lon=11.71811 dist=1390 pitch=40.6 heading=45.2 name=apple unix_ms=1796176593355
+STATION_PROOF camera lat=46.59956 lon=11.71855 dist=1315 pitch=41.6 heading=45.6 name=apple unix_ms=1796176593479
+STATION_PROOF camera lat=46.59965 lon=11.71891 dist=1254 pitch=42.6 heading=45.9 name=apple unix_ms=1796176593589
+STATION_PROOF camera lat=46.59974 lon=11.71926 dist=1195 pitch=43.6 heading=46.3 name=apple unix_ms=1796176593695
+STATION_PROOF camera lat=46.59982 lon=11.71959 dist=1137 pitch=44.6 heading=46.7 name=apple unix_ms=1796176593804
+STATION_PROOF camera lat=46.59991 lon=11.71994 dist=1078 pitch=45.7 heading=47.2 name=apple unix_ms=1796176593919
+STATION_PROOF camera lat=46.59998 lon=11.72021 dist=1029 pitch=46.7 heading=47.7 name=apple unix_ms=1796176594021
+STATION_PROOF camera lat=46.60004 lon=11.72048 dist=981 pitch=47.8 heading=48.3 name=apple unix_ms=1796176594130
+STATION_PROOF camera lat=46.60011 lon=11.72075 dist=931 pitch=49.1 heading=49.0 name=apple unix_ms=1796176594248
+STATION_PROOF camera lat=46.60017 lon=11.72099 dist=888 pitch=50.3 heading=49.7 name=apple unix_ms=1796176594356
+STATION_PROOF camera lat=46.60024 lon=11.72125 dist=840 pitch=51.7 heading=50.5 name=apple unix_ms=1796176594478
+STATION_PROOF camera lat=46.60030 lon=11.72149 dist=795 pitch=53.2 heading=51.3 name=apple unix_ms=1796176594604
+STATION_PROOF camera lat=46.60035 lon=11.72170 dist=757 pitch=54.4 heading=52.1 name=apple unix_ms=1796176594715
+STATION_PROOF camera lat=46.60041 lon=11.72194 dist=714 pitch=55.8 heading=52.9 name=apple unix_ms=1796176594834
+STATION_PROOF camera lat=46.60046 lon=11.72214 dist=681 pitch=57.0 heading=53.6 name=apple unix_ms=1796176594935
+STATION_PROOF camera lat=46.60050 lon=11.72231 dist=654 pitch=58.1 heading=54.3 name=apple unix_ms=1796176595036
+STATION_PROOF camera lat=46.60054 lon=11.72247 dist=629 pitch=59.4 heading=55.2 name=apple unix_ms=1796176595145
+STATION_PROOF camera lat=46.60058 lon=11.72262 dist=608 pitch=60.7 heading=56.0 name=apple unix_ms=17961765952562026-12-02 01:56:35.255842+0000 Albumist[6980:28290] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.60061 lon=11.72275 dist=586 pitch=62.0 heading=56.9 name=apple unix_ms=1796176595374
+STATION_PROOF camera lat=46.60064 lon=11.72286 dist=566 pitch=63.3 heading=57.8 name=apple unix_ms=1796176595484
+STATION_PROOF camera lat=46.60066 lon=11.72294 dist=550 pitch=64.5 heading=58.7 name=apple unix_ms=1796176595598
+STATION_PROOF camera lat=46.60068 lon=11.72301 dist=535 pitch=65.8 heading=59.6 name=apple unix_ms=1796176595709
+STATION_PROOF camera lat=46.60069 lon=11.72307 dist=522 pitch=67.0 heading=60.4 name=apple unix_ms=1796176595818
+STATION_PROOF camera lat=46.60070 lon=11.72312 dist=510 pitch=68.0 heading=61.1 name=apple unix_ms=1796176595918
+STATION_PROOF camera lat=46.60072 lon=11.72317 dist=499 pitch=69.2 heading=62.0 name=apple unix_ms=1796176596039
+STATION_PROOF camera lat=46.60073 lon=11.72321 dist=489 pitch=70.0 heading=62.8 name=apple unix_ms=1796176596145
+STATION_PROOF camera lat=46.60074 lon=11.72324 dist=480 pitch=70.0 heading=63.6 name=apple unix_ms=1796176596261
+STATION_PROOF camera lat=46.60075 lon=11.72328 dist=470 pitch=70.0 heading=64.5 name=apple unix_ms=1796176596386
+STATION_PROOF camera lat=46.60075 lon=11.72332 dist=461 pitch=70.0 heading=65.3 name=apple unix_ms=1796176596516
+STATION_PROOF camera lat=46.60076 lon=11.72335 dist=455 pitch=70.0 heading=66.0 name=apple unix_ms=1796176596635
+STATION_PROOF camera lat=46.60077 lon=11.72337 dist=449 pitch=70.0 heading=66.6 name=apple unix_ms=1796176596739
+STATION_PROOF camera lat=46.60077 lon=11.72338 dist=444 pitch=70.0 heading=67.1 name=apple unix_ms=1796176596845
+STATION_PROOF camera lat=46.60077 lon=11.72340 dist=438 pitch=70.0 heading=67.7 name=apple unix_ms=1796176596962
+STATION_PROOF camera lat=46.60078 lon=11.72341 dist=433 pitch=70.0 heading=68.2 name=apple unix_ms=1796176597067
+STATION_PROOF camera lat=46.60078 lon=11.72342 dist=429 pitch=70.0 heading=68.6 name=apple unix_ms=1796176597182
+STATION_PROOF camera lat=46.60078 lon=11.72342 dist=425 pitch=70.0 heading=69.0 name=apple unix_ms=1796176597292
+STATION_PROOF camera lat=46.60078 lon=11.72343 dist=421 pitch=70.0 heading=69.4 name=apple unix_ms=1796176597407
+STATION_PROOF camera lat=46.60078 lon=11.72344 dist=417 pitch=70.0 heading=69.6 name=apple unix_ms=1796176597537
+STATION_PROOF camera lat=46.60079 lon=11.72345 dist=414 pitch=70.0 heading=69.8 name=apple unix_ms=1796176597654
+STATION_PROOF camera lat=46.60079 lon=11.72345 dist=412 pitch=70.0 heading=69.9 name=apple unix_ms=1796176597764
+STATION_PROOF camera lat=46.60079 lon=11.72346 dist=409 pitch=70.0 heading=70.0 name=apple unix_ms=1796176597865
+STATION_PROOF dive name=apple unix_ms=1796176597872
+STATION_PROOF camera lat=46.60079 lon=11.72347 dist=406 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598002
+STATION_PROOF camera lat=46.60080 lon=11.72348 dist=403 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598110
+STATION_PROOF camera lat=46.60080 lon=11.72349 dist=401 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598239
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598348
+STATION_PROOF end run=5 name=apple unix_ms=1796176602674
+STATION_PROOF slate run=6 name=apple-calm unix_ms=1796176602706
+STATION_PROOF start run=6 name=apple-calm unix_ms=1796176604215
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-calm unix_ms=1796176604458
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-calm unix_ms=1796176604458
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=30.0 heading=70.0 name=apple-calm unix_ms=1796176604593
+STATION_PROOF calm name=apple-calm unix_ms=1796176606925
+STATION_PROOF dive name=apple-calm unix_ms=1796176609458
+STATION_PROOF end run=6 name=apple-calm unix_ms=1796176614798
+STATION_PROOF slate final name=end unix_ms=1796176614823
+STATION_REC_STOP unix_ms=1796176623583
+STATION_REC_LOG Note: No display specified. Defaulting to display: 7B57390F-06E3-4560-A4A5-3B19AD637AA3 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
+STATION_REC_FILE bytes=189924501
+STATION_MOV stream|avg_frame_rate=81280/5417|start_time=0.000000|nb_frames=2032
+STATION_MOV format|start_time=0.000000|duration=135.425000

@@ -1,0 +1,434 @@
+"""The owner build of testflight.yml (gate owner): on the owner's word the app that was tested already goes to
+TestFlight at once, without a new test in its run, internal only (testFlightInternalTestingOnly). His words of
+2.12.2026, 19:10 and 19:11 ("Ich wollte ihn sofort!!!! Die Prüfungen waren schon grün!!!", "Nein; sofort!"), with
+the rules of the second review of that evening (E30-36): no red of this app passes silently.
+
+  python3 .github/scripts/owner_gate.py words
+      Step "The owner's words checked" of the job "Upload setup", with every gate. Reads GATE, OWNER_WORD and
+      OWNER_ACCEPTS from the environment, never from the script's text. The owner's words (input owner_word) are
+      needed with the gate owner and, when given, hold with the gate fast too (its path check then yields): at
+      least WORDS_MIN characters without the spaces, a date (2.12., 2.12.2026, 02.12.26 or 2026-12-02) and no
+      control character (a line break would start a workflow command of its own). They go to $GITHUB_OUTPUT
+      (words=...) for the tag message. owner_accepts with any other gate than owner is an error: it would
+      accept nothing there.
+  python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+      Step "UI groups green for this app and test code" of the job ui-gate, gate owner; OWNER_ACCEPTS from the
+      environment. Exits 0 only when, for exactly this app (its fingerprint, ui_groups.py) and from earlier runs
+      (ui_evidence.py reads every run of ui.yml, testflight.yml and ui-stress.yml of the last 90 days):
+        - the groups of --groups and the stress pass of --stress are green for their own test code and not red
+          (the owner build stands on them: they cannot be accepted, and neither can a red smoke test, which
+          runs the full flow);
+        - no other UI group is red for its test code and core-macos is not red for its key; a group without
+          any result does not block (not every app has every group's run), the summary names it;
+        - CI (every job "Tests / ..."), Thread Sanitizer and the Release build smoke test of the TestFlight runs
+          of this app: none red in a step outside the machinery (earlier_attempts.failed_steps and
+          is_machinery: a stopped test did not pass either), and each of them green in one TestFlight run whose
+          commit git reads and has this app (in doubt it does not count). A run whose commit git cannot read
+          may be this app: its reds count;
+      except what the owner accepts by name in owner_accepts: a UI group, core-macos, ci, tsan or release-smoke
+      (ci, tsan and release-smoke also when their earlier green is missing). A word that accepts nothing is an
+      error (a typo). Each accepted word is named in the annotations, the summary and on $GITHUB_OUTPUT
+      (accepted=..., and first in text=..., for the tag message and "Was testen").
+
+Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
+GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
+workflow runs it, so a change here leaves every group's green standing.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import earlier_attempts  # noqa: E402
+import ui_evidence  # noqa: E402
+import ui_groups  # noqa: E402
+
+WORDS_MIN = 20
+# A date in the owner's words: day and month with their dots and an optional year (2.12., 2.12.2026, 02.12.26),
+# or the ISO form (2026-12-02). "2.12" without its last dot is a number, not a date.
+GERMAN_DATE = re.compile(r"(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)")
+ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
+CORE_WORD = "core-macos"
+TESTFLIGHT = "testflight.yml"
+# The jobs of testflight.yml whose earlier result counts for an owner build (second review S2): the word that
+# accepts them, the job's name (GitHub names the jobs of a called workflow "<name> / <its job>"), and the jobs of
+# it that must have passed for a green. The others may be skipped: a TestFlight run has no SwiftLint, Changes,
+# browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the workflows.
+CHECKS = (
+    ("ci", "Tests", ("App rules and strings", "Core tests (Linux)", "iOS build and tests (macOS)")),
+    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)",)),
+    ("release-smoke", "Release build smoke test (UI)", ()),
+)
+
+
+def command(kind: str, title: str, message: str) -> str:
+    return earlier_attempts.command(kind, title, message)
+
+
+# ---------------------------------------------------------------------------------------------
+# The owner's words (input owner_word)
+
+
+def is_date(day, month, year: int | None = None) -> bool:
+    """Whether day and month (and the year, when given) make a day of the calendar; without a year a leap year
+    is taken, so 29.2. is one."""
+    try:
+        date(year or 2024, int(month), int(day))
+    except ValueError:
+        return False
+    return True
+
+
+def has_date(text: str) -> bool:
+    for day, month, year in GERMAN_DATE.findall(text):
+        if is_date(day, month, None if not year else int(year) + (2000 if len(year) == 2 else 0)):
+            return True
+    return any(is_date(day, month, int(year)) for year, month, day in ISO_DATE.findall(text))
+
+
+def words_problem(text: str) -> str:
+    """Why the owner's words do not hold, "" when they do."""
+    if any(unicodedata.category(ch) == "Cc" for ch in text):
+        return "a control character (a line break or a tab) is in them"
+    if len("".join(text.split())) < WORDS_MIN:
+        return f"fewer than {WORDS_MIN} characters without the spaces"
+    if not has_date(text):
+        return "no date in them (such as 2.12. or 2.12.2026)"
+    return ""
+
+
+def words(env=None) -> int:
+    """The step "The owner's words checked" (see the top of this file)."""
+    env = os.environ if env is None else env
+    gate, raw, accepts = env.get("GATE", ""), env.get("OWNER_WORD", ""), env.get("OWNER_ACCEPTS", "")
+    if accepts.strip() and gate != "owner":
+        print(command("error", "Owner accepts", f"owner_accepts is for the gate owner only, not for the gate {gate or '?'}: "
+                      "there it would accept nothing. Leave it empty, or take the gate owner"))
+        return 1
+    if gate not in ("fast", "owner"):
+        if raw.strip():
+            print(command("notice", "Owner's words", f"owner_word is for the gate fast or owner; the gate {gate or '?'} "
+                          "does not use it"))
+        return 0
+    if gate == "fast" and raw == "":
+        return 0  # no words: the fast gate's path check applies (next step)
+    problem = words_problem(raw)
+    if problem:
+        shown = " ".join(raw.split())[:200]
+        print(command("error", "Owner's words", f"the words in owner_word do not hold: {problem}. The gate {gate} needs "
+                      f"the owner's own words on one line, at least {WORDS_MIN} characters without the spaces, with "
+                      f"their date (such as 2.12. or 2.12.2026). Given: {shown!r}"))
+        return 1
+    text = raw.strip()
+    ui_evidence.append("GITHUB_OUTPUT", f"words={text}\n")
+    if gate == "fast":
+        print(command("warning", "Fast gate by the owner's word", f"path check not applied: {text}"))
+        ui_evidence.append("GITHUB_STEP_SUMMARY", f"### Fast gate by the owner's word (path check not applied): {text}\n")
+    else:
+        print(command("notice", "Owner's words", f"checked (at least {WORDS_MIN} characters without the spaces, a date): "
+                      f"{text}"))
+        ui_evidence.append("GITHUB_STEP_SUMMARY", f"### The owner's words (owner build, no new test in this run): {text}\n")
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------
+# What the owner accepts (input owner_accepts)
+
+
+def accepts_of(text: str) -> list[str]:
+    """The words of owner_accepts, in order, each once (spaces, commas or semicolons between them)."""
+    found: list[str] = []
+    for word in re.split(r"[\s,;]+", text.strip()):
+        if word and word not in found:
+            found.append(word)
+    return found
+
+
+def accept_problems(accepted: list[str], names: list[str], must: list[str], stress: str) -> list[str]:
+    """What is wrong with the words of owner_accepts before any result is read."""
+    known = [n for n in names if n not in must] + [CORE_WORD] + [word for word, _, _ in CHECKS]
+    problems = []
+    for word in accepted:
+        if word in must:
+            problems.append(f"{word} cannot be accepted: the owner build stands on its green for this app")
+        elif word == "stress" or ui_evidence.is_stress(word) or word == stress:
+            problems.append(f"{word}: the stress pass cannot be accepted: the owner build stands on its green for this app")
+        elif word == ui_groups.SMOKE_GROUP:
+            problems.append(f"{word}: a red smoke test cannot be accepted: it runs the full flow")
+        elif word not in known:
+            problems.append(f"{word!r} is no word owner_accepts knows (a typo?); it knows: {' '.join(known)}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# CI, Thread Sanitizer and the Release smoke test of earlier TestFlight runs (S2)
+
+
+def testflight_history(app: str, verifier, call, now: datetime | None, read: set) -> list[tuple[dict, list[dict]]]:
+    """[(run, jobs of every attempt)] of every TestFlight run of the last HISTORY_DAYS days that `read` does not
+    hold yet and whose commit has this app or cannot be read by git. ui_evidence.fetch_history reads a run of
+    this app with only older UI test code last, while calls are left; CI and the other checks have no UI test
+    code, so here every such run is read."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    start = max(now - timedelta(days=ui_evidence.HISTORY_DAYS), ui_evidence.FINGERPRINTS_SINCE)
+    found = []
+    for run in ui_evidence.list_runs(call, TESTFLIGHT, start, now + timedelta(hours=1)):
+        if run["id"] in read or (run.get("head_repository") or {}).get("full_name") != repo:
+            continue
+        sha = ui_evidence.tested_sha(run)
+        mine = verifier.app(sha) if sha else None
+        if mine is None or mine == app:
+            found.append((run, ui_evidence.job_list(call, run)))
+    return found
+
+
+def own_jobs(jobs: list[dict], name: str) -> list[dict]:
+    return [j for j in jobs if j.get("name") == name or (j.get("name") or "").startswith(name + " / ")]
+
+
+def passed(jobs: list[dict], name: str, required: tuple[str, ...]) -> bool:
+    """Whether the jobs of `name` in one run passed: the last attempt of each ended green or skipped, and each
+    of `required` (or the job itself, when none) green."""
+    latest: dict[str, tuple] = {}
+    for job in jobs:
+        mark = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
+        if job["name"] not in latest or mark > latest[job["name"]][0]:
+            latest[job["name"]] = (mark, job)
+    last = {n: job for n, (_, job) in latest.items()}
+    ended = all(j.get("status") in (None, "completed") and j.get("conclusion") in ("success", "skipped")
+                for j in last.values())
+    needed = [f"{name} / {r}" for r in required] or [name]
+    return ended and all((last.get(n) or {}).get("conclusion") == "success" for n in needed)
+
+
+def check_states(history: list[tuple[dict, list[dict]]], app: str, verifier) -> list[dict]:
+    """One entry per row of CHECKS: {"word", "job", "state": green|red|missing, "green": newest run where it
+    passed or None, "reds": [{"run", "job", "steps", "known"}]}."""
+    states = []
+    for word, name, required in CHECKS:
+        greens, reds, seen = [], [], set()
+        for run, jobs in history:
+            if not (run.get("path") or "").endswith("/" + TESTFLIGHT):
+                continue
+            mine = own_jobs(jobs, name)
+            if not mine:
+                continue
+            sha = ui_evidence.tested_sha(run) or ""
+            known = verifier.app(sha) if sha else None
+            if known is not None and known != app:
+                continue
+            red = False
+            for job in mine:
+                # A job a re-run carried over into the next attempt (same name, start and end) is counted once.
+                key = (run.get("id"), job.get("name"), job.get("started_at"), job.get("completed_at"))
+                steps = [s for s in earlier_attempts.failed_steps(job) if not earlier_attempts.is_machinery(s)]
+                if job.get("conclusion") in earlier_attempts.NOT_PASSED and steps:
+                    red = True
+                    if key not in seen:
+                        seen.add(key)
+                        reds.append({"run": run, "job": job, "steps": steps, "known": known is not None})
+            if not red and known is not None and passed(mine, name, required):
+                greens.append(run)
+        newest = max(greens, key=lambda r: r.get("created_at") or "", default=None)
+        state = "red" if reds else "green" if newest else "missing"
+        states.append({"word": word, "job": name, "state": state, "green": newest, "reds": reds})
+    return states
+
+
+def red_text(red: dict) -> str:
+    job = red["job"]
+    doubt = "" if red["known"] else ", commit not readable here (may be this app)"
+    return (f"{job.get('name')}: {job.get('conclusion')} in {', '.join(red['steps'])} "
+            f"(run {red['run'].get('id')}, {(ui_evidence.tested_sha(red['run']) or '?')[:7]}{doubt}; {job.get('html_url', '')})")
+
+
+def check_rows(states: list[dict]) -> str:
+    rows = ["| Earlier TestFlight runs of this app | State | Green in | Red in |", "|---|---|---|---|"]
+    for s in states:
+        run = s["green"]
+        green = f"[run {run.get('id')}]({run.get('html_url', '')}) ({(run.get('head_sha') or '')[:7]})" if run else "-"
+        state = {"green": "green", "red": "RED", "missing": "no green"}[s["state"]]
+        reds = "; ".join(red_text(r) for r in s["reds"]).replace("|", "\\|") or "-"
+        rows.append(f"| {s['word']} ({s['job']}) | {state} | {green} | {reds} |")
+    return "\n".join(rows) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------
+# The gate
+
+
+def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress: str = "10000-15", call=None,
+         verifier=None, tree=None, now: datetime | None = None) -> int:
+    """The owner build's gate (see the top of this file). `must`: the groups that must be green (--groups),
+    `stress`: <photos>-<minutes> of the stress pass that must be green, `accepts`: the input owner_accepts."""
+    tree, groups, app = ui_evidence.current(tree)
+    names = groups.names()
+    required = must.split()
+    size = ui_evidence.STRESS_GROUP.match(f"stress-{stress}") if stress else None
+    unknown = [g for g in required if g not in names]
+    if not required or unknown or not size:
+        print(command("error", "Owner gate", f"unknown group(s) {' '.join(unknown)} or stress size {stress!r}; --groups "
+                      f"needs some of: {' '.join(names)}; --stress <photos>-<minutes>"))
+        return 1
+    stress_name = ui_evidence.stress_group(*size.groups())
+    accepted = accepts_of(accepts)
+    problems = accept_problems(accepted, names, required, stress_name)
+    for problem in problems:
+        print(command("error", "Owner accepts", problem))
+    if problems:
+        return 1
+    core_tests = ui_groups.core_fingerprint(tree)
+    verifier = verifier or ui_evidence.Verifier()
+    call = ui_evidence.counted(call or ui_evidence.api)
+    try:
+        info: dict = {}
+        history = ui_evidence.fetch_history(app, run_id, verifier, call=call, now=now, info=info, core=True,
+                                            keys=ui_evidence.keys(groups, size.groups(), core=core_tests))
+        history += testflight_history(app, verifier, call, now, {run["id"] for run, _ in history})
+        entries = ui_evidence.results(history, logs=ui_evidence.log_reader(call), now=now)
+    except (ui_evidence.ApiError, KeyError) as error:
+        print(f"UI_API_CALLS {call.count} (budget {ui_evidence.MAX_CALLS})")
+        text = ui_evidence.unreadable(error) if isinstance(error, ui_evidence.ApiError) else \
+            f"earlier results not readable completely ({error}); {ui_evidence.again('')}"
+        print(command("error", "Owner gate", text))
+        return 1
+    print(f"UI_API_CALLS {call.count} (budget {ui_evidence.MAX_CALLS})")
+    if info.get("older_skipped"):
+        print(command("notice", "Owner gate", f"{info['older_skipped']} UI run(s) with only older test code of this app "
+                      "not read (call budget); the warning 'UI red cleared by a shared change' may miss them"))
+    decisions = [ui_evidence.decide_mode(n, app, groups, entries, verifier, False) for n in names]
+    smoke = ui_evidence.smoke_red(app, groups, entries, verifier)
+    pass_of = ui_evidence.decide(stress_name, app, ui_evidence.stress_fingerprint(groups, *size.groups()), entries, verifier)
+    core = ui_evidence.decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
+    checks = check_states(history, app, verifier)
+    rows = decisions + smoke + [pass_of, core]
+
+    blocked, used, parts, taken, short = False, set(), [], [], []
+    # Named, never blocking: not every app has every group's run (the owner's word of 2.12.2026, E30-36).
+    missing = [d["group"] for d in decisions if d["state"] == "missing" and d["group"] not in required]
+    missing += [CORE_WORD] if core["state"] == "missing" else []
+
+    def block(title: str, why: str) -> None:
+        nonlocal blocked
+        blocked = True
+        print(command("error", title, why))
+
+    def take(word: str, state: str, what: str) -> None:
+        used.add(word)
+        taken.append(f"{word} ({what})")
+        short.append(f"{word} ({state})")
+        print(command("warning", f"Accepted on the owner's word: {word}", f"{what}; owner_accepts, not green"))
+
+    for d in decisions + smoke + [pass_of]:
+        group = d["group"]
+        if d["state"] == "green":
+            e = d["evidence"]
+            parts.append(f"{group} reused from run {e['run_id']} ({e['sha'][:7]})"
+                         + (" (red, reported only)" if e["result"] == "reported" else ""))
+            print(command("notice", f"UI {group} reused", f"green for this app and test code in {e['url']}"))
+            if e["result"] == "reported":
+                print(f"UI_REPORT_ONLY {group} {e['job_id']} {e['log']}")
+            continue
+        reds = ", ".join(e["url"] for e in d["reds"])
+        if group in required or group == stress_name:
+            block(f"UI {group}", f"red for this app and this test code in {reds}: the owner build stands on its green, "
+                  "which no word can replace" if d["state"] == "red" else
+                  f"no green full result for this app and this test code: the owner build stands on it (an earlier run "
+                  "must have passed it; take the small or the big gate)")
+        elif group == ui_groups.SMOKE_GROUP:
+            block("UI smoke test", f"red for this app and its smoke test code in {reds}: it runs the full flow, which no "
+                  "word can replace")
+        elif d["state"] == "red" and group in accepted:
+            take(group, "red", f"red for this app and this test code in {reds}")
+        elif d["state"] == "red":
+            block(f"UI {group}", f"red for this app and this test code in {reds}. A red test is never passed silently: "
+                  f"fix it, or the owner names {group} in owner_accepts")
+    if core["state"] == "red":
+        reds = ", ".join(e["url"] for e in core["reds"])
+        if CORE_WORD in accepted:
+            take(CORE_WORD, "red", f"red for this app and its core test code in {reds}")
+        else:
+            block(ui_groups.CORE_JOB, f"red for this app and its core test code in {reds}: fix it, or the owner names "
+                  f"{CORE_WORD} in owner_accepts")
+    elif core["state"] == "green":
+        parts.append(f"{CORE_WORD} green in run {core['evidence']['run_id']}")
+    for s in checks:
+        if s["state"] == "green":
+            parts.append(f"{s['word']} green in run {s['green'].get('id')} ({(s['green'].get('head_sha') or '')[:7]})")
+            continue
+        what = ("red in a TestFlight run of this app: " + "; ".join(red_text(r) for r in s["reds"]) if s["state"] == "red"
+                else "no green in a TestFlight run whose commit has this app")
+        if s["word"] in accepted:
+            take(s["word"], "red" if s["state"] == "red" else "no green", what)
+        else:
+            block(f"Owner gate: {s['job']}", f"{what}. Needed for an owner build, unless the owner names {s['word']} in "
+                  "owner_accepts")
+    for word in accepted:
+        if word not in used:
+            block("Owner accepts", f"owner_accepts names {word}, but for this app it is neither red nor missing a "
+                  "needed green: nothing to accept (a typo?)")
+    if missing:
+        print(command("notice", "Owner gate", f"no result for this app and their test code (not checked, they do not "
+                      f"block an owner build): {' '.join(missing)}"))
+    flaky = ui_evidence.flaky_notes(rows, call)
+    cleared = ui_evidence.cleared_notes(decisions, groups, verifier)
+    expired, _ = ui_evidence.report_only_notes(now)
+    for note in flaky:
+        print(command("warning", "Flaky in a reused UI group", note))
+    for note in cleared:
+        print(command("warning", "UI red cleared by a shared change", note))
+    for note in expired:
+        print(command("warning", "UI report only expired", note))
+
+    scope = f"owner build, no new test in this run; must be green: {' '.join(required)}, stress pass {stress}"
+    md = [f"### UI groups for app {app[:ui_groups.SHORT]} ({scope}): {'NOT green' if blocked else 'green'}", "",
+          ui_evidence.table(rows), check_rows(checks)]
+    if taken:
+        md += ["Accepted on the owner's word (owner_accepts), not green:", ""] + [f"- {t}" for t in taken] + [""]
+    if missing:
+        md += [f"No result for this app and their test code (not checked; they do not block an owner build): "
+               f"{', '.join(missing)}.", ""]
+    if flaky:
+        md += ["Flaky tests in reused results (passed only on a repeat; counted, to be fixed):", ""]
+        md += [f"- {n}" for n in flaky] + [""]
+    if cleared:
+        md += ["Red with older test code, cleared only by shared files (check that this was the fix):", ""]
+        md += [f"- {n}" for n in cleared] + [""]
+    if expired:
+        md += ["Reported only (.github/ui-report-only.json):", ""] + [f"- {n}" for n in expired] + [""]
+    if blocked:
+        md.append(f"**Not green** (no upload): an owner build needs {', '.join(required)} and the stress pass green for "
+                  "exactly this app and their test code, CI, Thread Sanitizer and the Release smoke test green in a "
+                  "TestFlight run of this app, and nothing of this app red, except what the owner names in owner_accepts.")
+    ui_evidence.append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
+    # The accepted words first: the text is cut at 900 characters (tag message).
+    head = [f"accepted on the owner's word, not green: {', '.join(short)}"] if short else []
+    tail = [f"no result: {' '.join(missing)}"] if missing else []
+    text = f"UI groups ({scope}): " + "; ".join(head + parts + tail)
+    ui_evidence.append("GITHUB_OUTPUT", f"text={' '.join(text.splitlines())[:900]}\n"
+                                        f"accepted={' '.join(w for w in accepted if w in used)}\n")
+    return 1 if blocked else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("words", help="the owner's words (GATE, OWNER_WORD, OWNER_ACCEPTS from the environment)")
+    g = sub.add_parser("gate", help="the owner build's gate (OWNER_ACCEPTS from the environment)")
+    g.add_argument("--groups", required=True, help="the groups that must be green for this app (no word accepts them)")
+    g.add_argument("--stress", required=True, help="<photos>-<minutes>: the stress pass that must be green")
+    args = parser.parse_args(argv)
+    if args.command == "words":
+        return words()
+    run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
+    return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

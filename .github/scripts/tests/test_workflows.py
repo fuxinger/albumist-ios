@@ -327,13 +327,16 @@ class TestFlightWiringTests(unittest.TestCase):
 
     def test_fast_gate_owner_switch_only_with_his_words(self):
         # The owner's switch (his decision of 2.12.2026, 19:03: "Bau sofort einen Schalter ein"; 19:05: only on
-        # demand): only the fast gate's path check (fast_gate.py) yields, and only to his own words of at least 20
-        # characters, read through env (never written into the script). Every test of the fast gate still runs.
+        # demand): only the fast gate's path check (fast_gate.py) yields, and only to his own words, read through env
+        # (never written into the script) and checked by owner_gate.py words (at least 20 characters without the
+        # spaces, their date; second review of 2.12.2026, K1; run in test_owner_gate.py). Every test still runs.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("owner_word", workflow_inputs(text))
         self.assertEqual(text.count("inputs.owner_word"), 2)
         self.assertIn("OWNER_WORD: ${{ inputs.owner_word }}", text)
-        self.assertIn('if [ "${#OWNER_WORD}" -ge 20 ]; then', text)
+        self.assertIn("run: python3 .github/scripts/owner_gate.py words", text)
+        self.assertIn("OWNER_WORD: ${{ steps.words.outputs.words }}", text)
+        self.assertIn('if [ -n "$OWNER_WORD" ]; then', text)
         self.assertIn("python3 .github/scripts/fast_gate.py check", text)
         self.assertEqual(job_field(text, "ui-fast", "if"),
                          "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
@@ -341,10 +344,12 @@ class TestFlightWiringTests(unittest.TestCase):
     def test_owner_build_only_on_earlier_greens(self):
         # The owner build (his word of 2.12.2026, 19:10 and 19:11: "Die Prüfungen waren schon grün", "sofort"): no
         # test job runs, the gate needs his words, and the UI gate must find this app's full flow and its stress pass
-        # of 10,000 photos green from an earlier run; the build stays internal.
+        # of 10,000 photos green from an earlier run, and since the second review (S1, S2, E30-36) CI, TSan and the
+        # Release smoke test green in an earlier TestFlight run of it and nothing of it red (owner_gate.py, its
+        # behaviour in test_owner_gate.py); the build stays internal.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn('the gate owner needs the owner\'s words in owner_word (at least 20 characters)', text)
-        self.assertIn("python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15", text)
+        self.assertIn("python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15", text)
         self.assertIn('if [ "$GATE" = fast ] || [ "$GATE" = small ] || [ "$GATE" = owner ]; then', text)
         for job in ("tests", "tsan", "release-smoke"):
             self.assertIn("needs.check.outputs.gate != 'owner'", job_field(text, job, "if"))

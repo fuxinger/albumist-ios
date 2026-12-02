@@ -1,0 +1,10 @@
+{
+ "_comment": "GitHub's answer for the tag object of build-57 (git/tags/5f67ec614cf9fbf873cb89f5fa9a6e7da1427d78; the owner build of run 46938410115, 2.12.2026), cut to the fields daily_build.py reads: an annotated tag whose message says \"owner build (internal only, on the owner's word\" (daily_build.OWNER_TAG), in the form before the second review (without his words).",
+ "tag": "build-57",
+ "sha": "5f67ec614cf9fbf873cb89f5fa9a6e7da1427d78",
+ "object": {
+  "sha": "459c024f05ce3a78028bb7041102d250dad8e306",
+  "type": "commit"
+ },
+ "message": "TestFlight build 57 of 459c024f05ce3a78028bb7041102d250dad8e306 (run 46938410115, attempt 1; UI groups (full, only flow-full, stress pass 10000-15): flow-full reused from run 46916890340 (3812939); stress-10000-15 reused from run 46916890340 (3812939); not checked: large-library flow-other device contrast): owner build (internal only, on the owner's word): no new test in this run; this app's full flow and stress pass green in an earlier run"
+}

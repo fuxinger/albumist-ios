@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import ImageIO
 import SwiftUI
 import UIKit
@@ -13,6 +14,8 @@ import AlbumistCore
 final class FilmPictures {
     /// Large photos by stop, cut to the screen's shape.
     private(set) var large: [Int: UIImage] = [:]
+    /// The same, small and soft: what shows around the photo while it grows over the map and goes back (`FilmBackdrop`).
+    private(set) var soft: [Int: UIImage] = [:]
     /// The middle square of each large photo, small: the stop's round photo after its visit.
     private(set) var round: [Int: UIImage] = [:]
     /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
@@ -51,6 +54,7 @@ final class FilmPictures {
     func keep(_ stops: [Int]) {
         let wanted = Set(stops.filter { ids.indices.contains($0) })
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
+        for stop in soft.keys where !wanted.contains(stop) { soft[stop] = nil }
         for (stop, load) in loads where !wanted.contains(stop) {
             load.cancel()
             loads[stop] = nil
@@ -106,6 +110,7 @@ final class FilmPictures {
         loads[stop] = nil
         guard !Task.isCancelled else { return }
         large[stop] = cut.large
+        soft[stop] = cut.soft
         if round[stop] == nil {
             round[stop] = cut.round
             arrived(stop)
@@ -120,11 +125,14 @@ enum FilmPictureCut {
     struct Cut: @unchecked Sendable {
         let large: UIImage
         let round: UIImage
+        let soft: UIImage?
     }
 
     nonisolated static func make(_ image: UIImage, screen: CGSize) async -> Cut {
         let size = image.size
-        guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else { return Cut(large: image, round: image) }
+        guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else {
+            return Cut(large: image, round: image, soft: nil)
+        }
         let focus = await attention(image) ?? CGPoint(x: 0.5, y: 0.45)
         let crop = window(image: size, screen: screen, focus: focus)
         // At most the screen's pixels (an image smaller than the screen keeps its own).
@@ -143,7 +151,23 @@ enum FilmPictureCut {
             large.draw(in: CGRect(x: -(target.width - square) / 2 * roundFactor, y: -(target.height - square) / 2 * roundFactor,
                                   width: target.width * roundFactor, height: target.height * roundFactor))
         }
-        return Cut(large: large.preparingForDisplay() ?? large, round: round)
+        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large))
+    }
+
+    /// The photo as a soft wash of its own colours, about a hundred pixels tall: shown over the whole screen it is
+    /// blurred enough that no edge of it shows (the fifth recording, M3: the map went black around the growing photo,
+    /// five times a film, "wie ein Blitz").
+    nonisolated static func soft(_ image: UIImage) -> UIImage? {
+        guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 0 else { return nil }
+        let scale = 112 / CGFloat(max(cgImage.width, cgImage.height))
+        let small = CIImage(cgImage: cgImage).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let extent = small.extent.integral
+        let soft = small.clampedToExtent()
+            .applyingGaussianBlur(sigma: 7)
+            .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: -0.1, kCIInputSaturationKey: 1.1])
+            .cropped(to: extent)
+        guard let output = CIContext().createCGImage(soft, from: extent) else { return nil }
+        return UIImage(cgImage: output)
     }
 
     /// The part of an image of `size` (points of the image, as drawn) with the screen's shape, as large as it fits,

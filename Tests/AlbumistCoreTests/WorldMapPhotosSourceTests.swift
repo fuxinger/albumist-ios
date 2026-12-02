@@ -49,14 +49,26 @@ struct WorldMapFilmSourceTests {
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
         #expect(tick.contains("if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {"))
-        #expect(tick.contains("drawn = false") && tick.contains("map.aim = playback.aim"))
+        #expect(tick.contains("drawn = false"))
+        // While the map shows the film's camera, where it draws the point that camera looks at, read before the frame
+        // is worked out: the next camera Apple gets keeps that point in the middle (`FilmFollow`, played on Linux
+        // against a map that aims above or below its ground; the fifth recording: a stop arrived far above the middle).
+        let focus = try #require(tick.range(of: "if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }"))
+        let worked = try #require(tick.range(of: "let frame = playback.frame(at: now, drawn: drawn)"))
+        #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= worked.lowerBound)
         #expect(tick.contains("show(frame, screenTime: now)"))
+        // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`).
+        #expect(player.contains("map.show(frame, camera: playback.appleCamera)"))
         // The report counts the frames from the film's start on, not while building the map holds the screen.
         #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))
-        #expect(map.contains("let camera = aim.apple(film)"), "the map gets the film's camera as Apple aims")
+        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera)", in: map))
+        #expect(show.contains("show(camera)"), "the map gets the film's camera as Apple aims")
+        // The invisible marker stands on the point the film's own camera looks at, not the one given to Apple.
+        #expect(show.contains("let center = frame.camera.center"))
+        #expect(map.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
         #expect(map.contains("isDrawn = fullyRendered"))
         #expect(map.contains("renderer.strokeEnd = CGFloat(share)"))
         #expect(map.contains("view.isUserInteractionEnabled = false"))

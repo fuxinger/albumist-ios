@@ -265,6 +265,8 @@ struct FilmFlight: Sendable {
     /// A fixed compass direction, or `nil`: along the way.
     var heading: Double?
     var pitch: PitchPlan
+    /// The turn off the way as the camera comes down to the stop it lands at (`TripFlight.landingTurn`), if any.
+    var turn: HeadingTurn?
 
     var end: Double { start + duration }
 
@@ -278,13 +280,25 @@ struct FilmFlight: Sendable {
         camera(for: spot(at: t), at: t)
     }
 
+    /// Where the camera looks at `t`: along the way (`baseHeading(at:)`), turned off it as it comes down to the stop
+    /// (`turn`).
+    func heading(at t: Double) -> Double {
+        FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0))
+    }
+
     /// Along the way, the camera turns from the way's direction at the start to the one at the end evenly over the
     /// flight: on a long leg the great circle turns most near its middle, where the camera passes it fastest
     /// (3,000 km: 20° a second), so following it there would spin the globe.
-    func heading(at t: Double) -> Double {
+    func baseHeading(at t: Double) -> Double {
         if let heading { return heading }
         let start = path.bearing(along: 0)
         return FilmCamera.normalized(start + FilmCamera.turn(from: start, to: path.bearing(along: 1)) * FlightPace.smoothstep(timeShare(t)))
+    }
+
+    /// The fastest the way's own direction turns the camera (`baseHeading(at:)`), in degrees a second.
+    var fastestBaseTurn: Double {
+        guard heading == nil, duration > 0 else { return 0 }
+        return 1.5 * abs(FilmCamera.turn(from: path.bearing(along: 0), to: path.bearing(along: 1))) / duration
     }
 
     func camera(for spot: FlightPath.Spot, at t: Double) -> FilmCamera {
@@ -296,23 +310,26 @@ struct FilmFlight: Sendable {
 }
 
 /// After a landing the camera keeps coming closer, slower and slower, while the photo grows (blind check 6, M4: no
-/// stop at the landing).
+/// stop at the landing), and goes on turning as it came down (`HeadingTurn`).
 struct Drift: Sendable {
     var start: Double
     var target: GeoCoordinate
     var height: Double
     var distance: Double
     var pitch: Double
+    /// The way's direction at the landing; the camera looks this far turned by `turn`.
     var heading: Double
     /// How fast it comes closer at the start (share of the distance per second).
     var rate: Double
+    var turn: HeadingTurn?
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
         let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
-        return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch, heading: heading)
+        return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch,
+                                 heading: heading + (turn?.angle(at: t) ?? 0))
     }
 }
 

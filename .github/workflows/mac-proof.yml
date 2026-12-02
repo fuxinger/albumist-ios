@@ -35,9 +35,10 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  # Seventh recording (2.12.2026): the Dolomites film with the photo growing out of the middle when the map draws the
-  # stop far from it, and the report's new line on the map and the landings (FILM_PHOTO origin=, FILM_REPORT). It also
-  # builds the app's new film code before the pull request's full run. The far trips passed in run 46905364786.
+  # Eighth recording (2.12.2026): the Dolomites film with the camera following the point it looks at (FILM_FOLLOW: where
+  # the map draws it, the lift given beyond FilmAim), turning towards the way on at each landing, the soft backdrop
+  # under a growing photo and the line redrawn only where it grew (Fuchs 16:09). It also builds the app's new film code
+  # before the pull request's full run. Seventh recording: run 46913002680.
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests/testFilmInTheApp' }}
   # Fifth recording, second try: the screen images passed in the first try (run 46879681186, 12 of 12 in German) on the
   # same app code, so they are not drawn again.

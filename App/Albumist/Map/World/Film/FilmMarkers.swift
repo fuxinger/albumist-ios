@@ -20,6 +20,11 @@ final class FilmPenAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
 
+/// The point the film's camera looks at, moved every frame (`FilmMap.focusBelow`).
+final class FilmFocusAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate = CLLocationCoordinate2D()
+}
+
 final class FilmHouseAnnotation: NSObject, MKAnnotation {
     let coordinate: CLLocationCoordinate2D
 
@@ -119,6 +124,26 @@ final class FilmHouseView: MKAnnotationView {
         symbol.contentMode = .center
         symbol.frame = bounds
         addSubview(symbol)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
+/// An invisible marker on the point the film's camera looks at: the map lifts it onto its ground like every marker, and
+/// where it draws it the app reads every frame (`FilmMap.focusBelow`). Nothing to see, nothing to hear.
+final class FilmFocusView: MKAnnotationView {
+    static let reuse = "film.focus"
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 2, height: 2)
+        backgroundColor = .clear
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        isAccessibilityElement = false
     }
 
     @available(*, unavailable)

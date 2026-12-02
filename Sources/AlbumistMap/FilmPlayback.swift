@@ -8,7 +8,7 @@ import Foundation
 /// - At each reveal the film waits until the hidden map has visited its views and drawn the last one, the picture at
 ///   the reveal (at most `FilmTimeline.longestWait`; the title card stays at most `FilmTimeline.longestTitle`).
 /// - While the title card or a full-screen photo hides the map, the map shows the view the hidden map visits; else
-///   always the film's own camera.
+///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`).
 public struct FilmPlayback: Sendable {
     public let flight: TripFlight
     public private(set) var timeline: FilmTimeline
@@ -18,6 +18,11 @@ public struct FilmPlayback: Sendable {
     /// Where Apple's map looks near each stop, fine-tuned under the cover (`measureAim`); the map is given
     /// `aim.apple(frame.camera)`.
     public private(set) var aim: FilmAim
+    /// Keeps the point the film's camera looks at in the middle while the map shows that camera.
+    public private(set) var follow = FilmFollow()
+    /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
+    /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
+    public private(set) var appleCamera: FilmCamera
     /// The last frame's camera (the film's).
     private var lastCamera: FilmCamera?
     /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
@@ -30,6 +35,7 @@ public struct FilmPlayback: Sendable {
         timeline = FilmTimeline(flight, titleSince: titleSince)
         preloader = FilmPreloader(flight.preloads)
         aim = FilmAim(stops: flight.stops)
+        appleCamera = flight.camera(at: flight.start)
     }
 
     /// The film's time of the last frame.
@@ -52,7 +58,25 @@ public struct FilmPlayback: Sendable {
         }
         if !isVisiting || heldView != frame.camera { heldView = nil }
         lastCamera = frame.camera
+        if isVisiting || !frame.mapShows || flight.calm {
+            follow.hide()
+            appleCamera = aim.apple(frame.camera)
+        } else {
+            // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
+            if !follow.isFollowing { follow.begin() }
+            let lift = aim.lift(for: frame.camera)
+            let extra = follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
+            appleCamera = FilmAim.apple(frame.camera, lift: lift + extra)
+            follow.gave(frame.camera, aim: lift, extra: extra)
+        }
         return frame
+    }
+
+    /// In the frame the map shows now, it draws the point the film's camera looks at `below` points under the point
+    /// Apple's camera looks at, on a map `height` points tall (`FilmFollow`; nothing while the map does not show the
+    /// film's own camera).
+    public mutating func measureFocus(below: Double, height: Double) {
+        follow.measured(below: below, height: height)
     }
 
     /// The stop whose marker the app measures before the next frame, once the map has drawn: the one the hidden map's

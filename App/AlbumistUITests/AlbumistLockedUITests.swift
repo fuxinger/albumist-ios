@@ -33,7 +33,7 @@ final class AlbumistLockedUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             XCTFail("Missing: \(step)")
             return false
@@ -77,10 +77,16 @@ final class AlbumistLockedUITests: XCTestCase {
             || app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "startPage.all.")).firstMatch.exists
     }
 
+    /// The price the purchase sheet shows in these runs (`-AlbumistUITestPrice`, U-06), written as
+    /// StoreKit writes a German price: a no-break space before the euro sign. An example, not
+    /// the App Store's price (that one comes from App Store Connect; screenshots are no proof of it).
+    static let price = "4,99\u{00A0}€"
+
     /// Starts the locked app with `free` free albums left.
     private func launchLocked(freeAlbumsLeft free: Int) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
-                               "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)"] + UITestStalls.arguments(besides: [])
+                               "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)",
+                               "-AlbumistUITestPrice", Self.price] + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
@@ -142,7 +148,7 @@ final class AlbumistLockedUITests: XCTestCase {
         let inList = UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("anlegen"))
         if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
             let onPage = UITestScreens.Cards.cards(app, action: "create")
-            if onPage.firstMatch.waitForExistence(timeout: 5)
+            if onPage.firstMatch.waitUntilExists(timeout: 5)
                 || UITestScreens.Cards.first(app, action: "create", swipes: 4, timeout: 1) != nil {
                 let card = onPage.element(boundBy: skipped)
                 if card.exists { return card }
@@ -150,7 +156,7 @@ final class AlbumistLockedUITests: XCTestCase {
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen (locked)", timeout: 5) else { return nil }
         }
         var swipes = 0
-        while !inList.element(boundBy: skipped).waitForExistence(timeout: 2) && swipes < 6 {
+        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 {
             app.swipeUp()
             swipes += 1
         }
@@ -241,7 +247,7 @@ final class AlbumistLockedUITests: XCTestCase {
         XCTAssertTrue(opened, "No preview of an area's suggestions opened without free albums")
         guard opened else { return }
         let unlock = app.staticTexts["Albumist freischalten"]
-        let shown = unlock.waitForExistence(timeout: 10)
+        let shown = unlock.waitUntilExists(timeout: 10)
         print(shown ? "UI_STEP_OK unlock card (locked)" : "UI_STEP_MISSING unlock card (locked)")
         XCTAssertTrue(shown, "A plan without free albums shows no unlock card")
         guard shown else { return }
@@ -249,14 +255,18 @@ final class AlbumistLockedUITests: XCTestCase {
         expectInReach(unlock, "unlock card (locked)")
         shot("74-locked-plan-unlock")
         XCTAssertFalse(app.buttons["plan.apply"].exists, "A plan over the free albums offered \"Alben jetzt anlegen\"")
-        // "Freischalten …" opens the purchase sheet (design E6): the price (or "Preis wird
-        // geladen …", W7), "Kauf wiederherstellen", "Code einlösen", "Schließen" back to the plan.
+        // "Freischalten · 4,99 €" (A56; "Freischalten …" while the price loads) opens the purchase
+        // sheet (design E6): the price, "Kauf wiederherstellen", "Code einlösen", "Schließen" back to the plan.
         let open = app.buttons["unlock.open"]
         XCTAssertTrue(open.exists, "The unlock card has no \"Freischalten …\" (unlock.open)")
+        let says = "Freischalten · \(Self.price)", spaced = UITestScreens.Purchase.spaced
+        let priced = UITestWait.holds(timeout: 5) { open.exists && spaced(open.label) == spaced(says) } // text: A56 checks the price
+        print(priced ? "UI_STEP_OK unlock card says \(says)" : "UI_STEP_MISSING unlock card says \(says), shown '\(open.exists ? open.label : "-")'")
+        XCTAssertTrue(priced, "The unlock card's button does not say \"\(says)\"")
         guard tap(open, "open the purchase sheet from the plan (locked)", timeout: 5) else { return }
         shot("74b-locked-purchase-sheet")
-        UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)")
-        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The plan lost its unlock card after the purchase sheet was closed")
+        UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the plan (locked)", price: Self.price)
+        XCTAssertTrue(unlock.waitUntilExists(timeout: 5), "The plan lost its unlock card after the purchase sheet was closed")
         back()
     }
 
@@ -299,18 +309,18 @@ final class AlbumistLockedUITests: XCTestCase {
     /// suggestion stays; closed, nothing was made and the card still offers "Anlegen".
     private func expectTheSheetSaysWhyAndNothingIsMade(_ tapped: TappedCard) {
         shot("77-locked-card-purchase-sheet")
-        let why = anything("kostenlosen Alben sind angelegt").waitForExistence(timeout: 3)
+        let why = anything("kostenlosen Alben sind angelegt").waitUntilExists(timeout: 3)
         print(why ? "UI_STEP_OK the sheet says the free albums are used up" : "UI_STEP_MISSING the sheet says the free albums are used up")
         XCTAssertTrue(why, "The purchase sheet after \"Anlegen\" does not say that the free albums are used up")
         let stays = anything("Der Vorschlag bleibt offen").exists
         print(stays ? "UI_STEP_OK the sheet says the suggestion stays open" : "UI_STEP_MISSING the sheet says the suggestion stays open")
         XCTAssertTrue(stays, "The purchase sheet after \"Anlegen\" does not say \"Der Vorschlag bleibt offen und läuft dir nicht weg.\"")
-        guard UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet after Anlegen (locked)") else { return }
+        guard UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet after Anlegen (locked)", price: Self.price) else { return }
 
         // Nothing was made: no banner "angelegt", and the suggestion still offers "Anlegen".
         UITestWait.never("an album is made without free albums (banner)", for: 3) { UITestScreens.QuickCreate.banner(app).exists }
         let again = UITestScreens.Cards.card(app, identifier: tapped.identifier, titled: tapped.title)
-        let stayed = again.waitForExistence(timeout: 10)
+        let stayed = again.waitUntilExists(timeout: 10)
         print(stayed ? "UI_STEP_OK the suggestion stayed open (locked)" : "UI_STEP_MISSING the suggestion stayed open (locked)")
         XCTAssertTrue(stayed, "The suggestion '\(tapped.name)' is gone after the purchase sheet was closed")
         if stayed {

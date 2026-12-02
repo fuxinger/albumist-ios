@@ -6,13 +6,22 @@ import AlbumistMap
 /// The map for laypeople (Fuchs, 26.11.2026: "Das müssen Laien bedienen können"; approved with
 /// the clickable draft "Karte für alle"): Apple's map, calm and muted, with the user's countries,
 /// trips and places as pins that all answer a tap (`MapTapAction`), a sheet below with one main
-/// button, and "Reise abspielen" as a calm film over the region (`TripFilm`).
+/// button, and "Reise abspielen" as the film "Durch deine Augen" over the whole screen (`TripFlightView`).
 ///
 /// Opened from the start page's card "Deine Welt" in every build (A43, U-05; Fuchs approved the
 /// draft on 29.11.2026). The country list stays one tap away: "Alle Länder als Liste" in the sheet.
 struct WorldMapView: View {
+    /// Where the map opens (A69, Fuchs 30.11.2026: the tiles of the travel atlas open the map).
+    enum Start: Hashable {
+        /// All trips.
+        case home
+        /// One trip, its sheet with "Reise abspielen".
+        case trip(AlbumistID)
+    }
+
     /// Asked for the country list: the map closes and the caller opens the atlas list.
     var onCountryList: (() -> Void)?
+    var start: Start = .home
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,29 +29,16 @@ struct WorldMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var groups: [MapPinGroup] = []
     @State private var selection: WorldMapSelection = .home
-    @State private var playing: PlayingFilm?
-    @State private var size: CGSize = .zero
-    /// Round buttons grow with the text size (their size at the default text size).
-    @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
-
     /// The film being played, with a new identity for each start.
-    struct PlayingFilm: Identifiable {
-        let id = UUID()
-        let trip: MapTrip
-        let film: TripFilm
-        let clock = FilmClock()
-    }
+    @State private var playing: FilmRequest?
+    @State private var size: CGSize = .zero
 
     var body: some View {
         GeometryReader { proxy in
-            MapReader { reader in
-                map
-                    .overlay {
-                        if let playing {
-                            TripFilmOverlay(layer: .route, playing: playing, photos: data.photos(playing.trip), reader: reader)
-                                .id(playing.id)
-                        }
-                    }
+            // While the film plays it has Apple's 3D map of its own over the whole screen: this one goes, so the
+            // iPhone draws only one map (it comes back where it was).
+            Group {
+                if playing == nil { map } else { Color.black }
             }
             .onAppear { size = proxy.size }
             .onChange(of: proxy.size) { size = proxy.size }
@@ -50,24 +46,44 @@ struct WorldMapView: View {
         .ignoresSafeArea()
         .overlay {
             if let playing {
-                TripFilmOverlay(layer: .controls, playing: playing, photos: data.photos(playing.trip)) {
+                TripFlightView(request: playing) {
                     stopFilm()
                 } onAgain: {
-                    play(playing.trip)
+                    // Gone or no film any more (a new analysis meanwhile): back to the map, never the film's last picture
+                    // standing still (second check 2.12.2026, K11).
+                    if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }
                 }
                 .id(playing.id)
             }
         }
-        .overlay(alignment: .top) { if playing == nil { topBar } }
+        .overlay(alignment: .top) {
+            if playing == nil {
+                WorldMapTopBar(onClose: { dismiss() }, onAll: {
+                    selection = .home
+                    showAll(animated: true)
+                })
+                // A bar over the map, like the system's toolbars: it stops growing at the largest normal text size,
+                // and a long press shows its buttons in the large content viewer (Apple's way for bars). Before, the
+                // close button grew so large at the accessibility sizes that "Deine Welt" broke into one letter per
+                // line down the map (screenshot w6-map-largest, 1.12.2026). Set out here, so the bar's own
+                // `@ScaledMetric` sees the cap.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
+        }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
+        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the
+        // sheet the sheet's own escape does it (`WorldMapSheet`).
+        .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
         .sheet(isPresented: sheetShown) {
             WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play,
-                          onCountryList: onCountryList.map { list in { list(); dismiss() } })
+                          onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() })
                 .environment(model)
         }
         .task {
             await data.load(model)
             showAll(animated: false)
+            // A trip that is gone since (a new run) opens all trips.
+            if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }
         }
     }
 
@@ -78,26 +94,23 @@ struct WorldMapView: View {
     // MARK: The map
 
     private var map: some View {
-        // During the film the camera stays still: the route is drawn on the screen over it.
-        Map(position: $position, interactionModes: playing == nil ? .all : []) {
-            if playing == nil {
-                ForEach(groups) { group in
-                    Annotation(WorldMapPinText.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
-                        WorldMapPin(group: group, data: data) { perform(MapTapAction.action(for: group, pins: data.pinsByID)) }
-                    }
-                    .annotationTitles(.hidden)
+        Map(position: $position, interactionModes: .all) {
+            ForEach(groups) { group in
+                Annotation(WorldMapPinText.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
+                    WorldMapPin(group: group, data: data) { perform(MapTapAction.action(for: group, pins: data.pinsByID)) }
                 }
-                if let home = data.summary?.home {
-                    Annotation("Zuhause", coordinate: home.coordinate.clCoordinate, anchor: .center) {
-                        Image(systemName: "house.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-                            .padding(8)
-                            .background(.regularMaterial, in: Circle())
-                            .accessibilityLabel(Text("Zuhause"))
-                    }
-                    .annotationTitles(.hidden)
+                .annotationTitles(.hidden)
+            }
+            if let home = data.summary?.home {
+                Annotation("Zuhause", coordinate: home.coordinate.clCoordinate, anchor: .center) {
+                    Image(systemName: "house.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(8)
+                        .background(.regularMaterial, in: Circle())
+                        .accessibilityLabel(Text("Zuhause"))
                 }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -105,36 +118,6 @@ struct WorldMapView: View {
         .onMapCameraChange(frequency: .onEnd) { context in
             regroup(context.region)
         }
-    }
-
-    private var topBar: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Circle())
-            .accessibilityLabel(Text("Schließen"))
-            .accessibilityIdentifier("worldmap.close")
-            Spacer()
-            Button {
-                selection = .home
-                showAll(animated: true)
-            } label: {
-                Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Capsule())
-            .accessibilityIdentifier("worldmap.all")
-            Spacer()
-            // Keeps "Deine Welt" in the middle, as wide as the close button.
-            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
-        }
-        .padding(.horizontal, Theme.Spacing.l)
-        .padding(.top, Theme.Spacing.s)
     }
 
     // MARK: Moving the map
@@ -197,14 +180,7 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
-        playing = PlayingFilm(trip: trip, film: film)
-        let region = WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size,
-                                           covered: TripFilmOverlay.coveredShare)
-        if reduceMotion {
-            position = .region(region)
-        } else {
-            withAnimation(.easeInOut(duration: TripFilm.flyInSeconds)) { position = .region(region) }
-        }
+        playing = FilmRequest(trip: trip, film: film, photos: data.photos(trip))
     }
 
     private func stopFilm() {
@@ -212,6 +188,9 @@ struct WorldMapView: View {
         if case .trip(let id) = selection, let trip = data.trip(id) {
             let film = data.film(trip)
             move(to: WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size), seconds: 0.8)
+        } else if selection == .home {
+            // Played from the list (A69): the map goes back to all trips, as the sheet shows them.
+            showAll(animated: true)
         }
     }
 }
@@ -227,9 +206,22 @@ struct WorldMapPin: View {
     var body: some View {
         Button(action: action) { label }
             .buttonStyle(.plain)
+            // Like the names on Apple's maps, a pin stops growing at the largest normal text size, and a long press
+            // shows its name in the large content viewer (S-38: at the accessibility sizes the names ran over the
+            // screen's edge, "2 world region…", "…rthern Europe").
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: shownName) }
             .accessibilityLabel(Text(verbatim: WorldMapPinText.label(for: group.pin, groupSize: group.memberIDs.count)))
             .accessibilityHint(Text(group.memberIDs.count > 1 ? "Zoomt hinein" : "Öffnet die Fotos"))
             .accessibilityIdentifier("worldmap.pin.\(levelName)")
+    }
+
+    /// The name the pin shows: "3 Länder" for a group of countries or regions, else the pin's name.
+    private var shownName: String {
+        switch group.pin.level {
+        case .worldRegion, .country: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: group.pin)
+        case .trip, .place: WorldMapPinText.name(of: group.pin)
+        }
     }
 
     private var levelName: String {
@@ -248,7 +240,7 @@ struct WorldMapPin: View {
         case .worldRegion, .country:
             HStack(spacing: 8) {
                 cover(side: 34)
-                Text(verbatim: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: pin))
+                Text(verbatim: shownName)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
@@ -298,5 +290,46 @@ struct WorldMapPin: View {
                 .frame(width: side, height: side)
                 .background(Theme.accent, in: Circle())
         }
+    }
+}
+
+/// The bar over the map: close on the left, "Deine Welt" (all trips) in the middle. The map caps its text size.
+private struct WorldMapTopBar: View {
+    let onClose: () -> Void
+    let onAll: () -> Void
+    /// Round buttons grow with the text size (their size at the default text size), up to the map's cap.
+    @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
+
+    var body: some View {
+        HStack {
+            // The whole circle takes the tap, not only the xmark: a plain button reacts only where its label draws, and
+            // the circle is put on outside it (Fuchs' iPhone, 2.12.2026, I-05: "das X muss einige Male geklickt
+            // werden, bis es schließt"; `ButtonHitAreaSourceTests`).
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: Circle())
+            .accessibilityLabel(Text("Schließen"))
+            .accessibilityIdentifier("worldmap.close")
+            .accessibilityShowsLargeContentViewer { Label("Schließen", systemImage: "xmark") }
+            Spacer()
+            Button(action: onAll) {
+                Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: Capsule())
+            .accessibilityIdentifier("worldmap.all")
+            .accessibilityShowsLargeContentViewer { Label("Deine Welt", systemImage: "globe.europe.africa") }
+            Spacer()
+            // Keeps "Deine Welt" in the middle, as wide as the close button.
+            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
+        }
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.top, Theme.Spacing.s)
     }
 }

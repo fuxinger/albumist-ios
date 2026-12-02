@@ -9,7 +9,7 @@
             "values" : [
               "Neue Fotos sortieren mit ${applicationName}",
               "Fotos mit ${applicationName} sortieren",
-              "${applicationName} neue Fotos"
+              "Neue Fotos mit ${applicationName} sortieren"
             ]
           }
         },
@@ -19,7 +19,7 @@
             "values" : [
               "Sort new photos with ${applicationName}",
               "Sort photos with ${applicationName}",
-              "${applicationName} new photos"
+              "New photos in ${applicationName}"
             ]
           }
         }
@@ -68,7 +68,7 @@
             "state" : "translated",
             "values" : [
               "Open suggestions in ${applicationName}",
-              "What does ${applicationName} have for me",
+              "Show my ${applicationName} suggestions",
               "${applicationName} suggestions"
             ]
           }

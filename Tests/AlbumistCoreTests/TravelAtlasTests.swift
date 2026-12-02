@@ -40,6 +40,25 @@ struct TravelAtlasTests {
         #expect(TravelAtlas.flag("X") == "")
     }
 
+    /// The tiles open the map at a trip (A69, Fuchs 30.11.2026): the longest and the first trip
+    /// carry the trip itself, so the map finds it.
+    @Test func theTilesKnowTheirTrips() {
+        let rome = AlbumistID("trip-rome"), paris = AlbumistID("trip-paris"), lisbon = AlbumistID("trip-lisbon")
+        var facts: [AssetFacts] = []
+        for i in 0..<4 { facts.append(fact(i, country: "FR", city: "Paris", day: 2, trip: paris)) }
+        for i in 4..<14 { facts.append(fact(i, country: "IT", city: "Rom", day: 5 + (i - 4) % 6, trip: rome)) }
+        // Starts the same day as Paris: the order of equal starts is the same every time.
+        for i in 14..<18 { facts.append(fact(i, country: "PT", city: "Lissabon", day: 2, trip: lisbon)) }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let atlas = TravelAtlas.compute(facts: facts, calendar: utc)
+        #expect(atlas.longestTrip?.tripID == rome)
+        #expect(atlas.firstTrip?.tripID == lisbon)
+        #expect(atlas.trips.map(\.tripID) == [lisbon, paris, rome])
+        #expect(TravelAtlas.compute(facts: Array(facts.reversed()), calendar: utc).trips.map(\.tripID) == [lisbon, paris, rome])
+        #expect(TravelAtlas.compute(facts: [], calendar: utc).firstTrip == nil)
+    }
+
     @Test func coverPrefersFavoritePhotoFromFavoriteCity() {
         let rome = AlbumistID("trip-rome")
         var facts: [AssetFacts] = []

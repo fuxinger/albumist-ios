@@ -22,6 +22,13 @@ struct WorldMapPinTextTests {
                countryKey: country, region: region, count: count)
     }
 
+    /// S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024" in the map's list of trips.
+    @Test func aTripRowSaysItsTimeOnlyOnce() {
+        #expect(WorldMapText.rowDetail(title: "Kyoto, Oktober 2024", when: "Oktober 2024", photos: "16 Fotos") == "16 Fotos")
+        #expect(WorldMapText.rowDetail(title: "Dolomiten", when: "Juli 2025", photos: "48 Fotos") == "Juli 2025 · 48 Fotos")
+        #expect(WorldMapText.rowDetail(title: "Lisbon, october 2024", when: "October 2024", photos: "3 photos") == "3 photos")
+    }
+
     @Test func everyWorldRegionHasAnEnglishName() throws {
         let en = try english(), german = try language("de")
         let de = WorldRegion.allCases.map { WorldMapPinText.regionName($0, bundle: german) }

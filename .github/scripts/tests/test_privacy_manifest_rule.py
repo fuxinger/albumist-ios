@@ -74,6 +74,18 @@ class PrivacyManifestRuleTests(unittest.TestCase):
         root = self.repo({"App/Albumist/L.swift": 'let u = URL(string: "https://example.com")!; let t = ProcessInfo().systemUptime\n'}, {})
         self.assertEqual(len(rule.gaps(root)), 1)
 
+    def test_end_of_line_comments_of_every_kind_do_not_count(self):
+        # S-14: "///" and "//x" at the end of a line were read as code.
+        for line in ["let a = 1 /// systemUptime\n", "let a = 1 //systemUptime\n", "let a = 1// systemUptime\n"]:
+            self.assertEqual(rule.gaps(self.repo({"App/Albumist/C.swift": line}, {})), [], line)
+
+    def test_a_comment_sign_inside_a_string_does_not_cut_the_line(self):
+        # S-14: a string holding " // " cut off the call after it.
+        code = 'let s = "a // b"; let t = ProcessInfo().systemUptime\n'
+        self.assertEqual(len(rule.gaps(self.repo({"App/Albumist/S.swift": code}, {}))), 1)
+        escaped = 'let s = "say \\"//\\" here"; let t = ProcessInfo().systemUptime\n'
+        self.assertEqual(len(rule.gaps(self.repo({"App/Albumist/E.swift": escaped}, {}))), 1)
+
     def test_a_stale_category_is_a_gap(self):
         root = self.repo({}, {BOOT: ["35F9.1"]})
         self.assertIn("no longer uses", rule.gaps(root)[0])

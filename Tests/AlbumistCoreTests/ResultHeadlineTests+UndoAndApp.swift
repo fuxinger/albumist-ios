@@ -91,6 +91,10 @@ extension ResultHeadlineTests {
         let inWords = words.components(separatedBy: "Sammlungen › Alben").count - 1
         #expect(ways == inWords, "a sentence about where new albums are outside whereNewAlbums")
         #expect(AppSource.calls(of: "ResultText.whereNewAlbums(", in: body).count == 1)
+        // Down to the folder the new albums share (U-04): from the plan the result shows.
+        let call = try #require(AppSource.calls(of: "ResultText.whereNewAlbums(", in: body).first)
+        #expect(call.contains("folder: PlannedAlbumPreview.commonFolder(ofNew: plan.albumPreview("), "\(call)")
+        #expect(words.contains("joined(separator: \" › \")"), "\(words)")
     }
 
     /// A removal is called one on the card, and "Rückgängig machen" says what it does for each
@@ -142,6 +146,6 @@ extension ResultHeadlineTests {
             let en = (entry?["localizations"] as? [String: Any])?["en"] as? [String: Any]
             return (en?["stringUnit"] as? [String: Any])?["value"] as? String
         }
-        #expect(english("Album ergänzt") == "Album extended" && english("Alben ergänzt") == "Albums extended")
+        #expect(english("Album ergänzt") == "Album updated" && english("Alben ergänzt") == "Albums updated")
     }
 }

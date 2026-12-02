@@ -70,6 +70,20 @@ extension UITestSupport {
     /// app and the unlock card appears, so the locked path is tested end to end.
     static let locksPurchase: Bool = isRunning && ProcessInfo.processInfo.arguments.contains("-AlbumistUITestLocked")
 
+    /// `-AlbumistUITestPrice P` (with `-AlbumistUITestLocked`): the purchase sheet shows the price
+    /// P as if the App Store had sent it (U-06). StoreKit's own test session does not reach an app
+    /// that UI tests start from the command line on the iOS 26.5 and later simulators (Apple forum
+    /// threads 826971 and 830493), so no UI run ever saw the sheet with a price. Only the price
+    /// shown: buying still asks StoreKit (`Purchases.purchase`), and the UI tests never tap it.
+    /// Loading, buying, restoring and refunds are tested with StoreKit in `PurchaseStoreKitTests`.
+    static let price: String? = {
+        guard locksPurchase else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-AlbumistUITestPrice"), index + 1 < arguments.count else { return nil }
+        let price = arguments[index + 1]
+        return price.isEmpty || price.hasPrefix("-") ? nil : price
+    }()
+
     /// `-AlbumistUITestFreeAlbumsLeft N` (with `-AlbumistUITestLocked`): the run starts with N free
     /// albums left.
     static let freeAlbumsLeft: Int? = {
@@ -352,7 +366,8 @@ final class MainThreadWatch: @unchecked Sendable {
     }
 
     /// "~ <seconds since 1970> <step>" in the runner's file (`UITestLifecycle.loadFact`): when each
-    /// step of the app's start (`AppModel.load`) was done. Device test03 in UI run 46194213066
+    /// step of the app's start (`AppModel.load`) and of the demo library (`UITestLifecycle.demoSteps`,
+    /// from any thread) was done. Device test03 in UI run 46194213066
     /// (job 141145919700) showed "Albumist wird geladen" for about 80 s after the relaunch, with
     /// the main thread free; which await took the time was not in the log. Without the file
     /// (not a UI test) nothing is written.
@@ -600,6 +615,7 @@ final class MainThreadWatch: @unchecked Sendable {
     /// The main thread's return addresses, read while it is suspended (frame records:
     /// [previous frame pointer, return address], each one higher on the stack).
     private func captureMainStack() -> [UInt]? {
+        #if DEBUG
         guard mainPort != 0, thread_suspend(mainPort) == KERN_SUCCESS else { return nil }
         var count = 0
         var fp: UInt = 0
@@ -644,6 +660,9 @@ final class MainThreadWatch: @unchecked Sendable {
         }
         thread_resume(mainPort)
         return count > 0 ? Array(UnsafeBufferPointer(start: frameBuffer, count: count)) : nil
+        #else
+        return nil
+        #endif
     }
 
     /// Pointer-authentication bits off a code address (none on the simulator; harmless).
@@ -670,8 +689,13 @@ final class MainThreadWatch: @unchecked Sendable {
                                                  UnsafeMutablePointer<Int>?, UInt32) -> UnsafeMutablePointer<CChar>?
 
     nonisolated(unsafe) private static let swiftDemangle: Demangle? = {
+        // Senior review S-07/K6: no dlsym, thread suspension or selector call in the App Store build.
+        #if DEBUG
         guard let handle = dlopen(nil, RTLD_NOW), let found = dlsym(handle, "swift_demangle") else { return nil }
         return unsafeBitCast(found, to: Demangle.self)
+        #else
+        return nil
+        #endif
     }()
 
     private static func demangle(_ name: String) -> String {
@@ -745,6 +769,10 @@ enum MainThreadCheckerProbe {
     /// call from a background thread at compile time; the checker watches the method itself.
     @inline(never)
     static func fireFromBackground(_ view: NSObject) {
+        #if DEBUG
         _ = view.perform(NSSelectorFromString("setNeedsLayout"))
+        #else
+        _ = view
+        #endif
     }
 }

@@ -19,7 +19,7 @@ enum UITestKeyboardTip {
     @discardableResult
     static func dismissIfShown(_ app: XCUIApplication, step: String, timeout: TimeInterval = 2) -> Bool {
         let text = app.descendants(matching: .any).matching(tipText).firstMatch
-        guard text.waitForExistence(timeout: timeout) else { return false }
+        guard text.waitUntilExists(timeout: timeout) else { return false }
         print("UI_FACT keyboard tip shown at \(step): '\(text.label.prefix(80))'")
         // The tip's own button sits below its text, inside the tip; an app button of the same
         // name above the keyboard is never taken (second review 25.11.).

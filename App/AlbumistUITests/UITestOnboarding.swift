@@ -49,6 +49,40 @@ enum UITestOnboarding {
     /// measurement), which keep Vision. `AnalysedLibrarySourceTests` (Linux) checks both sides.
     static let analysedLibrary = "-AlbumistUITestAnalysedLibrary"
 
+    /// With `analysedLibrary`: the app checks the demo library in Photos against the table of the
+    /// fixed results (`AnalysedLibraryCheck`, `UITestSupport.checksDemoLibrary`). Once per run (A100
+    /// 1a, 2.12.2026): only AccessibilityUITests test6 passes it (group contrast, the group with the
+    /// most time to spare; it runs in every full run and in both TestFlight gates) and asserts that
+    /// the check ended (`expectDemoLibraryChecked`). In every other group the check held up the
+    /// first preparation by minutes (442 s in contrast, 217 s in flow-full, 3 s in flow-other: UI run
+    /// 46775196128), and what it compares is the same on every simulator of a run.
+    static let checkDemoLibrary = "-AlbumistUITestCheckDemoLibrary"
+
+    /// The check of `checkDemoLibrary` passed in the app's current launch (its watch file, the
+    /// default `UITestStalls.path`), within `timeout`: after a seed in this launch it ended before
+    /// the seed did; in a launch into a library seeded before it runs beside the test. Red when it
+    /// did not pass: refused (the app writes it, then ends), not ended in time, or the watch file is
+    /// gone. The file goes when `demoLibraryCreated` reports at its time limit, and the check can
+    /// then never be read: red at once instead of 900 s more (second review of A100 1a-1c, K6).
+    static func expectDemoLibraryChecked(in test: String, timeout: TimeInterval = 900) {
+        let started = Date()
+        var result: Bool?
+        var gone = false
+        _ = UITestWait.holds(timeout: timeout, interval: 2) {
+            gone = !FileManager.default.fileExists(atPath: UITestStalls.path)
+            result = UITestLifecycle.demoCheckResult((try? String(contentsOfFile: UITestStalls.path, encoding: .utf8)) ?? "")
+            return gone || result != nil
+        }
+        let step = "\(test) demo library checked against the table (once per run)"
+        switch result {
+        case true?: print("UI_STEP_OK \(step)")
+        case false?: print("UI_STEP_MISSING \(step): refused, the app ends (UITEST_ANALYSED_LIBRARY)")
+        case nil: print("UI_STEP_MISSING \(step): \(gone ? "the app's watch file is gone" : "no result within \(Int(timeout)) s")")
+        }
+        print("UI_TIMING demo library check seen after \(Int(Date().timeIntervalSince(started))) s")
+        XCTAssertEqual(result, true, "\(test): the check of the demo library against the table (once per run, A100) did not pass")
+    }
+
     /// AlbumistFlowUITests.test1_FullFlow.
     static let fullFlow = Markers("full-flow")
     /// AccessibilityUITests.test1_OnboardingAtLargestTextInDarkMode (run 43823834271: a UI
@@ -124,7 +158,7 @@ enum UITestOnboarding {
             XCTFail("\(test): the onboarding did not reach the tabs after the access page")
             return true
         }
-        if demo.waitForExistence(timeout: 30) {
+        if demo.waitUntilExists(timeout: 30) {
             demo.tap()
             XCTAssertTrue(demoLibraryCreated(app), "\(test): demo library not created")
         }
@@ -133,6 +167,15 @@ enum UITestOnboarding {
         XCTAssertTrue(idle, "\(test): the analysis of the demo library did not finish")
         expectCompleteAnalysis(app, in: test)
         return true
+    }
+
+    /// "Wie genau sollen deine Orte sein?" on the access page (A88 (7), E30-20): "Weiter" and
+    /// "Analyse starten" wait for the choice. The tests choose "Mit Städten, Karte und
+    /// Reise-Filmen", the setting every install had before the choice. Nothing where the row is
+    /// not shown (the "Kein Zugriff" screen after the onboarding asks nothing about places).
+    static func choosePlaceNames(_ app: XCUIApplication) {
+        let online = app.buttons["access.places.online"]
+        if online.waitUntilExists(timeout: 2) && !online.isSelected { online.tap() }
     }
 
     /// The access page after "Los geht’s" (H5, design wave 1): "Analyse starten"
@@ -149,14 +192,15 @@ enum UITestOnboarding {
             print("UI_FACT onboarding: neither \"Analyse starten\" nor \"Weiter\" on the access page")
             return false
         }
+        choosePlaceNames(app)
         if ask.exists && !start.exists {
             ask.tap()
             allowPhotosIfAsked(app)
         }
         // With access the app goes on by itself; "Analyse starten" stays only where the photos
         // could be read before the question (or iOS gave limited access).
-        if !tabs.exists && start.waitForExistence(timeout: 3) { start.tap() }
-        return tabs.waitForExistence(timeout: 30)
+        if !tabs.exists && start.waitUntilExists(timeout: 3) { start.tap() }
+        return tabs.waitUntilExists(timeout: 30)
     }
 
     /// The counts of the start page and the sheet "Analyse" when not every photo counts as
@@ -246,12 +290,25 @@ enum UITestOnboarding {
     /// out while the app wrote the photos at the largest text size ("Failed to get matching
     /// snapshots: Timed out while evaluating UI query"), and a failed query ends the test. The
     /// wait asks only for the card's text and button, every 5 s.
-    static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 600) -> Bool {
+    /// 900 s, as `prepare` waits for the demo library (BEFUNDE Z44): since the check of the analysed
+    /// library (S4, 30.11.2026) the first preparation of a group took 279 to 678 s (180 to 309 s
+    /// before; jobs 142674323397 and 142674323539 of one run: 279 s and 678 s), and test3 of night
+    /// run 46722226192 failed at the old 600 s with the seed still running. The time is its own finding
+    /// (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert").
+    static func demoLibraryCreated(_ app: XCUIApplication, timeout: TimeInterval = 900) -> Bool {
         let seeding = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beispielfotos werden angelegt")).firstMatch
         let offer = app.buttons["Beispiel-Mediathek anlegen"]
         let started = Date()
         let created = waitStable(timeout: timeout, interval: 5) { !seeding.exists && !offer.exists }
-        if !created { print("UI_STEP_MISSING demo library created (timeout \(Int(timeout)) s)") }
+        if !created {
+            print("UI_STEP_MISSING demo library created (timeout \(Int(timeout)) s)")
+            // BEFUNDE Z44 (night run 46722226192): which step of the seed held it up. The card's line,
+            // and the app's own steps of this launch (`UITestLifecycle.demoSteps`) before a relaunch
+            // writes the watch file anew.
+            let line = (try? seeding.snapshot().label) ?? "none"
+            print("UI_FACT demo library at the timeout: card '\(line)', offer \(offer.exists)")
+            UITestStalls.report()
+        }
         print("UI_TIMING demo library \(Int(Date().timeIntervalSince(started))) s")
         return created
     }

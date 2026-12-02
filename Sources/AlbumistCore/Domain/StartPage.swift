@@ -11,9 +11,9 @@ import Foundation
 ///     never beside an interrupted plan, whose "Rest anlegen" is the page's filled button then);
 ///   - later: "Neue Reisen", trips that ended after the last album was made (every trip while
 ///     none was made).
-/// - Then the rows ("Reisen · Alle 41"): trips first, the entry to "Deine Welt" right under
+/// - Then the rows ("Reisen · Alle anzeigen"): trips first, the entry to "Deine Welt" right under
 ///   them, then "Länder und Orte" and the other areas in the app's order. A row holds at most
-///   `rowLimit` cards; "Alle 41" opens the whole list of the area.
+///   `rowLimit` cards; "Alle anzeigen" opens the whole list of the area.
 /// - Nothing open after the first analysis: one calm card that says why instead of empty rows
 ///   ("Alles erledigt", "Wird neu berechnet", "Noch keine Vorschläge").
 /// - Last, whenever there are suggestions: "Alle Vorschläge", the way to every one of them.
@@ -33,7 +33,7 @@ public struct StartPage: Equatable, Sendable {
         case starterSet([AlbumistID])
         /// "Neue Reisen".
         case newTrips([AlbumistID])
-        /// One area's row, e.g. "Reisen · Alle 41".
+        /// One area's row, e.g. "Reisen · Alle anzeigen".
         case row(Row)
         /// The entry to "Deine Welt" (`AtlasTeaser`), right under the trips.
         case atlas
@@ -88,8 +88,9 @@ public struct StartPage: Equatable, Sendable {
         public var area: OrganizationArea
         /// The cards in the app's order (`inDisplayOrder`), at most `StartPage.rowLimit`.
         public var cards: [AlbumistID]
-        /// The open suggestions of the area ("Alle 41"); the cards made in this visit do not
-        /// count.
+        /// The open suggestions of the area; the cards made in this visit do not count. The page
+        /// shows no number for it (Fuchs' iPhone finding I-15): "Reisen · Alle N" read as all
+        /// trips, beside the map's count of every trip found, made or set aside ones too.
         public var openCount: Int
 
         public init(area: OrganizationArea, cards: [AlbumistID], openCount: Int) {
@@ -98,7 +99,7 @@ public struct StartPage: Equatable, Sendable {
             self.openCount = openCount
         }
 
-        /// "Alle 41" leads to the area's list as soon as there is more than one suggestion.
+        /// "Alle anzeigen" leads to the area's list as soon as there is more than one suggestion.
         public var showsAll: Bool { openCount > 1 }
     }
 
@@ -184,7 +185,7 @@ public struct StartPage: Equatable, Sendable {
         }
     }
 
-    /// At most this many cards in a row; "Alle 41" shows the rest.
+    /// At most this many cards in a row; "Alle anzeigen" shows the rest.
     public static let rowLimit = 10
     /// At most this many big cards ("Schon gefunden", "Neue Reisen").
     public static let bigLimit = 2
@@ -217,6 +218,14 @@ public struct StartPage: Equatable, Sendable {
     }
 
     public var showsStarterSet: Bool { starterSet != nil }
+
+    /// How many suggestions the page shows as open: open (`isOpen`) and in an area the user
+    /// turned on. "N Vorschläge bereit" on the overview says this number (U-01), so it counts
+    /// the cards below it, a pick for a preview or for "Anlegen" included.
+    public static func openCount(proposals: [AlbumProposal], open: Set<AlbumistID>, areas: [OrganizationArea]) -> Int {
+        let areas = Set(areas)
+        return proposals.reduce(0) { open.contains($1.id) && areas.contains($1.kind.area) ? $0 + 1 : $0 }
+    }
 
     public static func make(_ input: Input) -> StartPage {
         let visit = input.visit

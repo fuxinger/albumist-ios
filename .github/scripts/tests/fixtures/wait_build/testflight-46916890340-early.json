@@ -1,0 +1,526 @@
+{
+ "what": "TestFlight daily build with the film: its fast-gate call of ui.yml skipped (one job), the UI flow not listed yet",
+ "source": "GET actions/runs/46916890340/jobs, read 2.12.2026 15:46 UTC (cut down)",
+ "answer": {
+  "total_count": 10,
+  "jobs": [
+   {
+    "id": 143587267748,
+    "name": "Upload setup",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:41Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": 1000006896,
+    "runner_name": "GitHub Actions 1000006896",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Upload setup checked",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Not uploaded by this run yet",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Choose the gate",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Fast gate allowed for these changes",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 6
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12
+     },
+     {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13
+     }
+    ]
+   },
+   {
+    "id": 143587433442,
+    "name": "Release build smoke test (UI)",
+    "status": "in_progress",
+    "conclusion": null,
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:55Z",
+    "completed_at": null,
+    "runner_id": 1000006901,
+    "runner_name": "GitHub Actions 1000006901",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Note when the job started",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Select pinned Xcode",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Boot simulator (in the background)",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Install XcodeGen",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6
+     },
+     {
+      "name": "Build for testing (Release)",
+      "status": "in_progress",
+      "conclusion": null,
+      "number": 7
+     },
+     {
+      "name": "Wait for the simulator",
+      "status": "pending",
+      "conclusion": null,
+      "number": 8
+     },
+     {
+      "name": "Built tests present",
+      "status": "pending",
+      "conclusion": null,
+      "number": 9
+     },
+     {
+      "name": "Run UI tests",
+      "status": "pending",
+      "conclusion": null,
+      "number": 10
+     },
+     {
+      "name": "No test result (simulator or XCTest failed in every pass)",
+      "status": "pending",
+      "conclusion": null,
+      "number": 11
+     },
+     {
+      "name": "Job summary",
+      "status": "pending",
+      "conclusion": null,
+      "number": 12
+     },
+     {
+      "name": "Upload results",
+      "status": "pending",
+      "conclusion": null,
+      "number": 13
+     },
+     {
+      "name": "Keep the retry record for the run summary",
+      "status": "pending",
+      "conclusion": null,
+      "number": 14
+     },
+     {
+      "name": "Wait before the second try of the retry record",
+      "status": "pending",
+      "conclusion": null,
+      "number": 15
+     },
+     {
+      "name": "Keep the retry record for the run summary (second try)",
+      "status": "pending",
+      "conclusion": null,
+      "number": 16
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "pending",
+      "conclusion": null,
+      "number": 32
+     }
+    ]
+   },
+   {
+    "id": 143587433872,
+    "name": "Thread Sanitizer / Thread Sanitizer, core (Linux)",
+    "status": "in_progress",
+    "conclusion": null,
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:55Z",
+    "completed_at": null,
+    "runner_id": 1000006898,
+    "runner_name": "GitHub Actions 1000006898",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Address space for TSan",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Start the swift container",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Install SQLite headers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Build the core and its tests with Thread Sanitizer",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6
+     },
+     {
+      "name": "Core tests with Thread Sanitizer",
+      "status": "in_progress",
+      "conclusion": null,
+      "number": 7
+     },
+     {
+      "name": "Thread Sanitizer reports",
+      "status": "pending",
+      "conclusion": null,
+      "number": 8
+     },
+     {
+      "name": "Upload log",
+      "status": "pending",
+      "conclusion": null,
+      "number": 9
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "pending",
+      "conclusion": null,
+      "number": 18
+     }
+    ]
+   },
+   {
+    "id": 143587435042,
+    "name": "Tests / App rules and strings",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:55Z",
+    "completed_at": "2026-12-02T15:38:50Z",
+    "runner_id": 1000006902,
+    "runner_name": "GitHub Actions 1000006902",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Navigation rule",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Spinner rule",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Privacy manifest rule",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Secondary text rule",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6
+     },
+     {
+      "name": "One filled main button per page",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7
+     },
+     {
+      "name": "Every UI string has English",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 8
+     },
+     {
+      "name": "Code map lists every Swift file",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 9
+     },
+     {
+      "name": "CI scripts (unit tests)",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 10
+     },
+     {
+      "name": "Time limits only loosened with an entry",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 11
+     },
+     {
+      "name": "SwiftLint only loosened with an entry",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12
+     },
+     {
+      "name": "Test-plan map names real tests",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 26
+     },
+     {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 27
+     }
+    ]
+   },
+   {
+    "id": 143587435100,
+    "name": "Tests / Core tests (Linux)",
+    "status": "in_progress",
+    "conclusion": null,
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:55Z",
+    "completed_at": null,
+    "runner_id": 1000006900,
+    "runner_name": "GitHub Actions 1000006900",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Initialize containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Install SQLite headers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Build the core and its tests",
+      "status": "in_progress",
+      "conclusion": null,
+      "number": 5
+     },
+     {
+      "name": "Build and test",
+      "status": "pending",
+      "conclusion": null,
+      "number": 6
+     },
+     {
+      "name": "Load test (20,000 and 100,000 photos, time and memory limits)",
+      "status": "pending",
+      "conclusion": null,
+      "number": 7
+     },
+     {
+      "name": "Time limits reported",
+      "status": "pending",
+      "conclusion": null,
+      "number": 8
+     },
+     {
+      "name": "Job summary",
+      "status": "pending",
+      "conclusion": null,
+      "number": 9
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "pending",
+      "conclusion": null,
+      "number": 17
+     },
+     {
+      "name": "Stop containers",
+      "status": "pending",
+      "conclusion": null,
+      "number": 18
+     }
+    ]
+   },
+   {
+    "id": 143587436036,
+    "name": "UI smoke test (fast gate)",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:53Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [],
+    "steps": []
+   },
+   {
+    "id": 143587437523,
+    "name": "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:53Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143587437701,
+    "name": "Tests / Simulator app for browser testing",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:53Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143587438305,
+    "name": "Tests / Changes",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:53Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [],
+    "steps": []
+   },
+   {
+    "id": 143587438677,
+    "name": "Tests / SwiftLint",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:37:53Z",
+    "completed_at": "2026-12-02T15:37:52Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": []
+   }
+  ]
+ }
+}

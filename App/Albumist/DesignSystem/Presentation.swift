@@ -137,15 +137,28 @@ extension PauseReason {
 }
 
 extension InboxBucket {
+    /// "Offen", not "Unsortiert", for the tab's first filter: under the title "Unsortiert" the
+    /// same word twice (usability review U-11).
     var label: LocalizedStringKey {
         switch self {
         case .all: "Alle"
-        case .unorganized: "Unsortiert"
+        case .unorganized: "Offen"
         case .suggestions: "Vorschläge"
         case .organized: "Sortiert"
         case .uncertain: "Unsicher"
         case .ignored: "Ignoriert"
         case .excluded: "Ausgeschlossen"
+        }
+    }
+
+    /// One sentence under the tab's filters on what the chosen one shows (U-11: "Unsicher"
+    /// explained itself nowhere). Only for the tab's filters (`LibraryBuckets.unsortedTabFilters`).
+    var filterNote: LocalizedStringKey? {
+        switch self {
+        case .unorganized: "Noch in keinem passenden Album."
+        case .uncertain: "Albumist ist sich hier nicht sicher. Du entscheidest, nichts passiert von selbst."
+        case .ignored: "Zählen nicht mit. Du kannst sie jederzeit zurückholen."
+        case .all, .suggestions, .organized, .excluded: nil
         }
     }
 }
@@ -341,6 +354,13 @@ enum AnalysisText {
             case .date: return String(localized: "Fertig \(date.formatted(.dateTime.day().month())) gegen \(time)")
             }
         }
+    }
+
+    /// "Fertig gegen 23:40, wenn Albumist offen bleibt": the finish time when iOS refused the
+    /// background time, so the analysis runs only while Albumist is open (U-09).
+    static func finishWhileOpen(_ estimate: FinishEstimate, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let finish = finish(estimate, now: now, calendar: calendar)
+        return String(localized: "\(finish), wenn Albumist offen bleibt")
     }
 
     /// The Lock Screen while running (point 5): "2.431 von 5.683 Fotos · fertig gegen 23:40";

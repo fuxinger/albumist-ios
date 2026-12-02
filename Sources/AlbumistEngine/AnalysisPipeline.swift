@@ -529,6 +529,17 @@ public actor AnalysisPipeline {
         SettingsUsed(old).needsRun(for: new)
     }
 
+    /// A change of the settings that needs no run but other suggestions now: they are made again
+    /// at once from what the analysis knows (`resuggest(always: true)`), so the switch shows its
+    /// effect while the user looks:
+    /// - "Album fürs Zuhause vorschlagen" (review P1-10),
+    /// - "Städte als eigene Alben" (finding U-15: the towns are known already for the trips, so no
+    ///   run comes, and the city albums waited for the next one).
+    /// When the change needs a run as well (`settingsChangeNeedsRun`), the run makes them.
+    public static func settingsChangeRemakesSuggestions(from old: OrganizationSettings, to new: OrganizationSettings) -> Bool {
+        old.frequentPlaces.suggestHome != new.frequentPlaces.suggestHome || old.places != new.places
+    }
+
     /// The settings a run read for its work, each at the point where it read it
     /// (`Report.settingsUsed`): hidden photos with the library read, labels after the trips
     /// step, places and texts at the start of their steps. `nil`: the run did not get there.
@@ -2421,14 +2432,21 @@ public actor AnalysisPipeline {
         // decided on stays, even when the full analysis would not make it any more (review
         // minor: a decision must not lose its suggestion).
         var keptMatches: [AlbumistID: MatchResult] = [:]
+        var keptEarly = Set<AlbumistID>()
         if !early, let previous = try await latestProposals(), previous.isEarly,
            let decided = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
             for p in previous.proposals where !present.contains(p.id) && (decided[p.id] ?? .undecided) != .undecided {
                 suggestions.open.append(p)
+                keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
             }
         }
+        // One name in one area also beside what the user chose before (I-11): those keep their
+        // names, a new suggestion of the same name is numbered (nothing to do without them: the
+        // engine's names are told apart already).
+        suggestions.distinguishTitles(keeping: Set(held.map(\.id)).union(keptEarly), labels: Labels(settings.titleLanguage),
+                                      placeOf: ProposalEngine.lazyPlaces(of: facts))
         let tripSets = trips.map { Set($0.allAssetIDs) }
         let unlocated = Set(all.filter { $0.usableLocation == nil }.map(\.id))
         let found = suggestions, albums = inventory

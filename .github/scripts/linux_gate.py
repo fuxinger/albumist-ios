@@ -3,9 +3,11 @@
 sollten vermieden werden. Zumindest die langen").
 
 Called by the plan job of ui.yml for a pull request, after the plan and before any Mac job (every
-Mac job needs the plan job). Reads the check runs of the pull request's head commit: when one of
-the Linux checks (LINUX) has failed there, the plan job fails, so no UI build, no group and no
-macOS job starts and the verdict is red at once instead of after an hour on the Macs.
+Mac job needs the plan job), and once more with --wait 0 after the step "Mac queue" (A100: a full
+run may wait up to 90 min for its turn there, long enough for the core tests to end; second review
+of A100 step 2, M2). Reads the check runs of the pull request's head commit: when one of the Linux
+checks (LINUX) has failed there, the plan job fails, so no UI build, no group and no macOS job
+starts and the verdict is red at once instead of after an hour on the Macs.
 
 - One check can have several runs on one commit: CI's and ui.yml's own "Core tests (Linux)", a
   pull request opened again (a new check suite), a re-run. The newest run with a result counts
@@ -19,7 +21,7 @@ macOS job starts and the verdict is red at once instead of after an hour on the 
   never held back by them. Open, missing or unreadable checks never block: the run goes on.
 - Bounded (B5): the waiting is wall-clock time, reads included, and each read of the API is one
   try of at most READ_TIMEOUT seconds a page; an error lets the run go on at once. In all at most
-  WAIT seconds plus one read, far under the plan job's 10 minutes.
+  WAIT seconds plus one read, far under the step's 10 minutes (5 for the second call).
 - Every page of the check runs is read (B4), at most PAGES; more than that counts as unreadable.
 
 Usage: linux_gate.py --sha <head sha> [--wait seconds]

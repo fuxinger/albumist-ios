@@ -116,12 +116,19 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=75, step="cancelled")),
                          "test red")
         self.assertEqual(flaky_history.outcome(job(SMOKE, "failure", "Build for testing (Release)")), "test red")
+        # core-macos (A75): its own time limit and test steps (Zweitprüfung A75, k2).
+        core = "Core and app tests hard (macOS) [core app 0123456789ab tests ba9876543210]"
+        self.assertEqual(flaky_history.group_of(core), "core")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=50, step="failure")),
+                         "test red")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=10, step="cancelled")),
+                         "cancelled")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Download build products")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Built tests present")), "machinery")
         # The time limits are the workflows' own.
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
-        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke")):
+        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke"), ("ui.yml", "core")):
             with open(os.path.join(root, workflow), encoding="utf-8") as f:
                 text = f.read()
             limit = flaky_history.TIME_LIMITS[group]
@@ -146,7 +153,11 @@ class OutcomeTests(unittest.TestCase):
             stress = f.read()
         self.assertIn("- name: Run UI tests\n", ui)
         self.assertIn("- name: No test result (", ui)
-        self.assertIn("name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}", ui)
+        self.assertIn("name: ui-flaky-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"
+                      "-attempt-${{ github.run_attempt }}", ui)
+        # Z28: the records of the job ui-replace (ui-flaky-<group>-replacement-attempt-<n>) are read and counted
+        # too; what a record counts comes from its contents, not from the artifact's name.
+        self.assertTrue(flaky_history.RECORD.match("ui-flaky-contrast-replacement-attempt-1"))
         self.assertIn("- name: Stress run\n", stress)
         self.assertIn("name: flaky-stress-attempt-${{ github.run_attempt }}", stress)
         with open(os.path.join(root, "testflight.yml"), encoding="utf-8") as f:
@@ -272,9 +283,12 @@ class CollectTests(unittest.TestCase):
         out = flaky_history.markdown(stats, 3)
         self.assertIn("ui.yml: 100 of 150 runs listed", out)
 
-    def test_it_leaves_the_plan_and_verdict_of_a_ui_run_their_calls(self):
+    def test_it_leaves_the_mac_queue_and_the_plan_and_verdict_of_a_ui_run_their_calls(self):
+        import mac_queue
         import ui_evidence
         self.assertGreaterEqual(flaky_history.RESERVE, 2 * ui_evidence.MAX_CALLS)
+        # It decides nothing, so it stops before the queue of a waiting run (R2-M1).
+        self.assertGreater(flaky_history.RESERVE, mac_queue.RESERVE)
 
     def test_the_step_never_turns_a_run_red(self):
         import earlier_attempts

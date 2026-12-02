@@ -93,6 +93,17 @@ enum WorldMapText {
         return "\(sameYear ? style.month(.wide).format(geometry.start) : start) – \(end)"
     }
 
+    /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it
+    /// already (S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024").
+    static func rowDetail(_ trip: MapTrip) -> String {
+        let count = trip.geometry.photoCount
+        return rowDetail(title: trip.title, when: when(trip.geometry), photos: String(localized: "\(count) \(count.formatted()) Fotos"))
+    }
+
+    static func rowDetail(title: String, when: String, photos: String) -> String {
+        title.localizedStandardContains(when) ? photos : "\(when) · \(photos)"
+    }
+
     static func placeName(_ trip: MapTrip, _ index: Int) -> String {
         guard trip.geometry.places.indices.contains(index), let name = trip.geometry.places[index].name, !name.isEmpty else { return trip.title }
         return name

@@ -26,7 +26,9 @@ final class DeviceConditionUITests: XCTestCase {
         }
         app = XCUIApplication()
         let stalls = UITestStalls.arguments(besides: extra)
+        // The measuring tests 11 and 12 keep the app's animations (`UITestMotion`).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"] + stalls + extra
+            + UITestMotion.markers(for: name)
         launchExtra = extra
         idleCounts = nil
         UITestAppEnd.launch(app)
@@ -49,7 +51,7 @@ final class DeviceConditionUITests: XCTestCase {
     private func loadedAfterRelaunch() -> Bool {
         let loadStarted = Date()
         // The tabs, not only no spinner: right after the launch neither may be on screen yet.
-        let loaded = app.tabBars.firstMatch.waitForExistence(timeout: 120)
+        let loaded = app.tabBars.firstMatch.waitUntilExists(timeout: 120)
         let loadSeconds = Date().timeIntervalSince(loadStarted)
         print("UI_TIMING app loaded after the relaunch \(String(format: "%.1f", loadSeconds)) s (\(loaded ? "loaded" : "still loading"))")
         if !loaded || loadSeconds > 15 {
@@ -83,7 +85,7 @@ final class DeviceConditionUITests: XCTestCase {
 
     @discardableResult
     private func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -102,8 +104,7 @@ final class DeviceConditionUITests: XCTestCase {
     }
 
     private func waitGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        UITestWait.gone(element, timeout: timeout)
     }
 
     private func shot(_ name: String) {
@@ -464,7 +465,7 @@ final class DeviceConditionUITests: XCTestCase {
         }
         // In UI runs 43766407272 and 43795445305 iOS answered for the user after a reset (no
         // question, access denied), and every later test of the group ran without photos.
-        if attempt < 3, !app.tabBars.firstMatch.exists, toSettings.waitForExistence(timeout: 3) {
+        if attempt < 3, !app.tabBars.firstMatch.exists, toSettings.waitUntilExists(timeout: 3) {
             print("UI_FACT photo access denied: given back from the Mac")
             grantFromHost(relaunchWith: extra)
             onboardIfNeeded(attempt: attempt + 1)
@@ -548,9 +549,11 @@ final class DeviceConditionUITests: XCTestCase {
         // The access step is pushed; its own button follows below (or not, when access was
         // given before).
         _ = UITestWait.holds(timeout: 10) { app.staticTexts["Zugriff auf deine Fotos"].exists }
+        // The place-name choice first: both buttons wait for it (E30-20).
+        UITestOnboarding.choosePlaceNames(app)
         // "Weiter" before the iOS question (plugin review K5; it said "Zugriff erlauben" before).
         var answered = false
-        if askAgain.waitForExistence(timeout: 5) {
+        if askAgain.waitUntilExists(timeout: 5) {
             askAgain.tap()
             answered = answerPhotoQuestion(choice)
         }
@@ -734,7 +737,7 @@ final class DeviceConditionUITests: XCTestCase {
         var texts: [String] = []
         for _ in 0..<6 {
             let alert = app.alerts.firstMatch
-            guard alert.waitForExistence(timeout: 1) else { break }
+            guard alert.waitUntilExists(timeout: 1) else { break }
             let text = allLabels(alert)
             print("UI_FACT notice: \(text)")
             texts.append(text)
@@ -792,7 +795,7 @@ final class DeviceConditionUITests: XCTestCase {
         // The first pass over the library comes before the photos (`library.preparing`): up to
         // the two seconds the fixed pause gave it, then the five below, as before.
         _ = UITestWait.holds(timeout: 2) { libraryPhotos.firstMatch.exists }
-        if !libraryPhotos.firstMatch.waitForExistence(timeout: 5) {
+        if !libraryPhotos.firstMatch.waitUntilExists(timeout: 5) {
             // Everything sorted: the uncertain photos (the tab has no "Alle" since wave 1).
             UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "uncertain photos for \(title)")
             // Not asserted: the count below is.
@@ -811,11 +814,11 @@ final class DeviceConditionUITests: XCTestCase {
         libraryPhotos.element(boundBy: 1).tap()
         guard tap(button("Zu Album hinzufügen"), "add to album for \(title)") else { return false }
         var field = app.textFields["Name des neuen Albums"]
-        if !field.waitForExistence(timeout: 5) { field = app.textFields.firstMatch }
+        if !field.waitUntilExists(timeout: 5) { field = app.textFields.firstMatch }
         guard tap(field, "name for \(title)") else { return false }
         field.typeText(title)
         guard tap(UITestScreens.Unsorted.createAlbum(app), "create \(title)") else { return false }
-        let plan = app.navigationBars["Vorschau"].waitForExistence(timeout: 20)
+        let plan = app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
         print(plan ? "UI_STEP_OK plan for \(title)" : "UI_STEP_MISSING plan for \(title)")
         XCTAssertTrue(plan, "Adding photos to a new album did not open its plan")
         return plan
@@ -824,7 +827,7 @@ final class DeviceConditionUITests: XCTestCase {
     /// Applies a new album of two photos and waits for the result card.
     private func applyManualPlan(_ title: String) -> Bool {
         guard openManualPlan(title), tap(app.buttons["plan.apply"], "apply \(title)", timeout: 30) else { return false }
-        let done = app.buttons["result.receipt"].waitForExistence(timeout: 180)
+        let done = app.buttons["result.receipt"].waitUntilExists(timeout: 180)
         print(done ? "UI_STEP_OK \(title) applied" : "UI_STEP_MISSING \(title) applied")
         XCTAssertTrue(done, "The plan for \(title) did not finish")
         return done
@@ -857,7 +860,7 @@ final class DeviceConditionUITests: XCTestCase {
             let name = attempt == 1 ? title : "\(title) Zwei"
             if attempt > 1 || !launched { start(["-AlbumistUITestSlowPlan"]) }
             let apply = app.buttons["plan.apply"]
-            guard openManualPlan(name), apply.waitForExistence(timeout: 30) else { return nil }
+            guard openManualPlan(name), apply.waitUntilExists(timeout: 30) else { return nil }
             let tapped = Date()
             guard tap(apply, "start \(name)", timeout: 5) else { return nil }
             let started = waitGone(apply, timeout: 10)
@@ -882,7 +885,7 @@ final class DeviceConditionUITests: XCTestCase {
             // before the next launch; no element shows what iOS still does with the ended app.
             sleep(2)
             start()
-            let card = anything("wurde unterbrochen").waitForExistence(timeout: 30)
+            let card = anything("wurde unterbrochen").waitUntilExists(timeout: 30)
             if card {
                 print("UI_STEP_OK interruption card for \(name)")
                 // The card's step count ("Erledigt: 1 von 2 Schritten"), read below and asserted.
@@ -1075,12 +1078,12 @@ final class DeviceConditionUITests: XCTestCase {
             guard asked else {
                 // Some simulator runs never ask (run 43739129373); the switch then plays it.
                 print("UI_FACT iOS did not ask before deleting \(title); real \"Nicht erlauben\" not tapped in this run, the switch plays it")
-                let complete = removed.waitForExistence(timeout: 60)
+                let complete = removed.waitUntilExists(timeout: 60)
                 XCTAssertTrue(complete, "Undo of \(title) did not finish")
                 return false
             }
         }
-        let leftOver = partial.waitForExistence(timeout: 60)
+        let leftOver = partial.waitUntilExists(timeout: 60)
         app.swipeUp()
         // The receipt has stopped scrolling before the screenshot (fails only if it still moves).
         UITestWait.screenAtRest(app, "partial receipt of \(title) at rest")
@@ -1094,7 +1097,10 @@ final class DeviceConditionUITests: XCTestCase {
         let rest = app.buttons["receipt.undoRest"]
         swipes = 0
         while !(rest.exists && rest.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
-        guard tap(rest, "undo the rest of \(title)"), confirm("Rückgängig machen", "confirm undo of the rest of \(title)") else { return true }
+        // The question about the rest says "Rest rückgängig machen" (`UndoQuestion`, second check of U-12;
+        // UI run 46569163299 looked for "Rückgängig machen" and found no button).
+        guard tap(rest, "undo the rest of \(title)"),
+              confirm("Rest rückgängig machen", "confirm undo of the rest of \(title)") else { return true }
         let asked = answerDeleteQuestion(allow: true, timeout: 30) { removed.exists && !partial.exists }
         print("UI_FACT second attempt asked by iOS: \(asked)")
         let complete = waitStable("rest of \(title) taken back", timeout: 60, stableChecks: 2) { removed.exists && !partial.exists }
@@ -1126,7 +1132,7 @@ final class DeviceConditionUITests: XCTestCase {
             print(done ? "UI_STEP_OK interrupted plan continued" : "UI_STEP_MISSING interrupted plan continued")
             XCTAssertTrue(done, "\"Rest anlegen\" did not finish the interrupted plan")
             // Nothing left over: no "Das hat nicht geklappt" (it would name an unfinished step).
-            let leftOver = anything("nicht geklappt").waitForExistence(timeout: 3)
+            let leftOver = anything("nicht geklappt").waitUntilExists(timeout: 3)
             print("UI_FACT \"Rest anlegen\" left something undone: \(leftOver)")
             XCTAssertFalse(leftOver, "\"Rest anlegen\" reported something left undone")
             dismissNotices()
@@ -1171,7 +1177,7 @@ final class DeviceConditionUITests: XCTestCase {
               tap(UITestScreens.Albums.more(app), "the album's more actions"),
               tap(UITestScreens.Albums.undo(app), "undo the album"),
               confirm("Album entfernen", "remove managed album") else { return }
-        guard app.navigationBars["Vorschau"].waitForExistence(timeout: 20), tap(app.buttons["plan.apply"], "apply removal", timeout: 30) else {
+        guard app.navigationBars["Vorschau"].waitUntilExists(timeout: 20), tap(app.buttons["plan.apply"], "apply removal", timeout: 30) else {
             print("UI_STEP_MISSING removal plan")
             XCTFail("Removing the album did not open its plan")
             return
@@ -1179,7 +1185,7 @@ final class DeviceConditionUITests: XCTestCase {
         let receipt = app.buttons["result.receipt"]
         let asked = answerDeleteQuestion(allow: true, timeout: 40) { receipt.exists }
         print("UI_FACT removal asked by iOS: \(asked)")
-        let removed = receipt.waitForExistence(timeout: 120)
+        let removed = receipt.waitUntilExists(timeout: 120)
         print(removed ? "UI_STEP_OK managed album removed" : "UI_STEP_MISSING managed album removed")
         XCTAssertTrue(removed, "Removing the album did not finish")
         // pacing: kept, the result card fades and scales in (PlanReviewView) before the
@@ -1188,7 +1194,7 @@ final class DeviceConditionUITests: XCTestCase {
         shot("15-album-removed")
         guard removed, tap(app.buttons["Rückgängig machen"].firstMatch, "undo removal"),
               confirm("Rückgängig machen", "confirm undo of removal") else { return }
-        let undone = app.staticTexts["Rückgängig gemacht"].waitForExistence(timeout: 120)
+        let undone = app.staticTexts["Rückgängig gemacht"].waitUntilExists(timeout: 120)
         // pacing: kept, the undo's result card fades and scales in before the screenshot (as above).
         sleep(1)
         shot("16-removal-undone")
@@ -1212,16 +1218,17 @@ final class DeviceConditionUITests: XCTestCase {
         // Fotos" (plugin review W4), not the introduction again: "Weiter" leads to the iOS question.
         app.resetAuthorizationStatus(for: .photos)
         start()
-        let screen = askAgain.waitForExistence(timeout: 20)
+        let screen = askAgain.waitUntilExists(timeout: 20)
         print(screen ? "UI_STEP_OK no-access screen after access reset" : "UI_STEP_MISSING no-access screen after access reset")
         XCTAssertTrue(screen, "Resetting photo access did not bring the \"Kein Zugriff\" screen")
-        XCTAssertFalse(button("Los geht").exists, "The introduction starts again after access was taken away")
+        // Watched for a second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1).
+        UITestWait.never("the introduction does not start again after access was taken away", for: 1) { button("Los geht").exists }
         if screen {
             // The screen's explanation, for the screenshot (asserted after the denial below).
             _ = UITestWait.holds(timeout: 5) { anything("Kein Zugriff auf deine Fotos").exists }
             shot("17-no-access")
             grantOnNoAccessScreen(.deny)
-            let denied = toSettings.waitForExistence(timeout: 10)
+            let denied = toSettings.waitUntilExists(timeout: 10)
             // The iOS question has gone before the screenshot (not asserted: answered above).
             _ = UITestWait.holds(timeout: 5) { !springboard.alerts.firstMatch.exists }
             shot("17a-access-denied")
@@ -1230,7 +1237,7 @@ final class DeviceConditionUITests: XCTestCase {
             XCTAssertTrue(anything("Kein Zugriff auf deine Fotos").exists, "Denied photo access is not explained")
             XCTAssertFalse(app.tabBars.firstMatch.exists, "The app went on without photo access")
             start()
-            let still = toSettings.waitForExistence(timeout: 20)
+            let still = toSettings.waitUntilExists(timeout: 20)
             XCTAssertEqual(app.state, .runningForeground, "The app does not start with denied access")
             print(still ? "UI_STEP_OK relaunch with denied access explained" : "UI_STEP_MISSING relaunch with denied access explained")
             XCTAssertTrue(still, "After a relaunch denied access is not explained")
@@ -1242,13 +1249,13 @@ final class DeviceConditionUITests: XCTestCase {
         start()
         var limited = false
         if grantOnNoAccessScreen(.limited) {
-            limited = anything("Nur ausgewählte Fotos").waitForExistence(timeout: 30)
+            limited = anything("Nur ausgewählte Fotos").waitUntilExists(timeout: 30)
         }
         print(limited ? "UI_STEP_OK limited access through the system question" : "UI_STEP_MISSING limited access through the system question")
         if !limited {
             restoreFullAccess()
             start(["-AlbumistUITestLimitedAccess"])
-            limited = anything("Nur ausgewählte Fotos").waitForExistence(timeout: 30)
+            limited = anything("Nur ausgewählte Fotos").waitUntilExists(timeout: 30)
             print("UI_FACT limited access through the switch: \(limited)")
         }
         // The overview with nothing of iOS over it (question or picker) before the screenshot;
@@ -1271,7 +1278,7 @@ final class DeviceConditionUITests: XCTestCase {
         sleep(2)
         print("UI_FACT app state after access was taken away: \(app.state.rawValue)")
         start(["-AlbumistUITestSlowAnalysis", "-AlbumistUITestLaunchAnalysis"])
-        let asks = askAgain.waitForExistence(timeout: 20)
+        let asks = askAgain.waitUntilExists(timeout: 20)
         shot("19-access-revoked")
         print(asks ? "UI_STEP_OK asks for access again" : "UI_STEP_MISSING asks for access again")
         XCTAssertTrue(asks, "After access was taken away the app does not ask for it again")
@@ -1284,7 +1291,7 @@ final class DeviceConditionUITests: XCTestCase {
         // come before the grant, so the 10 s are not waited out).
         _ = UITestWait.holds(timeout: 10) { app.tabBars.firstMatch.exists || toSettings.exists }
         if !app.tabBars.firstMatch.exists, !grantFromHost() { return }
-        let back = app.tabBars.firstMatch.waitForExistence(timeout: 30)
+        let back = app.tabBars.firstMatch.waitUntilExists(timeout: 30)
         print(back ? "UI_STEP_OK overview after access came back" : "UI_STEP_MISSING overview after access came back")
         if !back { shot("x-no-overview-after-access") }
         XCTAssertTrue(back, "The app does not go on after access came back")
@@ -1327,12 +1334,14 @@ final class DeviceConditionUITests: XCTestCase {
         func inHint(_ text: String) -> Bool {
             hint.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
         }
-        let status = hint.waitForExistence(timeout: 10) && inHint("Noch keine Fotos") && inHint("Deine Mediathek ist leer")
+        let status = hint.waitUntilExists(timeout: 10) && inHint("Noch keine Fotos") && inHint("Deine Mediathek ist leer")
         print(status ? "UI_STEP_OK empty status" : "UI_STEP_MISSING empty status")
         if !status { print("UI_FACT empty overview: \(allLabels(app.scrollViews.firstMatch))") }
         XCTAssertTrue(status, "The overview does not say that there is nothing to sort")
-        XCTAssertFalse(anything("0 von 0 sortiert").exists, "An empty library shows the sorted ring instead of saying why")
-        XCTAssertTrue(anything("Analyse aktuell").exists, "The analysis card of an empty library is not calm")
+        XCTAssertTrue(anything("Analyse aktuell").waitUntilExists(timeout: 2), "The analysis card of an empty library is not calm")
+        // Watched for a second, as XCTest's own wait gave it before A100 1c, and so are the checks below (second
+        // review of 1a-1c, M1).
+        UITestWait.never("an empty library says why, not the sorted ring", for: 1) { anything("0 von 0 sortiert").exists }
         let offers = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@ OR identifier == %@",
             "startPage.all.", "suggestion.card.", "starterSet.create")).firstMatch
@@ -1409,7 +1418,7 @@ final class DeviceConditionUITests: XCTestCase {
         // the atlas takes to open, not how long XCTest takes to read the busy start page (UI run
         // 45759464360: the start page with 3,000 photos showed the card, yet no swipe and no tap
         // came within the 5 s the search had, and the step took 36 s without opening anything).
-        let found = atlas.waitForExistence(timeout: 30)
+        let found = atlas.waitUntilExists(timeout: 30)
         if found { UITestScreens.Cards.reach(atlas, in: app) }
         print("UI_FACT large atlas entry found \(found), hittable \(found && atlas.isHittable), frame \(found ? atlas.frame : .zero)")
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
@@ -1452,7 +1461,7 @@ final class DeviceConditionUITests: XCTestCase {
         let searchTab = UITestScreens.Search.button(app)
         searchTab.tap()
         let field = app.searchFields.firstMatch
-        if field.waitForExistence(timeout: 10) {
+        if field.waitUntilExists(timeout: 10) {
             field.tap()
             timed("search Paris", limit: 15, { field.typeText("Paris") }, until: { libraryPhotos.count > 5 || anything("Treffer").exists })
             shot("26-large-search")
@@ -1640,7 +1649,7 @@ final class DeviceConditionUITests: XCTestCase {
         let opened = Date()
         // The tab "Unsortiert" (design wave 1: no tab "Mediathek"), the photo grid of the library.
         tabButton("Unsortiert").tap()
-        let listed = libraryPhotos.firstMatch.waitForExistence(timeout: 60)
+        let listed = libraryPhotos.firstMatch.waitUntilExists(timeout: 60)
         let shown = Date()
         print("UI_TIMING stress unsorted tab \(String(format: "%.1f", shown.timeIntervalSince(opened))) s (\(listed))")
         // How much of that was the app's main thread (the rest is XCTest's tap and reads).
@@ -1671,25 +1680,25 @@ final class DeviceConditionUITests: XCTestCase {
         // wave 1 "Unsortiert", "Unsicher" and "Ignoriert", no "Sortiert" or "Alle").
         for list in UITestScreens.Unsorted.filters {
             let chip = UITestScreens.Unsorted.filter(app, list)
-            guard chip.waitForExistence(timeout: 5) else {
+            guard chip.waitUntilExists(timeout: 5) else {
                 print("UI_FACT \(context) list \(list) not offered")
                 continue
             }
             chip.tap()
             let header = anything("Fotos und Videos")
-            guard header.waitForExistence(timeout: 15), let listed = number(try? header.snapshot().label), listed > 0 else {
+            guard header.waitUntilExists(timeout: 15), let listed = number(try? header.snapshot().label), listed > 0 else {
                 print("UI_FACT \(context) list \(list) without photos")
                 continue
             }
             guard tap(libraryPhotos.firstMatch, "\(context) first photo of \(list)") else { continue }
             let position = app.descendants(matching: .any)["viewer.position"]
-            let label = position.waitForExistence(timeout: 10) ? (UITestScreens.viewerPosition(position) ?? "") : ""
+            let label = position.waitUntilExists(timeout: 10) ? (UITestScreens.viewerPosition(position) ?? "") : ""
             let total = number(label.components(separatedBy: " von ").last)
             tap(app.buttons["viewer.close"], "\(context) close the photo of \(list)")
             _ = UITestWait.holds(timeout: 10) { !app.buttons["viewer.close"].exists }
             // A photo can change lists while the analysis still runs: the count before or after
             // the viewer counts (second review).
-            let after = header.waitForExistence(timeout: 5) ? number(try? header.snapshot().label) : nil
+            let after = header.waitUntilExists(timeout: 5) ? number(try? header.snapshot().label) : nil
             print("UI_FACT \(context) list \(list): \(listed) photos (after \(after ?? -1)), viewer \(label)")
             XCTAssertTrue(total == listed || (total != nil && total == after),
                           "\(context): the photo viewer of \(list) counts \(total ?? -1) photos, the list \(listed)")
@@ -1703,8 +1712,8 @@ final class DeviceConditionUITests: XCTestCase {
         // "scroll library" waited 48 s for a photo that list never shows.
         if let first = UITestScreens.Unsorted.filters.first {
             let chip = UITestScreens.Unsorted.filter(app, first)
-            if chip.waitForExistence(timeout: 5) { chip.tap() }
-            _ = libraryPhotos.firstMatch.waitForExistence(timeout: 15)
+            if chip.waitUntilExists(timeout: 5) { chip.tap() }
+            _ = libraryPhotos.firstMatch.waitUntilExists(timeout: 15)
         }
     }
 
@@ -1795,7 +1804,7 @@ final class DeviceConditionUITests: XCTestCase {
     /// "Fortsetzen", but its label is "Analyse fortsetzen": found by its identifier now.
     private func measurePauseAndResume() {
         let pause = app.buttons["analysis.pause"]
-        guard pause.waitForExistence(timeout: 5) else {
+        guard pause.waitUntilExists(timeout: 5) else {
             // The card shows Pause while the analysis runs (AnalysisProgressCard.control), and
             // this is called only while the image step counts: a missing button is a finding.
             print("UI_STEP_MISSING stress pause")

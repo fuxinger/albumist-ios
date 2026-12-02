@@ -383,10 +383,13 @@ struct OverviewNumbersTests {
             for total in Set([0, photos / 2, photos]).sorted() {
                 for proposals in [0, 3] {
                     for s in Self.situations {
-                        for held in [nil, RecountState(fully: 3, total: 9)] {
+                        // Last: every suggestion decided, none open (only then "Nichts zu sortieren").
+                        for (held, sorted, open) in [(nil, 0, proposals), (RecountState(fully: 3, total: 9), 0, proposals),
+                                                     (nil, total / 2, proposals), (nil, 0, 0)] {
                             var progress = OrganizationStatusResolver.Progress()
                             progress.total = total
-                            progress.unorganized = total
+                            progress.fully = sorted
+                            progress.unorganized = total - sorted
                             progress.outsideMainAreas = photos - total
                             let empty = EmptyLibraryState.evaluate(.init(
                                 photos: photos, photosWithPlace: photos, proposals: proposals, analysisRunning: s.running,
@@ -394,18 +397,13 @@ struct OverviewNumbersTests {
                             guard empty == nil else { continue }
                             let input = SortedCountCard.Input(
                                 progress: progress, recount: held, settings: Self.germanSettings(), hasSuggestions: proposals > 0,
-                                analysisRunning: s.running, analysisPaused: s.paused, analysedOnce: s.once, analysisCard: s.card)
+                                analysisRunning: s.running, analysisPaused: s.paused, analysedOnce: s.once, analysisCard: s.card,
+                                openSuggestions: open)
                             let card = SortedCountCard.make(input)
-                            let state = "photos \(photos), total \(total), proposals \(proposals), running \(s.running), "
-                                + "paused \(s.paused), analysed once \(s.once), card \(String(describing: s.card)): \(card)"
+                            let state = "photos \(photos), total \(total), sorted \(sorted), proposals \(proposals), running \(s.running), "
+                                + "paused \(s.paused), analysed once \(s.once), card \(String(describing: s.card)), open \(open): \(card)"
                             seen.insert(String(describing: card).prefix { $0 != "(" }.description)
-                            if case .ring(let ring) = card, ring.total == 0 { problems.append("0 von 0 · " + state) }
-                            let wentThrough = !s.running && !s.paused && s.once
-                            if wentThrough && (card == .counting || card == .notCountedYet) {
-                                problems.append("no count after the analysis went through · " + state)
-                            }
-                            if Self.spins(card) && !input.analysisWorks { problems.append("spinner while not working · " + state) }
-                            if Self.standsStill(card) && input.analysisWorks { problems.append("no spinner while working · " + state) }
+                            problems += Self.problems(card, input: input, open: open).map { $0 + " · " + state }
                         }
                     }
                 }
@@ -413,15 +411,35 @@ struct OverviewNumbersTests {
         }
         #expect(problems.isEmpty, "\(problems.count) states, e.g. \(problems.prefix(3))")
         // The grid reaches every card the overview can show here (no main area is another test).
-        #expect(seen.isSuperset(of: ["counting", "notCountedYet", "recounting", "recountWaiting", "nothingToSort", "ring"]),
+        #expect(seen.isSuperset(of: ["counting", "notCountedYet", "recounting", "recountWaiting", "nothingToSort", "suggestionsReady",
+                                     "ring"]),
                 "\(seen.sorted())")
+    }
+
+    /// What the overview must never show for `input` (see `theOverviewNeverSaysZeroOfZero`).
+    static func problems(_ card: SortedCountCard, input: SortedCountCard.Input, open: Int) -> [String] {
+        var found: [String] = []
+        if case .ring(let ring) = card, ring.total == 0 { found.append("0 von 0") }
+        if zeroBesideOpenSuggestions(card, open: open) { found.append("0 % beside open suggestions") }
+        if case .nothingToSort = card, open > 0 { found.append("Nichts zu sortieren beside open suggestions") }
+        let wentThrough = !input.analysisRunning && !input.analysisPaused && input.analysedOnce
+        if wentThrough && (card == .counting || card == .notCountedYet) { found.append("no count after the analysis went through") }
+        if spins(card) && !input.analysisWorks { found.append("spinner while not working") }
+        if standsStill(card) && input.analysisWorks { found.append("no spinner while working") }
+        return found
+    }
+
+    /// A ring at "0 %" while open suggestions wait (U-01): they are named instead.
+    static func zeroBesideOpenSuggestions(_ card: SortedCountCard, open: Int) -> Bool {
+        guard case .ring(let ring) = card else { return false }
+        return ring.fully == 0 && ring.partially == 0 && open > 0
     }
 
     /// The cards with a spinner ("Wird gezählt", "Wird neu gezählt").
     static func spins(_ card: SortedCountCard) -> Bool {
         switch card {
         case .counting, .recounting: true
-        case .notCountedYet, .recountWaiting, .noMainAreaChosen, .nothingToSort, .ring: false
+        case .notCountedYet, .recountWaiting, .noMainAreaChosen, .nothingToSort, .suggestionsReady, .ring: false
         }
     }
 
@@ -429,7 +447,7 @@ struct OverviewNumbersTests {
     static func standsStill(_ card: SortedCountCard) -> Bool {
         switch card {
         case .notCountedYet, .recountWaiting: true
-        case .counting, .recounting, .noMainAreaChosen, .nothingToSort, .ring: false
+        case .counting, .recounting, .noMainAreaChosen, .nothingToSort, .suggestionsReady, .ring: false
         }
     }
 

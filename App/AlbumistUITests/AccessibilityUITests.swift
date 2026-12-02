@@ -73,7 +73,8 @@ import UIKit
 ///   suggestions, three unlabelled system buttons)
 /// - `.dynamicType`, `.elementDetection` and `.trait` are not audited here: the tests run at
 ///   the largest text size anyway, which is the stronger check, and the Dynamic Type audit
-///   flags the intentional caps (progress ring, share image)
+///   flags the intentional caps (progress ring, share image, the bars fixed at the bottom with
+///   their filled buttons: `pinnedBar()`, U-02)
 ///
 /// Every screen also prints a screenshot (`PREVIEW_JPEG ui-a11y-…`), like the UI flow.
 @MainActor
@@ -174,14 +175,17 @@ final class AccessibilityUITests: XCTestCase {
     /// image tests (`ScreenImageTests`), with the checks of our own listed above.
     func test6_MainScreensAuditedOnce() {
         continueAfterFailure = true
-        launch()
+        // The check of the demo library against the table of the fixed results, once per run
+        // (A100 1a): in this group's first launch only (`UITestOnboarding.checkDemoLibrary`).
+        launch(checkingDemoLibrary: true)
         // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
-        if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) {
+        if app.buttons["onboarding.letsGo"].waitUntilExists(timeout: 20) {
             check("audit onboarding welcome")
         } else {
             print("UI_FACT audit onboarding welcome not shown: the app was past it (a repeat), not audited here")
         }
         onboardAndSeed(checking: false)
+        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         walk("audit", .german, short: true)
         auditSearch("audit")
         launch(english: true, textSize: Self.largestText, dark: true)
@@ -208,7 +212,7 @@ final class AccessibilityUITests: XCTestCase {
     @discardableResult
     private func onboardAndSeed(checking: Bool) -> Bool {
         let letsGo = app.buttons["onboarding.letsGo"]
-        let welcome = letsGo.waitForExistence(timeout: checking ? 30 : 10)
+        let welcome = letsGo.waitUntilExists(timeout: checking ? 30 : 10)
         if welcome {
             if !checking { print("UI_FACT app at its first start: onboarding and demo library first") }
             if checking { check("onboarding welcome") }
@@ -221,7 +225,7 @@ final class AccessibilityUITests: XCTestCase {
             XCTAssertTrue(reached, "Onboarding did not reach the main screen")
         }
         let demo = button("Beispiel-Mediathek anlegen")
-        let seeds = demo.waitForExistence(timeout: welcome ? 30 : 5)
+        let seeds = demo.waitUntilExists(timeout: welcome ? 30 : 5)
         if seeds {
             if seedDemoLibrary(demo) {
                 // 900 s, not the 600 of the other groups: the contrast group's Mac is the busiest of
@@ -252,12 +256,12 @@ final class AccessibilityUITests: XCTestCase {
     /// `short` leaves out the lower halves and the side screens.
     private func walk(_ tag: String, _ w: Words, english: Bool = false, applyStarter: Bool = false, short: Bool = false) {
         let startTab = tabButton(w.startTab)
-        if startTab.waitForExistence(timeout: 20) { startTab.tap() }
+        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
         UITestWait.appears(startPageGear(w), "\(tag) start page shown", timeout: 20)
         let allSuggestions = UITestScreens.StartPage.allSuggestions(app)
         // Its content, not only its bar: the "Alle N" the walk taps next. Not asserted here, the
         // tap below says when it is missing.
-        _ = allSuggestions.waitForExistence(timeout: 20)
+        _ = allSuggestions.waitUntilExists(timeout: 20)
         // check() waits for the screen to come to rest after every swipe before it.
         check("\(tag) start page", english: english)
         if !short {
@@ -296,7 +300,7 @@ final class AccessibilityUITests: XCTestCase {
             // fills the screen. After each swipe the card has up to the old second to show.
             let card = cards.firstMatch
             var swipes = 0
-            while !card.exists && swipes < 6 { app.swipeUp(); swipes += 1; _ = card.waitForExistence(timeout: 1) }
+            while !card.exists && swipes < 6 { app.swipeUp(); swipes += 1; _ = card.waitUntilExists(timeout: 1) }
             // The card opens by its body (its photo and name, `photoCard.body`); its one action
             // button beside would create or add instead.
             let body = card.buttons["photoCard.body"]
@@ -322,11 +326,11 @@ final class AccessibilityUITests: XCTestCase {
         // any more before (test 3 went to the image tests, S5), so a start page without it means
         // the plan's preview goes unaudited: red (second review of S5).
         let starter = UITestScreens.StartPage.starterSet(app)
-        if !starter.waitForExistence(timeout: 8) {
+        if !starter.waitUntilExists(timeout: 8) {
             print("UI_STEP_MISSING \(tag) starter plan (no starter set on the start page)")
             XCTFail("\(tag): no starter set on the start page, the plan's preview was not audited")
         } else if tap(starter, "\(tag) open starter plan", timeout: 10) {
-            let planShown = app.navigationBars[w.planTitle].waitForExistence(timeout: 20)
+            let planShown = app.navigationBars[w.planTitle].waitUntilExists(timeout: 20)
             // A tap on the clear part of a row (largest text) that missed would otherwise pass
             // silently: the plan has to be open.
             print(planShown ? "UI_STEP_OK \(tag) starter plan opened" : "UI_STEP_MISSING \(tag) starter plan opened")
@@ -345,7 +349,7 @@ final class AccessibilityUITests: XCTestCase {
                     // The sorting show; with Reduce Motion one album at a time, cross-faded. The
                     // first picture once the show is on screen (not asserted: a short plan may
                     // be past it already), the second a set time later to catch a later album.
-                    let showOn = anything(exactly: w.sortingShow).waitForExistence(timeout: 5)
+                    let showOn = anything(exactly: w.sortingShow).waitUntilExists(timeout: 5)
                     shot("a11y-\(slug(tag))-sorting-show-1")
                     // Its button: on screen without scrolling (review P3-18). After the first
                     // picture, so the picture still catches the show's first album.
@@ -353,7 +357,7 @@ final class AccessibilityUITests: XCTestCase {
                     // pacing: the second picture of the show, 1.5 s after the first; the time
                     // between them is the point (another album on screen), there is no state.
                     usleep(1_500_000); shot("a11y-\(slug(tag))-sorting-show-2")
-                    if button(w.undo).waitForExistence(timeout: 600) {
+                    if button(w.undo).waitUntilExists(timeout: 600) {
                         // The result replaces the show, which fades out over it first.
                         UITestWait.disappears(anything(exactly: w.sortingShow), "\(tag) sorting show ended", timeout: 10)
                         check("\(tag) result", english: english)
@@ -382,7 +386,7 @@ final class AccessibilityUITests: XCTestCase {
         // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
         // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
         if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
-           tap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
+           tapInMapSheet(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
            opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
             sleep(3)
@@ -432,7 +436,7 @@ final class AccessibilityUITests: XCTestCase {
             check("\(tag) library", english: english)
             // Design review W11/W12: the photo viewer (system toolbar) and its info sheet.
             let photo = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")).firstMatch
-            if !short, photo.waitForExistence(timeout: 5), tap(photo, "\(tag) open photo", timeout: 5) {
+            if !short, photo.waitUntilExists(timeout: 5), tap(photo, "\(tag) open photo", timeout: 5) {
                 UITestWait.appears(app.buttons["viewer.close"], "\(tag) photo viewer shown", timeout: 10)
                 // The photo itself, not its spinner ("Foto wird geladen" until Photos delivers it).
                 // Only a spinner on screen counts: the pages beside it load their own.
@@ -495,7 +499,7 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.never("\(tag) no keyboard before the search field is tapped", for: 1) { app.keyboards.firstMatch.exists }
             check("\(tag) search", english: english)
             let field = app.searchFields.firstMatch
-            if field.waitForExistence(timeout: 5) {
+            if field.waitUntilExists(timeout: 5) {
                 field.tap()
                 field.typeText(w.searchQuery)
                 UITestKeyboardTip.dismissIfShown(app, step: "\(tag) search typed", timeout: 1)
@@ -1383,15 +1387,18 @@ final class AccessibilityUITests: XCTestCase {
         }
         // No fixed sleep after a swipe (SleepRuleTests): XCTest waits for the app to be idle,
         // and only the width and height of the label are measured, not its position. Called
-        // below the label's section, so on down first, then back up. Down first went to the top
+        // below the label's section. Down first went to the top
         // and then up 6 times, which fell short once at the largest text size on a busy Mac
         // (UI run 46049560731, xxxl settings; 5 runs before found it): now 10 each way, and how
-        // many swipes it took is logged, to see the margin.
-        var swipes = 0
-        while !visible() && swipes < 10 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        // many swipes it took is logged, to see the margin. Back towards the top first since PR #50:
+        // the settings' label sits in their second section, and "down first, to the end" took
+        // 10 on and 9 back on main (UI run 46389299135) and missed by one once the iCloud switch
+        // got its own line (U-08, UI run 46448183516). Back first finds it in a few swipes.
         var back = 0
-        while !visible() && back < 10 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
-        print("UI_FACT \(screen) label '\(text)' after \(swipes) swipes on and \(back) back")
+        while !visible() && back < 12 { list.swipeDown(); back += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        var swipes = 0
+        while !visible() && swipes < 12 { list.swipeUp(); swipes += 1; if !element.exists { element = app.staticTexts[identifier] } }
+        print("UI_FACT \(screen) label '\(text)' after \(back) swipes back and \(swipes) on")
         guard visible() else {
             print("UI_STEP_MISSING \(screen) label '\(text)' on screen")
             XCTFail("\(screen): the label '\(text)' was not found on screen")
@@ -1528,7 +1535,7 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Helpers (copied from AlbumistFlowUITests, which another change owns)
 
-    private func launch(english: Bool = false, textSize: String? = nil, dark: Bool = false) {
+    private func launch(english: Bool = false, textSize: String? = nil, dark: Bool = false, checkingDemoLibrary: Bool = false) {
         // The app's stalls and stacks of each launch (UITestStalls; the contrast run's long
         // stalls before "close settings" had no stack, UI run 44012530107).
         // The app of the last launch is ended in UITestAppEnd.launch (its process id stays known
@@ -1542,6 +1549,7 @@ final class AccessibilityUITests: XCTestCase {
         // The analysed library (rebuild stage S4) in every launch: no accessibility test tests the
         // analysis; test1 and test5 audit the screens around it, which the fixed results leave alike.
         var arguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary] + UITestStalls.arguments(besides: [])
+        if checkingDemoLibrary { arguments.append(UITestOnboarding.checkDemoLibrary) }
         arguments += english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if let textSize { arguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         accessibilitySize = textSize?.contains("Accessibility") ?? false
@@ -1671,7 +1679,7 @@ final class AccessibilityUITests: XCTestCase {
     /// be there; otherwise a plan that something stops (no button) is only reported.
     private func expectApplyInReach(_ step: String, required: Bool) {
         let apply = app.buttons["plan.apply"]
-        guard required || apply.waitForExistence(timeout: 5) else {
+        guard required || apply.waitUntilExists(timeout: 5) else {
             print("UI_FACT \(step): no \"plan.apply\" (something stops the plan), its reach not checked")
             return
         }
@@ -1718,9 +1726,29 @@ final class AccessibilityUITests: XCTestCase {
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
     }
 
+    /// A button in the map's sheet ("Alle Länder als Liste"). The map covers the app's bars, but
+    /// they are still in the tree behind it, so `tap(_:_:)` took the button for one under the tab
+    /// bar, swiped the sheet past it and tapped the map above the sheet (UI run 46569163299, en
+    /// xxxl dark: button frame y -71...196, "Not opened: atlas", every later screen on the map).
+    /// The green run 46525126162 swiped it to y -732 and was saved only by XCTest's own scrolling,
+    /// which does it here at once: XCTest scrolls the sheet to the button.
+    private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
+        guard element.waitUntilExists(timeout: timeout) else {
+            print("UI_STEP_MISSING \(step)")
+            shot("a11y-x-missing-" + slug(step))
+            XCTFail("Missing: \(step)")
+            return false
+        }
+        print("UI_FACT tap \(step): in the map's sheet at \(element.frame), hittable \(element.isHittable), XCTest scrolls it")
+        UITestOnboarding.clock("tap \(step)")
+        element.tap()
+        print("UI_STEP_OK \(step)")
+        return true
+    }
+
     @discardableResult
     private func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("a11y-x-missing-" + slug(step))
             XCTFail("Missing: \(step)")
@@ -1810,7 +1838,7 @@ final class AccessibilityUITests: XCTestCase {
     /// start page the first button of the navigation bar is the settings button, and `back()`
     /// there opened the settings in the middle of the walk (contrast run 43918684247).
     private func opened(_ screen: XCUIElement, _ step: String) -> Bool {
-        guard screen.waitForExistence(timeout: 10) else {
+        guard screen.waitUntilExists(timeout: 10) else {
             print("UI_STEP_MISSING \(step) opened")
             shot("a11y-x-missing-" + slug("\(step) opened"))
             XCTFail("Not opened: \(step)")

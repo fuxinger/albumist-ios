@@ -156,6 +156,7 @@ struct PlanReviewView: View {
         .navigationBarBackButtonHidden(model.execution.isRunning)
         .navigationBarTitleDisplayMode(.inline)
         .modifier(ExecutionHaptics(execution: model.execution, holdSuccess: show != nil || momentPending))
+        .modifier(ExecutionAnnouncements(shown: shownResult))
         .task(id: momentDue) { await holdMomentAtMost() }
         .task {
             await model.refreshAccess()
@@ -466,6 +467,7 @@ struct PlanReviewView: View {
         // accessibility test counts rows passing under the bar as cut, as under the tab bar.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plan.bar")
+        .pinnedBar()
     }
 
     /// Where room is short the bar holds the button and what explains it, nothing more: at the
@@ -518,6 +520,7 @@ struct PlanReviewView: View {
         // Not while a change in "Dein Zuhause" makes the suggestions again (the plan would
         // not start, after the fly animation).
         .disabled(facts.isBlocking || facts.hasNoSteps || model.homeChangeRunning)
+        .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("plan.apply")
     }
 
@@ -542,6 +545,12 @@ struct PlanReviewView: View {
         momentPending = false
         prefetch?.cancel()
         prefetch = nil
+    }
+
+    /// The result on screen: the run is over and the sorting show has ended (as `body` shows it).
+    private var shownResult: AlbumistID? {
+        guard show == nil, !model.execution.isRunning else { return nil }
+        return model.execution.finished?.id
     }
 
     /// The result whose moment is still to come is on screen (after the show, once the run ended).
@@ -727,6 +736,44 @@ private struct ExecutionHaptics: ViewModifier {
     }
 }
 
+/// VoiceOver hears how a run ended (senior review 4, V-03): the result's words as they come on
+/// screen, after "Jetzt anlegen" as after "Rückgängig machen" (an undo shows its own result), and
+/// "Nicht alles hat geklappt" with the reason when the run stopped. Before, only the start was
+/// said ("Fotos werden einsortiert") and the end came as a vibration. With high priority, so a
+/// focus that moves as the screen changes does not cut it off. Only said, nothing else changes.
+///
+/// Only while this preview is on screen (Fable round 1, M1): the run's state is the app's, and a
+/// preview under another one ("Fehlendes erneut versuchen"), under the receipt or on another tab
+/// spoke over the screen the user sees. A failure is said once, by whichever screen shows it
+/// (`ErrorAnnouncer`, the start page's `ErrorNote`).
+private struct ExecutionAnnouncements: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// The plan whose result is on screen (`PlanReviewView.shownResult`).
+    var shown: AlbumistID?
+    @State private var onScreen = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { onScreen = true }
+            .onDisappear { onScreen = false }
+            .onChange(of: shown) { old, new in
+                guard ResultAnnouncement.saysResult(old: old, new: new, onScreen: onScreen),
+                      let plan = model.execution.finished, plan.id == new else { return }
+                // Counted as the result card counts (`ResultCard`): the receipt's numbers.
+                let receipt = PlanReceipt(plan: plan, inventory: model.inventory)
+                let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
+                var spoken = AttributedString(ResultText.spoken(headline, failed: receipt.failedSteps))
+                spoken.accessibilitySpeechAnnouncementPriority = .high
+                AccessibilityNotification.Announcement(spoken).post()
+            }
+            .onChange(of: model.executionFailures) { _, event in
+                guard let failure = model.execution.failure else { return }
+                ErrorAnnouncer.say(ResultAnnouncement.sentence([String(localized: "Nicht alles hat geklappt"), failure]),
+                                   event: event, of: .execution, onScreen: onScreen)
+            }
+    }
+}
+
 /// Result of an executed plan (design 7.1, N-07, draft E3): what happened, counted as in its
 /// receipt and named by what the plan did (`ResultHeadline`): the covers of the new albums
 /// fanned above the count (`ResultCoverMoment`), big "10 neue Alben", small "mit 342 Fotos",
@@ -785,7 +832,7 @@ struct ResultCard: View {
         let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
         // Where the new albums are, above the way to Photos (draft E3). Only after a run that
         // made new albums: a removal or an undo has none (N-07).
-        let way = ResultText.whereNewAlbums(headline, root: model.settings.rootFolderTitle)
+        let way = ResultText.whereNewAlbums(headline, folder: PlannedAlbumPreview.commonFolder(ofNew: plan.albumPreview(inventory: model.inventory)))
         // What "Rückgängig machen" does, below it; an undo is not taken back itself.
         let undoNote: String? = model.undonePlans.contains(plan.id) ? nil : headline.undoNote.map { ResultText.undoNote($0) }
         VStack(spacing: Self.spacing) {
@@ -984,12 +1031,23 @@ private struct ResultLead: View {
 enum ResultText {
     /// The big count; nil when the headline has none ("Rückgängig gemacht", "Fertig").
     static func count(_ lead: ResultHeadline.Lead) -> Int? {
-        switch lead {
-        case .newAlbums(let count), .addedPhotos(let count), .extendedAlbums(let count), .sortedPhotos(let count),
-             .removedAlbums(let count), .takenOutPhotos(let count):
-            count
-        case .undone, .plain:
-            nil
+        lead.count
+    }
+
+    /// The result as VoiceOver says it when it shows (senior review 4, V-03): the same words as
+    /// the screen (`ResultLead`, the note on steps that did not happen), in the same order.
+    static func spoken(_ headline: ResultHeadline, failed: Int) -> String {
+        ResultAnnouncement.sentence(ResultAnnouncement.phrases(headline, failedSteps: failed).map(words))
+    }
+
+    /// One phrase of `spoken`, in the result's own words.
+    private static func words(_ phrase: ResultAnnouncement.Phrase) -> String {
+        switch phrase {
+        case .partlyDone: String(localized: "Teilweise fertig")
+        case .count(let lead, let count): "\(count.formatted()) \(noun(lead))"
+        case .heading(let lead, let partly): heading(lead, partly: partly)
+        case .detail(let line): detail(line)
+        case .failed(let count, let kind): failed(count, kind: kind)
         }
     }
 
@@ -1037,16 +1095,18 @@ enum ResultText {
         }
     }
 
-    /// Where the new albums are (draft E3: "Du findest sie in Fotos unter Sammlungen ›
-    /// Alben."), in Albumist's folder when it has one. Nil unless the run made new albums.
-    static func whereNewAlbums(_ headline: ResultHeadline, root: String) -> String? {
+    /// Where the new albums are (draft E3: "Du findest sie in Fotos unter Sammlungen › Alben."),
+    /// down to the folder they lie in (U-04, decision Fuchs 29.11.2026: "… › Reisen › 2024"; with
+    /// several folders the topmost they share, `PlannedAlbumPreview.commonFolder`). In Photos of
+    /// iOS 26 the albums are in the tab "Sammlungen". Nil unless the run made new albums.
+    static func whereNewAlbums(_ headline: ResultHeadline, folder: [String]) -> String? {
         guard headline.showsWhereNewAlbumsAre, case .newAlbums(let count) = headline.lead else { return nil }
-        let folder = root.trimmingCharacters(in: .whitespaces)
-        switch (count == 1, folder.isEmpty) {
+        let path = folder.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " › ")
+        switch (count == 1, path.isEmpty) {
         case (true, true): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben.")
-        case (true, false): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben, im Ordner „\(folder)“.")
+        case (true, false): return String(localized: "Du findest es in Fotos unter Sammlungen › Alben › \(path).")
         case (false, true): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben.")
-        case (false, false): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben, im Ordner „\(folder)“.")
+        case (false, false): return String(localized: "Du findest sie in Fotos unter Sammlungen › Alben › \(path).")
         }
     }
 
@@ -1149,8 +1209,8 @@ struct FullAccessCard: View {
     }
 }
 
-/// Shown when a plan needs more albums than are still free: how many, and "Freischalten …",
-/// which opens the purchase sheet (design E6: the sheet "Anlegen" on a card opens too, with the
+/// Shown when a plan needs more albums than are still free: how many, and "Freischalten · <price>"
+/// ("Freischalten …" while the price loads), which opens the purchase sheet (design E6: the sheet "Anlegen" on a card opens too, with the
 /// price, "Kauf wiederherstellen" and "Code einlösen"). Or the free albums first.
 struct UnlockCard: View {
     @Environment(Purchases.self) private var purchases
@@ -1166,9 +1226,19 @@ struct UnlockCard: View {
             Text("Für diese Auswahl brauchst du \(albumsInPlan) Alben. Kostenlos sind noch \(purchases.remainingFreeAlbums).")
                 .font(.subheadline).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)
-            // "…": the purchase sheet opens first. The one filled button here: the bar with
-            // "Jetzt anlegen" is not shown while the plan needs more albums than are free.
-            Button("Freischalten …") { buying = true }
+            // The purchase sheet opens first. The one filled button here: the bar with "Jetzt
+            // anlegen" is not shown while the plan needs more albums than are free. With the App
+            // Store's price once it is loaded ("Freischalten · <price>", A56, decision Fuchs
+            // 29.11.2026), "Freischalten …" until then.
+            Button {
+                buying = true
+            } label: {
+                if let price = purchases.displayPrice {
+                    Text("Freischalten · \(price)")
+                } else {
+                    Text("Freischalten …")
+                }
+            }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("unlock.open")
             if let onLimit {
@@ -1186,8 +1256,9 @@ struct UnlockCard: View {
             UnlockSheet(reason: .preview(needed: albumsInPlan))
                 .sheetSize(.short)
         }
-        // The price comes from StoreKit: loaded before the sheet asks for it.
-        .task { await purchases.loadProductIfNeeded() }
+        // The price comes from StoreKit: loaded before the sheet asks for it, and again with
+        // growing pauses while there is none (offline when the card appeared), for the button.
+        .task { await purchases.loadPriceUntilShown() }
     }
 }
 

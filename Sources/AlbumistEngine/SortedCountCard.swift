@@ -34,8 +34,15 @@ import AlbumistCore
 ///   count behind it has no photo in the ring then (`Progress.total` 0): each is outside the main
 ///   areas, ignored or excluded, and the library's lists, the search and the photo info say the
 ///   same, never "Nicht sortiert" (finding N-01).
-/// - `nothingToSort` ("Nichts zu sortieren"): counted, and every photo is left out, for example
+/// - `nothingToSort` ("Nichts zu sortieren"): counted, no suggestion open, and every photo is left out, for example
 ///   every photo the ring would count is ignored (question to Fuchs, 18.11.: text or "0 von 0").
+/// - `suggestionsReady` ("16 Vorschläge bereit · Ansehen"): counted, nothing sorted yet and open
+///   suggestions waiting. Before the first album the ring said "0 % · 0 von 176" beside "247
+///   analysiert" (finding U-01); as Health and Fitness show what to do next while there is no data,
+///   the card names the suggestions, and the ring comes with the first photo it counts as
+///   sorted, also in part; an album outside the main areas (screenshots, say) does not bring it
+///   (decision Fuchs 29.11.2026, changes the earlier ring decision). A recount that ended lower
+///   keeps the ring with its note.
 /// - `ring`: "82 von 176 sortiert".
 public enum SortedCountCard: Equatable, Sendable {
     case counting
@@ -44,6 +51,7 @@ public enum SortedCountCard: Equatable, Sendable {
     case recountWaiting(RecountState)
     case noMainAreaChosen
     case nothingToSort(NotCounted)
+    case suggestionsReady(Int)
     case ring(Ring)
 
     public struct Ring: Equatable, Sendable {
@@ -156,6 +164,12 @@ public enum SortedCountCard: Equatable, Sendable {
         /// Suggestions exist in this library (`AppModel.proposals` is not empty, also with the
         /// early set of a first run). An early set without any suggestion makes no count either.
         public var hasSuggestions: Bool
+        /// The suggestions open on the start page (`AppModel.startOpenCount`, its cards below):
+        /// what the card names while nothing is sorted yet (`suggestionsReady`).
+        public var openSuggestions: Int
+        /// A recount ended lower than it held and the ring says so ("Neu gezählt · Mehr dazu",
+        /// `RecountState.LowerNote`): the ring stays, also at 0, so the note is not lost.
+        public var recounted: Bool
         /// The same three facts as `EmptyLibraryState.Input`: the analysis went through when it
         /// neither runs nor is paused and went through the library once.
         public var analysisRunning: Bool
@@ -168,12 +182,14 @@ public enum SortedCountCard: Equatable, Sendable {
         public init(progress: OrganizationStatusResolver.Progress, leftOut: LibraryStatus.LeftOut = LibraryStatus.LeftOut(),
                     recount: RecountState? = nil, settings: OrganizationSettings, hasSuggestions: Bool,
                     analysisRunning: Bool, analysisPaused: Bool = false, analysedOnce: Bool,
-                    analysisCard: AnalysisCardState? = nil) {
+                    analysisCard: AnalysisCardState? = nil, openSuggestions: Int = 0, recounted: Bool = false) {
             self.progress = progress
             self.leftOut = leftOut
             self.recount = recount
             self.settings = settings
             self.hasSuggestions = hasSuggestions
+            self.openSuggestions = openSuggestions
+            self.recounted = recounted
             self.analysisRunning = analysisRunning
             self.analysisPaused = analysisPaused
             self.analysedOnce = analysedOnce
@@ -208,6 +224,12 @@ public enum SortedCountCard: Equatable, Sendable {
             return input.analysisWorks ? .counting : .notCountedYet
         }
         let notCounted = NotCounted(progress: p, leftOut: input.leftOut, countedAreas: counted)
+        // Nothing sorted yet, not even in part: no "0 %" while suggestions wait (U-01). Also before
+        // "Nichts zu sortieren": open suggestions outside the main areas are something to do, and
+        // the card says the start page's number, as every view does (coordinator 29.11.2026).
+        if p.fully == 0 && p.partially == 0 && input.openSuggestions > 0 && !input.recounted {
+            return .suggestionsReady(input.openSuggestions)
+        }
         if p.total == 0 { return .nothingToSort(notCounted) }
         return .ring(Ring(fully: p.fully, total: p.total, partially: p.partially, notCounted: notCounted))
     }

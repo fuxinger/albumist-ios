@@ -1,0 +1,95 @@
+{
+ "jobs": [
+  {
+   "completed_at": "2026-12-02T00:03:59Z",
+   "conclusion": "success",
+   "created_at": "2026-12-02T00:01:34Z",
+   "id": 143098707474,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "UI plan (which groups run)",
+   "run_id": 46775196128,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006557",
+   "started_at": "2026-12-02T00:01:37Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-02T00:01:34Z",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T00:01:34Z",
+   "id": 143098709214,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Dependabot: UI by hand",
+   "run_id": 46775196128,
+   "runner_group_name": null,
+   "runner_name": null,
+   "started_at": "2026-12-02T00:01:34Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-02T00:03:59Z",
+   "id": 143099974546,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Core tests (Linux)",
+   "run_id": 46775196128,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006559",
+   "started_at": "2026-12-02T00:04:01Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-02T00:03:59Z",
+   "id": 143099974560,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI build",
+   "run_id": 46775196128,
+   "runner_group_name": "",
+   "runner_name": "",
+   "started_at": "2026-12-02T00:03:59Z",
+   "status": "queued"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-02T00:03:59Z",
+   "id": 143099974581,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "Core and app tests hard (macOS) [core app b355fca6f279 tests 3147951f0bdb]",
+   "run_id": 46775196128,
+   "runner_group_name": "",
+   "runner_name": "",
+   "started_at": "2026-12-02T00:03:59Z",
+   "status": "queued"
+  },
+  {
+   "completed_at": "2026-12-02T00:03:59Z",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T00:03:59Z",
+   "id": 143099977538,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "UI known red (verdict will be red)",
+   "run_id": 46775196128,
+   "runner_group_name": null,
+   "runner_name": null,
+   "started_at": "2026-12-02T00:03:59Z",
+   "status": "completed"
+  }
+ ],
+ "total_count": 6
+}

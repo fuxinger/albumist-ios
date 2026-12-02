@@ -3,7 +3,7 @@ import Testing
 @testable import AlbumistCore
 
 /// What Albumist promises, against what it does (decisions Fuchs 18.11.2026, reviews P2-03,
-/// P3-02, G7-01). Place names come from Apple's map service, on by default with a switch, so
+/// P3-02, G7-01). Place names come from Apple's map service, chosen on the first start (E30-20), so
 /// "Nichts wird hochgeladen" became "Kein Foto wird hochgeladen", and the onboarding says in one
 /// sentence what leaves the device. Only country albums are made by default, so the store
 /// texts say "Länder, auf Wunsch auch Städte".
@@ -127,12 +127,31 @@ struct PromiseWordingTests {
         }
     }
 
+    /// E30-20 (1.12.2026): the place-name lookups are a choice on the first start with nothing
+    /// preselected, so no text says they are on by default; and none says the absolute "your
+    /// photos stay on your device" (V-04: sharing and iCloud Photos take photos elsewhere).
+    /// Second review of A88 (7): the review notes and store texts still said "(the default)".
+    @Test func noTextSaysPlaceNamesAreOnByDefault() throws {
+        let paths = Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md"]
+        for path in paths {
+            let text = try Self.flat(path)
+            for wrong in ["ab Werk eingeschaltet", "ab Werk an und", "an (ab Werk)", "Ab Werk gehen für Ortsnamen", "This is on by default",
+                          "is on (the default)", "to Apple by default",
+                          "sind alle ihre Daten weg", "removes all of its data", "Deine Fotos bleiben auf deinem Gerät",
+                          "Your photos stay on your device", "keinen erkannten Text und keine Koordinaten",
+                          "no recognized text and no coordinates"] {
+                #expect(!text.contains(wrong), "\(path): \(wrong)")
+            }
+        }
+    }
+
     @Test func onboardingSaysWhatLeavesTheDevice() throws {
         let onboarding = Self.withoutComments(try Self.text("App/Albumist/Views/OnboardingView.swift"))
         #expect(onboarding.contains("Kein Foto wird hochgeladen."))
         #expect(onboarding.contains(Self.placeNamesAppDE))
-        #expect(onboarding.contains("in den Einstellungen ausschalten"))
-        // The switch it points to is in the settings, and on by default.
+        // The user chooses on the access page (E30-20); the same switch is in the settings, and
+        // settings stored before the choice existed read as on.
+        #expect(onboarding.contains("Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“."))
         #expect(Self.withoutComments(try Self.text("App/Albumist/Views/SettingsView.swift")).contains("$model.settings.privacy.allowOnlineGeocoding"))
         #expect(PrivacySettings().allowOnlineGeocoding)
     }
@@ -143,18 +162,20 @@ struct PromiseWordingTests {
     static let sentences: [(String, [String])] = [
         ("App/Albumist/Views/SettingsView.swift", [
             "Die Analyse läuft immer auf deinem Gerät. \(placeNamesAppDE), nie ein Foto.",
-            "\(placeNamesAppDE). Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten."
+            "\(placeNamesAppDE). Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern."
                 + " Albumist lädt keine Fotos hoch.",
         ]),
-        ("App/Albumist/Views/OnboardingView.swift", ["Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen.",
-                                                   "\(placeNamesAppDE) – das kannst du in den Einstellungen ausschalten."]),
-        ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); das ist ab Werk an und in den Einstellungen abschaltbar",
+        ("App/Albumist/Views/OnboardingView.swift", ["Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.",
+                                                   "\(placeNamesAppDE), nie ein Foto."]),
+        ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); ob das geschieht, wählt der Nutzer beim ersten Start",
                              "und die Sprache der Ortsnamen", "IP-Adresse"]),
-        ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – das ist ab Werk eingeschaltet",
+        ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – ob das geschieht, wählst du beim ersten Start",
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und keine Namen", "IP-Adresse",
-                                               "Einstellungen › Datenschutz › Orte online genauer bestimmen"]),
-        ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesEN). This is on by default",
-                                           "only coordinates and the language for place names, no photos and no names", "IP address"]),
+                                               "Einstellungen › Datenschutz › Orte online genauer bestimmen",
+                                               "Die Kopie enthält keine Fotos und keinen erkannten Text; geschützt ist sie wie dein Backup."]),
+        ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesEN). You choose whether this happens at first launch",
+                                           "only coordinates and the language for place names, no photos and no names", "IP address",
+                                           "The copy contains no photos and no recognized text; it is protected like your backup."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesDE) – das kannst du in der App ausschalten.",
                                          "<h3>Länder, auf Wunsch auch Städte</h3>"]),
         ("website/pages/en/index.html", ["No photo is ever uploaded.", "\(placeNamesEN); you can turn this off in the app.",
@@ -164,8 +185,10 @@ struct PromiseWordingTests {
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten"]),
         ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(placeNamesEN); you can turn this off in Settings."]),
         // The system's question for photo access (review of bundle-i, 19.11.).
-        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert."]),
-        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed."]),
+        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert.",
+                             "Auf Wunsch legt es Beispielfotos an und löscht nur diese wieder."]),
+        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed.",
+                                                 "it adds sample photos and deletes only those again."]),
     ]
 
     @Test(arguments: sentences)
@@ -174,12 +197,14 @@ struct PromiseWordingTests {
         for sentence in sentences { #expect(text.contains(sentence), "\(path): \(sentence)") }
     }
 
-    /// The geocoder is `CLGeocoder` (Apple's map service), not MapKit, and the language goes
-    /// along, so no text says that nothing else is sent.
-    @Test func noTextNamesMapKitOrDeniesTheLanguage() throws {
+    /// The texts name Apple's service, never the interface behind it (`CLGeocoder` today, maybe
+    /// MapKit's successor tomorrow, A79; review R-05, 30.11.2026), and the language goes along, so
+    /// no text says that nothing else is sent.
+    @Test func noTextNamesAnAppleInterfaceOrDeniesTheLanguage() throws {
         for path in Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/LAUNCH_CHECKLIST.md"] {
             let text = try Self.flat(path)
-            for wrong in ["MapKit", "keine anderen Daten", "No photos, names or other data", "(nur Koordinaten)", "(coordinates only)"] {
+            for wrong in ["MapKit", "CLGeocoder", "MKReverseGeocoding", "keine anderen Daten", "No photos, names or other data",
+                          "(nur Koordinaten)", "(coordinates only)"] {
                 #expect(!text.contains(wrong), "\(path): \(wrong)")
             }
         }

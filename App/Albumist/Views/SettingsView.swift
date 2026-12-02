@@ -99,14 +99,26 @@ struct SettingsView: View {
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
                 Toggle("Orte online genauer bestimmen", isOn: $model.settings.privacy.allowOnlineGeocoding)
-                Toggle("Screenshots aus iCloud laden", isOn: $model.settings.privacy.allowNetworkForAnalysis)
+                // What it loads, under the switch it belongs to (U-08: nine lines in the footer).
+                Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Screenshots aus iCloud laden")
+                        Text("Nur Screenshots und Dokumente, nie Videos. Standardmäßig nur im WLAN.")
+                            .font(.footnote)
+                            .foregroundStyle(.noteText)
+                    }
+                }
                 if model.settings.privacy.allowNetworkForAnalysis {
                     Toggle("Auch über Mobilfunk", isOn: $model.settings.privacy.allowCellularDownloads)
                 }
             } header: {
                 Text("Datenschutz")
             } footer: {
-                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Aus iCloud lädt Albumist nur Screenshots und Dokumente, nie Videos, und nur, wenn du es einschaltest (dann standardmäßig nur im WLAN).")
+                // One line on every iPhone, the whole sentence behind "Mehr erfahren" (I-01, Fuchs'
+                // iPhone 2.12.: "zu lange und unverständlich"; decision 8A).
+                LearnMore(short: Text("Kein Foto wird hochgeladen."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."),
+                          title: Text("Datenschutz"))
             }
 
             if rejectedCount > 0 {
@@ -171,7 +183,7 @@ struct SettingsView: View {
                         .disabled(purchases.isPurchasing)
                     Button("Code einlösen") { redeeming = true }
                     if let error = purchases.lastError {
-                        ErrorNote(text: error)
+                        ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
                     }
                 }
             }
@@ -299,6 +311,9 @@ struct HistoryView: View {
     /// The cover of each change listed (`PlanCovers.mosaic`), worked out off the main thread;
     /// empty until then (the rows show the calm ground meanwhile).
     @State private var covers: [AlbumistID: PlanCovers.Mosaic] = [:]
+    /// A row's "Rückgängig machen" (U-12): the list keeps the one check and question, so a second
+    /// row can neither replace it nor be asked under the first row's question (second check, M1).
+    @State private var undoQuestion = HistoryUndoQuestion()
 
     var body: some View {
         List {
@@ -310,7 +325,7 @@ struct HistoryView: View {
                     Text("Noch keine Änderungen").foregroundStyle(.secondary)
                 }
                 ForEach(model.history) { plan in
-                    HistoryRow(plan: plan, cover: covers[plan.id])
+                    HistoryRow(plan: plan, cover: covers[plan.id], undoQuestion: $undoQuestion)
                 }
                 if model.historyHasMore {
                     Button("Ältere anzeigen") { Task { await model.loadMoreHistory() } }
@@ -325,6 +340,8 @@ struct HistoryView: View {
         }
         .navigationTitle("Verlauf und Rückgängig")
         .navigationBarTitleDisplayMode(.inline)
+        // Left for a receipt or the albums while a row checks: that check asks nothing any more.
+        .onDisappear { undoQuestion.checking = nil }
         // The covers of the changes listed, again when the facts change (the photos' dates and
         // ranks with them): a photo the analysis finds to be a sensitive document leaves its
         // cover at once.
@@ -336,6 +353,23 @@ struct HistoryView: View {
     }
 }
 
+/// The history's one question before an undo (U-12): the row being checked (full access,
+/// whether iOS asks as well), then what is asked. One row at a time.
+struct HistoryUndoQuestion {
+    var checking: AlbumistID?
+    var ask: HistoryUndoAsk?
+
+    var isBusy: Bool { checking != nil || ask != nil }
+}
+
+/// What a history row's undo asks (U-12), worked out on the tap: the plan, whether iOS asks as
+/// well, and whether only the rest is taken back.
+struct HistoryUndoAsk {
+    let plan: ChangePlan
+    let deletes: Bool
+    let rest: Bool
+}
+
 /// One executed plan; opens its change receipt (with "Rückgängig machen" there). Its cover shows
 /// the albums of that run (DS-15, `ChangeCover`), the words beside it when and what. For VoiceOver
 /// one element, the button: date, what it did and whether it was taken back.
@@ -344,6 +378,8 @@ struct HistoryRow: View {
     var plan: ChangePlan
     /// The change's cover (`PlanCovers.mosaic`); nil while the history works it out.
     var cover: PlanCovers.Mosaic?
+    /// The list's question before an undo (`HistoryView`), shown on the row it is about.
+    @Binding var undoQuestion: HistoryUndoQuestion
 
     var body: some View {
         PushLink(.receipt(PlanToken(plan))) {
@@ -364,6 +400,92 @@ struct HistoryRow: View {
             .padding(.vertical, Theme.Spacing.xs)
         }
         .accessibilityIdentifier("history.row")
+        .modifier(HistoryRowUndo(plan: plan, question: $undoQuestion))
+    }
+}
+
+/// "Rückgängig machen" on a history row itself (usability review U-12: four steps to it, its
+/// button at the end of the receipt): a swipe from the trailing edge and the row's long press,
+/// as Apple's lists offer their frequent action. Asked first with the receipt's question
+/// (`PlanReceiptView`), whether iOS asks too, after full access is checked; nothing changes
+/// without the confirmation. Only where the receipt offers it (`PlanReceipt.offersUndo`). The
+/// question hangs from its own row, so its arrow points at the change it is about.
+struct HistoryRowUndo: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var plan: ChangePlan
+    /// The list's one question (`HistoryView`): this row's while it checks or asks.
+    @Binding var question: HistoryUndoQuestion
+
+    private var offered: Bool {
+        PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
+    }
+
+    /// This row's question is shown; closing it without an answer clears it.
+    private var asked: Binding<Bool> {
+        Binding(get: { question.ask?.plan.id == plan.id },
+                set: { if !$0, question.ask?.plan.id == plan.id { question.ask = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        // The swipe's button and the menu go at the tap: the row itself shows the moment of checking.
+        content
+            .checkingBeside(question.checking == plan.id)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if offered {
+                    // No destructive role: with it iOS takes the row away at the tap, and the question
+                    // with it (smoke run 46547347846; second check of U-12, M2). Red all the same.
+                    Button { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                    .tint(.red)
+                    .accessibilityIdentifier("history.row.undo")
+                }
+            }
+            .contextMenu {
+                if offered {
+                    Button(role: .destructive) { ask() } label: {
+                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    }
+                }
+            }
+            .confirmationDialog(UndoQuestion.title(rest: question.ask?.rest ?? false), isPresented: asked,
+                                titleVisibility: .visible, presenting: question.ask) { ask in
+                Button(role: .destructive) {
+                    Task {
+                        await model.undo(ask.plan)
+                        await model.refreshDerived()
+                    }
+                } label: {
+                    UndoQuestion.button(rest: ask.rest)
+                }
+            } message: { ask in
+                DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)
+            }
+    }
+
+    /// One row at a time: a tap while another row checks or asks does nothing.
+    private func ask() {
+        guard !question.isBusy else { return }
+        question.checking = plan.id
+        Task {
+            let toAsk = await check()
+            // The list was left meanwhile and dropped the check: no question.
+            guard question.checking == plan.id else { return }
+            question.checking = nil
+            question.ask = toAsk
+        }
+    }
+
+    /// As the receipt's `askUndo`: full access first, then whether iOS will ask as well. Nil when
+    /// nothing is asked: no full access, or no longer offered when the check ends (taken back
+    /// meanwhile, a run started).
+    private func check() async -> HistoryUndoAsk? {
+        guard await model.changesHaveFullAccess() else { return nil }
+        let deletes = await model.undoDeletesCollections(plan)
+        // Taken back in part before: the question is about the rest, as on the receipt.
+        let rest = await model.undoneInPart(plan)
+        guard offered else { return nil }
+        return HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest)
     }
 }
 
@@ -463,20 +585,27 @@ struct PrivacyView: View {
     var body: some View {
         List {
             Section {
-                Text("Deine Fotos bleiben auf deinem Gerät. Albumist hat keinen Server, kein Konto, keine Werbung und kein Tracking.")
+                Text("Albumist lädt keine Fotos hoch und hat keinen Server, kein Konto, keine Werbung und kein Tracking.")
             }
             Section("Was Albumist speichert") {
                 Text("Eine kleine Datenbank auf deinem Gerät: Datum, Ort und Analyseergebnisse deiner Fotos sowie deine Entscheidungen. Keine Bildkopien. Sie ist verschlüsselt und nicht im Backup.")
-                Text("Nur deine Entscheidungen, Regeln, Einstellungen, die Alben von Albumist und der Verlauf liegen zusätzlich als kleine, verschlüsselte Kopie im Backup deines Geräts, damit sie einen Gerätewechsel überstehen. Erkannter Text und Analyseergebnisse gehören nicht dazu.")
+                Text("Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Die Fotos selbst und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup.")
                 Text("Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
             }
             Section("Was dein Gerät verlässt") {
-                Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das ist ab Werk eingeschaltet und lässt sich unter „Orte online genauer bestimmen“ ausschalten. Albumist lädt keine Fotos hoch.")
+                Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern. Albumist lädt keine Fotos hoch.")
+                // The map images from Apple (R-04, Z47), as the website and PRIVACY.md say; "die Ausschnitte", because the
+                // trip film loads the next flight's areas a little earlier (second check of the film 2.12.2026, K7).
+                Text("""
+                    Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. \
+                    Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
+                    Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
+                    """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
                 Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
             }
             Section("Löschen") {
-                Text("„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie. Deine Alben in Fotos bleiben.")
+                Text("„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben.")
             }
             Section {
                 Link("Vollständige Datenschutzerklärung", destination: AppInfo.privacyPolicyURL)

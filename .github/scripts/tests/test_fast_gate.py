@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -47,11 +48,33 @@ class RefusedTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(os.path.exists(os.path.join(root, path)), f"{path} moved: update DENIED")
 
-    def test_the_fast_build_is_for_internal_testers_only_in_app_store_connect(self):
+    def test_fast_and_daily_builds_are_for_internal_testers_only_in_app_store_connect(self):
+        """26.11.2026 (fast gate) and 1.12.2026 (A85, P-01: the daily build of the small gate too):
+        App Store Connect keeps both to internal testers, so neither can go to an external group
+        or to review by mistake; only a build of the big gate can. The export step's own shell
+        lines run here for each gate, with plutil replaced by a stand-in that prints its call."""
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             workflow = f.read()
-        self.assertIn('if [ "$GATE" = fast ]; then\n            plutil -insert testFlightInternalTestingOnly -bool YES', workflow)
+        step = workflow.split("      - name: Upload to TestFlight\n", 1)[1].split("\n      - ", 1)[0]
+        lines = step.split("        run: |\n", 1)[1].split("          set +e\n", 1)[0]
+        self.assertEqual(workflow.count("testFlightInternalTestingOnly"), 1)
+        for gate, internal in (("fast", True), ("small", True), ("owner", True), ("big", False)):
+            with self.subTest(gate=gate):
+                out = subprocess.run(["bash", "-c", "plutil() { echo \"plutil $*\"; }\n" + lines],
+                                     env={"GATE": gate, "EXPORT_OPTIONS": "x.plist", "TEAM_ID": "T", "PATH": os.environ["PATH"]},
+                                     capture_output=True, text=True, check=True).stdout
+                self.assertEqual("plutil -insert testFlightInternalTestingOnly -bool YES x.plist" in out, internal, out)
+                self.assertIn("plutil -insert method -string app-store-connect x.plist", out)
+        # The big gate's UI check also wants an empty report-only list (owner's decision 1.12.2026).
+        gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        # "${red[@]}": --ui-red after a red UI flow (Build 53, test_workflows.py, Build53GateTests).
+        # The owner build (his word of 2.12.2026): the earlier greens of this app's full flow and stress pass.
+        self.assertEqual([line.strip() for line in gate.splitlines() if "ui_evidence.py gate" in line], [
+            'python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15',
+            'python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"'])
 
 
 class CheckTests(unittest.TestCase):

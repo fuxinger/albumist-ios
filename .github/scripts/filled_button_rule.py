@@ -104,14 +104,6 @@ TAKE_TURNS = {
          ("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*notNowButton\(card, beside: false\)"
                                                     r"\s*\} else if")],
     )],
-    "WorldMapView": [(
-        {"TripFilmOverlay.endCard"},
-        "the map lays the film over itself twice, the route under the pins and the controls above; "
-        "only the controls layer draws the end card with \"Fertig\", once, after the film ended "
-        "(merged from main with the map, 27.11.)",
-        [("App/Albumist/Map/World/TripFilmOverlay.swift", r"case \.controls:\s*VStack"),
-         ("App/Albumist/Map/World/TripFilmOverlay.swift", r"case \.finished:\s*endCard")],
-    )],
     "TripWorkshopView": [(
         {"TripWorkshopView.splitBar", "TripWorkshopView.finished"},
         "the bar with \"Reise aufteilen\" stands only while nothing is done; \"Zu den Reisen\" only once a "
@@ -128,7 +120,8 @@ TAKE_TURNS = {
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "
          "the page's filled button then, and nothing new runs before it is settled (PlanGate)",
-         [("App/Albumist/Views/EmptyLibraryCard.swift", r"samplesPresent: samples\.arePresent\)\s*&& model\.interruptedPlan == nil"),
+         [("App/Albumist/Views/EmptyLibraryCard.swift",
+           r"samplesPresent: samples\.arePresent,\s*empty: state, trialYear: trialYear\)\s*&& model\.interruptedPlan == nil"),
           ("App/Albumist/Views/OverviewView.swift", r"if let interrupted = model\.interruptedPlan \{\s*InterruptedPlanCard\(")]),
         ({"EmptyLibraryCard.body", "StarterSetCard.body"},
          "the card for an empty library shows only when the analysis made no suggestion or saw no "

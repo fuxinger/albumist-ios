@@ -213,7 +213,7 @@ struct UITestTabsSourceTests {
         let wait = String(walk[tab.upperBound..<check.lowerBound])
         #expect(wait.contains(#"UITestWait.never("\(tag)nokeyboardbeforethesearchfieldistapped",for:1){app.keyboards.firstMatch.exists}"#),
                 "\(wait)")
-        #expect(!wait.contains("waitForExistence(timeout:5)") && !wait.contains("UITestWait.holds("), "\(wait)")
+        #expect(!wait.contains("waitUntilExists(timeout:5)") && !wait.contains("UITestWait.holds("), "\(wait)")
         let flow = Self.squeezed(try Self.code("App/AlbumistUITests/AlbumistFlowUITests.swift"))
         #expect(flow.contains(#"UITestWait.never("nokeyboardbeforethesearchfieldistapped",for:1){app.keyboards.firstMatch.exists}"#),
                 "flow test 1 does not watch for the keyboard the search tab never brings")

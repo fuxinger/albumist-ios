@@ -13,9 +13,8 @@ name: Code checks
 # request that changes this check itself. Not in the Mac queue of the UI runs (ui.yml): it
 # neither waits for them nor replaces one. No cache (rule since the CodeQL incident).
 on:
-  schedule:
-    # 23:30 UTC = 00:30 in Berlin in winter; before the nightly run (01:00 UTC).
-    - cron: '30 23 * * *'
+  # A72: no schedule here any more; conductor.yml starts this on time (23:30 UTC, 00:30 in Berlin in winter, before the nightly run; conductor.py TIMETABLE),
+  # because GitHub started schedules hours late or not at all (BEFUNDE Z29, Z43).
   workflow_dispatch:
   pull_request:
     paths:

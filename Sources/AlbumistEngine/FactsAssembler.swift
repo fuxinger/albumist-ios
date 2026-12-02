@@ -120,7 +120,7 @@ public enum FactsAssembler {
                 groupIDs: groupsOf[asset.id] ?? [],
                 albumIDs: Set(albums),
                 recognizedText: recognized,
-                keywords: Set(content?.labels.filter { $0.confidence >= 0.5 }.map(\.identifier) ?? []),
+                keywords: content.map { LabelKeywords.keywords(of: $0.labels) } ?? [],
                 atHome: home.contains(asset.id),
                 looksLikeDocument: content?.isDocumentLike ?? false,
                 // A failed read says nothing about the picture: it stays unknown.
@@ -129,6 +129,7 @@ public enum FactsAssembler {
                 countryOutOfReach: place == nil && withoutCountry.contains(asset.id)
             )
             facts.timeZone = clocks?.zone(of: asset.id)
+            facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
             return facts
         }
 

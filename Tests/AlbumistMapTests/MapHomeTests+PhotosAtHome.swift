@@ -203,6 +203,9 @@ extension MapHomeTests {
             fastest = min(fastest, elapsed)
         }
         #expect(homes.count == 1_000)
-        #expect(fastest < .milliseconds(300))
+        // Thread CPU time, fastest of three: 0.10-0.12 s alone in the Linux container (30.11.2026),
+        // 0.309 s once in the full parallel run (Bau, PR #53), as cores and caches are shared. The
+        // bound catches a slower algorithm (a quadratic one takes seconds), not a busy machine.
+        #expect(fastest < .milliseconds(600), "fastest of three \(fastest)")
     }
 }

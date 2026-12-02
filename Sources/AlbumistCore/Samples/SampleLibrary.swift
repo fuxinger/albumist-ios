@@ -30,13 +30,30 @@ public enum SampleLibrary {
         var place: GeoCoordinate
         var scene: Scene
         var year: Int, month: Int, day: Int, days: Int, photos: Int
+        /// A round trip's towns (`place` is then the first) and, for each of its days, the town
+        /// its photos were taken in: the film of "Reise abspielen" needs two stations, and a trip
+        /// in one town has one (review R-02, 30.11.2026: with the sample photos alone the film
+        /// never played). Each town has a day with at least 3 photos, as a place on the map needs.
+        var stops: [GeoCoordinate] = []
+        var stopOfDay: [Int] = []
+
+        /// Where the photos of day `day` (0-based) were taken.
+        func place(onDay day: Int) -> GeoCoordinate {
+            stopOfDay.indices.contains(day) && stops.indices.contains(stopOfDay[day]) ? stops[stopOfDay[day]] : place
+        }
     }
 
-    /// Home in Hamburg, trips to Lisbon, Copenhagen, Rome and the Dolomites.
+    /// Bozen, Brixen and Cortina d'Ampezzo: the Dolomites trip as a round trip (Bozen to Brixen
+    /// 33 km, Brixen to Cortina 41 km; each further apart than a station of the film reaches).
+    static let dolomites = [GeoCoordinate(latitude: 46.4983, longitude: 11.3548), GeoCoordinate(latitude: 46.7150, longitude: 11.6570),
+                            GeoCoordinate(latitude: 46.5405, longitude: 12.1357)]
+
+    /// Home in Hamburg, trips to Lisbon, Copenhagen, Rome and round the Dolomites.
     static let home = GeoCoordinate(latitude: 53.5511, longitude: 9.9937)
     static let trips: [Trip] = [
         Trip(place: GeoCoordinate(latitude: 41.9028, longitude: 12.4964), scene: .city, year: 2024, month: 10, day: 3, days: 4, photos: 14),
-        Trip(place: GeoCoordinate(latitude: 46.5405, longitude: 11.8930), scene: .mountains, year: 2025, month: 2, day: 14, days: 5, photos: 14),
+        Trip(place: dolomites[0], scene: .mountains, year: 2025, month: 2, day: 14, days: 5, photos: 14, stops: dolomites,
+             stopOfDay: [0, 0, 1, 2, 2]),
         Trip(place: GeoCoordinate(latitude: 38.7223, longitude: -9.1393), scene: .beach, year: 2025, month: 5, day: 22, days: 5, photos: 14),
         Trip(place: GeoCoordinate(latitude: 55.6761, longitude: 12.5683), scene: .lake, year: 2025, month: 8, day: 8, days: 3, photos: 12),
     ]
@@ -66,8 +83,10 @@ public enum SampleLibrary {
         }
         for trip in trips {
             for i in 0..<trip.photos {
+                // The dates never change: "Beispielfotos wieder entfernen" knows a sample photo by
+                // its name and date (`isSample`), also one added by an earlier version.
                 add(date(trip.year, trip.month, trip.day, plusDays: i % trip.days, hour: 9 + (i * 3) % 10, minute: (i * 17) % 60),
-                    near(trip.place, i + result.count, spread: 0.02), trip.scene)
+                    near(trip.place(onDay: i % trip.days), i + result.count, spread: 0.02), trip.scene)
             }
         }
         return result
@@ -76,10 +95,23 @@ public enum SampleLibrary {
     /// Below this many photos the library counts as nearly empty.
     public static let nearlyEmptyLimit = 30
 
-    /// Offered only for an empty or nearly empty library, with full access (albums need it,
-    /// and a selection would hide the sample photos), and only while none is in the library.
-    public static func isOffered(photos: Int, access: LibraryAccess, samplesPresent: Bool) -> Bool {
-        access == .full && !samplesPresent && photos < nearlyEmptyLimit
+    /// Offered for an empty or nearly empty library, and for any library the finished analysis
+    /// has nothing to suggest for (`empty`: many photos without a place, or none Albumist could
+    /// make an album of; Fuchs 30.11.2026, E30-13: an App Reviewer with such a library could
+    /// otherwise try nothing). Always with full access (albums need it, and a selection would
+    /// hide the sample photos), only while none is in the library, and only while Albumist
+    /// works on the whole library: the sample photos are from 2024 and 2025, so a trial year
+    /// leaves them out (second review A82: "Nur 2026" with 40 photos without a place got the
+    /// sample photos and still nothing to suggest). The overview offers the whole library then
+    /// ("Ganze Mediathek dazunehmen"), and the sample photos after it if there is still nothing.
+    public static func isOffered(photos: Int, access: LibraryAccess, samplesPresent: Bool, empty: EmptyLibraryState? = nil,
+                                 trialYear: Int? = nil) -> Bool {
+        guard access == .full, !samplesPresent, trialYear == nil else { return false }
+        if photos < nearlyEmptyLimit { return true }
+        switch empty {
+        case .emptyLibrary, .fewPhotos, .noPlaces, .nothingFound: return true
+        case .nothingShared, .emptyTrialYear, nil: return false
+        }
     }
 
     /// What "Beispielfotos wieder entfernen" deletes.

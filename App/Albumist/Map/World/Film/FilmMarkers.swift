@@ -1,0 +1,126 @@
+import MapKit
+import SwiftUI
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// The markers of the trip film's map (`FilmMap`): each stop's dot that becomes its small round photo after its visit,
+/// the pen at the end of the line while a leg grows, and the house at home.
+final class FilmStopAnnotation: NSObject, MKAnnotation {
+    let index: Int
+    let coordinate: CLLocationCoordinate2D
+
+    init(index: Int, coordinate: GeoCoordinate) {
+        self.index = index
+        self.coordinate = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+}
+
+final class FilmPenAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate = CLLocationCoordinate2D()
+}
+
+final class FilmHouseAnnotation: NSObject, MKAnnotation {
+    let coordinate: CLLocationCoordinate2D
+
+    init(coordinate: CLLocationCoordinate2D) {
+        self.coordinate = coordinate
+    }
+}
+
+/// A stop on the map: a small warm dot before its visit, its photo small and round after it.
+final class FilmStopView: MKAnnotationView {
+    static let reuse = "film.stop"
+    private let dot = UIView()
+    private let photo = UIImageView()
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        let side = FilmPictures.roundSide
+        frame = CGRect(x: 0, y: 0, width: side, height: side)
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        dot.frame = CGRect(x: (side - 12) / 2, y: (side - 12) / 2, width: 12, height: 12)
+        dot.backgroundColor = FilmStyle.warmLine
+        dot.layer.cornerRadius = 6
+        dot.layer.borderWidth = 2
+        dot.layer.borderColor = FilmStyle.warmWhiteLine.cgColor
+        photo.frame = bounds
+        photo.contentMode = .scaleAspectFill
+        photo.clipsToBounds = true
+        photo.layer.cornerRadius = side / 2
+        photo.layer.borderWidth = 2
+        photo.layer.borderColor = FilmStyle.warmWhiteLine.cgColor
+        photo.backgroundColor = UIColor(white: 0.2, alpha: 1)
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.4
+        layer.shadowRadius = 3
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        addSubview(dot)
+        addSubview(photo)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ marker: FilmMarker, photo image: UIImage?) {
+        dot.isHidden = marker.kind != .dot
+        photo.isHidden = marker.kind != .photo
+        photo.image = image
+        alpha = CGFloat(marker.opacity)
+    }
+}
+
+/// The end of the line while it grows: a small warm light.
+final class FilmPenView: MKAnnotationView {
+    static let reuse = "film.pen"
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 10, height: 10)
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        backgroundColor = FilmStyle.warmWhiteLine
+        layer.cornerRadius = 5
+        layer.shadowColor = FilmStyle.warmLine.cgColor
+        layer.shadowOpacity = 0.9
+        layer.shadowRadius = 6
+        layer.shadowOffset = .zero
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
+/// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).
+final class FilmHouseView: MKAnnotationView {
+    static let reuse = "film.house"
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 22, height: 22)
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        backgroundColor = FilmStyle.warmWhiteLine
+        layer.cornerRadius = 11
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.4
+        layer.shadowRadius = 3
+        layer.shadowOffset = CGSize(width: 0, height: 1)
+        let symbol = UIImageView(image: UIImage(systemName: "house.fill",
+                                                withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)))
+        symbol.tintColor = UIColor.black.withAlphaComponent(0.8)
+        symbol.contentMode = .center
+        symbol.frame = bounds
+        addSubview(symbol)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}

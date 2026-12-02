@@ -118,7 +118,8 @@ struct SheetSizeSourceTests {
     /// map's two sheets (`mapsOwn`). No drag indicator of the App's own: the system shows one
     /// where a sheet has two heights. No ground of a sheet's own, as a sheet at half height is
     /// glass in iOS 26; only the photo view keeps its two solid ones (over the black viewer the
-    /// glass lost the text's contrast, UI run 43773339053).
+    /// glass lost the text's contrast, UI run 43773339053), and the map's sheet its one (over the
+    /// blue sea its grey text fell below 4.5:1, senior check S-37, 1.12.2026).
     @Test func heightsIndicatorAndGroundAreTheRulesOrTheSystems() throws {
         var mapsHeights: [String] = []
         for path in Self.files {
@@ -130,10 +131,15 @@ struct SheetSizeSourceTests {
             #expect(detents.count - own.count == (path == Self.rule ? 1 : 0), "\(path) sets a sheet's heights by hand: \(detents)")
             #expect(AppSource.calls(of: "presentationDragIndicator(", in: code).isEmpty, "\(path) has a drag indicator of its own")
             let grounds = AppSource.calls(of: "presentationBackground(", in: code)
-            let solid = path == "App/Albumist/Views/PhotoViewer.swift" ? ["Theme.background", "Theme.background"] : []
+            let solid = switch path {
+            case "App/Albumist/Views/PhotoViewer.swift": ["Theme.background", "Theme.background"]
+            case "App/Albumist/Map/World/WorldMapSheet.swift": ["Theme.background"]
+            default: [String]()
+            }
             #expect(grounds == solid, "\(path): \(grounds)")
         }
-        #expect(mapsHeights.sorted() == ["[.fraction(0.42), .large]", "[.large]", "[.medium, .large]"], "\(mapsHeights)")
+        // The map's sheet: 42 %, at the accessibility text sizes 55 % (`WorldMapSheet.lowHeight`, S-38).
+        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[lowHeight, .large]"], "\(mapsHeights)")
     }
 
     /// The scan finds a sheet's content however it is opened (a binding with closures, an
@@ -323,5 +329,17 @@ struct SheetSizeSourceTests {
             }
         }
         return nil
+    }
+}
+
+extension SheetSizeSourceTests {
+    /// The map's sheet, pulled up on its list, grows to the top first and only then scrolls (Fuchs' iPhone, 2.12.2026,
+    /// I-06: "lässt sich nicht ziehen"; on the Mac a pull scrolled the list inside the low sheet, which never grew, Mac
+    /// proof 46836403166). The pull itself is `WorldMapUITests.sheetMoves`.
+    @Test func theMapsSheetGrowsBeforeItScrolls() throws {
+        let code = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift")
+        let sheet = try #require(AppSource.body(of: ["struct WorldMapSheet: View"], in: code))
+        #expect(AppSource.calls(of: "presentationContentInteraction(", in: sheet) == [".resizes"])
+        #expect(AppSource.calls(of: "presentationContentInteraction(", in: code) == [".resizes"], "one place only")
     }
 }

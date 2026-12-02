@@ -1,0 +1,88 @@
+import Foundation
+
+/// The trip film's clock (`FilmTimeline`) and the hidden map's visits (`FilmPreloader`) together, frame by frame, as
+/// the app plays them (`FilmPlayer`), so the two can be tested on Linux with a map that takes its time to draw:
+///
+/// - The film and the hidden map start once the screen runs smoothly (`isWarm`); until then the map shows the film's
+///   first picture.
+/// - At each reveal the film waits until the hidden map has visited its views and drawn the last one, the picture at
+///   the reveal (at most `FilmTimeline.longestWait`; the title card stays at most `FilmTimeline.longestTitle`).
+/// - While the title card or a full-screen photo hides the map, the map shows the view the hidden map visits; else
+///   always the film's own camera.
+public struct FilmPlayback: Sendable {
+    public let flight: TripFlight
+    public private(set) var timeline: FilmTimeline
+    public private(set) var preloader: FilmPreloader
+    /// Whether the last frame's camera was a view of the hidden map, not the film's own.
+    public private(set) var isVisiting = false
+    /// Where Apple's map looks near each stop, fine-tuned under the cover (`measureAim`); the map is given
+    /// `aim.apple(frame.camera)`.
+    public private(set) var aim: FilmAim
+    /// The last frame's camera (the film's).
+    private var lastCamera: FilmCamera?
+    /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
+    /// changed (`FilmPreloader.longestHold`).
+    private var heldView: FilmCamera?
+
+    /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
+    public init(_ flight: TripFlight, titleSince: Double? = nil) {
+        self.flight = flight
+        timeline = FilmTimeline(flight, titleSince: titleSince)
+        preloader = FilmPreloader(flight.preloads)
+        aim = FilmAim(stops: flight.stops)
+    }
+
+    /// The film's time of the last frame.
+    public var time: Double { timeline.time }
+    public var isFinished: Bool { timeline.isFinished }
+    /// Whether the screen runs smoothly and the film has started (`FilmTimeline.isWarm`).
+    public var isWarm: Bool { timeline.isWarm }
+
+    /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
+    /// was given last.
+    public mutating func frame(at now: Double, drawn: Bool) -> FilmFrame {
+        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy)
+        var frame = flight.frame(at: time)
+        if timeline.isWarm,
+           let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {
+            frame.camera = view
+            isVisiting = true
+        } else {
+            isVisiting = false
+        }
+        if !isVisiting || heldView != frame.camera { heldView = nil }
+        lastCamera = frame.camera
+        return frame
+    }
+
+    /// The stop whose marker the app measures before the next frame, once the map has drawn: the one the hidden map's
+    /// view looks at, if any (`FilmAim`).
+    public var stopToAim: Int? {
+        guard isVisiting, let shown = lastCamera else { return nil }
+        return aim.stop(lookedAtBy: shown)
+    }
+
+    /// The map has drawn the last frame and shows `stop`'s marker `below` points under the point the camera looks at, on
+    /// a map `height` points tall, at the screen's time `now`. Returns whether the map is to stay on this view, so the
+    /// next frame is to be asked for as not drawn: the aim changed and the map draws the new camera, or the marker may
+    /// still move.
+    public mutating func measureAim(stop: Int, below: Double, height: Double, at now: Double) -> Bool {
+        guard isVisiting, let shown = lastCamera else { return false }
+        let holds = aim.measured(stop: stop, below: below, camera: shown, height: height, at: now) != .done
+        heldView = holds ? shown : nil
+        return holds
+    }
+
+    /// Stands still (`now`: the screen's time, for a pause before the first frame; `FilmTimeline.pause(at:)`).
+    public mutating func pause(at now: Double? = nil) { timeline.pause(at: now) }
+
+    public mutating func resume(at now: Double? = nil) { timeline.resume(at: now) }
+
+    /// Whether the film stands under the title card waiting for the hidden map, and for how long at `now`.
+    public func waitsUnderTitle(at now: Double) -> Double {
+        timeline.isWaiting && timeline.isUnderTitle ? timeline.waited(at: now) : 0
+    }
+
+    /// How far the hidden map is under the title card (0 ... 1), for the title card's line; 1 once the film goes on.
+    public var loaded: Double { time > 0 ? 1 : preloader.progress }
+}

@@ -13,8 +13,10 @@ Buildnummer und der Commit werden automatisch angehängt.
   morgens der tägliche Build mit kleinem Tor (`docs/TESTFLIGHT.md`). Hochgeladen wird seit
   19.11. ohne Klick, nur von `main` und nur mit allen Toren grün. Der alte Zweig
   `claude/sortly-app` lädt seit 18.11. nichts mehr hoch.
-- Jeder Build hat seine Tests bestanden; einen Notfall-Build ohne Tests gibt es nicht mehr
-  (Beschluss 17.11.).
+- Jeder Build hat seine Tests bestanden, außer einem Rot, das die Liste „nur melden, gezählt“
+  (`.github/ui-report-only.json`) abdeckt: höchstens 7 Tage, ein Build für Tester braucht Fuchs'
+  Freigabe je Eintrag. Ein solches Rot nennt der Tag `build-<Nummer>`; wer Fuchs den Build
+  meldet, nennt es auch in dessen 5-Minuten-Prüfliste (`docs/TESTFLIGHT.md`, „Prüfliste vor einem Build“). Einen Notfall-Build ohne Tests gibt es nicht mehr (Beschluss 17.11.).
 
 <!-- testflight:start -->
 Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große Fotos statt Listen, nah an Apple Fotos. Bitte achte besonders auf:
@@ -33,6 +35,13 @@ Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große F
 - Foto-Ansicht: Wischen geht durch alle Fotos der Liste, auch in großen Mediatheken, nicht nur durch die ersten 3.000. Reagiert es beim ersten Wischen?
 - Zuhause: Deine Wohnung wird nicht mehr als „Häufiger Ort in …“ vorgeschlagen. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
 - Karte „Deine Welt“: Sie steht jetzt auf der Startseite unter den Reisen, ein Tipp öffnet sie. Heißen deine Reisen dort wie ihre Alben? „Alle Länder als Liste“ führt zum Reise-Atlas.
+- „Reise abspielen“ ist jetzt der Film „Durch deine Augen“: Zuerst ein Vorspann mit Name, Zeit und den Zahlen deiner Reise, dann beginnt die Karte schräg über der Gegend um dein Zuhause und steigt auf. Die Kamera fliegt über die 3D-Satellitenkarte von Ort zu Ort, der Strich wächst hinter ihr her, und an jedem Ort wächst dein Foto aus seinem Punkt auf der Karte. Läuft es flüssig, ohne Ruckeln? Ist die Karte immer fertig geladen, ohne graue Flächen? Sitzt das Wichtige im Foto im Bild? Am Ende ein Abspann mit denselben Zahlen über der ganzen Reise, dann „Nochmal“ und „Fertig“.
+- Karte: Schließt das X oben links mit einem Tipp, auch wenn du nicht genau das Kreuz triffst? Lässt sich das Blatt „Deine Reisen“ hoch- und wieder herunterziehen?
+- Abspielen direkt aus der Liste: Neben jeder Reise, die sich abspielen lässt, steht „Abspielen“. Im Reise-Atlas öffnen „Reisen“, „längste Reise“ und „unterwegs seit“ die Karte. Führt jede Kachel dorthin, wo du sie erwartest?
+- Kürzere Hinweise: Datenschutz in den Einstellungen, das Blatt „Sortiert“ und die Karte „Dein Zuhause wurde geändert“ sagen nur noch das Wichtigste, der Rest steht hinter „Mehr erfahren“. Verstehst du sie auf Anhieb?
+- „Anpassen“ bei einem Vorschlag: Deine Wahl hat ein Häkchen, „Fertig“ übernimmt sie, „Abbrechen“ lässt alles. Stimmt die Zahl unter deinem Album mit dem Knopf danach überein?
+- Langes Drücken auf ein Foto zeigt es größer. Passt das Menü daneben noch ganz auf den Bildschirm?
+- Suche „Himmel“ zeigt Fotos mit dem Himmel als Motiv, „Videos“ zählt Videos, und kein Vorschlag heißt zweimal gleich. Neben „Reisen“ auf der Startseite steht jetzt „Alle anzeigen“ ohne Zahl.
 - Größte Schrift und VoiceOver: Ist alles lesbar und jeder Knopf erreichbar?
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.

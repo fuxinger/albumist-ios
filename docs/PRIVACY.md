@@ -3,8 +3,8 @@
 ## Datenverarbeitung
 Alle Analysen laufen auf dem Gerät. Kein Foto wird hochgeladen; Albumist hat keinen Server, kein
 Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen schickt iOS einzelne
-Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; das ist ab
-Werk an und in den Einstellungen abschaltbar (siehe „Externe Dienste“).
+Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; ob das
+geschieht, wählt der Nutzer beim ersten Start, und es ist in den Einstellungen änderbar (siehe „Externe Dienste“).
 
 Albumist liest die Mediathek, um Alben vorzuschlagen, und schreibt erst, wenn der Nutzer es antippt:
 Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Widerrufen“ gleich danach
@@ -33,7 +33,12 @@ Orte und Text aller Fotos).
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
-(Album- und Foto-Kennungen, Albumtitel). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
+(Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
+(`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
+(`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.homeChangeNotice`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
+geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
+Computer-Backups). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
 Zuhause, wenn du sie festgelegt oder bestätigt hast, und jeder Ort, zu dem du die Frage „Bist du
 hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigenen Bezeichnung). Ohne
 sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,
@@ -46,8 +51,13 @@ Es werden **keine Bildkopien** gespeichert. Wenige Werte liegen in `UserDefaults
 Kauf-Transaktionen, Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,
 Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-Abschnitte der
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
-MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, keine Aufrufstapel) sowie die Kennungen der von
+MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
+keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet).
+Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
+liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
+nie im iCloud-Schlüsselbund. Sie bleibt dort auch, wenn du die App löschst, damit eine Neuinstallation
+nicht neue Gratis-Alben schenkt (Sicherheitsprüfung K4, 30.11.2026).
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
 Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
 Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse zurücksetzen“ leer.
@@ -75,8 +85,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
 ### Sensible Dokumente in Vorschauen
 Fotos von Bankkarten, Kontoauszügen, Ausweisen und medizinischen Dokumenten erscheinen nicht als
 Vorschau oder Titelbild, **wenn die Analyse sie erkannt hat** (`PreviewRank`, `PreviewPicker`;
-iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Zwiesel“ zeigte unter seinen acht
-Vorschaufotos eine DKB-Karte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
+iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte unter seinen acht
+Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) („Vorschauen und Titelbilder“). Im Zweifel wird ein
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
 Titelbilder in den Listen (Vorschläge, Startpaket, Alben, „Schon gefunden“, Tage der
@@ -122,19 +132,26 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   Vorschläge, ohne Fotos, Orte oder Albumnamen auf dem Sperrbildschirm.
 
 ## Externe Dienste
-- **Apple-Geocoder** (`CLGeocoder`): Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
+- **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
-  die IP-Adresse des Geräts. Ab Werk an (Entscheidung
-  Fuchs 18.11.: zeigen mit Schalter, nicht vorab fragen). Das Onboarding sagt es auf der
-  Zugriffs-Seite in einem Satz; der Schalter „Orte online genauer bestimmen“ steht in den
-  Einstellungen unter „Datenschutz“. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
+  die IP-Adresse des Geräts. Keine Vorbelegung (Entscheidung Fuchs 1.12.2026, E30-20; ersetzt
+  „ab Werk an“ vom 18.11.): Die Zugriffs-Seite des Onboardings fragt „Wie genau sollen deine Orte
+  sein?“ mit „Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“, und „Weiter“
+  wartet auf die Wahl; sie gilt schon für die erste Analyse. Danach steht der Schalter „Orte online
+  genauer bestimmen“ in den Einstellungen unter „Datenschutz“. Wer die App vor dieser Frage
+  eingerichtet hat, behält seine Einstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
-- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den
-  Ausschnitt, den sie gerade zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
+- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, nur für die
+  Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
-  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Fotos, Album- und Ortsnamen und die
+  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Der Reise-Film zeigt auf dieser Karte
+  nacheinander die Orte einer Reise; die Ausschnitte des nächsten Flugs lädt er schon verdeckt, unter dem Vorspann
+  und während ein Foto den Bildschirm füllt, damit er nicht auf die Karte warten muss (Karte, 2.12.2026). Es sind
+  dieselben Ausschnitte, die der Film danach zeigt, nur früher. Beginnt die Reise zu Hause,
+  zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
+  auf der Karte). Fotos, Album- und Ortsnamen und die
   Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über
   die Kartenbilder. Die Karte folgt demselben Schalter
   „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
@@ -150,15 +167,31 @@ standardmäßig ausgeschlossen. Sensible Dokumente werden nicht automatisch vorg
 Datenschutz-Manifest: `App/Albumist/Resources/PrivacyInfo.xcprivacy` (keine erhobenen Daten).
 
 ## Teilen
-Das Reise-Atlas-Bild wird auf dem Gerät gerendert und über das iOS-Teilen-Menü weitergegeben.
-Es enthält Länder, Zahlen und optional ein Foto vom Lieblingsziel (vor dem Teilen sichtbar und
-abschaltbar). Das gerenderte Bild hat keine EXIF- oder GPS-Daten.
+Was du teilst oder per Kurzbefehl abrufst, geht nur dorthin, wohin du es schickst, und nur, wenn du
+es auslöst. Albumist selbst schickt nichts davon an den Entwickler; bei ihm kommt nur an, was du ihm
+selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gibt es:
+- **Reise-Atlas als Bild:** wird auf dem Gerät gerendert und über das iOS-Teilen-Menü
+  weitergegeben. Es enthält Länder, Zahlen, den Namen des Lieblingsziels und optional ein Foto
+  davon (das Foto ist vor dem Teilen sichtbar und abschaltbar). Das gerenderte Bild hat keine EXIF-
+  oder GPS-Daten.
+- **„Text teilen“** („Deine Foto-Geschichte“ im Reise-Atlas): der gezeigte Text mit Ländern, Orten, Motiven und Zahlen.
+- **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
+- **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
+  bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,
+  wenn das Foto einen hat. Dafür legt die App kurz eine Kopie in ihrem eigenen vorübergehenden
+  Ordner (`tmp`) an und entfernt sie danach wieder (spätestens beim nächsten Start); das Original
+  in der Mediathek bleibt unverändert. Das Foto geht nur an das Ziel, das du im Teilen-Menü
+  wählst (Sicherheitsprüfung K1, 30.11.2026).
+- **Kurzbefehl „Offene Vorschläge“** (auch über Siri): gibt die Titel und Fotozahlen der offenen
+  Vorschläge an die App Kurzbefehle weiter, ohne dass Albumist sich öffnet; von dort gehen sie
+  dorthin, wohin dein Kurzbefehl sie schickt.
+- **Diagnose:** siehe „Sicherheitsprüfung“ unten; du siehst den Text vor dem Senden.
 
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |
 |---|---|
-| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
-| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme) und MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
+| Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ und ihres Reise-Films (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
+| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, wie lange die sichtbare Karte noch lud oder zeichnete, wie weit ein Ort beim Ankommen neben der Bildmitte lag (in Bildpunkten), Zahl der Fotos, Stromsparmodus und Wärme des iPhones; `FilmMeasurement`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |
 | Käufe | Nur von Apple signierte Transaktionen (`.verified`) schalten frei; Test-Freischaltung existiert nur in Debug-Builds. |

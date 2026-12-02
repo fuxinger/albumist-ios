@@ -1,0 +1,80 @@
+{
+ "jobs": [
+  {
+   "completed_at": "2026-12-02T00:01:32Z",
+   "conclusion": "success",
+   "created_at": "2026-12-02T00:00:47Z",
+   "id": 143098285001,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "App rules and strings",
+   "run_id": 46775073204,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006547",
+   "started_at": "2026-12-02T00:00:49Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-02T00:00:47Z",
+   "id": 143098285318,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Core tests (Linux)",
+   "run_id": 46775073204,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006548",
+   "started_at": "2026-12-02T00:00:49Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": "2026-12-02T00:02:05Z",
+   "conclusion": "success",
+   "created_at": "2026-12-02T00:00:47Z",
+   "id": 143098285596,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "SwiftLint",
+   "run_id": 46775073204,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006549",
+   "started_at": "2026-12-02T00:00:49Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-02T00:01:01Z",
+   "conclusion": "success",
+   "created_at": "2026-12-02T00:00:47Z",
+   "id": 143098285644,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Changes / What changed",
+   "run_id": 46775073204,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006550",
+   "started_at": "2026-12-02T00:00:50Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-02T00:00:47Z",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T00:00:47Z",
+   "id": 143098287276,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "Simulator app for browser testing",
+   "run_id": 46775073204,
+   "runner_group_name": null,
+   "runner_name": null,
+   "started_at": "2026-12-02T00:00:47Z",
+   "status": "completed"
+  }
+ ],
+ "total_count": 5
+}

@@ -1,0 +1,127 @@
+{
+ "what": "main after PR #49: main moved during the full run, but only CLAUDE.md differs from the merge commit the run passed (before P2 the macOS job ran again; with P2 it counts as tested)",
+ "head": "14be58d2dcd111b5b66b3df1460a10a9fdaa6f91",
+ "tree": "785bef0b447e344106cc48bd6135f48430718470",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 2.12.2026: the calls of changes.pull_request_tested",
+  "for this commit on main, each answer cut to the fields it reads; tree: git rev-parse <head>^{tree}.",
+  "git/trees: only the entries that differ from the commit's own tree (local_entries, git ls-tree), on",
+  "both sides; reads: ui_groups.core_reads of the commit (files a test of the macOS job reads)."
+ ],
+ "answers": {
+  "commits/14be58d2dcd111b5b66b3df1460a10a9fdaa6f91/pulls": [
+   {
+    "number": 49,
+    "merged_at": "2026-11-30T09:12:52Z",
+    "base": {
+     "ref": "main"
+    },
+    "head": {
+     "sha": "c752e2f4edee85c1e91fe2d2792a2a88e85e49b4",
+     "repo": {
+      "full_name": "fuxinger/albumist-ios"
+     }
+    }
+   }
+  ],
+  "actions/workflows/ui.yml/runs?event=pull_request&head_sha=c752e2f4edee85c1e91fe2d2792a2a88e85e49b4&status=completed&per_page=10": {
+   "workflow_runs": [
+    {
+     "id": 46375923230,
+     "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46375923230",
+     "display_title": "[merge e1cce07167c16b74e5c8dd20e38168657e06ffe1] Bau-Strecke S6: Logik aus sieben Bedienungstests in schnelle Tests",
+     "head_repository": {
+      "full_name": "fuxinger/albumist-ios"
+     }
+    }
+   ]
+  },
+  "actions/runs/46375923230/jobs?per_page=100": {
+   "jobs": [
+    {
+     "name": "UI verdict (full)",
+     "status": "completed",
+     "conclusion": "success",
+     "run_attempt": 1,
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "macOS core tests with hard time limits",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "Core tests (Linux) green",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "Smoke test green (draft)",
+       "status": "completed",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Test output kept by the groups",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "UI groups green for this app and test code",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "Merge content same as this commit",
+       "status": "completed",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success"
+      }
+     ]
+    }
+   ]
+  },
+  "git/commits/e1cce07167c16b74e5c8dd20e38168657e06ffe1": {
+   "sha": "e1cce07167c16b74e5c8dd20e38168657e06ffe1",
+   "tree": {
+    "sha": "4784f0e07bcef136ab96559692185f963acdb310"
+   }
+  },
+  "git/trees/4784f0e07bcef136ab96559692185f963acdb310?recursive=1": {
+   "sha": "4784f0e07bcef136ab96559692185f963acdb310",
+   "truncated": false,
+   "tree": [
+    {
+     "path": "CLAUDE.md",
+     "mode": "100644",
+     "type": "blob",
+     "sha": "a0f8be93ba7de0d2f841637f6749a2b4f4775009"
+    }
+   ]
+  }
+ },
+ "local_entries": {
+  "CLAUDE.md": [
+   "100644",
+   "26ccdb7b8ffe05bc866334f768e7570a02b618dd"
+  ]
+ },
+ "reads": []
+}

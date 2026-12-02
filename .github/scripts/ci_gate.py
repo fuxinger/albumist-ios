@@ -4,7 +4,8 @@ Used before a release tag (release.yml, without waiting). Green means:
   1. The newest CI run (ci.yml) for exactly this commit succeeded, and the job
      "iOS build and tests (macOS)" really ran and succeeded in it or in an earlier run of the
      same commit. When it was skipped everywhere (only documentation changed since the last
-     tested commit), there is nothing new to ship.
+     tested commit, or the merged pull request's full UI run had passed exactly this content,
+     A75), the gate is not green: start CI by hand on the commit.
      No CI run of this commit may have been red or re-run ("Re-run failed jobs" or a new run
      on the same commit never turns a red green; Fable P5-01).
   2. The newest UI flow run (ui.yml) for exactly this commit succeeded too, and no UI flow run
@@ -61,6 +62,17 @@ UI_NIGHT_VERDICT = "UI verdict (night)"
 # 27.11.) and the nightly run. A release needs a full run by hand (or TestFlight's) on the commit.
 NOT_ALL_GROUPS = ("pull_request", "schedule")
 NO_CI, NO_UI = "no CI run", "no UI flow run"
+# A72 (1.12.2026): the nightly UI run is started by conductor.yml (workflow_dispatch by
+# github-actions[bot]), no longer by a schedule. No other workflow starts ui.yml that way (a
+# TestFlight run calls it, which lists no run of ui.yml), so such a run is the night run, also
+# while it has no verdict job yet (second review R1 (6)).
+BOT = "github-actions[bot]"
+
+
+def started_by_a_workflow(run: dict) -> bool:
+    return run.get("event") == "workflow_dispatch" and (run.get("actor") or {}).get("login") == BOT
+
+
 RED = {"failure", "timed_out"}
 
 
@@ -140,9 +152,10 @@ def check():
             break
     if not ios:
         state = ", ".join(state[:4]) or "job missing"
-        return True, False, (f"the iOS tests did not run for this commit ({state}); only documentation "
-                             "changed since the last tested commit, so there is nothing new to ship (to test this exact "
-                             "commit anyway, start CI by hand on it)")
+        return True, False, (f"the iOS tests did not run for this commit ({state}): only documentation "
+                             "changed since the last tested commit, or (A75) the merged pull request's full UI run "
+                             "had passed exactly this content; this gate needs the iOS job on the commit itself, so "
+                             "start CI by hand on it")
     # The same for the UI flow, quick and smoke runs included: a red in any mode blocks
     # (as in ui_evidence.py). Then the newest UI flow run in full mode decides.
     ui_runs = runs(UI)
@@ -153,7 +166,7 @@ def check():
     for ui in sorted(ui_runs, key=lambda r: -r["run_number"]):
         jobs = api(f"actions/runs/{ui['id']}/jobs", per_page=100).get("jobs", [])  # its newest attempt
         if any(j.get("name", "").endswith((UI_QUICK_VERDICT, UI_SMOKE_VERDICT, UI_NIGHT_VERDICT)) for j in jobs) \
-                or ui.get("event") in NOT_ALL_GROUPS:
+                or ui.get("event") in NOT_ALL_GROUPS or started_by_a_workflow(ui):
             quick += 1
             continue
         if ui["status"] != "completed":

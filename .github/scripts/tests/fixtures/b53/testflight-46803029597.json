@@ -1,0 +1,668 @@
+{
+ "_comment": "GitHub's answers for TestFlight run 46803029597 (Build 53, 2.12.2026, small gate), cut to the fields the gate reads: the run and its jobs (actions/runs/46803029597 and its jobs?filter=all).",
+ "run": {
+  "id": 46803029597,
+  "run_number": 53,
+  "run_attempt": 1,
+  "name": "TestFlight daily build (small gate, only for the owner)",
+  "event": "workflow_dispatch",
+  "status": "completed",
+  "conclusion": "failure",
+  "head_sha": "a7d1427265d9754f3f240538213c9c220ddfe859",
+  "head_branch": "main",
+  "path": ".github/workflows/testflight.yml",
+  "created_at": "2026-12-02T03:30:19Z",
+  "updated_at": "2026-12-02T05:10:03Z"
+ },
+ "jobs": [
+  {
+   "id": 143194021036,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Upload setup",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:30:23Z",
+   "completed_at": "2026-12-02T03:30:30Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194021036"
+  },
+  {
+   "id": 143194088037,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Release build smoke test (UI)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:30:33Z",
+   "completed_at": "2026-12-02T04:06:49Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194088037"
+  },
+  {
+   "id": 143194088165,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Thread Sanitizer / Thread Sanitizer, core (Linux)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:30:33Z",
+   "completed_at": "2026-12-02T04:21:38Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194088165"
+  },
+  {
+   "id": 143194088390,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:30:33Z",
+   "completed_at": "2026-12-02T03:41:01Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194088390"
+  },
+  {
+   "id": 143194088459,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / App rules and strings",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:30:33Z",
+   "completed_at": "2026-12-02T03:31:23Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194088459"
+  },
+  {
+   "id": 143194090156,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / Changes",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T03:30:31Z",
+   "completed_at": "2026-12-02T03:30:31Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194090156"
+  },
+  {
+   "id": 143194090277,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI smoke test (fast gate)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T03:30:31Z",
+   "completed_at": "2026-12-02T03:30:31Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194090277"
+  },
+  {
+   "id": 143194090691,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / Simulator app for browser testing",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T03:30:31Z",
+   "completed_at": "2026-12-02T03:30:31Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194090691"
+  },
+  {
+   "id": 143194090913,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T03:30:31Z",
+   "completed_at": "2026-12-02T03:30:31Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194090913"
+  },
+  {
+   "id": 143194091092,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / SwiftLint",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T03:30:31Z",
+   "completed_at": "2026-12-02T03:30:31Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143194091092"
+  },
+  {
+   "id": 143198514432,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tests / iOS build and tests (macOS)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T03:41:04Z",
+   "completed_at": "2026-12-02T04:21:34Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143198514432"
+  },
+  {
+   "id": 143215096346,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Stress pass / Stress plan (key, reuse)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T04:21:37Z",
+   "completed_at": "2026-12-02T04:24:01Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215096346"
+  },
+  {
+   "id": 143215096435,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI plan (which groups run)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T04:21:37Z",
+   "completed_at": "2026-12-02T04:21:50Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215096435"
+  },
+  {
+   "id": 143215098220,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / Dependabot: UI by hand",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T04:21:35Z",
+   "completed_at": "2026-12-02T04:21:35Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215098220"
+  },
+  {
+   "id": 143215198663,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI build",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T04:22:28Z",
+   "completed_at": "2026-12-02T04:25:55Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215198663"
+  },
+  {
+   "id": 143215200045,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T04:21:50Z",
+   "completed_at": "2026-12-02T04:21:50Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215200045"
+  },
+  {
+   "id": 143215200517,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T04:21:50Z",
+   "completed_at": "2026-12-02T04:21:50Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215200517"
+  },
+  {
+   "id": 143215201367,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI known red (verdict will be red)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T04:21:50Z",
+   "completed_at": "2026-12-02T04:21:50Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143215201367"
+  },
+  {
+   "id": 143216073477,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Stress pass / UI stress 10000 photos [stress-10000-15 app 9ea256c463da tests da768803d7b6]",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T04:24:04Z",
+   "completed_at": "2026-12-02T05:08:57Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143216073477",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Size of this pass",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Install XcodeGen",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Build for testing",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Stress run",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 24
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 25
+    }
+   ]
+  },
+  {
+   "id": 143216838205,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI full flow, video, atlas and library [flow-full app 9ea256c463da tests 6a4d04085ab1]",
+   "status": "completed",
+   "conclusion": "failure",
+   "started_at": "2026-12-02T04:26:45Z",
+   "completed_at": "2026-12-02T05:01:12Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143216838205",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 10
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 11
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 17
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 36
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 37
+    }
+   ]
+  },
+  {
+   "id": 143216838245,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI one accessibility audit of the main screens (small iPhone) [contrast app 9ea256c463da tests 733ef400ddfb]",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T04:25:59Z",
+   "completed_at": "2026-12-02T04:50:50Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143216838245",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 11
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 13
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 15
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 17
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 36
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 37
+    }
+   ]
+  },
+  {
+   "id": 143216840363,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T04:25:56Z",
+   "completed_at": "2026-12-02T04:25:56Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143216840363"
+  },
+  {
+   "id": 143231038162,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI summary (retries and flaky tests)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:01:12Z",
+   "completed_at": "2026-12-02T05:01:12Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143231038162"
+  },
+  {
+   "id": 143231038528,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI flow / UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick && !inputs.night)) && 'quick') || ((((((github.event_name == 'schedule') || inputs.night)) && 'night') || 'full'))))) }})",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:01:12Z",
+   "completed_at": "2026-12-02T05:01:12Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143231038528"
+  },
+  {
+   "id": 143234185010,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Repeats and flaky tests (UI flow and stress pass)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T05:09:00Z",
+   "completed_at": "2026-12-02T05:10:03Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143234185010"
+  },
+  {
+   "id": 143234186692,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Stress pass / UI stress verdict",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:08:58Z",
+   "completed_at": "2026-12-02T05:08:58Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143234186692"
+  },
+  {
+   "id": 143234187198,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "UI gate (every group of the gate green for this app and its test code)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:08:58Z",
+   "completed_at": "2026-12-02T05:08:58Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143234187198"
+  },
+  {
+   "id": 143234187261,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Tag the TestFlight build",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:08:58Z",
+   "completed_at": "2026-12-02T05:08:58Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143234187261"
+  },
+  {
+   "id": 143234187442,
+   "run_id": 46803029597,
+   "run_attempt": 1,
+   "name": "Archive and upload to TestFlight",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T05:08:58Z",
+   "completed_at": "2026-12-02T05:08:58Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46803029597/job/143234187442"
+  }
+ ]
+}

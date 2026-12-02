@@ -94,16 +94,26 @@ final class DemoLibrary {
         // Every photo is written: a launch after a kill during the check below finds the library
         // seeded and never writes it twice (second check of Z20).
         UserDefaults.standard.set(true, forKey: "demo.seeded")
+        // In the UI test's watch file (`UITestLifecycle.demoSteps`): when every photo was written.
+        MainThreadWatch.shared.noteLoadStep("demo-written")
         #if DEBUG
         // The analysed library of the UI tests (rebuild stage S4): what was written against the
         // table of the fixed results, before any of them is used. A drift ends the app (red).
         // Before `isDone`, so the seed shows as running until the analysis starts (BEFUNDE Z20:
         // after it the UI tests found the seed done and the analysis of the 6 photos before it
         // at rest, and went on while the check ran and the demo library was not analysed yet).
-        if UITestSupport.analysedLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
+        // Once per run, in the launches that ask for it (A100 1a, `UITestSupport.checksDemoLibrary`).
+        if UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
         #endif
         isDone = true
         model.startAnalysis(cause: .tap)
+        #if DEBUG
+        // The other launches with the analysed library count the photos only (K5 of its second review),
+        // once the analysis runs and without waiting for the count: it only reports, and its time under
+        // load is not measured, so nothing stands between the seed and the analysis (BEFUNDE Z44;
+        // second review of 1a-1c, round 2, N1).
+        if UITestSupport.analysedLibrary, !UITestSupport.checksDemoLibrary { Task { await AnalysedLibraryCheck.count(Self.analysisTable()) } }
+        #endif
     }
 
     #if DEBUG

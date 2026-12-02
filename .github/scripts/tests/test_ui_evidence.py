@@ -12,12 +12,15 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 from test_ui_groups import DEVICE, FLOW, repo  # noqa: E402
+
+# A day within a week of the report-only entries' date 2026-11-29 (owner's decision of 1.12.2026).
+WITHIN_WEEK = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
 
 # The fixtures belong to "owner/repo". On GitHub, GITHUB_REPOSITORY is the real repository, and
 # setdefault kept it, so every run of another repository looked like a fork (CI 44229902956).
@@ -99,9 +102,9 @@ class FakeVerifier:
     def changed_since(self, sha):
         return self.changed.get(sha)
 
-    def test_keys(self, sha):
+    def test_keys(self, sha, core=False):
         _, *fps = self.commits.get(sha, (None, {}))
-        return {v[:12] for f in fps for v in f.values()}
+        return {v[:12] for f in fps for v in f.values() if core or v != f.get(ui_groups.CORE_GROUP)}
 
 
 VERIFIER = FakeVerifier({"a" * 40: (APP, FPS), "b" * 40: (APP, TEST_ONLY_FPS), "c" * 40: ("f" * 64, {}),
@@ -292,6 +295,203 @@ class HistoryTests(unittest.TestCase):
             ui_evidence.fetch_history(APP, None, VERIFIER, call=call, now=NOW)
 
 
+class PrefetchTests(unittest.TestCase):
+    """Verifier.prefetch (C, 2.12.2026): the commits of the runs the gate reads come in as few
+    `git fetch` calls as possible; the verdict of full UI run 46848285102 fetched 285 merge
+    commits one by one (175 s of its 3 min)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = folder.name
+        self.origin = os.path.join(self.root, "origin.git")
+        work = os.path.join(self.root, "work")
+        self.git(self.root, "init", "--quiet", "--bare", "-b", "main", self.origin)
+        # Like GitHub: a commit is fetched by its id alone, also one no branch names.
+        self.git(self.origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        self.git(self.root, "init", "--quiet", "-b", "main", work)
+        self.commit(work, "base")
+        self.git(work, "remote", "add", "origin", self.origin)
+        self.git(work, "push", "--quiet", "origin", "main")
+        # Merge commits of pull request runs: under refs/pull/, which a clone does not fetch.
+        self.merges = []
+        for n in (1, 2, 3):
+            self.commit(work, f"merge {n}")
+            sha = self.git(work, "rev-parse", "HEAD")
+            self.git(work, "push", "--quiet", "origin", f"HEAD:refs/pull/{n}/merge")
+            self.merges.append(sha)
+        self.clone = os.path.join(self.root, "clone")
+        # --no-local: a local clone would copy every object, also those no branch names.
+        self.git(self.root, "clone", "--quiet", "--no-local", "--no-tags", self.origin, self.clone)
+        self.base = self.git(self.clone, "rev-parse", "HEAD")
+
+    @staticmethod
+    def git(cwd, *args):
+        import subprocess
+        out = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd,
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {out.stderr}")
+        return out.stdout.strip()
+
+    def commit(self, work, text):
+        with open(os.path.join(work, "App.swift"), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.git(work, "add", "App.swift")
+        self.git(work, "commit", "--quiet", "-m", text)
+
+    def counting(self):
+        import subprocess
+        real = subprocess.run
+        calls = []
+
+        def run(command, *args, **kwargs):
+            calls.append(list(command))
+            return real(command, *args, **kwargs)
+        return calls, run
+
+    def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [self.base, None, "not a commit"]), 3)
+            fetches = [c for c in calls if c[:2] == ["git", "fetch"]]
+            self.assertEqual(len(fetches), 1)
+            self.assertEqual(sorted(fetches[0][5:]), sorted(self.merges))
+            calls.clear()
+            for sha in self.merges + [self.base]:
+                self.assertTrue(verifier._have(sha))
+            self.assertEqual(calls, [])
+            self.assertEqual(verifier.prefetch(self.merges), 0)
+        for sha in self.merges:
+            self.assertIsNotNone(verifier.app(sha))
+
+    def test_a_commit_the_remote_no_longer_has_is_found_alone_and_never_fetched_again(self):
+        gone = "d" * 40
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [gone]), 4)
+            self.assertEqual(verifier.gone, {gone})
+            self.assertEqual(verifier.present, set(self.merges))
+            calls.clear()
+            self.assertIsNone(verifier.app(gone))
+            self.assertFalse(any(c[:2] == ["git", "fetch"] for c in calls))
+        for sha in self.merges:
+            self.assertIsNotNone(verifier.app(sha))
+
+    def test_the_same_fingerprints_as_one_fetch_each(self):
+        alone = ui_evidence.Verifier(cwd=self.clone)
+        expected = {sha: alone.app(sha) for sha in self.merges}
+        fresh = os.path.join(self.root, "fresh")
+        self.git(self.root, "clone", "--quiet", "--no-local", "--no-tags", self.origin, fresh)
+        batched = ui_evidence.Verifier(cwd=fresh)
+        batched.prefetch(self.merges)
+        self.assertEqual({sha: batched.app(sha) for sha in self.merges}, expected)
+        self.assertTrue(all(expected.values()))
+
+    def fetches(self, calls):
+        return [c for c in calls if c[:2] == ["git", "fetch"]]
+
+    def test_several_batches_and_a_gone_commit_in_one_of_them(self):
+        gone = "d" * 40
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [gone]), 4)
+            fetches = self.fetches(calls)
+            # Two batches of two (sorted); the one with the gone commit fails and is split in two.
+            first = sorted(self.merges + [gone]).index(gone) < 2
+            self.assertEqual([len(f) - 5 for f in fetches], [2, 1, 1, 2] if first else [2, 2, 1, 1])
+            self.assertEqual((verifier.gone, verifier.present), ({gone}, set(self.merges)))
+            calls.clear()
+            self.assertEqual([verifier._have(sha) for sha in self.merges + [gone]], [True] * 4)
+            self.assertEqual(calls, [])
+
+    def test_a_remote_that_refuses_everything_is_split_no_further_after_the_limit(self):
+        # Review K1 (2.12.2026): halving down to every single commit took 2N-1 calls for N; after
+        # PREFETCH_GONE_LIMIT refused commits a batch is tried once more, not split, and what it
+        # holds is left to _have, one fetch each as before.
+        self.git(self.clone, "remote", "set-url", "origin", os.path.join(self.root, "nowhere.git"))
+        unknown = [f"{n:x}" * 40 for n in range(1, 11)]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 3), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(unknown), 10)
+            # 10, 5, 2, 1, 1, 3, 1: three commits found alone; then the 2 and the 5 left once each.
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [10, 5, 2, 1, 1, 3, 1, 2, 5])
+            self.assertEqual((verifier.fetches, len(verifier.gone), verifier.present), (9, 3, set()))
+            calls.clear()
+            self.assertEqual([verifier.app(sha) for sha in unknown], [None] * 10)
+            self.assertEqual(len(self.fetches(calls)), 7)
+
+    def test_after_the_limit_later_batches_still_come_in_one_fetch(self):
+        # Review round 2 (R2-K1): with the limit reached, a later batch without a gone commit is
+        # still fetched whole. Both gone ids sort before every real commit id.
+        gone = ["0" * 40, "0" * 39 + "1"]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 1), \
+                mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + gone), 5)
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [2, 1, 1, 2, 1])
+            self.assertEqual((verifier.gone, verifier.present), (set(gone), set(self.merges)))
+
+    def test_fetch_history_says_what_prefetch_did(self):
+        class Prefetching(FakeVerifier):
+            fetches, gone = 2, {"d" * 40}
+
+            def prefetch(self, shas):
+                return 3
+
+        runs = [run(1, "a" * 40, [job("device")]), run(9, "c" * 40, [job("other")], workflow="testflight.yml")]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
+        self.assertRegex(out.getvalue(), r"^UI_PREFETCH 3 commit\(s\) of earlier runs missing here: 2 git fetch, "
+                                         r"1 no longer on the remote, \d+\.\d s\n$")
+
+    def test_a_check_that_fails_leaves_every_commit_to_have(self):
+        import subprocess
+        real = subprocess.run
+        calls = []
+
+        def run(command, *args, **kwargs):
+            calls.append(list(command))
+            if "--batch-check" in command:
+                return subprocess.CompletedProcess(command, 128, "", "fatal: broken")
+            return real(command, *args, **kwargs)
+
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            # Every commit counts as missing, the one fetch brings them all; none counts as present.
+            self.assertEqual(verifier.prefetch(self.merges + [self.base]), 4)
+            self.assertEqual(len(self.fetches(calls)), 1)
+            self.assertEqual(verifier.present, set())
+            calls.clear()
+            got = {sha: verifier.app(sha) for sha in self.merges}
+            self.assertEqual(self.fetches(calls), [])
+        self.assertEqual(got, {sha: ui_evidence.Verifier(cwd=self.clone).app(sha) for sha in self.merges})
+        self.assertTrue(all(got.values()))
+
+    def test_fetch_history_prefetches_the_tested_commits_of_the_runs_it_lists(self):
+        asked = []
+
+        class Prefetching(FakeVerifier):
+            def prefetch(self, shas):
+                asked.append(sorted(s for s in shas if s))
+                return 0
+
+        runs = [run(1, "a" * 40, [job("device")]),
+                run(4, "e" * 40, [job("small")], event="pull_request", merge="b" * 40),
+                run(6, "e" * 40, [job("small")], event="pull_request", merge=""),
+                run(9, "c" * 40, [job("other")], workflow="testflight.yml")]
+        ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
+        self.assertEqual(asked, [["a" * 40, "b" * 40]])
+
+
 class RedFromTheLogTests(unittest.TestCase):
     """A job stopped in "Run UI tests" is red only when its log shows a test result."""
 
@@ -453,7 +653,7 @@ class RedFromTheLogTests(unittest.TestCase):
         entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
                  "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry", "finding": "A28",
                  "evidence": "jobs 141323131322, 141398073012", "jobs": [141323131322, 141398073012],
-                 "since": "29.11. App/Bau"}
+                 "since": "2026-11-29 App/Bau"}
         hang = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests "
                 "test2_EnglishMainScreens] : failed - en plan lower: 1 accessibility finding(s): contrast audit "
                 "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
@@ -522,7 +722,7 @@ class RedFromTheLogTests(unittest.TestCase):
             logs = {31: hang, 32: hang + other}
             with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
                     mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
-                found = {e["job_id"]: e for e in ui_evidence.results(jobs, logs=logs.get)}
+                found = {e["job_id"]: e for e in ui_evidence.results(jobs, logs=logs.get, now=WITHIN_WEEK)}
             self.assertEqual(found[31]["result"], "reported")
             self.assertIn("A28", found[31]["log"])
             self.assertEqual(found[32]["result"], "red")
@@ -543,6 +743,88 @@ class RedFromTheLogTests(unittest.TestCase):
                     ui_evidence.report_only_entries(path)
         # The list in the repository is valid (and may be empty).
         ui_evidence.report_only_entries()
+
+    def test_a_report_only_entry_holds_seven_days_unless_the_owner_extends_it(self):
+        """Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds 7 calendar days counting
+        its date; then the same red is red again. Only the owner extends it (extended_until with his
+        words), and an entry without a date, or an extension without his words, is refused."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
+                 "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry",
+                 "finding": "A28", "evidence": "jobs 141323131322, 141398073012",
+                 "jobs": [141323131322, 141398073012], "since": "2026-11-29 App/Bau"}
+        hang = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests "
+                "test2_EnglishMainScreens] : failed - en plan lower: 1 accessibility finding(s): contrast audit "
+                "hung after its one retry\nTest Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' "
+                "failed (1526.907 seconds).\nUI_RESULT small fail\n")
+        utc = timezone.utc
+        last_day = datetime(2026, 12, 5, 23, 59, tzinfo=utc)  # 7 days counting 29.11. (Zweitprüfung A75, k1)
+        day_after = datetime(2026, 12, 6, 0, 1, tzinfo=utc)
+        self.assertEqual(str(ui_evidence.report_only_until(entry)), "2026-12-05")
+        # A date in the future (a mistyped year) holds nothing, so it cannot lift the limit.
+        future = dict(entry, since="2027-11-29 App/Bau")
+        self.assertEqual(ui_evidence.report_only_split([future], last_day), ([], [future]))
+        self.assertEqual(ui_evidence.report_only_split([entry], datetime(2026, 11, 28, 23, 59, tzinfo=utc)), ([], [entry]))
+        self.assertEqual(ui_evidence.report_only_split([entry], last_day), ([entry], []))
+        self.assertEqual(ui_evidence.report_only_split([entry], day_after), ([], [entry]))
+        extended = dict(entry, extended_until="2026-12-10", extended_by="Fuchs 6.12.2026: „Ok, noch bis 10.12.“")
+        self.assertEqual(ui_evidence.report_only_split([extended], datetime(2026, 12, 10, 12, tzinfo=utc)),
+                         ([extended], []))
+        self.assertEqual(ui_evidence.report_only_split([extended], datetime(2026, 12, 11, 0, 1, tzinfo=utc)),
+                         ([], [extended]))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with open(path, "w") as f:
+                json.dump({"entries": [entry]}, f)
+            jobs = [run(1, "a" * 40, [dict(job("small", "failure", "failure", job_id=31))])]
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                # Green case: on the last day the listed failure is still reported only.
+                self.assertEqual(ui_evidence.results(jobs, logs={31: hang}.get, now=last_day)[0]["result"], "reported")
+                # Red case: a day later the same log is red again (the test is hard).
+                self.assertEqual(ui_evidence.results(jobs, logs={31: hang}.get, now=day_after)[0]["result"], "red")
+                warnings, errors = ui_evidence.report_only_notes(day_after)
+                self.assertEqual(errors, [])
+                self.assertEqual(len(warnings), 1)
+                self.assertIn("expired after 2026-12-05", warnings[0])
+                self.assertEqual(ui_evidence.report_only_notes(last_day), ([], []))
+            # Refused: no date first, a date that does not exist, an extension without the owner's
+            # words or not after since, a release for testers without words.
+            for vague in (dict(entry, since="29.11. App/Bau"), dict(entry, since="2026-02-30 App/Bau"),
+                          dict(entry, extended_until="2026-12-10"),
+                          dict(entry, extended_until="2026-11-28", extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
+                          dict(entry, extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
+                          dict(entry, testers_ok="ok")):
+                with open(path, "w") as f:
+                    json.dump({"entries": [vague]}, f)
+                with self.assertRaises(ValueError, msg=vague):
+                    ui_evidence.report_only_entries(path)
+
+    def test_a_build_for_testers_needs_an_empty_report_only_list(self):
+        """Owner's decision of 1.12.2026 (E30-15, point 13): the big gate of TestFlight (a build for
+        testers or the App Store, gate --testers) is red while .github/ui-report-only.json lists an
+        entry without the owner's release (testers_ok), even when every group is green; the daily
+        and the fast build (only for the owner) are not held up by it."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
+                 "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry",
+                 "finding": "A28", "evidence": "jobs 141323131322, 141398073012",
+                 "jobs": [141323131322, 141398073012], "since": "2026-11-29 App/Bau"}
+        released = dict(entry, testers_ok="Fuchs 2.12.2026: „Ja, der Build darf so an die Tester“")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path):
+                for listed, testers, blocked in (([], True, False), ([entry], True, True), ([released], True, False),
+                                                 ([entry], False, False), ([entry, released], True, True)):
+                    with self.subTest(listed=len(listed), testers=testers):
+                        with open(path, "w") as f:
+                            json.dump({"entries": listed}, f)
+                        errors = ui_evidence.report_only_notes(WITHIN_WEEK, testers)[1]
+                        self.assertEqual(bool(errors), blocked)
+        # The command line: --testers only for the big gate, never with the smoke test alone, a
+        # quick run, a pull request's verdict, chosen groups or the stress pass alone.
+        for extra in (["--smoke-only"], ["--quick"], ["--pr"], ["--groups", "flow-full"], ["--stress-only", "--stress", "10000-15"]):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(ui_evidence.main(["gate", "--testers"] + extra), 1, extra)
+            self.assertIn("--testers is the big gate", out.getvalue())
 
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
@@ -670,9 +952,47 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.plan("auto", self.NIGHT, tree=HEAD)[0], 0)
         self.assertEqual(self.outputs()["count"], "0")
         self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["none"])
-        for wrong in ("everything", "auto device"):
+        for wrong in ("everything", "device auto", "auto all", "all device", "auto auto device", "auto nothing"):
             with self.subTest(choice=wrong):
                 self.assertEqual(self.plan(wrong, [])[0], 1)
+
+    def test_auto_with_names_runs_only_those_without_a_green(self):
+        # E30-33 (1), P1 (Fuchs 2.12.2026): the daily build's small gate plans "auto flow-full contrast" and takes over
+        # a green of exactly this app and test code instead of a second sample. NIGHT: device green for TEST_ONLY's
+        # keys, small not (its test code changed).
+        code, log = self.plan("auto device small", self.NIGHT)
+        self.assertEqual(code, 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["small"])
+        self.assertEqual(self.outputs()["count"], "1")
+        self.assertIn("UI_PLAN reuse device: green in [run 1", log)
+        self.assertIn("UI_PLAN runs: small (choice: auto device small, full)", log)
+        summary = self.read(self.summary)
+        self.assertIn("Not run again: device", summary)
+        self.assertIn("Not chosen: full, other.", summary)
+        # A name given twice is one choice: the summary still names the groups not chosen (second check P1, K5).
+        os.remove(self.output)
+        os.remove(self.summary)
+        self.assertEqual(self.plan("auto device device small small", self.NIGHT)[0], 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["small"])
+        self.assertIn("Not chosen: full, other.", self.read(self.summary))
+        # Every named group green: nothing runs (the placeholder), and the gate takes the earlier green.
+        os.remove(self.output)
+        self.assertEqual(self.plan("auto device", self.NIGHT)[0], 0)
+        self.assertEqual(self.outputs()["count"], "0")
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["none"])
+        # A red for the key keeps the group running (and known), as with auto alone.
+        os.remove(self.output)
+        red = self.NIGHT + [run(8, "b" * 40, [job("device", "failure", "failure", tests=TEST_ONLY_FPS["device"],
+                                                     end="2026-11-19T13:00:00Z")])]
+        self.plan("auto device", red)
+        self.assertEqual(self.outputs()["count"], "1")
+        self.assertEqual(self.outputs()["known_red"], "device")
+        # Earlier results not readable: the named groups run, not every group.
+        os.remove(self.output)
+        code, log = self.plan("auto device small", self.NIGHT, fail=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["device", "small"])
+        self.assertIn("every named group runs", self.read(self.summary))
 
     def test_a_draft_runs_only_the_smoke_test(self):
         # Stage 1 (26.11.2026): a draft pull request runs the two smoke tests, quick, one Mac,
@@ -1018,6 +1338,19 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("re-run this job", log.getvalue())
 
+    def test_with_a_red_ui_flow_the_gate_says_when_only_a_new_run_helps(self):
+        # Second review of Build 53, round 2, N3: after a red reported only in this run, earlier_attempts.py
+        # holds a re-run of the gate, so "re-run this job" alone sent the reader to a dead end.
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(9, call=fake_api([], fail=True), verifier=VERIFIER, tree=TEST_ONLY, now=NOW,
+                                    ui_red="UI flow")
+        self.assertEqual(code, 1)
+        self.assertIn("re-run this job when the API answers; after a red reported only in this run start a new run "
+                      "instead", log.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            ui_evidence.gate(9, call=fake_api([], fail=True), verifier=VERIFIER, tree=TEST_ONLY, now=NOW)
+        self.assertNotIn("start a new run instead", log.getvalue())
+
 
 class MergeContentTests(unittest.TestCase):
     """The full pass before the merge (decision 20.11.2026): its greens stand for the merge only
@@ -1206,6 +1539,838 @@ class DocsOnlyCommandTests(unittest.TestCase):
         found, log = self.run_docs_only(HEAD, ["docs/TESTFLIGHT.md"], fail=True)
         self.assertEqual(found, "false")
         self.assertIn("not readable", log)
+
+
+
+# A75 (1.12.2026): the key of core-macos. TEST_ONLY changes a UI test only: the same core key as HEAD.
+CORE = ui_groups.core_fingerprint(TEST_ONLY)
+CORE_OTHER = ui_groups.core_fingerprint(repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": "@Test func y() {}"}))
+CORE_VERIFIER = FakeVerifier({"a" * 40: (APP, {**FPS, "core": CORE}), "b" * 40: (APP, {**TEST_ONLY_FPS, "core": CORE}),
+                              "o" * 40: (APP, {**FPS, "core": CORE_OTHER}), "c" * 40: ("f" * 64, {})})
+
+
+# The step core-macos ran until A100 1e (2.12.2026); jobs of older runs still have it.
+OLD_LOAD_STEP = "Load test, hard limits"
+
+
+def core_job(conclusion="success", tests=None, app=APP, job_id=None, end="2026-11-19T12:00:00Z", failed=None,
+             skipped=None, attempt=1, old_load_test=False):
+    """A job of core-macos; `failed`: the step that failed (the job then failed), `skipped`: a test
+    step skipped by its condition, `old_load_test`: a job from before A100 1e, with the load test step."""
+    steps = [{"name": "Set up job", "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"},
+             {"name": "Fresh simulator (erased and booted)", "conclusion": "success", "started_at": "2026-11-19T11:20:00Z"}]
+    names = list(ui_evidence.CORE_TEST_STEPS)
+    if old_load_test:
+        names.insert(names.index("Core tests (macOS), hard limits") + 1, OLD_LOAD_STEP)
+    steps += [{"name": n, "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"} for n in names]
+    for step in steps:
+        if step["name"] == failed:
+            step["conclusion"] = "failure"
+        if step["name"] == skipped:
+            step["conclusion"], step["started_at"] = "skipped", None
+    tests = tests or CORE
+    return {"id": job_id or hash(("core", end, conclusion, failed, attempt)) % 10**9,
+            "name": f"{ui_groups.CORE_JOB} [core app {app[:12]} tests {tests[:12]}]", "conclusion": conclusion,
+            "status": "completed", "started_at": "2026-11-19T11:00:00Z", "completed_at": end, "steps": steps,
+            "run_attempt": attempt, "html_url": "https://example/job/core"}
+
+
+class CoreReuseTests(CommandTests):
+    """A75: core-macos's green stands for a later run with exactly its key (app fingerprint and
+    core_fingerprint) and no red for it; otherwise the job runs and its own result decides."""
+
+    GROUPS_GREEN = [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES]
+
+    def plan_core(self, choice, runs, fail=False):
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.plan(choice, call=fake_api(runs, fail=fail), verifier=CORE_VERIFIER, tree=TEST_ONLY,
+                                    now=NOW, late=True)
+        self.assertEqual(code, 0, log.getvalue())
+        return self.outputs(), log.getvalue()
+
+    def gate_core(self, runs, run_id=9):
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(run_id, call=fake_api(runs), verifier=CORE_VERIFIER, tree=TEST_ONLY, now=NOW,
+                                    core=True)
+        return code, log.getvalue()
+
+    def test_classify(self):
+        self.assertEqual(ui_evidence.classify_core(core_job()), "green")
+        # A100 1e (2.12.2026): core-macos runs no load test any more. A green of an older job that ran it
+        # still counts, and a red there stays red (it is a test, no machinery).
+        self.assertNotIn(OLD_LOAD_STEP, ui_evidence.CORE_TEST_STEPS)
+        self.assertEqual(ui_evidence.classify_core(core_job(old_load_test=True)), "green")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True)), "red")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=OLD_LOAD_STEP)), "none")  # no such step
+        # A test step its condition skipped tested nothing (no simulator, say): no green.
+        self.assertEqual(ui_evidence.classify_core(core_job(skipped="Build and test app")), "none")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Core tests (macOS), hard limits")), "red")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Build app and its tests")), "red")
+        timed_out = core_job("failure")
+        timed_out["steps"][3]["conclusion"] = "cancelled"  # the job's time limit stopped a test step
+        self.assertEqual(ui_evidence.classify_core(timed_out), "red")
+        # Machinery (earlier_attempts.py): a simulator that did not boot, no runner, a cancel: no result.
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Fresh simulator (erased and booted)")), "none")
+        self.assertEqual(ui_evidence.classify_core(dict(core_job("failure"), steps=[])), "none")
+        self.assertEqual(ui_evidence.classify_core(dict(core_job(), status="in_progress", conclusion=None)), "none")
+        # A cancel by a newer push: its running step "cancelled", long before the time limit: no result.
+        pushed = core_job("cancelled", end="2026-11-19T11:10:00Z")
+        pushed["steps"][-1]["conclusion"] = "cancelled"
+        self.assertEqual(ui_evidence.classify_core(pushed), "none")
+        # GitHub ends a job its time limit stopped "cancelled", the running step "failure" (S1): red.
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Build and test app",
+                                                            end="2026-11-19T11:50:00Z")), "red")
+        hung = core_job("cancelled", end="2026-11-19T11:50:00Z")  # 50 minutes, whatever step it hung in
+        hung["steps"][-1]["conclusion"] = "cancelled"
+        self.assertEqual(ui_evidence.classify_core(hung), "red")
+        # A step failed before a cancel: the job is red (its tests failed).
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed=OLD_LOAD_STEP, old_load_test=True,
+                                                            end="2026-11-19T11:10:00Z")), "red")
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Core tests (macOS), hard limits",
+                                                            end="2026-11-19T11:10:00Z")), "red")
+
+    def test_results_name_the_core_job_and_read_no_log(self):
+        call = fake_api([])
+        red = core_job("failure", failed="Core tests (macOS), hard limits")
+        entries = ui_evidence.results([run(1, "a" * 40, [red])], logs=ui_evidence.log_reader(call))
+        self.assertEqual([(e["group"], e["app"], e["tests"], e["result"]) for e in entries],
+                         [("core", APP[:12], CORE[:12], "red")])
+        self.assertEqual(call.calls, [])
+
+    def test_job_name_from_ui_yml_is_found(self):
+        with open(os.path.join(ui_groups.ROOT, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        template = re.search(r"\n    name: (Core and app tests hard .*)\n", workflow).group(1)
+        rendered = (template.replace("${{ needs.plan.outputs.core_app }}", "0123456789ab")
+                    .replace("${{ needs.plan.outputs.core_tests }}", "ba9876543210"))
+        self.assertTrue(rendered.startswith(ui_groups.CORE_JOB + " "))
+        self.assertEqual(ui_evidence.JOB_NAME.search(rendered).groups(), ("core", "0123456789ab", "ba9876543210"))
+
+    def test_a_hang_until_the_time_limit_keeps_an_older_green_from_being_reused(self):
+        """Zweitprüfung A75, S1: run 1 tested the key green, run 2 with the same key hung in "Build
+        and test app" until the job's time limit (GitHub: "cancelled"). Run 3 must run the job."""
+        hung = core_job("cancelled", failed="Build and test app", end="2026-11-19T11:50:00Z", job_id=12)
+        runs = [run(2, "a" * 40, [hung], event="pull_request"), run(1, "a" * 40, [core_job(job_id=11)], event="pull_request")]
+        out, log = self.plan_core("auto", runs)
+        self.assertEqual(out["core"], "run", log)
+        # Had run 3 taken the older green anyway (no core job of its own), its gate would be red.
+        code, log = self.gate_core([run(3, "a" * 40, [], event="pull_request")] + runs, run_id=3)
+        self.assertNotEqual(code, 0, log)
+
+    def test_plan_reuses_a_green_for_exactly_this_key(self):
+        # A fix of a UI test (commit b after a): the groups of that file run, core-macos does not.
+        out, log = self.plan_core("auto", [run(1, "a" * 40, self.GROUPS_GREEN[:1] + [core_job()], event="pull_request")])
+        self.assertEqual((out["core"], out["core_app"], out["core_tests"]), ("reuse", APP[:12], CORE[:12]))
+        self.assertIn("UI_PLAN core: reuse: green for this app and core test code in [run 1", log)
+        self.assertIn(f"{ui_groups.CORE_JOB} [core app {APP[:12]} tests {CORE[:12]}]: reuse", self.read(self.summary))
+
+    def test_plan_runs_it_otherwise(self):
+        red = core_job("failure", failed="Core tests (macOS), hard limits", end="2026-11-19T10:00:00Z")
+        old = core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T10:00:00Z")
+        cases = {
+            "no result yet": [run(1, "a" * 40, self.GROUPS_GREEN)],
+            "red for this key, also before a green": [run(1, "a" * 40, [red]), run(2, "b" * 40, [core_job()])],
+            "red in the load test of a job from before A100 1e": [run(1, "a" * 40, [old]), run(2, "b" * 40, [core_job()])],
+            "green with another core key": [run(1, "o" * 40, [core_job(tests=CORE_OTHER)])],
+            "green whose name does not match its commit": [run(1, "o" * 40, [core_job()])],
+            "green of another app": [run(1, "c" * 40, [core_job(app="f" * 64)])],
+            "no test ran": [run(1, "a" * 40, [core_job(skipped="Screen images in German")])],
+        }
+        logs = {}
+        for why, runs in cases.items():
+            with self.subTest(why=why):
+                if os.path.exists(self.output):
+                    os.remove(self.output)
+                out, logs[why] = self.plan_core("auto", runs)
+                self.assertEqual(out["core"], "run", logs[why])
+                self.assertEqual(out["core_tests"], CORE[:12])
+        self.assertIn("UI_PLAN core: runs: red for this key in [run 1", logs["red for this key, also before a green"])
+        self.assertIn("UI_PLAN core: runs: no green for this app and core test code yet", logs["no result yet"])
+        # Not auto, or the API down: it runs, and the run's own result decides.
+        for choice, fail in (("all", False), ("auto", True)):
+            with self.subTest(choice=choice, fail=fail):
+                os.remove(self.output)
+                out, log = self.plan_core(choice, [run(1, "a" * 40, [core_job()])], fail=fail)
+                self.assertEqual(out["core"], "run")
+                self.assertIn("UI_PLAN core: runs (choice not auto", log)
+
+    def test_no_core_output_without_core_macos(self):
+        # A draft, a quick run, the night, TestFlight: ui.yml gives no --late, and core-macos does not run.
+        self.plan("auto", [run(1, "a" * 40, [core_job()])])
+        self.assertNotIn("core", self.outputs())
+
+    def test_a_reused_core_holds_no_group_back(self):
+        from unittest import mock
+        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
+                mock.patch.object(ui_evidence, "MAC_GROUPS", 0):
+            out, _ = self.plan_core("auto", [run(1, "a" * 40, [core_job()])])
+            self.assertEqual((out["core"], out["late_count"]), ("reuse", "0"))
+            os.remove(self.output)
+            out, _ = self.plan_core("auto", [run(1, "o" * 40, [core_job(tests=CORE_OTHER)])])
+            self.assertEqual((out["core"], out["late_count"]), ("run", "1"))
+
+    def test_gate_takes_this_runs_job_when_it_ran_here(self):
+        groups = run(1, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        older_green = run(2, "a" * 40, [core_job(end="2026-11-19T09:00:00Z")])
+        cases = {
+            (0, "green here"): [groups, run(9, "b" * 40, [core_job()])],
+            # A red elsewhere for the key only stops a reuse; here the job of this run decides (as before A75).
+            (0, "green here, red elsewhere"): [groups, run(3, "a" * 40, [core_job("failure", failed="Build and test app")]),
+                                               run(9, "b" * 40, [core_job()])],
+            (1, "red here, green elsewhere"): [groups, older_green,
+                                               run(9, "b" * 40, [core_job("failure", failed="Core tests (macOS), hard limits")])],
+            # "Re-run failed jobs" after a red test never turns it green (earlier_attempts.py and here).
+            (1, "red, then green in attempt 2"): [groups, run(9, "b" * 40, [
+                core_job("failure", failed="Build and test app", job_id=91, end="2026-11-19T10:00:00Z"),
+                core_job(job_id=92, attempt=2)])],
+            # Machinery in attempt 1 (the simulator did not boot), green in attempt 2: green.
+            (0, "machinery, then green"): [groups, run(9, "b" * 40, [
+                core_job("failure", failed="Fresh simulator (erased and booted)", job_id=93, end="2026-11-19T10:00:00Z"),
+                core_job(job_id=94, attempt=2)])],
+        }
+        for (expected, why), runs in cases.items():
+            with self.subTest(why=why):
+                code, log = self.gate_core(runs)
+                self.assertEqual(code, expected, log)
+        code, log = self.gate_core(cases[(1, "red here, green elsewhere")])
+        self.assertIn(f"::error title={ui_groups.CORE_JOB}::red for this app and this test code", log)
+
+    def test_gate_checks_a_reused_green_again(self):
+        groups = run(1, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        code, log = self.gate_core([groups, run(2, "a" * 40, [core_job()]), run(9, "b" * 40, [])])
+        self.assertEqual(code, 0, log)
+        self.assertIn(f"::notice title={ui_groups.CORE_JOB} reused::green for this app and test code", log)
+        self.assertIn("core reused from run 2", self.outputs()["text"])
+        # A red for the key since the plan reused it, or no green at all: not green.
+        red = run(3, "a" * 40, [core_job("failure", failed="Build and test app", end="2026-11-19T13:00:00Z")])
+        old = run(4, "a" * 40, [core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T13:00:00Z")])
+        for why, runs in {"red since": [groups, run(2, "a" * 40, [core_job()]), red, run(9, "b" * 40, [])],
+                          "red since, in the load test of a job from before A100 1e":
+                              [groups, run(2, "a" * 40, [core_job()]), old, run(9, "b" * 40, [])],
+                          "no green": [groups, run(9, "b" * 40, [])]}.items():
+            with self.subTest(why=why):
+                self.assertEqual(self.gate_core(runs)[0], 1)
+        # Without --core (TestFlight, quick, night, a draft) core-macos is not checked here.
+        self.assertEqual(self.gate([groups, run(9, "b" * 40, [])], verifier=CORE_VERIFIER)[0], 0)
+
+    def test_command_line(self):
+        for wrong in (["--quick"], ["--smoke-only"], ["--stress", "10000-15", "--stress-only"]):
+            with self.subTest(args=wrong):
+                with contextlib.redirect_stdout(io.StringIO()) as log:
+                    self.assertEqual(ui_evidence.main(["gate", "--core", *wrong]), 1)
+                self.assertIn("--core is for a full run with core-macos", log.getvalue())
+
+
+class CoreJobsOfRealRunsTests(unittest.TestCase):
+    """classify_core on real core-macos jobs (fixtures/a75/core-jobs.json: GitHub's answers, cut to
+    the fields it reads). Rule of 30.11.2026 (Z26): a new check is tested on real output, green and
+    red. A job from before a test step existed, or one that got no Mac, is no result."""
+
+    def test_real_jobs(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "core-jobs.json"),
+                  encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        expected = {"green_46540643115": "green", "green_before_the_screen_images_step_46336722674": "none",
+                    "red_test_46341539415": "red", "red_build_46324982847": "red", "no_mac_46443587120_attempt_1": "none"}
+        self.assertEqual({name: ui_evidence.classify_core(job) for name, job in jobs.items()}, expected)
+
+    def time_limit_job(self, name):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "time-limit-jobs.json"),
+                  encoding="utf-8") as f:
+            return json.load(f)["jobs"][name]
+
+    def test_a_real_job_that_waited_long_for_a_mac_is_no_result(self):
+        """Zweitprüfung A75, Runde 2, N2: no runner for 54.7 minutes, then cancelled; GitHub gives no
+        steps and started_at = created_at. The wait is no hang (earlier_attempts.py: machinery)."""
+        job = self.time_limit_job("no_mac_142037310657")
+        self.assertEqual((job["conclusion"], job["steps"], job["started_at"]), ("cancelled", [], job["created_at"]))
+        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
+        self.assertEqual(ui_evidence.classify_core(job), "none")
+        waited = dict(core_job("cancelled", end="2026-11-19T12:23:00Z"), steps=[])  # 83 minutes without a Mac
+        self.assertEqual(ui_evidence.classify_core(waited), "none")
+
+    def test_a_real_job_its_time_limit_stopped_is_red(self):
+        """Zweitprüfung A75, S1: GitHub's own answer for a job that ran into its time limit."""
+        job = self.time_limit_job("timed_out_141422545063")
+        self.assertEqual(job["conclusion"], "cancelled")
+        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
+        self.assertEqual(ui_evidence.classify_core(job), "red")
+        # Without its times (the failed test step alone) it is red as well; a push's cancel is not.
+        self.assertEqual(ui_evidence.classify_core({k: v for k, v in job.items() if not k.endswith("_at")}), "red")
+        pushed = dict(job, completed_at=job["started_at"],
+                      steps=[dict(s, conclusion="cancelled") if s["conclusion"] == "failure" else s for s in job["steps"]])
+        self.assertEqual(ui_evidence.classify_core(pushed), "none")
+
+
+class Build53Tests(unittest.TestCase):
+    """Build 53 (TestFlight daily build, small gate, run 46803029597, 2.12.2026) uploaded nothing: the only failure of
+    flow-full was the text of a Z38 entry in .github/ui-report-only.json, but testflight.yml skipped its UI gate, as the
+    UI flow had a red job (test_workflows.py, Build53GateTests). fixtures/b53: GitHub's answers for that run, cut to the
+    fields read here, and the lines of the flow-full job's log that reported_only and red_in_log read (the whole log has
+    4 MB; both functions give the same answer for it). Rule Z26: real output, green and red case."""
+
+    FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "b53")
+    FLOW_FULL_JOB = 143216838205
+    # The entry as it stood in the list (since 2026-12-01, so it held on 2.12.).
+    ENTRY = {"test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+             "failure": "Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.",
+             "jobs": [142408242522, 142475846097], "finding": "Z38 (drittes Mal an derselben Stelle, neuer Text)",
+             "evidence": "Lauf 46577810046 Job 142408242522 und Lauf 46598542614 Job 142475846097",
+             "since": "2026-12-01 Karte"}
+    # When the gate would have run: the stress pass, the last job it waits for, ended at 05:08:57.
+    WHEN = datetime(2026, 12, 2, 5, 9, tzinfo=timezone.utc)
+    APP = "9ea256c463da"
+    TESTS = {"flow-full": "6a4d04085ab1", "contrast": "733ef400ddfb", "stress-10000-15": "da768803d7b6"}
+
+    def setUp(self):
+        with open(os.path.join(self.FIXTURES, "testflight-46803029597.json"), encoding="utf-8") as f:
+            fixture = json.load(f)
+        self.testflight_run, self.jobs = fixture["run"], fixture["jobs"]
+        with open(os.path.join(self.FIXTURES, "flow-full-143216838205.txt"), encoding="utf-8") as f:
+            self.log = f.read()
+
+    def found(self, entries, log=None, jobs=None):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with open(path, "w") as f:
+                json.dump({"entries": entries}, f)
+            logs = {self.FLOW_FULL_JOB: self.log if log is None else log}
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                return ui_evidence.results([(self.testflight_run, jobs or self.jobs)], logs=logs.get, now=self.WHEN)
+
+    def decisions(self, found):
+        verifier = FakeVerifier({self.testflight_run["head_sha"]: (self.APP, self.TESTS)})
+        return {group: ui_evidence.decide(group, self.APP, tests, found, verifier) for group, tests in self.TESTS.items()}
+
+    def test_the_red_that_the_list_covers_counts_as_reported_and_the_small_gate_is_green(self):
+        found = self.found([self.ENTRY])
+        self.assertEqual({e["group"]: e["result"] for e in found},
+                         {"flow-full": "reported", "contrast": "green", "stress-10000-15": "green"})
+        self.assertIn("Z38", next(e["log"] for e in found if e["group"] == "flow-full"))
+        decided = self.decisions(found)
+        self.assertEqual({group: d["state"] for group, d in decided.items()},
+                         {"flow-full": "green", "contrast": "green", "stress-10000-15": "green"})
+        self.assertEqual(decided["flow-full"]["evidence"]["job_id"], self.FLOW_FULL_JOB)
+
+    def test_without_the_entry_or_with_any_other_failure_the_small_gate_is_red(self):
+        crash = self.log.replace("UI_RESULT flow-full fail", "UI_CRASH_REPORT Albumist-2026-12-02.ips\nUI_RESULT flow-full fail")
+        other = self.log.replace(
+            "Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' passed",
+            "<unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried] : "
+            "XCTAssertTrue failed - The plan was not left\nTest Case '-[AlbumistUITests.AlbumistFlowUITests "
+            "test5_InterruptedPlanCanBeLeftAndRetried]' failed")
+        self.assertNotEqual(other, self.log)
+        for entries, log in (([], None), ([self.ENTRY], crash), ([self.ENTRY], other),
+                             ([dict(self.ENTRY, since="2026-11-25 Karte")], None)):  # expired on 1.12.
+            with self.subTest(entries=len(entries), changed=log is not None):
+                found = self.found(entries, log)
+                self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "red")
+                self.assertEqual(self.decisions(found)["flow-full"]["state"], "red")
+
+    def flow_full(self, log):
+        found = self.found([self.ENTRY], log)
+        result = next(e["result"] for e in found if e["group"] == "flow-full")
+        self.assertEqual(self.decisions(found)["flow-full"]["state"], "green" if result == "reported" else "red")
+        return result
+
+    def test_a_red_that_no_failed_test_shows_stays_red_beside_the_listed_failure(self):
+        # A103, reviewer A, Ü1 (2.12.2026): ui_tests.py makes a group red without a failed test for a new finding of the
+        # Main Thread Checker or a hang (quality gate, hang-gate.json mode "fail"), for a SwiftUI navigation error, and
+        # its report may be cut. Beside the listed Z38 failure each of these counted as reported (small gate green).
+        # The lines as ui_tests.py prints them; "::error::" shows as "##[error]" in GitHub's job log.
+        before = "2026-12-02T05:00:18.3834840Z UI_RESULT flow-full fail"
+        self.assertIn(before, self.log)
+        mtc = ("2026-12-02T05:00:12.0000000Z UI_MTC flow-full 1x (new) -[UIView setNeedsLayout] @ Albumist AppModel.apply()\n"
+               "2026-12-02T05:00:12.0000001Z ##[error]1 report(s) of UI work off the main thread (UI_MTC lines)\n"
+               "2026-12-02T05:00:12.0000002Z UI_QUALITY_GATE flow-full red (hangs 0, Main Thread Checker 1)\n")
+        for extra in (mtc, "UI_QUALITY_GATE flow-full red (hangs 1, Main Thread Checker 0)\n",
+                      "2026-12-02T05:00:12.0000000Z ##[error]SwiftUI navigation warning in the UI run (a link leads nowhere)\n",
+                      "::error::SwiftUI navigation warning in the UI run (a link leads nowhere)\n",
+                      "2026-12-02T05:00:11.0500000Z UI_REPORT_CUT first: more than 15000 lines\n"):
+            with self.subTest(extra=extra[:60]):
+                self.assertEqual(self.flow_full(self.log.replace(before, extra + before)), "red")
+        # A workflow's script that only names such a line (GitHub shows it in the job log, in colour) changes nothing,
+        # and nor does a quality gate that stayed green.
+        for extra in ("2026-12-02T05:00:12.0000000Z \x1b[36;1mgrep -E 'UI_QUALITY_GATE \\S+ red|UI_REPORT_CUT' out.txt\x1b[0m\n",
+                      "UI_MTC_STATE flow-full launches with the checker 6, without 0, probe seen\n",
+                      "UI_MTC flow-full 2x (known: Apple's own MapKit) -[UIView layoutIfNeeded] @ MapKit\n"):
+            with self.subTest(extra=extra[:60]):
+                self.assertEqual(self.flow_full(self.log.replace(before, extra + before)), "reported")
+
+    def test_every_reason_of_the_red_pass_must_come_from_the_listed_failure(self):
+        # The verdict line of the real pass: four reasons of the failed test lines and the result bundle's text of the
+        # listed failure. Any other reason (a failure that only the result bundle shows, an unreadable bundle, a failed
+        # test without a message, XCTest losing the app, a crash report) or another red pass keeps the job red.
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        self.assertTrue(verdict.endswith("; result bundle: " + self.ENTRY["failure"] + ")"))
+        for reason in ("result bundle: XCTAssertEqual failed: (\"19\") is not equal to (\"20\")",
+                       "result bundle not readable (xcresulttool: no such file)",
+                       "result bundle: test5_InterruptedPlanCanBeLeftAndRetried() Failure without a message",
+                       "the app was lost at launch (XCTest lost the app)", "crash report Albumist-2026-12-02.ips"):
+            with self.subTest(reason=reason):
+                self.assertEqual(self.flow_full(self.log.replace(verdict, verdict[:-1] + "; " + reason + ")")), "red")
+        issue = self.log.replace(verdict, verdict.replace("failures counted", "failures counted; an issue was recorded"))
+        self.assertEqual(self.flow_full(issue), "red")
+        cut = self.log.replace(verdict, verdict[:verdict.index(" (")])  # a red verdict without reasons
+        self.assertEqual(self.flow_full(cut), "red")
+        # A phase without a result beside it (round 1, K3: a "fail" is never repeated, so not "retry: infra" here).
+        later = "2026-12-02T05:00:12.0000000Z UI_VERDICT flow-full contrast: infra (contrast phase not started (3 min left))"
+        self.assertEqual(self.flow_full(self.log.replace(verdict, verdict + "\n" + later)), "red")
+        # A green pass beside it, the bundle text with XCTest's prefix or with blanks at its ends (K2), and a failure
+        # text with "; " in it pass.
+        green = "2026-12-02T05:00:12.0000000Z UI_VERDICT flow-full contrast: pass"
+        self.assertEqual(self.flow_full(self.log.replace(verdict, verdict + "\n" + green)), "reported")
+        prefixed = self.log.replace(verdict, verdict.replace("result bundle: ", "result bundle: failed - "))
+        self.assertEqual(self.flow_full(prefixed), "reported")
+        blanks = self.log.replace(verdict, verdict[:-1] + "  )")
+        self.assertEqual(self.flow_full(blanks), "reported")
+        semicolon = "Failed to swipe left Target Application 'app.albumist.ios'; Timed out while evaluating UI query."
+        with_semicolon = self.log.replace(self.ENTRY["failure"], semicolon)
+        found = self.found([dict(self.ENTRY, failure=semicolon)], with_semicolon)
+        self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "reported")
+
+    def test_a_long_failure_is_matched_by_the_parts_the_result_bundle_and_the_live_line_keep(self):
+        # ui_tests.py keeps REPORT_ONLY_BUNDLE_CUT characters of a message in the result bundle's reason and LIVE_CUT of
+        # the failure's line in its copy at once (UI_LIVE); the pass's report prints the whole line. Second review of
+        # Ü1, M4: the test before carried the whole line live, which ui_tests.py never prints, so in a real log a listed
+        # text of more than about 230 characters was always red.
+        import ui_tests
+        cut, live_cut = ui_evidence.REPORT_ONLY_BUNDLE_CUT, ui_tests.LIVE_CUT
+        long = self.ENTRY["failure"] + " The query was: " + "Descendants matching type Cell, " * 8
+        self.assertGreater(len(long), cut)
+        tree = {"testNodes": [{"nodeType": "Test Case", "name": "test1b_AtlasLibrarySearch()", "result": "Failed",
+                               "children": [{"nodeType": "Failure Message", "name": long}]}]}
+        self.assertEqual(ui_tests.bundle_findings(tree), ["result bundle: " + long[:cut]])
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        error = "<unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : "
+        self.assertGreater(len(error + long), live_cut)
+        lines = self.log.replace(verdict, verdict.replace(self.ENTRY["failure"], long[:cut])).splitlines()
+        self.assertTrue(lines[0].endswith(" UI_LIVE " + error + self.ENTRY["failure"]), lines[0])
+        self.assertTrue(lines[5].endswith("Z " + error + self.ENTRY["failure"]), lines[5])
+
+        def with_lines(live_line, pass_line):
+            changed = list(lines)
+            changed[0] = lines[0][:lines[0].index(" UI_LIVE ") + 1] + "UI_LIVE " + live_line
+            changed[5] = lines[5][:lines[5].index(error)] + pass_line
+            found = self.found([dict(self.ENTRY, failure=long)], "\n".join(changed) + "\n")
+            return next(e["result"] for e in found if e["group"] == "flow-full")
+        # As ui_tests.py prints them: the live line cut, the pass's line whole.
+        self.assertEqual(with_lines((error + long)[:live_cut], error + long), "reported")
+        # The pass's line differs from the listed text after the cut, or the live line is no cut copy: red.
+        self.assertEqual(with_lines((error + long)[:live_cut], error + long[:-5] + "Other"), "red")
+        self.assertEqual(with_lines((error + long)[:live_cut - 1], error + long), "red")
+        # A cut bundle text that differs from the listed failure: red.
+        other = long[:cut - 5] + "Other"
+        found = self.found([dict(self.ENTRY, failure=long)], self.log.replace(verdict, verdict.replace(self.ENTRY["failure"], other))
+                           .replace(self.ENTRY["failure"] + "\n", long + "\n"))
+        self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "red")
+
+    def test_a_job_stopped_before_its_verdict_gives_no_result(self):
+        # Second review of Ü1, S1: Build 53's flow-full as if cancelled at 04:58 (a push to the pull request, by hand) or
+        # its runner lost: the Z38 failure had been in the log since 04:50:40 (UI_LIVE), test5 and the three
+        # PerformanceUITests never ended, no verdict line, no UI_RESULT. Before, the entry made it "reported", green for
+        # the key. Now it is no result: the listed failure counts for nothing and the rest never ran. Without the entry,
+        # or with an unlisted failure shown live, it stays red as before.
+        live = "\n".join(self.log.splitlines()[:2]) + "\n2026-12-02T04:58:00.0000000Z ##[error]The operation was canceled.\n"
+        stopped = [dict(job, conclusion="cancelled", steps=[dict(step, conclusion="cancelled") if step["name"] == "Run UI tests"
+                                                            else step for step in job["steps"]])
+                   if job["id"] == self.FLOW_FULL_JOB else job for job in self.jobs]
+        # A runner lost in the middle of the step: GitHub leaves it started, without a conclusion.
+        lost = [dict(job, steps=[dict(step, conclusion=None, started_at="2026-12-02T04:31:02Z") if step["name"] == "Run UI tests"
+                                 else step for step in job["steps"]]) if job["id"] == self.FLOW_FULL_JOB else job for job in self.jobs]
+        # ui_tests.py itself stopped (a traceback) before its last line.
+        traceback = self.log.replace("UI_RESULT flow-full fail", "Traceback (most recent call last):\n  File \"ui_tests.py\"")
+        for jobs, log in ((stopped, live), (lost, live), (self.jobs, traceback)):
+            with self.subTest(conclusion=next(j["conclusion"] for j in jobs if j["id"] == self.FLOW_FULL_JOB), log=len(log)):
+                self.assertEqual(ui_evidence.classify(next(j for j in jobs if j["id"] == self.FLOW_FULL_JOB)), "red")
+                found = next(e for e in self.found([self.ENTRY], log, jobs) if e["group"] == "flow-full")
+                self.assertEqual((found["result"], found["log"]), ("none", "stopped before its verdict, after listed failures only"))
+                self.assertNotEqual(self.decisions(self.found([self.ENTRY], log, jobs))["flow-full"]["state"], "green")
+                self.assertEqual(next(e["result"] for e in self.found([], log, jobs) if e["group"] == "flow-full"), "red")
+                other = log.replace(self.ENTRY["failure"], "XCTAssertTrue failed - The plan was not left", 1)
+                self.assertEqual(next(e["result"] for e in self.found([self.ENTRY], other, jobs) if e["group"] == "flow-full"), "red")
+
+    def test_a_pass_stopped_at_the_jobs_deadline_stays_red(self):
+        # Second review of Ü1, M1: ui_tests.py stops a pass at the job's deadline between two tests (or with one hanging)
+        # and says so only in an error line; the verdict line then names the real reasons alone. Beside the listed
+        # failure that counted as reported, though the tests after the stop never ran. In GitHub's job log and in the
+        # output the job keeps (ui-tests-out.txt).
+        before = "2026-12-02T05:00:11.0431350Z UI_VERDICT flow-full first: fail"
+        self.assertIn(before, self.log)
+        for extra in ("2026-12-02T05:00:11.0400000Z ##[error]The first pass did not end before the job's deadline; no test was "
+                      "running, stopped.\n",
+                      "::error title=UI flow-full::The first pass did not end before the job's deadline; no test was running, "
+                      "stopped.\n",
+                      "##[error]The retry pass did not end before the job's deadline (AlbumistFlowUITests/test5_Interrupted"
+                      "PlanCanBeLeftAndRetried hangs); stopped.\n"):
+            with self.subTest(extra=extra[:60]):
+                self.assertEqual(self.flow_full(self.log.replace(before, extra + before)), "red")
+
+    def test_reasons_over_several_lines_stay_red(self):
+        # Second review of Ü1, M2: XCUITest messages and xcresulttool's output can hold line breaks, and ui_tests.py
+        # prints the reasons as they are. A verdict line whose reasons go on in the next line explains nothing.
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        for reasons in ("result bundle: Failed to swipe left Target Application 'app.albumist.ios':\n    Timed out while "
+                        "evaluating UI query.",
+                        "result bundle: No matches found for Button (identifier: x)\n    from input {(\n    Button\n)}",
+                        "result bundle not readable (xcresulttool: error\nsecond line)"):
+            with self.subTest(reasons=reasons[:40]):
+                split = verdict[:verdict.index("result bundle: ")] + reasons + ")"
+                self.assertEqual(self.flow_full(self.log.replace(verdict, split)), "red")
+
+    def test_an_allowed_repeat_replaces_the_retry_verdict(self):
+        # Second review of Ü1, M3: after a simulator failure ui_tests.py repeats the tests that did not pass once
+        # (docs/TESTFLIGHT.md, "Erlaubte Wiederholungen"); the repeat's verdict replaces the "retry" of the pass. If the
+        # repeat shows only the listed failure, the job is reported; without a repeat, or a repeat after a late launch
+        # that is not green (the table: red), it stays red.
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        stamp = verdict[:verdict.index(" UI_VERDICT ") + 1]
+        first = stamp + "UI_VERDICT flow-full first: retry (simulator not booted)\n"
+        repeat = self.log.replace(verdict, verdict.replace(" first: fail ", " retry: fail "))
+        self.assertEqual(self.flow_full(first + repeat), "reported")
+        contrast = self.log.replace(verdict, verdict + "\n" + stamp + "UI_VERDICT flow-full contrast: retry (simulator not booted)\n"
+                                    + verdict.replace(" first: fail ", " contrast-retry: fail "))
+        self.assertEqual(self.flow_full(contrast), "reported")
+        for after in ("UI_VERDICT retry skipped: 3 min left before the job's deadline, too little for an erase and a repeat",
+                      "UI_VERDICT retry impossible: the simulator did not come back after the erase",
+                      "UI_VERDICT flow-full: every selected test passed, nothing to repeat; the failed pass stays red"):
+            with self.subTest(after=after[:40]):
+                alone = self.log.replace(verdict, verdict + "\n" + stamp + "UI_VERDICT flow-full contrast: retry (simulator not "
+                                         "booted)\n" + stamp + after)
+                self.assertEqual(self.flow_full(alone), "red")
+        late = first.replace("(simulator not booted)", "(the app launched late (XCTest waited 60 s))")
+        counted = repeat.replace(" retry: fail (", " retry: fail (the repeat after a late launch was not green either (counted "
+                                                    "as red); ")
+        self.assertEqual(self.flow_full(late + counted), "red")
+
+    def test_its_ui_flow_had_no_other_red_job_and_ran_both_groups_of_the_small_gate(self):
+        # gate --ui-red (second review round 1, S1) reads the jobs of the run's UI flow: in Build 53 every job besides
+        # the two group jobs passed or was skipped (plan, build; known red, summary, verdict and the unused matrix
+        # entry skipped), so only flow-full's own red is left, which the list covers.
+        call = fake_api([(self.testflight_run, self.jobs)])
+        self.assertEqual(ui_evidence.ui_flow_check(self.testflight_run["id"], "UI flow", call),
+                         ([], {"flow-full": "failure", "contrast": "success"}))
+        # A red UI build in the same run blocks; the stress pass (another called workflow) is not the UI flow.
+        built = [dict(j, conclusion="failure") if j["name"] == "UI flow / UI build" else j for j in self.jobs]
+        reds, _ = ui_evidence.ui_flow_check(self.testflight_run["id"], "UI flow", fake_api([(self.testflight_run, built)]))
+        self.assertEqual(reds, ["UI flow / UI build: failure in this run"])
+        stress = [dict(j, conclusion="failure") if j["name"].startswith("Stress pass / ") else j for j in self.jobs]
+        self.assertEqual(ui_evidence.ui_flow_check(self.testflight_run["id"], "UI flow",
+                                                   fake_api([(self.testflight_run, stress)]))[0], [])
+        # The fast gate's smoke test did not run in Build 53 (one skipped job, no jobs of its own): that blocks.
+        reds, here = ui_evidence.ui_flow_check(self.testflight_run["id"], "UI smoke test (fast gate)", call)
+        self.assertEqual((reds, here), ([f"UI smoke test (fast gate): none of its jobs listed for run {self.testflight_run['id']}"], {}))
+
+
+class UiRedGateTests(unittest.TestCase):
+    """gate --ui-red (Build 53, 2.12.2026; second review round 1, S1). testflight.yml runs its UI gate after a red UI
+    flow too, so that a red the report-only list covers counts as reported. Then only such a red may stand: every other
+    job of the flow passed or was skipped, and a group whose job was planned in this run counts only with that job
+    (green or reported), never with an older green of the same key (here the full run of the pull request before the
+    merge, run 2). The cases of S1 (a simulator that did not boot, no test result, the retry record lost, a red UI
+    build) and a job without a runner are red; the same runs without --ui-red show what the review found."""
+
+    TF = 9
+    ENTRY = {"test": "AccessibilityUITests/test2_EnglishMainScreens",
+             "failure": "en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry", "finding": "A28",
+             "evidence": "jobs 141323131322, 141398073012", "jobs": [141323131322, 141398073012], "since": "2026-11-29 App/Bau"}
+    LISTED = ("x/AccessibilityUITests.swift:591: error: -[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens] : "
+              "failed - en plan lower: 1 accessibility finding(s): contrast audit hung after its one retry\n"
+              "Test Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' failed (1526.907 seconds).\n"
+              "UI_RESULT small fail\n")
+    OTHER = ("<unknown>:0: error: -[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion] : "
+             "Failed to launch app\nTest Case '-[AlbumistUITests.AccessibilityUITests "
+             "test3_LargestTextDarkModeReduceMotion]' failed (996.4 seconds).\n")
+    # The other jobs of ui.yml as a TestFlight run lists them (fixtures/b53).
+    FLOW = {"UI plan (which groups run)": "success", "UI build": "success", "Dependabot: UI by hand": "skipped",
+            "UI known red (verdict will be red)": "skipped", "UI summary (retries and flaky tests)": "skipped",
+            "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]": "skipped"}
+    # The full run of the pull request before the merge: every group green for exactly this key.
+    BEFORE = run(2, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g], job_id=200 + i, end="2026-11-30T09:00:00Z")
+                               for i, g in enumerate(NAMES)], event="pull_request", created="2026-11-30T08:00:00Z")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.output = os.path.join(folder.name, "out")
+        listed = os.path.join(folder.name, "ui-report-only.json")
+        with open(listed, "w") as f:
+            json.dump({"entries": [self.ENTRY]}, f)
+        for patch in (mock.patch.dict(os.environ, GITHUB_OUTPUT=self.output, GITHUB_STEP_SUMMARY=os.path.join(folder.name, "s")),
+                      mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", listed),
+                      mock.patch.object(ui_evidence.time, "sleep", lambda s: None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    @staticmethod
+    def group(group, conclusion="success", step="success", job_id=None, attempt=1, end="2026-11-30T11:00:00Z"):
+        """A group job of this run's UI flow (40 minutes long: not stopped by its time limit)."""
+        started = (datetime.fromisoformat(end.replace("Z", "+00:00")) - timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return dict(job(group, conclusion, step, job_id=job_id, end=end, tests=TEST_ONLY_FPS[group], prefix="UI flow / "),
+                    run_attempt=attempt, started_at=started)
+
+    def this_run(self, *jobs, flow=None):
+        """This TestFlight run: the group jobs given and the other jobs of its UI flow (FLOW, changed by `flow`)."""
+        other = dict(self.FLOW, **(flow or {}))
+        listed = [{"id": 950 + i, "name": f"UI flow / {n}", "conclusion": c, "status": "completed", "run_attempt": 1,
+                   "started_at": "2026-11-30T10:00:00Z", "completed_at": "2026-11-30T10:10:00Z", "steps": [],
+                   "html_url": "https://example/job/flow"} for i, (n, c) in enumerate(other.items())]
+        return run(self.TF, "b" * 40, list(jobs) + listed, workflow="testflight.yml", created="2026-11-30T10:00:00Z")
+
+    def gate(self, runs, ui_red="UI flow", only="full small", logs=None):
+        if os.path.exists(self.output):
+            os.remove(self.output)
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(self.TF, call=fake_api(runs, logs=logs), verifier=VERIFIER, tree=TEST_ONLY,
+                                    now=WITHIN_WEEK, only=only, ui_red=ui_red)
+        with open(self.output, encoding="utf-8") as f:
+            return code, f.read().strip(), log.getvalue()
+
+    def test_a_red_the_list_covers_is_reported_and_the_tag_text_says_so(self):
+        here = self.this_run(self.group("full", job_id=301), self.group("small", "failure", "failure", job_id=302))
+        code, text, log = self.gate([self.BEFORE, here], logs={302: self.LISTED})
+        self.assertEqual(code, 0, log)
+        self.assertIn("full here; small here (red, reported only)", text)
+        self.assertIn("UI_REPORT_ONLY small 302", log)
+        # The tag's text says it with a green UI flow too (second review round 1, K1: no test read it).
+        code, text, _ = self.gate([self.BEFORE, here], ui_red="", logs={302: self.LISTED})
+        self.assertEqual(code, 0)
+        self.assertIn("small here (red, reported only)", text)
+        # Any other failure next to the listed one stays red, also with the green of run 2.
+        code, text, _ = self.gate([self.BEFORE, here], logs={302: self.LISTED + self.OTHER})
+        self.assertEqual(code, 1)
+        self.assertIn("small red", text)
+
+    def test_s1_a_red_the_list_does_not_cover_never_takes_the_older_green(self):
+        no_result = self.group("small", "failure", job_id=302)
+        no_result["steps"].append({"name": "No test result (simulator or XCTest failed in every pass)", "conclusion": "failure"})
+        record = self.group("small", "failure", job_id=302)
+        record["steps"].append({"name": "Keep the retry record for the run summary (second try)", "conclusion": "failure"})
+        skipped = {g: dict(self.group(g, job_id=301 + i), conclusion="skipped", steps=[]) for i, g in enumerate(("full", "small"))}
+        cases = {
+            "simulator did not boot": (self.this_run(self.group("full", job_id=301), self.group("small", "boot", job_id=302)),
+                                       "small missing"),
+            "no test result": (self.this_run(self.group("full", job_id=301), no_result), "small missing"),
+            "retry record lost": (self.this_run(self.group("full", job_id=301), record), "small missing"),
+            # GitHub ends a job no runner took as cancelled, without steps (fixtures/requeue).
+            "no runner": (self.this_run(self.group("full", job_id=301),
+                                          dict(self.group("small", "cancelled", job_id=302), steps=[])), "small missing"),
+            "UI build red, groups skipped": (self.this_run(skipped["full"], skipped["small"], flow={"UI build": "failure"}),
+                                             "UI flow / UI build: failure in this run"),
+            "UI build red, no group job": (self.this_run(flow={"UI build": "failure"}), "UI flow / UI build: failure in this run"),
+            # No runner for the UI build: cancelled, without steps; its groups skipped (second review of Build 53,
+            # round 2, N5: no test held a cancelled job of the flow other than a group's).
+            "UI build without a runner": (self.this_run(skipped["full"], skipped["small"], flow={"UI build": "cancelled"}),
+                                          "UI flow / UI build: cancelled in this run"),
+            "UI plan red": (self.this_run(flow={"UI plan (which groups run)": "failure"}),
+                            "UI flow / UI plan (which groups run): failure in this run"),
+        }
+        for case, (here, why) in cases.items():
+            with self.subTest(case):
+                code, text, log = self.gate([self.BEFORE, here])
+                self.assertEqual(code, 1, f"{case}: {text}")
+                self.assertIn(why, text)
+                if why == "small missing":
+                    self.assertNotIn("small reused", text)
+                self.assertIn("::error title=", log)
+                # What the review found: without --ui-red the green of run 2 stood in (and the upload ran).
+                code, text, _ = self.gate([self.BEFORE, here], ui_red="")
+                self.assertEqual(code, 0, case)
+                self.assertIn("reused from run 2", text)
+        # A group job without a green result says why the older green does not count.
+        log = self.gate([self.BEFORE, cases["no runner"][0]])[2]
+        self.assertIn("its job in this run ended cancelled without a green result", log)
+
+    def test_a_group_this_run_did_not_plan_may_still_be_reused(self):
+        # The plan of the UI flow reused full (green for this key in run 2), only small ran here, red and listed.
+        here = self.this_run(self.group("small", "failure", "failure", job_id=302))
+        code, text, _ = self.gate([self.BEFORE, here], logs={302: self.LISTED})
+        self.assertEqual(code, 0)
+        self.assertIn("full reused from run 2 (bbbbbbb); small here (red, reported only)", text)
+        # Without that green, full has no result: red.
+        self.assertEqual(self.gate([here], logs={302: self.LISTED})[0], 1)
+
+    def test_a_red_of_the_key_anywhere_still_blocks(self):
+        red = run(3, "b" * 40, [dict(job("small", "failure", "failure", tests=TEST_ONLY_FPS["small"], job_id=203,
+                                         end="2026-11-30T09:30:00Z"), started_at="2026-11-30T09:00:00Z")],
+                  event="pull_request", created="2026-11-30T09:00:00Z")
+        here = self.this_run(self.group("full", job_id=301), self.group("small", "failure", "failure", job_id=302))
+        code, text, _ = self.gate([self.BEFORE, red, here], logs={302: self.LISTED, 203: self.OTHER})
+        self.assertEqual(code, 1)
+        self.assertIn("small red", text)
+
+    def test_another_group_of_the_flow_counts_only_when_its_job_did_not_pass(self):
+        here = [self.group("full", job_id=301), self.group("small", job_id=302)]
+        self.assertEqual(self.gate([self.BEFORE, self.this_run(*here, self.group("device", job_id=303))])[0], 0)
+        code, text, _ = self.gate([self.BEFORE, self.this_run(*here, self.group("device", "failure", "failure", job_id=303))])
+        self.assertEqual(code, 1)
+        self.assertIn("UI flow: the job of group device, which this gate does not check, ended failure in this run", text)
+
+    def test_the_latest_attempt_of_a_job_counts(self):
+        # Attempt 1: small got no runner; attempt 2 (ui-requeue.yml restarted it): green. The gate of attempt 2 passes.
+        lost = dict(self.group("small", "cancelled", job_id=302, end="2026-11-30T10:30:00Z"), steps=[])
+        again = self.group("small", job_id=304, attempt=2)
+        self.assertEqual(self.gate([self.BEFORE, self.this_run(self.group("full", job_id=301), lost, again)])[0], 0)
+        # Red in attempt 1 (a test failed, not listed) stays red, whatever attempt 2 shows.
+        failed = self.group("small", "failure", "failure", job_id=302, end="2026-11-30T10:30:00Z")
+        code, _, _ = self.gate([self.BEFORE, self.this_run(self.group("full", job_id=301), failed, again)],
+                               logs={302: self.OTHER})
+        self.assertEqual(code, 1)
+        # A job of the flow that passed only in a later attempt passes.
+        flow = self.this_run(self.group("full", job_id=301), self.group("small", job_id=302), flow={"UI build": "failure"})
+        flow[1].append(dict(next(j for j in flow[1] if j["name"] == "UI flow / UI build"), id=990, conclusion="success",
+                            run_attempt=2))
+        self.assertEqual(self.gate([self.BEFORE, flow])[0], 0)
+
+    def test_no_job_of_the_flow_listed_blocks(self):
+        code, text, _ = self.gate([self.BEFORE, run(self.TF, "b" * 40, [], workflow="testflight.yml",
+                                                    created="2026-11-30T10:00:00Z")])
+        self.assertEqual(code, 1)
+        self.assertIn(f"UI flow: none of its jobs listed for run {self.TF}", text)
+
+    def test_the_fast_gate_with_a_red_smoke_test(self):
+        key = ui_groups.Groups(TEST_ONLY).smoke_fingerprint()[:12]
+        verifier = FakeVerifier(dict(VERIFIER.commits, **{"b" * 40: (APP, TEST_ONLY_FPS, {"smoke": key})}))
+        smoke = dict(job("device", tests=key, job_id=300, end="2026-11-30T09:00:00Z"),
+                     name=f"UI smoke test (fast gate) / UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {key}]")
+        draft = run(8, "b" * 40, [dict(smoke, name=smoke["name"].replace("UI smoke test (fast gate) / ", ""))],
+                    event="pull_request", created="2026-11-30T08:00:00Z")
+
+        def fast(jobs):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return ui_evidence.gate(self.TF, call=fake_api([draft, run(self.TF, "b" * 40, jobs, workflow="testflight.yml",
+                                                                           created="2026-11-30T10:00:00Z")]),
+                                        verifier=verifier, tree=TEST_ONLY, now=WITHIN_WEEK, smoke_only=True,
+                                        ui_red="UI smoke test (fast gate)")
+
+        build = {"id": 951, "name": "UI smoke test (fast gate) / UI build", "conclusion": "success", "run_attempt": 1,
+                 "status": "completed", "steps": [], "completed_at": "2026-11-30T10:10:00Z"}
+        # The smoke test of this run did not boot: the green of the pull request's draft run does not stand in.
+        self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z",
+                                    conclusion="failure", steps=job("device", "boot")["steps"]), build]), 1)
+        self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), build]), 0)
+        self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), dict(build, conclusion="failure")]), 1)
+
+    def test_the_fast_gate_counts_a_smoke_test_red_the_list_covers_as_reported(self):
+        # Second review of Build 53, round 2, N5: the smoke test is a group the fast gate checks; its red that the
+        # list covers is reported only, not "a group this gate does not check" (a false red).
+        key = ui_groups.Groups(TEST_ONLY).smoke_fingerprint()[:12]
+        verifier = FakeVerifier(dict(VERIFIER.commits, **{"b" * 40: (APP, TEST_ONLY_FPS, {"smoke": key})}))
+        smoke = dict(job("device", "failure", "failure", tests=key, job_id=302, end="2026-11-30T11:00:00Z"),
+                     started_at="2026-11-30T10:20:00Z",  # 40 minutes: not stopped by its time limit
+                     name=f"UI smoke test (fast gate) / UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {key}]")
+        build = {"id": 951, "name": "UI smoke test (fast gate) / UI build", "conclusion": "success", "run_attempt": 1,
+                 "status": "completed", "steps": [], "completed_at": "2026-11-30T10:10:00Z"}
+        here = run(self.TF, "b" * 40, [smoke, build], workflow="testflight.yml", created="2026-11-30T10:00:00Z")
+        if os.path.exists(self.output):
+            os.remove(self.output)
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(self.TF, call=fake_api([here], logs={302: self.LISTED.replace("UI_RESULT small", "UI_RESULT smoke")}),
+                                    verifier=verifier, tree=TEST_ONLY, now=WITHIN_WEEK, smoke_only=True,
+                                    ui_red="UI smoke test (fast gate)")
+        with open(self.output, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(code, 0, log.getvalue())
+        self.assertIn("smoke here (red, reported only)", text)
+        self.assertNotIn("which this gate does not check", log.getvalue())
+
+    def test_the_command_line(self):
+        for wrong in (["--pr"], ["--quick"], ["--core"], ["--stress-only", "--stress", "10000-15"]):
+            with self.subTest(wrong), contextlib.redirect_stdout(io.StringIO()) as log:
+                self.assertEqual(ui_evidence.main(["gate", "--ui-red", "UI flow"] + wrong), 1)
+            self.assertIn("--ui-red is for TestFlight's gate only", log.getvalue())
+        with mock.patch.object(ui_evidence, "gate", return_value=0) as gate, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ui_evidence.main(["gate", "--groups", "full small", "--stress", "10000-15", "--ui-red", "UI flow "]), 0)
+        self.assertEqual(gate.call_args.kwargs["ui_red"], "UI flow")
+
+
+
+class ReplacementEvidenceTests(unittest.TestCase):
+    """Z28 (E30-30; ui_replace.py): ui.yml's job ui-replace runs a group GitHub gave no Mac once more, in the same run
+    and attempt, under the lost job's name. results() keeps both jobs (another start and end); the lost one has no
+    result (no step); the replacement's green counts, its red blocks, also against an older green of the same key
+    (ERGEBNIS-Z28.md 4.3, KRITIK-Z28.md 1). PR #74's real jobs (fixtures/z28), with replacements derived as in
+    test_requeue_no_runner.py (ReplacementRequeueTests)."""
+
+    MERGE = "b8302a2357dfa28e1a69df4bf362bfd44d30b0d5"  # the commit PR #74's run tested (its run-name)
+    APP = "c6f6ade6a6e7"
+    START = "2026-12-02T11:18:40Z"
+    RED_LOG = ("Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' failed (3.0 seconds).\n"
+               "UI_RESULT contrast fail\n")
+
+    def setUp(self):
+        from test_ui_replace import GREEN_79, LOST_74, PR74, PR79, Z28, job_by_id, jobs_of, load, replacement, run_of
+        self.load, self.job_by_id, self.replacement, self.green_79 = load, job_by_id, replacement, GREEN_79
+        self.doc, self.healthy = load(Z28, PR74), load(Z28, PR79)
+        self.run = run_of(self.doc)
+        self.jobs = jobs_of(self.doc)["jobs"]
+        self.lost = {group: job_by_id(self.doc, job_id) for group, job_id in LOST_74.items()}
+        self.keys = {group: ui_evidence.JOB_NAME.search(job["name"]).group(3) for group, job in self.lost.items()}
+        self.verifier = FakeVerifier({self.MERGE: (self.APP + "0" * 52, self.keys)})
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "requeue",
+                               "d-ui-contrast-red-46456160253-1.json"), encoding="utf-8") as f:
+            self.red = json.load(f)
+
+    def decide(self, group, runs):
+        return ui_evidence.decide(group, self.APP, self.keys[group], ui_evidence.results(
+            runs, logs=lambda job_id: self.RED_LOG, now=datetime(2026, 12, 20, tzinfo=timezone.utc)), self.verifier)
+
+    def green(self, group, job_id):
+        return self.replacement(self.lost[group], self.job_by_id(self.healthy, self.green_79[group]), self.START, job_id)
+
+    def red_one(self, group, job_id):
+        return self.replacement(self.lost[group], self.job_by_id(self.red, 142040329736), self.START, job_id)
+
+    def test_as_github_answered_the_lost_groups_have_no_result(self):
+        self.assertEqual(ui_evidence.tested_sha(self.run), self.MERGE)
+        for group in self.lost:
+            with self.subTest(group=group):
+                self.assertEqual(ui_evidence.classify(self.lost[group]), "none")
+                self.assertEqual(self.decide(group, [(self.run, self.jobs)])["state"], "missing")
+
+    def test_a_green_replacement_counts(self):
+        jobs = self.jobs + [self.green(group, 143420000001 + n) for n, group in enumerate(self.lost)]
+        for n, group in enumerate(self.lost):
+            with self.subTest(group=group):
+                found = [e for e in ui_evidence.results([(self.run, jobs)]) if e["group"] == group]
+                self.assertEqual(sorted(e["result"] for e in found), ["green", "none"])
+                decision = self.decide(group, [(self.run, jobs)])
+                self.assertEqual(decision["state"], "green")
+                self.assertEqual(decision["evidence"]["job_id"], 143420000001 + n)
+
+    def test_a_red_replacement_keeps_the_verdict_red(self):
+        jobs = self.jobs + [self.red_one("contrast", 143420000002)]
+        decision = self.decide("contrast", [(self.run, jobs)])
+        self.assertEqual(decision["state"], "red")
+        self.assertEqual([e["job_id"] for e in decision["reds"]], [143420000002])
+        # Also against a green of the same app and test key from an earlier run (a red is never re-run to green).
+        earlier = dict(self.run, id=46800000000, display_title=f"[merge {self.MERGE}] earlier",
+                       created_at="2026-12-02T08:00:00Z")
+        older = dict(self.green("contrast", 143300000000), run_id=46800000000, completed_at="2026-12-02T08:40:00Z")
+        decision = self.decide("contrast", [(self.run, jobs), (earlier, [older])])
+        self.assertEqual(decision["state"], "red")
+
+    def test_the_output_the_replacement_kept_stands_in_for_a_missing_log(self):
+        job = self.red_one("contrast", 143420000002)
+        with tempfile.TemporaryDirectory() as folder:
+            def keep(name, text):
+                os.makedirs(os.path.join(folder, name))
+                with open(os.path.join(folder, name, "ui-tests-out.txt"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            read = lambda: ui_evidence.kept_log(job, "contrast", folder=folder, run_id="46866312711")  # noqa: E731
+            self.assertIsNone(read())
+            keep(f"ui-out-contrast{ui_evidence.REPLACEMENT_SUFFIX}-attempt-1", "UI_PASS contrast first\nUI_RESULT contrast fail\n")
+            self.assertEqual(read(), "UI_PASS contrast first\nUI_RESULT contrast fail\n")
+            with mock.patch.dict(os.environ, {"UI_KEPT_LOGS": folder, "GITHUB_RUN_ID": "46866312711"}), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                found = [e for e in ui_evidence.results([(self.run, self.jobs + [job])], logs=lambda job_id: None)
+                         if e["job_id"] == 143420000002]
+            self.assertEqual([(e["result"], e["log"]) for e in found], [("red", "kept by the job (GitHub has no log)")])
+            # Both outputs there (a group's own job and a replacement in one attempt, which ui.yml never runs):
+            # whose is whose cannot be told, none is read, and a red stays red.
+            keep("ui-out-contrast-attempt-1", "UI_PASS contrast first\nUI_RESULT contrast pass\n")
+            self.assertIsNone(read())
 
 
 if __name__ == "__main__":

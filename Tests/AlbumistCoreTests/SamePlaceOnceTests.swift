@@ -3,35 +3,35 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Fuchs' iPhone test of build 36 (18.11.2026): one place near Zwiesel came twice, as the
+/// Fuchs' iPhone test of build 36 (18.11.2026): one place near Musterstadt came twice, as the
 /// place the user is often at ("Bayern", 509 photos) and as the frequent place "Häufiger Ort in
-/// Zwiesel" (422 photos). `suggestions` added both kinds without comparing them. The same place
+/// Musterstadt" (422 photos). `suggestions` added both kinds without comparing them. The same place
 /// is suggested once: as the place the user said they are often at (its album replaces the
 /// trips there, `RecurringPlacePipelineTests`), unless the user already named the frequent place
 /// or it already has its album.
 @Suite("Fuchs 18.11.: a place the user is often at and a frequent place, the same place once")
 struct SamePlaceOnceTests {
-    static let zwiesel = GeoCoordinate(latitude: 49.0167, longitude: 13.2333)
-    static let town = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern", locality: "Zwiesel")
+    static let musterstadt = GeoCoordinate(latitude: 48.5000, longitude: 11.5000)
+    static let town = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern", locality: "Musterstadt")
 
     /// `count` photos on `days` days, one place; `prefix` names them.
     static func facts(_ prefix: String, count: Int, from start: String = "2026-01-02") -> [AssetFacts] {
         (0..<count).map { i in
             let asset = AssetSnapshot(id: AssetID("\(prefix)-\(i)"),
                                       creationDate: Fixture.date(start).addingTimeInterval(Double(i / 4) * 7 * 86_400 + Double(i % 4) * 60),
-                                      location: zwiesel)
+                                      location: musterstadt)
             return AssetFacts(asset: asset, place: town, placeSource: .gpsReverseGeocoded)
         }
     }
 
-    static func frequent(_ facts: [AssetFacts], id: String = "frequent-zwiesel") -> FrequentPlace {
-        FrequentPlace(id: AlbumistID(id), centroid: zwiesel, radiusMeters: 60, assetIDs: facts.map(\.id).sorted(),
+    static func frequent(_ facts: [AssetFacts], id: String = "frequent-musterstadt") -> FrequentPlace {
+        FrequentPlace(id: AlbumistID(id), centroid: musterstadt, radiusMeters: 60, assetIDs: facts.map(\.id).sorted(),
                       distinctDays: Set(facts.map { Fixture.calendar.startOfDay(for: $0.asset.creationDate!) }).count,
                       firstDate: facts.first!.asset.creationDate!, lastDate: facts.last!.asset.creationDate!)
     }
 
-    static func recurring(_ facts: [AssetFacts], id: String = "answer-zwiesel") -> RecurringPlace {
-        RecurringPlace(id: AlbumistID(id), center: zwiesel, name: nil, assetIDs: facts.map(\.id),
+    static func recurring(_ facts: [AssetFacts], id: String = "answer-musterstadt") -> RecurringPlace {
+        RecurringPlace(id: AlbumistID(id), center: musterstadt, name: nil, assetIDs: facts.map(\.id),
                        distinctDays: 10, firstDate: facts.first!.asset.creationDate!, lastDate: facts.last!.asset.creationDate!)
     }
 
@@ -49,10 +49,10 @@ struct SamePlaceOnceTests {
         return ProposalEngine(settings: settings, calendar: Fixture.calendar).suggestions(for: analysis, overrides: overrides)
     }
 
-    static let recurringID = RecurringPlaces.proposalID(for: AlbumistID("answer-zwiesel"))
+    static let recurringID = RecurringPlaces.proposalID(for: AlbumistID("answer-musterstadt"))
 
     /// 422 photos of the frequent place, all of them among the 509 of the recurring place
-    /// ("Bayern" and "Häufiger Ort in Zwiesel" on Fuchs' iPhone): one suggestion, the place the
+    /// ("Bayern" and "Häufiger Ort in Musterstadt" on Fuchs' iPhone): one suggestion, the place the
     /// user said they are often at, named after its town.
     @Test func theSamePlaceIsSuggestedOnce() throws {
         let shared = Self.facts("z", count: 422)
@@ -62,9 +62,9 @@ struct SamePlaceOnceTests {
         let found = suggestions(analysis)
         #expect(found.count == 1, "\(found.map(\.title))")
         #expect(found.first?.id == Self.recurringID)
-        #expect(found.first?.title == "Zwiesel")
+        #expect(found.first?.title == "Musterstadt")
         // The frequent place's photos are not lost: the recurring place's album stands for them.
-        let standIn = all(analysis).standIns.first { $0.dropped == AlbumistID("frequent-zwiesel") }
+        let standIn = all(analysis).standIns.first { $0.dropped == AlbumistID("frequent-musterstadt") }
         #expect(standIn?.suggestion == Self.recurringID)
         #expect(standIn?.reason == .samePhotos)
         #expect(standIn?.assetIDs == Set(shared.map(\.id)))
@@ -77,10 +77,10 @@ struct SamePlaceOnceTests {
         let around = Self.facts("y", count: 87, from: "2026-01-03")
         var analysis = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared)],
                                         recurringPlaces: [Self.recurring(shared + around)])
-        let named = suggestions(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"])
+        let named = suggestions(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"])
         #expect(named.map(\.title) == ["Waldhaus"])
-        analysis.applied = [AlbumistID("frequent-zwiesel")]
-        #expect(suggestions(analysis).map(\.id) == [AlbumistID("frequent-zwiesel")])
+        analysis.applied = [AlbumistID("frequent-musterstadt")]
+        #expect(suggestions(analysis).map(\.id) == [AlbumistID("frequent-musterstadt")])
     }
 
     /// Different places (no shared photo, or less than half of the smaller one): both stay.
@@ -105,8 +105,8 @@ struct SamePlaceOnceTests {
                                         recurringPlaces: [Self.recurring(shared + around)])
         analysis.applied = [Self.recurringID]
         #expect(suggestions(analysis).map(\.id) == [Self.recurringID])
-        #expect(Set(suggestions(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"]).map(\.id))
-                == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        #expect(Set(suggestions(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"]).map(\.id))
+                == [AlbumistID("frequent-musterstadt"), Self.recurringID])
     }
 
     /// Second review of build 36: a name typed in the app is stored under the suggestion
@@ -117,15 +117,15 @@ struct SamePlaceOnceTests {
         let around = Self.facts("y", count: 87, from: "2026-01-03")
         var analysis = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared)],
                                         recurringPlaces: [Self.recurring(shared + around)])
-        analysis.chosen = [AlbumistID("frequent-zwiesel")]
-        #expect(suggestions(analysis).map(\.id) == [AlbumistID("frequent-zwiesel")])
+        analysis.chosen = [AlbumistID("frequent-musterstadt")]
+        #expect(suggestions(analysis).map(\.id) == [AlbumistID("frequent-musterstadt")])
         // The user chose the recurring place too: neither choice is taken away.
-        analysis.chosen = [AlbumistID("frequent-zwiesel"), Self.recurringID]
-        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        analysis.chosen = [AlbumistID("frequent-musterstadt"), Self.recurringID]
+        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-musterstadt"), Self.recurringID])
         // A recurring place the user chose is not hidden by a frequent place they named.
         analysis.chosen = [Self.recurringID]
-        #expect(Set(suggestions(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"]).map(\.id))
-                == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        #expect(Set(suggestions(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"]).map(\.id))
+                == [AlbumistID("frequent-musterstadt"), Self.recurringID])
     }
 
     /// "Nicht jetzt" on the recurring place ("Bayern"): the frequent place for the same photos
@@ -137,11 +137,11 @@ struct SamePlaceOnceTests {
         let analysis = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared)],
                                         recurringPlaces: [Self.recurring(shared + around)])
         let noToBayern = all(analysis, rejected: [Self.recurringID])
-        #expect(noToBayern.open.filter { $0.kind == .frequentPlace }.map(\.id) == [AlbumistID("frequent-zwiesel")])
+        #expect(noToBayern.open.filter { $0.kind == .frequentPlace }.map(\.id) == [AlbumistID("frequent-musterstadt")])
         #expect(noToBayern.dismissed.map(\.id) == [Self.recurringID])
-        let noToWaldhaus = all(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"], rejected: [AlbumistID("frequent-zwiesel")])
+        let noToWaldhaus = all(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"], rejected: [AlbumistID("frequent-musterstadt")])
         #expect(noToWaldhaus.open.filter { $0.kind == .frequentPlace }.map(\.id) == [Self.recurringID])
-        #expect(noToWaldhaus.dismissed.map(\.id) == [AlbumistID("frequent-zwiesel")])
+        #expect(noToWaldhaus.dismissed.map(\.id) == [AlbumistID("frequent-musterstadt")])
     }
 
     /// Two recurring places over one named frequent place ("Waldhaus", 100 photos): one of 60
@@ -155,8 +155,8 @@ struct SamePlaceOnceTests {
             var analysis = AnalysisSnapshot(facts: one + two, frequentPlaces: [Self.frequent(one + two)],
                                             recurringPlaces: [Self.recurring(one, id: r1.rawValue), Self.recurring(two, id: r2.rawValue)])
             analysis.applied = [RecurringPlaces.proposalID(for: r2)]
-            let found = suggestions(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"])
-            #expect(Set(found.map(\.id)) == [AlbumistID("frequent-zwiesel"), RecurringPlaces.proposalID(for: r2)])
+            let found = suggestions(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"])
+            #expect(Set(found.map(\.id)) == [AlbumistID("frequent-musterstadt"), RecurringPlaces.proposalID(for: r2)])
             #expect(found.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) } == Set((one + two).map(\.id)))
         }
     }
@@ -169,7 +169,7 @@ struct SamePlaceOnceTests {
         let area = Self.facts("y", count: 479, from: "2026-01-03")
         let analysis = AnalysisSnapshot(facts: spot + area, frequentPlaces: [Self.frequent(spot)],
                                         recurringPlaces: [Self.recurring(spot + area)])
-        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-musterstadt"), Self.recurringID])
     }
 
     /// At most five unnamed frequent places are offered. One of them is the same place as a
@@ -190,39 +190,39 @@ struct SamePlaceOnceTests {
 
     /// Re-review: both are the user's (the recurring place has its album, the frequent place
     /// was named in the app) and share 480 of 500 photos. The curation's "same photos" step
-    /// (90 %) must not drop the frequent place either: only "Zwiesel" was left.
+    /// (90 %) must not drop the frequent place either: only "Musterstadt" was left.
     @Test func bothTheUsersStayAlsoAtNinetySixPercent() {
         let shared = Self.facts("z", count: 480)
         let around = Self.facts("y", count: 20, from: "2026-01-03")
         var analysis = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared)],
                                         recurringPlaces: [Self.recurring(shared + around)])
         analysis.applied = [Self.recurringID]
-        analysis.chosen = [AlbumistID("frequent-zwiesel")]
-        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        analysis.chosen = [AlbumistID("frequent-musterstadt")]
+        #expect(Set(suggestions(analysis).map(\.id)) == [AlbumistID("frequent-musterstadt"), Self.recurringID])
         // The frequent place larger than the recurring one: the recurring place with its album stays too.
         var larger = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared + around)],
                                       recurringPlaces: [Self.recurring(shared)])
         larger.applied = [Self.recurringID]
-        larger.chosen = [AlbumistID("frequent-zwiesel")]
-        #expect(Set(suggestions(larger).map(\.id)) == [AlbumistID("frequent-zwiesel"), Self.recurringID])
+        larger.chosen = [AlbumistID("frequent-musterstadt")]
+        #expect(Set(suggestions(larger).map(\.id)) == [AlbumistID("frequent-musterstadt"), Self.recurringID])
     }
 
     /// Decision of the coordinator (re-review): the same place stays "half of the larger one".
     /// When the recurring place goes for the user's frequent place, its own photos (the 87
-    /// around Zwiesel in Fuchs' library) have no place suggestion; they stay under "Nicht
+    /// around Musterstadt in Fuchs' library) have no place suggestion; they stay under "Nicht
     /// sortiert". Pinned so that a change of this is deliberate.
     @Test func theRecurringPlacesOwnPhotosHaveNoPlaceSuggestionWhenItGoes() {
         let shared = Self.facts("z", count: 422)
         let around = Self.facts("y", count: 87, from: "2026-01-03")
         let analysis = AnalysisSnapshot(facts: shared + around, frequentPlaces: [Self.frequent(shared)],
                                         recurringPlaces: [Self.recurring(shared + around)])
-        let found = all(analysis, names: [AlbumistID("frequent-zwiesel"): "Waldhaus"])
+        let found = all(analysis, names: [AlbumistID("frequent-musterstadt"): "Waldhaus"])
         let places = found.open.filter { $0.kind == .frequentPlace }
-        #expect(places.map(\.id) == [AlbumistID("frequent-zwiesel")])
+        #expect(places.map(\.id) == [AlbumistID("frequent-musterstadt")])
         let aroundIDs = Set(around.map(\.id))
         #expect(places.allSatisfy { $0.assetIDs.isDisjoint(with: aroundIDs) })
         let standIn = found.standIns.first { $0.dropped == Self.recurringID }
-        #expect(standIn?.suggestion == AlbumistID("frequent-zwiesel"))
+        #expect(standIn?.suggestion == AlbumistID("frequent-musterstadt"))
         #expect(standIn?.assetIDs == Set(shared.map(\.id)))
     }
 
@@ -254,7 +254,7 @@ struct SamePlaceOnceTests {
     }
 
     /// Third review: the ranking of the "same photos" step. A frequent place named only in the
-    /// app (`chosen`, its name in `user.titles`) and the town album "Zwiesel" with the same
+    /// app (`chosen`, its name in `user.titles`) and the town album "Musterstadt" with the same
     /// photos: the place the user named is the one kept, the town album goes and its album
     /// stands for them. Ranked as unnamed (last), the town album was kept first and both stayed.
     @Test func aPlaceNamedInTheAppRanksBeforeTheTownAlbum() {
@@ -266,12 +266,12 @@ struct SamePlaceOnceTests {
         }
         let spot = Self.facts("z", count: 100)
         var analysis = AnalysisSnapshot(facts: home + spot, frequentPlaces: [Self.frequent(spot)])
-        analysis.chosen = [AlbumistID("frequent-zwiesel")]
+        analysis.chosen = [AlbumistID("frequent-musterstadt")]
         let found = all(analysis, placeLevels: [.locality])
-        let town = found.standIns.first { $0.suggestion == AlbumistID("frequent-zwiesel") && $0.reason == .samePhotos }
-        #expect(found.open.contains { $0.id == AlbumistID("frequent-zwiesel") })
-        #expect(!found.open.contains { $0.title == "Zwiesel" && $0.kind != .frequentPlace })
+        let town = found.standIns.first { $0.suggestion == AlbumistID("frequent-musterstadt") && $0.reason == .samePhotos }
+        #expect(found.open.contains { $0.id == AlbumistID("frequent-musterstadt") })
+        #expect(!found.open.contains { $0.title == "Musterstadt" && $0.kind != .frequentPlace })
         #expect(town?.assetIDs == Set(spot.map(\.id)))
-        #expect(town?.dropped != nil && town?.dropped != AlbumistID("frequent-zwiesel"))
+        #expect(town?.dropped != nil && town?.dropped != AlbumistID("frequent-musterstadt"))
     }
 }

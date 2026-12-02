@@ -1,0 +1,117 @@
+name: Conductor
+
+# A72 (Fuchs 30.11.2026 „Ok“, BEFUNDE Z29, Z43): the clock that starts the night runs on time.
+#
+# GitHub started every schedule of this repository hours late (24.11. to 30.11.2026: the daily
+# build, 03:30 UTC, at 12:01 to 14:15; the nightly run, 01:00, at 08:08 to 10:34; 4.4 to 12.8 hours
+# late, every day), and on 1.12.2026 some not at all: the daily build, the UI night run and this
+# file's own hourly measuring schedule (step 1, merged about 07:05 UTC: no run by 18:40 UTC) never
+# ran; the nightly run came at 16:51 UTC. GitHub's documentation: under high load scheduled runs
+# are delayed and some are dropped. So the night runs took Macs by day, and the daily build was
+# missing. The night workflows therefore have no schedule any more; this clock starts them.
+#
+# How (conductor.py): a run sleeps until the next slot of conductor.py TIMETABLE (the times of the
+# old cron lines), starts that workflow on main with workflow_dispatch and the run's own token (as
+# daily-build.yml starts TestFlight; GitHub lets that token start workflow_dispatch runs), and so
+# on for at most 290 minutes; then its last step starts the next run of this workflow (input
+# since: up to when it checked) and the run ends. Its first step already asks for that next run, so a
+# run that dies (runner lost, time limit) still has a successor waiting. A chain of runs, one at a time (group "conductor"): a run
+# that joins waits until the running one ends, and a newer waiting run replaces an older one, so
+# one chain survives. A slot is started only while its workflow has no run since the slot's time
+# that a schedule or a workflow started; a second chain never starts a night twice.
+#
+# If the chain breaks (a run cancelled, the API down at the hand-over), the next push to main or
+# this file's hourly schedule (when GitHub starts it at all) starts it again, and the clock starts
+# any night run whose window is still open. A slot whose window closed without a run makes the run
+# red (CONDUCTOR_MISSED). Costs: one Linux job all day, which is free in a public repository and
+# takes one of the 20 jobs that may run at once; no Mac, no secret.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Up to when the previous run checked (ISO time; set by this workflow itself). Empty = the last day.
+        type: string
+        default: ''
+
+permissions: {}
+
+# Only main's runs share the group "conductor" (second review R2 K4: a run by hand on another branch,
+# whose job is skipped, would otherwise replace the waiting successor).
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'conductor' || format('conductor-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  clock:
+    name: Start the night runs on time
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # conductor.py HOP_MINUTES (290) of sleep, then the hand-over (up to 20 min); GitHub allows 360.
+    timeout-minutes: 345
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # Second review R1 (1): the successor is asked for at the start already (since = this run's
+      # planned end). It waits in the group; the hand-over at the end replaces it with the real
+      # since. If this run never reaches its hand-over (runner lost, job time limit), the waiting
+      # one still carries the chain on. Needs no checkout.
+      - name: Ask for the next run now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          date +%s > "$RUNNER_TEMP/conductor-started"
+          planned=$(date -u -d '+290 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          echo "$planned" > "$RUNNER_TEMP/conductor-planned"
+          for attempt in 1 2 3; do
+            if timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$planned"; then
+              echo "CONDUCTOR_NEXT_ASKED since=$planned"
+              exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::warning::CONDUCTOR_NEXT_NOT_ASKED the hand-over at the end tries again"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Start each night run at its time
+        id: clock
+        timeout-minutes: 305
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+        run: python3 .github/scripts/conductor.py run --since "$SINCE"
+      # Also after a red or timed-out step: the chain goes on. Without the step's output (it crashed
+      # or timed out) the next run checks the last day itself. Never earlier than 15 minutes after
+      # the job began (R1 (2)): a run that fails at once (checkout, a broken conductor.py) must not
+      # start runs back to back. Tried for about 25 minutes, each call at most 60 s (R1 (1)).
+      # Not when the run was cancelled. To stop the clock: first cancel the run that waits in the
+      # group (the one asked for at the start, or a push's), then the running one; for good:
+      # Actions > Conductor > Disable workflow.
+      - name: Hand over to the next run
+        if: ${{ !cancelled() }}
+        timeout-minutes: 35
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.clock.outputs.since }}
+        run: |
+          started=$(cat "$RUNNER_TEMP/conductor-started" 2>/dev/null || echo 0)
+          # R2 K1: without the clock's output (time limit, crash) the planned end, so the next run
+          # still reports a gap red instead of only warning.
+          if [ -z "$SINCE" ]; then SINCE=$(cat "$RUNNER_TEMP/conductor-planned" 2>/dev/null || true); fi
+          wait=$((started + 900 - $(date +%s)))
+          if [ "$wait" -gt 0 ]; then echo "CONDUCTOR_HOLD ${wait}s (a run never ends within 15 min)"; sleep "$wait"; fi
+          for attempt in $(seq 1 15); do
+            if timeout 60 gh workflow run conductor.yml --repo "$GITHUB_REPOSITORY" --ref main -f since="$SINCE"; then
+              echo "CONDUCTOR_NEXT since=$SINCE"
+              exit 0
+            fi
+            sleep 45
+          done
+          echo "::error::CONDUCTOR_CHAIN_BROKEN the next run could not be started; the run asked for at the start, the next push to main or the hourly schedule carries the clock on"
+          exit 1

@@ -20,9 +20,8 @@ name: CodeQL
 on:
   pull_request:
     paths-ignore: ['**.md']
-  schedule:
-    # 01:30 UTC, after the nightly test run has started.
-    - cron: '30 1 * * *'
+  # A72: no schedule here any more; conductor.yml starts this on time (01:30 UTC, after the nightly test run has started; conductor.py TIMETABLE),
+  # because GitHub started schedules hours late or not at all (BEFUNDE Z29, Z43).
   workflow_dispatch:
 
 permissions:

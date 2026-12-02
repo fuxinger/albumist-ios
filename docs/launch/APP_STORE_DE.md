@@ -9,9 +9,9 @@ gestrichen. Alle Zeichenzahlen mit Python nachgezählt.
 ## Leitgedanke (nur intern)
 
 Albumist **ergänzt die Fotos-App**: Alles, was es macht, landet als echtes Album in Apples
-Fotos-App, auf dem iPhone und mit iCloud-Fotos auch auf Mac und iPad. Nie „besser als Apple
-Fotos“. Vier Wörter tragen den Unterschied: **echte Alben · privat · vorher ansehen ·
-rückgängig.** Dazu: einmal zahlen, kein Abo.
+Fotos-App, auf dem iPhone und mit iCloud-Fotos auch auf Mac und iPad. Wir sagen, was Albumist
+hinzufügt, und vergleichen uns nicht mit Apple Fotos (T-01, 1.12.2026). Vier Wörter tragen den
+Unterschied: **echte Alben · privat · vorher ansehen · rückgängig.** Dazu: einmal zahlen, kein Abo.
 
 Ohne Namen zu nennen (Apple verbietet Namen anderer Apps) heben wir uns ab von:
 - Apples Sammlung „Reisen“: zeigt Reisen nur an. → „echte Alben in deiner Fotos-App“
@@ -25,8 +25,8 @@ Regeln für jeden Satz:
 - „Deine Fotos“ statt „nie ein Foto“ (die App löscht auf Wunsch ihre eigenen Beispielfotos).
 - **Datenschutz überall gleich und genau:** „Albumist lädt keine Fotos hoch“ oder „Kein Foto
   wird hochgeladen“ (so sagt es die App) und „die Analyse läuft auf deinem iPhone“, aber nie
-  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Ab Werk gehen für Ortsnamen
-  Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (abschaltbar), mit der Karte
+  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Wer es beim ersten Start wählt, bei dem gehen für
+  Ortsnamen Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (änderbar), mit der Karte
   auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
   legen Produktseite, Pressetexte und Datenschutzerklärung nebeneinander.
 - **Wortlaut-Prüfung im Code:** `Tests/AlbumistCoreTests/PromiseWordingTests.swift` vergleicht den
@@ -84,7 +84,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.003 Zeichen):
+**Beschreibung** (max. 4.000; diese Fassung 3.017 Zeichen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -95,8 +95,8 @@ Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurüc
 ERST ANSEHEN, DANN ANLEGEN
 Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du bestätigst, ändert sich etwas.
 
-ALLES LÄSST SICH RÜCKGÄNGIG MACHEN
-Eine Liste zeigt genau, was angelegt wurde, und mit „Rückgängig machen“ ist alles wieder wie vorher. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
+ANDERS ÜBERLEGT?
+Eine Liste zeigt genau, was Albumist angelegt hat, und „Rückgängig machen“ nimmt es zurück. Bleibt doch etwas, sagt dir die App das. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 DEINE WELT
 Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reise-Atlas mit allen Ländern, als Bild zum Teilen.
@@ -116,7 +116,7 @@ Dazu kommen Alben für:
 
 PRIVAT VON ANFANG AN
 Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
-Kartenbilder kommen von Apple, nur für den Ausschnitt, den du gerade ansiehst. Auch das kannst du ausschalten.
+Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Auch das kannst du ausschalten.
 
 LÄUFT IM HINTERGRUND WEITER
 Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
@@ -158,7 +158,7 @@ Nach der unabhängigen Zweitprüfung (26.11.):
   „Unbegrenzte Alben“ (aus dem Englischen übersetzt).
 - Kleinigkeiten: „analysiert die App weiter“ (vorher zwei „es“ mit verschiedenem Bezug), „Neue
   Fotos sortierst du … ein“ (den Fingertipp macht der Mensch), „statt sie doppelt anzulegen“,
-  „ALLES LÄSST SICH RÜCKGÄNGIG MACHEN“ wie der Knopf, „Flagge und Fotozahl für jedes Land“,
+  „ALLES LÄSST SICH RÜCKGÄNGIG MACHEN“ wie der Knopf (seit 1.12. „ANDERS ÜBERLEGT?“, V-09: Rückgängig lässt in seltenen Fällen etwas stehen und sagt es), „Flagge und Fotozahl für jedes Land“,
   „Albumist entwickle ich allein“ als Bezug für das „ich“ am Schluss.
 
 Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.):

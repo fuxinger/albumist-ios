@@ -23,6 +23,8 @@ def job(name, conclusion, failed=(), cancelled=(), skipped=(), start="2026-11-17
 
 
 GREEN = job("Tests / App rules and strings", "success")
+# ui.yml, plan job (A100; a re-run keeps its run's workflow and scripts, so the name before E30-32 needs no entry)
+QUEUE = "Mac queue (earlier full runs first)"
 
 
 class FailureTests(unittest.TestCase):
@@ -35,6 +37,18 @@ class FailureTests(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertTrue(lines[0].startswith("::warning title=Re-run after attempt 1::UI flow / UI device conditions"))
         self.assertIn("machinery: re-run allowed", markdown)
+
+    def test_a_group_that_waited_for_a_red_build_may_be_re_run_but_the_build_blocks(self):
+        # BAU-LISTE B3 (2.12.2026): a group boots while the UI build runs and stops red in "Wait for the UI build" when the
+        # build ends red: no test ran there. The build's own red step still blocks the upload.
+        group = job("UI flow / UI device conditions", "failure", ["Wait for the UI build"])
+        waiter = job("UI flow / UI build has a Mac", "success")
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group]})])
+        self.assertEqual([row["machinery"] for row in rows], [True])
+        self.assertFalse(earlier_attempts.report(rows, 2)[2])
+        build = job("UI flow / UI build", "failure", ["Build for testing"])
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group, build]})])
+        self.assertTrue(earlier_attempts.report(rows, 2)[2])
 
     def test_a_red_test_or_build_blocks(self):
         for step in ("Run UI tests", "Stress run", "Build and test app", "Core tests (macOS)", "Build and test",
@@ -55,7 +69,8 @@ class FailureTests(unittest.TestCase):
                      "Plan the UI groups", "UI groups green for this app and test code",
                      "Key of this pass and whether it runs", "Stress pass green for this app and test code",
                      "Keep the retry record for the run summary", "Wait before the second try of the retry record",
-                     "Keep the retry record for the run summary (second try)"):
+                     "Keep the retry record for the run summary (second try)",
+                     QUEUE, "Wait until the UI build has a Mac", "Wait for the UI build"):
             with self.subTest(step=step):
                 self.assertTrue(earlier_attempts.is_machinery(step))
         for step in ("Run UI tests", "Select pinned Xcode", "Generate Xcode project", "Job summary"):
@@ -77,6 +92,17 @@ class FailureTests(unittest.TestCase):
                 {"name": "Set up job", "conclusion": "success", "started_at": "2026-11-17T10:00:00Z"},
                 {"name": "Run UI tests", "conclusion": None, "started_at": "2026-11-17T10:05:00Z"},
                 {"name": "Upload results", "conclusion": None, "started_at": None}]}, ["Run UI tests"], False),
+            # A100 (second review of step 2, M1): the plan job of TestFlight's UI flow waits up to
+            # 90 min for its turn; a runner lost or a cancel there tested nothing, a re-run is right.
+            # Its Linux check after the queue is no machinery: a red there stays red.
+            "runner lost in the Mac queue": ({"name": "UI flow / UI plan (which groups run)", "conclusion": "failure", "steps": [
+                {"name": "Set up job", "conclusion": "success", "started_at": "2026-12-02T04:20:01Z"},
+                {"name": "Plan the UI groups", "conclusion": "success", "started_at": "2026-12-02T04:20:10Z"},
+                {"name": QUEUE, "conclusion": None, "started_at": "2026-12-02T04:21:30Z"}]}, [QUEUE], True),
+            "cancel in the Mac queue": (job("UI flow / UI plan (which groups run)", "cancelled", cancelled=[QUEUE]), [QUEUE], True),
+            "red Linux check after the queue": (job("UI flow / UI plan (which groups run)", "failure",
+                                                    ["Linux checks of this commit again (after the Mac queue)"]),
+                                                ["Linux checks of this commit again (after the Mac queue)"], False),
         }
         for case, (answer, steps, machinery) in cases.items():
             with self.subTest(case=case):

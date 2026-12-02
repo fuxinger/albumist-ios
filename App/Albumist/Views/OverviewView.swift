@@ -22,6 +22,11 @@ struct OverviewView: View {
     @State private var showSorted = false
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
+    /// "Ansehen" on "16 Vorschläge bereit" (U-01): each tap scrolls to the suggestions below.
+    @State private var showSuggestions = 0
+    /// VoiceOver follows "Ansehen" to the suggestions: without it the screen scrolls and the
+    /// focus stays on the button, so nothing seems to happen (review Fable 29.11., M2).
+    @AccessibilityFocusState private var suggestionsFocused: Bool
     /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
     /// away for a moment while a run works the atlas out again, and would take the map with it.
     @State private var showMap = false
@@ -46,6 +51,7 @@ struct OverviewView: View {
         // Nothing to sort or suggest: say why and how to go on instead of "0 von 0" (K6).
         let empty = EmptyLibraryCard.state(for: model)
         ScrollView {
+            ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 VStack(spacing: Theme.Spacing.m) {
                     if let interrupted = model.interruptedPlan {
@@ -78,6 +84,10 @@ struct OverviewView: View {
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
                               openMap: openMap)
+                    .id(Self.suggestionsAnchor)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(Self.suggestionsAnchor)
+                    .accessibilityFocused($suggestionsFocused)
                 #if targetEnvironment(simulator)
                 if !DemoLibrary.shared.isDone {
                     DemoLibraryCard()
@@ -87,6 +97,11 @@ struct OverviewView: View {
             }
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.xl)
+            .onChange(of: showSuggestions) {
+                withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(Self.suggestionsAnchor, anchor: .top) }
+                suggestionsFocused = true
+            }
+            }
         }
         // On the scroll view itself, before the sheets of a card's long press below: no scroll in
         // "Anpassen" or the trip workshop can reach it.
@@ -163,8 +178,12 @@ struct OverviewView: View {
             hasSuggestions: !model.proposals.isEmpty, analysisRunning: analysis.isRunning,
             analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
-            analysisCard: model.analysisCard))
+            analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
+            recounted: model.recountNote != nil))
     }
+
+    /// Where "Ansehen" on "16 Vorschläge bereit" scrolls to: the suggestions below the card.
+    private static let suggestionsAnchor = "overview.suggestions"
 
     /// The ring's numbers while there are any (the sheet "Sortiert" shows them).
     private var shownRing: SortedCountCard.Ring? {
@@ -265,6 +284,23 @@ struct OverviewView: View {
                     }
                     .monospacedDigit()
                 }
+            case .suggestionsReady(let count):
+                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision): no "0 %"
+                // beside "Alle 247 Fotos analysiert", but what to do next, as Health and Fitness
+                // show while there is no data. The ring comes with the first sorted photo.
+                Button { showSuggestions += 1 } label: {
+                    RingCardRow(title: Text("\(count) \(count.formatted()) Vorschläge bereit"), titleFont: Self.ringTitleFont,
+                                chevron: true) {
+                        Image(systemName: "sparkles.rectangle.stack")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true) // the words beside it say it
+                    } detail: {
+                        Text("Ansehen").foregroundStyle(Theme.accent)
+                    }
+                }
+                .buttonStyle(RingCardRowButtonStyle())
+                .accessibilityIdentifier("overview.suggestionsReady")
             case .ring(let ring):
                 SortedRingRow(ring: ring, subject: subjectText, explanation: whatSortedMeans,
                               recounted: model.recountNote != nil) {
@@ -293,11 +329,7 @@ struct OverviewView: View {
 
     /// "Was heißt sortiert?" at the ring (decision 8A): two lines, the rest behind "Mehr erfahren".
     private var whatSortedMeans: WhatSorted {
-        let travel = SortedCountCard.subject(settings: model.settings, scope: model.analysisScope).isTravel
-        return WhatSorted(
-            short: travel ? Text("Sortiert heißt: in einem Album für Reise oder Land.")
-                : Text("Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt."),
-            full: Text("Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit."))
+        WhatSorted.meaning(travel: SortedCountCard.subject(settings: model.settings, scope: model.analysisScope).isTravel)
     }
 
     private var primaryAreasText: String {
@@ -674,7 +706,7 @@ struct InterruptedPlanCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let failure = model.execution.failure {
-                ErrorNote(text: failure)
+                ErrorNote(text: failure, event: model.executionFailures, source: .execution)
             }
         }
         .confirmationDialog("Alles rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {
@@ -761,6 +793,15 @@ struct LimitedAccessCard: View {
 struct WhatSorted {
     var short: Text
     var full: Text
+
+    /// In an album for a trip or a country when only travel photos count, else in a matching
+    /// album for every area that counts. Also the screen images' (`ScreenImageTests`, "sorted").
+    static func meaning(travel: Bool) -> WhatSorted {
+        WhatSorted(
+            short: travel ? Text("Sortiert heißt: in einem Album für Reise oder Land.")
+                : Text("Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt."),
+            full: Text("Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit."))
+    }
 }
 
 /// The ring's row (draft B): the ring with its percent and a small "i" that says what
@@ -857,10 +898,11 @@ private struct SortedRingRow: View {
     }
 }
 
-/// "Sortiert" (the ring's row opens it): the numbers behind the ring and every photo it leaves
-/// out (P3-03), what "sortiert" means, the note on a count made anew, and the way to change
-/// what counts. All of it stood on the first card before design wave 1.
-private struct SortedSheet: View {
+/// "Sortiert" (the ring's row opens it): the ring and its numbers, one line on what "sortiert"
+/// means with the rest behind "Mehr erfahren" (the photos sorted in part, the areas that count,
+/// every photo the ring leaves out, P3-03; I-02, Fuchs' iPhone 2.12.: "unverständlich und zu
+/// viel"), the note on a count made anew, and the way to change what counts.
+struct SortedSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 84
@@ -902,19 +944,16 @@ private struct SortedSheet: View {
                             .accessibilityIdentifier("overview.recountNote.ok")
                         }
                     }
-                    explanation.full
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        Text(areas)
-                        if let notCounted {
-                            Text(notCounted)
-                        }
-                        if let interrupted = model.interruptedPlan {
-                            // The unfinished run counts only once the user has decided on the
-                            // page (unknown is not done), so "0 sortiert" next to "39 of 61 steps"
-                            // is explained. Named with the card's own words ("Anlegen wurde
-                            // unterbrochen", P3-09): in a sheet nothing is "oben" (second review).
+                    // One line on what "sortiert" means, the numbers behind "Mehr erfahren" (I-02,
+                    // Fuchs' iPhone 2.12.: "unverständlich und zu viel"; decision 8A).
+                    LearnMore(short: explanation.short, full: explanation.full, title: Text("Was heißt sortiert?"),
+                              details: details)
+                    if let interrupted = model.interruptedPlan {
+                        // The unfinished run counts only once the user has decided on the page
+                        // (unknown is not done), so "0 sortiert" next to "39 of 61 steps" is
+                        // explained. Named with the card's own words ("Anlegen wurde
+                        // unterbrochen", P3-09): in a sheet nothing is "oben" (second review).
+                        Group {
                             if interrupted.reverts != nil {
                                 Text("Das unterbrochene Rückgängigmachen zählt, sobald du auf der Karte „Rückgängig wurde unterbrochen“ entschieden hast.")
                             } else if !interrupted.removalSources.isEmpty {
@@ -923,11 +962,10 @@ private struct SortedSheet: View {
                                 Text("Das unterbrochene Anlegen zählt, sobald du auf der Karte „Anlegen wurde unterbrochen“ entschieden hast.")
                             }
                         }
+                        .font(.subheadline)
+                        .foregroundStyle(.noteText)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(.noteText)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
                     Button("Was zählt, ändern") { showSettings = true }
                         .buttonStyle(CardActionButtonStyle())
                         .accessibilityIdentifier("sorted.settings")
@@ -951,6 +989,24 @@ private struct SortedSheet: View {
         }
     }
 
+    /// The numbers behind "Mehr erfahren": the photos sorted in part, the areas that count and
+    /// every photo the ring leaves out (P3-03).
+    private var details: [Text] {
+        var lines: [Text] = []
+        if let partially = ring?.partially, partially > 0 {
+            // Photos already in a matching album for one main area but not yet for the other
+            // count as partly sorted; without this line the ring looked too low (device test
+            // 15.11.: 157 sorted, 1,199 partly).
+            lines.append(Text("""
+                \(partially) \(partially.formatted()) Fotos sind teilweise sortiert: \
+                Sie liegen schon in einem passenden Album, aber noch nicht in allen.
+                """))
+        }
+        lines.append(Text(areas))
+        if let notCounted { lines.append(Text(notCounted)) }
+        return lines
+    }
+
     @ViewBuilder
     private var numbers: some View {
         if let ring {
@@ -964,15 +1020,6 @@ private struct SortedSheet: View {
                     subject
                         .font(.subheadline)
                         .foregroundStyle(.noteText)
-                    if ring.partially > 0 {
-                        // Photos already in a matching album for one main area but not yet for
-                        // the other count as partly sorted; without this line the ring looked
-                        // too low (device test 15.11.: 157 sorted, 1,199 partly).
-                        Text("Dazu \(ring.partially.formatted()) teilweise sortiert")
-                            .font(.subheadline)
-                            .foregroundStyle(.noteText)
-                            .monospacedDigit()
-                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

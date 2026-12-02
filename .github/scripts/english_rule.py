@@ -8,6 +8,9 @@ terms from coming back:
 - "trial run" stays out (the trial year is "Albumist works with", P3-09; the old word
   "Probelauf" was "test run").
 - "Alles rückgängig machen" is "Undo Everything", never "Take Everything Back".
+- Senior review 5 (30.11.2026): "ergänzen" is "add to" (results and badges: "updated"), never
+  "extend" (E-02); the English is American (decision E30-11): "road trip", "movie", "fall",
+  never "Roadtrip", "film", "autumn" (E-01, E-03).
 - Every visible button title is in title case, as Apple writes buttons in English
   ("Create Album", "Not Now", "Restore Purchase"). Button titles are read from the Swift code:
   Button("…"), Button(a ? "…" : "…"), Button { } label: { Text("…") } or Label("…", …),
@@ -43,6 +46,10 @@ TERMS = [
     (re.compile(r"\btrial run\b", re.I), "the trial year is \"Albumist works with\""),
     (re.compile(r"\btake everything back\b", re.I), "write \"Undo Everything\""),
     (re.compile(r"\bsafe\b", re.I), "\"Sicher\" is \"Certain\", not \"Safe\""),
+    (re.compile(r"\bextend(s|ed|ing)?\b", re.I), "\"ergänzen\" is \"add to\" (a result: \"updated\"), never \"extend\""),
+    (re.compile(r"\broadtrips?\b", re.I), "write \"road trip\" (two words)"),
+    (re.compile(r"\bfilms?\b", re.I), "American English: \"movie\", not \"film\""),
+    (re.compile(r"\bautumn\b", re.I), "American English: \"fall\", not \"autumn\""),
 ]
 
 LIT = r'"((?:[^"\\]|\\.)*)"'

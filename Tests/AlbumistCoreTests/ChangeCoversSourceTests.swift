@@ -44,7 +44,7 @@ struct ChangeCoversSourceTests {
                               + "{letmade=awaitmodel.historyCovers(model.history,interrupted:model.interruptedPlan)guard!Task.isCancelledelse{return}"
                               + "covers=made}"))
         #expect(view.contains("InterruptedHistoryRow(plan:interrupted,cover:covers[interrupted.id])"))
-        #expect(view.contains("HistoryRow(plan:plan,cover:covers[plan.id])"))
+        #expect(view.contains("HistoryRow(plan:plan,cover:covers[plan.id],undoQuestion:$undoQuestion)"))
         let inputs = Self.squeezed(try Self.body(["func changeCoverInputs("], in: Self.model))
         #expect(inputs.contains("ChangeCoverInputs(plans:plans.map(\\.id)+(interrupted.map{[$0.id]}??[]),facts:factsVersion)"))
         let history = Self.squeezed(try Self.body(["func historyCovers("], in: Self.model))
@@ -52,8 +52,12 @@ struct ChangeCoversSourceTests {
         // until they say which are sensitive documents.
         #expect(history.hasPrefix("{guard!facts.isEmptyelse{return[:]}"))
         #expect(history.contains("Task.detached(priority:.userInitiated)"))
-        #expect(history.contains("covers[plan.id]=PlanCovers.mosaic(of:plan,dates:dates,ranks:ranks)"))
-        #expect(history.contains("covers[interrupted.id]=PlanCovers.mosaic(of:interrupted,applied:false,dates:dates,ranks:ranks)"))
+        // A dark or blurred photo after the others, as in the tab "Alben" (I-07, second check of A101).
+        #expect(history.contains("letdates=creationDates,ranks=previewRanks,facts=factsByID"))
+        #expect(history.contains("letpoorlyRated={(id:AssetID)inPreviewPicker.isPoorlyRated(facts[id])}"))
+        #expect(history.contains("covers[plan.id]=PlanCovers.mosaic(of:plan,dates:dates,ranks:ranks,poorlyRated:poorlyRated)"))
+        #expect(history.contains("covers[interrupted.id]=PlanCovers.mosaic(of:interrupted,applied:false,dates:dates,ranks:ranks,"
+                                 + "poorlyRated:poorlyRated)"))
     }
 
     /// What the covers are keyed on is cheap to keep and compare: the changes and the facts'
@@ -76,7 +80,8 @@ struct ChangeCoversSourceTests {
         #expect(row.contains("ifmodel.undonePlans.contains(plan.id){Label(\"Rückgängiggemacht\",systemImage:\"arrow.uturn.backward\").font(.footnote)"
                              + ".foregroundStyle(.noteText)}"))
         #expect(row.contains("}.fixedSize(horizontal:false,vertical:true)}.padding(.vertical,Theme.Spacing.xs)}"))
-        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\")}"))
+        // Its swipe and long press to take the change back (U-12, `HistoryRowUndo`) after it.
+        #expect(row.hasSuffix(".accessibilityIdentifier(\"history.row\").modifier(HistoryRowUndo(plan:plan,question:$undoQuestion))}"))
     }
 
     /// The change cut off on its way shows the cover of what it sets out to do beside when and how
@@ -133,7 +138,9 @@ struct ChangeCoversSourceTests {
         #expect(cover == "{covers.map{$0[album.id]??PlanCovers.Cover(ids:[],hidden:false)}}")
         let model = Self.squeezed(try Self.body(["func receiptCovers("], in: Self.model))
         #expect(model.hasPrefix("{guard!facts.isEmptyelse{returnnil}"))
-        #expect(model.contains("Task.detached(priority:.userInitiated){PlanCovers.albums(of:plan,dates:dates,ranks:ranks)}"))
+        #expect(model.contains("letdates=creationDates,ranks=previewRanks,facts=factsByID"))
+        #expect(model.contains("Task.detached(priority:.userInitiated){PlanCovers.albums(of:plan,dates:dates,ranks:ranks,"
+                               + "poorlyRated:{PreviewPicker.isPoorlyRated(facts[$0])})}"))
     }
 
     /// An album of the receipt: a larger cover (72 pt beside the words, a strip at the
@@ -177,7 +184,8 @@ struct ChangeCoversSourceTests {
         #expect(cover == "{covers.map{$0[PlanCovers.key(of:album.id)]??PlanCovers.Cover(ids:[],hidden:false)}}")
         let model = Self.squeezed(try Self.body(["func previewCovers("], in: Self.model))
         #expect(model.hasPrefix("{guard!facts.isEmptyelse{returnnil}"))
-        #expect(model.contains("letdates=creationDates,ranks=previewRanksreturnawaitTask.detached(priority:.userInitiated){PlanCovers.albums(of:plan,applied:false,dates:dates,ranks:ranks)}.value"))
+        #expect(model.contains("letdates=creationDates,ranks=previewRanks,facts=factsByIDreturnawaitTask.detached(priority:.userInitiated)"
+                               + "{PlanCovers.albums(of:plan,applied:false,dates:dates,ranks:ranks,poorlyRated:{PreviewPicker.isPoorlyRated(facts[$0])})}.value"))
     }
 
     /// While the plan runs, its sorting show included, the preview works out no covers (review

@@ -96,7 +96,7 @@ private struct SuggestionMenuFlows: ViewModifier {
     }
 
     /// "Anpassen" as the open suggestion shows it; a place only the user can name gets its name
-    /// in "Titel" there (no name field of a page to share it with).
+    /// in the name field there (no name field of a page to share it with).
     private func adjustSheet(_ proposal: AlbumProposal) -> some View {
         NavigationRoot { AdjustProposalView(proposal: proposal) }
     }

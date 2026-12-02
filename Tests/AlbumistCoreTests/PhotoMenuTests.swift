@@ -123,70 +123,108 @@ struct PhotoMenuTests {
         #expect(!PhotoMenu.isIgnored(id, ignored: [id], state: states[4]), "excluded comes first, as in the Info")
     }
 
-    // MARK: The lifted photo (review C of design wave 2, M2)
+    // MARK: The lifted photo (I-04, Fuchs' iPhone 2.12.2026: "sollte etwas größer sein")
 
     static func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.01 }
 
-    /// Drawn no larger than the image allows: 70 % of the pixels it fills, per side.
-    static func isSharp(_ size: PhotoMenu.PreviewSize, imageWidth: Double, imageHeight: Double, scale: Double) -> Bool {
-        size.width * scale * PhotoMenu.sharpShare <= imageWidth + 0.01
-            && size.height * scale * PhotoMenu.sharpShare <= imageHeight + 0.01
+    /// An iPhone's screen in points (upright) and its safe area at the top and the bottom.
+    struct Screen {
+        var name: String
+        var width: Double
+        var height: Double
+        var top: Double
+        var bottom: Double
     }
 
-    /// The photo is lifted from the image its cell already shows, at once: whole, in its own
-    /// proportions, as large as that image is sharp (the covers' 70 %), so larger than its 110
-    /// pt cell and never a blurry enlargement or an empty surface. A grid's thumbnail of a photo
-    /// taken across (440 × 330 px on a 3x screen) lifts to 210 × 157 pt.
-    @Test func theLiftedPhotoIsTheCellsImageAsLargeAsItIsSharp() {
-        let across = PhotoMenu.liftSize(imageWidth: 440, imageHeight: 330, scale: 3, cellSide: 110)
-        #expect(Self.close(across.width, 440 / 2.1) && Self.close(across.height, 330 / 2.1))
-        #expect(Self.close(across.aspectRatio, 4.0 / 3.0))
-        #expect(Self.isSharp(across, imageWidth: 440, imageHeight: 330, scale: 3))
-        let upright = PhotoMenu.liftSize(imageWidth: 330, imageHeight: 440, scale: 3, cellSide: 110)
-        #expect(Self.close(upright.width, 330 / 2.1) && Self.close(upright.height, 440 / 2.1))
-        #expect(Self.isSharp(upright, imageWidth: 330, imageHeight: 440, scale: 3))
-        // A screenshot's thumbnail: tall and narrow, nothing cut.
-        let screenshot = PhotoMenu.liftSize(imageWidth: 330, imageHeight: 715, scale: 3, cellSide: 110)
-        #expect(Self.close(screenshot.aspectRatio, 330.0 / 715))
-        #expect(Self.isSharp(screenshot, imageWidth: 330, imageHeight: 715, scale: 3))
-        // The same size in points on a 2x screen, whose grid asks for fewer pixels.
-        let twice = PhotoMenu.liftSize(imageWidth: 440.0 * 2 / 3, imageHeight: 220, scale: 2, cellSide: 110)
-        #expect(Self.close(twice.width, across.width) && Self.close(twice.height, across.height))
+    /// The smallest iPhone (SE), an iPhone 17 Pro and the largest (Pro Max); the 375-pt iPhone
+    /// with a home bar (mini) between them.
+    static let screens = [
+        Screen(name: "SE", width: 375, height: 667, top: 20, bottom: 0),
+        Screen(name: "mini", width: 375, height: 812, top: 50, bottom: 34),
+        Screen(name: "17 Pro", width: 402, height: 874, top: 62, bottom: 34),
+        Screen(name: "Pro Max", width: 440, height: 956, top: 62, bottom: 34),
+    ]
+
+    static func lift(_ imageWidth: Double, _ imageHeight: Double, on screen: Screen, cellSide: Double = 110) -> PhotoMenu.PreviewSize {
+        PhotoMenu.liftSize(imageWidth: imageWidth, imageHeight: imageHeight, screenWidth: screen.width, screenHeight: screen.height,
+                           cellSide: cellSide)
     }
 
-    /// A larger image is lifted as large as fits in 320 × 427 pt (the width of an album's lifted
-    /// preview; a photo taken upright, 3:4, fills it); a panorama keeps its width and is low.
-    @Test func aLargeImageFillsTheBoundsAtMost() {
-        let across = PhotoMenu.liftSize(imageWidth: 1200, imageHeight: 900, scale: 3, cellSide: 110)
-        #expect(Self.close(across.width, 320) && Self.close(across.height, 240))
-        let upright = PhotoMenu.liftSize(imageWidth: 1800, imageHeight: 2400, scale: 3, cellSide: 110)
-        #expect(Self.close(upright.width, 320) && Self.close(upright.height, 426.67))
-        let panorama = PhotoMenu.liftSize(imageWidth: 1320, imageHeight: 330, scale: 3, cellSide: 110)
-        #expect(Self.close(panorama.width, 320) && Self.close(panorama.height, 80))
-    }
-
-    /// A photo whose cell shows only a small preview (the original in iCloud): lifted as large as
-    /// its cell shows it, never smaller and never blown up beyond that.
-    @Test func aSmallPreviewIsLiftedAsLargeAsItsCell() {
-        let small = PhotoMenu.liftSize(imageWidth: 120, imageHeight: 90, scale: 3, cellSide: 110)
-        #expect(Self.close(small.height, 110) && Self.close(small.width, 110 * 4.0 / 3))
-        let tall = PhotoMenu.liftSize(imageWidth: 90, imageHeight: 120, scale: 3, cellSide: 140)
-        #expect(Self.close(tall.width, 140) && Self.close(tall.height, 140 * 4.0 / 3))
-    }
-
-    /// Without the cell's image (a memory warning took it, it is asked for again): a square of the
-    /// cell's size, the photo as its cell shows it. Far beyond any camera (a strip of a few
-    /// pixels), held at 6:1 or 1:4 so the preview is never a line.
-    @Test func anUnknownOrExtremeImageStaysAPhoto() {
-        for (w, h, scale) in [(0.0, 0.0, 3.0), (0, 330, 3), (440, 0, 3), (-1, 10, 3), (440, 330, 0)] {
-            let size = PhotoMenu.liftSize(imageWidth: w, imageHeight: h, scale: scale, cellSide: 110)
-            #expect(Self.close(size.width, 110) && Self.close(size.height, 110), "\(w)×\(h) at \(scale)")
+    /// The photo is lifted whole, in its own proportions, as large as the screen leaves room for
+    /// beside the menu, as Photos lifts a photo: on the smallest iPhone a photo taken upright about
+    /// 320 × 427 pt (before: about 177 × 236, as large as the grid's thumbnail was sharp), one taken
+    /// across the width less the margins.
+    @Test func theLiftedPhotoIsAsLargeAsTheScreenLeavesRoomFor() {
+        let small = Self.screens[0]
+        let upright = Self.lift(330, 440, on: small)
+        #expect(Self.close(upright.height, 667 * 0.64) && Self.close(upright.aspectRatio, 0.75), "\(upright)")
+        #expect(upright.width > 320 && upright.height > 426, "\(upright)")
+        let across = Self.lift(440, 330, on: small)
+        #expect(Self.close(across.width, 343) && Self.close(across.height, 257.25), "\(across)")
+        let square = Self.lift(400, 400, on: small)
+        #expect(Self.close(square.width, 343) && Self.close(square.height, 343), "\(square)")
+        // A screenshot: tall and narrow, nothing cut, as high as the box.
+        let screenshot = Self.lift(1179, 2556, on: small)
+        #expect(Self.close(screenshot.aspectRatio, 1179.0 / 2556) && Self.close(screenshot.height, 667 * 0.64))
+        // Larger than before on every iPhone: the old lift of a photo taken upright from the grid's
+        // thumbnail on the smallest iPhone (2x) was about 177 × 236 pt.
+        for screen in Self.screens {
+            let lifted = Self.lift(330, 440, on: screen)
+            #expect(lifted.width > 1.6 * 177 && lifted.height > 1.6 * 236, "\(screen.name): \(lifted)")
         }
-        let strip = PhotoMenu.liftSize(imageWidth: 3000, imageHeight: 10, scale: 3, cellSide: 110)
-        #expect(Self.close(strip.aspectRatio, 6))
-        #expect(strip.width <= 320.01)
-        let tower = PhotoMenu.liftSize(imageWidth: 10, imageHeight: 3000, scale: 3, cellSide: 110)
-        #expect(Self.close(tower.aspectRatio, 0.25))
-        #expect(Self.close(tower.height, 426.67))
+    }
+
+    /// A larger iPhone lifts larger: a photo taken upright as wide as the screen less its margins
+    /// on the iPhone 17 Pro (370 × 493 pt) and the Pro Max (408 × 544 pt).
+    @Test func aLargerIPhoneLiftsLarger() {
+        let pro = Self.lift(330, 440, on: Self.screens[2])
+        #expect(Self.close(pro.width, 370) && Self.close(pro.height, 370 / 0.75), "\(pro)")
+        let largest = Self.lift(330, 440, on: Self.screens[3])
+        #expect(Self.close(largest.width, 408) && Self.close(largest.height, 544), "\(largest)")
+        let across = Self.lift(440, 330, on: Self.screens[3])
+        #expect(Self.close(across.width, 408) && Self.close(across.height, 306), "\(across)")
+    }
+
+    /// The box leaves the menu room on every iPhone: the status bar, the photo, a gap, the menu's
+    /// three items and a divider (about 160 pt at the standard text size, an estimate), a margin
+    /// and the home bar fit on the screen. The margins at the sides are a page's (16 pt).
+    @Test func theBoxLeavesTheMenuRoomOnEveryIPhone() {
+        let menu = 160.0, gap = 16.0
+        for screen in Self.screens {
+            let box = PhotoMenu.previewBox(screenWidth: screen.width, screenHeight: screen.height)
+            #expect(Self.close(box.width, screen.width - 32), "\(screen.name): \(box)")
+            let needed = screen.top + box.height + gap + menu + gap + screen.bottom
+            #expect(needed <= screen.height, "\(screen.name): \(Int(needed)) of \(Int(screen.height)) pt")
+        }
+        #expect(Self.close(PhotoMenu.previewBox(screenWidth: 375, screenHeight: 667).height, 426.88))
+    }
+
+    /// The size follows the photo's proportions and the screen, not how sharp the image in memory
+    /// is: a small preview (the original in iCloud, or the cell's 52-pt thumbnail at seven in a
+    /// row) is lifted as large as a large image, and a sharp one follows from the iPhone in the app
+    /// (`PhotoPreview`). The same on a 2x and a 3x screen.
+    @Test func theSizeFollowsTheProportionsNotTheImagesPixels() {
+        for screen in Self.screens {
+            #expect(Self.lift(120, 90, on: screen) == Self.lift(1200, 900, on: screen), "\(screen.name)")
+            #expect(Self.lift(156, 156, on: screen) == Self.lift(4032, 4032, on: screen), "\(screen.name)")
+        }
+    }
+
+    /// Without the cell's image (a memory warning took it, it is asked for again) or without a
+    /// screen: a square of the cell's size, the photo as its cell shows it. Far beyond any camera
+    /// (a strip of a few pixels), held at 6:1 or 1:4 so the preview is never a line: a panorama
+    /// as wide as the box and low, a tower as high as the box and narrow.
+    @Test func anUnknownOrExtremeImageStaysAPhoto() {
+        let small = Self.screens[0]
+        for (w, h) in [(0.0, 0.0), (0, 330), (440, 0), (-1, 10)] {
+            let size = Self.lift(w, h, on: small)
+            #expect(Self.close(size.width, 110) && Self.close(size.height, 110), "\(w)×\(h)")
+        }
+        let noScreen = PhotoMenu.liftSize(imageWidth: 440, imageHeight: 330, screenWidth: 0, screenHeight: 0, cellSide: 124)
+        #expect(Self.close(noScreen.width, 124) && Self.close(noScreen.height, 124))
+        let strip = Self.lift(3000, 10, on: small)
+        #expect(Self.close(strip.aspectRatio, 6) && Self.close(strip.width, 343), "\(strip)")
+        let tower = Self.lift(10, 3000, on: small)
+        #expect(Self.close(tower.aspectRatio, 0.25) && Self.close(tower.height, 426.88), "\(tower)")
     }
 }

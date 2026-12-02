@@ -22,8 +22,10 @@ Entwurf in `/mnt/project-files/sortly-launch/Featuring-Bewerbung-Entwurf.md`.
   category“), Barrierefreiheit, Sprachen und die Produktseite (Bilder, Video, Texte, Bewertungen).
 - „Helpful Details“ ist laut Apple der Platz für Barrierefreiheit, Inklusion, Priorität und
   „unique aspects of your app or team“: hier gehört der persönliche Satz hin.
-- Apple nennt für keines der Felder eine Zeichengrenze. Der Text unten bleibt trotzdem unter
-  60 / 1.000 / 500 Zeichen: Redakteure lesen viele Bewerbungen, kurz wirkt professioneller.
+- Grenzen der Felder: Name **60**, Beschreibung **1.000**, „Helpful Details“ **500** Zeichen
+  (Apples Vorlage für Nominierungen, gelesen in der Featuring-Prüfung 30.11.2026, F-02; die
+  Fassung vom 26.11. sagte hier, es gebe keine Grenzen). Ein Linux-Test prüft die drei Felder
+  unten (`LaunchTextsTests.featuringFieldsFitApplesLimits`), mit Platz für den persönlichen Satz.
 
 ## Haltung
 
@@ -51,16 +53,18 @@ Albumist: every trip becomes a real album in Photos
 ```
 Many iPhone libraries hold thousands of photos and hardly any albums. Albumist sorts that out without uploading a single photo: it recognizes trips, even ones from a decade ago, and turns each one into a real album in the Photos app, where iCloud Photos syncs it to Mac and iPad. Countries, frequent places, screenshots, and documents can get albums too.
 
-Trust comes first. Before anything changes, people see each album with its photos and can remove photos or rename trips. Everything can be undone, existing albums are added to rather than duplicated, and people’s photos are never edited or deleted.
+Trust comes first. Before anything changes, people see each album with its photos and can remove photos or rename trips. Changes can be undone, existing albums are added to rather than duplicated, and people’s photos are never edited or deleted.
 
-“Your World” puts every country, trip, and place from a library on a map and plays any trip as a calm film.
+“Your World” puts every country, trip, and place from a library on a map and replays trips as calm movies.
 
 Albumist feels like part of iOS: Siri checks for new photos, Spotlight finds countries, on-device Apple Intelligence understands searches like “barbecue at Grandma’s last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
 ```
-(985 Zeichen; die Karte ist seit 30.11. in jeder Fassung, #51.)
+(981 Zeichen; die Karte ist seit 30.11. in jeder Fassung, #51. 1.12., F-03/F-09: Der Satz zur Karte
+sagt jetzt „replays trips as calm movies“, weil eine Reise an einem Ort eine Fotogeschichte wird und die
+App „movie“ sagt; der Satz zum Rückgängigmachen sagt „Changes can be undone“, V-09.)
 
 Warum so formuliert (Zweitprüfung 26.11.): „without uploading a single photo“ statt „without a
-single photo leaving the device“, weil ab Werk Koordinaten für Ortsnamen an Apple gehen und
+single photo leaving the device“, weil Koordinaten für Ortsnamen an Apple gehen können und
 iCloud-Fotos Fotos ohnehin in iCloud hält; „Upload“ stimmt immer. „can follow“ las sich wie
 „kommt in einem späteren Update“, darum „can get albums too“. „favorite places“ → „frequent
 places“ (so heißt die Funktion). „the Photos app“ statt „Apple Photos“: So schreibt Apples
@@ -88,14 +92,18 @@ dem Gerät (`SmartAssistant.searchKeywords`), Fortschritt auf dem Sperrbildschir
 
 **Helpful Details** (≤ 500)
 ```
-[PERSONAL SENTENCE] Photos are never uploaded, and all analysis runs on the iPhone. Before any TestFlight build goes out, it must pass two automated checks: a stress test with a simulated 10,000-photo library, and Apple’s accessibility audit at the largest text size, in Dark Mode, and with Reduce Motion.
+[PERSONAL SENTENCE] Every build for testers and the App Store must pass two automated checks: a stress test with a simulated 10,000-photo library, and Apple’s accessibility audit at the largest text size, in Dark Mode, and with Reduce Motion.
 ```
-(Ohne den persönlichen Satz 285 Zeichen; Platz für gut 210 Zeichen Geschichte.)
+(Ohne den persönlichen Satz 222 Zeichen; Platz für gut 270 Zeichen Geschichte. 1.12., F-02/F-03: Der Satz
+„Photos are never uploaded …“ ist gestrichen, er steht schon in der Beschreibung; der alte Satz über jeden
+TestFlight-Build stimmte nicht, denn das schnelle Tor (`gate: fast`, nur intern) hat weder Härtetest noch Audit.)
 
-Belege: Härtetest mit 10.000 Fotos vor jedem Zusammenführen in main, der TestFlight-Upload
-übernimmt das grüne Ergebnis nur bei nachweislich gleichem App-Stand (Projektregel, Entscheidung
-Fuchs 20.11.). Barrierefreiheits-Prüfung: `App/AlbumistUITests/AccessibilityUITests.swift`
-(`performAccessibilityAudit`, größte Schrift, „Bewegung reduzieren“ an), Kontrast hell und dunkel.
+Belege: Das große Tor (`.github/workflows/testflight.yml`, jeder Build für Tester und den App Store)
+verlangt den Härtetest mit 10.000 Fotos für genau diesen Stand (`ui-stress.yml`) und alle UI-Gruppen
+grün, darunter die Gruppe „contrast“ mit Apples Audit
+(`AccessibilityUITests.test6_MainScreensAuditedOnce`: deutsch hell, englisch dunkel bei größter
+Schrift, „Bewegung reduzieren“ an). Das schnelle Tor (nur intern) hat beides nicht, darum sagt der
+Satz „for testers and the App Store“ (F-03, 1.12.2026).
 
 ## Der persönliche Satz: drei Vorschläge (Fuchs wählt)
 
@@ -112,9 +120,9 @@ Gerätetest vom 15.11.: 14.356 Fotos). Nichts davon wird ohne die Wahl von Fuchs
 - **C – der Grund:** „I didn’t want yet another app for looking at my photos. I wanted my trips as real albums in Photos, so I built Albumist.“ (120)
   *DE: Ich wollte keine weitere App, nur um Fotos anzusehen. Ich wollte meine Reisen als echte Alben in Fotos, also habe ich Albumist entwickelt.*
 
-Empfehlung: **B + C zusammen** (je nach Ort etwa 240 Zeichen). Dann den Satz „Photos are never
-uploaded, and all analysis runs on the iPhone.“ streichen: Er steht schon in der Beschreibung.
-Ergebnis etwa 460 Zeichen. (Mit ihm wären es gut 520, über den selbst gesetzten 500.)
+Empfehlung: **B + C zusammen** (je nach Ort etwa 240 Zeichen). Ergebnis etwa 470 Zeichen, unter
+Apples Grenze von 500. Nach dem Einsetzen nachzählen: Der Test rechnet mit höchstens 260 Zeichen für
+den persönlichen Satz.
 
 Bei A oder B steht „14,000 photos“ neben dem Härtetest mit 10.000. Das ist kein Widerspruch
 (der Härtetest ist eine künstliche Mediathek, die 14.000 sind echte Fotos), kann aber eine

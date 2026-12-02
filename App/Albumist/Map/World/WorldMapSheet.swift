@@ -4,14 +4,21 @@ import AlbumistMap
 
 /// The sheet under the map for laypeople: the trips, or the chosen country, trip or place, each
 /// with one main button. Rows and photos are buttons; the close button goes back to the trips.
+///
+/// The sheet cannot be swiped away, and the map's own close button stands behind it (senior
+/// review 4, V-02): VoiceOver's escape (a Z with two fingers) goes back to the trips, and on the
+/// trips closes the map; each heading of the sheet has the action "Karte schließen".
 struct WorldMapSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let data: WorldMapData
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
     let onPlay: (MapTrip) -> Void
     /// "Alle Länder als Liste" (A43): the atlas list stays one tap away. Hidden when nil.
     var onCountryList: (() -> Void)?
+    /// Closes the whole map (VoiceOver's escape on the trips, "Karte schließen").
+    var onCloseMap: () -> Void = {}
     @State private var story: WorldPhotoStory?
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
@@ -55,10 +62,26 @@ struct WorldMapSheet: View {
             .sheetSize(.page)
         }
         // The map's own heights (`SheetSizeSourceTests.mapsOwn`): it stays up at 42 % like Apple
-        // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view.
-        .presentationDetents([.fraction(0.42), .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.42)))
+        // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view. At the
+        // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
+        .presentationDetents([lowHeight, .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
+        // Pulled up anywhere, the sheet grows to the top first and only then scrolls, as Apple Maps' sheet (Fuchs'
+        // iPhone, 2.12.2026, I-06: "lässt sich nicht ziehen"; on the Mac a pull on the sheet scrolled the list in the
+        // low sheet and never grew it, Mac proof 46836403166; `WorldMapUITests.sheetMoves`).
+        .presentationContentInteraction(.resizes)
+        // Solid, not iOS 26's see-through glass: on glass the sheet took the blue of the sea, and
+        // "11 Länder, 12 Reisen", "Alle Länder als Liste" and "Oktober 2024 · 16 Fotos" fell below
+        // 4.5:1 (Apple's audit, S-37; the same as the photo's details in `PhotoViewer`).
+        .presentationBackground(Theme.background)
         .interactiveDismissDisabled()
+        .accessibilityAction(.escape) { escape() }
+    }
+
+    /// VoiceOver's escape: back to the trips, as the sheet's close button; on the trips the map
+    /// closes.
+    private func escape() {
+        if selection == .home { onCloseMap() } else { selection = .home }
     }
 
     // MARK: Parts
@@ -66,8 +89,12 @@ struct WorldMapSheet: View {
     private func header(_ title: String, _ subtitle: String?, closable: Bool) -> some View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
-                if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText) }
+                // Wraps, never cut (S-38: Apple's audit called the title clipped at the largest text).
+                Text(verbatim: title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("worldmap.sheet.title")
+                    .accessibilityAction(named: Text("Karte schließen")) { onCloseMap() }
+                if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
             if closable {
@@ -84,23 +111,17 @@ struct WorldMapSheet: View {
         }
     }
 
-    private func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .accessibilityIdentifier(identifier)
-    }
-
+    /// A trip: tapped, it shows on the map with its photos; a trip that plays as a film has its
+    /// own "Abspielen" next to it, which plays it at once (A69, Fuchs 30.11.2026). The list
+    /// stays in date order. At the large text sizes the button goes under the trip.
     private func tripRow(_ trip: MapTrip) -> some View {
-        Button {
+        let plays = data.film(trip).kind == .film
+        let open = Button {
             onTap(.showTrip(trip.id))
         } label: {
             HStack(spacing: Theme.Spacing.m) {
                 Group {
-                    if let cover = data.photos(trip).all.first ?? trip.geometry.places.first?.coverCandidates.first {
+                    if let cover = data.photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first {
                         AssetThumbnail(id: cover, side: 112).environment(\.thumbnailShowsVideoLength, false)
                     } else {
                         Rectangle().fill(Color(uiColor: .tertiarySystemFill))
@@ -110,21 +131,34 @@ struct WorldMapSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: trip.title).font(.body.weight(.semibold)).lineLimit(2)
-                    Text(verbatim: WorldMapText.when(trip.geometry)).font(.subheadline).foregroundStyle(.noteText)
+                    Text(verbatim: WorldMapText.rowDetail(trip)).font(.subheadline).foregroundStyle(.noteText)
                 }
                 Spacer(minLength: 0)
-                if data.film(trip).kind == .film {
-                    Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Theme.accent)
-                        .accessibilityLabel(Text("Reise abspielen möglich"))
-                }
             }
-            .padding(Theme.Spacing.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("worldmap.trip")
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.s))
+        return layout {
+            open
+            if plays {
+                Button {
+                    onPlay(trip)
+                } label: {
+                    Label("Abspielen", systemImage: "play.fill").font(.subheadline.weight(.semibold)).frame(minHeight: 30)
+                }
+                // Bordered: one filled button per screen (the trip's own "Reise abspielen").
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityLabel(Text("\(trip.title) abspielen"))
+                .accessibilityIdentifier("worldmap.trip.play")
+            }
+        }
+        .padding(Theme.Spacing.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func grid(_ ids: [AssetID], all: [AssetID]) -> some View {
@@ -196,9 +230,8 @@ struct WorldMapSheet: View {
     @ViewBuilder private func tripView(_ trip: MapTrip) -> some View {
         let film = data.film(trip)
         let photos = data.photos(trip)
-        let count = trip.geometry.photoCount
-        let photoCount = String(localized: "\(count) \(count.formatted()) Fotos")
-        header(trip.title, [WorldMapText.when(trip.geometry), photoCount].joined(separator: " · "), closable: true)
+        // The time once: not again under a name that says it (second check 2.12.2026, M3, as in the list, S-37).
+        header(trip.title, WorldMapText.rowDetail(trip), closable: true)
         switch film.kind {
         case .film:
             mainButton("Reise abspielen", systemImage: "play.fill", identifier: "worldmap.play") { onPlay(trip) }
@@ -208,13 +241,14 @@ struct WorldMapSheet: View {
                 }
             }
             .padding(.vertical, Theme.Spacing.xs)
-        case .flyTo, .photoStory:
+        case .photoStory:
             mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
                 story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
             }
-            Text(verbatim: hint(trip, film)).font(.subheadline).foregroundStyle(.noteText)
+            Text("Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film.")
+                .font(.subheadline).foregroundStyle(.noteText)
         }
-        grid(photos.all, all: photos.all)
+        grid(photos.preview, all: photos.all)
     }
 
     private func stationRow(_ trip: MapTrip, _ station: TripFilmStation) -> some View {
@@ -223,7 +257,7 @@ struct WorldMapSheet: View {
                 .overlay(Circle().stroke(Color.orange.opacity(0.3), lineWidth: 6))
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: WorldMapText.placeName(trip, station.mainPlaceIndex)).font(.body)
-                if let others = TripFilmOverlay.others(trip, station) {
+                if let others = FilmTexts.others(trip, station) {
                     Text(verbatim: others).font(.footnote).foregroundStyle(.noteText)
                 }
             }
@@ -231,21 +265,15 @@ struct WorldMapSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func hint(_ trip: MapTrip, _ film: TripFilm) -> String {
-        if film.kind == .flyTo {
-            let names = film.stations.map { WorldMapText.placeName(trip, $0.mainPlaceIndex) }
-            let unique = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            return String(localized: "Diese Reise hat zwei Stationen: \(unique.formatted(.list(type: .and))). Ein Film lohnt sich erst ab drei.")
-        }
-        return String(localized: "Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film.")
-    }
-
     @ViewBuilder private func placeView(_ trip: MapTrip, _ index: Int) -> some View {
         let photos = data.photos(trip)
         let own = photos.photos(ofPlaces: [index])
         let count = trip.geometry.places.indices.contains(index) ? trip.geometry.places[index].photoCount : own.count
-        let subtitle = [WorldMapText.when(trip.geometry), String(localized: "\(count) \(count.formatted()) Fotos")].joined(separator: " · ")
-        header(WorldMapText.placeName(trip, index), subtitle, closable: true)
+        // A place without a name is called by the trip's name, which may say the time already.
+        let name = WorldMapText.placeName(trip, index)
+        let subtitle = WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry),
+                                              photos: String(localized: "\(count) \(count.formatted()) Fotos"))
+        header(name, subtitle, closable: true)
         mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
             story = WorldPhotoStory(trip: trip, photos: photos, places: [index])
         }
@@ -260,6 +288,22 @@ struct WorldMapSheet: View {
             .controlSize(.large)
             .accessibilityIdentifier("worldmap.place.trip")
         }
-        grid(own, all: own)
+        grid(photos.shown(ofPlaces: [index]), all: own)
+    }
+}
+
+private extension WorldMapSheet {
+    /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
+    var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
+
+    /// The one main button of a part of the sheet.
+    func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityIdentifier(identifier)
     }
 }

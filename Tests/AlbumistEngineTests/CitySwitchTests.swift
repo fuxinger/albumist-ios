@@ -1,0 +1,58 @@
+import Foundation
+import Testing
+@testable import AlbumistEngine
+import AlbumistCore
+import AlbumistTestSupport
+
+/// "Städte als eigene Alben" (finding U-15): the towns are known already for the trips, so the
+/// switch needs no run. The suggestions are made again at once (`resuggest(always: true)`, as
+/// for "Album fürs Zuhause vorschlagen"), and the city albums come or go while the user looks.
+@Suite("Städte switch remakes the suggestions")
+struct CitySwitchTests {
+    /// Which setting changes make the suggestions again without a run.
+    @Test func theCitySwitchAndTheHomeSwitchRemakeTheSuggestions() {
+        let off = OrganizationSettings()
+        var cities = off
+        cities.places.includesCities = true
+        var home = off
+        home.frequentPlaces.suggestHome.toggle()
+        var language = off
+        language.titleLanguage = language.titleLanguage == .german ? .english : .german
+
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: cities))
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: cities, to: off))
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: home))
+        #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: off))
+        #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: language))
+    }
+
+    static func cityTitles(_ snapshot: ProposalSnapshot?) -> [String] {
+        (snapshot?.proposals ?? []).filter { $0.kind == .placeCollection(.locality) }.map(\.title).sorted()
+    }
+
+    /// The reported case: a run with cities off, then the switch on. No run is needed, and the
+    /// suggestions made again at once hold the city albums; switched off, they go again.
+    @Test func switchingCitiesOnBringsTheCityAlbumsWithoutARun() async throws {
+        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome)
+        #expect(!s.settings.places.includesCities)
+        #expect(try await s.pipeline.run().isComplete)
+        #expect(Self.cityTitles(try await s.pipeline.latestProposals()).isEmpty)
+        let readsBefore = (await s.reader.wholeReads, await s.reader.photosRead)
+
+        var on = s.settings
+        on.places.includesCities = true
+        let previous = await s.pipeline.update(settings: on)
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: on), "the towns are known for the trips already")
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: on))
+        _ = try await s.pipeline.resuggest(always: true)
+        let cities = Self.cityTitles(try await s.pipeline.latestProposals())
+        #expect(cities.contains { $0.contains("Rom") }, "\(cities)")
+        let readsAfter = (await s.reader.wholeReads, await s.reader.photosRead)
+        #expect(readsAfter == readsBefore, "no photo is read again")
+
+        let back = await s.pipeline.update(settings: s.settings)
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: back, to: s.settings))
+        _ = try await s.pipeline.resuggest(always: true)
+        #expect(Self.cityTitles(try await s.pipeline.latestProposals()).isEmpty)
+    }
+}

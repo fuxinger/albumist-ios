@@ -212,6 +212,25 @@ struct SortingShow: View {
             .accessibilityHidden(true)
     }
 
+    /// At the accessibility text sizes the scene is scaled down to leave room for the counts and
+    /// the button, and the album's name under its cover shrank with it to a few points (usability
+    /// review U-13). There the name of the album being filled stands in the header instead, at
+    /// the header's size; under the cover it is left out. Two lines kept, so nothing jumps when a
+    /// shorter name follows.
+    private var namesAbove: Bool { typeSize.isAccessibilitySize }
+
+    private var currentName: some View {
+        ZStack(alignment: .top) {
+            Text(verbatim: "A\nA").hidden()
+            if albums.indices.contains(current) {
+                Text(verbatim: albums[current].title)
+                    .contentTransition(.opacity)
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(2)
+    }
+
     /// Ends only the animation; the albums keep being created in the background. A plain
     /// secondary button: glass belongs to the bars above the content (Theme.swift, design
     /// review N3). Its text stops growing at AX2, where "überspringen" still fits one line on
@@ -239,6 +258,7 @@ struct SortingShow: View {
             Text("von \(albums.count) Alben fertig")
                 .font(.headline)
                 .foregroundStyle(.secondary)
+            if namesAbove { currentName }
             ZStack {
                 // The widest the line gets, kept hidden: the header keeps its height while the
                 // count runs up (a line that wrapped mid-show would shrink the scene at once).
@@ -303,7 +323,8 @@ struct SortingShow: View {
         return ZStack {
             ForEach(albums.indices.filter { reduceMotion ? $0 == current : abs($0 - current) <= 1 }, id: \.self) { index in
                 let offset = CGFloat(index - current)
-                ShowAlbumCover(album: albums[index], filled: landed.contains(index), focused: index == current, layout: stage)
+                ShowAlbumCover(album: albums[index], filled: landed.contains(index), focused: index == current && !namesAbove,
+                               layout: stage)
                     // Fade the album as one picture, its layers and cover together.
                     .compositingGroup()
                     .scaleEffect(index == current ? (pop && !reduceMotion ? 1.04 : 1) : SortingShowLayout.neighbourScale)

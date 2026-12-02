@@ -29,6 +29,11 @@ struct PreviewRankFactsTests {
         #expect(byID["board"]?.looksLikeDocument == true)
         #expect(byID["lake"]?.looksLikeDocument == false)
         #expect(byID["card"]?.recognizedText?.contains("4111") == false)
+        // Vision's aesthetics score reaches the facts (the map's film shows the most beautiful first).
+        let scored = FactsAssembler.assemble(assets: [lake], places: [:], contents: ["lake": ContentAnalysis(aestheticsScore: 0.7)], texts: [:],
+                                             trips: [], frequentPlaces: [], groups: [], inventory: CollectionInventory([]))
+        #expect(scored.first?.aestheticsScore == 0.7)
+        #expect(byID["lake"]?.aestheticsScore == nil)
         // The board's text is not read yet: taken for a document that nothing explains, hidden.
         #expect(PreviewRank.ranks(of: facts) == ["card": .sensitive, "board": .sensitive])
         // The text step reads exactly the photos the facts call document-like.
@@ -93,7 +98,7 @@ struct PreviewRankUnexplainedTests {
     @Test func documentsTheirTextExplainsStayDocuments() {
         let letter = "Sehr geehrte Frau Muster,\nanbei die Unterlagen.\nMit freundlichen Grüßen\nHans"
         #expect(PreviewRank(facts(letter)) == .document)
-        let ticket = "Fahrkarte\nMünchen Hbf - Zwiesel\nGleis 12, Sitzplatz 45"
+        let ticket = "Fahrkarte\nMünchen Hbf - Musterstadt\nGleis 12, Sitzplatz 45"
         #expect(PreviewRank(facts(ticket)) == .document)
         // A screenshot with text that explains nothing sensitive is a document.
         #expect(PreviewRank(facts("Bestellung versandt, Lieferung morgen", utility: false, screenshot: true)) == .document)

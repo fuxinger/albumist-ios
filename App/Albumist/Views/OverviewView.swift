@@ -893,9 +893,10 @@ private struct SortedRingRow: View {
     }
 }
 
-/// "Sortiert" (the ring's row opens it): the numbers behind the ring and every photo it leaves
-/// out (P3-03), what "sortiert" means, the note on a count made anew, and the way to change
-/// what counts. All of it stood on the first card before design wave 1.
+/// "Sortiert" (the ring's row opens it): the ring and its numbers, one line on what "sortiert"
+/// means with the rest behind "Mehr erfahren" (the photos sorted in part, the areas that count,
+/// every photo the ring leaves out, P3-03; I-02, Fuchs' iPhone 2.12.: "unverständlich und zu
+/// viel"), the note on a count made anew, and the way to change what counts.
 private struct SortedSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -938,19 +939,16 @@ private struct SortedSheet: View {
                             .accessibilityIdentifier("overview.recountNote.ok")
                         }
                     }
-                    explanation.full
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        Text(areas)
-                        if let notCounted {
-                            Text(notCounted)
-                        }
-                        if let interrupted = model.interruptedPlan {
-                            // The unfinished run counts only once the user has decided on the
-                            // page (unknown is not done), so "0 sortiert" next to "39 of 61 steps"
-                            // is explained. Named with the card's own words ("Anlegen wurde
-                            // unterbrochen", P3-09): in a sheet nothing is "oben" (second review).
+                    // One line on what "sortiert" means, the numbers behind "Mehr erfahren" (I-02,
+                    // Fuchs' iPhone 2.12.: "unverständlich und zu viel"; decision 8A).
+                    LearnMore(short: explanation.short, full: explanation.full, title: Text("Was heißt sortiert?"),
+                              details: details)
+                    if let interrupted = model.interruptedPlan {
+                        // The unfinished run counts only once the user has decided on the page
+                        // (unknown is not done), so "0 sortiert" next to "39 of 61 steps" is
+                        // explained. Named with the card's own words ("Anlegen wurde
+                        // unterbrochen", P3-09): in a sheet nothing is "oben" (second review).
+                        Group {
                             if interrupted.reverts != nil {
                                 Text("Das unterbrochene Rückgängigmachen zählt, sobald du auf der Karte „Rückgängig wurde unterbrochen“ entschieden hast.")
                             } else if !interrupted.removalSources.isEmpty {
@@ -959,11 +957,10 @@ private struct SortedSheet: View {
                                 Text("Das unterbrochene Anlegen zählt, sobald du auf der Karte „Anlegen wurde unterbrochen“ entschieden hast.")
                             }
                         }
+                        .font(.subheadline)
+                        .foregroundStyle(.noteText)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(.noteText)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
                     Button("Was zählt, ändern") { showSettings = true }
                         .buttonStyle(CardActionButtonStyle())
                         .accessibilityIdentifier("sorted.settings")
@@ -987,6 +984,24 @@ private struct SortedSheet: View {
         }
     }
 
+    /// The numbers behind "Mehr erfahren": the photos sorted in part, the areas that count and
+    /// every photo the ring leaves out (P3-03).
+    private var details: [Text] {
+        var lines: [Text] = []
+        if let partially = ring?.partially, partially > 0 {
+            // Photos already in a matching album for one main area but not yet for the other
+            // count as partly sorted; without this line the ring looked too low (device test
+            // 15.11.: 157 sorted, 1,199 partly).
+            lines.append(Text("""
+                \(partially) \(partially.formatted()) Fotos sind teilweise sortiert: \
+                Sie liegen schon in einem passenden Album, aber noch nicht in allen.
+                """))
+        }
+        lines.append(Text(areas))
+        if let notCounted { lines.append(Text(notCounted)) }
+        return lines
+    }
+
     @ViewBuilder
     private var numbers: some View {
         if let ring {
@@ -1000,15 +1015,6 @@ private struct SortedSheet: View {
                     subject
                         .font(.subheadline)
                         .foregroundStyle(.noteText)
-                    if ring.partially > 0 {
-                        // Photos already in a matching album for one main area but not yet for
-                        // the other count as partly sorted; without this line the ring looked
-                        // too low (device test 15.11.: 157 sorted, 1,199 partly).
-                        Text("Dazu \(ring.partially.formatted()) teilweise sortiert")
-                            .font(.subheadline)
-                            .foregroundStyle(.noteText)
-                            .monospacedDigit()
-                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

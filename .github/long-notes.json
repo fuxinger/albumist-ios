@@ -1,0 +1,41 @@
+{
+  "limit": 140,
+  "why": "Fuchs' iPhone, 2.12.2026 (I-01, I-02, I-10): Hinweise unter Listen und auf Karten waren zu lang und unverständlich. Entscheidung 8A: ein Hinweis hat eine oder zwei Zeilen, der Rest steht hinter „Mehr erfahren“ (LearnMore). check_strings.py (LONG_NOTE) hält jeden neuen langen Hinweis an. Hier stehen nur die langen Hinweise, die es schon vorher gab; sie werden gekürzt, und dann verlässt ihre Zeile die Liste (eine veraltete Zeile hält den Lauf an).",
+  "exceptions": [
+    {
+      "file": "App/Albumist/Views/AnalysisProgressCard.swift",
+      "starts": "Städtenamen kommen von Apple",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/HomeSettingsView.swift",
+      "starts": "Albumist erkennt dein Zuhause an Fotos mit Ort",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/HomeSettingsView.swift",
+      "starts": "Zum Beispiel deine Eltern, eine Zweitwohnung",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/HomeSettingsView.swift",
+      "starts": "Fotos, die bei dir zu Hause entstehen",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/OverviewView.swift",
+      "starts": "Albumist ergänzt deine eigenen Alben jetzt nur noch",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/OverviewView.swift",
+      "starts": "Neu gezählt: Zuvor waren es",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    },
+    {
+      "file": "App/Albumist/Views/TripWorkshopView.swift",
+      "starts": "Hat Albumist hier zwei Reisen zusammengefasst",
+      "reason": "Bestand vor der Regel (2.12.2026); kürzen wie I-01 (eine Zeile, der Rest hinter „Mehr erfahren“), Befund D-01 in docs/BEFUNDE-STATUS.md"
+    }
+  ]
+}

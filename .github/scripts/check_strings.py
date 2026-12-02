@@ -3,7 +3,8 @@ English translation, or breaks an English wording rule (english_rule.py: "Certai
 American spelling; buttons in title case), or when a test of the app target (App/AlbumistTests)
 looks up a text by a key the catalog no longer has (second review of P3-09: three Mac tests
 still built their expected text from the removed keys "von %lld Fotos", "%lld Orte" and
-"%lld Fotos von zu Hause"). Usage: python3 check_strings.py <repo root>"""
+"%lld Fotos von zu Hause"), or when a footer or note is longer than about two lines
+(LONG_NOTE, `long_notes`). Usage: python3 check_strings.py <repo root>"""
 import json, os, re, sys, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import english_rule
@@ -91,6 +92,99 @@ def missing_in_tests(root, catalog_keys):
     return found
 
 
+LONG_NOTES = '.github/long-notes.json'
+# A note's look: what the modifiers right after its `Text("…")` give it.
+NOTE_STYLES = ('.foregroundStyle(.noteText)', '.font(.footnote)', '.font(.caption)', '.foregroundStyle(.secondary)')
+TEXT_LITERAL = re.compile(r'(?<![A-Za-z_.])Text\(\s*"((?:[^"\\]|\\.)*)"')
+
+
+def _closing(src, i, open_char='(', close_char=')'):
+    """The index after the bracket that closes the one opened just before `src[i]`, strings skipped."""
+    depth, j, in_string = 1, i, False
+    while j < len(src) and depth:
+        c = src[j]
+        if in_string:
+            if c == '\\':
+                j += 2
+                continue
+            if c == '"':
+                in_string = False
+        elif c == '"':
+            in_string = True
+        elif c == open_char:
+            depth += 1
+        elif c == close_char:
+            depth -= 1
+        j += 1
+    return j
+
+
+def _modifiers(src, j):
+    """The modifiers of the view that ends at `src[j]`: the rest of its line and every following
+    line that starts with `.` (comments and blank lines in between skipped)."""
+    lines = src[j:].split('\n')
+    chain = lines[0]
+    for line in lines[1:]:
+        stripped = line.strip()
+        if stripped.startswith('.'):
+            chain += stripped
+        elif not stripped or stripped.startswith('//'):
+            continue
+        else:
+            break
+    return chain
+
+
+def _footers(src):
+    """The ranges of the `footer: { … }` closures of `src` (a section's footer)."""
+    return [(m.start(), _closing(src, m.end(), '{', '}')) for m in re.finditer(r'footer:\s*\{', src)]
+
+
+def long_notes(root):
+    """Footers and notes longer than about two lines on an iPhone, and stale exceptions.
+
+    Fuchs' iPhone, 2.12.2026 (I-01, I-02, I-10): the hints under a list and on cards were "zu lang
+    und unverständlich". Decision 8A: a help text on a page is one or two lines, the rest is one tap
+    away behind "Mehr erfahren" (`LearnMore`, whose `full:` text may be long). A note here is a
+    `Text("…")` in a section's `footer: { … }`, one whose modifiers give it the note look
+    (`NOTE_STYLES`), and the `short:` text of a `LearnMore`. Its length is that of its catalog key
+    (each interpolation one character). Texts styled by a stack around them are not seen.
+
+    Returns (problems, stale): problems as (file:line, length, text) beyond the limit and not
+    listed in `.github/long-notes.json`; stale as the listed exceptions that no note matches any
+    more (the list only shrinks: a shortened text leaves it in the same change)."""
+    with open(f'{root}/{LONG_NOTES}', encoding='utf-8') as f:
+        config = json.load(f)
+    limit = config['limit']
+    exceptions = config['exceptions']
+    used = set()
+    problems = []
+    for path in sorted(glob.glob(f'{root}/App/Albumist/**/*.swift', recursive=True)):
+        rel = os.path.relpath(path, root)
+        with open(path, encoding='utf-8') as f:
+            src = one_line(f.read())
+        footers = _footers(src)
+        for m in TEXT_LITERAL.finditer(src):
+            key = key_of(m.group(1))
+            if len(key) <= limit:
+                continue
+            before = src[max(0, m.start() - 12):m.start()]
+            if re.search(r'full:\s*$', before):
+                continue
+            in_footer = any(a <= m.start() < b for a, b in footers)
+            short = re.search(r'short:\s*$', before) is not None
+            styled = any(style in _modifiers(src, _closing(src, src.index('(', m.start()) + 1)) for style in NOTE_STYLES)
+            if not (in_footer or short or styled):
+                continue
+            listed = [i for i, e in enumerate(exceptions) if e['file'] == rel and key.startswith(e['starts'])]
+            if listed:
+                used.update(listed)
+                continue
+            problems.append((f'{rel}:{src.count(chr(10), 0, m.start()) + 1}', len(key), key))
+    stale = [e for i, e in enumerate(exceptions) if i not in used]
+    return problems, stale
+
+
 def main(root):
     cat = load(root)
     keys = {norm(k): k for k in cat['strings']}
@@ -108,9 +202,17 @@ def main(root):
     style = english_rule.offenders(root)
     for k, v, problem in style:
         print(f'ENGLISH_STYLE | {k} | {v} | {problem}')
+    long, stale = long_notes(root)
+    for place, length, k in long:
+        print(f'LONG_NOTE {place} | {length} characters: say it in one or two lines, the rest behind „Mehr erfahren“ '
+              f'(LearnMore) | {k}')
+    for e in stale:
+        print(f'LONG_NOTE_STALE {e["file"]} | no long note starts with „{e["starts"]}“ any more: '
+              f'remove it from {LONG_NOTES}')
     print(f'STRINGS_CHECKED {len(cat["strings"])} catalog entries, {len(missing)} missing, '
-          f'{len(in_tests)} missing in tests, {len(untranslated)} without English, {len(style)} English style problems')
-    return 1 if missing or in_tests or untranslated or style else 0
+          f'{len(in_tests)} missing in tests, {len(untranslated)} without English, {len(style)} English style problems, '
+          f'{len(long)} long notes, {len(stale)} stale exceptions')
+    return 1 if missing or in_tests or untranslated or style or long or stale else 0
 
 
 if __name__ == '__main__':

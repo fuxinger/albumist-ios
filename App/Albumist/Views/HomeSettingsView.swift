@@ -621,33 +621,28 @@ struct PersonalPlaceEditor: View {
     }
 }
 
-/// On the overview after a change in "Dein Zuhause": what it did to the suggestions, until OK.
-/// Like the card after re-checked suggestions: nothing in Photos changed.
+/// On the overview after a change in "Dein Zuhause": that the suggestions follow it, until OK.
+/// One short line, no counts and no names (I-10, Fuchs' iPhone 2.12.2026: "Zuhause geändert"
+/// is no German, the text under it "unverständlich und zu lang"); like the card after
+/// re-checked suggestions: nothing in Photos changed (`HomeChangeNotice.line`).
 struct HomeChangeCard: View {
     @Environment(AppModel.self) private var model
     var notice: HomeChangeNotice
 
     var body: some View {
         Card {
-            Label("Zuhause geändert", systemImage: "house").font(.headline)
+            Label("Dein Zuhause wurde geändert", systemImage: "house").font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                if notice.removed > 0 {
-                    Text("\(notice.removed) Vorschläge passen nicht mehr und sind weggefallen.")
-                    if !notice.removedTitles.isEmpty {
-                        Text(notice.removedTitles.joined(separator: ", ") + (notice.removed > notice.removedTitles.count ? " …" : ""))
-                    }
+            Group {
+                switch notice.line {
+                case .adjusted: Text("Die Vorschläge sind angepasst. Deine Alben bleiben, wie sie sind.")
+                case .adjustedKeepingTheChoice: Text("Die Vorschläge sind angepasst, deine Auswahl bleibt. Deine Alben bleiben, wie sie sind.")
+                case .choiceKept: Text("Deine Auswahl und deine Alben bleiben, wie sie sind.")
                 }
-                if notice.added > 0 {
-                    Text("\(notice.added) neue Vorschläge.")
-                }
-                if notice.held > 0 {
-                    Text("\(notice.held) ausgewählte Vorschläge bleiben, wie du sie gewählt hast.")
-                }
-                Text("An deinen Alben in Fotos hat sich nichts geändert.")
             }
             .font(.subheadline).foregroundStyle(.noteText)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("overview.homeChange.text")
             Button("OK") { model.dismissHomeChangeNotice() }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("overview.homeChange.ok")

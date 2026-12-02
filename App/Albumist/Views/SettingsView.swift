@@ -114,7 +114,11 @@ struct SettingsView: View {
             } header: {
                 Text("Datenschutz")
             } footer: {
-                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
+                // One line, the whole sentence behind "Mehr erfahren" (I-01, Fuchs' iPhone 2.12.:
+                // "zu lange und unverständlich"; decision 8A).
+                LearnMore(short: Text("Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto."),
+                          title: Text("Datenschutz"))
             }
 
             if rejectedCount > 0 {

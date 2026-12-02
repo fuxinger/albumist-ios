@@ -10791,16 +10791,6 @@
         }
       }
     },
-    "Dazu %@ teilweise sortiert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus %@ partly sorted"
-          }
-        }
-      }
-    },
     "Nicht mehr ignorieren" : {
       "localizations" : {
         "en" : {
@@ -15091,146 +15081,6 @@
         }
       }
     },
-    "Zuhause geändert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home changed"
-          }
-        }
-      }
-    },
-    "%lld Vorschläge passen nicht mehr und sind weggefallen." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorschlag passt nicht mehr und ist weggefallen."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorschläge passen nicht mehr und sind weggefallen."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld suggestion no longer fits and was removed."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld suggestions no longer fit and were removed."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld neue Vorschläge." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld neuer Vorschlag."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld neue Vorschläge."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new suggestion."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new suggestions."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld ausgewählte Vorschläge bleiben, wie du sie gewählt hast." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ausgewählter Vorschlag bleibt, wie du ihn gewählt hast."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ausgewählte Vorschläge bleiben, wie du sie gewählt hast."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld selected suggestion stays as you chose it."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld selected suggestions stay as you chose them."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "An deinen Alben in Fotos hat sich nichts geändert." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing changed in your albums in Photos."
-          }
-        }
-      }
-    },
     "Wo du wohnst und welche Orte keine Reisen sind." : {
       "localizations" : {
         "en" : {
@@ -16927,6 +16777,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your choice could not be saved. Free up some storage and try again."
+          }
+        }
+      }
+    },
+    "Dein Zuhause wurde geändert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your home was updated"
+          }
+        }
+      }
+    },
+    "Die Vorschläge sind angepasst. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions have been updated. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Die Vorschläge sind angepasst, deine Auswahl bleibt. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions have been updated; your selection stays. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Deine Auswahl und deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your selection and your albums stay as they are."
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos sind teilweise sortiert: Sie liegen schon in einem passenden Album, aber noch nicht in allen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto ist teilweise sortiert: Es liegt schon in einem passenden Album, aber noch nicht in allen."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos sind teilweise sortiert: Sie liegen schon in einem passenden Album, aber noch nicht in allen."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo is partly sorted: it’s already in one matching album, but not yet in all of them."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos are partly sorted: they’re already in one matching album, but not yet in all of them."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

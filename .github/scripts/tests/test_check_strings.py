@@ -96,11 +96,90 @@ class MultiLineLiteralTests(unittest.TestCase):
         self.assertEqual(found(src), [("App/AlbumistTests/SomeTests.swift:5", "Bald fertig")])
 
 
+# The footer under "Datenschutz" as Fuchs saw it on his iPhone (I-01, main a7d14272, 2.12.2026).
+OLD_PRIVACY_FOOTER = (
+    '            } header: {\n'
+    '                Text("Datenschutz")\n'
+    '            } footer: {\n'
+    '                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, '
+    'etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")\n'
+    '            }\n')
+# The same footer now (I-01): one line, the sentence behind "Mehr erfahren".
+NEW_PRIVACY_FOOTER = (
+    '            } footer: {\n'
+    '                // One line, the whole sentence behind "Mehr erfahren".\n'
+    '                LearnMore(short: Text("Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät."),\n'
+    '                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne '
+    'Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto."),\n'
+    '                          title: Text("Datenschutz"))\n'
+    '            }\n')
+LONG = "Albumist " + "sortiert deine Fotos in Alben, " * 6 + "und du siehst vorher alles."
+
+
+def long_notes(app_source, exceptions=()):
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(f"{root}/App/Albumist/Views")
+        os.makedirs(f"{root}/.github")
+        with open(f"{root}/App/Albumist/Views/SomeView.swift", "w") as f:
+            f.write(app_source)
+        with open(f"{root}/.github/long-notes.json", "w") as f:
+            json.dump({"limit": 140, "exceptions": list(exceptions)}, f)
+        return check_strings.long_notes(root)
+
+
+class LongNotesTests(unittest.TestCase):
+    """Fuchs' iPhone, 2.12.2026 (I-01, I-02, I-10): hints "zu lang und unverständlich". A footer or
+    note is one or two lines; the rest goes behind "Mehr erfahren" (decision 8A, `LearnMore`)."""
+
+    def test_the_footer_fuchs_saw_is_found(self):
+        problems, stale = long_notes(OLD_PRIVACY_FOOTER)
+        self.assertEqual([(place, length) for place, length, _ in problems], [("App/Albumist/Views/SomeView.swift:4", 199)])
+        self.assertTrue(problems[0][2].startswith("Die Analyse läuft immer"))
+        self.assertEqual(stale, [])
+
+    def test_the_footer_now_passes_its_sentence_stands_behind_mehr_erfahren(self):
+        self.assertEqual(long_notes(NEW_PRIVACY_FOOTER), ([], []))
+
+    def test_a_long_short_text_of_learn_more_is_found(self):
+        src = f'LearnMore(short: Text("{LONG}"), full: Text("{LONG}"), title: Text("Hilfe"))\n'
+        self.assertEqual([place for place, _, _ in long_notes(src)[0]], ["App/Albumist/Views/SomeView.swift:1"])
+
+    def test_a_long_text_in_the_note_look_is_found(self):
+        for style in ('.font(.footnote)', '.foregroundStyle(.noteText)', '.font(.caption)', '.foregroundStyle(.secondary)'):
+            src = f'VStack {{\n    Text("{LONG}")\n        // the grey of notes\n        {style}\n}}\n'
+            self.assertEqual([place for place, _, _ in long_notes(src)[0]], ["App/Albumist/Views/SomeView.swift:2"], style)
+
+    def test_a_long_text_of_a_page_or_a_dialog_is_no_note(self):
+        src = (f'Text("{LONG}")\n    .font(.body)\n'
+               f'.confirmationDialog("Frage", isPresented: $x) {{ }} message: {{ Text("{LONG}") }}\n')
+        self.assertEqual(long_notes(src), ([], []))
+
+    def test_a_short_footer_and_a_text_with_its_count_in_it_pass(self):
+        src = ('} footer: {\n    Text("Ein Foto gilt als sortiert, wenn es in einem dieser Bereiche in einem Album liegt.")\n}\n'
+               '} footer: {\n    Text("\\(n) \\(n.formatted()) Fotos sind teilweise sortiert.")\n}\n')
+        self.assertEqual(long_notes(src), ([], []))
+
+    def test_a_listed_exception_passes_and_one_without_its_note_is_stale(self):
+        listed = {"file": "App/Albumist/Views/SomeView.swift", "starts": "Die Analyse läuft immer", "reason": "Bestand"}
+        self.assertEqual(long_notes(OLD_PRIVACY_FOOTER, [listed]), ([], []))
+        # Shortened (or moved behind "Mehr erfahren"): the exception has to leave the list.
+        self.assertEqual(long_notes(NEW_PRIVACY_FOOTER, [listed]), ([], [listed]))
+        elsewhere = dict(listed, file="App/Albumist/Views/OtherView.swift")
+        problems, stale = long_notes(OLD_PRIVACY_FOOTER, [elsewhere])
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(stale, [elsewhere])
+
+
 class RealRepositoryTests(unittest.TestCase):
     def test_every_key_the_app_tests_look_up_is_in_the_catalog(self):
         catalog = check_strings.load(REPO)
         missing = check_strings.missing_in_tests(REPO, set(catalog["strings"]))
         self.assertEqual(missing, [], "\n".join(f"{place} | {key}" for place, key in missing))
+
+    def test_no_footer_or_note_is_longer_than_two_lines_beyond_the_listed_ones(self):
+        problems, stale = check_strings.long_notes(REPO)
+        self.assertEqual(problems, [])
+        self.assertEqual(stale, [])
 
 
 if __name__ == "__main__":

@@ -240,7 +240,7 @@ Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flo
 vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit A74 (30.11.) alle seine vier
 Gruppen gleichzeitig, `contrast` eingeschlossen; mit dem Mac-Job „Core and app tests hard (macOS)“ sind
 das die fünf Macs des Kontos. `contrast` („after_core“) wartet im Job `ui-late`, bis dieser Mac-Job
-fertig ist (seit S5 34–42 Min.), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
+fertig ist (seit S5 34–42 Min., seit A100 1e ohne Lasttest erwartet rund 29–37), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
 (`ui_evidence.MAC_GROUPS` = 4, von Hand mit `large-library`): der UI-Lauf selbst fragt nie mehr als
 fünf Macs an (seit 27.11. abends). Vorher wartete `contrast` in jedem Lauf mit diesem Mac-Job, auch
 allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 39 Min. auf den
@@ -557,10 +557,13 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   27.11. auch App-Bau und App-Unit-Tests). „UI verdict (full)“ ist nur grün, wenn „Core and app tests hard (macOS)“
   grün ist. Nur diese fehlenden Teile, keine zweite App-Build oder UI-Gruppe.
   Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
-  „Nur den Lasttest weglassen“): Er kostete 5,7 der 41,5 Minuten dieses Jobs, der nach A100 1a–1c der längste des
-  Laufs ist, und seine 3 Rots nur auf dem Mac seit 20.11. waren Zeitgrenzen unter Last. Er läuft in jedem CI-Lauf auf
-  Linux (auf einem Pull Request melden seine Zeitgrenzen nur, seine Speichergrenzen sind immer hart), hart im
-  TestFlight-Lauf (Linux) und jede Nacht auf Linux und dem Mac (`nightly.yml`).
+  „Nur den Lasttest weglassen“, E30-27): Er kostete 5,7 der 41,5 Minuten dieses Jobs (Median aus 8 Läufen, 1.–2.12.;
+  wie lang der Job ohne ihn ist, zeigen die ersten Läufe mit 1e), und seine 3 Rots nur auf dem Mac seit 20.11. waren
+  alle Messungen der Wanduhr unter Last (2 Zeitgrenzen, 1 Mess-Test). Er läuft in jedem CI-Lauf auf Linux (auf einem
+  Pull Request melden seine Zeitgrenzen nur; auf `main` nach dem Merge und im TestFlight-Lauf sind sie hart, seine
+  Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Vor
+  TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
+  26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
   eingerichtet, P5-09): `main` lässt sich nicht löschen und nicht per Force-Push ändern, Änderungen kommen nur über
   einen Pull Request (ohne Pflicht-Freigabe), und dessen letzter Commit braucht diese Pflicht-Prüfungen: „UI verdict

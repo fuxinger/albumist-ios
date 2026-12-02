@@ -1417,10 +1417,12 @@ class CoreReuseTests(CommandTests):
         self.assertIn(f"{ui_groups.CORE_JOB} [core app {APP[:12]} tests {CORE[:12]}]: reuse", self.read(self.summary))
 
     def test_plan_runs_it_otherwise(self):
-        red = core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T10:00:00Z")
+        red = core_job("failure", failed="Core tests (macOS), hard limits", end="2026-11-19T10:00:00Z")
+        old = core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T10:00:00Z")
         cases = {
             "no result yet": [run(1, "a" * 40, self.GROUPS_GREEN)],
             "red for this key, also before a green": [run(1, "a" * 40, [red]), run(2, "b" * 40, [core_job()])],
+            "red in the load test of a job from before A100 1e": [run(1, "a" * 40, [old]), run(2, "b" * 40, [core_job()])],
             "green with another core key": [run(1, "o" * 40, [core_job(tests=CORE_OTHER)])],
             "green whose name does not match its commit": [run(1, "o" * 40, [core_job()])],
             "green of another app": [run(1, "c" * 40, [core_job(app="f" * 64)])],
@@ -1492,8 +1494,11 @@ class CoreReuseTests(CommandTests):
         self.assertIn(f"::notice title={ui_groups.CORE_JOB} reused::green for this app and test code", log)
         self.assertIn("core reused from run 2", self.outputs()["text"])
         # A red for the key since the plan reused it, or no green at all: not green.
-        red = run(3, "a" * 40, [core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T13:00:00Z")])
+        red = run(3, "a" * 40, [core_job("failure", failed="Build and test app", end="2026-11-19T13:00:00Z")])
+        old = run(4, "a" * 40, [core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T13:00:00Z")])
         for why, runs in {"red since": [groups, run(2, "a" * 40, [core_job()]), red, run(9, "b" * 40, [])],
+                          "red since, in the load test of a job from before A100 1e":
+                              [groups, run(2, "a" * 40, [core_job()]), old, run(9, "b" * 40, [])],
                           "no green": [groups, run(9, "b" * 40, [])]}.items():
             with self.subTest(why=why):
                 self.assertEqual(self.gate_core(runs)[0], 1)

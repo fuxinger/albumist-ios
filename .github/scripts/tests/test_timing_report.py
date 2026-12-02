@@ -71,6 +71,11 @@ class TimingReportTests(unittest.TestCase):
         linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]
         self.assertNotIn("\n    if:", linux.split("\n    steps:", 1)[0])  # also in TestFlight's run (release)
         self.assertIn("swift test --skip-build --filter LoadTests", linux)
+        # Switched on, in a step without a condition of its own: without ALBUMIST_LOAD_TEST=1 LoadTests and
+        # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).
+        load = next(s for s in linux.split("\n      - ")[1:] if "--filter LoadTests" in s)
+        self.assertIn("ALBUMIST_LOAD_TEST=1 ", load)
+        self.assertNotIn("\n        if:", load)
         for name in ("nightly.yml", "testflight.yml", "ui-stress.yml"):
             with open(os.path.join(root, ".github", "workflows", name)) as f:
                 self.assertNotIn("ALBUMIST_TIMING", f.read(), name)

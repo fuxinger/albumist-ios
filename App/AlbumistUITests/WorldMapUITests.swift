@@ -371,34 +371,55 @@ extension WorldMapUITests {
         if let snapshot = try? app.snapshot() {
             print("SHEET_TREE \(snapshot.children.count) windows; title \(String(describing: (try? title.snapshot())?.frame))")
         }
-        // 1. By the title, as the full flow does.
+        // 1. By the title, by the main button and by a trip, as the full flow does (asserts inside).
         sheetMoves()
-        // 2. By the first trip row, as a thumb on the list does.
         let height = app.windows.firstMatch.frame.height
-        let row = page("worldmap.trip")
-        if row.waitForExistence(timeout: 10) {
-            let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            print("SHEET_ROW start y \(Int(row.frame.minY)) title y \(Int(title.frame.minY)) of \(Int(height))")
-            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -height * 0.45)))
-            _ = UITestWait.holds(timeout: 2) { false }
-            print("SHEET_ROW up title y \(Int(title.frame.minY)) hittable \(title.isHittable) row y \(Int(row.frame.minY))")
-            shot("p2-row-up")
-            let back = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            back.press(forDuration: 0.1, thenDragTo: back.withOffset(CGVector(dx: 0, dy: height * 0.45)))
-            _ = UITestWait.holds(timeout: 2) { false }
-            print("SHEET_ROW down title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
+        func top() -> Int { Int(((try? title.snapshot())?.frame ?? title.frame).minY) }
+        func settle() { _ = UITestWait.holds(timeout: 2) { false } }
+        func backDown() {
+            guard top() < Int(height * 0.4) else { return }
+            let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: height * 0.45)))
+            settle()
         }
-        // 3. A quick flick up on the title, as people do.
-        let flick = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        flick.press(forDuration: 0.05, thenDragTo: flick.withOffset(CGVector(dx: 0, dy: -160)), withVelocity: .fast,
-                    thenHoldForDuration: 0)
-        _ = UITestWait.holds(timeout: 2) { false }
-        print("SHEET_FLICK up title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
-        shot("p3-flick-up")
-        let down = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        down.press(forDuration: 0.05, thenDragTo: down.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .fast, thenHoldForDuration: 0)
-        _ = UITestWait.holds(timeout: 2) { false }
-        print("SHEET_FLICK down title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
+        func flick(_ from: XCUICoordinate, by distance: CGFloat) {
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .fast,
+                       thenHoldForDuration: 0)
+            settle()
+        }
+        let trip = page("worldmap.trip")
+        // 2. Quick flicks up from the low sheet: on the grabber's strip above the title (control), on the title, and
+        // on a trip; then XCTest's own swipes on the title and on a trip.
+        let titleFrame = (try? title.snapshot())?.frame ?? title.frame
+        let grabber = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.windows.firstMatch.frame.width / 2, dy: titleFrame.minY - 18))
+        let tries: [(String, () -> Void)] = [
+            ("flick grabber", { flick(grabber, by: -160) }),
+            ("flick title", { flick(title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), by: -160) }),
+            ("flick trip", { flick(trip.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)), by: -160) }),
+            ("swipe title", { title.swipeUp(velocity: .fast); settle() }),
+            ("swipe trip", { trip.swipeUp(velocity: .fast); settle() }),
+        ]
+        for (name, act) in tries {
+            let before = top()
+            act()
+            print("SHEET_FLICK \(name) from y \(before) to y \(top()) closeShown \(page("worldmap.sheet.close").exists)")
+            shot("p-" + name.replacingOccurrences(of: " ", with: "-"))
+            if page("worldmap.sheet.close").exists { page("worldmap.sheet.close").tap(); settle() }
+            backDown()
+        }
+        // 3. From the top: a pull on a trip scrolls the list there; a quick flick down on the title brings it low.
+        let up = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        up.press(forDuration: 0.1, thenDragTo: up.withOffset(CGVector(dx: 0, dy: -height * 0.45)))
+        settle()
+        let rowBefore = Int(trip.frame.minY)
+        let row = trip.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        row.press(forDuration: 0.1, thenDragTo: row.withOffset(CGVector(dx: 0, dy: -200)))
+        settle()
+        print("SHEET_TOP up y \(top()) row from \(rowBefore) to \(Int(trip.frame.minY))")
+        flick(title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), by: 160)
+        print("SHEET_TOP flick title down y \(top())")
+        backDown()
         // 4. I-05: one tap beside the map's xmark closes the map.
         tapOffTheSymbol(page("worldmap.close"), "close the map")
         let closed = UITestWait.disappears(page("worldmap.all"), "map closed by one tap beside the xmark", timeout: 15)

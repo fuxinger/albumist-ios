@@ -78,41 +78,64 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1 || { grep -E "error:" ../build-log.txt | head -40; tail -30 ../build-log.txt; exit 1; }
           echo "BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Pictures
+        # A fresh simulator per language (place names and months are written in the language of the
+        # analysis that made them), all languages at once: proof 46558650632 spent 5 to 7 min per language
+        # on shutdown, erase and boot, one after the other (23 min for two). The pinned simulator is
+        # erased, each further language gets a clone of it; they boot together, and each language's
+        # test runs from the built .xctestrun (no shared derived data between the two xcodebuilds).
         run: |
           set +e
           UDID=${{ steps.sim.outputs.udid }}
           OUT="$PWD/design/store-shots/raw"
           mkdir -p "$OUT"
-          status=0
+          XCTESTRUN=$(ls dd/Build/Products/*.xctestrun | head -1)
+          echo "STORESHOT_STEP simulators $(date +%s)"
+          xcrun simctl shutdown "$UDID" 2>/dev/null
+          xcrun simctl erase "$UDID"
+          DEVICES=""
+          first=1
           for LANG in $LANGUAGES; do
-            # A fresh simulator per language: place names and months are written in the language of
-            # the analysis that made them.
-            echo "STORESHOT_STEP $LANG simulator $(date +%s)"
-            xcrun simctl shutdown "$UDID" 2>/dev/null
-            xcrun simctl erase "$UDID"
-            xcrun simctl boot "$UDID"
-            xcrun simctl bootstatus "$UDID" -b > /dev/null
-            xcrun simctl privacy "$UDID" grant photos app.albumist.ios
-            # Full battery without the charging bolt (the proof's "charged" showed it).
-            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState discharging --batteryLevel 100 \
+            if [ "$first" = 1 ]; then DEV=$UDID; first=0; else DEV=$(xcrun simctl clone "$UDID" "StoreShots-$LANG"); fi
+            DEVICES="$DEVICES $LANG:$DEV"
+            xcrun simctl boot "$DEV"
+          done
+          for PAIR in $DEVICES; do
+            DEV=${PAIR#*:}
+            xcrun simctl bootstatus "$DEV" -b > /dev/null &
+          done
+          wait
+          for PAIR in $DEVICES; do
+            DEV=${PAIR#*:}
+            xcrun simctl privacy "$DEV" grant photos app.albumist.ios
+            # Full battery without the charging bolt (proof 1's "charged" showed it).
+            xcrun simctl status_bar "$DEV" override --time 9:41 --batteryState discharging --batteryLevel 100 \
               --cellularBars 4 --wifiBars 3 --operatorName ''
-            echo "STORESHOT_STEP $LANG test $(date +%s)"
+          done
+          echo "STORESHOT_STEP tests $(date +%s)"
+          PIDS=""
+          for PAIR in $DEVICES; do
+            LANG=${PAIR%%:*}
+            DEV=${PAIR#*:}
             REGION=$([ "$LANG" = de ] && echo DE || echo US)
             TEST_RUNNER_ALBUMIST_STORE_SHOTS="$MOTIFS" \
             TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE="$LANG" \
             TEST_RUNNER_ALBUMIST_STORE_SHOTS_OUT="$OUT" \
             TEST_RUNNER_ALBUMIST_STORE_PHOTOS="$PWD/design/store-photos/photos" \
-            xcodebuild test-without-building \
-              -project App/Albumist.xcodeproj -scheme AlbumistUI \
-              -destination "id=$UDID" -derivedDataPath dd \
+            xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$DEV" \
               -only-testing:AlbumistUITests/StoreShotsUITests \
-              -testLanguage "$LANG" -testRegion "$REGION" > "shots-$LANG.txt" 2>&1
+              -testLanguage "$LANG" -testRegion "$REGION" > "shots-$LANG.txt" 2>&1 &
+            PIDS="$PIDS $LANG:$!"
+          done
+          status=0
+          for PAIR in $PIDS; do
+            LANG=${PAIR%%:*}
+            wait "${PAIR#*:}"
             code=$?
+            echo "STORESHOT_STEP $LANG done $(date +%s) exit $code"
             [ "$code" != 0 ] && status=$code
             grep -E "STORESHOT_(RUN|TIME|FILE|WAIT)|error:|✘|recorded an issue|Test Case .* (passed|failed|skipped)|\*\* TEST|Fatal error|crashed" \
               "shots-$LANG.txt" | cut -c1-400 | head -80
             [ "$code" != 0 ] && tail -40 "shots-$LANG.txt"
-            echo "SHOTS_END_$LANG=$(date +%s)" >> "$GITHUB_ENV"
           done
           ls -la "$OUT"
           exit $status

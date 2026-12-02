@@ -768,7 +768,9 @@ class PullRequestGroupsTests(unittest.TestCase):
         self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_PR:\+--pr\}")
         self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--groups large-library\}")
         self.assertIn("(github.event_name == 'schedule' && 'large-library')", workflow)
-        self.assertRegex(workflow, r"\n  schedule:\n    - cron: '10 2 \* \* \*'\n")
+        # Since A72 step 2 (1.12.2026) conductor.yml starts the night at 02:10 UTC (input night).
+        import conductor
+        self.assertIn(("ui.yml", "02:10", (("night", "true"),)), [(x.workflow, x.time, x.inputs) for x in conductor.TIMETABLE])
         # TestFlight's gate never passes --pr: it checks large-library too.
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             self.assertNotIn("--pr", f.read())

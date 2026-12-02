@@ -874,12 +874,12 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   nächtlichen Mac-Job (`nightly.yml`: sauberer Build und alle App-Tests auf `main`, jede Nacht) oder in einem späteren
   Lauf mit anderem Inhalt; der Wackler wird gezählt und repariert (Befund Z34). So entschieden vom Koordinator am
   1.12.2026; zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
-- **Nachtlauf von Hand** (für A72): `ui.yml` hat die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
+- **Nachtlauf von Hand** (A72): `ui.yml` und `ui-stress.yml` haben die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
   der Stunden zu spät kam (Z29).
-- **Noch nicht** (mit A72, Schritt 2, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly,
-  CodeQL Swift, Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat.
+- **Noch nicht** (A72, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly, CodeQL Swift,
+  Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat. Pünktlich starten sie seit 1.12.2026.
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 
@@ -888,15 +888,42 @@ GitHub startete diese Woche jeden Zeitplan dieses Repositorys Stunden zu spät (
 (02:10) um 10:11 bis 11:27, die Code-Prüfungen (23:30) um 03:53 bis 07:02 am nächsten Morgen, also 4,4 bis 12,8 Stunden
 spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen der Pull Requests.
 
-- **Schritt 1, nur messen** (`conductor.yml`, „Conductor (measure)“): ein Zeitplan zu jeder Stunde, Minute 17 (weg
-  von der vollen Stunde, wenn GitHubs Zeitpläne am vollsten sind), dessen Job nur seine Startzeit schreibt
-  (`CONDUCTOR_START`). Er liest kein Secret, startet nichts, braucht keinen Mac. Die Liste seiner Läufe zeigt, ob
-  GitHub einen stündlichen Zeitplan etwa stündlich startet, auch wenn spät.
-- **Schritt 2, wenn ein Tag Läufe es zeigt**: Der Taktgeber startet die Nachtläufe selbst zu ihrer Zeit
-  (`workflow_dispatch` mit dem Token des Laufs, wie `daily-build.yml` TestFlight startet; den UI-Nachtlauf mit
-  `night=true`), nur wenn sich `main` seit ihrem letzten grünen Lauf geändert hat (A75) und kein voller Lauf eines Pull
-  Requests die Macs belegt (dann wartet er oder lässt diese Nacht aus). Fertig ist A72, wenn der Tagesbuild an drei
-  Tagen hintereinander binnen 30 Minuten nach 03:30 UTC startet.
+- **Schritt 1, nur messen** (`conductor.yml`, 1.12.2026 ~07:05 UTC in `main`): ein stündlicher Zeitplan, der nur seine
+  Startzeit schreibt. Ergebnis bis 1.12. 18:40 UTC: **kein einziger Lauf**. Am selben Tag startete GitHub den Tagesbuild
+  (03:30), den UI-Nachtlauf (02:10) und die TestFlight-Rückmeldungen (06:00) gar nicht, `nightly` (01:00) erst um 16:51
+  UTC (Befund Z43). GitHub schreibt selbst, dass Zeitpläne unter Last verspätet und manche verworfen werden. Ein Zeitplan
+  taugt also nicht einmal als Taktgeber.
+- **Schritt 2, der Taktgeber** (`conductor.yml` „Conductor“, `conductor.py`; 1.12.2026): Die Nachtläufe haben keinen
+  Zeitplan mehr. Ein Lauf des Taktgebers schläft bis zum nächsten Termin, startet den Ablauf auf `main`
+  (`workflow_dispatch` mit dem Token des Laufs, wie `daily-build.yml` TestFlight startet) und übergibt nach höchstens 290
+  Minuten an seinen nächsten Lauf (Eingabe `since`: bis wann er geprüft hat); um diesen bittet er schon zu Beginn, damit
+  ein Lauf, der unterwegs stirbt, trotzdem einen Nachfolger hat. Immer nur ein Lauf (Gruppe `conductor`).
+  Die Termine (UTC, wie die alten cron-Zeilen; `conductor.py` `TIMETABLE`):
+
+  | Zeit (UTC) | Ablauf | Eingaben | Fenster |
+  |---|---|---|---|
+  | 23:30 | `code-checks.yml` | | 3 h |
+  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 | 3 h |
+  | 01:00 | `nightly.yml` | | 3 h |
+  | 01:30 | `codeql.yml` | | 3 h |
+  | 02:10 | `ui.yml` | `night` | 3 h |
+  | 03:30 | `daily-build.yml` | | 6 h |
+
+  Ein Termin gilt als erledigt, sobald sein Ablauf auf `main` einen Lauf seit dem Termin hat, den ein Zeitplan oder ein
+  Ablauf (`github-actions[bot]`) gestartet hat; ein Lauf von Hand zählt nicht. Solange das Fenster offen ist und kein
+  solcher Lauf da ist, startet der Taktgeber ihn, auch verspätet. Schließt sich ein Fenster ohne Lauf, wird der Lauf des
+  Taktgebers rot (`CONDUCTOR_MISSED`), einmal entlang der Kette; ein Lauf ohne `since` (erster nach dem Merge, Neustart)
+  meldet Lücken des Vortags nur als Warnung. Ist die Laufliste nicht lesbar, startet er nur, was seit der letzten Prüfung
+  fällig wurde, und sieht nach 5 Minuten wieder nach; ebenso nach einem gescheiterten Start. Nachholen nach einer
+  abgerissenen Kette startet einen verspäteten Termin nach dem anderen, 5 Minuten auseinander (5 Macs im Konto). Ein
+  Lauf endet nie vor 15 Minuten (kein Lauf Rücken an Rücken, auch wenn `conductor.py` abstürzt). Bricht die Kette doch
+  ab, startet sie der nächste Push auf `main` oder der stündliche Zeitplan des Taktgebers neu. **Anhalten:** erst den
+  wartenden Lauf der Gruppe abbrechen, dann den laufenden; sicher nur mit Actions > Conductor > Disable workflow.
+  Jeder Hop zeigt einen abgebrochenen Lauf: den zu Beginn erbetenen Nachfolger, den die Übergabe ersetzt. **Kosten:** ein Linux-Job rund um die Uhr, im öffentlichen Repository kostenlos; er belegt einen der 20
+  gleichzeitigen Jobs, keinen Mac. `asc-feedback.yml` (nur Linux) behält seinen Zeitplan.
+  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75), und Warten, wenn ein voller
+  Lauf eines Pull Requests die Macs belegt. Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
+  Minuten nach 03:30 UTC startet (Startzeiten: `CONDUCTOR_DISPATCH … late=…s` im Lauf des Taktgebers).
 
 ## Code-Scanning (CodeQL)
 

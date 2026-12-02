@@ -1,0 +1,7 @@
+2026-12-01T21:21:49.5368407Z ◇ Test failedStepMeansNoQuestion() started.
+2026-12-01T21:21:49.5453473Z ◇ Test failedWriteIsNotLaidOverTheCount() started.
+2026-12-01T21:21:49.5636829Z ◇ Test failedEarlySuggestionsDoNotFailTheRun() started.
+2026-12-01T21:22:18.2265915Z ✘ Test theMapSheetsButtonIsScrolledToByXCTest() recorded an issue at UITestHelperSourceTests.swift:214:9: Expectation failed: (walk → "import XCTest
+2026-12-01T21:22:18.4073911Z ✘ Test theMapSheetsButtonIsScrolledToByXCTest() recorded an issue at UITestHelperSourceTests.swift:216:26: Expectation failed: AppSource.body(of: "private func tapInMapSheet(", in: (walk → "import XCTest
+2026-12-01T21:24:06.7104636Z ✘ Test theMapSheetsButtonIsScrolledToByXCTest() failed after 136.832 seconds with 2 issues.
+2026-12-01T21:25:35.0743810Z ✘ Test run with 3231 tests in 386 suites failed after 225.490 seconds with 2 issues.

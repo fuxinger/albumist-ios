@@ -1435,30 +1435,49 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
   oder Reisen ändern oder nach dem Löschen fragen (`UnlockButton`, `PlanReviewView`,
   `PlanReceiptView`, `OverviewView`, `DeleteQuestionNote`, `ManagedAlbumsView`,
   `TripWorkshopView`, `SettingsView`), und die Texte der Zugriffsfragen (`InfoPlist.xcstrings`).
-- **Schalter auf Fuchs' Wort** (Fuchs 2.12.2026, 19:03: „Bau sofort einen Schalter ein“; E30-35 (3)): Stehen Fuchs'
-  eigene Worte mit Datum in der Eingabe **owner_word** (mindestens 20 Zeichen), wendet „Upload setup“ die Pfadprüfung
-  von `fast_gate.py` nicht an und sagt das als Warnung und in der Zusammenfassung. Alles unter „Läuft“ läuft trotzdem,
-  ein rotes CI oder UI-Tor sperrt den Upload weiter, und der Build bleibt nur intern
-  (`test_workflows.py`, `test_fast_gate_owner_switch_only_with_his_words`).
+- **Schalter auf Fuchs' Wort** (Fuchs 2.12.2026, 19:03: „Bau sofort einen Schalter ein“; E30-35 (3), E30-36): Stehen
+  Fuchs' eigene Worte in der Eingabe **owner_word** (eine Zeile, mindestens 20 Zeichen ohne Leerzeichen, mit einem Datum
+  wie 2.12. oder 2.12.2026; geprüft im Schritt „The owner's words checked“, `owner_gate.py words`), wendet „Upload
+  setup“ die Pfadprüfung von `fast_gate.py` nicht an und sagt das als Warnung und in der Zusammenfassung. Alles unter
+  „Läuft“ läuft trotzdem, ein rotes CI oder UI-Tor sperrt den Upload weiter, und der Build bleibt nur intern
+  (`test_workflows.py`, `test_fast_gate_owner_switch_only_with_his_words`; `test_owner_gate.py`).
 - **Erkennbar an**: Laufname „TestFlight fast build (fast gate, internal only)“, Nachricht des
   Tags, letzte Zeile von „Was testen“ („Schnell-Build, nur intern“). Geht nie an externe Tester
   oder in den App Store; dafür bleibt das große Tor. Das hält App Store Connect selbst fest: der
   Export setzt beim Schnell-Tor `testFlightInternalTestingOnly`, so lässt sich der Build keiner
   externen Gruppe zuweisen und nicht zur Prüfung einreichen.
 
-### Viertes Tor: Direkt-Upload auf Fuchs' Wort (Fuchs 2.12.2026, 19:10: „Ich wollte ihn sofort!!!! Die Prüfungen waren schon grün!!!“; 19:11: „Nein; sofort!“)
+### Viertes Tor: Direkt-Upload auf Fuchs' Wort (Fuchs 2.12.2026, 19:10: „Ich wollte ihn sofort!!!! Die Prüfungen waren schon grün!!!“; 19:11: „Nein; sofort!“; E30-36)
 
-TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte mit Datum in **owner_word** (mindestens
-20 Zeichen, sonst bricht „Upload setup“ ab).
+TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in **owner_word** (eine Zeile, mindestens
+20 Zeichen ohne Leerzeichen, mit Datum; sonst bricht „Upload setup“ im Schritt „The owner's words checked“ ab,
+`owner_gate.py words`). Der Tag nennt die Worte.
 
-- **Läuft**: kein neuer Test in diesem Lauf. Nur „UI gate“ (`ui_evidence.py gate --groups flow-full --stress
-  10000-15`): Genau diese App (ihr Fingerabdruck) mit ihrem Testcode muss den vollen Ablauf (flow-full) und den
-  Härtetest mit 10.000 Fotos in einem früheren Lauf grün bestanden haben, und keiner davon war für dieses Paar rot;
-  sonst kein Upload. Dann „Archive and upload to TestFlight“.
+- **Läuft**: kein neuer Test in diesem Lauf. Das UI-Tor (`owner_gate.py gate --groups flow-full --stress 10000-15`)
+  liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur
+  zu, wenn
+  - der volle Ablauf (`flow-full`) und der Härtetest mit 10.000 Fotos für ihren Testcode grün und nie rot waren;
+  - keine andere UI-Gruppe für ihren Testcode rot war und `core-macos` nicht rot war (eine Gruppe ganz ohne Ergebnis
+    sperrt nicht, die Zusammenfassung nennt sie);
+  - CI (jeder Job „Tests / …“), Thread Sanitizer und der Release-Kurztest in einem früheren TestFlight-Lauf dieser App
+    grün waren und in keinem TestFlight-Lauf dieser App rot (ein Job, der ohne Mac keinen Schritt lief, zählt nicht
+    als rot, ein abgebrochener Test schon).
+- **Annehmen nur auf Fuchs' Wort** (Eingabe **owner_accepts**, nur mit `owner`): Ein Rot oder ein fehlendes Grün geht
+  nur durch, wenn Fuchs es mit Namen annimmt, durch Leerzeichen getrennt: UI-Gruppen, `core-macos`, `ci`, `tsan`,
+  `release-smoke`. Nie `flow-full`, den Härtetest oder einen roten Rauchtest: Auf ihnen steht der Build. Ein Wort, das
+  nichts annimmt, ist ein Fehler (Tippfehler). Vorher nennt der Strang Fuchs jedes Rot dieser App; eingetragen wird
+  nur, was er ausdrücklich annimmt. Zusammenfassung, Tag und „Was testen“ nennen jedes angenommene Wort.
 - **Läuft nicht**: CI, Thread Sanitizer, Release-Kurztest, UI-Rauchtest und alle übrigen UI-Gruppen.
+- **Danach**: Der Tagesbuild baut dieselbe App nicht noch einmal, sagt aber in seiner Zusammenfassung, dass der letzte
+  Build ein Owner-Build ohne neuen Test war; ob das kleine Tor für diese App noch einmal läuft, entscheidet Fuchs (von
+  Hand). Als Testlauf zählt ein Owner-Build dort nie (`daily_build.py`, Bedingungen 3 und 4).
 - **Erkennbar an**: Laufname „TestFlight owner build (no new test, internal only)“, eine Warnung mit Fuchs' Worten,
   „Was testen“ sagt „no new test in this run“. Nur intern wie der Schnell-Build (`testFlightInternalTestingOnly`).
-- Tests: `test_workflows.py` (`test_owner_build_only_on_earlier_greens`), `test_fast_gate.py`.
+- **Geschichte**: Bis zur Zweitprüfung am Abend des 2.12. (eine Runde, zwei schwere Funde) las das Tor nur `flow-full`
+  und den Härtetest; ein Rot anderer Gruppen, von `core-macos`, CI, Thread Sanitizer oder dem Release-Kurztest derselben
+  App ging still durch. Behoben mit #90, in `main` seit dem Bündel #91 (1c05f0b).
+- Tests: `test_owner_gate.py` (48 Tests, auch gegen die echten Läufe 46916890340 und 46938410115),
+  `test_workflows.py` (`test_owner_build_only_on_earlier_greens`), `test_fast_gate.py`.
 
 - Alle Tore laufen in `testflight.yml` (Eingabe **gate**), damit Build-Nummern, Tags und „ein
   TestFlight-Lauf zur Zeit“ bleiben, wie sie sind. `daily-build.yml` (Linux, eine Minute, ohne

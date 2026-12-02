@@ -153,20 +153,24 @@
 
 ## Reisefilm
 
-- Reisen über fast die halbe Erde: Ab etwa 11.500 km zwischen zwei Orten, vor allem von Nord
-  nach Süd (etwa München–Buenos Aires, München–Perth, München–Sydney), passt die ganze Reise oft
-  nicht über den Abspann. Das Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der
-  Mitte der Reise. Beide Enden sind im Bild, eines kann aber hinter dem Abspann liegen. Liegen
-  zwei Orte fast gegenüber (über etwa 17.000 km, etwa München und Auckland), ist ein Ende hinter
-  dem Horizont (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`). Reisen bis etwa
-  11.200 km (etwa Lissabon–Tokio, München–Kapstadt) enden immer ganz über dem Abspann, manche
-  weitere auch (etwa Lissabon–Singapur).
-- Etappen über etwa 18.000 km (fast gegenüberliegende Orte, etwa München–Auckland): Am höchsten
-  Punkt des Flugs sind nicht beide Enden im Bild, die Erde verdeckt eines. Geometrisch kaum
-  lösbar.
-- Das Schlussbild weiter Reisen liegt bis zu 60.000 km über der Erde, im letzten Gleiten bis
-  etwa 64.000 km. Wie weit Apples Karte hinauszoomt, ist noch nicht auf dem Mac gemessen (Ziel:
-  bei der nächsten Aufnahme).
+- Weit draußen gibt Apples 3D-Karte keine Neigung und geht nicht beliebig weit hinaus (gemessen auf dem
+  Mac 2.12.2026: auf einer Karte von 390 × 844 Punkten Neigung bis 14.000 km, ab 15.000 km keine mehr, auf
+  einer halb so großen schon bei 9.000 km keine; beide nie weiter als 38.953 km). Die Grenze rückt also mit
+  kleinerem Bildschirm näher. Der Film nimmt die Neigung deshalb zwischen 1.800 und 7.500 km Höhe sanft zurück
+  und bleibt unter 36.000 km (Test `farOutWithinApplesLimits`). Weite Reisen enden darum flach von oben,
+  nicht schräg. Das gilt schon für Reisen wie New York–Los Angeles: Der hochkant gehaltene Bildschirm ist
+  schmal, für eine Strecke von West nach Ost steigt die Kamera hoch.
+- Weite Reisen von West nach Ost: Aus der größten Höhe zeigt der hochkant gehaltene Bildschirm etwa
+  8.500 km von West nach Ost. Ab etwa 7.300 km (etwa München–Bangkok, New York–Tokio) passt die ganze
+  Reise nicht mehr über den Abspann; von Nord nach Süd passen auch weitere (etwa München–Kapstadt). Das
+  Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise, beide Enden im Bild,
+  eines kann hinter dem Abspann liegen. Ist die Reise breiter als der Bildschirm oder liegen die Orte fast
+  gegenüber (etwa München–Auckland), dreht das Bild von der Mitte zum letzten Ort, bis er zu sehen ist; das
+  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`).
+- Etappen von West nach Ost über etwa 8.000 km und fast gegenüberliegende Orte: Am höchsten Punkt des
+  Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
+  Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht
+  über den Abspann; Reisen wie Oslo–Spitzbergen oder Ushuaia–Antarktis passen.
 - Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
   Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
   ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt

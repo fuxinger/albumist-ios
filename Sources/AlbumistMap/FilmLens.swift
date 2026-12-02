@@ -74,6 +74,27 @@ public struct FilmLens: Hashable, Sendable {
     /// turned at once by 176° and the map loaded anew). The film looks north in every view and flight that gets there.
     public static let headingLimit = 1_000_000.0
 
+    /// Far out Apple's 3D map shows the Earth straight from above, whatever tilt it is given. A map of 390 × 844 points kept
+    /// 10° up to 14,000 km and was flat at 15,000 km; a map of half that size was flat already at 9,000 km (Mac proofs
+    /// 2.12.2026, runs 46886846399 and 46894411639). The line comes closer on a smaller map; if in step with its height,
+    /// it lies near 11,000 km on the smallest iPhone screen (375 × 667 points). Crossing it with a tilt the picture would
+    /// turn flat at once, so the film's tilt fades out well before it (`tiltShare(at:)`) ...
+    public static let tiltFadesFrom = 1_800_000.0
+    /// ... and is gone from here on.
+    public static let tiltGoneAt = 7_500_000.0
+
+    /// The share of the film's tilt kept at `distance`: all of it up to `tiltFadesFrom`, none from `tiltGoneAt`, smooth
+    /// in between (by the logarithm of the distance, as the camera climbs).
+    public static func tiltShare(at distance: Double) -> Double {
+        let x = (log(max(distance, 1)) - log(tiltFadesFrom)) / (log(tiltGoneAt) - log(tiltFadesFrom))
+        return 1 - FlightPace.smoothstep(x)
+    }
+
+    /// The film's camera is never farther than this from the ground. Apple's map goes no farther than 38,953 km, on a
+    /// map of 390 × 844 points and on one of half that size alike (Mac proofs 2.12.2026, runs 46886846399 and
+    /// 46894411639; asked for 45,000 and 60,000 km); farther, the picture would stand while the film climbs on.
+    public static let farthestDistance = 36_000_000.0
+
     /// The steepest tilt Apple's 3D satellite map allows at `distance` (measured 2.12.2026): 35° above about 2,620 m,
     /// 60° above about 1,290 m, 70° below that, 75° under about 320 m. A tilt above it makes the picture jump.
     public static func maximumPitch(at distance: Double) -> Double {

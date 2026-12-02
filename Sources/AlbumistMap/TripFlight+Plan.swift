@@ -100,8 +100,9 @@ extension TripFlight {
     static let finaleNearDistance = 150_000.0
     static let finaleFarDistance = 2_000_000.0
     static let smallestFinaleDistance = 20_000.0
-    /// The last picture is never farther than this: the whole Earth fits in its band (a trip across the globe).
-    static let farthestFinaleDistance = 60_000_000.0
+    /// The last picture is never farther than this, so the glide under the closing titles (`Glide`) still moves away
+    /// within Apple's reach (`FilmLens.farthestDistance`); upright the Earth is then a little wider than the screen.
+    static let farthestFinaleDistance = FilmLens.farthestDistance * exp(-endGlideRate * Glide.slowing)
     /// The trip counts as in the middle of the band's height within this share of the screen's height (`framing`) ...
     static let centredBy = 0.01
     /// ... and the search for the middle stops within this many points.

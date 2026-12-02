@@ -18,7 +18,9 @@
   Dazu das Kartenblatt mit festem Hintergrund (Kontrast, S-37) und bei größter Schrift höher, die Stecknadeln wachsen
   nur bis zur größten normalen Größe (S-38). Aus Fuchs' iPhone-Test (2.12.): das X der Karte und „Deine Welt“ nehmen
   den Tipp auf der ganzen Form an, nicht nur auf dem Symbol (I-05); das Blatt „Deine Reisen“ wächst beim Hochziehen
-  erst nach oben, dann rollt die Liste (I-06); die Reiseliste nennt den Monat nur einmal (I-14).
+  erst nach oben, dann rollt die Liste (I-06); die Reiseliste nennt den Monat nur einmal (I-14). Weit draußen hält
+  sich die Kamera an Apples auf dem Mac gemessene Grenzen (keine Neigung, höchstens 36.000 km), damit das Bild nicht
+  springt und nicht stehen bleibt; das Schlussbild zeigt immer mindestens ein Ende der Reise.
 - 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
   iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
   „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.

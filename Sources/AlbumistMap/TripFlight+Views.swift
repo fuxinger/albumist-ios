@@ -55,15 +55,31 @@ extension TripFlight {
 
     /// No picture has the whole trip above the closing titles (a trip across nearly half the globe, second check
     /// 2.12.2026, `docs/KNOWN_LIMITATIONS.md`): the Earth looking at the trip's middle, from as near as all its places
-    /// are on the screen, at most from `farthestFinaleDistance`.
+    /// are on the screen, at most from `farthestFinaleDistance`. Where even that shows none of them (upright the Earth
+    /// is then wider than the screen; ends nearly opposite lie behind its rim), the picture turns from the middle
+    /// towards the last place just until that one is on the screen.
     static func globeView(_ points: [GeoCoordinate], center: GeoCoordinate, lens: FilmLens) -> Finale {
+        func camera(_ target: GeoCoordinate, _ distance: Double) -> FilmCamera {
+            Self.camera(looking: target, height: 0, distance: distance, pitch: finalePitch(at: distance), heading: 0)
+        }
         var distance = smallestFinaleDistance
         while distance < farthestFinaleDistance {
-            let camera = Self.camera(looking: center, height: 0, distance: distance, pitch: finalePitch(at: distance), heading: 0)
-            if points.allSatisfy({ lens.shows($0, camera: camera, margin: globeMargin) }) { break }
+            if points.allSatisfy({ lens.shows($0, camera: camera(center, distance), margin: globeMargin) }) { break }
             distance = min(distance * 1.06, farthestFinaleDistance)
         }
-        return Finale(target: center, distance: distance, pitch: finalePitch(at: distance), showsHome: false, fits: false)
+        var target = center
+        if let last = points.last, !points.contains(where: { lens.shows($0, camera: camera(center, distance), margin: globeMargin) }) {
+            let projection = AzimuthalEquidistantProjection(center: center)
+            let end = projection.project(last)
+            var low = 0.0, high = 1.0
+            for _ in 0..<30 {
+                let share = (low + high) / 2
+                let moved = projection.unproject(x: end.x * share, y: end.y * share)
+                if lens.shows(last, camera: camera(moved, distance), margin: globeMargin) { high = share } else { low = share }
+            }
+            target = projection.unproject(x: end.x * high, y: end.y * high)
+        }
+        return Finale(target: target, distance: distance, pitch: finalePitch(at: distance), showsHome: false, fits: false)
     }
 
     /// The last picture's tilt: `finalePitchNear` up to `finaleNearDistance`, `finalePitchFar` from `finaleFarDistance`.
@@ -112,25 +128,38 @@ extension TripFlight {
     /// Apple's 3D map puts the point it looks at on the ground under the centre it is given (measured on the Mac,
     /// 2.12.2026: aimed at sea level under three places in the Dolomites, as the fourth recording did, each landed about
     /// 80 % down the screen; aimed at the place itself, about in the middle; the rest `FilmAim` fine-tunes). The tilt
-    /// stays under Apple's cap for that distance.
+    /// stays under Apple's cap for that distance and fades out before Apple turns the Earth flat (`FilmLens.tiltShare(at:)`);
+    /// the distance stays within Apple's reach (`FilmLens.farthestDistance`, which the film's plan keeps under).
     static func camera(looking target: GeoCoordinate, height: Double, distance: Double, pitch: Double, heading: Double) -> FilmCamera {
-        let distance = max(distance, 50)
-        let tilt = min(pitch, FilmLens.maximumPitch(at: distance) - pitchBelowApple)
+        let distance = min(max(distance, 50), FilmLens.farthestDistance)
+        let tilt = min(pitch, FilmLens.maximumPitch(at: distance) - pitchBelowApple) * FilmLens.tiltShare(at: distance)
         return FilmCamera(center: target, distance: distance, pitch: tilt, heading: heading, aim: height)
     }
 
     // MARK: Legs
 
-    /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), and its
-    /// heading: along the way (`nil`), or north all the way when its top lies beyond Apple's globe border
-    /// (`FilmLens.headingLimit`), where Apple keeps the picture north up.
+    /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), never as far
+    /// as Apple's map stops (`FilmLens.farthestDistance`; across nearly half the globe an end may then be off the
+    /// picture at the top), and its heading: along the way (`nil`), or north all the way when its top lies beyond Apple's
+    /// globe border (`FilmLens.headingLimit`), where Apple keeps the picture north up.
     static func legPath(from a: Stop, to b: Stop, widths: (from: Double, to: Double), lens: FilmLens,
                         pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
+        func made(_ rho: Double) -> FlightPath { FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho) }
+        func peak(_ path: FlightPath) -> Double { path.highestWidth / FilmLens.extentPerDistance }
         var rho = firstRho
         while true {
-            let path = FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho)
-            let heading: Double? = path.highestWidth / FilmLens.extentPerDistance > FilmLens.headingLimit * 0.95 ? 0 : nil
-            if rho >= largestRho { return (path, heading) }
+            var path = made(rho)
+            if peak(path) >= FilmLens.farthestDistance {
+                // As high as Apple's map goes: the highest flight under it (the top rises with ρ).
+                var low = 0.1, high = rho
+                for _ in 0..<40 {
+                    let middle = (low + high) / 2
+                    if peak(made(middle)) < FilmLens.farthestDistance { low = middle } else { high = middle }
+                }
+                path = made(low)
+            }
+            let heading: Double? = peak(path) > FilmLens.headingLimit * 0.95 ? 0 : nil
+            if rho >= largestRho || path.rho < rho { return (path, heading) }
             // The flight as it will fly (its pace sets when it passes the top, and so the camera's direction there).
             let flight = FilmFlight(role: .leg, path: path, pace: FlightPace(endRatio: 0.06, topShare: path.apexShare), start: 0, duration: 1,
                                     fromHeight: a.height, toHeight: b.height, heading: heading, pitch: pitch)

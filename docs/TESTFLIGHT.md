@@ -542,6 +542,13 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   merge-content`, `git merge-tree`). Hat `main` seitdem App oder Testcode geändert oder gibt es
   Konflikte, ist er rot: `main` in den Zweig holen und den vollen Lauf neu starten (Gruppen mit
   gleichem Schlüssel werden übernommen, kosten also keinen Mac).
+- **Sicherungs-Pushes ohne Lauf (E30-26, Punkt 6, Fuchs 2.12.2026)**: Jeder Push auf einen Entwurf kostete rund
+  45 Mac-Minuten (CI-Mac-Job und Rauchtest, Messung A100), auch eine reine Sicherung. Ein Push, der nur sichert, trägt
+  darum `[skip ci]` in der Nachricht seines letzten Commits: GitHub startet für diesen Commit keinen Ablauf, weder für
+  `push` noch für den Pull Request (am 30.11. an #55 geprüft: kein Lauf). Den Rauchtest nur, wenn der Strang ihn
+  braucht. Solange der letzte Commit `[skip ci]` trägt, hat der PR keine Prüfungen, und GitHub startet auch bei
+  „Ready for review“ nichts: „Ready“ also erst auf einem Commit ohne `[skip ci]`. Das Merge-Tor bleibt der volle Lauf,
+  und vor „Ready“ ist alles Prüfbare auf Linux oder im Mac-Kurzbeweis grün (`CLAUDE.md`, Punkt 9).
 - **Zeitgrenzen hart vor dem Merge** (Regel 26.11., Koordinator für Fuchs): Auf einem Pull
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
   volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, Lasttest, seit
@@ -764,7 +771,8 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
   schrieb (die ganze Datei ist ein Artefakt, das der Proxy nicht lädt), an echten Swift-Testing-Zeilen und an
   einem von Hand geschriebenen leeren Lauf.
 - **Nur, was nötig ist**: Zwischenstände bleiben Entwurf (Rauchtest), App-Änderungen werden vor main gebündelt,
-  Doku-PRs laufen ohne Mac (S7). Der volle Lauf vor main bleibt das Tor.
+  Doku-PRs laufen ohne Mac (S7), reine Sicherungen tragen `[skip ci]` und starten nichts (E30-26). Der volle Lauf vor
+  main bleibt das Tor.
 
 ## Jobs ohne Mac (Z28, 30.11.2026)
 
@@ -1111,6 +1119,13 @@ Builds aus dem kleinen und dem schnellen Tor sperrt App Store Connect für exter
 Export setzt bei beiden `testFlightInternalTestingOnly` (beim kleinen Tor seit 1.12.2026, A85, Prüfbefund P-01; vorher
 hielt nur eine Absprache den Tagesbuild von Testern fern, und er ist meist der neueste in der Liste). An Tester und in
 den App Store geht nur ein Build des großen Tors.
+
+Prüfliste vor einem Build (E30-26, Punkt 3, Fuchs 2.12.2026): Die ganze Liste „Vor jedem Build“ der Projektvorgaben
+(Bildschirmfotos jeder Phase, Durchgang wie ein neuer Nutzer, hell, dunkel, größte Schrift, kleines und großes iPhone,
+Apples automatische Barrierefreiheits-Prüfung, 5-Minuten-Prüfliste) gilt vor jedem Build des großen Tors, also für Tester
+und den App Store. Der Tagesbuild (kleines Tor, nur für Fuchs) startet von selbst und behält seine automatischen
+Prüfungen (Tabelle oben), den Härtetest mit 10.000 Fotos und die 5-Minuten-Prüfliste für Fuchs; die übrigen Punkte der
+Liste verlangt er nicht. Für Tester ändert sich nichts.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)
 

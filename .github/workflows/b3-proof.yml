@@ -1,0 +1,108 @@
+# TEMPORARY (BAU-LISTE B3, 2.12.2026): proves wait_build.py and the job graph of ui.yml on GitHub with Linux runners
+# only (no Mac minutes) before the full second check; removed again before the pull request is ready. Jobs named as in
+# ui.yml. A head commit with "b3-red" fails the build in attempt 1 after it started (red case); "Re-run failed jobs"
+# then runs the build again green while "UI build has a Mac" is carried over (rerun case).
+name: B3 proof (Linux only, temporary)
+on:
+  push:
+    branches: ['claude/project-thread-8h45iw']
+    paths: ['.github/workflows/b3-proof.yml', '.github/scripts/wait_build.py']
+permissions:
+  contents: read
+jobs:
+  build:
+    name: UI build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Build for testing (simulated, 90 s)
+        run: |
+          sleep 90
+          mkdir -p products
+          echo "built in attempt ${{ github.run_attempt }}" > products/proof.xctestrun
+          tar -czf ui-products.tgz -C products .
+      - name: Red on purpose (attempt 1 of a b3-red commit)
+        if: ${{ contains(github.event.head_commit.message, 'b3-red') && github.run_attempt == 1 }}
+        run: exit 1
+      - name: Upload build products
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-products
+          path: ui-products.tgz
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+
+  build-started:
+    name: UI build has a Mac
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Wait until the UI build has a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_build.py started --limit 600
+
+  ui:
+    name: UI group ${{ matrix.n }}
+    needs: [build-started]
+    if: ${{ !cancelled() && needs.build-started.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    steps:
+      - name: Note when the job started
+        run: date -u +%FT%TZ
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Wait for the UI build
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_build.py done --limit 600
+      - name: Download build products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-products
+          path: products-download
+      - name: Unpack build products
+        run: |
+          mkdir -p products
+          tar -xzf products-download/ui-products.tgz -C products
+          cat products/proof.xctestrun
+          date -u +%FT%TZ
+
+  ui-late:
+    name: UI late
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Wait for the UI build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_build.py done --limit 120

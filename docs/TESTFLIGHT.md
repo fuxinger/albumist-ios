@@ -1089,6 +1089,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   API bis zur Grenze nicht (150 bzw. 60 Minuten), ist das Warten rot. Gelesen wird alle 10 s (nach 10 Minuten alle
   30 s, die API-Abfragen des Tokens teilen sich alle Läufe) bzw. alle 30 s; die Zeile `UI_BUILD_WAIT` nennt die
   Wartezeit und die Zahl der Abfragen. In `ui-late` (braucht den Build selbst) endet der Schritt nach einer Abfrage.
+  Grenze: Startet jemand nach einem Build, der mit Mac rot endete (etwa der Upload seiner Produkte), „Re-run failed
+  jobs“, bleibt „UI build has a Mac“ aus dem früheren Versuch grün; die Gruppen holen sich dann gleich Macs und warten
+  dort auf den neuen Build (höchstens 60 Minuten). Den Neustart eines Builds ohne Mac (Z28) betrifft das nicht: Dort
+  ist „UI build has a Mac“ rot und läuft mit.
 - **Mac-Beweis für die UI-Maschinerie** (`mac-proof.yml`, Modus `ui`; `ui_tests.py watch`): ein Mac, nur eine
   UI-Testklasse, keine Tore. Der Beweis schaut dem frisch gestarteten Simulator feste Minuten zu (`SIM_WATCH`-Zeilen mit
   den fleißigsten Prozessen), lässt die Tests laufen und kann danach (Eingabe `control`) den Simulator löschen, neu

@@ -37,6 +37,29 @@ extension UITestSupport {
     static let analysedLibrary = AnalysedLibraryGate.isOn(debugBuild: isDebugBuild, simulator: isSimulator, uiTestRun: isRunning,
                                                           arguments: ProcessInfo.processInfo.arguments)
 
+    /// `-AlbumistUITestCheckDemoLibrary` with the analysed library: the demo library in Photos is
+    /// checked against the table of the fixed results (`AnalysedLibraryCheck`), after the seed or, in
+    /// a launch into a library seeded before, beside the test. Until A100 1a (2.12.2026) every launch
+    /// with the analysed library did that; now only AccessibilityUITests test6 asks for it, once per
+    /// run (group contrast, the shortest of a full run: 22 to 25 job minutes against 47 to 53 of
+    /// flow-other), and fails when the check did not end. What it compares is the same on every
+    /// simulator of a run (the seed's code, the table, the pinned runtime's PhotoKit), and on a loaded
+    /// Mac it took minutes: 442 s of the 510 s seed in contrast, 223 s in a launch of flow-full, 3 s in
+    /// flow-other, whose first preparation then took 112 s against 318 to 787 s in the three full runs
+    /// before (UI run 46775196128; device: 494 to 553 s, its steps not in the log). The other launches
+    /// keep the rest of the analysed library: the stamp, and a demo photo without its entry ends the
+    /// app (`AnalysedLibraryAnalyzer`).
+    static let checksDemoLibrary = analysedLibrary && flag("-AlbumistUITestCheckDemoLibrary")
+
+    /// `-AlbumistUITestNoAnimations` (A100 1b, 2.12.2026): SwiftUI's animations and transitions
+    /// end at once in the whole window (`uiTestAnimations` on `RootView` in `AlbumistApp`), so a
+    /// UI test waits less after each step. Debug builds in a UI run only (`flag`). The UI tests
+    /// pass it in every launch (`UITestAppEnd.launch`) but those of the tests that check motion
+    /// or measure (`UITestMotion.motionTests`). UIKit's own motion (the swipe back, a scroll's
+    /// deceleration, menus, the keyboard) and timed steps (the sorting show) are not animations
+    /// of SwiftUI and stay as they are.
+    static let disablesAnimations = flag("-AlbumistUITestNoAnimations")
+
     /// Compiled in every configuration, so the release answer of `AnalysedLibraryGate` is built
     /// in every build (as `MapPrototypeGate.isDebugBuild`).
     static var isDebugBuild: Bool {
@@ -255,9 +278,15 @@ extension UITestSupport {
             await DemoLibrary.shared.seed(then: model)
         }
         // The analysed library (rebuild stage S4): the demo library an earlier launch wrote, in
-        // Photos, against the table (a seed in this launch checks it itself, `DemoLibrary.seed`).
-        if analysedLibrary, !emptyLibrary, seededBefore {
+        // Photos, against the table (a seed in this launch checks it itself, `DemoLibrary.seed`);
+        // once per run, in the launches that ask for it (A100 1a, `checksDemoLibrary`).
+        if checksDemoLibrary, !emptyLibrary, seededBefore {
             await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
+        }
+        // The other launches with the analysed library count the photos only (K5 of its second review),
+        // without waiting for the count (it only reports; second review of 1a-1c, round 2, N1).
+        if analysedLibrary, !checksDemoLibrary, !emptyLibrary, seededBefore {
+            Task { await AnalysedLibraryCheck.count(DemoLibrary.analysisTable()) }
         }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)

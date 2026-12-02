@@ -65,6 +65,25 @@ same through all of these.
 5. The UI run of the pull request then shows that the test still finds everything (smoke test
    on the draft, the full run on "Ready for review").
 
+## Animations in the UI tests
+
+Every launch of a UI test in a debug build gets `-AlbumistUITestNoAnimations` from
+`UITestAppEnd.launch` (A100 1b): SwiftUI's animations and transitions end at once. A test that
+checks motion (the film, the camera's flight, the video, the sorting show) or measures what a
+user waits for keeps the app's animations: add it to `UITestMotion.motionTests` ("Class/test",
+or "Class" for all of its tests) and put `UITestMotion.markers(for: name)` into its class's
+launch arguments. `UITestMotionSourceTests` (Linux) checks that each listed test exists and that
+every launch of its class carries the marker.
+
+## Waiting for an element
+
+Wait for an element with `waitUntilExists(timeout:)`, or with `UITestWait.appears` and
+`UITestWait.disappears` for a step that prints its time and fails when it runs out; never with
+XCTest's `waitForExistence(timeout:)` or an `XCTNSPredicateExpectation` (A100 1c). XCTest's own
+wait looks first about a second after it begins, also when the element is there at once; these
+look at once and four times a second for the first three seconds, then XCTest's wait takes over.
+`UITestPollingSourceTests` (Linux) keeps XCTest's waits in `UITestWait+Elements.swift`.
+
 ## Preparing a test: the analysed demo library
 
 A test that needs the analysed demo library but does not test the analysis passes
@@ -72,5 +91,8 @@ A test that needs the analysed demo library but does not test the analysis passe
 it (rebuild stage S4). The demo library's photos then get fixed results instead of Vision's and
 the rest of the analysis runs as always, so the preparation takes seconds. Never pass it in
 `AlbumistFlowUITests.test1_FullFlow`, in the stress test or in a launch whose analysis the test
-watches; `AnalysedLibrarySourceTests` (Linux) checks both. Details: `docs/TEST_PLAN.md`, section
-"Analysierte Demo-Mediathek".
+watches; `AnalysedLibrarySourceTests` (Linux) checks both. The check of the demo library in Photos
+against the table runs once per run (A100 1a): only the first launch of
+`AccessibilityUITests/test6` passes `UITestOnboarding.checkDemoLibrary` beside it and waits for the
+check's end (`UITestOnboarding.expectDemoLibraryChecked`); no other test passes it. Details:
+`docs/TEST_PLAN.md`, section "Analysierte Demo-Mediathek".

@@ -63,12 +63,14 @@ let package = Package(
         ),
         // Files of the UI tests built here as well so Linux tests them: test12's pause check,
         // which app process the end of the app is about (UITestLaunchRecord), the accessibility
-        // test's check of text running off the side (SideShelfCheck), and the app's lifecycle lines
-        // next to a Home press (UITestLifecycle).
+        // test's check of text running off the side (SideShelfCheck), the app's lifecycle lines
+        // next to a Home press (UITestLifecycle), which launches keep the animations (UITestMotion),
+        // and how the waits look for an element (UITestPolling).
         .target(
             name: "AlbumistUITestLogic",
             path: "App/AlbumistUITests",
-            sources: ["PauseCountCheck.swift", "UITestLaunchRecord.swift", "SideShelfCheck.swift", "UITestLifecycle.swift"],
+            sources: ["PauseCountCheck.swift", "UITestLaunchRecord.swift", "SideShelfCheck.swift", "UITestLifecycle.swift", "UITestMotion.swift",
+                      "UITestPolling.swift"],
             swiftSettings: strictSettings
         ),
         .testTarget(

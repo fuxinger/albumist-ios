@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
+  iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
+  „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.
 - 1.12. Ortsnamen beim ersten Start wählen (A88 (7), E30-20): Die Zugriffs-Seite fragt „Wie genau sollen deine Orte
   sein?“ ohne Vorbelegung („Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“), „Weiter“ wartet auf
   die Wahl, und sie gilt schon für die erste Analyse. Dazu genauere Datenschutz-Texte (A82 V-02, V-04, R-09) und
@@ -282,6 +285,12 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 2.12. UI-Tests schneller (A100, nur Test-Builds im Simulator): Die Beispiel-Mediathek wird einmal je Lauf gegen die
+  Tabelle der festen Analyse-Ergebnisse geprüft, im ersten Start der Gruppe contrast, statt in jedem Start mit
+  analysierter Mediathek (die Prüfung hielt die erste Vorbereitung einer Gruppe bis über 7 Minuten auf).
+  Animationen von SwiftUI sind in den UI-Tests aus, außer in den Tests, die Bewegung prüfen oder messen.
+  Die UI-Tests schauen nach einem Bildschirmelement sofort und in den ersten drei Sekunden viermal je Sekunde
+  nach; XCTests eigenes Warten sah frühestens nach rund einer Sekunde nach, auch wenn das Element schon da war.
 - 1.12. Außentexte nach den Fragen-Prüfungen (A82, Texte): Webseite und `PRIVACY.md` nennen alle Wege des Teilens und
   den Kurzbefehl „Offene Vorschläge“ (V-05) und die Kartenbilder von Apple (R-04); Support, Store, Presse und Prüfnotiz
   versprechen nicht mehr „alles wieder wie vorher“ (V-09, V-10); Pressemappe mit Backup und iCloud (V-03); Prüfnotiz

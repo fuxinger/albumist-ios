@@ -42,7 +42,7 @@ Fälle“):
 | Hält auf | kleines Tor (täglicher Build, Fuchs) | großes Tor (Tester, App Store) |
 |---|---|---|
 | ein roter schneller Test: Regeln, Kern-Tests auf Linux, iOS-Build, Kern- und App-Tests auf dem Mac (StoreKit eingeschlossen) | ja | ja |
-| ein roter UI-Test | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf |
+| ein roter UI-Test (außer einem Rot, das `.github/ui-report-only.json` abdeckt: nur gemeldet, gezählt) | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf; ein Rot von der Liste nur mit Fuchs' Freigabe je Eintrag (`testers_ok`) |
 | ein roter kleiner Härtetest (10.000 Fotos, 15 Minuten) | ja (Regel 17.11. und Entscheidung 4: vor jedem Upload) | ja |
 | ein Fall mit ⛔ | nein | ja |
 | ein Fall mit ⚪ oder 📱, eine Lücke in den Tests (G5, unten) | nein | nein |
@@ -57,8 +57,9 @@ So wird es heute durchgesetzt:
   „Zwei Tore“). Großes Tor: CI, alle UI-Gruppen mit vollem Ergebnis und der kleine Härtetest
   müssen grün sein. Kleines Tor (täglicher Build, `daily-build.yml`): CI, die UI-Gruppen
   `flow-full`, `contrast` und der kleine Härtetest. Hochgeladen wird von selbst, nur von `main` und nur,
-  wenn alle Tore des Laufs grün sind (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
-  `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“).
+  wenn alle Tore des Laufs grün sind; ein UI-Rot, das die Liste „nur melden, gezählt“ abdeckt, zählt
+  dabei als gemeldet (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
+  `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“ und „Nur melden, gezählt“).
 - ⛔ liest kein Workflow. Vor jeder Freigabe eines Builds an Tester sieht der Koordinator in die
   Tabellen dieses Plans; steht dort ein ⛔, bekommt nur Fuchs den Build.
 - Einen Notfall-Weg ohne Tests gibt es nicht mehr: „force“ ist seit 18.11. aus `testflight.yml`
@@ -547,6 +548,89 @@ Pipeline-Teil (Workflows gehören einem anderen Agenten, hier nicht geändert):
    Simulator als Vorlage würde es sparen), Barrierefreiheit test2 (559 s) und das Warten von
    Ablauf test6 auf das Ende der Analyse.
 
+## A100: kürzere volle UI-Läufe (2.12.2026)
+
+Ziel (Fuchs): ein voller UI-Lauf ohne Warten in höchstens 30 Minuten. Vorher (volle Läufe 46748528487,
+46752856472, 46770836406, 46775196128 vom 1. und 2.12.): 51–57 Min.; Job-Minuten je Gruppe flow-other 47–53,
+device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeiten auf die Macs“ vom 2.12.2026, „Lösung“.
+
+- **1a, Beispiel-Mediathek einmal je Lauf geprüft:** Abschnitt „Analysierte Demo-Mediathek“, „Einmal je Lauf“.
+- **1b, Animationen im Testmodus aus:** Jeder Start eines UI-Tests in einem Debug-Build bekommt
+  `-AlbumistUITestNoAnimations` (`UITestAppEnd.launch`, `UITestMotion.arguments`). Die App nimmt dann jeder
+  Transaktion im Fenster ihre Animation (`uiTestAnimations` auf `RootView`, `UITestSupport.disablesAnimations`:
+  nur in einem UI-Lauf eines Debug-Builds, im Release-Build nicht übersetzt). Animationen und Übergänge von
+  SwiftUI enden sofort; was UIKit selbst bewegt (Zurückwischen, Ausrollen, Menüs, Tastatur) und was nach Zeit
+  läuft (die Sortier-Show), bleibt. Ihre Animationen behalten die Tests, die Bewegung prüfen oder messen
+  (`UITestMotion.motionTests`, Marke `-AlbumistUITestKeepAnimations` in jedem ihrer Starts): Ablauf test1
+  (Bilder mitten in der Sortier-Show, Willkommen) und test1b (Video im Fotobetrachter), Show test1 und test2
+  (100 % einmal, Zählung der Show), die Karte (Film, Kameraflug), die Messungen (PerformanceUITests, Gerät
+  test11 und test12), der Durchklick-Test Ablauf test3 (nur nachts und vor Uploads: Tipps während eines
+  Übergangs und Hänger in einer Animation, die seit 1b sonst kein Test mehr sieht; Zweitprüfung 1a–1c, K3)
+  und das Zurückwischen vom linken Rand (PhotoGrid test3): Ohne Animationen blieb sein Kontrollwisch auf der
+  Seite (voller Lauf 46830854730 von PR #70, 2.12.; mit Animationen vorher grün). Ob der Wisch ohne sie nur zu
+  früh kam oder das Zurückwischen ohne sie anders läuft, ist offen (Befund Z75).
+  Prüfung (Linux): `UITestMotionTests`, `UITestMotionSourceTests`, Reihenfolge in `test_ui_tests.py`.
+  Mac-Kurzbeweis 46805054840 (2.12.): Nach dem Tipp in die Liste „Alle N“ wartete der Test ohne Animation 406 und
+  512 ms statt 930 und 969 ms; bei den Tabs und dem Einstellungs-Blatt kein klarer Unterschied (eine Runde aus 7
+  Wechseln 14,1–15,0 s ohne, 14,8 s mit Animationen). Die frühere Schätzung von 1–3 Mac-Minuten je Lauf deckt das
+  nicht (dafür bräuchte es 120–360 solche Listenwechsel je Lauf): wahrscheinlich weniger. Gemessen wird im vollen
+  Lauf (Zweitprüfung 1a–1c, M2).
+- **1c, schneller auf Bildschirmelemente warten:** XCTests eigenes Warten auf ein Element (`waitForExistence`,
+  ebenso ein `XCTNSPredicateExpectation`) schaut erst rund eine Sekunde nach seinem Beginn nach, dann etwa einmal
+  je Sekunde. In den 16 Jobs der vier Läufe dauerten alle 228 solchen Wartezeiten, die `UITestWait` misst,
+  mindestens 1,0 s, 208 davon 1,0–1,6 s, auch wo das Element schon da war („back on the start page“, 24-mal
+  1,2 s); das Warten, das sofort nachschaut (`UITestWait.until`), war in 90 von 203 Fällen nach höchstens 0,4 s
+  fertig. Jedes Warten der UI-Tests auf ein Element (`waitUntilExists` an 209 Stellen, `UITestWait.appears`,
+  `disappears`, `exists`, `gone`) schaut jetzt sofort und in den ersten drei Sekunden viermal je Sekunde nach,
+  danach wartet XCTest wie bisher (`UITestPolling`, `UITestWait+Elements.swift`). Die Pause nach einem Nachsehen
+  ist nie kürzer, als es dauerte: Die Blicke belegen den Hauptthread der App höchstens zur Hälfte. Unter Last
+  dauert eine kurze Frist deshalb länger: Bei 1,5 s je Blick endet `waitUntilExists(timeout: 2)` erst nach rund
+  4,5 s; die Prüfung wird nur langsamer, nie schwächer (Zweitprüfung 1a–1c, K7). Was nicht kommen darf, sieht
+  eine Prüfung eine Sekunde lang an (`UITestWait.never`), so lange, wie XCTests Warten davor ihr Zeit ließ; fünf
+  Stellen sahen seit 1c nur 0,1–0,25 s nach dem Zustand nach (M1: Meldung nach „Widerrufen“, Blatt nach dem
+  Kontextmenü, Willkommen ohne Zugriff, leere Mediathek, Menü der Karte). Werte, die direkt nach dem Warten gelesen
+  werden (Zahl der Reisen, Trefferzahl der Suche), bekommen ihre eigene kurze Frist (M2). Die festen Pausen
+  bleiben: 53 mit fester Länge (93,5 s, wenn jede einmal läuft), eine berechnete (höchstens 5 s), 18
+  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 37 s; eine davon vor fünf Bildschirmfotos der Karte, die
+  ihre Animationen behält: eine Sekunde nach dem Beginn des Wartens, K4), 12 Takte von Abfragen. Jede nennt ihren
+  Grund („pacing:“), und keine steht für einen Zustand, den ein Element zeigt (Ein- und Ausblenden, Kacheln der
+  Karte, Bilder, Zeit nach dem Ende des Prozesses, die Zeit, die ein Tipp hat, um irgendwohin zu führen, der Takt
+  von „mehrmals hintereinander“). Zwölf Pausen „the scroll comes to rest“ warten auf ruhende Rahmen, die
+  `UITestWait.screenAtRest` prüfen könnte (je rund 0,5 s, K8); Kandidaten sind auch die Pausen vor
+  Bildschirmfotos für Einblendungen in Tests ohne Animation (rund 7 s je Lauf). Prüfung (Linux):
+  `UITestPollingTests`, `UITestPollingSourceTests`. Mac-Kurzbeweis 46805054840: Wo das Element schon da war,
+  wartete der Test 99–174 ms statt 1125–1205 ms; nach einem Start sparte er nichts (1927 und 3233 ms gegen 1976
+  und 2408 ms). Erwartet (Schätzung): je vollem Lauf frühestens 3, wahrscheinlich 5–8, spätestens 12
+  Mac-Minuten, auf dem längsten Weg (flow-other) frühestens 1,3, wahrscheinlich 2–3, spätestens 4,5 Minuten.
+  Gezählt sind nur die Tipps mit Uhrzeit (184 je Lauf) und die gemessenen Wartezeiten (57 je Lauf); wie oft die
+  übrigen Stellen warten, steht in keinem Protokoll. Alle rund 230 Wartestellen zusammen zeigt erst der volle
+  Lauf; danach `UI_FLAKY_RETRY` und neue `UI_STEP_MISSING` in 3–5 vollen Läufen mit vorher vergleichen (M2).
+- **Gemessen, erster voller Lauf mit 1a–1c** (46830854730 von PR #70, 2.12.): 51,6 Min. ohne Warten auf Macs (vorher
+  51–57). Job-Minuten: device 42,5 (Tests 33,4), flow-other 39,9 (30,9), flow-full 36,5 (22,2), contrast 11,6 (5,8;
+  vorher 22–25), Kerntests auf dem Mac 42,6. Große Gewinne: Ablauf test1d 294 statt 802 s, test1c 210 statt 644 s,
+  Apples Audit 350 statt 937 s; dagegen Show test1 685 statt 482 s (Ende der App 26 s, danach 64 s Warten auf einen
+  ruhigen Simulator, beide Analysen rund 20 % langsamer) und der Test „Foto aus Vorschlag nehmen“ 212 statt 55 s
+  (140 s Warten auf einen ruhigen Simulator nach einem Ende von 8 s): Last auf dem Mac, kein Fehler im Test.
+  flow-other war in diesem Lauf rot (PhotoGrid test3 nach 31 s, Befund Z75); grün dauert der Test einige Sekunden
+  länger, die Zahlen gelten weiter.
+- **1d, Gruppen ausgleichen (2.12.):** Show test4 (Über-Seite, 61 s) läuft in flow-full statt device
+  (`.github/ui-groups.json`). Show test3 (ruhige Farbe des Titelbilds, 110 s) bleibt in device: Er braucht offene
+  Reise-Vorschläge, die er dort nach dem Neuaufbau durch Show test1 findet; in flow-full nimmt der Ablauf test1 vorher
+  alle Reisen an, und das Einrichten eines Tests setzt die Mediathek nicht zurück (Zweitprüfung 1d, M1). Erwartet:
+  device rund 41,5, flow-full 37,5, flow-other rund 40 Job-Minuten, die längste Gruppe rund 1 Min. kürzer. Das kleine
+  Tor prüft test4 mit (rund 1 Min. mehr je Tagesbuild); ein TestFlight-Lauf mit allen Gruppen dauert rund 1 Min.
+  länger, weil flow-full dort in der zweiten Welle startet. Mehr geht mit vier Gruppen ohne neue Abhängigkeiten nicht:
+  Was in flow-full vor den Leistungstests läuft, verändert die Mediathek, die sie messen, und contrast läuft auf dem
+  kleinen iPhone mit „Bewegung reduzieren“, den Einstellungen des Audits. Die Minuten einer Gruppe schwankten zwischen
+  zwei Läufen um bis zu 8 (device 37,5–45,6); den Gewinn zeigt erst die Kennzahl über mehrere Läufe.
+- **1e, Lasttest nicht mehr im vollen PR-Lauf auf dem Mac (Entscheidung Fuchs 2.12., E30-27):** `docs/TESTFLIGHT.md`,
+  „Voller UI-Lauf einmal vor dem Merge“. Er spart Mac-Minuten (5,7 je Lauf, Median aus 8 Läufen), auf dem längsten Weg
+  aber kaum Zeit, solange eine UI-Gruppe länger läuft als die Kerntests.
+- **Was danach bleibt (Schätzung):** Mit 1d und 1e wahrscheinlich rund 50 Min. je vollem Lauf ohne Warten (frühestens
+  46, spätestens 55): Der längste Weg ist dann device mit rund 41,5 statt der Kerntests auf dem Mac mit 42,6. 30 Minuten
+  brauchen mehr: die Kerntests vor dem Merge nur auf Linux (dann hätten die UI-Gruppen fünf Macs statt vier; Fuchs
+  entscheidet mit Zahlen) und 1f (Prüfungen aus den UI-Tests in Linux-Tests).
+
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 
 Das erste `prepare` jeder Gruppe analysierte die Demo-Mediathek echt (2–5 Min., Vision auf
@@ -585,11 +669,41 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   nimmt ihn weg (`StampClearingAnalyzer`).
 - **Kein stiller Rückfall auf Vision (Zweitprüfung Runde 1):** Ein Foto mit Demo-Dateinamen
   (`IMG_1` und drei Ziffern, `.JPG`/`.PNG`), das zu keinem Eintrag passt, beendet die App
-  (`Table.required`). Nach dem Anlegen und in jedem späteren Start mit Schalter wird die Mediathek
-  in Fotos gegen die Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto
-  ein Eintrag, jeder der 240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos
-  analysiert“ der UI-Tests heißt das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes
-  Bildschritts steht `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+  (`Table.required`). Einmal je Lauf (A100 1a, unten) wird die Mediathek in Fotos gegen die
+  Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto ein Eintrag, jeder der
+  240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos analysiert“ der UI-Tests heißt
+  das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes Bildschritts steht
+  `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+- **Einmal je Lauf (A100 1a, 2.12.2026):** Die Prüfung gegen die Tabelle läuft nur in einem Start mit
+  dem zweiten Schalter `-AlbumistUITestCheckDemoLibrary` (`UITestOnboarding.checkDemoLibrary`,
+  `UITestSupport.checksDemoLibrary`, nur zusammen mit der analysierten Mediathek), nach dem Anlegen
+  oder in einem Start in eine schon angelegte Mediathek. Ihn setzt nur der erste Start von
+  `AccessibilityUITests/test6` (Gruppe contrast: jeder volle Lauf eines Pull Requests und beide TestFlight-Tore;
+  der Nachtlauf startet nur large-library, Zweitprüfung 1a–1c, K1). Der Test ist rot, wenn in der Wachdatei nicht
+  `demo-check-ok` steht (`expectDemoLibraryChecked`): sofort bei `demo-check-refused`, das die App schreibt, bevor
+  die Ablehnung sie beendet (K2), sofort ohne Wachdatei (sie fehlt, wenn `demoLibraryCreated` an seiner Zeitgrenze
+  berichtet hat; K6), sonst nach 900 s. Die übrigen Starts mit der analysierten Mediathek zählen nur die Fotos an
+  den Aufnahmedaten der Tabelle, ohne Dateinamen (`AnalysedLibraryCheck.count`, `demo-count-N-of-240`): Ein Anlegen,
+  das ein Testende abbrach, schreibt der nächste Start von vorn, und die Fotos stehen doppelt in Fotos (K5). Die
+  ganze Prüfung sieht das nicht (ihre gefundenen Einträge sind eine Menge), die Zählung schon: 240 von 240 bei
+  richtiger Mediathek, mehr mit einem doppelten Stapel (Runde 2, N2). Sie startet nach dem Start der Analyse,
+  ohne dass das Anlegen auf sie wartet (N1: ihre Dauer unter Last ist ungemessen). Nur gemeldet; Ziel: hart
+  (die App endet), sobald ein voller Lauf in jeder Gruppe dieselben Zahlen zeigt.
+  Was sie vergleicht (Code des Anlegens, Tabelle, PhotoKit der festen Laufzeit), ist auf jedem
+  Simulator eines Laufs gleich; Stempel und `Table.required` bleiben in jedem Start. Vorher lief sie in
+  jedem Start mit Schalter: im UI-Lauf 46775196128 442 s des Anlegens in contrast (Job 143107516717),
+  223 s in einem Start von flow-full (Job 143107517143, neben test1b), 3 s in flow-other, dessen erste
+  Vorbereitung dann 112 s dauerte (in drei Läufen davor 318–787 s; device 494–553 s, dort ohne Schritte im
+  Protokoll). Prüfung: `AnalysedLibrarySourceTests.theLibraryIsCheckedOncePerRun`,
+  `UITestLifecycleTests.theDemoCheckPassedOnlyWithItsOkLine` (Linux). Erwartet je Lauf (Schätzung): flow-other
+  und device in der ersten Vorbereitung je bis 7–11 Min. schneller, flow-full bis 3–4 Min., contrast
+  unverändert. Der Mac-Kurzbeweis 46805054840 zeigte den Weg (Prüfung nach 2 s fertig), nicht den langsamen
+  Fall: Im UI-Lauf 46775196128 brauchte `PHAssetResource.assetResources` für die ersten 100 Fotos direkt nach dem
+  Anlegen 437 s, für die übrigen 140 nur 1–5 s, wohl ein einmaliges Warten auf Fotos. Dieselbe Abfrage macht die
+  Bestandsaufnahme der Analyse für jedes neue Foto, und die Analyse startet seit 1a direkt nach dem Anlegen: Die
+  Zeit kann also in die Analyse wandern, statt wegzufallen (Zweitprüfung 1a–1c, M2; rot wird dadurch nichts,
+  `prepare` wartet auf beides zusammen 900 s). Der volle Lauf misst `UI_TIMING prepare` und die erste Analyse je
+  Gruppe gegen 46748528487, 46752856472, 46770836406 und 46775196128.
 - **Tabelle gegen das, was angelegt wird (Linux):** Der Plan der Demo-Mediathek
   (`App/Albumist/Platform/DemoLibraryPlan.swift`, Namen, Daten, Orte, Texte) ist die Datei, aus der
   `DemoLibrary.seed` schreibt, und wird auf Linux mitgebaut (Ziel `AlbumistDemoPlan`).
@@ -602,6 +716,21 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   `FactsAssembler` dieselben Wege nehmen wie Visions (Themen, Dokument, Art des Bildschirmfotos).
 - **Erwartet:** je Gruppe außer „Ganzer Ablauf“ 2–5 Min. weniger. Erst ein Mac-Lauf belegt das
   (`UI_TIMING prepare` vorher und nachher).
+- **Gemessen (BEFUNDE Z44, 1.12.2026):** Die erste Vorbereitung einer Gruppe dauerte seit S4 279–678 s,
+  vorher 180–309 s; im selben Lauf einmal 279 s und einmal 678 s (Jobs 142674323397, 142674323539), die
+  Last des Macs zählt also stark mit. Das Anlegen ohne Prüfung (test1) bleibt bei 67–85 s. Der Nachtlauf
+  46722226192 wurde rot, weil `demoLibraryCreated` nur 600 s wartete; es wartet jetzt 900 s wie `prepare`
+  (`docs/IMPROVEMENTS.md`, „Zeitgrenze gelockert“). Welcher Schritt die Zeit kostet, schreiben Anlegen und
+  Prüfung in die Wachdatei (`UI_FACT app demo-written`, `demo-check-begin`, `demo-check-fetched-N`,
+  `demo-check-read-N`, `demo-check-ok` oder `demo-check-refused`, in den übrigen Starts `demo-count-N-of-M`); der
+  Test druckt sie am Testende und beim Zeitlimit. Prüfung:
+  `AnalysedLibrarySourceTests.theSeedAndItsCheckSayHowFarTheyCame`, `UITestLifecycleTests.theDemoLibrarysStepsAreReadBack`.
+- **Offen (BEFUNDE Z44):** Endet ein Test, während die Prüfung läuft, bleibt die Beispiel-Mediathek geschrieben, aber
+  unanalysiert: kein späterer Start holt die Analyse nach (UI-Läufe starten keine Analyse von selbst, Startregel
+  `AnalysisRunEndTests.theAppStartsByThisRule`), und die nächste Vorbereitung wartet umsonst (Nachtlauf 46722226192:
+  test11 900 s). Davor schützen nur die 900 s; ob sie nachts reichen, ist nicht belegt. Seit A100 1a betrifft das nur
+  noch den ersten Start der Gruppe contrast: sonst folgt die Analyse dem Anlegen ohne Prüfung dazwischen (die
+  Zählung startet erst danach und wird nicht abgewartet, Zweitprüfung 1a–1c, Runde 2, N1).
 
 ## S5: Bildtests statt Barrierefreiheits-Rundgang (29.11.2026)
 
@@ -709,7 +838,7 @@ Jede Zeile ein Befund aus `docs/BEFUNDE-STATUS.md`, jeder mit einem Test, der vo
 | Eine Reise über die Datumsgrenze ist ein Halt | TripTests.aStayOnTheDateLineIsOneStop, aTripAcrossThePacificCountsItsStopsOnTheUsualGrid |
 | Reisen bearbeiten: Knöpfe warten auf das Neuberechnen, werden nach einem Fehler frei, genau ein weiterer Versuch | TripChangeLedgerTests.aRefreshThatCannotStartFreesTheControls, aNewerRefreshThatFailsIsTriedOnceMore, onlyTheNewestFailureWithAChangeLeftAsksAgain, theControlsWaitWhileTheTripsAreWorkedOutAgain |
 | „Analyse fertig“: keine Mitteilung für ein schon in der App gezeigtes Ende | FinishMomentTests.aFinishShownInTheAppIsNotNotifiedLater, onlyAFinishedLongRunOwesTheMoment |
-| Akku pro 1.000 Fotos und MetricKit im Diagnosebericht | BatteryUseTests.percentPerThousandPhotosForeachPlaceAndCombined, manyPhotosWithLittleDropGiveAnUpperBound, tooFewPhotosOrTooLittleDropSaysSo; EnergyMetricsLogTests.hangsAreTheSumOfTheBucketCounts, aSecondPayloadOfTheSameDayKeepsWhatTheFirstSaid |
+| Akku pro 1.000 Fotos und MetricKit im Diagnosebericht | BatteryUseTests.percentPerThousandPhotosForeachPlaceAndCombined, manyPhotosWithLittleDropGiveAnUpperBound, tooFewPhotosOrTooLittleDropSaysSo; EnergyMetricsLogTests.hangsAreTheSumOfTheBucketCounts, aSecondPayloadOfTheSameDayKeepsWhatTheFirstSaid; Art eines Absturzes (A58): EnergyMetricsLogTests.crashesShowTheirKind, crashKindNames, aLogStoredBeforeCrashKindsStillReads, crashesOfAReportWithoutKindsCountAsUnknown |
 | Absichtlich eingebaute Fehler werden von den schnellen Tests gefunden (P5-11): Schwelle 0,8 zum Ergänzen, unklarer Ausgang einer unterbrochenen Ergänzung, Album verschwindet beim Ergänzen oder Herausnehmen, unterbrochenes Herausnehmen | SeededFaultTests.anAlbumIsExtendedFromEightyPercentOfItsPhotosNotBelow, anInterruptedAddWithOnlySomePhotosInTheUsersAlbumStaysUnclear, anAlbumDeletedWhileAddingClaimsNothing, anAlbumDeletedWhileRemovingClaimsNothing, anInterruptedRemovalIsSettledByWhatLeftTheAlbum |
 | Englisch: „Sicher“ ist „Certain“, kein „analysing“, „trial run“ oder „Take Everything Back“, jeder Knopf groß geschrieben (P3-10) | .github/scripts/tests/test_english_rule.py (RealCatalogTests.test_the_catalog_breaks_no_rule, test_sicher_is_certain, test_the_buttons_the_review_named_are_title_case); CI `check_strings.py` |
 | Größte Schrift: kein SF-Symbol mit fester Breite in Punkten neben Text, das Symbol läuft sonst über das Wort (P3-12) | .github/scripts/tests/test_layout_rule.py (test_the_app_has_no_fixed_symbol_width und Regel-Tests); am Mac zusätzlich Bildschirmfoto `a11y-xxxl-search-results` (die Zeile ist ein einziges VoiceOver-Element, Symbol und Wort sind im Baum nicht getrennt messbar) |

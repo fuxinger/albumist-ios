@@ -50,10 +50,34 @@ class TimingReportTests(unittest.TestCase):
             self.assertIn("timing_report.py", text, name)
         with open(os.path.join(root, ".github", "workflows", "ui.yml")) as f:
             ui = f.read()
-        # The merge gate holds the limits hard: macOS core tests and the load test in a full run.
+        # The merge gate holds the limits hard: macOS core tests in a full run.
         self.assertIn("core-macos:", ui)
         self.assertIn("needs: [plan, ui, ui-late, core-macos, core-linux]", ui)
-        self.assertIn("Load test, hard limits", ui.split("core-macos:", 1)[1].split("\n  build:", 1)[0])
+        core = ui.split("core-macos:", 1)[1].split("\n  build:", 1)[0]
+        self.assertIn("Core tests (macOS), hard limits", core)
+        self.assertIn("ALBUMIST_TIMING: hard", core)
+        # A100 1e (Fuchs 2.12.2026, "Nur den Lasttest weglassen"): no load test in the full run; it runs
+        # on macOS every night (hard: nightly.yml sets no ALBUMIST_TIMING) and on Linux in every CI run,
+        # TestFlight's included (hard there: release).
+        self.assertNotIn("LoadTests", core)
+        self.assertNotIn("load.log", core)
+        with open(os.path.join(root, ".github", "workflows", "nightly.yml")) as f:
+            nightly = f.read()
+        mac = nightly.split("\n  macos:\n", 1)[1]
+        self.assertIn("runs-on: xcode-27", mac.split("\n    steps:", 1)[0])
+        self.assertIn('ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \\\n'
+                      '            swift test --skip-build --filter "LoadTests|JournalLoadTests"', mac)
+        with open(os.path.join(root, ".github", "workflows", "ci.yml")) as f:
+            ci = f.read()
+        linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]
+        self.assertNotIn("\n    if:", linux.split("\n    steps:", 1)[0])  # also in TestFlight's run (release)
+        self.assertIn("swift test --skip-build --filter LoadTests", linux)
+        # Switched on, in a step without a condition of its own: without ALBUMIST_LOAD_TEST=1 LoadTests and
+        # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).
+        load = next(s for s in linux.split("\n      - ")[1:] if "--filter LoadTests" in s)
+        self.assertIn("ALBUMIST_LOAD_TEST=1 ", load)
+        self.assertNotIn("\n        if:", load)
+        self.assertNotIn("continue-on-error", load)  # a red load step must stay red (second review of 1e, round 2, K-R2-1)
         for name in ("nightly.yml", "testflight.yml", "ui-stress.yml"):
             with open(os.path.join(root, ".github", "workflows", name)) as f:
                 self.assertNotIn("ALBUMIST_TIMING", f.read(), name)

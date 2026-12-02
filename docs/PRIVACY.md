@@ -51,7 +51,8 @@ Es werden **keine Bildkopien** gespeichert. Wenige Werte liegen in `UserDefaults
 Kauf-Transaktionen, Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,
 Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-Abschnitte der
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
-MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, keine Aufrufstapel) sowie die Kennungen der von
+MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
+keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet).
 Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
 liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
@@ -185,7 +186,7 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 | Bereich | Ergebnis |
 |---|---|
 | Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
-| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme) und MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
+| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme) und MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |
 | Käufe | Nur von Apple signierte Transaktionen (`.verified`) schalten frei; Test-Freischaltung existiert nur in Debug-Builds. |

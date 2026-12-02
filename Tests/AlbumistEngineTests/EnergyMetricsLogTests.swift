@@ -105,7 +105,8 @@ struct EnergyMetricsLogTests {
         log.add(Self.diagnostics(0, hangs: [0.4, 3.42], cpuExceptions: [180]))
         log.add(Self.diagnostics(1, hangs: [1.1], crashes: 1))
         let line = log.reportLines.last ?? ""
-        #expect(line == "metrickit diagnostics 2 reports: hangs 3 (longest 3.4 s, together 4.9 s), cpu exceptions 1 (3.0 min cpu), crashes 1, disk write exceptions 0")
+        #expect(line == "metrickit diagnostics 2 reports: hangs 3 (longest 3.4 s, together 4.9 s), cpu exceptions 1 (3.0 min cpu), "
+                + "crashes 1 (unknown 1), disk write exceptions 0")
     }
 
     @Test func storedLogReadsBack() throws {
@@ -114,5 +115,61 @@ struct EnergyMetricsLogTests {
         log.add(Self.diagnostics(0, hangs: [2]))
         let data = try JSONEncoder().encode(log)
         #expect(try JSONDecoder().decode(EnergyMetricsLog.self, from: data) == log)
+    }
+
+    /// A58 (finding Z14): a crash must show its kind in the report, so a crash at the owner's or a
+    /// tester's iPhone can be told apart (exception type and signal, never a call stack).
+    @Test func crashesShowTheirKind() {
+        var log = EnergyMetricsLog()
+        var first = Self.diagnostics(0, crashes: 2)
+        first.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11),
+                            EnergyMetricsLog.CrashKind.name(exceptionType: 10, signal: 6)]
+        var second = Self.diagnostics(1, crashes: 1)
+        second.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11)]
+        log.add(first)
+        log.add(second)
+        let line = log.reportLines.last ?? ""
+        #expect(line.hasSuffix("crashes 3 (EXC_BAD_ACCESS SIGSEGV 2, EXC_CRASH SIGABRT 1), disk write exceptions 0"))
+    }
+
+    /// A report kept before A58 (crashes, no kinds) beside a new one: its crashes count as
+    /// "unknown", so the kinds add up to the crashes (second review of A58, finding 9).
+    @Test func crashesOfAReportWithoutKindsCountAsUnknown() {
+        var log = EnergyMetricsLog()
+        log.add(Self.diagnostics(0, crashes: 1))
+        var second = Self.diagnostics(1, crashes: 2)
+        second.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11),
+                             EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11)]
+        log.add(second)
+        let line = log.reportLines.last ?? ""
+        #expect(line.hasSuffix("crashes 3 (EXC_BAD_ACCESS SIGSEGV 2, unknown 1), disk write exceptions 0"), "\(line)")
+        // No crashes: no brackets.
+        var calm = EnergyMetricsLog()
+        calm.add(Self.diagnostics(0, crashes: 0))
+        #expect((calm.reportLines.last ?? "").hasSuffix("crashes 0, disk write exceptions 0"))
+    }
+
+    @Test func crashKindNames() {
+        typealias Kind = EnergyMetricsLog.CrashKind
+        #expect(Kind.name(exceptionType: 1, signal: 11) == "EXC_BAD_ACCESS SIGSEGV")
+        // Darwin's numbers: 10 is SIGBUS on iOS (Linux would say SIGUSR1).
+        #expect(Kind.name(exceptionType: 1, signal: 10) == "EXC_BAD_ACCESS SIGBUS")
+        #expect(Kind.name(exceptionType: 6, signal: 5) == "EXC_BREAKPOINT SIGTRAP")
+        #expect(Kind.name(exceptionType: 12, signal: nil) == "EXC_GUARD")
+        #expect(Kind.name(exceptionType: 99, signal: 77) == "exception 99 signal 77")
+        #expect(Kind.name(exceptionType: nil, signal: nil) == "unknown")
+    }
+
+    /// A log stored by a build before A58 has no crash kinds: it must still read, or the whole log
+    /// (seven days of numbers) would be lost at the update.
+    @Test func aLogStoredBeforeCrashKindsStillReads() throws {
+        let stored = """
+        {"days":[],"diagnostics":[{"begin":0,"end":86400,"hangSeconds":[1.5],"cpuExceptionSeconds":[],"crashes":1,"diskWriteExceptions":0}]}
+        """
+        let log = try JSONDecoder().decode(EnergyMetricsLog.self, from: Data(stored.utf8))
+        #expect(log.diagnostics.count == 1)
+        #expect(log.diagnostics[0].crashes == 1)
+        #expect(log.diagnostics[0].crashKinds == [])
+        #expect(log.reportLines.last?.contains("crashes 1 (unknown 1), disk write exceptions 0") == true)
     }
 }

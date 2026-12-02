@@ -279,9 +279,12 @@ class CollectTests(unittest.TestCase):
         out = flaky_history.markdown(stats, 3)
         self.assertIn("ui.yml: 100 of 150 runs listed", out)
 
-    def test_it_leaves_the_plan_and_verdict_of_a_ui_run_their_calls(self):
+    def test_it_leaves_the_mac_queue_and_the_plan_and_verdict_of_a_ui_run_their_calls(self):
+        import mac_queue
         import ui_evidence
         self.assertGreaterEqual(flaky_history.RESERVE, 2 * ui_evidence.MAX_CALLS)
+        # It decides nothing, so it stops before the queue of a waiting run (R2-M1).
+        self.assertGreater(flaky_history.RESERVE, mac_queue.RESERVE)
 
     def test_the_step_never_turns_a_run_red(self):
         import earlier_attempts

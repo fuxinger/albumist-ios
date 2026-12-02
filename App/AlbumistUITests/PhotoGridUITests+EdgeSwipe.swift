@@ -17,7 +17,7 @@ extension PhotoGridUITests {
         // The group's earlier tests may have made every trip an album (UI run 45717521559: the
         // start page showed no trips at all): the newest plans are taken back then, as
         // `testRemovePhotoFromSuggestion` does, and the trips looked for again.
-        if !trips.firstMatch.waitForExistence(timeout: 5) {
+        if !trips.firstMatch.waitUntilExists(timeout: 5) {
             print("UI_FACT \(test): no trip to open, taking back the newest plans")
             if UITestScreens.Albums.takeBackNewestPlans(app, limit: 4, test) > 0 {
                 _ = UITestWait.holds(timeout: 60) { app.buttons["startPage.all.trips"].exists }
@@ -27,7 +27,7 @@ extension PhotoGridUITests {
         var found: [String] = []
         for index in 0..<3 {
             let card = trips.element(boundBy: index)
-            guard card.waitForExistence(timeout: index == 0 ? 5 : 2) else { break }
+            guard card.waitUntilExists(timeout: index == 0 ? 5 : 2) else { break }
             // Read before the tap: the pushed page takes the card out of the tree.
             let body = card.buttons["photoCard.body"]
             let name = String((body.exists ? body.label : card.label).prefix(48))
@@ -68,12 +68,12 @@ extension PhotoGridUITests {
         let list = UITestScreens.SuggestionList.cards(app)
         if list.firstMatch.exists, !UITestScreens.SuggestionPage.isShown(app) { return list }
         let all = app.buttons["startPage.all.trips"]
-        _ = all.waitForExistence(timeout: 3)
+        _ = all.waitUntilExists(timeout: 3)
         var swipes = 0
         while !all.exists && swipes < 4 {
             app.swipeUp()
             swipes += 1
-            _ = all.waitForExistence(timeout: 1)
+            _ = all.waitUntilExists(timeout: 1)
         }
         if all.exists {
             UITestScreens.Cards.reach(all, in: app)

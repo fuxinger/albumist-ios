@@ -1,0 +1,131 @@
+{
+ "total_count": 6,
+ "workflow_runs": [
+  {
+   "actor": {
+    "login": "fuxinger"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-02T00:00:46Z",
+   "display_title": "Nachtl\u00e4ufe p\u00fcnktlich: eigener Taktgeber statt GitHubs Zeitpl\u00e4nen (A72\u2026",
+   "event": "push",
+   "head_branch": "main",
+   "head_sha": "cc2496210882f19f4cc50f6593743d4d02a1d9e1",
+   "id": 46775073204,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-02T00:00:46Z",
+   "status": "in_progress",
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "updated_at": "2026-12-02T00:00:51Z"
+  },
+  {
+   "actor": {
+    "login": "fuxinger"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-02T00:00:46Z",
+   "display_title": "Nachtl\u00e4ufe p\u00fcnktlich: eigener Taktgeber statt GitHubs Zeitpl\u00e4nen (A72\u2026",
+   "event": "push",
+   "head_branch": "main",
+   "head_sha": "cc2496210882f19f4cc50f6593743d4d02a1d9e1",
+   "id": 46775073142,
+   "name": "Conductor",
+   "path": ".github/workflows/conductor.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-02T00:00:46Z",
+   "status": "in_progress",
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "updated_at": "2026-12-02T00:00:50Z"
+  },
+  {
+   "actor": {
+    "login": "fuxinger"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-01T23:33:00Z",
+   "display_title": "[merge f9118fbf6cd706a7720611b149ba323e02fa1902] A88 Ortsnamen-Schalter beim ersten Start; App-Texte V-02, V-04, R-09; Siri-S\u00e4tze (A61)",
+   "event": "pull_request",
+   "head_branch": "claude/project-thread-2orksx",
+   "head_sha": "b00a7db173a4505e62419537fb7107a29ee998bc",
+   "id": 46770836406,
+   "name": "[merge f9118fbf6cd706a7720611b149ba323e02fa1902] A88 Ortsnamen-Schalter beim ersten Start; App-Texte V-02, V-04, R-09; Siri-S\u00e4tze (A61)",
+   "path": ".github/workflows/ui.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-01T23:33:00Z",
+   "status": "in_progress",
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "updated_at": "2026-12-01T23:57:34Z"
+  },
+  {
+   "actor": {
+    "login": "fuxinger"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-02T00:11:03Z",
+   "display_title": "Mac-Probe Karte: Flug wie im gew\u00e4hlten Konzept",
+   "event": "push",
+   "head_branch": "claude/mac-proof-karte-station",
+   "head_sha": "29c9366a2242fe9a7f149ab53dd4035e79470aad",
+   "id": 46776625541,
+   "name": "Mac proof",
+   "path": ".github/workflows/mac-proof.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-02T00:11:03Z",
+   "status": "queued",
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "updated_at": "2026-12-02T00:11:04Z"
+  },
+  {
+   "actor": {
+    "login": "fuxinger"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-02T00:01:33Z",
+   "display_title": "[merge 377f97efcaa295169aa6fb025bf260103b33e252] A58 Absturzart im Diagnosebericht; Z44 Beispiel-Mediathek im Nachtlauf (900 s, Schritte im Protokoll)",
+   "event": "pull_request",
+   "head_branch": "claude/project-thread-i7kexo",
+   "head_sha": "115bfb8f16b38c18bd376ce2bfdcfb94776ea5c6",
+   "id": 46775196128,
+   "name": "[merge 377f97efcaa295169aa6fb025bf260103b33e252] A58 Absturzart im Diagnosebericht; Z44 Beispiel-Mediathek im Nachtlauf (900 s, Schritte im Protokoll)",
+   "path": ".github/workflows/ui.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-02T00:01:33Z",
+   "status": "queued",
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "updated_at": "2026-12-02T00:03:59Z"
+  },
+  {
+   "actor": {
+    "login": "github-actions[bot]"
+   },
+   "conclusion": null,
+   "created_at": "2026-12-02T00:00:52Z",
+   "display_title": "Conductor",
+   "event": "workflow_dispatch",
+   "head_branch": "main",
+   "head_sha": "cc2496210882f19f4cc50f6593743d4d02a1d9e1",
+   "id": 46775088510,
+   "name": "Conductor",
+   "path": ".github/workflows/conductor.yml",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-02T00:00:52Z",
+   "status": "pending",
+   "triggering_actor": {
+    "login": "github-actions[bot]"
+   },
+   "updated_at": "2026-12-02T00:00:54Z"
+  }
+ ]
+}

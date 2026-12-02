@@ -583,6 +583,34 @@ def job_steps(text, job):
     return steps
 
 
+class StringsExportTests(unittest.TestCase):
+    """E30-33 (3), Fuchs 2.12.2026: the strings export for translation (no test, about 5.6 Mac minutes each) runs only
+    in a TestFlight run (the daily build; testflight.yml calls ci.yml with release) or in a run of CI by hand, never on
+    main, a draft or a pull request. The Texte strands take it from the daily build (docs/TESTFLIGHT.md, "Texte-Export")."""
+
+    def test_only_testflight_and_a_run_by_hand_export_the_strings(self):
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        conditions = {name: cond for name, cond, _ in job_steps(ci, "ios")
+                      if name in ("Export strings for translation", "Upload strings")}
+        self.assertEqual(len(conditions), 2)
+        self.assertEqual(len(set(conditions.values())), 1, conditions)
+        condition = conditions["Export strings for translation"]
+        self.assertTrue(condition.startswith("success() && "), condition)
+        expr = condition[len("success() && "):]
+
+        def exports(event, inputs, udid="ABC"):
+            return bool(gh_expr(expr, {"github": {"event_name": event}, "inputs": inputs,
+                                       "steps": {"sim": {"outputs": {"udid": udid}}}}))
+        self.assertTrue(exports("workflow_dispatch", {"release": True}))  # the daily build, started by daily-build.yml
+        self.assertTrue(exports("push", {"release": True}))  # a TestFlight run whatever started it
+        self.assertTrue(exports("workflow_dispatch", {}))  # CI by hand
+        self.assertFalse(exports("push", {}))  # main
+        self.assertFalse(exports("pull_request", {}))  # a draft's push
+        self.assertFalse(exports("workflow_dispatch", {"release": True}, udid=""))  # no simulator: nothing was built
+        caller = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertRegex(caller, r"uses: \./\.github/workflows/ci\.yml\n(?:.*\n){0,6}?\s+release: true\n")
+
+
 class CompileFirstTests(unittest.TestCase):
     """Tempo plan 20.11.: CI's Mac job compiles the app, its unit tests and the UI tests before
     the macOS core tests and the fresh simulator, so a compile error only the Mac finds is red

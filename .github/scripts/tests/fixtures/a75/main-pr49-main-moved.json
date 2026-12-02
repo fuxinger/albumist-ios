@@ -1,10 +1,12 @@
 {
- "what": "main after PR #49: no full UI run of #49 has a merge commit with this tree (main moved)",
+ "what": "main after PR #49: main moved during the full run, but only CLAUDE.md differs from the merge commit the run passed (before P2 the macOS job ran again; with P2 it counts as tested)",
  "head": "14be58d2dcd111b5b66b3df1460a10a9fdaa6f91",
  "tree": "785bef0b447e344106cc48bd6135f48430718470",
  "source": [
-  "GitHub REST API of fuxinger/albumist-ios, read on 1.12.2026: the calls of changes.pull_request_tested for this",
-  "commit on main, each answer cut to the fields it reads; tree: git rev-parse <head>^{tree}"
+  "GitHub REST API of fuxinger/albumist-ios, read on 2.12.2026: the calls of changes.pull_request_tested",
+  "for this commit on main, each answer cut to the fields it reads; tree: git rev-parse <head>^{tree}.",
+  "git/trees: only the entries that differ from the commit's own tree (local_entries, git ls-tree), on",
+  "both sides; reads: ui_groups.core_reads of the commit (files a test of the macOS job reads)."
  ],
  "answers": {
   "commits/14be58d2dcd111b5b66b3df1460a10a9fdaa6f91/pulls": [
@@ -101,6 +103,25 @@
    "tree": {
     "sha": "4784f0e07bcef136ab96559692185f963acdb310"
    }
+  },
+  "git/trees/4784f0e07bcef136ab96559692185f963acdb310?recursive=1": {
+   "sha": "4784f0e07bcef136ab96559692185f963acdb310",
+   "truncated": false,
+   "tree": [
+    {
+     "path": "CLAUDE.md",
+     "mode": "100644",
+     "type": "blob",
+     "sha": "a0f8be93ba7de0d2f841637f6749a2b4f4775009"
+    }
+   ]
   }
- }
+ },
+ "local_entries": {
+  "CLAUDE.md": [
+   "100644",
+   "26ccdb7b8ffe05bc866334f768e7570a02b618dd"
+  ]
+ },
+ "reads": []
 }

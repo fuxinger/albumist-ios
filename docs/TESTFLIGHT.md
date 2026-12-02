@@ -251,7 +251,8 @@ volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app
 Schritt für Schritt). Vorher fragte so ein Push sechs Macs an, und `contrast` wartete 22 Min.
 (Lauf 46048374332). Entwürfe, `main`, Läufe von Hand und TestFlight behalten den CI-Mac-Job; auf `main` seit A75
 nur, wenn der volle Lauf des Pull Requests nicht schon genau diesen Inhalt getestet hat (Abschnitt „Gleiches nicht
-doppelt prüfen“). Der Text-Export für Übersetzungen (kein Test) kommt von dort oder aus dem nächsten TestFlight-Lauf. Wo der Mac-Job nicht läuft (TestFlight, schneller Lauf, Nachtlauf), ist `contrast` eine
+doppelt prüfen“). Den Text-Export für Übersetzungen (kein Test) gibt es seit E30-33 (3) nur noch im TestFlight-Lauf
+(Tagesbuild) und in CI von Hand (Abschnitt „Texte-Export“). Wo der Mac-Job nicht läuft (TestFlight, schneller Lauf, Nachtlauf), ist `contrast` eine
 gewöhnliche Gruppe. Einige Stunden am 27.11. lief der Kontrast-Test als zweite Phase von
 `accessibility` auf dem gelöschten Simulator; das kostete die Gruppe 5 Minuten Löschen und
 Neustart und machte sie zur längsten (45 Min., Lauf 45973048317). Verteilung seit 27.11. abends:
@@ -1006,9 +1007,20 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   lesen (`pull-requests: read`, über `testflight.yml` und `ci.yml` weitergereicht). Änderte sich `main` zwischen dem Lauf und dem Merge
   („Require branches to be up to date“ ist aus), ist der Inhalt ein anderer, und der Job läuft wie bisher. So ein
   Commit gilt für den nächsten Push als getestet: Ein Doku-Merge danach wird mit ihm verglichen, nicht mit einem
-  älteren. Ist die API nicht lesbar, läuft der Job. **Grenzen:** Der Text-Export für Übersetzungen kommt dann aus
-  dem nächsten TestFlight-Lauf (Tagesbuild). Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt)
-  verlangt den Mac-Job auf genau dem Commit: dann CI von Hand auf ihm starten.
+  älteren. Ist die API nicht lesbar, läuft der Job.
+  **Auch nach reiner Doku-Differenz** (P2, E30-33 (2), Fuchs 2.12.2026): Unterscheidet sich `main` vom getesteten
+  Merge-Commit nur in Dateien unter `docs/` und in `.md`-Dateien der obersten Ebene, und liest keine dieser Dateien ein
+  Test auf dem Mac (`ui_groups.core_reads`: die App-Tests und die Paket-Tests mit Plattform-Bedingung), gilt das als
+  derselbe Inhalt (Zeile `CHANGES … only in documentation no test on the Mac reads`). Anlass: Nach PR #74 lief der
+  Mac-Job 47 Min. ohne neuen Prüfinhalt, weil während des vollen Laufs drei Doku-PRs gemergt wurden (`CLAUDE.md`,
+  `docs/DECISIONS.md`, `docs/TESTFLIGHT.md`); seit 27.11. 2 von 23 Mac-Läufen auf `main`, 86 Mac-Minuten. Doku, die
+  Paket-Tests ohne Plattform-Bedingung lesen (etwa `docs/PRIVACY.md` für `PromiseWordingTests`), testet „Core tests
+  (Linux)“ in jedem CI-Lauf. Jede andere Datei, eine Datei nur auf einer Seite, eine `.md` unterhalb der obersten
+  Ebene, ein gekürzter Baum der API oder eine nicht lesbare Testliste: Der Job läuft. Getestet an den echten Läufen
+  von #74 (übersprungen) und #49 (nur `CLAUDE.md` anders, übersprungen) und an abgeleiteten roten Fällen
+  (`test_changes.py`).
+  **Grenzen:** Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt) verlangt den Mac-Job auf genau dem
+  Commit: dann CI von Hand auf ihm starten.
   **Was dabei wegfällt** (Zweitprüfung 1.12.2026, an den echten Läufen nachgerechnet): Weil 6 der 12 Merges oben
   `ci.yml` änderten, entfallen in der Messzeit nur 6 Läufe, rund 168 statt 352 Mac-Minuten (etwa 40 am Tag; mehr, sobald
   sich `ci.yml` seltener ändert); von 23 CI-Läufen auf `main` seit 27.11. 9 statt 15. Der einzige rote Mac-Job auf
@@ -1018,6 +1030,15 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   nächtlichen Mac-Job (`nightly.yml`: sauberer Build und alle App-Tests auf `main`, jede Nacht) oder in einem späteren
   Lauf mit anderem Inhalt; der Wackler wird gezählt und repariert (Befund Z34). So entschieden vom Koordinator am
   1.12.2026; zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
+- **Texte-Export** (E30-33 (3), Fuchs 2.12.2026): Der Mac-Job von CI exportiert die Texte für Übersetzungen
+  (`xcodebuild -exportLocalizations`, Englisch) nur noch im TestFlight-Lauf, also im Tagesbuild, und in einem CI-Lauf
+  von Hand, nicht mehr auf `main`, in Entwürfen oder Pull Requests. Kein Test und kein Skript liest ihn; vorher kostete
+  er in jedem dieser Läufe rund 5,6 Mac-Minuten (vom 30.11. bis 2.12. 18 Exporte, 100 Mac-Minuten). **Texte-Stränge
+  holen den Export aus dem Tagesbuild:** Lauf „TestFlight daily build …“, Job „Tests / iOS build and tests (macOS)“,
+  Schritt „Export strings for translation“. Er schreibt die Datei als Zeilen `XLIFF <base64>` ins Job-Log
+  (`gh api repos/<owner>/<repo>/actions/jobs/<job>/logs`, dann `sed -n 's/^[^ ]* XLIFF //p' | tr -d '\n' | base64 -d`)
+  und als Artefakt `localizations` (7 Tage; im Cloud-Container sperrt der Proxy Artefakte, das Log geht). Brauchen sie
+  ihn früher: CI von Hand auf dem Zweig starten (Actions > CI > Run workflow), das kostet einen Mac-Job.
 - **Nachtlauf von Hand** (A72): `ui.yml` und `ui-stress.yml` haben die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,

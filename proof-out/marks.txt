@@ -1,9 +1,9 @@
-STATION_BUILD status=0 seconds=177
+STATION_BUILD status=0 seconds=93
 STATION_INSTALL status=0
 STATION_GRANT attempt=1 status=0
-STATION_WARM attempt=1 0 com.apple.Preferences: 17992 
-STATION_REC_START unix_ms=1796235283796
-2026-12-02 18:15:50.019 xcodebuild[18346:55900] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+STATION_WARM attempt=1 0 com.apple.Preferences: 4361 
+STATION_REC_START unix_ms=1796238974176
+2026-12-02 19:16:33.767 xcodebuild[4931:20723] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
 UI_STEP_OK world map demo library analysed
 UI_STEP_OK open Deine Welt
 UI_TIMING wait map 0.2 s
@@ -14,22 +14,29 @@ UI_STEP_OK the sheet's title
 SHEET_TITLE by its title start y 519 of 844
 SHEET_TITLE by its title up y 71 hittable true
 SHEET_TITLE by its title down y 519
-UI_TIMING wait the sheet's main button 0.2 s
+UI_TIMING wait the sheet's main button 0.1 s
 UI_STEP_OK the sheet's main button
 SHEET_TITLE by its button start y 519 of 844
 SHEET_TITLE by its button up y 71 hittable true
 SHEET_TITLE by its button down y 519
-SHEET_ROW start y 656 title y 519 of 844
-SHEET_ROW up title y 519 hittable true row y 450
-SHEET_ROW down title y 519 hittable true
-SHEET_FLICK up title y 519 hittable true
-SHEET_FLICK down title y 519 hittable true
+UI_TIMING wait a trip in the sheet 0.1 s
+UI_STEP_OK a trip in the sheet
+SHEET_TITLE by a trip start y 519 of 844
+SHEET_TITLE by a trip up y 71 hittable true
+SHEET_TITLE by a trip down y 519
+SHEET_FLICK flick grabber from y 519 to y 519 closeShown false
+SHEET_FLICK flick title from y 519 to y 519 closeShown false
+SHEET_FLICK flick trip from y 519 to y 519 closeShown false
+SHEET_FLICK swipe title from y 519 to y 519 closeShown false
+SHEET_FLICK swipe trip from y 519 to y 519 closeShown false
+SHEET_TOP up y 71 row from 214 to -160
+SHEET_TOP flick title down y 71
 UI_STEP_OK close the map (off the symbol)
-UI_TIMING wait map closed by one tap beside the xmark 0.9 s
+UI_TIMING wait map closed by one tap beside the xmark 0.6 s
 UI_STEP_OK map closed by one tap beside the xmark
 SHEET_CLOSE closed true
-STATION_REC_STOP status=0 unix_ms=1796235559577
-STATION_REC_LOG Note: No display specified. Defaulting to display: 4D540865-B448-4BEA-8F83-13DFBCFB7103 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
-STATION_REC_FILE bytes=63885063
-STATION_MOV stream|avg_frame_rate=197760/32363|start_time=0.000000|nb_frames=1648
-STATION_MOV format|start_time=0.000000|duration=269.691667
+STATION_REC_STOP status=0 unix_ms=1796239243331
+STATION_REC_LOG Note: No display specified. Defaulting to display: BC39D73E-8AA9-46E2-A57B-27E3B95A03EF (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
+STATION_REC_FILE bytes=131328819
+STATION_MOV stream|avg_frame_rate=10200/1261|start_time=0.000000|nb_frames=2159
+STATION_MOV format|start_time=0.000000|duration=266.911667

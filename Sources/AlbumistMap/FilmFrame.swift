@@ -25,6 +25,11 @@ public struct FilmFrame: Sendable {
     /// The closing titles under the whole trip, and the buttons under them (0 ... 1).
     public var endCard: Double
     public var endButtons: Double
+    /// Wow draft 3, at the end: how far the light has run over each leg of `TripFlight.route` (0 ... 1; empty before it
+    /// starts and in the calm version), the light's spark, and how far the closing titles' numbers have counted (0 ... 1).
+    public var lightTips: [Double] = []
+    public var lightPen: GeoCoordinate?
+    public var endCount = 1.0
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.
@@ -38,10 +43,13 @@ public struct FilmMarker: Hashable, Sendable {
 
     public var kind: Kind
     public var opacity: Double
+    /// How big it is (1: as on the way); wow draft 3: a round photo springs up as the light at the end passes it.
+    public var scale: Double
 
-    public init(kind: Kind, opacity: Double) {
+    public init(kind: Kind, opacity: Double, scale: Double = 1) {
         self.kind = kind
         self.opacity = opacity
+        self.scale = scale
     }
 }
 
@@ -56,6 +64,15 @@ public struct FilmPhoto: Hashable, Sendable {
     public var scale: Double
     /// The place's name and day on the photo.
     public var caption: Double
+    /// Wow draft 3: which of the place's photos shows (0 first), and how far its slow move has come (0 ... 1) ...
+    public var shot = 0
+    public var motion = 0.0
+    /// ... the next one coming over it (and how far), and how much of the bottom stays clear while the photo comes over
+    /// the landscape (Apple's logo and legal link there show through until the map is covered).
+    public var incoming: Int?
+    public var incomingOpacity = 0.0
+    public var incomingMotion = 0.0
+    public var clearBottom = 0.0
 }
 
 extension FilmFrame {

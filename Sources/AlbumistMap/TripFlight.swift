@@ -32,10 +32,17 @@ public struct TripFlight: Sendable {
         public var coordinate: GeoCoordinate
         /// Metres above sea level of the ground there (its photos' altitude); 0 when unknown.
         public var height: Double
+        /// The compass direction its first photo looks in (the photo's own direction, if it has one): the camera turns
+        /// there before the landscape becomes the photo ("Durch deine Augen"); nil: towards where the trip goes on.
+        public var heading: Double?
+        /// How many of its photos the film shows, one after the other (1 ... `TripFlight.mostShots`).
+        public var photos: Int
 
-        public init(coordinate: GeoCoordinate, height: Double = 0) {
+        public init(coordinate: GeoCoordinate, height: Double = 0, heading: Double? = nil, photos: Int = 1) {
             self.coordinate = coordinate
             self.height = min(max(height, -450), 6_000)
+            self.heading = heading.flatMap { $0.isFinite ? FilmCamera.normalized($0) : nil }
+            self.photos = min(max(photos, 1), TripFlight.mostShots)
         }
     }
 
@@ -239,10 +246,15 @@ struct PitchPlan: Sendable {
     var high: Double
     var lowDistance = TripFlight.pitchLowDistance
     var highDistance = TripFlight.pitchHighDistance
+    /// Below `TripFlight.steepFrom` the tilt rises on to this by `TripFlight.steepAt` (wow draft 3); nil: it stays.
+    var steep: Double?
 
     func pitch(at distance: Double) -> Double {
         let x = (log(max(distance, 1)) - log(lowDistance)) / (log(highDistance) - log(lowDistance))
-        return low + (high - low) * FlightPace.smoothstep(x)
+        let base = low + (high - low) * FlightPace.smoothstep(x)
+        guard let steep, distance < TripFlight.steepFrom else { return base }
+        let from = log(TripFlight.steepFrom), at = log(TripFlight.steepAt)
+        return base + (steep - base) * FlightPace.smoothstep((from - log(max(distance, 1))) / (from - at))
     }
 }
 
@@ -269,6 +281,8 @@ struct FilmFlight: Sendable {
     var pitch: PitchPlan
     /// The turn off the way as the camera comes down to the stop it lands at (`TripFlight.landingTurn`), if any.
     var turn: HeadingTurn?
+    /// The circle around the stop it lands at, which begins just before the landing (wow draft 3), if any.
+    var orbit: HeadingTurn?
 
     var end: Double { start + duration }
 
@@ -285,7 +299,7 @@ struct FilmFlight: Sendable {
     /// Where the camera looks at `t`: along the way (`baseHeading(at:)`), turned off it as it comes down to the stop
     /// (`turn`).
     func heading(at t: Double) -> Double {
-        FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0))
+        FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0) + (orbit?.angle(at: t) ?? 0))
     }
 
     /// Along the way, the camera turns from the way's direction at the start to the one at the end evenly over the
@@ -319,19 +333,25 @@ struct Drift: Sendable {
     var height: Double
     var distance: Double
     var pitch: Double
-    /// The way's direction at the landing; the camera looks this far turned by `turn`.
+    /// The way's direction at the landing; the camera looks this far turned by `turn` and `orbit`.
     var heading: Double
     /// How fast it comes closer at the start (share of the distance per second).
     var rate: Double
     var turn: HeadingTurn?
+    /// Wow draft 3: the circle around the place, the tilt following the distance (`pitchPlan`), the zoom slowing over
+    /// `settle` seconds.
+    var orbit: HeadingTurn?
+    var pitchPlan: PitchPlan?
+    var settle = Drift.seconds
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
-        let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
-        return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch,
-                                 heading: heading + (turn?.angle(at: t) ?? 0))
+        let closer = rate * settle * (1 - exp(-elapsed / settle))
+        let near = distance * exp(-closer)
+        return TripFlight.camera(looking: target, height: height, distance: near, pitch: pitchPlan?.pitch(at: near) ?? pitch,
+                                 heading: heading + (turn?.angle(at: t) ?? 0) + (orbit?.angle(at: t) ?? 0))
     }
 }
 

@@ -6,9 +6,16 @@ extension TripFlight {
 
     /// From the eye to the stop when the camera lands: close enough to know the place, far enough that Apple's
     /// pictures stay sharp (blind check 6, M1: "nur bis erkennbar").
-    static let landingDistance = 3_800.0
+    /// Wow draft 3 (Fuchs 2.12.2026, 19:56: "Ja irgendwie fehlt das wow"): near and steep at each place, as the best
+    /// travel films fly (Relive, Apple's Flyover), under Apple's cap of 60° below 2,620 m (`FilmLens.maximumPitch`).
+    static let landingDistance = 2_300.0
     /// Tilt near the ground and high up (blind check 6, S1: at most 15° at the top, so both ends show).
     static let landingPitch = 33.0
+    /// Below `steepFrom` (just under Apple's step from 35° to 60°) the camera tilts on to `steepPitch` at `steepAt`,
+    /// coming down and while it circles the place.
+    static let steepPitch = 56.0
+    static let steepFrom = 2_600.0
+    static let steepAt = 1_650.0
     static let flightTopPitch = 10.0
     static let pitchLowDistance = 6_000.0
     static let pitchHighDistance = 120_000.0
@@ -22,12 +29,32 @@ extension TripFlight {
     static let largestRho = 2.8
     /// Path length (`FlightPath.pathLength`) per second, on average: a 30 km leg takes about 7.5 s (blind check 6, M7:
     /// 6 to 7 s; a little longer, since the camera now rises until both ends show).
-    static let flightPace = 0.6
+    static let flightPace = 1.0
     /// How fast the camera still comes closer when it lands (share of its distance per second).
-    static let landingZoom = 0.08
+    static let landingZoom = 0.10
 
-    /// How long a flight takes at least and at most; with many stops a little shorter.
-    static func flightSeconds(stops: Int) -> ClosedRange<Double> { stops <= 6 ? 5...13 : 4.5...10 }
+    /// How long a flight takes at least and at most; with many stops a little shorter (wow draft 3: never more than
+    /// about 5 s over the flat map, where the picture looks like a satellite image).
+    static func flightSeconds(stops: Int) -> ClosedRange<Double> { stops <= 6 ? 3.6...5.6 : 3.4...5.0 }
+
+    // MARK: At each place (wow draft 3)
+
+    /// After the landing the camera circles the place this long, coming closer and steeper, before the landscape
+    /// becomes the photo ...
+    static let orbitSeconds = 2.6
+    /// ... this far around it (it began a little before the landing and goes on under the photo) ...
+    static let orbitDegrees = 25.0
+    /// ... and comes closer this slowly (the time over which its zoom falls to a third).
+    static let orbitSettle = 4.0
+    /// Before it circles, the camera turns at most this far off the way towards the photo's own direction.
+    static let approachDegrees = 25.0
+    /// The photo comes over the landscape in this time, the map still showing through it.
+    static let dissolveSeconds = 0.9
+    /// Each photo of a place shows this long; the next comes over it in `crossfadeSeconds`.
+    static let shotSeconds = 1.9
+    static let crossfadeSeconds = 0.6
+    /// At most this many photos per place.
+    public static let mostShots = 3
 
     // MARK: Home
 
@@ -47,7 +74,7 @@ extension TripFlight {
     /// The title card with the trip's numbers shows at least this long before the map (Fuchs 2.12.2026: "Evtl mit ein
     /// paar coolen Start Infos"), from the film's start (`FilmTimeline.isWarm`); longer while the hidden map loads the
     /// first flight, at most `FilmTimeline.longestTitle` in all.
-    static let coverSeconds = 2.6
+    static let coverSeconds = 3.0
     static let coverFade = 0.8
     /// The title card goes a little faster than the cover under it.
     static let titleFade = 0.6
@@ -94,7 +121,7 @@ extension TripFlight {
     static let finaleBand = Band(top: 0.14, bottom: 0.55, left: 0.1, right: 0.9)
     /// Home is part of the last picture only when the trip with it is at most this much farther away; else the way home
     /// leaves the picture and the trip stays big.
-    static let finaleHomeFactor = 1.8
+    static let finaleHomeFactor = 6.0
     /// The tilt of the last picture: 3D up to `finaleNearDistance`, flatter for a trip across a continent.
     static let finalePitchNear = 30.0
     static let finalePitchFar = 8.0
@@ -122,8 +149,12 @@ extension TripFlight {
     /// The camera reaches the last picture still moving away this fast (d ln(distance) per second), and glides on.
     static let endGlideRate = 0.025
     /// The glide under the closing titles lasts this long and turns this far (never hard to a stop).
-    static let endGlideSeconds = 9.0
-    static let endGlideTurn = 5.0
+    static let endGlideSeconds = 14.0
+    static let endGlideTurn = 16.0
+    /// Wow draft 3: once the whole trip is in the picture a light runs over the route from home back home in this time,
+    /// each place's round photo springing up as it passes, the numbers counting with it.
+    static let lightDelay = 0.4
+    static let lightSeconds = 4.6
     /// The closing titles come while the camera glides into the last picture, the buttons after them.
     static let endCardLead = 0.5
     static let endCardFade = 0.8

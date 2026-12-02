@@ -1,206 +1,444 @@
-STATION_BUILD status=0 seconds=207
+STATION_BUILD status=0 seconds=206
 STATION_INSTALL status=0
 STATION_GRANT attempt=1 status=0
-STATION_REC_START unix_ms=1796176487436
-STATION_PROOF slate run=0 name=probe-1000 unix_ms=1796176542285
-STATION_PROOF start run=0 name=probe-1000 unix_ms=1796176543809
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=70.0 heading=70.0 name=probe-1000 unix_ms=1796176544942
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=70.0 heading=70.0 name=probe-1000 unix_ms=1796176544942
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=1000 pitch=30.0 heading=70.0 name=probe-1000 unix_ms=1796176546364
-STATION_PROOF end run=0 name=probe-1000 unix_ms=1796176548895
-STATION_PROOF slate run=1 name=probe-600 unix_ms=1796176548903
-STATION_PROOF start run=1 name=probe-600 unix_ms=1796176550412
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=70.0 heading=70.0 name=probe-600 unix_ms=1796176550516
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=70.0 heading=70.0 name=probe-600 unix_ms=1796176550517
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=600 pitch=30.0 heading=70.0 name=probe-600 unix_ms=1796176550563
-STATION_PROOF end run=1 name=probe-600 unix_ms=1796176555425
-STATION_PROOF slate run=2 name=probe-350 unix_ms=1796176555432
-STATION_PROOF start run=2 name=probe-350 unix_ms=1796176556946
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=70.0 heading=70.0 name=probe-350 unix_ms=1796176557068
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=70.0 heading=70.0 name=probe-350 unix_ms=1796176557068
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=350 pitch=30.0 heading=70.0 name=probe-350 unix_ms=1796176557151
-STATION_PROOF end run=2 name=probe-350 unix_ms=1796176562023
-STATION_PROOF slate run=3 name=probe-200 unix_ms=1796176562041
-STATION_PROOF start run=3 name=probe-200 unix_ms=1796176563555
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=75.0 heading=70.0 name=probe-200 unix_ms=1796176563651
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=75.0 heading=70.0 name=probe-200 unix_ms=1796176563651
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=200 pitch=30.0 heading=70.0 name=probe-200 unix_ms=1796176563778
-STATION_PROOF end run=3 name=probe-200 unix_ms=1796176568575
-STATION_PROOF slate run=4 name=apple-warmup unix_ms=1796176568579
-STATION_PROOF start run=4 name=apple-warmup unix_ms=1796176570096
-STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176570206
-STATION_PROOF flight name=apple-warmup unix_ms=1796176572695
-STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572714
-STATION_PROOF camera lat=46.59164 lon=11.68693 dist=6617 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572818
-STATION_PROOF camera lat=46.59185 lon=11.68775 dist=6478 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176572918
-STATION_PROOF camera lat=46.59222 lon=11.68924 dist=6228 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573033
-STATION_PROOF camera lat=46.59262 lon=11.69085 dist=5957 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573136
-STATION_PROOF camera lat=46.59316 lon=11.69298 dist=5599 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573252
-STATION_PROOF camera lat=46.59372 lon=11.69522 dist=5222 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573371
-STATION_PROOF camera lat=46.59427 lon=11.69741 dist=4853 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573482
-STATION_PROOF camera lat=46.59473 lon=11.69927 dist=4541 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573590
-STATION_PROOF camera lat=46.59514 lon=11.70091 dist=4264 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573706
-STATION_PROOF camera lat=46.59546 lon=11.70216 dist=4055 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176573822
-STATION_PROOF camera lat=46.59575 lon=11.70333 dist=3859 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=17961765739252026-12-02 01:56:13.906772+0000 Albumist[6980:28355] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
-STATION_PROOF camera lat=46.59602 lon=11.70443 dist=3675 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574033
-STATION_PROOF camera lat=46.59626 lon=11.70539 dist=3515 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574134
-STATION_PROOF camera lat=46.59649 lon=11.70630 dist=3362 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574236
-STATION_PROOF camera lat=46.59675 lon=11.70731 dist=3193 pitch=34.8 heading=44.0 name=apple-warmup unix_ms=1796176574348
-STATION_PROOF camera lat=46.59695 lon=11.70814 dist=3054 pitch=34.8 heading=44.0 name=apple-warmup unix_ms=1796176574448
-STATION_PROOF camera lat=46.59715 lon=11.70895 dist=2920 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574552
-STATION_PROOF camera lat=46.59735 lon=11.70972 dist=2790 pitch=34.9 heading=44.0 name=apple-warmup unix_ms=1796176574653
-STATION_PROOF camera lat=46.59757 lon=11.71060 dist=2644 pitch=35.0 heading=44.0 name=apple-warmup unix_ms=1796176574770
-STATION_PROOF camera lat=46.59779 lon=11.71149 dist=2496 pitch=35.2 heading=44.0 name=apple-warmup unix_ms=1796176574895
-STATION_PROOF camera lat=46.59797 lon=11.71221 dist=2377 pitch=35.3 heading=44.0 name=apple-warmup unix_ms=1796176575003
-STATION_PROOF camera lat=46.59817 lon=11.71298 dist=2247 pitch=35.5 heading=44.0 name=apple-warmup unix_ms=1796176575123
-STATION_PROOF camera lat=46.59835 lon=11.71371 dist=2126 pitch=35.7 heading=44.0 name=apple-warmup unix_ms=1796176575252
-STATION_PROOF camera lat=46.59851 lon=11.71436 dist=2019 pitch=36.0 heading=44.0 name=apple-warmup unix_ms=1796176575367
-STATION_PROOF camera lat=46.59881 lon=11.71556 dist=1819 pitch=36.8 heading=44.2 name=apple-warmup unix_ms=1796176575598
-STATION_PROOF camera lat=46.59893 lon=11.71605 dist=1737 pitch=37.2 heading=44.3 name=apple-warmup unix_ms=1796176575702
-STATION_PROOF camera lat=46.59913 lon=11.71681 dist=1609 pitch=38.2 heading=44.5 name=apple-warmup unix_ms=1796176575871
-STATION_PROOF camera lat=46.59926 lon=11.71734 dist=1520 pitch=39.0 heading=44.8 name=apple-warmup unix_ms=1796176575990
-STATION_PROOF camera lat=46.59937 lon=11.71780 dist=1443 pitch=39.9 heading=45.0 name=apple-warmup unix_ms=1796176576110
-STATION_PROOF camera lat=46.59947 lon=11.71817 dist=1380 pitch=40.7 heading=45.3 name=apple-warmup unix_ms=1796176576213
-STATION_PROOF camera lat=46.59957 lon=11.71858 dist=1311 pitch=41.7 heading=45.6 name=apple-warmup unix_ms=1796176576330
-STATION_PROOF camera lat=46.59968 lon=11.71902 dist=1235 pitch=42.9 heading=46.0 name=apple-warmup unix_ms=1796176576459
-STATION_PROOF camera lat=46.59976 lon=11.71934 dist=1181 pitch=43.8 heading=46.4 name=apple-warmup unix_ms=1796176576562
-STATION_PROOF camera lat=46.59984 lon=11.71967 dist=1125 pitch=44.8 heading=46.8 name=apple-warmup unix_ms=1796176576671
-STATION_PROOF camera lat=46.59992 lon=11.72001 dist=1065 pitch=45.9 heading=47.3 name=apple-warmup unix_ms=1796176576786
-STATION_PROOF camera lat=46.60000 lon=11.72030 dist=1014 pitch=47.0 heading=47.9 name=apple-warmup unix_ms=1796176576897
-STATION_PROOF camera lat=46.60007 lon=11.72058 dist=963 pitch=48.3 heading=48.5 name=apple-warmup unix_ms=1796176577009
-STATION_PROOF camera lat=46.60014 lon=11.72085 dist=914 pitch=49.6 heading=49.2 name=apple-warmup unix_ms=1796176577123
-STATION_PROOF camera lat=46.60019 lon=11.72108 dist=872 pitch=50.8 heading=49.9 name=apple-warmup unix_ms=1796176577235
-STATION_PROOF camera lat=46.60025 lon=11.72131 dist=828 pitch=52.1 heading=50.7 name=apple-warmup unix_ms=1796176577353
-STATION_PROOF camera lat=46.60030 lon=11.72151 dist=792 pitch=53.3 heading=51.4 name=apple-warmup unix_ms=1796176577453
-STATION_PROOF camera lat=46.60036 lon=11.72173 dist=752 pitch=54.6 heading=52.2 name=apple-warmup unix_ms=1796176577570
-STATION_PROOF camera lat=46.60041 lon=11.72194 dist=714 pitch=55.8 heading=52.9 name=apple-warmup unix_ms=1796176577680
-STATION_PROOF camera lat=46.60046 lon=11.72214 dist=681 pitch=57.0 heading=53.6 name=apple-warmup unix_ms=1796176577781
-STATION_PROOF camera lat=46.60051 lon=11.72234 dist=650 pitch=58.3 heading=54.5 name=apple-warmup unix_ms=1796176577891
-STATION_PROOF camera lat=46.60055 lon=11.72249 dist=627 pitch=59.5 heading=55.2 name=apple-warmup unix_ms=1796176577991
-STATION_PROOF camera lat=46.60058 lon=11.72262 dist=608 pitch=60.7 heading=56.0 name=apple-warmup unix_ms=1796176578094
-STATION_PROOF camera lat=46.60062 lon=11.72276 dist=585 pitch=62.1 heading=57.0 name=apple-warmup unix_ms=1796176578216
-STATION_PROOF camera lat=46.60064 lon=11.72286 dist=566 pitch=63.3 heading=57.8 name=apple-warmup unix_ms=1796176578323
-STATION_PROOF camera lat=46.60066 lon=11.72294 dist=550 pitch=64.5 heading=58.7 name=apple-warmup unix_ms=1796176578435
-STATION_PROOF camera lat=46.60068 lon=11.72301 dist=535 pitch=65.8 heading=59.5 name=apple-warmup unix_ms=1796176578552
-STATION_PROOF camera lat=46.60069 lon=11.72307 dist=522 pitch=67.0 heading=60.4 name=apple-warmup unix_ms=1796176578661
-STATION_PROOF camera lat=46.60071 lon=11.72313 dist=508 pitch=68.3 heading=61.3 name=apple-warmup unix_ms=1796176578783
-STATION_PROOF camera lat=46.60072 lon=11.72317 dist=497 pitch=69.4 heading=62.1 name=apple-warmup unix_ms=1796176578895
-STATION_PROOF camera lat=46.60073 lon=11.72321 dist=488 pitch=70.0 heading=62.9 name=apple-warmup unix_ms=1796176579006
-STATION_PROOF camera lat=46.60074 lon=11.72325 dist=478 pitch=70.0 heading=63.7 name=apple-warmup unix_ms=1796176579121
-STATION_PROOF camera lat=46.60075 lon=11.72328 dist=470 pitch=70.0 heading=64.5 name=apple-warmup unix_ms=1796176579229
-STATION_PROOF camera lat=46.60075 lon=11.72331 dist=462 pitch=70.0 heading=65.2 name=apple-warmup unix_ms=1796176579338
-STATION_PROOF camera lat=46.60076 lon=11.72334 dist=456 pitch=70.0 heading=65.9 name=apple-warmup unix_ms=1796176579448
-STATION_PROOF camera lat=46.60077 lon=11.72336 dist=450 pitch=70.0 heading=66.4 name=apple-warmup unix_ms=1796176579555
-STATION_PROOF camera lat=46.60077 lon=11.72338 dist=445 pitch=70.0 heading=67.0 name=apple-warmup unix_ms=1796176579655
-STATION_PROOF camera lat=46.60077 lon=11.72340 dist=440 pitch=70.0 heading=67.5 name=apple-warmup unix_ms=1796176579758
-STATION_PROOF camera lat=46.60078 lon=11.72341 dist=435 pitch=70.0 heading=68.0 name=apple-warmup unix_ms=1796176579859
-STATION_PROOF camera lat=46.60078 lon=11.72341 dist=431 pitch=70.0 heading=68.5 name=apple-warmup unix_ms=1796176579979
-STATION_PROOF camera lat=46.60078 lon=11.72342 dist=426 pitch=70.0 heading=68.9 name=apple-warmup unix_ms=1796176580092
-STATION_PROOF camera lat=46.60078 lon=11.72343 dist=422 pitch=70.0 heading=69.3 name=apple-warmup unix_ms=1796176580215
-STATION_PROOF camera lat=46.60078 lon=11.72343 dist=419 pitch=70.0 heading=69.5 name=apple-warmup unix_ms=1796176580316
-STATION_PROOF camera lat=46.60079 lon=11.72344 dist=416 pitch=70.0 heading=69.7 name=apple-warmup unix_ms=1796176580432
-STATION_PROOF camera lat=46.60079 lon=11.72345 dist=413 pitch=70.0 heading=69.9 name=apple-warmup unix_ms=1796176580542
-STATION_PROOF camera lat=46.60079 lon=11.72346 dist=410 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580656
-STATION_PROOF dive name=apple-warmup unix_ms=1796176580702
-STATION_PROOF camera lat=46.60079 lon=11.72347 dist=408 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580768
-STATION_PROOF camera lat=46.60079 lon=11.72348 dist=405 pitch=70.0 heading=70.1 name=apple-warmup unix_ms=1796176580881
-STATION_PROOF camera lat=46.60080 lon=11.72349 dist=403 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176580990
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=401 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176581090
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-warmup unix_ms=1796176581201
-STATION_PROOF end run=4 name=apple-warmup unix_ms=1796176585605
-STATION_PROOF slate run=5 name=apple unix_ms=1796176585618
-STATION_PROOF start run=5 name=apple unix_ms=1796176587139
-STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple unix_ms=1796176587320
-STATION_PROOF flight name=apple unix_ms=1796176589849
-STATION_PROOF camera lat=46.59157 lon=11.68663 dist=6667 pitch=35.0 heading=44.0 name=apple unix_ms=1796176589879
-STATION_PROOF camera lat=46.59165 lon=11.68698 dist=6608 pitch=35.0 heading=44.0 name=apple unix_ms=1796176589983
-STATION_PROOF camera lat=46.59187 lon=11.68785 dist=6463 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590087
-STATION_PROOF camera lat=46.59222 lon=11.68924 dist=6227 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590195
-STATION_PROOF camera lat=46.59266 lon=11.69100 dist=5932 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590305
-STATION_PROOF camera lat=46.59312 lon=11.69283 dist=5625 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590407
-STATION_PROOF camera lat=46.59364 lon=11.69490 dist=5275 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590515
-STATION_PROOF camera lat=46.59415 lon=11.69696 dist=4929 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590619
-2026-12-02 01:56:30.770363+0000 Albumist[6980:31863] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixelSTATION_PROOF camera lat=46.59476 lon=11.69940 dist=4518 pitch=35.0 heading=44.0 name=apple unix_ms=17961765907632026-12-02 01:56:30.772616+0000 Albumist[6980:31864] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
-STATION_PROOF camera lat=46.59522 lon=11.70121 dist=4214 pitch=35.0 heading=44.0 name=apple unix_ms=1796176590895
-STATION_PROOF camera lat=46.59552 lon=11.70244 dist=4009 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591000
-STATION_PROOF camera lat=46.59579 lon=11.70350 dist=3830 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591103
-STATION_PROOF camera lat=46.59609 lon=11.70467 dist=3634 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591217
-STATION_PROOF camera lat=46.59632 lon=11.70562 dist=3475 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591317
-STATION_PROOF camera lat=46.59655 lon=11.70652 dist=3325 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591421
-STATION_PROOF camera lat=46.59676 lon=11.70739 dist=3180 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591523
-STATION_PROOF camera lat=46.59701 lon=11.70835 dist=3020 pitch=34.8 heading=44.0 name=apple unix_ms=1796176591635
-STATION_PROOF camera lat=46.59724 lon=11.70927 dist=2865 pitch=34.9 heading=44.0 name=apple unix_ms=1796176591751
-STATION_PROOF camera lat=46.59746 lon=11.71017 dist=2716 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591867
-STATION_PROOF camera lat=46.59765 lon=11.71091 dist=2593 pitch=35.0 heading=44.0 name=apple unix_ms=1796176591969
-STATION_PROOF camera lat=46.59783 lon=11.71166 dist=2468 pitch=35.2 heading=44.0 name=apple unix_ms=1796176592081
-STATION_PROOF camera lat=46.59806 lon=11.71258 dist=2315 pitch=35.4 heading=44.0 name=apple unix_ms=1796176592221
-STATION_PROOF camera lat=46.59827 lon=11.71338 dist=2181 pitch=35.6 heading=44.0 name=apple unix_ms=1796176592354
-STATION_PROOF camera lat=46.59841 lon=11.71395 dist=2087 pitch=35.8 heading=44.0 name=apple unix_ms=1796176592454
-STATION_PROOF camera lat=46.59854 lon=11.71449 dist=1996 pitch=36.0 heading=44.0 name=apple unix_ms=1796176592554
-STATION_PROOF camera lat=46.59871 lon=11.71514 dist=1888 pitch=36.4 heading=44.1 name=apple unix_ms=1796176592676
-STATION_PROOF camera lat=46.59883 lon=11.71564 dist=1805 pitch=36.8 heading=44.2 name=apple unix_ms=1796176592776
-STATION_PROOF camera lat=46.59897 lon=11.71621 dist=1710 pitch=37.4 heading=44.3 name=apple unix_ms=1796176592892
-STATION_PROOF camera lat=46.59912 lon=11.71678 dist=1615 pitch=38.1 heading=44.5 name=apple unix_ms=1796176593021
-STATION_PROOF camera lat=46.59924 lon=11.71727 dist=1531 pitch=38.9 heading=44.7 name=apple unix_ms=17961765931352026-12-02 01:56:33.137688+0000 Albumist[6980:28290] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
-STATION_PROOF camera lat=46.59935 lon=11.71771 dist=1459 pitch=39.7 heading=45.0 name=apple unix_ms=1796176593244
-STATION_PROOF camera lat=46.59945 lon=11.71811 dist=1390 pitch=40.6 heading=45.2 name=apple unix_ms=1796176593355
-STATION_PROOF camera lat=46.59956 lon=11.71855 dist=1315 pitch=41.6 heading=45.6 name=apple unix_ms=1796176593479
-STATION_PROOF camera lat=46.59965 lon=11.71891 dist=1254 pitch=42.6 heading=45.9 name=apple unix_ms=1796176593589
-STATION_PROOF camera lat=46.59974 lon=11.71926 dist=1195 pitch=43.6 heading=46.3 name=apple unix_ms=1796176593695
-STATION_PROOF camera lat=46.59982 lon=11.71959 dist=1137 pitch=44.6 heading=46.7 name=apple unix_ms=1796176593804
-STATION_PROOF camera lat=46.59991 lon=11.71994 dist=1078 pitch=45.7 heading=47.2 name=apple unix_ms=1796176593919
-STATION_PROOF camera lat=46.59998 lon=11.72021 dist=1029 pitch=46.7 heading=47.7 name=apple unix_ms=1796176594021
-STATION_PROOF camera lat=46.60004 lon=11.72048 dist=981 pitch=47.8 heading=48.3 name=apple unix_ms=1796176594130
-STATION_PROOF camera lat=46.60011 lon=11.72075 dist=931 pitch=49.1 heading=49.0 name=apple unix_ms=1796176594248
-STATION_PROOF camera lat=46.60017 lon=11.72099 dist=888 pitch=50.3 heading=49.7 name=apple unix_ms=1796176594356
-STATION_PROOF camera lat=46.60024 lon=11.72125 dist=840 pitch=51.7 heading=50.5 name=apple unix_ms=1796176594478
-STATION_PROOF camera lat=46.60030 lon=11.72149 dist=795 pitch=53.2 heading=51.3 name=apple unix_ms=1796176594604
-STATION_PROOF camera lat=46.60035 lon=11.72170 dist=757 pitch=54.4 heading=52.1 name=apple unix_ms=1796176594715
-STATION_PROOF camera lat=46.60041 lon=11.72194 dist=714 pitch=55.8 heading=52.9 name=apple unix_ms=1796176594834
-STATION_PROOF camera lat=46.60046 lon=11.72214 dist=681 pitch=57.0 heading=53.6 name=apple unix_ms=1796176594935
-STATION_PROOF camera lat=46.60050 lon=11.72231 dist=654 pitch=58.1 heading=54.3 name=apple unix_ms=1796176595036
-STATION_PROOF camera lat=46.60054 lon=11.72247 dist=629 pitch=59.4 heading=55.2 name=apple unix_ms=1796176595145
-STATION_PROOF camera lat=46.60058 lon=11.72262 dist=608 pitch=60.7 heading=56.0 name=apple unix_ms=17961765952562026-12-02 01:56:35.255842+0000 Albumist[6980:28290] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
-STATION_PROOF camera lat=46.60061 lon=11.72275 dist=586 pitch=62.0 heading=56.9 name=apple unix_ms=1796176595374
-STATION_PROOF camera lat=46.60064 lon=11.72286 dist=566 pitch=63.3 heading=57.8 name=apple unix_ms=1796176595484
-STATION_PROOF camera lat=46.60066 lon=11.72294 dist=550 pitch=64.5 heading=58.7 name=apple unix_ms=1796176595598
-STATION_PROOF camera lat=46.60068 lon=11.72301 dist=535 pitch=65.8 heading=59.6 name=apple unix_ms=1796176595709
-STATION_PROOF camera lat=46.60069 lon=11.72307 dist=522 pitch=67.0 heading=60.4 name=apple unix_ms=1796176595818
-STATION_PROOF camera lat=46.60070 lon=11.72312 dist=510 pitch=68.0 heading=61.1 name=apple unix_ms=1796176595918
-STATION_PROOF camera lat=46.60072 lon=11.72317 dist=499 pitch=69.2 heading=62.0 name=apple unix_ms=1796176596039
-STATION_PROOF camera lat=46.60073 lon=11.72321 dist=489 pitch=70.0 heading=62.8 name=apple unix_ms=1796176596145
-STATION_PROOF camera lat=46.60074 lon=11.72324 dist=480 pitch=70.0 heading=63.6 name=apple unix_ms=1796176596261
-STATION_PROOF camera lat=46.60075 lon=11.72328 dist=470 pitch=70.0 heading=64.5 name=apple unix_ms=1796176596386
-STATION_PROOF camera lat=46.60075 lon=11.72332 dist=461 pitch=70.0 heading=65.3 name=apple unix_ms=1796176596516
-STATION_PROOF camera lat=46.60076 lon=11.72335 dist=455 pitch=70.0 heading=66.0 name=apple unix_ms=1796176596635
-STATION_PROOF camera lat=46.60077 lon=11.72337 dist=449 pitch=70.0 heading=66.6 name=apple unix_ms=1796176596739
-STATION_PROOF camera lat=46.60077 lon=11.72338 dist=444 pitch=70.0 heading=67.1 name=apple unix_ms=1796176596845
-STATION_PROOF camera lat=46.60077 lon=11.72340 dist=438 pitch=70.0 heading=67.7 name=apple unix_ms=1796176596962
-STATION_PROOF camera lat=46.60078 lon=11.72341 dist=433 pitch=70.0 heading=68.2 name=apple unix_ms=1796176597067
-STATION_PROOF camera lat=46.60078 lon=11.72342 dist=429 pitch=70.0 heading=68.6 name=apple unix_ms=1796176597182
-STATION_PROOF camera lat=46.60078 lon=11.72342 dist=425 pitch=70.0 heading=69.0 name=apple unix_ms=1796176597292
-STATION_PROOF camera lat=46.60078 lon=11.72343 dist=421 pitch=70.0 heading=69.4 name=apple unix_ms=1796176597407
-STATION_PROOF camera lat=46.60078 lon=11.72344 dist=417 pitch=70.0 heading=69.6 name=apple unix_ms=1796176597537
-STATION_PROOF camera lat=46.60079 lon=11.72345 dist=414 pitch=70.0 heading=69.8 name=apple unix_ms=1796176597654
-STATION_PROOF camera lat=46.60079 lon=11.72345 dist=412 pitch=70.0 heading=69.9 name=apple unix_ms=1796176597764
-STATION_PROOF camera lat=46.60079 lon=11.72346 dist=409 pitch=70.0 heading=70.0 name=apple unix_ms=1796176597865
-STATION_PROOF dive name=apple unix_ms=1796176597872
-STATION_PROOF camera lat=46.60079 lon=11.72347 dist=406 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598002
-STATION_PROOF camera lat=46.60080 lon=11.72348 dist=403 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598110
-STATION_PROOF camera lat=46.60080 lon=11.72349 dist=401 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598239
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple unix_ms=1796176598348
-STATION_PROOF end run=5 name=apple unix_ms=1796176602674
-STATION_PROOF slate run=6 name=apple-calm unix_ms=1796176602706
-STATION_PROOF start run=6 name=apple-calm unix_ms=1796176604215
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-calm unix_ms=1796176604458
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=70.0 heading=70.0 name=apple-calm unix_ms=1796176604458
-STATION_PROOF camera lat=46.60080 lon=11.72350 dist=400 pitch=30.0 heading=70.0 name=apple-calm unix_ms=1796176604593
-STATION_PROOF calm name=apple-calm unix_ms=1796176606925
-STATION_PROOF dive name=apple-calm unix_ms=1796176609458
-STATION_PROOF end run=6 name=apple-calm unix_ms=1796176614798
-STATION_PROOF slate final name=end unix_ms=1796176614823
-STATION_REC_STOP unix_ms=1796176623583
-STATION_REC_LOG Note: No display specified. Defaulting to display: 7B57390F-06E3-4560-A4A5-3B19AD637AA3 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
-STATION_REC_FILE bytes=189924501
-STATION_MOV stream|avg_frame_rate=81280/5417|start_time=0.000000|nb_frames=2032
-STATION_MOV format|start_time=0.000000|duration=135.425000
+STATION_REC_START unix_ms=1796180495792
+STATION_PROOF slate run=0 name=film-warmup unix_ms=1796180567746
+STATION_PROOF start run=0 name=film-warmup unix_ms=1796180569272
+STATION_PROOF camera lat=48.13740 lon=11.57550 dist=70000 pitch=15.0 heading=180.0 name=film-warmup unix_ms=1796180572153
+STATION_PROOF camera lat=48.13740 lon=11.57550 dist=70000 pitch=15.0 heading=180.0 name=film-warmup unix_ms=1796180576014
+STATION_PROOF flight leg=0 name=film-warmup unix_ms=1796180576041
+STATION_PROOF camera lat=48.13727 lon=11.57550 dist=70000 pitch=0.0 heading=180.0 name=film-warmup unix_ms=1796180576168
+2026-12-02 03:03:04.332958+0000 Albumist[10498:38062] [availability] Failed toSTATION_PROOF camera lat=46.60080 lon=11.72350 dist=800 pitch=68.0 heading=70.0 name=film-warmup unix_ms=1796180605816
+STATION_PROOF dive leg=0 name=film-warmup unix_ms=17961806072692026-12-02 03:03:27.159844+0000 Albumist[10498:38494] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.71233 lon=12.08313 dist=5413 pitch=35.0 heading=149.0 name=film-warmup unix_ms=1796180607487
+STATION_PROOF flight leg=1 name=film-warmup unix_ms=1796180607550
+STATION_PROOF dive leg=1 name=film-warmup unix_ms=1796180607581
+STATION_PROOF camera lat=46.71214 lon=12.08316 dist=5371 pitch=35.0 heading=149.0 name=film-warmup unix_ms=1796180607592
+STATION_PROOF flight leg=2 name=film-warmup unix_ms=1796180607620
+STATION_PROOF camera lat=46.60726 lon=12.28328 dist=5226 pitch=35.0 heading=26.0 name=film-warmup unix_ms=1796180607723
+STATION_PROOF camera lat=46.60789 lon=12.28446 dist=4992 pitch=35.0 heading=26.0 name=film-warmup unix_ms=1796180607820
+STATION_PROOF camera lat=46.60799 lon=12.28465 dist=4955 pitch=35.0 heading=26.0 name=film-warmup unix_ms=1796180608263
+STATION_PROOF camera lat=46.61167 lon=12.29149 dist=3597 pitch=35.0 heading=26.2 name=film-warmup unix_ms=1796180608552
+STATION_PROOF dive leg=2 name=film-warmup unix_ms=1796180608576
+STATION_PROOF camera lat=46.61214 lon=12.29237 dist=3421 pitch=35.0 heading=26.3 name=film-warmup unix_ms=1796180608660
+STATION_PROOF camera lat=46.61255 lon=12.29314 dist=3267 pitch=35.0 heading=26.5 name=film-warmup unix_ms=1796180608761
+STATION_PROOF camera lat=46.61297 lon=12.29393 dist=3109 pitch=35.0 heading=26.7 name=film-warmup unix_ms=1796180608863
+STATION_PROOF camera lat=46.61351 lon=12.29494 dist=2907 pitch=34.9 heading=27.0 name=film-warmup unix_ms=1796180609014
+STATION_PROOF camera lat=46.61399 lon=12.29581 dist=2729 pitch=34.8 heading=27.3 name=film-warmup unix_ms=1796180609154
+STATION_PROOF camera lat=46.61430 lon=12.29640 dist=2611 pitch=34.8 heading=27.6 name=film-warmup unix_ms=1796180609255
+STATION_PROOF camera lat=46.61462 lon=12.29700 dist=2488 pitch=34.9 heading=27.9 name=film-warmup unix_ms=1796180609363
+STATION_PROOF camera lat=46.61505 lon=12.29779 dist=2326 pitch=35.1 heading=28.5 name=film-warmup unix_ms=1796180609532
+2026-12-02 03:03:29.690106+0000 Albumist[10498:38984] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerSTATION_PROOF camera lat=46.61538 lon=12.29842 dist=2196 pitch=35.5 heading=29.0 name=film-warmup unix_ms=1796180609648RowAlignment = 64]
+STATION_PROOF camera lat=46.61568 lon=12.29897 dist=2081 pitch=36.0 heading=29.6 name=film-warmup unix_ms=1796180609755
+STATION_PROOF camera lat=46.61591 lon=12.29940 dist=1989 pitch=36.5 heading=30.1 name=film-warmup unix_ms=1796180609856
+STATION_PROOF camera lat=46.61614 lon=12.29984 dist=1896 pitch=37.1 heading=30.7 name=film-warmup unix_ms=1796180609962
+STATION_PROOF camera lat=46.61636 lon=12.30024 dist=1808 pitch=37.8 heading=31.4 name=film-warmup unix_ms=1796180610075
+STATION_PROOF camera lat=46.61658 lon=12.30065 dist=1718 pitch=38.7 heading=32.2 name=film-warmup unix_ms=1796180610189
+STATION_PROOF camera lat=46.61682 lon=12.30110 dist=1620 pitch=39.7 heading=33.1 name=film-warmup unix_ms=1796180610320
+STATION_PROOF camera lat=46.61701 lon=12.30145 dist=1543 pitch=40.5 heading=33.8 name=film-warmup unix_ms=17961806104342026-12-02 03:03:30.346609+0000 Albumist[10498:39681] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.61727 lon=12.30194 dist=1440 pitch=41.7 heading=34.8 name=film-warmup unix_ms=1796180610587
+STATION_PROOF camera lat=46.61751 lon=12.30239 dist=1347 pitch=42.9 heading=35.8 name=film-warmup unix_ms=1796180610723
+STATION_PROOF camera lat=46.61769 lon=12.30271 dist=1287 pitch=44.1 heading=36.7 name=film-warmup unix_ms=1796180610844
+STATION_PROOF camera lat=46.61783 lon=12.30298 dist=1240 pitch=45.3 heading=37.5 name=film-warmup unix_ms=1796180610949
+STATION_PROOF camera lat=46.61796 lon=12.30322 dist=1196 pitch=46.7 heading=38.4 name=film-warmup unix_ms=1796180611066
+STATION_PROOF camera lat=46.61807 lon=12.30342 dist=1157 pitch=47.9 heading=39.3 name=film-warmup unix_ms=1796180611170
+STATION_PROOF camera lat=46.61815 lon=12.30358 dist=1121 pitch=49.1 heading=40.1 name=film-warmup unix_ms=1796180611281
+STATION_PROOF camera lat=46.61822 lon=12.30370 dist=1090 pitch=50.3 heading=40.9 name=film-warmup unix_ms=1796180611387
+STATION_PROOF flight leg=3 name=film-warmup unix_ms=1796180611456
+STATION_PROOF camera lat=46.61826 lon=12.30377 dist=1071 pitch=51.3 heading=41.5 name=film-warmup unix_ms=1796180611505
+STATION_PROOF camera lat=46.61835 lon=12.30390 dist=1035 pitch=53.7 heading=43.4 name=film-warmup unix_ms=1796180611625
+STATION_PROOF camera lat=46.61849 lon=12.30411 dist=981 pitch=57.5 heading=46.4 name=film-warmup unix_ms=1796180611729
+STATION_PROOF camera lat=46.61873 lon=12.30441 dist=909 pitch=62.9 heading=50.8 name=film-warmup unix_ms=17961806119032026-12-02 03:03:31.924237+0000 Albumist[10498:39684] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.61884 lon=12.30450 dist=904 pitch=64.1 heading=52.4 name=film-warmup unix_ms=1796180612022
+STATION_PROOF camera lat=46.61889 lon=12.30449 dist=927 pitch=63.4 heading=52.6 name=film-warmup unix_ms=1796180612135
+2026-12-02 03:03:32.213045+0000 Albumist[10498:39681] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pSTATION_PROOF camera lat=46.61892 lon=12.30444 dist=968 pitch=61.6 heading=52.3 name=film-warmup unix_ms=17961806122422026-12-02 03:03:32.245758+0000 Albumist[10498:39684] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.61895 lon=12.30436 dist=1024 pitch=59.4 heading=51.7 name=film-warmup unix_ms=1796180612350
+STATION_PROOF camera lat=46.61901 lon=12.30426 dist=1100 pitch=57.0 heading=51.0 name=film-warmup unix_ms=1796180612475
+STATION_PROOF camera lat=46.61910 lon=12.30416 dist=1181 pitch=54.9 heading=50.5 name=film-warmup unix_ms=1796180612590
+STATION_PROOF camera lat=46.61918 lon=12.30407 dist=1261 pitch=53.1 heading=49.9 name=film-warmup unix_ms=1796180612695
+STATION_PROOF camera lat=46.61929 lon=12.30395 dist=1368 pitch=50.7 heading=49.2 name=film-warmup unix_ms=1796180612804
+STATION_PROOF camera lat=46.61942 lon=12.30381 dist=1492 pitch=48.2 heading=48.4 name=film-warmup unix_ms=1796180612920
+STATION_PROOF camera lat=46.61956 lon=12.30365 dist=1630 pitch=45.3 heading=47.4 name=film-warmup unix_ms=1796180613038
+STATION_PROOF camera lat=46.61970 lon=12.30350 dist=1764 pitch=42.2 heading=46.4 name=film-warmup unix_ms=1796180613150
+STATION_PROOF camera lat=46.61986 lon=12.30333 dist=1914 pitch=38.9 heading=45.3 name=film-warmup unix_ms=1796180613253
+STATION_PROOF camera lat=46.62004 lon=12.30313 dist=2088 pitch=35.9 heading=44.2 name=film-warmup unix_ms=1796180613367
+STATION_PROOF camera lat=46.62026 lon=12.30289 dist=2300 pitch=33.5 heading=43.0 name=film-warmup unix_ms=1796180613475
+STATION_PROOF camera lat=46.62048 lon=12.30265 dist=2511 pitch=32.0 heading=41.9 name=film-warmup unix_ms=1796180613578
+STATION_PROOF camera lat=46.62072 lon=12.30237 dist=2751 pitch=30.9 heading=40.6 name=film-warmup unix_ms=1796180613678
+STATION_PROOF camera lat=46.62102 lon=12.30205 dist=3033 pitch=30.1 heading=39.3 name=film-warmup unix_ms=1796180613788
+STATION_PROOF camera lat=46.62139 lon=12.30164 dist=3391 pitch=29.5 heading=38.0 name=film-warmup unix_ms=1796180613896
+STATION_PROOF camera lat=46.62190 lon=12.30107 dist=3887 pitch=28.7 heading=36.5 name=film-warmup unix_ms=1796180614014
+STATION_PROOF camera lat=46.62243 lon=12.30050 dist=4391 pitch=28.1 heading=35.0 name=film-warmup unix_ms=1796180614125
+STATION_PROOF camera lat=46.62297 lon=12.29990 dist=4918 pitch=27.6 heading=33.6 name=film-warmup unix_ms=1796180614227
+STATION_PROOF camera lat=46.62369 lon=12.29911 dist=5610 pitch=27.1 heading=32.0 name=film-warmup unix_ms=1796180614336
+STATION_PROOF camera lat=46.62476 lon=12.29793 dist=6638 pitch=26.6 heading=30.2 name=film-warmup unix_ms=17961806144532026-12-02 03:03:34.466285+0000 Albumist[10498:39682] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.62586 lon=12.29672 dist=7699 pitch=26.1 heading=28.7 name=film-warmup unix_ms=1796180614564
+STATION_PROOF camera lat=46.62715 lon=12.29530 dist=8939 pitch=25.6 heading=27.1 name=film-warmup unix_ms=1796180614684
+STATION_PROOF camera lat=46.62882 lon=12.29346 dist=10553 pitch=25.1 heading=25.3 name=film-warmup unix_ms=1796180614804
+STATION_PROOF camera lat=46.63084 lon=12.29124 dist=12494 pitch=24.7 heading=23.7 name=film-warmup unix_ms=1796180614920
+STATION_PROOF camera lat=46.63336 lon=12.28846 dist=14927 pitch=24.2 heading=22.1 name=film-warmup unix_ms=1796180615038
+STATION_PROOF camera lat=46.63574 lon=12.28585 dist=17214 pitch=23.8 heading=20.6 name=film-warmup unix_ms=17961806151392026-12-02 03:03:35.162115+0000 Albumist[10498:38341] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.63868 lon=12.28261 dist=20049 pitch=23.4 heading=19.1 name=film-warmup unix_ms=17961806152522026-12-02 03:03:35.116606+0000 Albumist[10498:39682] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.64251 lon=12.27839 dist=23745 pitch=22.9 heading=17.5 name=film-warmup unix_ms=1796180615362
+STATION_PROOF camera lat=46.64655 lon=12.27395 dist=27633 pitch=22.5 heading=16.1 name=film-warmup unix_ms=1796180615471
+STATION_PROOF camera lat=46.65161 lon=12.26838 dist=32511 pitch=22.1 heading=14.7 name=film-warmup unix_ms=1796180615572
+STATION_PROOF camera lat=46.65770 lon=12.26168 dist=38378 pitch=21.6 heading=13.3 name=film-warmup unix_ms=1796180615691
+STATION_PROOF camera lat=46.66366 lon=12.25512 dist=44120 pitch=21.2 heading=12.1 name=film-warmup unix_ms=1796180615795
+STATION_PROOF camera lat=46.67112 lon=12.24691 dist=51306 pitch=20.8 heading=10.8 name=film-warmup unix_ms=1796180615900
+2026-12-02 03:03:36.007123+0000 Albumist[10498:38525] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPSTATION_PROOF camera lat=46.68056 lon=12.23653 dist=60398 pitch=20.3 heading=9.5 name=film-warmup unix_ms=17961806160152026-12-02 03:03:36.010366+0000 Albumist[10498:38280] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+2026-12-02 03:03:36.014885+0000 Albumist[10498:38494] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPSTATION_PROOF camera lat=46.69216 lon=12.22376 dist=71575 pitch=19.8 heading=8.2 name=film-warmup unix_ms=17961806161422026-12-02 03:03:36.166007+0000 Albumist[10498:39684] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.70427 lon=12.21042 dist=83249 pitch=19.4 heading=7.0 name=film-warmup unix_ms=1796180616251
+STATION_PROOF camera lat=46.71660 lon=12.19685 dist=95129 pitch=18.9 heading=5.9 name=film-warmup unix_ms=1796180616363
+STATION_PROOF camera lat=46.72888 lon=12.18335 dist=106955 pitch=18.5 heading=5.1 name=film-warmup unix_ms=1796180616468
+STATION_PROOF camera lat=46.74248 lon=12.16838 dist=120055 pitch=18.1 heading=4.3 name=film-warmup unix_ms=1796180616569
+STATION_PROOF camera lat=46.75886 lon=12.15036 dist=135836 pitch=17.6 heading=3.6 name=film-warmup unix_ms=1796180616672t = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.78247 lon=12.12436 dist=158593 pitch=17.0 heading=2.7 name=film-warmup unix_ms=1796180616818
+STATION_PROOF camera lat=46.79881 lon=12.10639 dist=174328 pitch=16.6 heading=2.2 name=film-warmup unix_ms=1796180616929
+STATION_PROOF end card name=film-warmup unix_ms=1796180616959
+STATION_PROOF camera lat=46.81259 lon=12.09122 dist=187613 pitch=16.3 heading=1.8 name=film-warmup unix_ms=1796180617035
+STATION_PROOF camera lat=46.82584 lon=12.07664 dist=200378 pitch=16.1 heading=1.4 name=film-warmup unix_ms=1796180617136
+STATION_PROOF camera lat=46.84067 lon=12.06031 dist=214667 pitch=15.9 heading=1.1 name=film-warmup unix_ms=1796180617249
+STATION_PROOF camera lat=46.85276 lon=12.04701 dist=226315 pitch=15.8 heading=0.8 name=film-warmup unix_ms=1796180617354erRowAlignment = 64]
+STATION_PROOF camera lat=46.86512 lon=12.03341 dist=238221 pitch=15.6 heading=0.6 name=film-warmup unix_ms=1796180617456
+STATION_PROOF camera lat=46.87587 lon=12.02158 dist=248581 pitch=15.5 heading=0.5 name=film-warmup unix_ms=1796180617561
+STATION_PROOF camera lat=46.88938 lon=12.00672 dist=261590 pitch=15.4 heading=0.3 name=film-warmup unix_ms=1796180617685
+STATION_PROOF end run=0 name=film-warmup unix_ms=1796180617779
+STATION_PROOF slate run=1 name=film unix_ms=1796180618828
+STATION_PROOF camera lat=46.94847 lon=11.94168 dist=318527 pitch=15.0 heading=360.0 name=film-warmup unix_ms=1796180619143
+STATION_PROOF start run=1 name=film unix_ms=1796180620350
+STATION_PROOF camera lat=48.13740 lon=11.57550 dist=70000 pitch=15.0 heading=180.0 name=film unix_ms=1796180620990
+STATION_PROOF camera lat=48.13740 lon=11.57550 dist=70000 pitch=15.0 heading=180.0 name=film unix_ms=179618062112012-02 03:03:41.109931+0000 Albumist[10498:38494] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF flight leg=0 name=film unix_ms=1796180623403
+STATION_PROOF camera lat=48.13728 lon=11.57550 dist=70000 pitch=0.0 heading=180.0 name=film unix_ms=1796180623429
+STATION_PROOF camera lat=48.11171 lon=11.57550 dist=70162 pitch=0.4 heading=180.0 name=film unix_ms=1796180623531
+STATION_PROOF camera lat=48.08313 lon=11.57549 dist=70659 pitch=1.6 heading=179.9 name=film unix_ms=1796180623639
+STATION_PROOF camera lat=48.04914 lon=11.57547 dist=71559 pitch=3.7 heading=179.7 name=film unix_ms=1796180623762
+STATION_PROOF camera lat=48.02359 lon=11.57546 dist=72384 pitch=5.6 heading=179.6 name=film unix_ms=1796180623865
+STATION_PROOF camera lat=47.98801 lon=11.57546 dist=73650 pitch=8.4 heading=179.2 name=film unix_ms=1796180623983
+STATION_PROOF camera lat=47.95659 lon=11.57547 dist=74805 pitch=10.9 heading=178.8 name=film unix_ms=1796180624086
+STATION_PROOF camera lat=47.92473 lon=11.57550 dist=75941 pitch=13.3 heading=178.4 name=film unix_ms=1796180624192
+STATION_PROOF camera lat=47.89499 lon=11.57555 dist=76915 pitch=15.2 heading=177.8 name=film unix_ms=1796180624293
+STATION_PROOF camera lat=47.86251 lon=11.57563 dist=77822 pitch=16.7 heading=177.2 name=film unix_ms=1796180624402
+STATION_PROOF camera lat=47.86251 lon=11.57563 dist=77822 pitch=16.7 heading=177.2 name=film unix_ms=1796180624693
+STATION_PROOF camera lat=47.73784 lon=11.57602 dist=81104 pitch=19.1 heading=173.7 name=film unix_ms=1796180624802
+STATION_PROOF camera lat=47.70558 lon=11.57615 dist=81932 pitch=19.3 heading=172.6 name=fi2026-12-02 03:03:44.952278+0000 Albumist[10498:39668] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=47.70558 lon=11.57615 dist=81932 pitch=19.3 heading=172.6 name=film unix_ms=1796180625027
+STATION_PROOF camera lat=47.62961 lon=11.57655 dist=83483 pitch=19.5 heading=169.8 name=film unix_ms=1796180625137
+STATION_PROOF camera lat=47.59159 lon=11.57682 dist=83929 pitch=19.6 heading=168.3 name=film unix_ms=1796180625252
+STATION_PROOF camera lat=47.55377 lon=11.57714 dist=84067 pitch=19.8 heading=166.8 name=film unix_ms=1796180625370
+STATION_PROOF camera lat=47.52158 lon=11.57747 dist=83898 pitch=20.1 heading=165.4 name=film unix_ms=1796180625472
+STATION_PROOF camera lat=47.48918 lon=11.57783 dist=83519 pitch=20.5 heading=164.0 name=film unix_ms=1796180625572
+STATION_PROOF camera lat=47.45110 lon=11.57827 dist=82847 pitch=20.9 heading=162.3 name=film unix_ms=1796180625684
+STATION_PROOF camera lat=47.41835 lon=11.57868 dist=82087 pitch=21.3 heading=160.8 name=film unix_ms=1796180625787
+STATION_PROOF camera lat=47.38287 lon=11.57917 dist=81087 pitch=21.7 heading=159.1 name=film unix_ms=1796180625897
+STATION_PROOF camera lat=47.33942 lon=11.57984 dist=79626 pitch=22.3 heading=156.9 name=film unix_ms=1796180626024
+STATION_PROOF camera lat=47.30713 lon=11.58039 dist=78380 pitch=22.7 heading=155.2 name=film unix_ms=1796180626131
+STATION_PROOF camera lat=47.26994 lon=11.58111 dist=76780 pitch=23.2 heading=153.2 name=film unix_ms=17961806262412026-12-02 03:03:46.230153+0000 Albumist[10498:38494] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=47.23342 lon=11.58191 dist=75041 pitch=23.7 heading=151.2 name=film unix_ms=1796180626364
+STATION_PROOF camera lat=47.19257 lon=11.58292 dist=72874 pitch=24.3 heading=148.8 name=film unix_ms=1796180626498
+STATION_PROOF camera lat=47.15956 lon=11.58380 dist=70856 pitch=24.8 heading=146.7 name=film unix_ms=1796180626606
+STATION_PROOF camera lat=47.12172 lon=11.58488 dist=68272 pitch=25.4 heading=144.3 name=film unix_ms=1796180626732
+STATION_PROOF camera lat=47.08930 lon=11.58588 dist=65864 pitch=26.0 heading=142.1 name=film unix_ms=1796180626833
+STATION_PROOF camera lat=47.05981 lon=11.58686 dist=63543 pitch=26.5 heading=140.1 name=film unix_ms=1796180626938
+STATION_PROOF camera lat=47.02606 lon=11.58809 dist=60766 pitch=27.1 heading=137.7 name=film unix_ms=1796180627054
+STATION_PROOF camera lat=46.99320 lon=11.58940 dist=57969 pitch=27.7 heading=135.3 name=film unix_ms=1796180627168
+STATION_PROOF camera lat=46.96587 lon=11.59061 dist=55599 pitch=28.2 heading=133.2 name=film unix_ms=1796180627274
+STATION_PROOF camera lat=46.93510 lon=11.59213 dist=52916 pitch=28.8 heading=130.8 name=film unix_ms=1796180627383
+STATION_PROOF camera lat=46.90960 lon=11.59351 dist=50687 pitch=29.3 heading=128.8 name=film unix_ms=1796180627485
+STATION_PROOF camera lat=46.88210 lon=11.59503 dist=48186 pitch=29.8 heading=126.5 name=film unix_ms=1796180627597
+STATION_PROOF camera lat=46.85492 lon=11.59661 dist=45616 pitch=30.4 heading=124.2 name=film unix_ms=1796180627705
+STATION_PROOF camera lat=46.82637 lon=11.59839 dist=42823 pitch=31.0 heading=121.6 name=film unix_ms=1796180627818
+STATION_PROOF camera lat=46.80088 lon=11.60014 dist=40253 pitch=31.5 heading=119.3 name=film unix_ms=1796180627931
+STATION_PROOF camera lat=46.77311 lon=11.60230 dist=37377 pitch=32.1 heading=116.6 name=film unix_ms=1796180628053
+STATION_PROOF camera lat=46.75083 lon=11.60433 dist=35012 pitch=32.6 heading=114.5 name=film unix_ms=1796180628158
+STATION_PROOF camera lat=46.73204 lon=11.60635 dist=32976 pitch=33.0 heading=112.7 name=film unix_ms=1796180628260
+2026-12-02 03:03:48.335982+0000 Albumist[10498:39668] [] CVPixelBufferCreate returned err -6680. width 512, height 512, STATION_PROOF camera lat=46.71389 lon=11.60871 dist=30971 pitch=33.3 heading=110.9 name=film unix_ms=179618062836912-02 03:03:48.272207+0000 Albumist[10498:40542] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.69818 lon=11.61128 dist=29197 pitch=33.6 heading=109.3 name=film unix_ms=1796180628480
+STATION_PROOF camera lat=46.68490 lon=11.61378 dist=27662 pitch=33.8 heading=107.9 name=film unix_ms=1796180628582
+STATION_PROOF camera lat=46.67157 lon=11.61661 dist=26081 pitch=34.0 heading=106.5 name=film unix_ms=1796180628683
+STATION_PROOF camera lat=46.66018 lon=11.61932 dist=24692 pitch=34.2 heading=105.3 name=film unix_ms=1796180628784
+STATION_PROOF camera lat=46.64793 lon=11.62258 dist=23153 pitch=34.4 heading=103.9 name=film unix_ms=1796180628908
+STATION_PROOF camera lat=46.63752 lon=11.62569 dist=21797 pitch=34.5 heading=102.7 name=film unix_ms=1796180629014
+STATION_PROOF camera lat=46.62796 lon=11.62886 dist=20506 pitch=34.6 heading=101.6 name=film unix_ms=1796180629118
+STATION_PROOF camera lat=46.61791 lon=11.63257 dist=19092 pitch=34.7 heading=100.4 name=film unix_ms=1796180629241
+STATION_PROOF camera lat=46.60999 lon=11.63580 dist=17925 pitch=34.7 heading=99.4 name=film unix_ms=1796180629350
+STATION_PROOF camera lat=46.60220 lon=11.63929 dist=16723 pitch=34.8 heading=98.5 name=film unix_ms=1796180629465
+STATION_PROOF camera lat=46.59658 lon=11.64202 dist=15816 pitch=34.9 heading=97.8 name=film unix_ms=1796180629567
+STATION_PROOF camera lat=46.58821 lon=11.64643 dist=14391 pitch=34.9 heading=96.7 name=film unix_ms=1796180629710
+STATION_PROOF camera lat=46.58315 lon=11.64932 dist=13479 pitch=35.0 heading=96.1 name=film unix_ms=1796180629811
+STATION_PROOF camera lat=46.57908 lon=11.65221 dist=12632 pitch=35.0 heading=95.6 name=film unix_ms=1796180629913
+STATION_PROOF camera lat=46.57694 lon=11.65518 dist=11915 pitch=35.0 heading=95.3 name=film unix_ms=1796180630016
+STATION_PROOF camera lat=46.57643 lon=11.65846 dist=11263 pitch=35.0 heading=95.1 name=film unix_ms=1796180630118
+STATION_PROOF camera lat=46.57752 lon=11.66202 dist=10679 pitch=35.0 heading=95.2 name=film unix_ms=1796180630239
+STATION_PROOF camera lat=46.58014 lon=11.66604 dist=10124 pitch=35.0 heading=95.3 name=film unix_ms=1796180630369
+STATION_PROOF camera lat=46.58262 lon=11.66899 dist=9758 pitch=35.0 heading=95.5 name=film unix_ms=1796180630471
+STATION_PROOF camera lat=46.58535 lon=11.67207 dist=9386 pitch=35.0 heading=95.7 name=film unix_ms=1796180630580
+STATION_PROOF camera lat=46.58757 lon=11.67479 dist=9045 pitch=35.0 heading=95.9 name=film unix_ms=1796180630681
+STATION_PROOF camera lat=46.58930 lon=11.67775 dist=8623 pitch=35.0 heading=96.0 name=film unix_ms=1796180630796 width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.58999 lon=11.68027 dist=8203 pitch=35.0 heading=96.0 name=film unix_ms=1796180630906
+STATION_PROOF camera lat=46.59067 lon=11.68300 dist=7747 pitch=35.0 heading=96.0 name=film unix_ms=1796180631025
+STATION_PROOF camera lat=46.59126 lon=11.68537 dist=7349 pitch=35.0 heading=96.0 name=film unix_ms=1796180631146
+STATION_PROOF camera lat=46.59174 lon=11.68729 dist=7028 pitch=35.0 heading=96.0 name=film unix_ms=1796180631247
+STATION_PROOF camera lat=46.59220 lon=11.68911 dist=6723 pitch=35.0 heading=96.0 name=film unix_ms=1796180631348
+STATION_PROOF camera lat=46.59267 lon=11.69100 dist=6408 pitch=35.0 heading=96.0 name=film unix_ms=1796180631451
+STATION_PROOF camera lat=46.59309 lon=11.69266 dist=6130 pitch=35.0 heading=96.0 name=film unix_ms=1796180631551
+STATION_PROOF camera lat=46.59352 lon=11.69440 dist=5840 pitch=35.0 heading=96.0 name=film unix_ms=1796180631665
+STATION_PROOF camera lat=46.59394 lon=11.69608 dist=5560 pitch=35.0 heading=96.0 name=film unix_ms=1796180631766
+STATION_PROOF camera lat=46.59438 lon=11.69784 dist=5267 pitch=35.0 heading=96.0 name=film unix_ms=1796180631884
+STATION_PROOF camera lat=46.59477 lon=11.69937 dist=5012 pitch=35.0 heading=96.0 name=film unix_ms=1796180631993
+STATION_PROOF camera lat=46.59513 lon=11.70081 dist=4772 pitch=35.0 heading=96.0 name=film unix_ms=1796180632099
+STATION_PROOF camera lat=46.59549 lon=11.70227 dist=4529 pitch=35.0 heading=96.0 name=film unix_ms=1796180632221
+STATION_PROOF camera lat=46.59579 lon=11.70346 dist=4332 pitch=35.0 heading=96.0 name=film unix_ms=1796180632321
+STATION_PROOF camera lat=46.59609 lon=11.70468 dist=4129 pitch=35.0 heading=96.0 name=film unix_ms=1796180632432
+STATION_PROOF camera lat=46.59638 lon=11.70585 dist=3935 pitch=35.0 heading=96.0 name=film unix_ms=1796180632533
+STATION_PROOF camera lat=46.59666 lon=11.70696 dist=3749 pitch=35.0 heading=95.9 name=film unix_ms=1796180632646
+STATION_PROOF camera lat=46.59691 lon=11.70795 dist=3583 pitch=35.0 heading=95.8 name=film unix_ms=1796180632747
+STATION_PROOF camera lat=46.59717 lon=11.70900 dist=3408 pitch=35.0 heading=95.7 name=film unix_ms=1796180632851
+STATION_PROOF camera lat=46.59740 lon=11.70991 dist=3255 pitch=35.0 heading=95.5 name=film unix_ms=1796180632955
+STATION_PROOF camera lat=46.59765 lon=11.71091 dist=3086 pitch=34.9 heading=95.3 name=film unix_ms=1796180633072
+STATION_PROOF camera lat=46.59789 lon=11.71185 dist=2928 pitch=34.9 heading=95.1 name=film unix_ms=1796180633187
+STATION_PROOF camera lat=46.59809 lon=11.71267 dist=2790 pitch=34.8 heading=94.8 name=film unix_ms=1796180633300
+STATION_PROOF camera lat=46.59830 lon=11.71349 dist=2650 pitch=34.8 heading=94.5 name=film unix_ms=1796180633413
+STATION_PROOF camera lat=46.59848 lon=11.71422 dist=2526 pitch=34.9 heading=94.2 name=film unix_ms=1796180633520
+STATION_PROOF camera lat=46.59864 lon=11.71486 dist=2415 pitch=35.0 heading=93.8 name=film unix_ms=1796180633622
+STATION_PROOF camera lat=46.59880 lon=11.71548 dist=2309 pitch=35.2 heading=93.5 name=film unix_ms=1796180633723
+STATION_PROOF camera lat=46.59901 lon=11.71632 dist=2163 pitch=35.6 heading=92.8 name=film unix_ms=17961806338602 03:03:53.764587+0000 Albumist[10498:39684] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.59915 lon=11.71692 dist=2058 pitch=36.1 heading=92.3 name=film unix_ms=1796180633969
+STATION_PROOF camera lat=46.59930 lon=11.71751 dist=1953 pitch=36.7 heading=91.7 name=film unix_ms=1796180634084
+STATION_PROOF camera lat=46.59943 lon=11.71801 dist=1861 pitch=37.4 heading=91.0 name=film unix_ms=1796180634197
+STATION_PROOF camera lat=46.59955 lon=11.71848 dist=1775 pitch=38.1 heading=90.3 name=film unix_ms=1796180634301
+STATION_PROOF camera lat=46.59967 lon=11.71896 dist=1687 pitch=39.0 heading=89.6 name=film unix_ms=1796180634422m = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.59978 lon=11.71942 dist=1602 pitch=39.9 heading=88.8 name=film unix_ms=1796180634536
+STATION_PROOF camera lat=46.59989 lon=11.71987 dist=1520 pitch=40.8 heading=88.0 name=film unix_ms=1796180634649
+STATION_PROOF camera lat=46.59999 lon=11.72026 dist=1451 pitch=41.6 heading=87.3 name=film unix_ms=1796180634755
+STATION_PROOF camera lat=46.60010 lon=11.72071 dist=1372 pitch=42.6 heading=86.5 name=film unix_ms=1796180634866
+STATION_PROOF camera lat=46.60019 lon=11.72107 dist=1315 pitch=43.5 heading=85.8 name=film unix_ms=1796180634972
+2026-12-02 03:03:55.074736+0000 Albumist[10498:40287] [] CVPixelBufferCreate returned err -6680. width 512, height 512, STATION_PROOF camera lat=46.60028 lon=11.72143 dist=1261 pitch=44.8 heading=84.9 name=film unix_ms=17961806350812026-12-02 03:03:55.085450+0000 Albumist[10498:38062] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.60035 lon=11.72170 dist=1221 pitch=45.9 heading=84.1 name=film unix_ms=1796180635183
+STATION_PROOF camera lat=46.60042 lon=11.72197 dist=1178 pitch=47.2 heading=83.2 name=film unix_ms=1796180635303
+STATION_PROOF camera lat=46.60047 lon=11.72217 dist=1143 pitch=48.3 heading=82.4 name=film unix_ms=1796180635404
+STATION_PROOF camera lat=46.60051 lon=11.72233 dist=1111 pitch=49.5 heading=81.7 name=film unix_ms=1796180635506
+STATION_PROOF camera lat=46.60054 lon=11.72248 dist=1080 pitch=50.8 heading=80.8 name=film unix_ms=1796180635623
+STATION_PROOF camera lat=46.60057 lon=11.72260 dist=1051 pitch=52.2 heading=79.9 name=film unix_ms=1796180635734
+STATION_PROOF camera lat=46.60060 lon=11.72271 dist=1024 pitch=53.5 heading=79.0 name=film unix_ms=1796180635853
+STATION_PROOF camera lat=46.60063 lon=11.72281 dist=1002 pitch=54.7 heading=78.2 name=film unix_ms=1796180635957
+STATION_PROOF camera lat=46.60065 lon=11.72289 dist=983 pitch=55.9 heading=77.5 name=film unix_ms=1796180636062
+2026-12-02 03:03:56.185411+0000 Albumist[10498:39668] [] CVPixelBufferCreate returned err -6680. width 512, hSTATION_PROOF camera lat=46.60067 lon=11.72297 dist=962 pitch=57.3 heading=76.6 name=film unix_ms=1796180636186
+STATION_PROOF camera lat=46.60069 lon=11.72304 dist=945 pitch=58.5 heading=75.8 name=film unix_ms=1796180636303
+STATION_PROOF camera lat=46.60070 lon=11.72311 dist=928 pitch=59.7 heading=75.0 name=film unix_ms=1796180636419
+STATION_PROOF camera lat=46.60072 lon=11.72316 dist=916 pitch=60.7 heading=74.4 name=film unix_ms=1796180636522
+STATION_PROOF camera lat=46.60073 lon=11.72321 dist=902 pitch=61.8 heading=73.7 name=film unix_ms=1796180636638
+STATION_PROOF camera lat=46.60074 lon=11.72326 dist=890 pitch=62.9 heading=73.1 name=film unix_ms=1796180636749
+STATION_PROOF camera lat=46.60075 lon=11.72329 dist=879 pitch=63.8 heading=72.5 name=film unix_ms=1796180636871
+STATION_PROOF camera lat=46.60075 lon=11.72331 dist=872 pitch=64.5 heading=72.1 name=film unix_ms=1796180636998
+STATION_PROOF camera lat=46.60076 lon=11.72333 dist=859 pitch=65.6 heading=71.4 name=film unix_ms=1796180637122
+STATION_PROOF camera lat=46.60076 lon=11.72334 dist=851 pitch=66.3 heading=71.0 name=film unix_ms=1796180637233
+STATION_PROOF camera lat=46.60076 lon=11.72336 dist=843 pitch=66.9 heading=70.6 name=film unix_ms=1796180637351
+STATION_PROOF camera lat=46.60077 lon=11.72337 dist=836 pitch=67.3 heading=70.4 name=film unix_ms=1796180637469
+STATION_PROOF camera lat=46.60077 lon=11.72339 dist=829 pitch=67.6 heading=70.2 name=film unix_ms=1796180637590
+STATION_PROOF camera lat=46.60078 lon=11.72341 dist=824 pitch=67.8 heading=70.1 name=film unix_ms=1796180637694
+STATION_PROOF camera lat=46.60078 lon=11.72342 dist=819 pitch=68.0 heading=70.0 name=film unix_ms=1796180637802
+STATION_PROOF dive leg=0 name=film unix_ms=1796180637805
+STATION_PROOF camera lat=46.60079 lon=11.72344 dist=814 pitch=68.1 heading=70.0 name=film unix_ms=1796180637917
+STATION_PROOF camera lat=46.60079 lon=11.72346 dist=809 pitch=68.1 heading=69.9 name=film unix_ms=1796180638022
+STATION_PROOF camera lat=46.60080 lon=11.72348 dist=804 pitch=68.1 heading=70.0 name=film unix_ms=1796180638140
+STATION_PROOF camera lat=46.60080 lon=11.72350 dist=801 pitch=68.0 heading=70.0 name=film unix_ms=1796180638252
+STATION_PROOF camera lat=46.71233 lon=12.08313 dist=5413 pitch=35.0 heading=149.0 name=film unix_ms=1796180638418
+STATION_PROOF flight leg=1 name=film unix_ms=1796180640814
+STATION_PROOF camera lat=46.71231 lon=12.08314 dist=5410 pitch=35.0 heading=149.0 name=film unix_ms=1796180640850
+STATION_PROOF camera lat=46.71107 lon=12.08329 dist=5125 pitch=35.0 heading=149.0 name=film unix_ms=1796180640964
+STATION_PROOF camera lat=46.70991 lon=12.08344 dist=4860 pitch=35.0 heading=149.0 name=film unix_ms=1796180641080
+STATION_PROOF camera lat=46.70890 lon=12.08357 dist=4629 pitch=35.0 heading=149.0 name=film unix_ms=1796180641185
+STATION_PROOF camera lat=46.70802 lon=12.08368 dist=4427 pitch=35.0 heading=149.0 name=film unix_ms=1796180641292
+STATION_PROOF camera lat=46.70710 lon=12.08380 dist=4220 pitch=35.0 heading=149.0 name=film unix_ms=1796180641394
+STATION_PROOF camera lat=46.70630 lon=12.08390 dist=4037 pitch=35.0 heading=149.0 name=film unix_ms=1796180641499
+STATION_PROOF camera lat=46.70541 lon=12.08402 dist=3833 pitch=35.0 heading=149.1 name=film unix_ms=1796180641614
+STATION_PROOF camera lat=46.70462 lon=12.08412 dist=3651 pitch=35.0 heading=149.1 name=film unix_ms=17961806417182026-12-02 03:04:01.735759+0000 Albumist[10498:40287] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.70385 lon=12.08422 dist=3474 pitch=35.0 heading=149.3 name=film unix_ms=1796180641830
+STATION_PROOF camera lat=46.70305 lon=12.08432 dist=3291 pitch=35.0 heading=149.5 name=film unix_ms=1796180641943
+STATION_PROOF camera lat=46.70242 lon=12.08440 dist=3144 pitch=35.0 heading=149.6 name=film unix_ms=1796180642049
+STATION_PROOF camera lat=46.70177 lon=12.08448 dist=2994 pitch=34.9 heading=149.8 name=film unix_ms=1796180642155
+STATION_PROOF camera lat=46.70120 lon=12.08455 dist=2863 pitch=34.9 heading=150.1 name=film unix_ms=1796180642258
+STATION_PROOF camera lat=46.70058 lon=12.08463 dist=2718 pitch=34.8 heading=150.3 name=film unix_ms=1796180642375
+STATION_PROOF camera lat=46.70004 lon=12.08470 dist=2591 pitch=34.8 heading=150.7 name=film unix_ms=1796180642478
+STATION_PROOF camera lat=46.69948 lon=12.08477 dist=2460 pitch=34.9 heading=151.0 name=film unix_ms=1796180642599
+STATION_PROOF camera lat=46.69891 lon=12.08485 dist=2325 pitch=35.1 heading=151.5 name=film unix_ms=1796180642722
+STATION_PROOF camera lat=46.69847 lon=12.08490 dist=2221 pitch=35.4 heading=151.9 name=film unix_ms=1796180642831
+STATION_PROOF camera lat=46.69798 lon=12.08496 dist=2105 pitch=35.9 heading=152.4 name=film unix_ms=1796180642942
+STATION_PROOF camera lat=46.69757 lon=12.08502 dist=2004 pitch=36.4 heading=153.0 name=film unix_ms=1796180643044
+STATION_PROOF camera lat=46.69722 lon=12.08506 dist=1916 pitch=37.0 heading=153.6 name=film unix_ms=1796180643150
+STATION_PROOF camera lat=46.69686 lon=12.08511 dist=1827 pitch=37.7 heading=154.2 name=film unix_ms=1796180643254
+STATION_PROOF camera lat=46.69652 lon=12.08515 dist=1742 pitch=38.4 heading=154.9 name=film unix_ms=1796180643364
+STATION_PROOF camera lat=46.69623 lon=12.08519 dist=1668 pitch=39.2 heading=155.6 name=film unix_ms=1796180643465
+STATION_PROOF camera lat=46.69587 lon=12.08523 dist=1578 pitch=40.1 heading=156.5 name=film unix_ms=1796180643590
+STATION_PROOF camera lat=46.69557 lon=12.08527 dist=1502 pitch=41.0 heading=157.2 name=film unix_ms=1796180643700
+STATION_PROOF camera lat=46.69529 lon=12.08531 dist=1433 pitch=41.8 heading=157.9 name=film unix_ms=1796180643800
+STATION_PROOF camera lat=46.69500 lon=12.08534 dist=1367 pitch=42.6 heading=158.6 name=film unix_ms=1796180643900
+STATION_PROOF camera lat=46.69473 lon=12.08538 dist=1306 pitch=43.7 heading=159.3 name=film unix_ms=1796180644006
+STATION_PROOF camera lat=46.69447 lon=12.08541 dist=1254 pitch=45.0 heading=160.2 name=film unix_ms=1796180644118
+STATION_PROOF camera lat=46.69428 lon=12.08544 dist=1215 pitch=46.1 heading=161.0 name=film unix_ms=1796180644224
+STATION_PROOF camera lat=46.69410 lon=12.08546 dist=1175 pitch=47.3 heading=161.9 name=film unix_ms=1796180644329
+STATION_PROOF camera lat=46.69395 lon=12.08548 dist=1139 pitch=48.4 heading=162.6 name=film unix_ms=1796180644430
+STATION_PROOF camera lat=46.69383 lon=12.08549 dist=1106 pitch=49.7 heading=163.5 name=film unix_ms=1796180644538
+STATION_PROOF camera lat=46.69375 lon=12.08550 dist=1082 pitch=50.7 heading=164.2 name=film unix_ms=1796180644638
+STATION_PROOF camera lat=46.69366 lon=12.08552 dist=1053 pitch=52.1 heading=165.1 name=film unix_ms=1796180644749
+STATION_PROOF camera lat=46.69358 lon=12.08553 dist=1026 pitch=53.4 heading=165.9 name=film unix_ms=1796180644860
+STATION_PROOF camera lat=46.69351 lon=12.08554 dist=1003 pitch=54.6 heading=166.7 name=film unix_ms=1796180644970
+STATION_PROOF camera lat=46.69345 lon=12.08554 dist=985 pitch=55.8 heading=167.5 name=film unix_ms=1796180645070
+STATION_PROOF camera lat=46.69339 lon=12.08555 dist=965 pitch=57.1 heading=168.3 name=film unix_ms=1796180645184
+STATION_PROOF camera lat=46.69335 lon=12.08556 dist=949 pitch=58.2 heading=169.0 name=film unix_ms=1796180645284
+STATION_PROOF camera lat=46.69330 lon=12.08556 dist=935 pitch=59.2 heading=169.7 name=film unix_ms=1796180645391
+STATION_PROOF camera lat=46.69326 lon=12.08557 dist=919 pitch=60.4 heading=170.4 name=film unix_ms=1796180645501
+STATION_PROOF camera lat=46.69323 lon=12.08557 dist=908 pitch=61.4 heading=171.0 name=film unix_ms=1796180645603
+STATION_PROOF camera lat=46.69320 lon=12.08558 dist=897 pitch=62.3 heading=171.6 name=film unix_ms=1796180645704
+STATION_PROOF camera lat=46.69317 lon=12.08558 dist=886 pitch=63.2 heading=172.1 name=film unix_ms=1796180645816
+STATION_PROOF camera lat=46.69315 lon=12.08558 dist=876 pitch=64.1 heading=172.7 name=film unix_ms=1796180645925
+STATION_PROOF camera lat=46.69313 lon=12.08558 dist=866 pitch=65.0 heading=173.2 name=film unix_ms=1796180646037
+STATION_PROOF camera lat=46.69312 lon=12.08558 dist=858 pitch=65.7 heading=173.6 name=film unix_ms=1796180646149
+STATION_PROOF camera lat=46.69311 lon=12.08559 dist=850 pitch=66.4 heading=174.1 name=film unix_ms=1796180646264
+STATION_PROOF camera lat=46.69311 lon=12.08559 dist=844 pitch=66.9 heading=174.3 name=film unix_ms=1796180646366
+STATION_PROOF camera lat=46.69309 lon=12.08559 dist=837 pitch=67.3 heading=174.6 name=film unix_ms=1796180646482
+STATION_PROOF camera lat=46.69308 lon=12.08559 dist=831 pitch=67.6 heading=174.8 name=film unix_ms=1796180646587
+STATION_PROOF camera lat=46.69307 lon=12.08559 dist=825 pitch=67.8 heading=174.9 name=film unix_ms=1796180646703
+STATION_PROOF dive leg=1 name=film unix_ms=1796180646806
+STATION_PROOF camera lat=46.69306 lon=12.08559 dist=819 pitch=68.0 heading=175.0 name=film unix_ms=1796180646826
+STATION_PROOF camera lat=46.69304 lon=12.08559 dist=814 pitch=68.1 heading=175.0 name=film unix_ms=1796180646933
+STATION_PROOF camera lat=46.69303 lon=12.08560 dist=810 pitch=68.1 heading=175.1 name=film unix_ms=1796180647042
+STATION_PROOF camera lat=46.69302 lon=12.08560 dist=807 pitch=68.1 heading=175.0 name=film unix_ms=1796180647149
+STATION_PROOF camera lat=46.69301 lon=12.08560 dist=803 pitch=68.0 heading=175.0 name=film unix_ms=1796180647267
+STATION_PROOF camera lat=46.69300 lon=12.08560 dist=800 pitch=68.0 heading=175.0 name=film unix_ms=1796180647383
+STATION_PROOF flight leg=2 name=film unix_ms=1796180649810
+STATION_PROOF camera lat=46.60676 lon=12.28234 dist=5412 pitch=35.0 heading=26.0 name=film unix_ms=1796180649846
+STATION_PROOF camera lat=46.60742 lon=12.28357 dist=5167 pitch=35.0 heading=26.0 name=film unix_ms=1796180649947
+STATION_PROOF camera lat=46.60809 lon=12.28483 dist=4918 pitch=35.0 heading=26.0 name=film unix_ms=1796180650054
+STATION_PROOF camera lat=46.60868 lon=12.28593 dist=4701 pitch=35.0 heading=26.0 name=film unix_ms=1796180650157
+STATION_PROOF camera lat=46.60928 lon=12.28705 dist=4479 pitch=35.0 heading=26.0 name=film unix_ms=1796180650265
+STATION_PROOF camera lat=46.60981 lon=12.28803 dist=4284 pitch=35.0 heading=26.0 name=film unix_ms=1796180650367
+STATION_PROOF camera lat=46.61043 lon=12.28919 dist=4054 pitch=35.0 heading=26.0 name=film unix_ms=1796180650490
+STATION_PROOF camera lat=46.61099 lon=12.29023 dist=3849 pitch=35.0 heading=26.0 name=film unix_ms=1796180650602
+STATION_PROOF camera lat=46.61144 lon=12.29108 dist=3680 pitch=35.0 heading=26.1 name=film unix_ms=1796180650703
+STATION_PROOF camera lat=46.61192 lon=12.29197 dist=3502 pitch=35.0 heading=26.3 name=film unix_ms=1796180650814
+STATION_PROOF camera lat=46.61238 lon=12.29282 dist=3331 pitch=35.0 heading=26.4 name=film unix_ms=1796180650926
+STATION_PROOF camera lat=46.61281 lon=12.29363 dist=3169 pitch=35.0 heading=26.6 name=film unix_ms=1796180651035
+STATION_PROOF camera lat=46.61319 lon=12.29433 dist=3029 pitch=34.9 heading=26.8 name=film unix_ms=1796180651136
+STATION_PROOF camera lat=46.61360 lon=12.29509 dist=2875 pitch=34.9 heading=27.0 name=film unix_ms=1796180651244
+STATION_PROOF camera lat=46.61393 lon=12.29571 dist=2750 pitch=34.8 heading=27.3 name=film unix_ms=1796180651349
+STATION_PROOF camera lat=46.61430 lon=12.29640 dist=2611 pitch=34.8 heading=27.6 name=film unix_ms=1796180651469
+STATION_PROOF camera lat=46.61462 lon=12.29700 dist=2489 pitch=34.9 heading=27.9 name=film unix_ms=1796180651572
+STATION_PROOF camera lat=46.61491 lon=12.29753 dist=2380 pitch=35.0 heading=28.3 name=film unix_ms=1796180651677
+STATION_PROOF camera lat=46.61523 lon=12.29813 dist=2257 pitch=35.3 heading=28.7 name=film unix_ms=1796180651794
+STATION_PROOF camera lat=46.61555 lon=12.29874 dist=2130 pitch=35.8 heading=29.3 name=film unix_ms=1796180651916
+STATION_PROOF camera lat=46.61583 lon=12.29926 dist=2020 pitch=36.3 heading=29.9 name=film unix_ms=1796180652031
+STATION_PROOF camera lat=46.61614 lon=12.29984 dist=1896 pitch=37.1 heading=30.7 name=film unix_ms=1796180652173
+STATION_PROOF camera lat=46.61636 lon=12.30024 dist=1808 pitch=37.8 heading=31.4 name=film unix_ms=1796180652277
+STATION_PROOF camera lat=46.61657 lon=12.30062 dist=1724 pitch=38.6 heading=32.1 name=film unix_ms=1796180652394pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.61676 lon=12.30099 dist=1644 pitch=39.4 heading=32.8 name=film unix_ms=1796180652496
+STATION_PROOF camera lat=46.61694 lon=12.30132 dist=1573 pitch=40.2 heading=33.5 name=film unix_ms=1796180652599
+STATION_PROOF camera lat=46.61711 lon=12.30164 dist=1503 pitch=41.0 heading=34.2 name=film unix_ms=1796180652700
+STATION_PROOF camera lat=46.61733 lon=12.30205 dist=1417 pitch=42.0 heading=35.0 name=film unix_ms=1796180652819
+STATION_PROOF camera lat=46.61753 lon=12.30241 dist=1343 pitch=43.0 heading=35.8 name=film unix_ms=1796180652945
+STATION_PROOF camera lat=46.61771 lon=12.30276 dist=1279 pitch=44.3 heading=36.8 name=film unix_ms=1796180653064
+STATION_PROOF camera lat=46.61785 lon=12.30301 dist=1234 pitch=45.5 heading=37.6 name=film unix_ms=1796180653170
+STATION_PROOF camera lat=46.61797 lon=12.30324 dist=1193 pitch=46.8 heading=38.5 name=film unix_ms=1796180653284
+STATION_PROOF camera lat=46.61808 lon=12.30345 dist=1151 pitch=48.1 heading=39.4 name=film unix_ms=1796180653402
+STATION_PROOF camera lat=46.61817 lon=12.30362 dist=1111 pitch=49.5 heading=40.3 name=film unix_ms=1796180653524
+STATION_PROOF camera lat=46.61823 lon=12.30373 dist=1082 pitch=50.7 heading=41.2 name=film unix_ms=1796180653633
+STATION_PROOF camera lat=46.61829 lon=12.30383 dist=1055 pitch=52.0 heading=42.0 name=film unix_ms=1796180653745
+STATION_PROOF camera lat=46.61834 lon=12.30392 dist=1030 pitch=53.2 heading=42.8 name=film unix_ms=1796180653848
+STATION_PROOF camera lat=46.61838 lon=12.30401 dist=1007 pitch=54.4 heading=43.6 name=film unix_ms=1796180653956
+STATION_PROOF camera lat=46.61842 lon=12.30407 dist=988 pitch=55.6 heading=44.4 name=film unix_ms=1796180654059
+STATION_PROOF camera lat=46.61845 lon=12.30414 dist=969 pitch=56.8 heading=45.1 name=film unix_ms=1796180654169
+STATION_PROOF camera lat=46.61849 lon=12.30420 dist=950 pitch=58.2 heading=46.0 name=film unix_ms=1796180654288
+STATION_PROOF camera lat=46.61852 lon=12.30426 dist=932 pitch=59.5 heading=46.8 name=film unix_ms=1796180654416
+STATION_PROOF camera lat=46.61854 lon=12.30431 dist=918 pitch=60.6 heading=47.5 name=film unix_ms=1796180654520
+STATION_PROOF camera lat=46.61856 lon=12.30435 dist=906 pitch=61.5 heading=48.1 name=film unix_ms=1796180654621
+STATION_PROOF camera lat=46.61858 lon=12.30438 dist=894 pitch=62.5 heading=48.7 name=film unix_ms=1796180654734
+STATION_PROOF camera lat=46.61860 lon=12.30442 dist=882 pitch=63.6 heading=49.3 name=film unix_ms=1796180654859
+STATION_PROOF camera lat=46.61861 lon=12.30444 dist=870 pitch=64.6 heading=50.0 name=film unix_ms=1796180654994
+STATION_PROOF camera lat=46.61862 lon=12.30446 dist=860 pitch=65.5 heading=50.5 name=film unix_ms=1796180655127
+STATION_PROOF camera lat=46.61863 lon=12.30446 dist=853 pitch=66.2 heading=50.9 name=film unix_ms=1796180655232
+STATION_PROOF camera lat=46.61863 lon=12.30448 dist=844 pitch=66.8 heading=51.3 name=film unix_ms=1796180655359
+STATION_PROOF camera lat=46.61864 lon=12.30449 dist=837 pitch=67.3 heading=51.6 name=film unix_ms=1796180655485
+STATION_PROOF camera lat=46.61865 lon=12.30451 dist=831 pitch=67.6 heading=51.8 name=film unix_ms=1796180655589
+STATION_PROOF camera lat=46.61866 lon=12.30452 dist=825 pitch=67.8 heading=51.9 name=film unix_ms=1796180655694
+STATION_PROOF camera lat=46.61867 lon=12.30454 dist=819 pitch=68.0 heading=52.0 name=film unix_ms=1796180655821
+STATION_PROOF camera lat=46.61867 lon=12.30455 dist=815 pitch=68.1 heading=52.0 name=film unix_ms=1796180655922
+81+0000 STATION_PROOF dive leg=2 name=film unix_ms=17961806559342026-12-02 03:04:15.959157+0000 Albumist[10498:41064] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel format RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.61868 lon=12.30457 dist=809 pitch=68.1 heading=52.0 name=film unix_ms=1796180656084
+STATION_PROOF camera lat=46.61869 lon=12.30458 dist=805 pitch=68.0 heading=52.0 name=film unix_ms=1796180656205
+STATION_PROOF camera lat=46.61870 lon=12.30460 dist=801 pitch=68.0 heading=52.0 name=film unix_ms=1796180656330
+STATION_PROOF camera lat=46.61870 lon=12.30460 dist=800 pitch=68.0 heading=52.0 name=film unix_ms=1796180656471
+STATION_PROOF flight leg=3 name=film unix_ms=1796180658861
+STATION_PROOF camera lat=46.61870 lon=12.30460 dist=800 pitch=68.0 heading=52.0 name=film unix_ms=1796180658884
+STATION_PROOF camera lat=46.61871 lon=12.30459 dist=809 pitch=67.6 heading=52.0 name=film unix_ms=1796180659012
+STATION_PROOF camera lat=46.61873 lon=12.30457 dist=829 pitch=66.8 heading=52.1 name=film unix_ms=1796180659119
+2026-12-02 03:04:19.217201+0000 Albumist[10498:40638] [] CVPixelBufferCreate returned err -6680. width 512, hSTATION_PROOF camera lat=46.61876 lon=12.30453 dist=859 pitch=65.6 heading=52.1 name=film unix_ms=1796180659239
+STATION_PROOF camera lat=46.61880 lon=12.30449 dist=893 pitch=64.3 heading=52.0 name=film unix_ms=1796180659356
+STATION_PROOF camera lat=46.61883 lon=12.30445 dist=927 pitch=62.9 heading=51.9 name=film unix_ms=1796180659474
+STATION_PROOF camera lat=46.61887 lon=12.30441 dist=964 pitch=61.4 heading=51.8 name=film unix_ms=1796180659594
+STATION_PROOF camera lat=46.61892 lon=12.30436 dist=1008 pitch=59.8 heading=51.5 name=film unix_ms=1796180659704
+STATION_PROOF camera lat=46.61897 lon=12.30431 dist=1056 pitch=58.2 heading=51.3 name=film unix_ms=1796180659804
+STATION_PROOF camera lat=46.61903 lon=12.30424 dist=1117 pitch=56.6 heading=50.9 name=film unix_ms=1796180659906
+STATION_PROOF camera lat=46.61910 lon=12.30416 dist=1188 pitch=54.8 heading=50.4 name=film unix_ms=1796180660006
+STATION_PROOF camera lat=46.61922 lon=12.30403 dist=1298 pitch=52.2 heading=49.7 name=film unix_ms=1796180660142
+STATION_PROOF camera lat=46.61934 lon=12.30389 dist=1420 pitch=49.6 heading=48.9 name=film unix_ms=1796180660266
+STATION_PROOF camera lat=46.61946 lon=12.30377 dist=1531 pitch=47.4 heading=48.1 name=film unix_ms=1796180660369
+STATION_PROOF camera lat=46.61961 lon=12.30359 dist=1681 pitch=44.1 heading=47.1 name=film unix_ms=1796180660490
+STATION_PROOF camera lat=46.61961 lon=12.30359 dist=1681 pitch=44.1 heading=47.1 name=film unix_ms=1796180660709
+STATION_PROOF camera lat=46.62013 lon=12.30302 dist=2182 pitch=34.7 heading=43.6 name=film unix_ms=1796180660823
+STATION_PROOF camera lat=46.62050 lon=12.30262 dist=2530 pitch=31.9 heading=41.8 name=film unix_ms=1796180660991
+STATION_PROOF camera lat=46.62075 lon=12.30235 dist=2772 pitch=30.8 heading=40.5 name=film unix_ms=1796180661102
+STATION_PROOF camera lat=46.62130 lon=12.30174 dist=3302 pitch=29.6 heading=38.3 name=film unix_ms=1796180661285
+STATION_PROOF camera lat=46.62175 lon=12.30124 dist=3739 pitch=28.9 heading=36.9 name=film unix_ms=1796180661389
+STATION_PROOF camera lat=46.62222 lon=12.30072 dist=4194 pitch=28.3 heading=35.5 name=film unix_ms=1796180661491
+STATION_PROOF camera lat=46.62278 lon=12.30010 dist=4736 pitch=27.7 heading=34.0 name=film unix_ms=1796180661601
+2026-12-02 03:04:21.632675+0000 Albumist[10498:41927] [] CVPixelBufferCreate returned err -6680. width 512, STATION_PROOF camera lat=46.62346 lon=12.29936 dist=5384 pitch=27.3 heading=32.5 name=film unix_ms=1796180661706
+STATION_PROOF camera lat=46.62423 lon=12.29852 dist=6127 pitch=26.8 heading=31.1 name=film unix_ms=1796180661808
+STATION_PROOF camera lat=46.62527 lon=12.29737 dist=7130 pitch=26.4 heading=29.5 name=film unix_ms=1796180661919
+STATION_PROOF camera lat=46.62640 lon=12.29613 dist=8216 pitch=25.9 heading=28.0 name=film unix_ms=1796180662024
+STATION_PROOF camera lat=46.62767 lon=12.29473 dist=9442 pitch=25.5 heading=26.5 name=film unix_ms=1796180662133
+STATION_PROOF camera lat=46.62922 lon=12.29302 dist=10937 pitch=25.1 heading=25.0 name=film unix_ms=1796180662242
+STATION_PROOF camera lat=46.63118 lon=12.29086 dist=12827 pitch=24.6 heading=23.5 name=film unix_ms=1796180662346
+STATION_PROOF camera lat=46.63338 lon=12.28845 dist=14940 pitch=24.2 heading=22.1 name=film unix_ms=1796180662451
+STATION_PROOF camera lat=46.63617 lon=12.28537 dist=17635 pitch=23.8 heading=20.4 name=film unix_ms=1796180662564
+STATION_PROOF camera lat=46.63945 lon=12.28176 dist=20793 pitch=23.3 heading=18.7 name=film unix_ms=1796180662682
+2026-12-02 03:04:22.728636+0000 Albumist[10498:38074] [] CVPixelBufferCreate returned err -6680. width 512, height 512, pixel formSTATION_PROOF camera lat=46.64284 lon=12.27803 dist=24061 pitch=22.9 heading=17.3 name=film unix_ms=1796180662786at RGBA, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.64809 lon=12.27226 dist=29114 pitch=22.4 heading=15.7 name=film unix_ms=1796180662908A, options [ExtendedPixelsRight = 0, ExtendedPixelsBottom = 0, BytesPerRowAlignment = 64]
+STATION_PROOF camera lat=46.65330 lon=12.26652 dist=34139 pitch=22.0 heading=14.3 name=film unix_ms=1796180663015
+STATION_PROOF camera lat=46.65867 lon=12.26061 dist=39315 pitch=21.6 heading=13.1 name=film unix_ms=1796180663118
+STATION_PROOF camera lat=46.66587 lon=12.25268 dist=46251 pitch=21.1 heading=11.7 name=film unix_ms=1796180663231
+STATION_PROOF camera lat=46.67436 lon=12.24335 dist=54427 pitch=20.6 heading=10.4 name=film unix_ms=1796180663350
+STATION_PROOF camera lat=46.68356 lon=12.23322 dist=63291 pitch=20.2 heading=9.2 name=film unix_ms=1796180663456
+STATION_PROOF camera lat=46.69555 lon=12.22002 dist=74846 pitch=19.7 heading=7.8 name=film unix_ms=1796180663579
+STATION_PROOF camera lat=46.70617 lon=12.20834 dist=85073 pitch=19.3 heading=6.8 name=film unix_ms=1796180663685
+STATION_PROOF camera lat=46.73899 lon=12.17222 dist=116694 pitch=18.2 heading=4.5 name=film unix_ms=1796180663947
+STATION_PROOF camera lat=46.75378 lon=12.15594 dist=130946 pitch=17.8 heading=3.8 name=film unix_ms=1796180664049
+STATION_PROOF camera lat=46.77340 lon=12.13435 dist=149846 pitch=17.3 heading=3.0 name=film unix_ms=1796180664172
+STATION_PROOF camera lat=46.79276 lon=12.11304 dist=168507 pitch=16.8 heading=2.4 name=film unix_ms=1796180664302
+STATION_PROOF end card name=film unix_ms=1796180664316
+STATION_PROOF camera lat=46.80816 lon=12.09610 dist=183339 pitch=16.4 heading=1.9 name=film unix_ms=1796180664414
+STATION_PROOF camera lat=46.82374 lon=12.07895 dist=198354 pitch=16.1 heading=1.5 name=film unix_ms=1796180664523
+STATION_PROOF camera lat=46.83658 lon=12.06482 dist=210726 pitch=16.0 heading=1.2 name=film unix_ms=1796180664626
+STATION_PROOF camera lat=46.84987 lon=12.05020 dist=223525 pitch=15.8 heading=0.9 name=film unix_ms=1796180664734
+STATION_PROOF camera lat=46.86334 lon=12.03537 dist=236502 pitch=15.6 heading=0.7 name=film unix_ms=1796180664846
+STATION_PROOF camera lat=46.87593 lon=12.02151 dist=248639 pitch=15.5 heading=0.5 name=film unix_ms=1796180664963
+STATION_PROOF camera lat=46.88616 lon=12.01026 dist=258492 pitch=15.4 heading=0.4 name=film unix_ms=1796180665069
+STATION_PROOF camera lat=46.89727 lon=11.99803 dist=269194 pitch=15.3 heading=0.3 name=film unix_ms=1796180665182
+STATION_PROOF camera lat=46.90730 lon=11.98699 dist=278861 pitch=15.2 heading=0.2 name=film unix_ms=1796180665298
+STATION_PROOF camera lat=46.91606 lon=11.97735 dist=287304 pitch=15.2 heading=0.2 name=film unix_ms=1796180665413
+STATION_PROOF camera lat=46.92251 lon=11.97025 dist=293514 pitch=15.1 heading=0.1 name=film unix_ms=1796180665516
+STATION_PROOF camera lat=46.92808 lon=11.96412 dist=298884 pitch=15.1 heading=0.1 name=film unix_ms=1796180665617
+STATION_PROOF camera lat=46.93328 lon=11.95840 dist=303894 pitch=15.1 heading=0.0 name=film unix_ms=1796180665728
+STATION_PROOF camera lat=46.93776 lon=11.95346 dist=308212 pitch=15.1 heading=0.0 name=film unix_ms=1796180665831
+STATION_PROOF camera lat=46.94180 lon=11.94903 dist=312098 pitch=15.0 heading=360.0 name=film unix_ms=1796180665947
+STATION_PROOF camera lat=46.94443 lon=11.94613 dist=314632 pitch=15.0 heading=360.0 name=film unix_ms=1796180666056
+STATION_PROOF camera lat=46.94637 lon=11.94400 dist=316498 pitch=15.0 heading=360.0 name=film unix_ms=1796180666165
+STATION_PROOF camera lat=46.94794 lon=11.94227 dist=318013 pitch=15.0 heading=360.0 name=film unix_ms=1796180666272
+STATION_PROOF camera lat=46.95000 lon=11.94000 dist=320000 pitch=15.0 heading=-0.0 name=film unix_ms=1796180666398
+STATION_PROOF end run=1 name=film unix_ms=1796180668876
+STATION_PROOF slate final name=end unix_ms=1796180668899
+STATION_REC_STOP unix_ms=1796180678828
+STATION_REC_LOG Note: No display specified. Defaulting to display: E0C8179F-351E-4D85-AC0B-F9D331F12440 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
+STATION_REC_FILE bytes=329877053
+STATION_MOV stream|avg_frame_rate=1693200/108677|start_time=0.000000|nb_frames=2822
+STATION_MOV format|start_time=0.000000|duration=181.128333

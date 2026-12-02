@@ -346,6 +346,29 @@ unbekannt.
 Smart-Alben, geteilte Alben, iCloud-Shared-Library-Besonderheiten, Alben aus anderen Apps
 mit eingeschränkten Rechten: nur lesend.
 
+## Kostenlose Filme und Alben (Kauf, E30-21)
+
+Gilt, sobald die App die neue Zählung nutzt (App-PR zu E30-21); bis dahin zählt sie je Plan wie bisher.
+
+- Ein freier Film bleibt verbraucht, auch wenn die Fotos der Reise später gelöscht werden (Plätze werden nie frei,
+  Fable B3). Fehlt eine Reise nur zeitweise (Auswahl, eingeschränkter Zugriff, abgebrochene Analyse), ist sie bei
+  ihrer Rückkehr wieder frei.
+- Sieht Albumist von einer frei gespielten Reise weder einen ihrer bis zu 8 Anker noch ihr erstes Foto (eingeschränkter
+  Zugriff, iCloud offline), gilt der sichtbare Teil als eigene Reise und kann einen zweiten freien Film nehmen
+  (Fable-Zweitprüfung 2.12.2026, Testlücke 10).
+- Ein Album, das in Fotos eine neue Kennung bekommt, zählt beim nächsten Füllen als neues Album: etwa nach
+  „Album entfernen“ und dessen Rückgängig (Fotos legt es neu an) oder auf einem neuen iPhone, falls die Kennungen dort
+  abweichen (am Gerät ungeprüft; Fable K8).
+- „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten
+  Lauf: Das Album bleibt mit den Fotos der Wiederholung stehen und zählt nicht mehr (zugunsten des Nutzers; das
+  Rückgängig der Wiederholung entfernt es; Fable N1, Test `anUndoOfAFirstRunThatOnlyMadeTheAlbumLeavesItUncounted`).
+- Nach einer Rückerstattung ist kein neues Album mehr frei, aber jedes schon gezählte Album lässt sich weiter füllen,
+  auch eines, das mit dem Kauf entstand (gewollt, zugunsten des Nutzers; vom Kauf-Strang am 2.12.2026 entschieden,
+  vor dem Start umkehrbar; Fable K9, Test `afterARefundCountedAlbumsCanStillBeFilled`).
+- Ein älterer Tester-Build liest die neue Alben-Zählung und schreibt sie ohne den Teil je Album zurück: Die Zählung sinkt
+  um diese Alben (zugunsten des Nutzers, nur Tester). Eine Kopie, die sie behielt (Schlüsselbund oder UserDefaults),
+  bringt sie beim Zusammenführen zurück.
+
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in
   iCloud) in 54 s mit 563 MB Spitze auf dem Linux-Rechner der CI, ohne echte Bilderkennung.

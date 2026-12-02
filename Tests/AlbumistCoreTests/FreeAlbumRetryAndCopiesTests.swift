@@ -9,11 +9,12 @@ import AlbumistTestSupport
 struct FreeAlbumRetryAndCopiesTests {
     typealias Plans = FreeAlbumPerAlbumTests
 
-    /// One plan that makes "Rom" with ten photos and stops after two writes (the album and the
-    /// first five), its retry run to the end, and both counted as the app counts them.
+    /// One plan that makes "Rom" with ten photos and stops after `failAfter` writes (two: the
+    /// album and the first five), its retry run to the end, and both counted as the app counts them.
     struct Interrupted {
         let library = InMemoryPhotoLibrary(assets: Set((0..<10).map { AssetID("a-\($0)") }))
         let store = InMemoryPlanStore()
+        var failAfter = 2
         var first: ChangePlan!
         var retry: ChangePlan!
         var records: [ManagedAlbumState] = []
@@ -34,7 +35,7 @@ struct FreeAlbumRetryAndCopiesTests {
                                              decision: .createNew(title: nil, folderPath: nil))
             let plan = OrganizationPlanner(rootFolderTitle: "", chunkSize: 5)
                 .makePlan(id: AlbumistID("first"), from: [proposal], inventory: CollectionInventory())
-            await library.setFailAfterWrites(2)
+            await library.setFailAfterWrites(failAfter)
             first = try await ChangeExecutor(library: library, store: store).execute(Self.confirmed(plan))
             await library.setFailAfterWrites(nil)
             count(first)
@@ -95,6 +96,23 @@ struct FreeAlbumRetryAndCopiesTests {
         #expect(run.ledger.used == 0 && run.old.used == 0)
     }
 
+    /// N1 (second review, round 2), a known limit in the user's favour (`docs/KNOWN_LIMITATIONS.md`):
+    /// the first run only made the album, the retry filled it. The undo of the first run takes
+    /// none of the retry's photos (that run carried out nothing it wanted there), so the album
+    /// stays, and it no longer counts: a retry never holds the albums of its first run (K1).
+    @Test func anUndoOfAFirstRunThatOnlyMadeTheAlbumLeavesItUncounted() async throws {
+        var run = Interrupted(failAfter: 1)
+        try await run.run()
+        #expect(try await run.albums() == ["Rom": 10])
+        #expect(run.ledger.used == 1 && run.old.used == 1)
+        try await run.undo(run.first)
+        #expect(try await run.albums() == ["Rom": 10])
+        #expect(run.ledger.used == 0 && run.old.used == 0, "known limit: the album stays and counts no more")
+        try await run.undo(run.retry)
+        #expect(try await run.albums().isEmpty)
+        #expect(run.ledger.used == 0)
+    }
+
     /// K2: the first run was counted per plan by an earlier build; its retry on this one costs
     /// nothing and counts the album no second time.
     @Test func aRetryOfAPlanCountedPerPlanCountsNothing() {
@@ -122,6 +140,18 @@ struct FreeAlbumRetryAndCopiesTests {
         ledger.record(plan: plan.id, use: plan.freeAlbums(applied: true))
         let stored = try #require(String(bytes: try JSONEncoder().encode(ledger), encoding: .utf8))
         for word in ["Rom", "2024", "Reisen", "Italien"] { #expect(!stored.contains(word), "\(word) in \(stored)") }
+    }
+
+    /// K3 with two albums: each album Photos made without telling its id counts on its own.
+    @Test func twoAlbumsWithoutAnIdCountTwice() {
+        let proposals = ["Rom", "Paris"].map { title in
+            ConfirmedProposal(proposal: AlbumProposal(id: AlbumistID(title), kind: .trip, title: title, folderPath: [], assetIDs: [AssetID(title)]),
+                              decision: .createNew(title: nil, folderPath: nil))
+        }
+        var plan = OrganizationPlanner().makePlan(id: AlbumistID("plan-2"), from: proposals, inventory: CollectionInventory())
+        for index in plan.steps.indices { plan.steps[index].state = .succeeded(createdID: nil, verifiedAt: Date(timeIntervalSince1970: 1)) }
+        #expect(plan.freeAlbums(applied: true) == FreeAlbumUse(albums: ["plan-2/made/0", "plan-2/made/1"]))
+        #expect(FreeAlbumLedger().cost(of: plan.freeAlbums(applied: true)) == 2)
     }
 
     /// K7: one copy counted a plan per plan (an older build), the other per album: together the

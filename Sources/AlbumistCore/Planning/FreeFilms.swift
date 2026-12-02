@@ -26,7 +26,9 @@ public enum PurchaseState: Hashable, Sendable {
 public struct FilmTrip: Hashable, Sendable {
     public var id: AlbumistID
     /// Its photos in the order they were taken: the anchors are spread evenly over this order,
-    /// so each half of a trip that is split in two keeps half of them.
+    /// so each half of a trip that is split in two keeps half of them. The app passes them
+    /// always, also for a trip changed after the analysis: a trip without photos that `FilmTrips`
+    /// does not know either plays without a free film (round 2, N2; the app's tests hold it).
     public var assets: [AssetID]
     /// Every photo of it is one of Albumist's sample photos (`SampleLibrary.isSampleTrip`, B5).
     public var isSample: Bool

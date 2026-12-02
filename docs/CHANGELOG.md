@@ -486,6 +486,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 3.12. Reise-Film in den Bergen: Die Kamera landet wieder mittig auf jedem Ort. Hoch oben las die Nachführung
+  ungenaue Messungen als großen Höhenfehler und verwarf danach jede richtige; jeder Ort lag dann rund 2 km neben der
+  Mitte (Mac-Beweis 2.12., Lauf 46964459803). Jetzt zählt eine Messung nur nah genug am Boden, an jedem Ort zählt
+  die erste Messung neu, und eine Korrektur, die keine Messung bestätigt, geht nach 2 s zurück.
 - 1.12. „Deine Welt“ bei größter Schrift: Die Leiste über der Karte wächst nur bis zur größten normalen Schriftgröße
   wie Apples Leisten, ein langer Druck zeigt ihre Knöpfe groß. Vorher zerfiel „Deine Welt“ in einzelne Buchstaben und
   verdeckte Karte und Orte. Der Bedienungstest prüft jetzt die Höhe der Leiste.

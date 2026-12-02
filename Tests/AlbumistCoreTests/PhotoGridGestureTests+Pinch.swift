@@ -74,11 +74,11 @@ extension PhotoGridGestureTests {
     }
 
     /// At five and seven in a row a grid's cell is small (52 pt on a 375-pt iPhone): its photo is
-    /// still lifted at least as large as at three in a row, the grids' size before they zoomed and
-    /// the menu's lift then, never under 110 pt (review L9); as large as it is sharp from a larger
-    /// image kept of it, as at three in a row.
+    /// still lifted as large as at three in a row, from the sharpest image kept of it (review L9),
+    /// now as large as the screen leaves room for whatever the cell's size (I-04). Without an
+    /// image in memory a square as large as at three in a row, never under 110 pt.
     @Test func aSmallCellsPhotoIsLiftedAsLargeAsAtThreeInARow() {
-        let width = 375.0
+        let width = 375.0, height = 667.0
         let three = PhotoGridZoom.side(width: width, columns: 3)
         let seven = PhotoGridZoom.side(width: width, columns: 7)
         #expect(PhotoGridZoom.liftSide(cell: seven, gridWidth: width) == three)
@@ -88,26 +88,32 @@ extension PhotoGridGestureTests {
         #expect(PhotoGridZoom.sides(width: width) == [3, 5, 7].map { PhotoGridZoom.side(width: width, columns: $0) })
         let lifted = PhotoGridZoom.liftSide(cell: seven, gridWidth: width)
         func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.01 }
-        // Only the cell's own thumbnail at seven in a row (156 px on a 3x screen): as large as at three.
-        let small = PhotoMenu.liftSize(imageWidth: 156, imageHeight: 156, scale: 3, cellSide: lifted)
-        #expect(close(small.width, three) && close(small.height, three))
-        let across = PhotoMenu.liftSize(imageWidth: 208, imageHeight: 156, scale: 3, cellSide: lifted)
-        #expect(close(across.height, three) && close(across.aspectRatio, 4.0 / 3.0))
-        // The three-in-a-row thumbnail kept: lifted as at three in a row.
-        #expect(PhotoMenu.liftSize(imageWidth: 440, imageHeight: 330, scale: 3, cellSide: lifted)
-                == PhotoMenu.liftSize(imageWidth: 440, imageHeight: 330, scale: 3, cellSide: three))
+        func lift(_ w: Double, _ h: Double, cell: Double) -> PhotoMenu.PreviewSize {
+            PhotoMenu.liftSize(imageWidth: w, imageHeight: h, screenWidth: width, screenHeight: height, cellSide: cell)
+        }
+        // Only the cell's own thumbnail at seven in a row (104 px on a 2x screen): as large as the
+        // three-in-a-row thumbnail, the screen's box less its margins.
+        let small = lift(104, 104, cell: lifted)
+        #expect(small == lift(247, 247, cell: three))
+        #expect(close(small.width, width - 32) && close(small.height, width - 32), "\(small)")
+        let across = lift(139, 104, cell: lifted)
+        #expect(close(across.width, width - 32) && close(across.aspectRatio, 139.0 / 104), "\(across)")
         // No image in memory: a square as large as at three in a row.
-        let none = PhotoMenu.liftSize(imageWidth: 0, imageHeight: 0, scale: 3, cellSide: lifted)
+        let none = lift(0, 0, cell: lifted)
         #expect(close(none.width, three) && close(none.height, three))
     }
 
     /// Of the images kept in memory of a photo (at the grid's sizes, and the one a grid showed
-    /// last) the one with the most pixels is lifted, the sharpest at any size; on a tie the first
-    /// (the cell's own). Nothing kept: none, and nothing is asked of Photos for the lift.
+    /// last) the one with the most pixels is lifted at once, the sharpest at any size; on a tie the
+    /// first (the cell's own). Nothing kept: none (a square of the cell, asked for again). The same
+    /// rule lets the sharp image from the iPhone replace it only with more pixels (I-04): an iCloud
+    /// photo's small preview never replaces a sharper thumbnail.
     @Test func theSharpestImageKeptIsLifted() {
         #expect(PhotoGridZoom.sharpestKept([(width: 156, height: 156), (width: 440, height: 330), (width: 260, height: 260)]) == 1)
         #expect(PhotoGridZoom.sharpestKept([(width: 156, height: 156), (width: 156, height: 156)]) == 0)
         #expect(PhotoGridZoom.sharpestKept([]) == nil)
+        #expect(PhotoGridZoom.sharpestKept([(width: 247, height: 330), (width: 960, height: 1280)]) == 1, "the sharp one follows")
+        #expect(PhotoGridZoom.sharpestKept([(width: 247, height: 330), (width: 120, height: 160)]) == 0, "a smaller one does not")
     }
 
     /// Calm: the new size settles from the old one around the fingers, a little in from far

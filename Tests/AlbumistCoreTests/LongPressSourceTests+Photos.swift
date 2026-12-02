@@ -78,11 +78,9 @@ extension LongPressSourceTests {
         #expect(!country.contains(".photoMenu("), "the map's files are not this strand's")
     }
 
-    /// One mechanism for every photo: Apple's long press with the photo lifted larger, the same
-    /// items as VoiceOver's actions of the photo, "Ansehen" left out there (the photo's own). The
-    /// lifted photo is the image its cell shows, at once, as large as it is sharp (review C of
-    /// design wave 2, M2): from the thumbnails' memory, never a cover (no placeholder where the
-    /// cell shows a photo, no lift counted as a cover), worked out in its own body (M5).
+    /// One mechanism for every photo: Apple's long press with the photo lifted larger
+    /// (`theLiftedPhotoFillsTheScreensBoxAndSharpens`), the same items as VoiceOver's actions of
+    /// the photo, "Ansehen" left out there (the photo's own).
     @Test func thePhotosLongPressLiftsThePhotoAndGivesVoiceOverTheItems() throws {
         let press = try Self.body(["private struct PhotoLongPress", "func body(content: Content)"], in: Self.photoMenu)
         // With a menu now: the menu, the photo lifted, the same items as the photo's actions.
@@ -103,10 +101,19 @@ extension LongPressSourceTests {
         #expect(items.contains("PhotoMenu(place: place"))
         #expect(!(try Self.body(["private struct PhotoLongPress"], in: Self.photoMenu)).contains("factsByID"),
                 "every cell tied to the facts")
+    }
+
+    /// The lifted photo is the image its cell shows, at once, from the thumbnails' memory (review
+    /// C of design wave 2, M2), as large as the screen leaves room for (I-04, Fuchs' iPhone
+    /// 2.12.2026: "etwas größer"), and a sharp one follows from the iPhone at that size, as the
+    /// photo view gets its large picture: nothing downloaded, not kept, never a cover (no
+    /// placeholder where the cell shows a photo, no lift counted as a cover), worked out in its
+    /// own body (M5). The sizes themselves: `PhotoMenuTests`, drawn: `PhotoPreviewImageTests`.
+    @Test func theLiftedPhotoFillsTheScreensBoxAndSharpens() throws {
         let lifted = try Self.body(["struct PhotoPreview"], in: Self.photoMenu)
         // In a zooming grid the sharpest image kept in memory: the cell's, one of the grid's other
-        // sizes, or the one a grid showed last; at least as large as at three in a row (review
-        // L9). Album and search lift their cell's own thumbnail, as before.
+        // sizes, or the one a grid showed last (review L9). Album and search lift their cell's own
+        // thumbnail, as before.
         let sharpest = Self.squeezed(try Self.body(["struct PhotoPreview", "private var sharpestInMemory"], in: Self.photoMenu))
         #expect(sharpest.contains("guardletgridWidthelse{returncache.cachedThumbnail(for:id,side:side)}"),
                 "album and search as before: \(sharpest)")
@@ -114,22 +121,52 @@ extension LongPressSourceTests {
                 "\(sharpest)")
         #expect(sharpest.contains("varimages=sides.compactMap{cache.cachedThumbnail(for:id,side:$0)}"
                                   + "ifletlast=cache.thumbnailInMemory(for:id){images.append(last)}"), "\(sharpest)")
-        #expect(sharpest.contains("returnPhotoGridZoom.sharpestKept(pixels).map{images[$0]}"), "\(sharpest)")
-        #expect(Self.squeezed(lifted).contains("letlifted=gridWidth.map{CGFloat(PhotoGridZoom.liftSide(cell:Double(side),"
-                                               + "gridWidth:Double($0)))}??side"), "the floor of a zooming grid: \(lifted)")
-        #expect(Self.squeezed(lifted).contains("scale:Double(displayScale),cellSide:Double(lifted))"), "\(lifted)")
-        #expect(Self.squeezed(lifted).contains(".frame(width:lifted,height:lifted)"), "\(lifted)")
-        for request in ["image(for:", "requestImage(", "PHImageManager", "largeImage("] {
+        #expect(sharpest.contains("returnPhotoGridZoom.sharpestKept(images.map(Self.pixels(of:))).map{images[$0]}"), "\(sharpest)")
+        // As large as the screen leaves room for (`PhotoMenu.liftSize`), on the screen the app
+        // shows on; the image tests hand in the small and the large iPhone's.
+        let memory = Self.squeezed(try Self.body(["struct PhotoPreview", "private var fromMemory"], in: Self.photoMenu))
+        #expect(memory.contains("letscreen=self.screen??Self.screenSize()"), "\(memory)")
+        #expect(memory.contains("PhotoMenu.liftSize(imageWidth:pixels.width,imageHeight:pixels.height,screenWidth:Double(screen.width),"
+                                + "screenHeight:Double(screen.height),cellSide:Double(cellSquare))"), "\(memory)")
+        let body = Self.squeezed(try Self.body(["struct PhotoPreview", "var body: some View"], in: Self.photoMenu))
+        #expect(body.contains("{ifletlift=sharp??fromMemory{Image(uiImage:lift.image).resizable().scaledToFill()"
+                              + ".frame(width:lift.size.width,height:lift.size.height).clipped().accessibilityHidden(true)"
+                              + ".task{awaitsharpen()}}else{AssetThumbnail(id:id,side:side)"), "\(body)")
+        #expect(body.contains(".frame(width:cellSquare,height:cellSquare)"), "gone from memory: a square of its cell: \(body)")
+        let square = Self.squeezed(try Self.body(["struct PhotoPreview", "private var cellSquare"], in: Self.photoMenu))
+        #expect(square == "{gridWidth.map{CGFloat(PhotoGridZoom.liftSide(cell:Double(side),gridWidth:Double($0)))}??side}",
+                "the square of a zooming grid as at three in a row: \(square)")
+        // The sharp image: once, from the iPhone at the lift's pixels, only with more pixels than
+        // the one shown, at the size the first one set (no jump while the menu is up).
+        let sharpen = Self.squeezed(try Self.body(["struct PhotoPreview", "private func sharpen("], in: Self.photoMenu))
+        #expect(sharpen.hasPrefix("{guardsharp==nil,letfirst=fromMemoryelse{return}"), "\(sharpen)")
+        #expect(sharpen.contains("letpixels=CGSize(width:first.size.width*displayScale,height:first.size.height*displayScale)"),
+                "\(sharpen)")
+        #expect(sharpen.contains("guardletloaded=awaitThumbnailCache.shared.largeImage(for:id,pixels:pixels),!Task.isCancelledelse{return}"),
+                "\(sharpen)")
+        #expect(sharpen.contains("guardPhotoGridZoom.sharpestKept([Self.pixels(of:first.image),Self.pixels(of:loaded)])==1else{return}"),
+                "\(sharpen)")
+        #expect(sharpen.hasSuffix("sharp=Lift(image:loaded,size:first.size)}"), "\(sharpen)")
+        // Only that one way to Photos, and none other: no thumbnail of its own (it would be kept),
+        // no request of its own, no cover.
+        #expect(lifted.ranges(of: "largeImage(").count == 1, "\(lifted)")
+        for request in ["image(for:", "requestImage(", "PHImageManager", "cover(for:", "isNetworkAccessAllowed"] {
             #expect(!lifted.contains(request), "the lift asks Photos itself: \(request)")
         }
-        #expect(lifted.contains("PhotoMenu.liftSize(imageWidth:"))
         #expect(lifted.contains("@Environment(\\.displayScale)"))
         #expect(lifted.contains("AssetThumbnail(id: id, side: side)"), "gone from memory: as large as its cell, asked for again")
         #expect(!lifted.contains("CoverPhoto"), "a placeholder where the cell shows a photo, a lift counted as a cover")
         #expect(!lifted.contains("@Environment(AppModel"), "the system draws the lifted photo apart: everything handed in")
-        // Sharp by the covers' rule, the same 70 % (`ThumbnailRequest.sharpShare`).
+        // `largeImage`: only what is on the iPhone (`ThumbnailRequest`: no network), never kept.
         let thumbnails = AppSource.code(try ThumbnailSource.read(), keepStrings: true)
-        #expect(thumbnails.contains("static let sharpShare: CGFloat = \(PhotoMenu.sharpShare)"))
+        let large = Self.squeezed(try #require(AppSource.body(of: "func largeImage(for id: AssetID, pixels: CGSize) async -> UIImage?",
+                                                              in: thumbnails)))
+        #expect(large == "{guardletasset=awaitphotoAsset(for:id)else{returnnil}"
+                + "returnawaitThumbnailRequest.load(asset,size:pixels,manager:manager,contentMode:.aspectFit)}", "\(large)")
+        #expect(thumbnails.contains("options.isNetworkAccessAllowed = false"))
+        // The screen: the active window scene's, the smallest iPhone's while none is known.
+        let screen = Self.squeezed(try Self.body(["struct PhotoPreview", "static func screenSize()"], in: Self.photoMenu))
+        #expect(screen.contains("returnscene?.screen.bounds.size??CGSize(width:375,height:667)"), "\(screen)")
     }
 
     /// A photo without a menu now (the grid selects, the photo cannot open) gets no context menu

@@ -46,20 +46,21 @@ public enum PhotoGridZoom {
         columns.map { side(width: width, columns: $0) }
     }
 
-    /// The smallest a photo of a grid `gridWidth` points wide is lifted by its long press on its
-    /// short side, for a cell of `cell` points (review L9 of design wave 3): as large as at three
-    /// in a row (the grids' size before they zoomed, and the menu's lift then), never under
-    /// 110 pt (the grids' photos before), also at five and seven in a row, where the cell is much
-    /// smaller; the cell's own side where it is larger. The lift's floor
-    /// (`PhotoMenu.liftSize(cellSide:)`).
+    /// The side of the square a photo of a grid `gridWidth` points wide is lifted as by its long
+    /// press when no image of it is in memory (a memory warning took it, its cell asks again;
+    /// `PhotoMenu.liftSize(cellSide:)`), for a cell of `cell` points (review L9 of design wave 3):
+    /// as large as at three in a row (the grids' size before they zoomed), never under 110 pt
+    /// (the grids' photos before), also at five and seven in a row, where the cell is much
+    /// smaller; the cell's own side where it is larger.
     public static func liftSide(cell: Double, gridWidth: Double) -> Double {
         max(cell, 110, side(width: gridWidth, columns: standard))
     }
 
     /// Of the images kept in memory of a photo (`width` × `height` pixels each: at the grid's
-    /// sizes, and the one a grid showed last), the one its long press lifts: the one with the most
-    /// pixels, the sharpest at any size; on a tie the first (the cell's own). Nil when none is
-    /// kept: the lift asks Photos for nothing of its own (review L9).
+    /// sizes, and the one a grid showed last), the one its long press lifts at once: the one with
+    /// the most pixels, the sharpest at any size; on a tie the first (the cell's own). Nil when
+    /// none is kept. The same rule decides whether the sharp image that follows from the iPhone
+    /// replaces it (`PhotoPreview`, I-04): only with more pixels.
     public static func sharpestKept(_ images: [(width: Double, height: Double)]) -> Int? {
         var best: (index: Int, pixels: Double)?
         for (index, image) in images.enumerated() {

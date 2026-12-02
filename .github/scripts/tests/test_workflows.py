@@ -221,6 +221,9 @@ class UploadApprovalTests(unittest.TestCase):
         first = release.split("\n      - ", 2)[1]
         self.assertTrue(first.startswith("name: App Store Connect secrets present"), first[:60])
         self.assertNotRegex(first, r"\$\{\{\s*secrets\.\w+\s*\}\}")
+        # After a UI red reported only in this run a re-run of this job is held (Earlier attempts): the
+        # message says a new run helps then (second review of Build 53, round 2, N3).
+        self.assertIn("then re-run this job (after a UI red reported only in this run start a new run instead", first)
         # "Re-run all jobs" on a run that uploaded stops in its first job, and a re-run of the
         # upload job alone stops at its start, before the archive (upload_approval.py
         # not-uploaded; the tag build-<run number> exists).

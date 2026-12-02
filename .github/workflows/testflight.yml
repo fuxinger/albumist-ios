@@ -646,7 +646,7 @@ jobs:
             ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != ''
             && secrets.APPLE_TEAM_ID != '' }}
         run: |
-          [ "$PRESENT" = true ] || { echo "::error title=App Store Connect secrets::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID must all be secrets of the environment testflight-upload (docs/launch/FREIGABE_EINRICHTEN.md); add the missing ones, then re-run this job"; exit 1; }
+          [ "$PRESENT" = true ] || { echo "::error title=App Store Connect secrets::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID must all be secrets of the environment testflight-upload (docs/launch/FREIGABE_EINRICHTEN.md); add the missing ones, then re-run this job (after a UI red reported only in this run start a new run instead: Earlier attempts holds a re-run, docs/TESTFLIGHT.md)"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Nothing here pushes; no token stays in .git/config next to the build.

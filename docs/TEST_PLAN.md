@@ -42,7 +42,7 @@ Fälle“):
 | Hält auf | kleines Tor (täglicher Build, Fuchs) | großes Tor (Tester, App Store) |
 |---|---|---|
 | ein roter schneller Test: Regeln, Kern-Tests auf Linux, iOS-Build, Kern- und App-Tests auf dem Mac (StoreKit eingeschlossen) | ja | ja |
-| ein roter UI-Test (außer einem Rot, das `.github/ui-report-only.json` abdeckt: nur gemeldet, gezählt) | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf |
+| ein roter UI-Test (außer einem Rot, das `.github/ui-report-only.json` abdeckt: nur gemeldet, gezählt) | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf; ein Rot von der Liste nur mit Fuchs' Freigabe je Eintrag (`testers_ok`) |
 | ein roter kleiner Härtetest (10.000 Fotos, 15 Minuten) | ja (Regel 17.11. und Entscheidung 4: vor jedem Upload) | ja |
 | ein Fall mit ⛔ | nein | ja |
 | ein Fall mit ⚪ oder 📱, eine Lücke in den Tests (G5, unten) | nein | nein |

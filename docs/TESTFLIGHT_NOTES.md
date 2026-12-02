@@ -15,8 +15,8 @@ Buildnummer und der Commit werden automatisch angehängt.
   `claude/sortly-app` lädt seit 18.11. nichts mehr hoch.
 - Jeder Build hat seine Tests bestanden, außer einem Rot, das die Liste „nur melden, gezählt“
   (`.github/ui-report-only.json`) abdeckt: höchstens 7 Tage, ein Build für Tester braucht Fuchs'
-  Freigabe je Eintrag. Ein solches Rot nennen der Tag `build-<Nummer>` und die Prüfliste für
-  Fuchs zu diesem Build. Einen Notfall-Build ohne Tests gibt es nicht mehr (Beschluss 17.11.).
+  Freigabe je Eintrag. Ein solches Rot nennt der Tag `build-<Nummer>`; wer Fuchs den Build
+  meldet, nennt es auch in dessen 5-Minuten-Prüfliste (`docs/TESTFLIGHT.md`, „Prüfliste vor einem Build“). Einen Notfall-Build ohne Tests gibt es nicht mehr (Beschluss 17.11.).
 
 <!-- testflight:start -->
 Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große Fotos statt Listen, nah an Apple Fotos. Bitte achte besonders auf:

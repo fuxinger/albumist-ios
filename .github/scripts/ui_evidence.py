@@ -874,13 +874,23 @@ def where(entry: dict) -> str:
             f"({entry['workflow']}, {entry['event']}, {entry['sha'][:7]}{gone})")
 
 
-def unreadable(error: ApiError) -> str:
+def unreadable(error: ApiError, ui_red: str = "") -> str:
     """What the gate or the plan says when the history could not all be read, and what helps."""
     if isinstance(error, CoverageError):
         return (f"earlier results not readable completely ({error}; MAX_CALLS {MAX_CALLS} in "
                 ".github/scripts/ui_evidence.py): more runs of this app and test code than one call budget reads, "
                 "so a re-run ends the same way; change the app or the test code, or raise MAX_CALLS (docs/TESTFLIGHT.md)")
-    return f"earlier results not readable completely ({error}); re-run this job when the API answers"
+    return f"earlier results not readable completely ({error}); {again(ui_red)}"
+
+
+def again(ui_red: str, when: str = " when the API answers") -> str:
+    """What helps after the gate could not read something. With a red UI flow (--ui-red) a re-run helps only when
+    this run has no red reported only: earlier_attempts.py holds a re-run after one, and only a new run uploads
+    (docs/TESTFLIGHT.md; second review of Build 53, round 2, N3)."""
+    text = f"re-run this job{when}"
+    if ui_red:
+        text += "; after a red reported only in this run start a new run instead (earlier_attempts.py holds a re-run)"
+    return text
 
 
 def table(decisions: list[dict], running: set[str] | None = None) -> str:
@@ -1217,8 +1227,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                                            "by a shared change' may miss them"))
     except (ApiError, KeyError) as error:
         print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
-        text = unreadable(error) if isinstance(error, ApiError) else \
-            f"earlier results not readable completely ({error}); re-run this job when the API answers"
+        text = unreadable(error, ui_red) if isinstance(error, ApiError) else \
+            f"earlier results not readable completely ({error}); {again(ui_red)}"
         print(earlier_attempts.command("error", "UI gate", text))
         return 1
     flow_reds, judged, planned = [], entries, {}
@@ -1227,8 +1237,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
             flow_reds, planned = ui_flow_check(run_id, ui_red, call)
         except (ApiError, KeyError) as error:
             print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
-            print(earlier_attempts.command("error", "UI gate", unreadable(error) if isinstance(error, ApiError) else
-                                           f"the jobs of this run are not readable ({error}); re-run this job"))
+            print(earlier_attempts.command("error", "UI gate", unreadable(error, ui_red) if isinstance(error, ApiError) else
+                                           f"the jobs of this run are not readable ({error}); {again(ui_red, '')}"))
             return 1
         expected = set(checked) | ({ui_groups.SMOKE_GROUP} if smoke_only else set())
         flow_reds += [f"{ui_red}: the job of group {g}, which this gate does not check, ended {planned[g]} in this run"

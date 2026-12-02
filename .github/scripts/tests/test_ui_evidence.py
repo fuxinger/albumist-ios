@@ -1103,6 +1103,19 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("re-run this job", log.getvalue())
 
+    def test_with_a_red_ui_flow_the_gate_says_when_only_a_new_run_helps(self):
+        # Second review of Build 53, round 2, N3: after a red reported only in this run, earlier_attempts.py
+        # holds a re-run of the gate, so "re-run this job" alone sent the reader to a dead end.
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(9, call=fake_api([], fail=True), verifier=VERIFIER, tree=TEST_ONLY, now=NOW,
+                                    ui_red="UI flow")
+        self.assertEqual(code, 1)
+        self.assertIn("re-run this job when the API answers; after a red reported only in this run start a new run "
+                      "instead", log.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            ui_evidence.gate(9, call=fake_api([], fail=True), verifier=VERIFIER, tree=TEST_ONLY, now=NOW)
+        self.assertNotIn("start a new run instead", log.getvalue())
+
 
 class MergeContentTests(unittest.TestCase):
     """The full pass before the merge (decision 20.11.2026): its greens stand for the merge only
@@ -1736,6 +1749,10 @@ class UiRedGateTests(unittest.TestCase):
             "UI build red, groups skipped": (self.this_run(skipped["full"], skipped["small"], flow={"UI build": "failure"}),
                                              "UI flow / UI build: failure in this run"),
             "UI build red, no group job": (self.this_run(flow={"UI build": "failure"}), "UI flow / UI build: failure in this run"),
+            # No runner for the UI build: cancelled, without steps; its groups skipped (second review of Build 53,
+            # round 2, N5: no test held a cancelled job of the flow other than a group's).
+            "UI build without a runner": (self.this_run(skipped["full"], skipped["small"], flow={"UI build": "cancelled"}),
+                                          "UI flow / UI build: cancelled in this run"),
             "UI plan red": (self.this_run(flow={"UI plan (which groups run)": "failure"}),
                             "UI flow / UI plan (which groups run): failure in this run"),
         }
@@ -1825,6 +1842,29 @@ class UiRedGateTests(unittest.TestCase):
         self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), build]), 0)
         self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), dict(build, conclusion="failure")]), 1)
 
+
+    def test_the_fast_gate_counts_a_smoke_test_red_the_list_covers_as_reported(self):
+        # Second review of Build 53, round 2, N5: the smoke test is a group the fast gate checks; its red that the
+        # list covers is reported only, not "a group this gate does not check" (a false red).
+        key = ui_groups.Groups(TEST_ONLY).smoke_fingerprint()[:12]
+        verifier = FakeVerifier(dict(VERIFIER.commits, **{"b" * 40: (APP, TEST_ONLY_FPS, {"smoke": key})}))
+        smoke = dict(job("device", "failure", "failure", tests=key, job_id=302, end="2026-11-30T11:00:00Z"),
+                     started_at="2026-11-30T10:20:00Z",  # 40 minutes: not stopped by its time limit
+                     name=f"UI smoke test (fast gate) / UI smoke test, full flow and undo (quick) [smoke app {APP[:12]} tests {key}]")
+        build = {"id": 951, "name": "UI smoke test (fast gate) / UI build", "conclusion": "success", "run_attempt": 1,
+                 "status": "completed", "steps": [], "completed_at": "2026-11-30T10:10:00Z"}
+        here = run(self.TF, "b" * 40, [smoke, build], workflow="testflight.yml", created="2026-11-30T10:00:00Z")
+        if os.path.exists(self.output):
+            os.remove(self.output)
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = ui_evidence.gate(self.TF, call=fake_api([here], logs={302: self.LISTED.replace("UI_RESULT small", "UI_RESULT smoke")}),
+                                    verifier=verifier, tree=TEST_ONLY, now=WITHIN_WEEK, smoke_only=True,
+                                    ui_red="UI smoke test (fast gate)")
+        with open(self.output, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(code, 0, log.getvalue())
+        self.assertIn("smoke here (red, reported only)", text)
+        self.assertNotIn("which this gate does not check", log.getvalue())
     def test_the_command_line(self):
         for wrong in (["--pr"], ["--quick"], ["--core"], ["--stress-only", "--stress", "10000-15"]):
             with self.subTest(wrong), contextlib.redirect_stdout(io.StringIO()) as log:

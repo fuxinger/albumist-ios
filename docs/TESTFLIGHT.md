@@ -696,12 +696,15 @@ und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Ein
   Job, grün oder nur gemeldet; ein Grün aus einem anderen Lauf springt für sie nicht ein, und ein Rot ihres Schlüssels
   irgendwo hält weiter auf. Ohne das hätte ein Simulator, der nicht startet, ein Durchgang ohne Ergebnis, ein roter Bau
   oder ein Job ohne Mac über ein älteres Grün desselben Stands zum Upload geführt (nachgespielt auf Build 52). Ein Job
-  ohne Mac macht das Tor rot; `ui-requeue.yml` startet den Lauf dann mit diesem Job neu, denn das Tor urteilt nur. Vorher übersprang der Lauf das
+  ohne Mac macht das Tor rot, wenn GitHub den UI-Ablauf als `failure` meldet; meldet es ihn als `cancelled`, läuft das
+  Tor nicht, und es wird ebenso nichts hochgeladen. In beiden Fällen startet `ui-requeue.yml` den Lauf mit diesem Job
+  neu, denn das Tor urteilt nur. Vorher übersprang der Lauf das
   Tor bei jedem roten Gruppen-Job: Build 53 (Lauf 46803029597, kleines Tor) lud nichts hoch, obwohl der einzige Fehler
   von `flow-full` der Text eines Z38-Eintrags war; das Tor, für diesen Lauf nachgespielt, war grün. Der Lauf bleibt
   als Ganzes rot, denn der Gruppen-Job ist rot; ob hochgeladen wurde, zeigen der Upload-Job und der Tag
   `build-<Nummer>`, dessen Text die Gruppe „(red, reported only)“ nennt und am Ende „except the reds reported only“
-  sagt; die Prüfliste für Fuchs zu diesem Build nennt sie auch. Wiederholen hilft danach nicht, auch nicht nur für das
+  sagt; wer Fuchs den Build meldet, nennt sie auch in der 5-Minuten-Prüfliste dieses Builds (Projektvorgaben, „Vor
+  jedem Build“; „Prüfliste vor einem Build“ weiter unten). Wiederholen hilft danach nicht, auch nicht nur für das
   Tor oder den Upload (etwa wenn die API nicht antwortete oder ein Secret fehlte): Die früheren Versuche
   (`earlier_attempts.py`) zählen das Rot des Gruppen-Jobs als Test und halten den Upload auf. Dann einen neuen Lauf
   starten (Actions › TestFlight › Run workflow); der Tagesbuild startet auf demselben Commit keinen zweiten. Für den

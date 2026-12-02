@@ -294,8 +294,16 @@ class MacSideTests(unittest.TestCase):
             return 0, ""
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertTrue(ui_tests.end_preflight_app("4711", run, sleep=lambda s: None))
+            # The whole preflight, as in the red daily build: launched, survived, terminate timed out.
+            def preflight(cmd, **kw):
+                if cmd[:3] == ["xcrun", "simctl", "launch"]:
+                    return 0, "com.apple.Preferences: 4711\n"
+                if cmd[:3] == ["xcrun", "simctl", "terminate"]:
+                    return 124, "timed out"
+                return run(cmd, **kw)
+            self.assertTrue(ui_tests.mtc_preflight("U", "/R/lib.dylib", preflight, sleep=lambda s: None))
         self.assertIn(["kill", "-9", "4711"], calls)
+        self.assertFalse(running[0])
         self.assertIn("still ran after simctl terminate: killed", out.getvalue())
         # Ended by terminate, or the pid now belongs to another process: nothing is killed, nothing said.
         for answer in ((1, ""), (0, "/usr/libexec/other\n")):

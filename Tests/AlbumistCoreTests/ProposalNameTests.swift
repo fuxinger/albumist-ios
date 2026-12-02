@@ -47,14 +47,14 @@ extension ProposalCurationRuleTests {
         for (from, to) in stays { town += trip(&lib, Self.regensburgSpot, from: from, to: to, perDay: 4) }
         town += trip(&lib, Self.regensburgSpot, from: "2026-03-08", to: "2026-03-08", perDay: 14)
         let a = analysis(lib, places: townPlaces)
-        let engine = germanEngine { $0.places.includesCities = true }
+        let engine = germanEngine()
         let suggestions = engine.suggestions(for: a)
         #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
         let named = suggestions.open.filter { $0.title == "Regensburg" }
         #expect(named.count == 1, "\(named.map { "\($0.title) \($0.folderPath) \($0.assetIDs.count)" })")
         // The town's album stays: it holds every photo taken there.
         let album = try #require(named.first)
-        #expect(album.folderPath == ["Länder", "Deutschland"])
+        #expect(album.folderPath == ["Reisen", "Deutschland"])
         #expect(album.assetIDs == Set(town))
         // The stays are still trips of their own, and the album of the stays stands aside for the
         // town's album: its photos count as sorted with it.
@@ -62,8 +62,8 @@ extension ProposalCurationRuleTests {
         #expect(suggestions.standIns.contains { $0.suggestion == album.id && $0.reason == .samePhotos })
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
         // Without towns the album of the stays is the town's album, as before.
-        let plain = germanEngine().suggestions(for: a)
-        #expect(plain.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen"]])
+        let plain = germanEngine { $0.places.includesCities = false }.suggestions(for: a)
+        #expect(plain.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen", "Deutschland"]])
     }
 
     /// Routine visits to a town that went on to a village nearby (30 % of the photos): the
@@ -77,12 +77,13 @@ extension ProposalCurationRuleTests {
             _ = lib.daily(from: day, to: day, at: Self.villageSpot, perDay: 3, hour: 14)
         }
         let a = analysis(lib, places: townPlaces)
-        let plain = germanEngine().suggestions(for: a)
+        let plain = germanEngine { $0.places.includesCities = false }.suggestions(for: a)
         let visits = try #require(plain.open.first { $0.title == "Regensburg" }, "\(plain.open.map(\.title))")
-        #expect(visits.folderPath == ["Reisen"] && visits.assetIDs.count == 40)
-        let suggestions = germanEngine { $0.places.includesCities = true }.suggestions(for: a)
+        #expect(visits.folderPath == ["Reisen", "Deutschland"] && visits.assetIDs.count == 40)
+        let suggestions = germanEngine().suggestions(for: a)
         #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
-        #expect(suggestions.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Länder", "Deutschland"]])
+        #expect(suggestions.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen", "Deutschland"]])
+        #expect(suggestions.open.first { $0.title == "Regensburg" }?.kind == .placeCollection(.locality))
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
     }
 
@@ -101,9 +102,9 @@ extension ProposalCurationRuleTests {
         let a = analysis(lib, places: places + [(city, place("AT", "Österreich", "Salzburg", "Salzburg")),
                                                 (valley, place("AT", "Österreich", "Salzburg", "Saalbach-Hinterglemm")),
                                                 (vienna, place("AT", "Österreich", "Wien", "Wien"))])
-        let suggestions = germanEngine { $0.places.levels = PlaceSettings.Preset.countriesRegionsCities.levels }.suggestions(for: a)
+        let suggestions = germanEngine { $0.places.apply(.countriesRegionsCities) }.suggestions(for: a)
         #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
-        let places = suggestions.open.filter { $0.folderPath.first == "Länder" }
+        let places = suggestions.open.filter { $0.kind.area == .places && !$0.isMadeOfTrips(legacyTripFolder: "Reisen") }
         #expect(places.filter { $0.title.hasPrefix("Salzburg") }.map(\.title).sorted() == ["Salzburg (Region)", "Salzburg (Stadt)"],
                 "\(places.map { "\($0.title) \($0.kind) \($0.assetIDs.count)" })")
         #expect(places.filter { $0.title.hasPrefix("Wien") }.map(\.title) == ["Wien"], "\(places.map(\.title))")
@@ -146,9 +147,9 @@ extension ProposalCurationRuleTests {
         _ = trip(&lib, saxony, from: stays[3].0, to: stays[3].1, perDay: 6)
         let a = analysis(lib, places: places + [(hesse, place("DE", "Deutschland", "Hessen", "Neustadt")),
                                                 (saxony, place("DE", "Deutschland", "Sachsen", "Neustadt"))])
-        let suggestions = germanEngine { $0.places.includesCities = true }.suggestions(for: a)
+        let suggestions = germanEngine().suggestions(for: a)
         #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
-        let towns = suggestions.open.filter { $0.kind == .placeCollection(.locality) && $0.folderPath.first == "Länder" }
+        let towns = suggestions.open.filter { $0.kind == .placeCollection(.locality) && $0.folderPath == ["Reisen", "Deutschland"] }
         #expect(Set(towns.map(\.title)) == ["Neustadt (Hessen)", "Neustadt (Sachsen)"], "\(towns.map(\.title))")
     }
 }

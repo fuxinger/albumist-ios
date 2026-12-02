@@ -65,6 +65,8 @@ public struct PlanReceipt: Hashable, Sendable {
     public let originalCopiesCreated = 0
     /// Titles of the folders the plan created.
     public var createdFolders: [String]
+    /// The same folders, as "Neue Ordner" names them (`ChangePlan.newFolderGroups`).
+    public var newFolders: [NewFolderGroup]
     /// Distinct reasons of failed or skipped steps.
     public var problems: [String]
     /// Steps whose outcome the library did not confirm.
@@ -83,6 +85,7 @@ public struct PlanReceipt: Hashable, Sendable {
 
         var folderTitles: [String: (title: String, parent: FolderRef)] = [:]
         var created: [String] = []
+        var createdKeys = Set<String>()
         var albumKeys: [String: (title: String, parent: FolderRef)] = [:]
         var order: [String] = []
         var lines: [String: Album] = [:]
@@ -144,7 +147,10 @@ public struct PlanReceipt: Hashable, Sendable {
             switch step.operation {
             case let .createFolder(key, title, parent):
                 folderTitles[key] = (title, parent)
-                if done && !(record?.adoptedKeys.contains(key) ?? false) { created.append(title) }
+                if done && !(record?.adoptedKeys.contains(key) ?? false) {
+                    created.append(title)
+                    createdKeys.insert(key)
+                }
 
             case let .createAlbum(key, title, parent):
                 albumKeys[key] = (title, parent)
@@ -216,6 +222,7 @@ public struct PlanReceipt: Hashable, Sendable {
         photosAdded = addedPhotos.count
         albumsExtended = extended.count
         createdFolders = created
+        newFolders = plan.newFolderGroups(made: createdKeys)
         self.problems = problems
     }
 

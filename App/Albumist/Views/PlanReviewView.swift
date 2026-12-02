@@ -374,7 +374,9 @@ struct PlanReviewView: View {
                       title: Text("Fehlendes erneut versuchen"))
         }
         Card {
-            if summary.newFolders > 0 { row("folder.badge.plus", "Neue Ordner", summary.newFolders) }
+            if summary.newFolders > 0 {
+                row("folder.badge.plus", "Neue Ordner", summary.newFolders, detail: NewFolderLine.text(facts.newFolders))
+            }
             row("rectangle.stack.badge.plus", "Neue Alben", summary.newAlbums)
             if summary.extendedAlbums > 0 { row("plus.rectangle.on.rectangle", "Ergänzte Alben", summary.extendedAlbums) }
             row("photo", "Betroffene Fotos und Videos", summary.distinctAssets)
@@ -661,14 +663,20 @@ struct PlanReviewView: View {
     }
 
     /// One line of the summary. Icons share one width so the titles line up.
-    private func row(_ symbol: String, _ title: LocalizedStringKey, _ value: Int) -> some View {
+    /// `detail`: a second line under the title (the names of the new folders, draft A102).
+    private func row(_ symbol: String, _ title: LocalizedStringKey, _ value: Int, detail: String? = nil) -> some View {
         HStack(spacing: Theme.Spacing.m) {
             Image(systemName: symbol)
                 .foregroundStyle(Theme.accent)
                 .frame(width: iconWidth)
                 .accessibilityHidden(true)
                 .hiddenAtAccessibilitySizes()
-            Text(title)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(.noteText)
+                }
+            }
             Spacer(minLength: Theme.Spacing.s)
             Text(value.formatted()).monospacedDigit().font(.body.weight(.semibold))
         }

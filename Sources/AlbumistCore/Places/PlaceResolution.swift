@@ -39,7 +39,7 @@ public struct PlaceResolutionPolicy: Hashable, Sendable {
     }
 
     public init(settings: OrganizationSettings) {
-        var deepest = settings.places.levels.max() ?? .country
+        var deepest = settings.places.albumLevels.max() ?? .country
         if settings.enabledAreas.contains(.trips) { deepest = max(deepest, .locality) }
         self.init(
             deepestLevel: deepest,

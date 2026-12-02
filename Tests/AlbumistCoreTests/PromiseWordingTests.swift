@@ -5,8 +5,9 @@ import Testing
 /// What Albumist promises, against what it does (decisions Fuchs 18.11.2026, reviews P2-03,
 /// P3-02, G7-01). Place names come from Apple's map service, chosen on the first start (E30-20), so
 /// "Nichts wird hochgeladen" became "Kein Foto wird hochgeladen", and the onboarding says in one
-/// sentence what leaves the device. Only country albums are made by default, so the store
-/// texts say "Länder, auf Wunsch auch Städte".
+/// sentence what leaves the device. Since E30-23 (2.12.2026) every trip lies in its country's
+/// folder, towns of several visits get albums and whole countries only on request, so the store
+/// texts say "Ein Ordner für jedes Land".
 @Suite("Promise wording")
 struct PromiseWordingTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -177,9 +178,9 @@ struct PromiseWordingTests {
                                            "only coordinates and the language for place names, no photos and no names", "IP address",
                                            "The copy contains no photos and no recognized text; it is protected like your backup."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesDE) – das kannst du in der App ausschalten.",
-                                         "<h3>Länder, auf Wunsch auch Städte</h3>"]),
+                                         "<h3>Ein Ordner für jedes Land</h3>"]),
         ("website/pages/en/index.html", ["No photo is ever uploaded.", "\(placeNamesEN); you can turn this off in the app.",
-                                         "<h3>Countries, and cities if you like</h3>"]),
+                                         "<h3>A folder for every country</h3>"]),
         ("website/pages/de/support.html", ["Nein, kein Foto wird hochgeladen.", "Nur f\(placeNamesDE.dropFirst()) – das kannst du in der App unter"]),
         ("website/pages/en/support.html", ["No, no photo is ever uploaded.", "Only f\(placeNamesEN.dropFirst()); you can turn this off in the app under"]),
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten"]),
@@ -223,16 +224,35 @@ struct PromiseWordingTests {
         }
     }
 
-    @Test func storeTextsPromiseCountriesAndCitiesOnlyOnRequest() throws {
-        #expect(PlaceSettings().levels == [.country], "the default stays: countries only")
-        let de = try Self.text("docs/launch/APP_STORE_DE.md"), en = try Self.text("docs/launch/APP_STORE_EN.md")
-        #expect(de.contains("LÄNDER, AUF WUNSCH AUCH STÄDTE"))
-        #expect(!de.contains("in Ländern und Städten"))
-        #expect(en.contains("CITIES IF YOU LIKE"))
-        #expect(!en.contains("in countries and cities automatically"))
-        for page in ["website/pages/de/index.html", "website/pages/en/index.html"] {
-            let html = try Self.text(page)
-            #expect(!html.contains("Länder, Städte,") && !html.contains("countries, cities,"), "\(page)")
+    /// E30-23 (Fuchs 2.12.2026): every trip is an album in its country's folder, towns visited
+    /// several times get albums of their own, a country's album only comes with its switch. The
+    /// store and the website say so, and none of them still promises country albums by default.
+    @Test func storeTextsPromiseWhatTheDefaultsMake() throws {
+        let places = PlaceSettings()
+        #expect(places.includesCities && !places.includesCountries, "the defaults since E30-23: towns on, countries on request")
+        #expect(places.albumLevels == [.locality])
+        var said: [String: String] = [:]
+        for (path, heading) in [("docs/launch/APP_STORE_DE.md", "**Beschreibung**"), ("docs/launch/APP_STORE_EN.md", "**Description**")] {
+            // The description itself: the notes around it quote the old wording.
+            let parts = try Self.flat(path).components(separatedBy: heading)
+            try #require(parts.count == 2, "\(path)")
+            let blocks = parts[1].components(separatedBy: "```")
+            try #require(blocks.count > 2, "\(path)")
+            said[path] = blocks[1]
+        }
+        for path in ["website/pages/de/index.html", "website/pages/en/index.html"] { said[path] = try Self.flat(path) }
+        let de = said["docs/launch/APP_STORE_DE.md", default: ""], en = said["docs/launch/APP_STORE_EN.md", default: ""]
+        #expect(de.contains("EIN ORDNER FÜR JEDES LAND In Fotos liegen deine Reisen im Ordner ihres Landes."))
+        #expect(de.contains("Städte, in denen du mehrmals warst, bekommen ein eigenes Album, auf Wunsch auch ganze Länder."))
+        #expect(en.contains("A FOLDER FOR EVERY COUNTRY In Photos, your trips sit in their country’s folder."))
+        #expect(en.contains("Cities you’ve visited more than once get their own album, and whole countries can too, if you like."))
+        let wrong = ["LÄNDER, AUF WUNSCH AUCH STÄDTE", "Alben für Länder an, auf Wunsch auch für Städte", "in Ländern und Städten",
+                     "Länder (auf Wunsch auch Städte)", "Länder, auf Wunsch auch Städte", "im Album ihres Landes",
+                     "CITIES IF YOU LIKE", "albums for countries, and for cities if you like", "in countries and cities automatically",
+                     "countries (and cities if you like)", "Countries, and cities if you like", "in their country’s album"]
+        for (path, text) in said.sorted(by: { $0.key < $1.key }) {
+            for phrase in wrong { #expect(!text.contains(phrase), "\(path): \(phrase)") }
+            #expect(!text.contains("Länder, Städte,") && !text.contains("countries, cities,"), "\(path)")
         }
     }
 }

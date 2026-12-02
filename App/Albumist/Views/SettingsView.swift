@@ -43,7 +43,21 @@ struct SettingsView: View {
             Section {
                 ForEach(OrganizationArea.available) { area in
                     Toggle(isOn: areaBinding(area, \.enabledAreas)) {
-                        Label { Text(area.title) } icon: { Image(systemName: area.symbol).foregroundStyle(area.tint) }
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(area.title)
+                                if area == .trips {
+                                    Text("Jede Reise wird ein Album im Ordner ihres Landes.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.noteText)
+                                }
+                            }
+                        } icon: {
+                            Image(systemName: area.symbol).foregroundStyle(area.tint)
+                        }
+                    }
+                    if area == .places && model.settings.enabledAreas.contains(.places) {
+                        PlaceAlbumSwitches()
                     }
                 }
             } header: {
@@ -81,18 +95,6 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.rootFolder.label")
                 }
                 .labeledContentStyle(FieldRowStyle())
-                if model.settings.enabledAreas.contains(.places) {
-                    // Off by default: a trip would otherwise bring a country, two cities and
-                    // itself as four albums (usability test 14.11.2026).
-                    Toggle(isOn: $model.settings.places.includesCities) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Städte als eigene Alben")
-                            Text("Zum Beispiel Rom und Florenz zusätzlich zu Italien.")
-                                .font(.footnote)
-                                .foregroundStyle(.noteText)
-                        }
-                    }
-                }
                 Toggle("Foto in mehreren Alben erlauben", isOn: $model.settings.allowMultipleAssignments)
             }
 
@@ -269,6 +271,56 @@ struct SettingsView: View {
                 if keyPath == \OrganizationSettings.enabledAreas && !on { model.settings.primaryAreas.remove(area) }
             }
         )
+    }
+}
+
+/// The two kinds of place albums, under "Länder und Orte" (E30-23, draft A102 of 2.12.2026):
+/// towns of several visits are on from the start, a country's album only on request. Each lines
+/// up with the area's name above it (the icon's room stays empty). A town's name comes from
+/// Apple: without "Orte online genauer bestimmen" the iPhone knows countries and regions only,
+/// so the switch shows off, greyed, and says why; the choice stays stored for when it is on.
+private struct PlaceAlbumSwitches: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let online = model.settings.privacy.allowOnlineGeocoding
+        Toggle(isOn: online ? $model.settings.places.includesCities : .constant(false)) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Städte als eigene Alben")
+                    Group {
+                        if online {
+                            Text("Für Städte, in denen du mehrmals warst. Nie für dein Zuhause.")
+                        } else {
+                            Text("Braucht „Orte online genauer bestimmen“ unter Datenschutz.")
+                        }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.noteText)
+                }
+            } icon: {
+                spacer
+            }
+        }
+        .disabled(!online)
+        Toggle(isOn: $model.settings.places.includesCountries) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Länder als eigene Alben")
+                    Text("Alle Fotos eines Landes in einem Album, zusätzlich zu den Reisen.")
+                        .font(.footnote)
+                        .foregroundStyle(.noteText)
+                }
+            } icon: {
+                spacer
+            }
+        }
+    }
+
+    /// The room of the area's icon, empty, so the switches read as part of "Länder und Orte".
+    private var spacer: some View {
+        Image(systemName: OrganizationArea.places.symbol).hidden()
     }
 }
 

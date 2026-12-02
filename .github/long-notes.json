@@ -109,11 +109,6 @@
     },
     {
       "file": "App/Albumist/Views/TripWorkshopView.swift",
-      "starts": "Ein Teil hat weniger als # Fotos mit Ort. Er",
-      "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
-    },
-    {
-      "file": "App/Albumist/Views/TripWorkshopView.swift",
       "starts": "Hat Albumist hier zwei Reisen zusammengefasst",
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },

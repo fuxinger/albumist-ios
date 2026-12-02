@@ -99,6 +99,12 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
     public var isSensitive: Bool
     /// Personal places and groups must be named by the user before an album is created (§4.3, §4.4).
     public var requiresUserName: Bool
+    /// A place album: whether it is made of trips (`ProposalEngine.collection`: the place of
+    /// repeated trips or of routine visits, "Tegernsee") or of the photos taken at the place
+    /// (`ProposalEngine.placeProposals`). Both lie in "Reisen" since 2.12.2026 (E30-23), so the
+    /// folder no longer tells them apart. Nil for other suggestions and for place albums stored
+    /// before (`isMadeOfTrips(legacyTripFolder:)`).
+    public var madeOfTrips: Bool?
 
     public init(
         id: AlbumistID,
@@ -113,7 +119,8 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         placeKeys: [PlaceKey] = [],
         coverAssetID: AssetID? = nil,
         isSensitive: Bool = false,
-        requiresUserName: Bool = false
+        requiresUserName: Bool = false,
+        madeOfTrips: Bool? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -128,6 +135,15 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         self.coverAssetID = coverAssetID ?? Self.cover(for: id, from: assetIDs)
         self.isSensitive = isSensitive
         self.requiresUserName = requiresUserName
+        self.madeOfTrips = madeOfTrips
+    }
+
+    /// The album of several trips to one place (`madeOfTrips`). A place album stored before
+    /// 2.12.2026 has no mark: then the trips' place lay directly in "Reisen" (`legacyTripFolder`,
+    /// `Labels.folder(for: .trips)`) and every other place album in "Länder".
+    public func isMadeOfTrips(legacyTripFolder: String) -> Bool {
+        guard case .placeCollection = kind else { return false }
+        return madeOfTrips ?? (folderPath.first == legacyTripFolder)
     }
 
     /// A cover of its own for every suggestion, the same in every run. The smallest id was the

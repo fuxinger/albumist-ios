@@ -1220,7 +1220,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                "of a TestFlight run checks that again)."]
     elif left:
         md += ["", f"Not chosen: {', '.join(left)}."]
-    if only and len(only) < len(names):
+    if only and len(set(only)) < len(names):
         md += ["", f"Not chosen: {', '.join(n for n in names if n not in only)}."]
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     red, red_text = known_red(decisions or [])

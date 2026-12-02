@@ -70,8 +70,10 @@ run-name: >-
 #      gate runs the UI flow with groups "auto" (input ui_groups): only the groups that have no
 #      green result yet for exactly this app and their own test code (the owner's rule 17.11.: a
 #      test-only change reruns only the groups it touches, any app change everything; ui.yml "UI
-#      plan"); the small gate runs its two groups. "Repeats and flaky tests" then counts the
-#      simulator repeats and the flaky tests of all three in one table.
+#      plan"); the small gate plans "auto flow-full contrast" (E30-33 (1), P1): of its two groups
+#      only those without a green for exactly this app and test code run, the gate checks both.
+#      "Repeats and flaky tests" then counts the simulator repeats and the flaky tests of all
+#      three in one table.
 #   3b. UI gate (Linux): every UI group of the gate must be green for exactly this app
 #      fingerprint and its own test fingerprint, from this run or an earlier one, and none may be
 #      red for that pair (a red is fixed, never re-run to green; .github/scripts/ui_evidence.py
@@ -274,7 +276,7 @@ jobs:
     with:
       release: true
       quick: false
-      # Big gate: auto or all (input ui_groups); small gate: its two groups (job check).
+      # Big gate: auto or all (input ui_groups); small gate: "auto flow-full contrast" (job check, P1).
       groups: ${{ needs.check.outputs.ui_groups }}
 
   ui-fast:

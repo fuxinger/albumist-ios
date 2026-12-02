@@ -969,6 +969,12 @@ class CommandTests(unittest.TestCase):
         summary = self.read(self.summary)
         self.assertIn("Not run again: device", summary)
         self.assertIn("Not chosen: full, other.", summary)
+        # A name given twice is one choice: the summary still names the groups not chosen (second check P1, K5).
+        os.remove(self.output)
+        os.remove(self.summary)
+        self.assertEqual(self.plan("auto device device small small", self.NIGHT)[0], 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["small"])
+        self.assertIn("Not chosen: full, other.", self.read(self.summary))
         # Every named group green: nothing runs (the placeholder), and the gate takes the earlier green.
         os.remove(self.output)
         self.assertEqual(self.plan("auto device", self.NIGHT)[0], 0)

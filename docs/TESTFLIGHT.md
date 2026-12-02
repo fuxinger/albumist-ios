@@ -430,7 +430,8 @@ Testcode gibt.
   in beiden Modi. Für die Freigabe eines Commits, der nur schnelle Läufe hat: „UI flow“ von
   Hand ohne `quick` starten; dann laufen alle Gruppen ohne volles Grün für diesen Stand.
 - Von Hand: Actions > **UI flow** > Run workflow, Feld **groups**: `auto` (Vorgabe), `all`
-  (alle Gruppen) oder Gruppennamen (`large-library contrast flow-other device flow-full`), und
+  (alle Gruppen), Gruppennamen (`large-library contrast flow-other device flow-full`) oder
+  `auto` mit Namen (von diesen nur die, die `auto` laufen ließe; so plant das kleine Tor, P1), und
   **quick** (aus = voller Lauf). In **TestFlight** gibt es dafür **ui_groups** (`auto` oder
   `all`); TestFlight läuft immer voll.
 
@@ -924,15 +925,24 @@ von #74, #75 und #79, Minute für Minute nachgespielt).
 - **Grenzen**: Der Wächter schaut höchstens 72 Minuten (GitHubs längste gesehene Wartezeit bis „not acquired“: 70,6
   Minuten, 46724749468). Er liest höchstens 100-mal (rund einmal je Minute, dazu die Anmerkungen verlorener Gruppen)
   und hört auf, wenn weniger als 500 Abfragen der Stunde übrig sind; die Pläne und Urteile anderer Läufe behalten ihre.
-  Nach drei Fehlern hintereinander, am Zeitlimit oder bei einer Matrix, die er nicht Byte für Byte wiederfindet: kein
-  Ersatz und eine Warnung `UI_REPLACE_UNCHECKED`. Der Wächter wird nie selbst rot.
+  Nach drei Fehlern hintereinander, ohne übrige Abfragen oder bei einer Matrix, die er nicht Byte für Byte
+  wiederfindet: kein Ersatz und eine Warnung `UI_REPLACE_UNCHECKED`. Am Zeitlimit ebenso, außer eine Gruppe ist schon
+  verloren: Dann ersetzt er die bis dahin verlorenen Gruppen (eine Welle) und nennt die noch wartenden, ohne sie zu
+  ersetzen (Zweitprüfung Z28, K5). Der Wächter wird nie selbst rot.
+- **Auch bei schon rotem Urteil** (Grenze, Zweitprüfung Z28, M1; Befund Z99): Der Wächter fragt nicht, ob das Urteil
+  ohnehin rot wird („UI known red“, Linux-Kerntests erst nach dem Planen rot). Er ersetzt dann wie sonst, so wie dort
+  auch die übrigen Gruppen weiterlaufen: Ihr Grün kann ein späterer Lauf mit derselben App und denselben Tests
+  übernehmen. Das kostet im seltenen Fall „rot und ohne Mac“ eine Gruppenlaufzeit; ein neuer Push bricht den Lauf ab.
 - **Schalter**: Die Repository-Variable `UI_REPLACE_LOST` mit dem Wert `off` (Settings > Secrets and variables >
   Actions > Variables) schaltet den Ersatz ab; dann gilt nur der alte Weg. Gedacht für den Fall, dass der erste echte
-  Ersatz danebengeht.
+  Ersatz danebengeht. Er wirkt auf jeden Wächter, der danach startet; ein Wächter, der schon läuft, ersetzt noch
+  (`ui-replace` liest den Schalter nicht; Zweitprüfung Z28, K8).
 - **Preis**: Der Lauf zeigt rot (der Job ohne Mac bleibt „cancelled“), auch wenn „UI verdict (full)“ grün ist; das
   Merge-Tor ist allein das Urteil. „Re-run failed jobs“ von Hand lässt die ersetzte Gruppe ein zweites Mal laufen (es
-  nimmt jeden abgebrochenen Job); besser einzelne Jobs neu starten. Dasselbe tut ein Neustart durch `ui-requeue.yml`
-  wegen eines anderen Jobs ohne Mac (etwa core-macos); seine Zeile nennt diese Gruppen („also again …“).
+  nimmt jeden abgebrochenen Job); besser einzelne Jobs neu starten (auch das nimmt die Jobs mit, die von ihm abhängen:
+  „UI build“ neu gestartet startet alle Gruppen neu). Dasselbe tut ein Neustart durch `ui-requeue.yml` wegen eines
+  anderen Jobs ohne Mac (etwa core-macos); seine Zeile nennt diese Gruppen („also again …“). Das kostet die Minuten der
+  Gruppe noch einmal, und ein Rot dort hält das Urteil rot, auch gegen das Grün des Ersatzes (Befund Z99).
 - **Ab wann**: Die Jobs in `ui.yml` wirken im Lauf jedes Pull Requests, dessen Merge-Stand sie enthält. Die neue
   Neustart-Regel wirkt erst ab main (wie oben).
 
@@ -1075,7 +1085,11 @@ Mac, während der frühere 46748528487 auch noch wartete.
   Läufe ohne Mac-Job, Dependabot, Forks (deren Lauf wartet selbst aber auf seine Reihe), die Nachtläufe (Zeitplan oder
   Taktgeber), Mac-Proben, CI, ein überholter Lauf desselben Zweigs und Läufe geschlossener Pull Requests. **Wartet**
   heißt: ein Mac-Job hat noch keinen Mac (eine Gruppe, die der Lauf selbst mit `max-parallel` zurückhält, zählt nicht),
-  sein Planen oder sein UI-Build läuft noch, oder deren Mac-Jobs sind noch nicht gelistet (bis 2 Min.).
+  sein Planen oder sein UI-Build läuft noch, deren Mac-Jobs sind noch nicht gelistet (bis 2 Min.), oder eine Gruppe
+  bekam keinen Mac und ihr Ersatz kommt noch (Z28: solange `ui-watch` läuft oder vor höchstens 2 Min. grün endete).
+  Grenze: Verliert eine Gruppe ihren Mac, während ihr UI-Build noch läuft, ist `ui-watch` noch nicht gelistet (er
+  wartet auf den Build), und der Lauf gilt bis dahin nicht als wartend; ein späterer voller Lauf kann dann vor dem
+  Ersatz Macs bekommen (Zweitprüfung Z28, K4; Befund Z99, nur Reihenfolge, kein Tor).
 - **Linux danach noch einmal** (Schritt „Linux checks of this commit again (after the Mac queue)“, `linux_gate.py
   --wait 0`): Ein Lauf kann bis 90 Min. warten, lang genug für die Linux-Kerntests seines Commits. Sind sie bis dahin
   rot, scheitert der Plan-Job und kein Mac startet (A71, CLAUDE.md Regel 9; Zweitprüfung M2). Ein Abruf, kein Warten;
@@ -1281,12 +1295,18 @@ Jobs davor brauchen sie nicht.
 **Tagesbuild übernimmt ein Grün** (E30-33 (1), P1, Fuchs 2.12.2026 „Ja, alle drei“): Bis dahin liefen `flow-full` und
 `contrast` in jedem Tagesbuild neu, auch wenn genau dieser Stand im vollen Lauf seines Pull Requests schon grün war
 (rund 60 Mac-Minuten je Build; in den 7 Tagen bis 2.12. hätten 5 von 8 Tagesbuilds alles übernehmen können, 1 einen
-Teil; Gegenprüfung `PRUEFER-P1.md`). Seitdem plant der UI-Ablauf des kleinen Tors `auto flow-full contrast`
+Teil; nachgespielt an den Tagesbuilds 46 bis 53). Seitdem plant der UI-Ablauf des kleinen Tors `auto flow-full contrast`
 (`ui_evidence.py plan`): Es läuft nur die der zwei Gruppen, die für genau diese App und ihren Testcode kein Grün hat
 oder dafür rot war. Das UI-Tor prüft beide wie vorher, aus diesem Lauf oder einem früheren; Härtetest,
 Release-Kurztest und Upload-Bedingungen bleiben. Laufen beide nicht, plant der UI-Ablauf nichts, und kein Mac startet
-für ihn. Wackelnde Tests sollen die Läufe der Pull Requests und die Nachtläufe finden, nicht der Build für Fuchs; das
-große Tor übernimmt ein Grün so schon seit 20.11.
+für ihn. Das große Tor übernimmt ein Grün so schon seit 20.11.
+
+Restgefahr (Zweitprüfung P1, M1; Befund Z100): Der Tagesbuild war bis dahin eine zweite Stichprobe dieser zwei Gruppen.
+Nachts laufen sie nicht (der einzige nächtliche UI-Lauf ist `large-library`), also sieht ein Test, der nur manchmal
+scheitert, nach P1 nur noch den vollen Lauf seines Pull Requests; ist der grün, übernimmt der Tagesbuild. Ein Grün
+zählt nur, wenn das UI-Tor den Commit des früheren Laufs holen kann (`git fetch`); scheitert das Holen, meldet das Tor
+„no green full result“ und einen grünen Job, „whose name does not match its commit“, und der Tagesbuild ist rot ohne
+Testfehler. Das ist Technik (ein Download): „Re-run failed jobs“ für das UI-Tor (Zweitprüfung P1, K1).
 
 Builds aus dem kleinen und dem schnellen Tor sperrt App Store Connect für externe Tester und die Einreichung: der
 Export setzt bei beiden `testFlightInternalTestingOnly` (beim kleinen Tor seit 1.12.2026, A85, Prüfbefund P-01; vorher

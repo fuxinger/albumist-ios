@@ -30,7 +30,8 @@ anchors, as ui-late). The rules, all failing closed (in doubt no replacement, an
   6. Limits: it watches LIMIT seconds (72 min, more than GitHub's 70.6) from its start, reads at most MAX_CALLS times,
      and stops when fewer than RESERVE calls of the hour are left (mac_queue.RESERVE: the plans and verdicts of other
      runs keep theirs) or after GIVE_UP failed reads in a row. Each of these is a counted warning UI_REPLACE_UNCHECKED
-     and no replacement.
+     and no replacement, but for the time limit after a loss: then the groups lost by then are replaced as one wave
+     (UI_LOST_REPLACED) and those still waiting for a Mac are named, not replaced.
   7. Never red: every path ends with exit 0 and the two outputs; a replacement or none is decided by `count`.
 
 Outputs (GITHUB_OUTPUT): matrix ({"include": [...]}, the placeholder entry "none" when nothing is replaced: an empty

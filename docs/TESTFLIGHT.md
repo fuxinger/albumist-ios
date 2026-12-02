@@ -732,6 +732,36 @@ Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):
 - Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
   `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
 
+### Härtung von Urteil und Läufer (BAU-LISTE Punkt 6, 2.12.2026)
+
+Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac-Ausgaben getestet, grüner und roter Fall
+(Z26). Sie macht das Urteil strenger, mit einer Ausnahme (Ü3), die aus einem Rot nur „kein Ergebnis“ macht, nie ein Grün.
+
+- **Exit 0 nur mit passendem Log (A103 Nr. 15, B-R1-13):** Endet xcodebuild mit 0, gilt der Durchgang nur dann als
+  grün, wenn sein Log keinen gescheiterten Test, keine gescheiterte Testgruppe, kein „TEST FAILED“, keine gezählten
+  Fehler und keinen unbeendeten Test zeigt (`ui_tests.zero_exit_red`); sonst ist er rot und wird nicht wiederholt.
+  Erwartete Fehler (XCTExpectFailure) zählen nicht. Eine echte Mac-Ausgabe, in der XCTExpectFailure griff, fehlt noch
+  (in 137 UI-Job-Logs vom 1. und 2.12. griff keins sichtbar). Ein gezählter Fehler bei Exit 0 kann es aber nicht geben:
+  Dann wäre die Testgruppe gescheitert, und xcodebuild endete mit 65.
+- **Letzter Blick (Ü5):** Nach dem Ende des Durchgangs liest die Rechte-Wache das Log ein letztes Mal, damit auch Fehler
+  der letzten Sekunden als `UI_LIVE` im Job-Log stehen.
+- **Bildtest-Zeilen (Z45):** Der englische App-Test-Schritt von core-macos (`ci.yml`, `ui.yml`) zeigt die
+  `SCREEN_`-Zeilen der Bildtests (bis zu 500) nach dem großen Auszug; sein Exit-Status bleibt der von xcodebuild.
+- **Kein klebendes Rot nach einem Abbruch in einer erlaubten Wiederholung (Ü3):** Hat `ui_tests.py` einen Durchgang als
+  Technik beurteilt (`UI_VERDICT <Gruppe> <Durchgang>: retry`), läuft er noch einmal; die Fehlerzeilen, die er davor
+  spiegelte, sind kein Ergebnis. Wird der Lauf in der Wiederholung abgebrochen, zählen vor der letzten solchen Zeile nur
+  fail-Urteile, danach jede Fehlerzeile (`ui_evidence.red_in_log`). Abnahme an fünf echten Logs (`fixtures/ue3`):
+  142475965033 und 142051210038 kein Ergebnis; 143161634032, 142024654336 und 141964601547 rot.
+- **Einstellungen nach dem Vorlauf beendet (Z106):** Der Vorlauf des Main-Thread-Prüfers (`ui_tests.mtc_preflight`)
+  startet die Einstellungen-App. Hing danach `simctl terminate` (3 von 23 Läufen), blieb sie vorn, und die App startete
+  mit dem Rücksprung „◀ Settings“ in der Statusleiste. Jetzt prüft der Vorlauf, ob der Prozess noch läuft, und beendet
+  ihn dann hart (`UI_MTC_PREFLIGHT ... still ran after simctl terminate: killed`). Ob das den einmaligen Fund „Element
+  has no description“ ohne Element auf der Startseite erklärt (Tagesbuild 46916890340), ist offen: Im Mac-Beweis
+  46948729946 kam er in 24 Prüfungen der Startseite nicht wieder, auch nicht mit dem Rücksprung.
+- **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
+  `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
+  Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
+
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
 **1. „UI verdict (full)“ auf jedem Pull Request.** Bis S7 hatten `ci.yml`, `ui.yml` und

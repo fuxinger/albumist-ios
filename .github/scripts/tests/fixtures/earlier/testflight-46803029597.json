@@ -1,0 +1,1403 @@
+{
+ "what": "Build 53 (TestFlight daily build, 2.12.2026), attempt 1: flow-full red in Run UI tests (a Z38 text, reported only), no upload.",
+ "source": "GET actions/runs/46803029597/attempts/1/jobs?per_page=100, read 2.12.2026 about 19:30 UTC; cut as in testflight-44202320389.json.",
+ "answers": {
+  "actions/runs/46803029597/attempts/1/jobs": {
+   "total_count": 29,
+   "jobs": [
+    {
+     "id": 143194021036,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Upload setup",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:30:23Z",
+     "completed_at": "2026-12-02T03:30:30Z",
+     "runner_id": 1000006611,
+     "runner_name": "GitHub Actions 1000006611",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:24Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:25Z"
+      },
+      {
+       "name": "Upload setup checked",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:26Z"
+      },
+      {
+       "name": "Not uploaded by this run yet",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:27Z"
+      },
+      {
+       "name": "Choose the gate",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:28Z"
+      },
+      {
+       "name": "Fast gate allowed for these changes",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T03:30:28Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:28Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:28Z"
+      }
+     ]
+    },
+    {
+     "id": 143194088037,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Release build smoke test (UI)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:30:33Z",
+     "completed_at": "2026-12-02T04:06:49Z",
+     "runner_id": 1000006613,
+     "runner_name": "GitHub Actions 1000006613",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:34Z"
+      },
+      {
+       "name": "Note when the job started",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:35Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:35Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:38Z"
+      },
+      {
+       "name": "Boot simulator (in the background)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:48Z"
+      },
+      {
+       "name": "Install XcodeGen",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:49Z"
+      },
+      {
+       "name": "Build for testing (Release)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:49Z"
+      },
+      {
+       "name": "Wait for the simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:59:49Z"
+      },
+      {
+       "name": "Built tests present",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:59:50Z"
+      },
+      {
+       "name": "Run UI tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:59:51Z"
+      },
+      {
+       "name": "No test result (simulator or XCTest failed in every pass)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:06:13Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:06:14Z"
+      },
+      {
+       "name": "Upload results",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:06:16Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:06:16Z"
+      },
+      {
+       "name": "Wait before the second try of the retry record",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:06:18Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary (second try)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:06:18Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:06:18Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:06:20Z"
+      }
+     ]
+    },
+    {
+     "id": 143194088165,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Thread Sanitizer / Thread Sanitizer, core (Linux)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:30:33Z",
+     "completed_at": "2026-12-02T04:21:38Z",
+     "runner_id": 1000006612,
+     "runner_name": "GitHub Actions 1000006612",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:33Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:34Z"
+      },
+      {
+       "name": "Address space for TSan",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:36Z"
+      },
+      {
+       "name": "Start the swift container",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:36Z"
+      },
+      {
+       "name": "Install SQLite headers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:03Z"
+      },
+      {
+       "name": "Build the core and its tests with Thread Sanitizer",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:12Z"
+      },
+      {
+       "name": "Core tests with Thread Sanitizer",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:39:19Z"
+      },
+      {
+       "name": "Thread Sanitizer reports",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:35Z"
+      },
+      {
+       "name": "Upload log",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:35Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:36Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:36Z"
+      }
+     ]
+    },
+    {
+     "id": 143194088390,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:30:33Z",
+     "completed_at": "2026-12-02T03:41:01Z",
+     "runner_id": 1000006614,
+     "runner_name": "GitHub Actions 1000006614",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:34Z"
+      },
+      {
+       "name": "Initialize containers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:37Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:02Z"
+      },
+      {
+       "name": "Install SQLite headers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:06Z"
+      },
+      {
+       "name": "Build the core and its tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:13Z"
+      },
+      {
+       "name": "Build and test",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:35:43Z"
+      },
+      {
+       "name": "Load test (20,000 and 100,000 photos, time and memory limits)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:38:07Z"
+      },
+      {
+       "name": "Time limits reported",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:40:56Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:40:56Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:40:56Z"
+      },
+      {
+       "name": "Stop containers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:40:56Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:40:57Z"
+      }
+     ]
+    },
+    {
+     "id": 143194088459,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / App rules and strings",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:30:33Z",
+     "completed_at": "2026-12-02T03:31:23Z",
+     "runner_id": 1000006615,
+     "runner_name": "GitHub Actions 1000006615",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:34Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:34Z"
+      },
+      {
+       "name": "Navigation rule",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:36Z"
+      },
+      {
+       "name": "Spinner rule",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:37Z"
+      },
+      {
+       "name": "Privacy manifest rule",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:37Z"
+      },
+      {
+       "name": "Secondary text rule",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:38Z"
+      },
+      {
+       "name": "One filled main button per page",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:38Z"
+      },
+      {
+       "name": "Every UI string has English",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:40Z"
+      },
+      {
+       "name": "Code map lists every Swift file",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:40Z"
+      },
+      {
+       "name": "CI scripts (unit tests)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:30:40Z"
+      },
+      {
+       "name": "Time limits only loosened with an entry",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:19Z"
+      },
+      {
+       "name": "SwiftLint only loosened with an entry",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:20Z"
+      },
+      {
+       "name": "Test-plan map names real tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:20Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:20Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:31:20Z"
+      }
+     ]
+    },
+    {
+     "id": 143194090156,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / Changes",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T03:30:31Z",
+     "completed_at": "2026-12-02T03:30:31Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143194090277,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI smoke test (fast gate)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T03:30:31Z",
+     "completed_at": "2026-12-02T03:30:31Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143194090691,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / Simulator app for browser testing",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T03:30:31Z",
+     "completed_at": "2026-12-02T03:30:31Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143194090913,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T03:30:31Z",
+     "completed_at": "2026-12-02T03:30:31Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143194091092,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / SwiftLint",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T03:30:31Z",
+     "completed_at": "2026-12-02T03:30:31Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143198514432,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tests / iOS build and tests (macOS)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T03:41:04Z",
+     "completed_at": "2026-12-02T04:21:34Z",
+     "runner_id": 1000006616,
+     "runner_name": "GitHub Actions 1000006616",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:05Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:06Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:10Z"
+      },
+      {
+       "name": "Install XcodeGen",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:27Z"
+      },
+      {
+       "name": "Generate Xcode project",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:29Z"
+      },
+      {
+       "name": "Pick simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:29Z"
+      },
+      {
+       "name": "Build app and its tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:41:29Z"
+      },
+      {
+       "name": "App icon compiled",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:43:59Z"
+      },
+      {
+       "name": "Build UI tests",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T03:44:01Z"
+      },
+      {
+       "name": "Build the core and its tests (macOS)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:44:01Z"
+      },
+      {
+       "name": "Core tests (macOS)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:48:58Z"
+      },
+      {
+       "name": "Time limits reported",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:53:59Z"
+      },
+      {
+       "name": "Fresh simulator (erased and booted)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T03:53:59Z"
+      },
+      {
+       "name": "Build and test app",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:02:34Z"
+      },
+      {
+       "name": "Screen images in German",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:09:51Z"
+      },
+      {
+       "name": "StoreKit daemon log",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:17:08Z"
+      },
+      {
+       "name": "Export strings for translation",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:17:08Z"
+      },
+      {
+       "name": "Upload strings",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:20:56Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:20:58Z"
+      },
+      {
+       "name": "Upload logs",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:09Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:12Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:14Z"
+      }
+     ]
+    },
+    {
+     "id": 143215096346,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Stress pass / Stress plan (key, reuse)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T04:21:37Z",
+     "completed_at": "2026-12-02T04:24:01Z",
+     "runner_id": 1000006619,
+     "runner_name": "GitHub Actions 1000006619",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:38Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:40Z"
+      },
+      {
+       "name": "Key of this pass and whether it runs",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:49Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:23:59Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:23:59Z"
+      }
+     ]
+    },
+    {
+     "id": 143215096435,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI plan (which groups run)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T04:21:37Z",
+     "completed_at": "2026-12-02T04:21:50Z",
+     "runner_id": 1000006620,
+     "runner_name": "GitHub Actions 1000006620",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:37Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:39Z"
+      },
+      {
+       "name": "Documentation only?",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:21:47Z"
+      },
+      {
+       "name": "Plan the UI groups",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:47Z"
+      },
+      {
+       "name": "Linux checks of this commit",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:21:48Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:48Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:21:48Z"
+      }
+     ]
+    },
+    {
+     "id": 143215098220,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / Dependabot: UI by hand",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T04:21:35Z",
+     "completed_at": "2026-12-02T04:21:35Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143215198663,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T04:22:28Z",
+     "completed_at": "2026-12-02T04:25:55Z",
+     "runner_id": 1000006621,
+     "runner_name": "GitHub Actions 1000006621",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:22:28Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:22:30Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:22:34Z"
+      },
+      {
+       "name": "Install XcodeGen",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:22:40Z"
+      },
+      {
+       "name": "Build for testing",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:22:41Z"
+      },
+      {
+       "name": "Upload build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:25:48Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:25:51Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:25:51Z"
+      }
+     ]
+    },
+    {
+     "id": 143215200045,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T04:21:50Z",
+     "completed_at": "2026-12-02T04:21:50Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143215200517,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T04:21:50Z",
+     "completed_at": "2026-12-02T04:21:50Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143215201367,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI known red (verdict will be red)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T04:21:50Z",
+     "completed_at": "2026-12-02T04:21:50Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143216073477,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Stress pass / UI stress 10000 photos [stress-10000-15 app 9ea256c463da tests da768803d7b6]",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T04:24:04Z",
+     "completed_at": "2026-12-02T05:08:57Z",
+     "runner_id": 1000006622,
+     "runner_name": "GitHub Actions 1000006622",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:05Z"
+      },
+      {
+       "name": "Size of this pass",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:06Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:06Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:10Z"
+      },
+      {
+       "name": "Boot simulator (in the background)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:22Z"
+      },
+      {
+       "name": "Install XcodeGen",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:23Z"
+      },
+      {
+       "name": "Build for testing",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:24:24Z"
+      },
+      {
+       "name": "Wait for the simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:34:06Z"
+      },
+      {
+       "name": "Stress run",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:34:07Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:08:17Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:08:19Z"
+      },
+      {
+       "name": "Upload results",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:08:21Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:08:32Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:08:34Z"
+      }
+     ]
+    },
+    {
+     "id": 143216838205,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI full flow, video, atlas and library [flow-full app 9ea256c463da tests 6a4d04085ab1]",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-12-02T04:26:45Z",
+     "completed_at": "2026-12-02T05:01:12Z",
+     "runner_id": 1000006623,
+     "runner_name": "GitHub Actions 1000006623",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:46Z"
+      },
+      {
+       "name": "Note when the job started",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:48Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:48Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:53Z"
+      },
+      {
+       "name": "Boot simulator (in the background)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:27:10Z"
+      },
+      {
+       "name": "Download build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:27:11Z"
+      },
+      {
+       "name": "Unpack build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:27:12Z"
+      },
+      {
+       "name": "Wait for the simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:27:13Z"
+      },
+      {
+       "name": "Built tests present",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:32:05Z"
+      },
+      {
+       "name": "Run UI tests",
+       "status": "completed",
+       "conclusion": "failure",
+       "started_at": "2026-12-02T04:32:14Z"
+      },
+      {
+       "name": "No test result (simulator or XCTest failed in every pass)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T05:00:18Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:18Z"
+      },
+      {
+       "name": "Upload video of the sorting show",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:19Z"
+      },
+      {
+       "name": "Upload test output",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:22Z"
+      },
+      {
+       "name": "Upload results",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:24Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:42Z"
+      },
+      {
+       "name": "Wait before the second try of the retry record",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T05:00:43Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary (second try)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T05:00:43Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:43Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:00:44Z"
+      }
+     ]
+    },
+    {
+     "id": 143216838245,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI one accessibility audit of the main screens (small iPhone) [contrast app 9ea256c463da tests 733ef400ddfb]",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T04:25:59Z",
+     "completed_at": "2026-12-02T04:50:50Z",
+     "runner_id": 1000006624,
+     "runner_name": "GitHub Actions 1000006624",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:00Z"
+      },
+      {
+       "name": "Note when the job started",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:02Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:02Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:06Z"
+      },
+      {
+       "name": "Boot simulator (in the background)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:18Z"
+      },
+      {
+       "name": "Download build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:19Z"
+      },
+      {
+       "name": "Unpack build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:24Z"
+      },
+      {
+       "name": "Wait for the simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:26:25Z"
+      },
+      {
+       "name": "Built tests present",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:30:16Z"
+      },
+      {
+       "name": "Run UI tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:30:16Z"
+      },
+      {
+       "name": "No test result (simulator or XCTest failed in every pass)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:50:16Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:50:17Z"
+      },
+      {
+       "name": "Upload video of the sorting show",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:50:19Z"
+      },
+      {
+       "name": "Upload test output",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:50:19Z"
+      },
+      {
+       "name": "Upload results",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:50:21Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:50:21Z"
+      },
+      {
+       "name": "Wait before the second try of the retry record",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:50:23Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary (second try)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-02T04:50:23Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:50:23Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T04:50:24Z"
+      }
+     ]
+    },
+    {
+     "id": 143216840363,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T04:25:56Z",
+     "completed_at": "2026-12-02T04:25:56Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143231038162,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI summary (retries and flaky tests)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:01:12Z",
+     "completed_at": "2026-12-02T05:01:12Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143231038528,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI flow / UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick && !inputs.night)) && 'quick') || ((((((github.event_name == 'schedule') || inputs.night)) && 'night') || 'full'))))) }})",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:01:12Z",
+     "completed_at": "2026-12-02T05:01:12Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143234185010,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Repeats and flaky tests (UI flow and stress pass)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T05:09:00Z",
+     "completed_at": "2026-12-02T05:10:03Z",
+     "runner_id": 1000006626,
+     "runner_name": "GitHub Actions 1000006626",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:09:01Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:09:02Z"
+      },
+      {
+       "name": "Download retry records",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:09:04Z"
+      },
+      {
+       "name": "Count repeats and flaky tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:09:05Z"
+      },
+      {
+       "name": "UI history of the last 7 days",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:09:05Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:10:00Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-02T05:10:00Z"
+      }
+     ]
+    },
+    {
+     "id": 143234186692,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Stress pass / UI stress verdict",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:08:58Z",
+     "completed_at": "2026-12-02T05:08:58Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143234187198,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "UI gate (every group of the gate green for this app and its test code)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:08:58Z",
+     "completed_at": "2026-12-02T05:08:58Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143234187261,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Tag the TestFlight build",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:08:58Z",
+     "completed_at": "2026-12-02T05:08:58Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 143234187442,
+     "run_id": 46803029597,
+     "run_attempt": 1,
+     "name": "Archive and upload to TestFlight",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T05:08:58Z",
+     "completed_at": "2026-12-02T05:08:58Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    }
+   ]
+  }
+ }
+}

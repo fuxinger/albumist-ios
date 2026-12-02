@@ -208,13 +208,35 @@ struct UITestHelperSourceTests {
     /// "Alle Länder als Liste" sits in the map's sheet, over which the app's bars are still in the
     /// tree: the walk's `tap` took it for a button under the tab bar, swiped the sheet past it and
     /// tapped the map above the sheet (UI run 46569163299, en xxxl dark, "Not opened: atlas").
-    /// XCTest scrolls the sheet to it itself.
+    /// XCTest scrolls the sheet to it itself (`tapOverMap`, before 1.12.2026 `tapInMapSheet`).
     @Test func theMapSheetsButtonIsScrolledToByXCTest() throws {
         let walk = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
-        #expect(walk.contains("tapInMapSheet(app.buttons[\"worldmap.countryList\"], \"\\(tag) open atlas\", timeout: 30)"))
+        #expect(walk.contains("tapOverMap(app.buttons[\"worldmap.countryList\"], \"\\(tag) open atlas\", timeout: 30)"))
         #expect(!walk.contains("tap(app.buttons[\"worldmap.countryList\"]"), "the sheet's button goes through the bar-swiping tap again")
-        let helper = try #require(AppSource.body(of: "private func tapInMapSheet(", in: walk))
+        let helper = try #require(AppSource.body(of: "private func tapOverMap(", in: walk))
         #expect(helper.contains("element.tap()") && !helper.contains("swipe"), "\(helper)")
+    }
+
+    /// The map in Apple's audit (senior reviews 3 and 4, PR #66): the trips are several
+    /// "worldmap.trip" rows, and a query without `.firstMatch` ended test6 with "Multiple matching
+    /// elements found" right after the map (contrast run 46717633414). The film is audited from a
+    /// row's "Abspielen" (A69) when the first trip tells its photos as a story: run 46725039833
+    /// opened Kyoto, a trip in one town, and never reached the film. Over the map every tap goes
+    /// straight to its element: `tap` took the story's "Schließen" for a button under a bar and
+    /// dragged for 30 s.
+    @Test func theMapsAuditTakesTheFirstMatchAndReachesTheFilm() throws {
+        let walk = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
+        let map = try #require(AppSource.body(of: "private func auditMap(", in: walk))
+        let film = try #require(AppSource.body(of: "private func auditFilm(", in: walk))
+        let story = try #require(AppSource.body(of: "private func auditStory(", in: walk))
+        let queries = [map, film, story].flatMap { $0.matches(of: /\["worldmap\.[a-z.]+"\](\.firstMatch)?/) }
+        #expect(queries.count >= 8, "the map's steps query fewer elements than they did: check this test (\(queries.count))")
+        let single = queries.filter { $0.1 == nil }.map { String($0.0) }
+        #expect(single.isEmpty, "a query without .firstMatch: \(single)")
+        #expect(map.contains("\"worldmap.trip.play\"") && map.contains("auditFilm("), "the film is not reached when the first trip is a story")
+        for body in [map, film, story] {
+            #expect(!body.contains(" tap(") && !body.contains("(tap("), "a tap over the map goes through the bar-swiping tap")
+        }
     }
 
     /// The large library's atlas entry is the last card of a long start page: `reach` swipes it

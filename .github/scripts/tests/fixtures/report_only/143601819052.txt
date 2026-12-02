@@ -1,0 +1,4 @@
+2026-12-02T16:23:02.1070630Z UI_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/DeviceConditionUITests.swift:531: error: -[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked] : failed - No screen with photo access after the grant from the Mac
+2026-12-02T16:26:17.0812360Z UI_LIVE Test Case '-[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked]' failed (747.425 seconds).
+2026-12-02T16:38:56.5121820Z /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/DeviceConditionUITests.swift:531: error: -[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked] : failed - No screen with photo access after the grant from the Mac
+2026-12-02T16:38:57.2713130Z Test Case '-[AlbumistUITests.DeviceConditionUITests test09_PhotoAccessDeniedLimitedAndRevoked]' failed (747.425 seconds).

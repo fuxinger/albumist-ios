@@ -33,7 +33,9 @@ struct UnlockButton: View {
                 if let price = purchases.displayPrice {
                     Text("Für \(price) freischalten")
                 }
-            case .loadingPrice:
+            case .loadingPrice, .unavailable:
+                // `.unavailable` (I-13) comes only with a wait passed in (`waitedForPrice`), which the
+                // purchase screens of E30-21 bring; until then it never occurs here.
                 HStack(spacing: Theme.Spacing.s) {
                     ProgressView().tint(prominent ? Theme.onAccent : nil)
                         .accessibilityHidden(true) // the text beside it says what runs

@@ -10,6 +10,9 @@
       the owner of the build names it in that build's 5-minute checklist (docs/TESTFLIGHT.md). The text carries no warning of its own. A build of the small gate (the daily build for the
       owner, testflight.yml gate small) says so in that last line: it is for the owner's own
       iPhone, not for testers (the owner's decision 10 of 18.11.2026).
+      A build of the gate fast or owner says so too; an owner build (uploaded on the owner's word without a
+      new test in its run) adds a line with what he accepted although it was not green (--accepted, from
+      the UI gate's owner_gate.py).
   python3 testflight_notes.py upload --notes ... --build 28 --sha ... --bundle-id app.albumist.ios [--gate small]
       Waits (bounded) until App Store Connect knows the build, then writes the text into the
       build's German beta localization (creates it if missing). Same API key as the upload, in
@@ -39,10 +42,15 @@ LIMIT = 4000
 SMALL_GATE = "Täglicher Build mit kleinem Tor: nur für dich, nicht an Tester weitergeben"
 # Last line of a fast-gate build (testflight.yml, gate fast, 26.11.2026).
 FAST_GATE = "Schnell-Build, nur intern: nur für dich, nie an externe Tester oder in den App Store"
-GATE_LINES = {"small": SMALL_GATE, "fast": FAST_GATE}
+# Last line of an owner build (testflight.yml, gate owner: the owner's word of 2.12.2026, E30-36).
+OWNER_GATE = ("Direkt-Build auf dein Wort, nur intern: kein neuer Test in diesem Lauf; Bedienungsdurchgang und "
+              "10.000-Fotos-Test dieses App-Stands waren in einem früheren Lauf grün")
+# Then, when he accepted something that was not green (input owner_accepts), its words.
+OWNER_ACCEPTED = "Auf dein Wort angenommen, obwohl nicht grün: "
+GATE_LINES = {"small": SMALL_GATE, "fast": FAST_GATE, "owner": OWNER_GATE}
 
 
-def render(notes_path, build, sha, gate="big"):
+def render(notes_path, build, sha, gate="big", accepted=""):
     with open(notes_path, encoding="utf-8") as f:
         source = f.read()
     match = re.search(r"<!--\s*testflight:start\s*-->(.*?)<!--\s*testflight:end\s*-->", source, re.S)
@@ -57,6 +65,9 @@ def render(notes_path, build, sha, gate="big"):
         lines.append(line.rstrip())
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     footer = f"\n\nBuild {build} · {sha[:7]}" + (f"\n{GATE_LINES[gate]}" if gate in GATE_LINES else "")
+    words = accepted.replace(",", " ").split() if gate == "owner" else []
+    if words:
+        footer += f"\n{OWNER_ACCEPTED}{', '.join(words)}"
     if len(text) + len(footer) > LIMIT:
         text = text[: LIMIT - len(footer) - 1].rstrip() + "…"
     return text + footer
@@ -104,7 +115,7 @@ def call(method, path, body=None, **params):
 
 
 def upload(args):
-    text = render(args.notes, args.build, args.sha, args.gate)
+    text = render(args.notes, args.build, args.sha, args.gate, args.accepted)
     print("WHAT_TO_TEST\n" + text + "\n")
     deadline = time.monotonic() + args.wait_minutes * 60
     last_error = ""
@@ -156,11 +167,13 @@ def main():
     parser.add_argument("--sha", required=True)
     parser.add_argument("--bundle-id", default="app.albumist.ios")
     parser.add_argument("--wait-minutes", type=float, default=40)
-    parser.add_argument("--gate", choices=["big", "small", "fast"], default="big",
-                        help="the gate the build passed (testflight.yml); small names it in the last line")
+    parser.add_argument("--gate", choices=["big", "small", "fast", "owner"], default="big",
+                        help="the gate the build passed (testflight.yml); small, fast and owner name it in the last line")
+    parser.add_argument("--accepted", default="",
+                        help="owner build: what the owner accepted although it was not green (a line of its own)")
     args = parser.parse_args()
     if args.command == "text":
-        print(render(args.notes, args.build, args.sha, args.gate))
+        print(render(args.notes, args.build, args.sha, args.gate, args.accepted))
         return 0
     return upload(args)
 

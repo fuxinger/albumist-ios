@@ -1,0 +1,45 @@
+2026-12-02T10:37:07.3821870Z UI_PASS_TIME flow-full first 1741 s (exit 0)
+2026-12-02T10:37:07.4992170Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' started.
+2026-12-02T10:37:08.9806110Z A11Y_ISSUE overview | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:08.9806640Z A11Y_ISSUE overview | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:10.8973980Z A11Y_ISSUE suggestions | type 1 | Contrast failed | label 'Auswählen' | 9 | id 'suggestions.select' | 273,65 108x36
+2026-12-02T10:37:11.3488390Z A11Y_ISSUE suggestion detail | type 1 | Contrast failed | label 'Kyoto, Oktober 2024' | 48 | id '' | 72,73 127x20
+2026-12-02T10:37:11.9492200Z A11Y_ISSUE suggestion photos | type 1 | Contrast failed | label 'Kyoto, Oktober 2024' | 48 | id '' | 118,73 166x20
+2026-12-02T10:37:14.4793030Z A11Y_ISSUE plan | type 1 | Contrast failed | label 'Florenz, September 2022' | 48 | id '' | 116,780 198x20
+2026-12-02T10:37:14.4793700Z A11Y_ISSUE plan | type 1 | Contrast failed | label 'Neu' | 48 | id '' | 116,821 23x14
+2026-12-02T10:37:14.4794690Z A11Y_ISSUE plan | type 1 | Contrast failed | label '11 Fotos' | 48 | id '' | 147,820 53x15
+2026-12-02T10:37:15.8804540Z A11Y_ISSUE receipt | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:15.8804960Z A11Y_ISSUE receipt | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:15.8805340Z A11Y_ISSUE receipt | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:16.1221370Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' passed (506.910 seconds).
+2026-12-02T10:37:16.1221880Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' started.
+2026-12-02T10:37:20.2501510Z A11Y_ISSUE add to album | type 1 | Contrast failed | label 'Anlegen …' | 9 | id 'addToAlbum.create' | 286,188 80x20
+2026-12-02T10:37:20.2533860Z A11Y_ISSUE add to album | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:20.2534400Z A11Y_ISSUE add to album | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:21.7530670Z A11Y_ISSUE ignore note | type 1 | Contrast failed | label 'Auswählen' | 9 | id '' | 273,66 108x36
+2026-12-02T10:37:21.7531590Z A11Y_ISSUE ignore note | type 1 | Contrast failed | label 'Widerrufen' | 9 | id 'ignore.undo' | 289,735 80x44
+2026-12-02T10:37:21.7532560Z A11Y_ISSUE ignore note | type 1 | Contrast failed | label '2 Fotos ignoriert' | 48 | id '' | 33,747 145x18
+2026-12-02T10:37:21.7533680Z A11Y_ISSUE ignore note | type 1 | Contrast failed | label 'Sonntag, 12. Mai 2024' | 48 | id '' | 16,770 178x20
+2026-12-02T10:37:21.7534400Z A11Y_ISSUE ignore note | type 1 | Contrast failed | label '4 Fotos' | 48 | id '' | 334,772 52x18
+2026-12-02T10:37:23.9316280Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' passed (462.031 seconds).
+2026-12-02T10:37:23.9317040Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' started.
+2026-12-02T10:37:25.3242510Z A11Y_ISSUE interrupted card | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:25.3242990Z A11Y_ISSUE interrupted card | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:26.0282880Z A11Y_ISSUE kept receipt | type 1 | Contrast failed | label '-' | 0 | id '-' | -
+2026-12-02T10:37:26.0283570Z A11Y_ISSUE kept receipt | type 1 | Contrast failed | label 'Der Vorgang wurde unterbrochen.' | 48 | id '' | 16,855 370x52
+2026-12-02T10:37:26.7934840Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' passed (168.745 seconds).
+2026-12-02T10:37:26.7935400Z 	 Executed 3 tests, with 0 failures (0 unexpected) in 1137.685 (1137.895) seconds
+2026-12-02T10:37:26.7935840Z Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' started.
+2026-12-02T10:37:26.7961040Z Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' passed (139.704 seconds).
+2026-12-02T10:37:26.7961600Z Test Case '-[AlbumistUITests.PerformanceUITests test2_LibraryScroll]' started.
+2026-12-02T10:37:26.7988890Z Test Case '-[AlbumistUITests.PerformanceUITests test2_LibraryScroll]' passed (65.655 seconds).
+2026-12-02T10:37:26.7989390Z Test Case '-[AlbumistUITests.PerformanceUITests test3_AnalysisTime]' started.
+2026-12-02T10:37:26.8002400Z Test Case '-[AlbumistUITests.PerformanceUITests test3_AnalysisTime]' passed (207.079 seconds).
+2026-12-02T10:37:26.8004380Z 	 Executed 3 tests, with 0 failures (0 unexpected) in 412.439 (412.474) seconds
+2026-12-02T10:37:26.8005870Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test4_SettingsAboutShowsTheAppsIconAndName]' started.
+2026-12-02T10:37:27.0256390Z Test Case '-[AlbumistUITests.ShowAndHandwritingUITests test4_SettingsAboutShowsTheAppsIconAndName]' passed (57.195 seconds).
+2026-12-02T10:37:27.0258470Z 	 Executed 1 test, with 0 failures (0 unexpected) in 57.195 (57.205) seconds
+2026-12-02T10:37:27.0259730Z 	 Executed 7 tests, with 0 failures (0 unexpected) in 1607.319 (1607.581) seconds
+2026-12-02T10:37:27.0261300Z 	 Executed 7 tests, with 0 failures (0 unexpected) in 1607.319 (1607.585) seconds
+2026-12-02T10:37:27.0262160Z ** TEST EXECUTE SUCCEEDED **
+2026-12-02T10:37:27.0262710Z UI_VERDICT flow-full first: pass

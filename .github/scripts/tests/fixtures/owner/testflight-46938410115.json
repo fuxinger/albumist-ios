@@ -1,0 +1,431 @@
+{
+ "_comment": "GitHub's answers for TestFlight run 46938410115 (owner build 57, gate owner, 2.12.2026, commit 459c024f, the same app 87a0f9f964b7), cut as above: no test job ran (Tests, Thread Sanitizer, the Release smoke test, the UI flow and the stress pass skipped); its UI gate took flow-full and the stress pass of run 46916890340 and did not see the red contrast (second review of 2.12.2026, S1).",
+ "run": {
+  "id": 46938410115,
+  "run_number": 57,
+  "run_attempt": 1,
+  "name": "TestFlight owner build (no new test, internal only)",
+  "display_title": "TestFlight owner build (no new test, internal only)",
+  "event": "workflow_dispatch",
+  "status": "completed",
+  "conclusion": "success",
+  "head_sha": "459c024f05ce3a78028bb7041102d250dad8e306",
+  "head_branch": "main",
+  "path": ".github/workflows/testflight.yml",
+  "created_at": "2026-12-02T18:19:01Z",
+  "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115",
+  "head_repository": {
+   "full_name": "fuxinger/albumist-ios"
+  }
+ },
+ "jobs": [
+  {
+   "id": 143669215837,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Upload setup",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T18:22:54Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669215837",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-02T18:22:55Z",
+     "completed_at": "2026-12-02T18:22:56Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-02T18:22:56Z",
+     "completed_at": "2026-12-02T18:23:00Z"
+    },
+    {
+     "name": "Upload setup checked",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-02T18:23:00Z",
+     "completed_at": "2026-12-02T18:23:01Z"
+    },
+    {
+     "name": "Not uploaded by this run yet",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4,
+     "started_at": "2026-12-02T18:23:01Z",
+     "completed_at": "2026-12-02T18:23:02Z"
+    },
+    {
+     "name": "Choose the gate",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5,
+     "started_at": "2026-12-02T18:23:02Z",
+     "completed_at": "2026-12-02T18:23:02Z"
+    },
+    {
+     "name": "Fast gate allowed for these changes",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 6,
+     "started_at": "2026-12-02T18:23:02Z",
+     "completed_at": "2026-12-02T18:23:02Z"
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12,
+     "started_at": "2026-12-02T18:23:02Z",
+     "completed_at": "2026-12-02T18:23:02Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13,
+     "started_at": "2026-12-02T18:23:02Z",
+     "completed_at": "2026-12-02T18:23:02Z"
+    }
+   ]
+  },
+  {
+   "id": 143669384875,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "UI gate (every group of the gate green for this app and its test code)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T18:23:07Z",
+   "completed_at": "2026-12-02T18:23:59Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669384875",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-02T18:23:07Z",
+     "completed_at": "2026-12-02T18:23:08Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-02T18:23:08Z",
+     "completed_at": "2026-12-02T18:23:20Z"
+    },
+    {
+     "name": "UI groups green for this app and test code",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-02T18:23:20Z",
+     "completed_at": "2026-12-02T18:23:56Z"
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6,
+     "started_at": "2026-12-02T18:23:56Z",
+     "completed_at": "2026-12-02T18:23:56Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7,
+     "started_at": "2026-12-02T18:23:56Z",
+     "completed_at": "2026-12-02T18:23:56Z"
+    }
+   ]
+  },
+  {
+   "id": 143669448780,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "UI flow",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:23:09Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669448780",
+   "steps": []
+  },
+  {
+   "id": 143669454451,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Release build smoke test (UI)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:23:10Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669454451",
+   "steps": []
+  },
+  {
+   "id": 143669458135,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Tests",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:23:10Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669458135",
+   "steps": []
+  },
+  {
+   "id": 143669462793,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "UI smoke test (fast gate)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:23:10Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669462793",
+   "steps": []
+  },
+  {
+   "id": 143669468676,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Thread Sanitizer",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:23:10Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143669468676",
+   "steps": []
+  },
+  {
+   "id": 143670108157,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Archive and upload to TestFlight",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T18:26:53Z",
+   "completed_at": "2026-12-02T18:48:06Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143670108157",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-02T18:26:54Z",
+     "completed_at": "2026-12-02T18:26:54Z"
+    },
+    {
+     "name": "App Store Connect secrets present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-02T18:26:54Z",
+     "completed_at": "2026-12-02T18:26:55Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-02T18:26:55Z",
+     "completed_at": "2026-12-02T18:26:58Z"
+    },
+    {
+     "name": "Not uploaded by this run yet",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4,
+     "started_at": "2026-12-02T18:26:58Z",
+     "completed_at": "2026-12-02T18:26:59Z"
+    },
+    {
+     "name": "Earlier attempts of this run",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 5,
+     "started_at": "2026-12-02T18:26:59Z",
+     "completed_at": "2026-12-02T18:26:59Z"
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6,
+     "started_at": "2026-12-02T18:26:59Z",
+     "completed_at": "2026-12-02T18:27:03Z"
+    },
+    {
+     "name": "Paths",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7,
+     "started_at": "2026-12-02T18:27:03Z",
+     "completed_at": "2026-12-02T18:27:03Z"
+    },
+    {
+     "name": "Install XcodeGen",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8,
+     "started_at": "2026-12-02T18:27:03Z",
+     "completed_at": "2026-12-02T18:27:04Z"
+    },
+    {
+     "name": "Generate Xcode project",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9,
+     "started_at": "2026-12-02T18:27:04Z",
+     "completed_at": "2026-12-02T18:27:04Z"
+    },
+    {
+     "name": "Archive (unsigned; signed for the App Store during export)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10,
+     "started_at": "2026-12-02T18:27:04Z",
+     "completed_at": "2026-12-02T18:34:15Z"
+    },
+    {
+     "name": "Archive of the tested commit",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11,
+     "started_at": "2026-12-02T18:34:15Z",
+     "completed_at": "2026-12-02T18:34:16Z"
+    },
+    {
+     "name": "App Store Connect key",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12,
+     "started_at": "2026-12-02T18:34:16Z",
+     "completed_at": "2026-12-02T18:34:16Z"
+    },
+    {
+     "name": "Upload to TestFlight",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13,
+     "started_at": "2026-12-02T18:34:16Z",
+     "completed_at": "2026-12-02T18:37:11Z"
+    },
+    {
+     "name": "Set \"Was testen\" for this build",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14,
+     "started_at": "2026-12-02T18:37:11Z",
+     "completed_at": "2026-12-02T18:47:58Z"
+    },
+    {
+     "name": "App Store Connect addresses of the website",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15,
+     "started_at": "2026-12-02T18:47:58Z",
+     "completed_at": "2026-12-02T18:48:00Z"
+    },
+    {
+     "name": "Remove key",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16,
+     "started_at": "2026-12-02T18:48:00Z",
+     "completed_at": "2026-12-02T18:48:00Z"
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 32,
+     "started_at": "2026-12-02T18:48:00Z",
+     "completed_at": "2026-12-02T18:48:01Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 33,
+     "started_at": "2026-12-02T18:48:01Z",
+     "completed_at": "2026-12-02T18:48:05Z"
+    }
+   ]
+  },
+  {
+   "id": 143670270216,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Stress pass",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:24:12Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143670270216",
+   "steps": []
+  },
+  {
+   "id": 143671248273,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Repeats and flaky tests (UI flow and stress pass)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "started_at": "2026-12-02T18:25:28Z",
+   "completed_at": "2026-12-02T18:23:04Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143671248273",
+   "steps": []
+  },
+  {
+   "id": 143687030041,
+   "run_id": 46938410115,
+   "run_attempt": 1,
+   "name": "Tag the TestFlight build",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T18:48:09Z",
+   "completed_at": "2026-12-02T18:48:13Z",
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/46938410115/job/143687030041",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-02T18:48:09Z",
+     "completed_at": "2026-12-02T18:48:10Z"
+    },
+    {
+     "name": "Tag build-57",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-02T18:48:10Z",
+     "completed_at": "2026-12-02T18:48:12Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-02T18:48:12Z",
+     "completed_at": "2026-12-02T18:48:12Z"
+    }
+   ]
+  }
+ ]
+}

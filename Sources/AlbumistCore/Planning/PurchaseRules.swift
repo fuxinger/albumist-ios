@@ -100,13 +100,29 @@ public enum PurchaseRules {
     /// of "Freischalten" followed by "Der Kauf ist gerade nicht verfügbar" (App Review 2.1).
     public enum UnlockButton: Hashable, Sendable {
         case loadingPrice, buy, purchasing
+        /// No price came within `priceWaitLimit` (A101 I-13, 2.12.2026: without the agreement for
+        /// paid apps the App Store hands out no product, also in TestFlight, and the button said
+        /// "Preis wird geladen …" for good). It says the purchase is not available right now; a
+        /// tap loads the price again (`tapLoadsPrice`). The loading goes on meanwhile, and a price
+        /// that comes turns it into `buy`.
+        case unavailable
 
-        public var isEnabled: Bool { self == .buy }
+        /// Whether it can be tapped.
+        public var isEnabled: Bool { self == .buy || self == .unavailable }
+        /// A tap loads the price again instead of buying.
+        public var tapLoadsPrice: Bool { self == .unavailable }
     }
 
-    public static func unlockButton(hasPrice: Bool, isPurchasing: Bool) -> UnlockButton {
+    /// Seconds the button waits for a price before it says the purchase is not available (I-13):
+    /// under the 10 seconds no display may stand still while work goes on.
+    public static let priceWaitLimit = 8
+
+    /// - Parameter waitedForPrice: seconds since the button began to wait for a price (since it
+    ///   appeared, or since a tap loaded the price again).
+    public static func unlockButton(hasPrice: Bool, isPurchasing: Bool, waitedForPrice: Double = 0) -> UnlockButton {
         if isPurchasing { return .purchasing }
-        return hasPrice ? .buy : .loadingPrice
+        if hasPrice { return .buy }
+        return waitedForPrice >= Double(priceWaitLimit) ? .unavailable : .loadingPrice
     }
 
     /// Seconds before the next try to load the price (offline at the start): 2, 4, 8, … 30.

@@ -420,6 +420,9 @@ jobs:
           # "[SKTestSession] Error saving configuration file: ... SKInternalErrorDomain" names no
           # "error:" and stayed in the artifact, where it cannot be read when the download fails.
           grep -E "error:|warning: .*Albumist|test host signed ad hoc|STOREKIT|SKTestSession|SKInternalErrorDomain|StoreKitServiceError|Test Suite|Test case|Executed|TAXONOMY|VISION_IDENTIFIERS|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -3000
+          # Z45 (2.12.2026): the picture tests' own lines on a budget of their own (SCREEN_FAIL names the text that is cut
+          # and where). The grep above has none of them; the build log is an artifact the container cannot load.
+          grep -E "SCREEN_" ../build-log.txt | grep -v "/SourcePackages/" | tail -500
           # Z10: a refund the test session did not record is called once more, counted, never silent.
           n=$(grep -c "STOREKIT_REFUND_REISSUED" ../build-log.txt || true)
           if [ "${n:-0}" -gt 0 ]; then

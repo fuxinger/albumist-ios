@@ -168,6 +168,7 @@ final class AccessibilityUITests: XCTestCase {
     /// the small iPhone with Reduce Motion: German, light, default text size, and English, dark,
     /// the largest accessibility size (as test1-3 audited them before S5). Each time the start
     /// page after the analysis, an area's suggestions and one suggestion, the starter plan, the
+    /// map "Deine Welt" with a trip and its film or photo story (`auditMap`, 1.12.2026), the
     /// atlas, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
     /// simulator (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
     /// The audit's retry rule is the one of CLAUDE.md (`afterTwoHangs`, `contrastHangRetry`).
@@ -386,7 +387,8 @@ final class AccessibilityUITests: XCTestCase {
         // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
         // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
         if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
-           tapInMapSheet(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
+           auditMap(tag, english: english),
+           tapOverMap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
            opened(app.navigationBars[w.atlas], "\(tag) atlas") {
             // pacing: the map draws before the audit; opened() checked the atlas screen
             sleep(3)
@@ -1149,6 +1151,7 @@ final class AccessibilityUITests: XCTestCase {
             reason = Self.reasonWithoutElement(type, summary: summary, barOverContent: barOverContent)
         }
         let line = "\(screen) | audit \(Self.name(of: type)) | \(summary) | label '\(label)' | \(place)"
+        printInternals(of: issue, screen: screen)
         if let reason {
             print("A11Y_WARN \(line) | \(reason)")
         } else if type == .contrast {
@@ -1158,6 +1161,13 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// What XCTest keeps of a finding without an element (start page of the daily build,
+    /// 2.12.2026, Z106): which element it was, where and in which process (`UITestFindingDump`).
+    private func printInternals(of issue: XCUIAccessibilityAuditIssue, screen: String) {
+        guard issue.element == nil else { return }
+        print("A11Y_NOELEMENT \(screen) | \(Self.name(of: issue.auditType)) | \(UITestFindingDump.describe(issue))")
     }
 
     /// Why a finding without an element is only a warning, if it is.
@@ -1261,8 +1271,11 @@ final class AccessibilityUITests: XCTestCase {
                 if english {
                     // Folder paths ("Albumist › Reisen › 2024") are names of folders that exist in
                     // the library, made in the German first run: data, not interface text.
-                    // So are the top folders standing alone as a value ("Folder, Länder").
-                    let interface = label.components(separatedBy: ", ")
+                    // So are the top folders standing alone as a value ("Folder, Länder"), and
+                    // names in quotes: the plan's new folders since A102 ("New folders, “Reisen”
+                    // with “Japan”, “Spanien”, and 7 more inside", UI run 46956724676).
+                    let unquoted = label.replacingOccurrences(of: "“[^”]*”", with: " ", options: .regularExpression)
+                    let interface = unquoted.components(separatedBy: ", ")
                         .filter { !$0.contains("›") && !Self.germanFolderNames.contains($0) }.joined(separator: " ")
                     let words = interface.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
                     if let word = words.first(where: { Self.germanWords.contains($0) }) {
@@ -1726,20 +1739,115 @@ final class AccessibilityUITests: XCTestCase {
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
     }
 
-    /// A button in the map's sheet ("Alle Länder als Liste"). The map covers the app's bars, but
-    /// they are still in the tree behind it, so `tap(_:_:)` took the button for one under the tab
-    /// bar, swiped the sheet past it and tapped the map above the sheet (UI run 46569163299, en
-    /// xxxl dark: button frame y -71...196, "Not opened: atlas", every later screen on the map).
-    /// The green run 46525126162 swiped it to y -732 and was saved only by XCTest's own scrolling,
-    /// which does it here at once: XCTest scrolls the sheet to the button.
-    private func tapInMapSheet(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
+    /// The map "Deine Welt" on the small iPhone (senior reviews 3 and 4, Mac part, 1.12.2026): its sheet with the trips,
+    /// a trip's sheet, its photo story or film, and the film paused at its first station (from the row's "Abspielen",
+    /// A69, when the first trip tells its photos as a story). Before, the walk only passed through the map to the atlas,
+    /// and Apple's audit never saw it. Also the tree checks of V-01 (the story's photo says place, date and position)
+    /// and V-02 (the map's "Schließen" stays reachable while the sheet is open). Returns whether the trips are shown
+    /// again, for the way on to the atlas. Every query takes its first match: the trips are several "worldmap.trip"
+    /// rows (contrast run 46717633414: "Multiple matching elements found" ended the test).
+    private func auditMap(_ tag: String, english: Bool) -> Bool {
+        let all = app.descendants(matching: .any)["worldmap.all"].firstMatch
+        guard UITestWait.appears(all, "\(tag) map", timeout: 30) else { return false }
+        // The map's pins draw after it opens: the first pin, then the screen at rest (no fixed sleep).
+        let pin = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "worldmap.pin.")).firstMatch
+        if !pin.waitUntilExists(timeout: 10) { print("UI_FACT \(tag) map: no pin within 10 s, audited as it is") }
+        UITestWait.screenAtRest(app, "\(tag) map at rest")
+        XCTAssertTrue(app.buttons["worldmap.close"].firstMatch.isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
+        check("\(tag) map", english: english)
+        let trip = app.descendants(matching: .any)["worldmap.trip"].firstMatch
+        reach(trip, "\(tag) map trip", timeout: 15)
+        guard tapOverMap(trip, "\(tag) map trip", timeout: 15) else { return false }
+        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
+        guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
+        UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
+        check("\(tag) map trip", english: english)
+        let play = app.buttons["worldmap.play"].firstMatch
+        let story = app.buttons["worldmap.story"].firstMatch
+        var filmAudited = false
+        if play.exists, tapOverMap(play, "\(tag) play trip", timeout: 5) {
+            filmAudited = auditFilm(tag, english: english)
+        } else if story.exists, tapOverMap(story, "\(tag) photo story", timeout: 5) {
+            auditStory(tag, english: english)
+        } else {
+            XCTFail("\(tag) map: the trip has neither \"Abspielen\" nor \"Fotos ansehen\"")
+        }
+        guard tapOverMap(sheetClose, "\(tag) back to the trips", timeout: 15) else { return false }
+        let countryList = app.descendants(matching: .any)["worldmap.countryList"].firstMatch
+        guard UITestWait.appears(countryList, "\(tag) trips again", timeout: 10) else { return false }
+        // Both walks of contrast run 46725039833 opened Kyoto, a trip in one town told as a story: the film was never audited.
+        if !filmAudited {
+            let rowPlay = app.buttons["worldmap.trip.play"].firstMatch
+            reach(rowPlay, "\(tag) play from the trips", timeout: 5)
+            if rowPlay.waitUntilExists(timeout: 5), tapOverMap(rowPlay, "\(tag) play from the trips", timeout: 5) {
+                auditFilm(tag, english: english)
+                UITestWait.appears(countryList, "\(tag) trips after the film", timeout: 15)
+            } else {
+                print("UI_STEP_MISSING \(tag) play from the trips: no trip plays as a film, the film station is not audited")
+            }
+        }
+        return countryList.exists
+    }
+
+    /// The film paused at its first station, so the audit reads a still screen; then closed. Whether it was audited.
+    @discardableResult
+    private func auditFilm(_ tag: String, english: Bool) -> Bool {
+        var audited = false
+        // The film "Durch deine Augen" (#73) opens on its title card (up to 10 s while the map loads) and, after a warm-up
+        // of up to 4 s, flies to the first stop before its photo comes; on the cloud Mac with fewer frames: 60 s, as
+        // `WorldMapUITests` waits for it (run 46940175140: no photo after 32.9 s, Z109).
+        if UITestWait.appears(app.descendants(matching: .any)["worldmap.film.station"].firstMatch, "\(tag) film station", timeout: 60) {
+            tapOverMap(app.buttons["worldmap.film.pause"].firstMatch, "\(tag) pause film", timeout: 5)
+            UITestWait.screenAtRest(app, "\(tag) film paused")
+            check("\(tag) film station", english: english)
+            audited = true
+        }
+        tapOverMap(app.buttons["worldmap.film.close"].firstMatch, "\(tag) close film", timeout: 10)
+        return audited
+    }
+
+    /// The photo story: V-01 as built after Fable round 1 (K5), place, date and position in the photo's value, which
+    /// VoiceOver reads again after each swipe (its label is "Foto"); then the audit, then closed.
+    private func auditStory(_ tag: String, english: Bool) {
+        let photo = app.descendants(matching: .any)["worldmap.story.photo"].firstMatch
+        if UITestWait.appears(photo, "\(tag) photo story photo", timeout: 10) {
+            let value = (photo.value as? String) ?? ""
+            print("UI_FACT \(tag) photo story photo: label '\(photo.label)', value '\(value)'")
+            XCTAssertGreaterThanOrEqual(value.components(separatedBy: ", ").count, 3,
+                                        "\(tag) photo story: the photo does not say place, date and position (V-01): '\(value)'")
+            check("\(tag) photo story", english: english)
+        }
+        tapOverMap(app.buttons["worldmap.story.close"].firstMatch, "\(tag) close photo story", timeout: 10)
+    }
+
+    /// A tap on the map's sheet or on a screen over the map, without the walk's scrolling: the map has no tab bar, and
+    /// `tap` took a full-screen story's "Schließen" for a button under a bar (contrast run 46725039833: 6 drags, 30 s).
+    /// The map covers the app's bars, but they are still in the tree behind it, so `tap(_:_:)` took "Alle Länder als
+    /// Liste" for a button under the tab bar, swiped the sheet past it and tapped the map above the sheet (UI run
+    /// 46569163299, en xxxl dark: button frame y -71...196, "Not opened: atlas"); XCTest scrolls to it itself.
+    /// The map's low sheet does not scroll (Fuchs' iPhone 2.12.2026: a pull anywhere on it moves the sheet, as in Apple
+    /// Maps, `WorldMapSheet`), so XCTest cannot scroll a trip below its edge into view: the walk pulls the sheet up by
+    /// its title first, as a person does. At the accessibility text sizes the sheet scrolls as before.
+    private func reach(_ element: XCUIElement, _ step: String, timeout: TimeInterval) {
+        guard element.waitUntilExists(timeout: timeout), !element.isHittable else { return }
+        let title = app.descendants(matching: .any)["worldmap.sheet.title"].firstMatch
+        guard title.exists else { return }
+        let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        UITestOnboarding.clock("pull \(step)")
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.45)))
+        UITestWait.screenAtRest(app, "\(step): the sheet pulled up")
+        print("UI_FACT \(step): the sheet pulled up by its title, hittable \(element.isHittable)")
+    }
+
+    @discardableResult
+    private func tapOverMap(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
         guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("a11y-x-missing-" + slug(step))
             XCTFail("Missing: \(step)")
             return false
         }
-        print("UI_FACT tap \(step): in the map's sheet at \(element.frame), hittable \(element.isHittable), XCTest scrolls it")
+        print("UI_FACT tap \(step): over the map at \(element.frame), hittable \(element.isHittable), XCTest scrolls it")
         UITestOnboarding.clock("tap \(step)")
         element.tap()
         print("UI_STEP_OK \(step)")

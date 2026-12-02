@@ -1,0 +1,4 @@
+2026-12-02T01:08:27.6945942Z ◇ Test failedWriteIsNotLaidOverTheCount() started.
+2026-12-02T01:08:27.7290553Z ◇ Test failedEarlySuggestionsDoNotFailTheRun() started.
+2026-12-02T01:08:27.7951823Z ◇ Test failedStepMeansNoQuestion() started.
+2026-12-02T01:14:13.9306797Z ##[error]The operation was canceled.

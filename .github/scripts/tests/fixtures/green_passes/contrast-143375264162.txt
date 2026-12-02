@@ -1,0 +1,34 @@
+2026-12-02T10:26:37.2298990Z UI_PASS_TIME contrast first 844 s (exit 0)
+2026-12-02T10:26:37.2443080Z Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' started.
+2026-12-02T10:26:37.5531660Z A11Y_WARN audit start page | audit contrast | Contrast failed | label 'Alle 12' | 294,572 64x44 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:37.7324580Z A11Y_WARN audit suggestions | audit contrast | Contrast failed | label 'Auswählen' | 246,24 109x36 type 9 id 'suggestions.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:37.7325560Z A11Y_WARN audit suggestions | audit contrast | Contrast failed | label '22 Fotos, Neues Album' | 26,584 145x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:37.7326510Z A11Y_WARN audit suggestions | audit contrast | Contrast failed | label '10 Fotos, Neues Album' | 203,584 143x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:37.8901390Z A11Y_WARN audit suggestion detail | audit contrast | Contrast failed | label 'Kyoto, Oktober 2024' | 74,31 98x20 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:37.8903270Z A11Y_WARN audit suggestion detail | audit contrast | Contrast failed | label 'Auswählen' | 190,24 109x36 type 9 id 'proposalPhotos.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.0440240Z A11Y_WARN audit plan | audit contrast | Contrast failed | label 'Neu' | 116,489 24x14 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.0441430Z A11Y_WARN audit plan | audit contrast | Contrast failed | label '20 Fotos' | 148,488 54x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.0442650Z A11Y_WARN audit plan | audit contrast | Contrast failed | label 'Reisen › 2023' | 116,575 85x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.0443620Z A11Y_WARN audit plan | audit contrast | Contrast failed | label 'Neu' | 116,594 24x14 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.0444550Z A11Y_WARN audit plan | audit contrast | Contrast failed | label '22 Fotos' | 148,593 54x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.1206180Z A11Y_WARN audit atlas | audit contrast | Contrast failed | label '7' | 209,608 14x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.1207230Z A11Y_WARN audit atlas | audit contrast | Contrast failed | label 'Tage längste Reise' | 209,638 113x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.1208320Z A11Y_WARN audit atlas | audit contrast | Contrast failed | label '2011' | 32,617 57x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.1209250Z A11Y_WARN audit atlas | audit contrast | Contrast failed | label 'unterwegs seit' | 32,647 89x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.2519070Z A11Y_WARN audit library | audit contrast | Contrast failed | label 'Auswählen' | 246,24 109x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.2520310Z A11Y_WARN audit library | audit contrast | Contrast failed | label 'Freitag, 11. Oktober 2024' | 16,576 201x20 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.5126840Z A11Y_WARN audit search | audit contrast | Contrast failed | label '2024' | 195,631 38x18 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.5127680Z A11Y_WARN audit search | audit contrast | Contrast failed | label '56 Fotos' | 195,651 54x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.7731150Z A11Y_WARN audit en xxxl dark suggestions | audit contrast | Contrast failed | label 'Select' | 271,24 83x36 type 9 id 'suggestions.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.8901730Z A11Y_WARN audit en xxxl dark suggestion detail | audit contrast | Contrast failed | label 'Kyoto, Oktober 2024' | 77,29 116x25 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:38.9644480Z A11Y_WARN audit en xxxl dark plan | audit contrast | Contrast failed | label 'Affected photos and videos' | 32,592 167x311 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:39.0396000Z A11Y_WARN audit en xxxl dark atlas | audit contrast | Contrast failed | label '6.2% of the world · 3 of 7 continents' | 32,547 276x174 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:39.1263250Z A11Y_WARN audit en xxxl dark library | audit contrast | Contrast failed | label 'Select' | 271,24 83x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:39.2802910Z A11Y_WARN audit en xxxl dark settings | audit contrast | Contrast failed | label 'Done' | 280,40 74x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:39.3487700Z A11Y_WARN audit en xxxl dark search | audit contrast | Contrast failed | label '46 photos' | 16,708 193x53 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-12-02T10:26:39.3550770Z Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' passed (694.737 seconds).
+2026-12-02T10:26:39.3551500Z 	 Executed 1 test, with 0 failures (0 unexpected) in 694.737 (694.820) seconds
+2026-12-02T10:26:39.3551890Z 	 Executed 1 test, with 0 failures (0 unexpected) in 694.737 (694.823) seconds
+2026-12-02T10:26:39.3552290Z 	 Executed 1 test, with 0 failures (0 unexpected) in 694.737 (694.825) seconds
+2026-12-02T10:26:39.3552580Z ** TEST EXECUTE SUCCEEDED **
+2026-12-02T10:26:39.3552780Z UI_VERDICT contrast first: pass

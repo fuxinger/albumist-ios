@@ -1,0 +1,90 @@
+2026-11-30T03:26:54.8682040Z UI_PASS_TIME accessibility first 2030 s (exit 0)
+2026-11-30T03:26:54.9787460Z Test Case '-[AlbumistUITests.AccessibilityUITests test1_OnboardingAtLargestTextInDarkMode]' started.
+2026-11-30T03:26:56.0162300Z Test Case '-[AlbumistUITests.AccessibilityUITests test1_OnboardingAtLargestTextInDarkMode]' passed (284.730 seconds).
+2026-11-30T03:26:56.0163040Z Test Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' started.
+2026-11-30T03:26:56.6498270Z A11Y_WARN en start page | audit contrast | Contrast failed | label 'All 12' | 304,630 55x44 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:57.0491210Z A11Y_WARN en start page lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:26:57.0491930Z A11Y_WARN en start page lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:26:57.9885890Z A11Y_WARN en suggestions | audit contrast | Contrast failed | label 'Select' | 281,24 73x36 type 9 id 'suggestions.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:57.9886910Z A11Y_WARN en suggestions | audit contrast | Contrast failed | label '10 photos, New album' | 203,585 138x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:57.9887890Z A11Y_WARN en suggestions | audit contrast | Contrast failed | label '22 photos, New album' | 26,585 139x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:58.4273940Z A11Y_WARN en suggestion detail | audit contrast | Contrast failed | label 'Kyoto, Oktober 2024' | 73,31 134x20 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.0783770Z A11Y_WARN en plan | audit contrast | Contrast failed | label '20 photos' | 150,488 62x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.0785050Z A11Y_WARN en plan | audit contrast | Contrast failed | label 'Reisen › 2023' | 116,575 85x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.0785980Z A11Y_WARN en plan | audit contrast | Contrast failed | label 'New' | 116,594 26x14 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.0786860Z A11Y_WARN en plan | audit contrast | Contrast failed | label '22 photos' | 150,593 62x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.2843170Z A11Y_WARN en plan lower | audit contrast | Contrast failed | label 'New' | 116,89 26x14 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.7832930Z A11Y_WARN en atlas | audit contrast | Contrast failed | label '7' | 209,608 14x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.7834470Z A11Y_WARN en atlas | audit contrast | Contrast failed | label 'days longest trip' | 209,638 101x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.7835390Z A11Y_WARN en atlas | audit contrast | Contrast failed | label '2011' | 32,617 57x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:26:59.7836260Z A11Y_WARN en atlas | audit contrast | Contrast failed | label 'traveling since' | 32,647 88x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:00.9296210Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9296950Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9297680Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9298400Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9299120Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9299790Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9300520Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9302710Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:00.9367780Z A11Y_WARN en atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:01.6433500Z A11Y_WARN en country | audit contrast | Contrast failed | label '🇮🇹' | 16,134 49x53 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:02.1926500Z A11Y_WARN en share sheet | audit contrast | Contrast failed | label 'Done' | 20,40 65x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:02.1927560Z A11Y_WARN en share sheet | audit contrast | Contrast failed | label 'Favorite destination' | 83,214 72x9 type 48 id '' | inside a labelled picture (share image preview)
+2026-11-30T03:27:02.1928370Z A11Y_WARN en share sheet | audit contrast | Contrast failed | label 'Rom' | 83,224 42x24 type 48 id '' | inside a labelled picture (share image preview)
+2026-11-30T03:27:02.1929930Z A11Y_WARN en share sheet | audit contrast | Contrast failed | label '🇺🇸 🇮🇸 🇩🇪 🇫🇷 🇪🇸 🇦🇹 🇳🇴 🇭🇷 🇵🇹 🇮🇹' | 83,437 161x14 type 48 id '' | emoji only (a flag is a picture, not text)
+2026-11-30T03:27:02.1931130Z A11Y_WARN en share sheet | audit contrast | Contrast failed | label 'Show photo of favorite destination' | 16,557 260x20 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:02.8014460Z A11Y_WARN en library | audit contrast | Contrast failed | label 'Select' | 281,24 73x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:04.7772190Z A11Y_WARN en settings | audit contrast | Contrast failed | label 'Done' | 289,40 66x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:05.1378130Z A11Y_WARN en settings lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:05.1382110Z A11Y_WARN en settings lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:05.2861030Z A11Y_WARN en search | audit contrast | Contrast failed | label '171 photos' | 16,651 70x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:05.2861910Z A11Y_WARN en search | audit contrast | Contrast failed | label '2024' | 195,631 38x18 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:05.2862760Z A11Y_WARN en search | audit contrast | Contrast failed | label '56 photos' | 195,651 62x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:05.6197300Z Test Case '-[AlbumistUITests.AccessibilityUITests test2_EnglishMainScreens]' passed (542.903 seconds).
+2026-11-30T03:27:05.6197900Z Test Case '-[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion]' started.
+2026-11-30T03:27:07.1915700Z A11Y_WARN xxxl start page lower | audit contrast | Contrast failed | label 'Reisen' | 16,689 174x67 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:08.7720670Z A11Y_WARN xxxl suggestions | audit contrast | Contrast failed | label 'Auswählen' | 228,24 126x36 type 9 id 'suggestions.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:09.2994370Z A11Y_WARN xxxl suggestion detail | audit contrast | Contrast failed | label 'Kyoto, October 2024' | 75,29 77x25 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:10.0607000Z A11Y_AUDIT_ERROR xxxl suggestion detail lower attempt 1 Audit failed to complete in time
+2026-11-30T03:27:10.0648840Z UI_FLAKY_RETRY AccessibilityUITests.test3_LargestTextDarkModeReduceMotion audit of xxxl suggestion detail lower did not complete, second attempt after 0 s for the Mac (load(1m) 132 to 132, under 300)
+2026-11-30T03:27:10.0649980Z A11Y_AUDIT_ERROR xxxl suggestion detail lower attempt 2 Audit failed to complete in time
+2026-11-30T03:27:10.0653980Z UI_FLAKY_RETRY AccessibilityUITests.test3_LargestTextDarkModeReduceMotion contrast audit of xxxl suggestion detail lower hung twice while the other audit types completed; one more after the app went to the background and came back
+2026-11-30T03:27:10.0669040Z A11Y_WARN xxxl suggestion detail lower | audit contrast | Contrast failed | label 'Kyoto, October 2024' | 75,29 77x25 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:10.0670070Z A11Y_WARN xxxl suggestion detail lower | audit contrast | Contrast failed | label 'Kyoto, October 2024' | 16,-103 230x205 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:11.9681400Z A11Y_WARN xxxl atlas lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:11.9682820Z A11Y_WARN xxxl atlas lower | audit contrast | Contrast failed | label '🇮🇸 Island' | 209,158 119x105 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:11.9683750Z A11Y_WARN xxxl atlas lower | audit contrast | Contrast failed | label 'unterwegs seit' | 32,56 115x157 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.1429380Z A11Y_WARN xxxl country | audit contrast | Contrast failed | label '🇮🇹' | 16,151 49x53 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.1430420Z A11Y_WARN xxxl country | audit contrast | Contrast failed | label '31 Fotos · 2 Reisen · seit 2022' | 77,151 282x187 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.2473580Z A11Y_WARN xxxl share sheet | audit contrast | Contrast failed | label 'Fertig' | 20,40 79x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.2474450Z A11Y_WARN xxxl share sheet | audit contrast | Contrast failed | label 'Lieblingsziel' | 131,164 24x5 type 48 id '' | inside a labelled picture (share image preview)
+2026-11-30T03:27:12.2475260Z A11Y_WARN xxxl share sheet | audit contrast | Contrast failed | label 'Rom' | 131,169 22x13 type 48 id '' | inside a labelled picture (share image preview)
+2026-11-30T03:27:12.2476570Z A11Y_WARN xxxl share sheet | audit contrast | Contrast failed | label '🇺🇸 🇮🇸 🇩🇪 🇫🇷 🇪🇸 🇦🇹 🇳🇴 🇭🇷 🇵🇹 🇮🇹' | 131,284 87x7 type 48 id '' | emoji only (a flag is a picture, not text)
+2026-11-30T03:27:12.2477470Z A11Y_WARN xxxl share sheet | audit contrast | Contrast failed | label 'Teilen' | 16,557 343x93 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.3305450Z A11Y_WARN xxxl library | audit contrast | Contrast failed | label 'Auswählen' | 228,24 126x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.8864180Z A11Y_WARN xxxl settings | audit contrast | Contrast failed | label 'Fertig' | 274,40 80x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.9871930Z A11Y_WARN xxxl settings lower | audit contrast | Contrast failed | label 'Fertig' | 274,40 80x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:12.9872920Z A11Y_WARN xxxl settings lower | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:13.1727700Z A11Y_WARN xxxl search results | audit contrast | Contrast failed | label 'Rom, May 2024' | 91,403 124x187 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.1728990Z A11Y_WARN xxxl search results | audit contrast | Contrast failed | label '20' | 305,470 54x53 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.1731340Z A11Y_WARN xxxl search results | audit contrast | Contrast failed | label 'Møre og Romsdal' | 91,591 189x187 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.1787560Z Test Case '-[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion]' passed (768.147 seconds).
+2026-11-30T03:27:13.1788170Z Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' started.
+2026-11-30T03:27:13.4038270Z A11Y_WARN landscape suggestions | audit contrast | Contrast failed | label 'Auswählen' | 246,24 109x36 type 9 id 'suggestions.select' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.4039320Z A11Y_WARN landscape suggestions | audit contrast | Contrast failed | label '10 Fotos, Neues Album' | 203,585 143x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.4040480Z A11Y_WARN landscape suggestions | audit contrast | Contrast failed | label 'Schon in deinem Album „Iceland, August 2023“' | 26,585 142x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.5991580Z A11Y_WARN landscape suggestion detail | audit contrast | Contrast failed | label 'Kyoto, Oktober 2024' | 74,31 98x20 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.7202070Z A11Y_WARN landscape atlas | audit contrast | Contrast failed | label '7' | 209,608 14x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.7203070Z A11Y_WARN landscape atlas | audit contrast | Contrast failed | label 'Tage längste Reise' | 209,638 113x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.7204000Z A11Y_WARN landscape atlas | audit contrast | Contrast failed | label '2011' | 32,617 57x26 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.7204900Z A11Y_WARN landscape atlas | audit contrast | Contrast failed | label 'unterwegs seit' | 32,647 89x16 type 48 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.9101950Z A11Y_WARN landscape library | audit contrast | Contrast failed | label 'Auswählen' | 246,24 109x36 type 9 id '' | on or under a system Liquid Glass bar, or under the preview's own bar
+2026-11-30T03:27:13.9913090Z A11Y_WARN landscape albums | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:14.0383360Z A11Y_WARN landscape albums | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:14.0384120Z A11Y_WARN landscape albums | audit contrast | Contrast failed | label '-' | - | no element, screen has content passing under a system bar
+2026-11-30T03:27:14.1540500Z Test Case '-[AlbumistUITests.AccessibilityUITests test4_Landscape]' passed (164.819 seconds).
+2026-11-30T03:27:14.1540980Z 	 Executed 4 tests, with 0 failures (0 unexpected) in 1760.599 (1760.708) seconds
+2026-11-30T03:27:14.1541390Z 	 Executed 4 tests, with 0 failures (0 unexpected) in 1760.599 (1760.709) seconds
+2026-11-30T03:27:14.1541790Z 	 Executed 4 tests, with 0 failures (0 unexpected) in 1760.599 (1760.722) seconds
+2026-11-30T03:27:14.1542090Z ** TEST EXECUTE SUCCEEDED **
+2026-11-30T03:27:14.1542290Z UI_VERDICT accessibility first: pass

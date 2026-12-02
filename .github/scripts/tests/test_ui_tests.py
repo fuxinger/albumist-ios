@@ -141,7 +141,13 @@ Restarting after unexpected exit, crash, or test timeout; summary will include t
 
 class DecideTests(unittest.TestCase):
     def test_green_pass_is_a_pass(self):
-        self.assertEqual(ui_tests.decide(0, RESTART), ("pass", []))
+        self.assertEqual(ui_tests.decide(0, "** TEST EXECUTE SUCCEEDED **\n" + PASSED_ONE), ("pass", []))
+        # B-R1-13 (2.12.2026): the restart log with exit 0 was "pass" here until then; it says test1 never ended and
+        # "** TEST FAILED **", which exit 0 cannot outweigh (ZeroExitTests).
+        verdict, reasons = ui_tests.decide(0, RESTART)
+        self.assertEqual(verdict, "fail")
+        self.assertIn("exit status 0, but AccessibilityUITests/test1_OnboardingAtLargestTextInDarkMode started and never ended",
+                      reasons)
 
     def test_ax_loaded_timeout_is_retried(self):
         verdict, reasons = ui_tests.decide(65, AX_TIMEOUT)
@@ -315,6 +321,83 @@ Testing failed:
         probe = ("An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\n"
                  "Process spawn via launchd failed because device is not booted.\n")
         self.assertEqual(ui_tests.decide(65, log, probe=probe)[0], "retry")
+
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+STAMP = re.compile(r"^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ")
+PASS_EXIT = re.compile(r"^UI_PASS_TIME \S+ \S+ \d+ s \(exit (\d+)\)$")
+
+
+def job_log_pass(*path):
+    """(exit status or None, report) of a job log cut to one pass (fixtures/green_passes, fixtures/b53): its lines without
+    GitHub's time stamps and without the lines ui_tests.py writes itself, which are not in xcodebuild's log."""
+    with open(os.path.join(FIXTURES, *path), encoding="utf-8") as f:
+        lines = [STAMP.sub("", line) for line in f.read().splitlines()]
+    status = next((int(m.group(1)) for line in lines if (m := PASS_EXIT.match(line))), None)
+    own = ("UI_LIVE ", "UI_PASS_TIME ", "UI_VERDICT ", "UI_RESULT ")
+    return status, "\n".join(line for line in lines if not line.startswith(own)) + "\n"
+
+
+class ZeroExitTests(unittest.TestCase):
+    """B-R1-13 (2.12.2026, from patch 15 of ChatGPT's review): exit status 0 is green only when the pass's own log agrees
+    (ui_tests.zero_exit_red). fixtures/green_passes: five real green passes as their job logs show them, each cut to the
+    report of its pass (test case, suite, summary and "** " lines, every line that says failed or failure, the counted
+    retries; no screenshots, no main thread stacks): the four groups of UI run 46848285102 (attempt 2, 2.12.2026) and
+    accessibility of UI run 46341539415 (30.11.2026), whose test3 audit hung inside its XCTExpectFailure block and
+    was tried again. So do all 64 passes with exit 0 in 73 real job logs of 21.11. to 2.12.2026 (read, not kept)."""
+
+    def test_real_green_passes_stay_green(self):
+        names = sorted(os.listdir(os.path.join(FIXTURES, "green_passes")))
+        self.assertEqual(len(names), 5)
+        for name in names:
+            with self.subTest(name=name):
+                status, report = job_log_pass("green_passes", name)
+                self.assertEqual(status, 0)
+                self.assertEqual(ui_tests.decide(status, report), ("pass", []))
+
+    def test_the_real_build_53_output_with_exit_0_is_red(self):
+        # flow-full of Build 53 (job 143216838205): xcodebuild said 65. Had it said 0, the pass was green until then.
+        _, report = job_log_pass("b53", "flow-full-143216838205.txt")
+        self.assertEqual(ui_tests.decide(0, report), ("fail", [
+            "exit status 0, but a test failed: AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+            "exit status 0, but the log says: Executed 3 tests, with 1 failure (0 unexpected) in 1179.925 (1180.043) seconds"]))
+        self.assertEqual(ui_tests.decide(65, report)[0], "fail")
+
+    # Recreated, not real: an expected failure of AccessibilityUITests.audit (XCTExpectFailure, "Failed to get matching
+    # snapshot"). No log of ours shows one: the job log keeps only the report lines (these two are none), and the whole
+    # xcodebuild log is an artifact the container cannot load. Xcode 27's format as public xcodebuild output shows it
+    # (xcsift issue 102): two lines, then the test case "passed"; the summary counts no failure.
+    EXPECTED_FAILURE = (
+        "XCTExpectFailure: matcher accepted Assertion Failure at AccessibilityUITests.swift:657: Failed to get matching "
+        "snapshot: Timed out while evaluating UI query.\n"
+        "/Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AccessibilityUITests.swift:657: Expected failure "
+        "in -[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion]: Failed to get matching snapshot: "
+        "Timed out while evaluating UI query.Reason: (The screen changed during the accessibility audit)\n")
+
+    def test_an_expected_failure_stays_green(self):
+        _, report = job_log_pass("green_passes", "accessibility-141597608625.txt")
+        end = "Test Case '-[AlbumistUITests.AccessibilityUITests test3_LargestTextDarkModeReduceMotion]' passed"
+        self.assertEqual(report.count(end), 1)
+        self.assertEqual(ui_tests.decide(0, report.replace(end, self.EXPECTED_FAILURE + end)), ("pass", []))
+        # "with 1 failure (0 unexpected)" is a real failure: "unexpected" counts thrown errors, not expected failures
+        # (Build 53 above: test1b failed, "with 1 failure (0 unexpected)"). An expected failure counts in neither.
+        counted = report.replace("with 0 failures (0 unexpected)", "with 1 failure (0 unexpected)", 1)
+        self.assertEqual(ui_tests.decide(0, counted)[0], "fail")
+
+    def test_each_contradiction_alone_is_red(self):
+        green = "** TEST EXECUTE SUCCEEDED **\n" + PASSED_ONE
+        self.assertEqual(ui_tests.decide(0, green), ("pass", []))
+        for extra, why in ((FLOW_ASSERTION.replace("** TEST FAILED **\n", ""), "a test failed"),
+                           ("Test Suite 'Selected tests' failed at 2026-11-18 02:00:59.000.\n", "the log says"),
+                           ("\t Executed 5 tests, with 1 test skipped and 1 failure (0 unexpected) in 9.0 (9.1) seconds\n",
+                            "the log says"),
+                           ("** TEST EXECUTE FAILED **\n", "the log says"),
+                           ("Test Case '-[AlbumistUITests.DeviceConditionUITests test10_EmptyLibrary]' started.\n",
+                            "started and never ended")):
+            with self.subTest(extra=extra):
+                verdict, reasons = ui_tests.decide(0, green + extra, earlier=PASSED_ONE)
+                self.assertEqual(verdict, "fail")
+                self.assertTrue(any(why in reason for reason in reasons), reasons)
 
 
 # Reviewer's adversarial cases (16.11.): each must NOT be repeated.
@@ -738,6 +821,30 @@ class SelectionTests(unittest.TestCase):
         lines = out.getvalue().splitlines()
         self.assertEqual(lines, ["UI_LIVE /x.swift:3: error: -[AlbumistUITests.A t] : XCTAssertTrue failed",
                                  "UI_LIVE Test Case '-[AlbumistUITests.A t]' failed (1.0 seconds)."])
+
+    def test_a_failure_in_the_last_seconds_is_echoed_once_at_the_stop(self):
+        # Ü5 (2.12.2026): the watcher looks every 2 s; a failure written after its last look was only in the pass's
+        # report, never live, so a cancel right after the pass did not see it. stop() looks once more: what came after
+        # the last look, the last line too when xcodebuild left it without a line end; nothing twice, no request answered.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "log.txt")
+        with open(path, "w", encoding="utf-8") as log:
+            log.write("Test Case '-[AlbumistUITests.A t]' started.\n/x.swift:3: error: -[AlbumistUITests.A t] : first\n")
+        granted = []
+        watcher = ui_tests.HostGrants("U", path, interval=3600, grant=lambda: granted.append(1))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            watcher.start()
+            watcher.check()  # the watcher's last look during the pass
+            with open(path, "a", encoding="utf-8") as log:
+                log.write("/x.swift:9: error: -[AlbumistUITests.A t] : last\nUI_HOST_GRANT_PHOTOS\n"
+                          "Test Case '-[AlbumistUITests.A t]' failed (1.0 seconds).")
+            watcher.stop()
+        self.assertFalse(watcher.is_alive())
+        self.assertEqual(out.getvalue().splitlines(), ["UI_LIVE /x.swift:3: error: -[AlbumistUITests.A t] : first",
+                                                       "UI_LIVE /x.swift:9: error: -[AlbumistUITests.A t] : last",
+                                                       "UI_LIVE Test Case '-[AlbumistUITests.A t]' failed (1.0 seconds)."])
+        self.assertEqual(granted, [])
 
     def test_a_testmanagerd_crash_does_not_hide_a_real_failure(self):
         other = ("Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_Earlier]' started.\n"

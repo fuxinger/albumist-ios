@@ -1,9 +1,13 @@
 import Foundation
 
-/// The free-album count, per plan (the app keeps it in UserDefaults and a copy in the
-/// keychain, outside the database, so rebuilding the analysis or installing again does not
-/// hand out new free albums). Every change is idempotent per
-/// plan id, because the finalization that calls it runs again after a crash:
+/// The free-album count (the app keeps it in UserDefaults and a copy in the keychain, outside
+/// the database, so rebuilding the analysis or installing again does not hand out new free
+/// albums). Counted per album since 2.12.2026 (second review Fable, B7; E30-23 makes every trip
+/// an album of its own that new photos extend again and again): each album counts once while a
+/// plan that created or extended it stands, so adding photos to a counted album costs nothing,
+/// and "die ersten 10 Alben" are ten albums. Plans counted by earlier versions keep their number
+/// per plan (`byPlan`, never raised). Every change is idempotent per plan id, because the
+/// finalization that calls it runs again after a crash:
 /// - a plan is counted once, from what it really changed;
 /// - a completed undo gives that plan's albums back once (audit 2, 6.3), also a plan of the
 ///   older total: what it gave back is kept per plan, so putting the two copies together
@@ -15,21 +19,32 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// Albums counted as one total by versions before the per-plan count, as they counted
     /// them. A give-back never lowers it; it is kept in `legacyReturned`.
     public var legacyUsed: Int
-    /// Plan id → albums that plan created or extended.
+    /// Plan id → albums that plan created or extended, as versions before the count per album
+    /// counted them (plans counted since are in `albums`). Never raised, only given back.
     public var byPlan: [String: Int]
     /// Plans whose albums were given back after an undo.
     public var returned: Set<String>
     /// Plan id → albums given back from `legacyUsed` (plans counted by an older version).
     public var legacyReturned: [String: Int]
+    /// Album (its id in Photos) → the plans that hold it: plans that created it or added photos
+    /// to it, none given back. An album counts once while a plan holds it; an undo takes out
+    /// only its own plan. Never an empty set.
+    public var albums: [String: Set<String>]
+
+    /// The stored form: 2 since the count per album. A value of a later version is never read
+    /// (Fable B10; `read`).
+    public static let version = 2
 
     /// The `byPlan` entry of a set start (`init(startingWithUsed:)`); no plan has this id.
     static let setStartKey = "albumist.set-start"
 
-    public init(legacyUsed: Int = 0, byPlan: [String: Int] = [:], returned: Set<String> = [], legacyReturned: [String: Int] = [:]) {
+    public init(legacyUsed: Int = 0, byPlan: [String: Int] = [:], returned: Set<String> = [], legacyReturned: [String: Int] = [:],
+                albums: [String: Set<String>] = [:]) {
         self.legacyUsed = legacyUsed
         self.byPlan = byPlan
         self.returned = returned
         self.legacyReturned = legacyReturned
+        self.albums = albums.filter { !$0.value.isEmpty }
     }
 
     /// A count that starts with `used` albums no plan can give back (UI runs start with a set
@@ -42,7 +57,12 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// What is left of the older total after its give-backs, never below zero.
     public var legacyLeft: Int { max(0, legacyUsed - legacyReturned.values.reduce(0, +)) }
 
-    public var used: Int { legacyLeft + byPlan.values.reduce(0, +) }
+    public var used: Int { legacyLeft + byPlan.values.reduce(0, +) + albums.count }
+
+    /// Whether a plan is counted, per plan or per album.
+    func counts(plan: String) -> Bool {
+        byPlan[plan] != nil || albums.values.contains { $0.contains(plan) }
+    }
 
     /// Free albums left of `limit`. `reserved`: plans that started but are not counted yet
     /// (an interrupted plan can be continued without a new check, so its albums are held
@@ -50,7 +70,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// limit). A reservation of a plan that is already counted or given back holds nothing.
     public func remaining(limit: Int, reserved: [AlbumistID: Int] = [:]) -> Int {
         let held = reserved.reduce(0) { sum, entry in
-            byPlan[entry.key.rawValue] != nil || returned.contains(entry.key.rawValue) ? sum : sum + max(0, entry.value)
+            counts(plan: entry.key.rawValue) || returned.contains(entry.key.rawValue) ? sum : sum + max(0, entry.value)
         }
         return max(0, limit - used - held)
     }
@@ -62,21 +82,71 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         unlocked || albums <= 0 || albums <= remaining(limit: limit, reserved: reserved)
     }
 
-    /// Returns whether anything changed.
+    /// Returns whether anything changed. The count as versions before the count per album kept
+    /// it, one number per plan; the app counts per album (`record(plan:use:)`).
     @discardableResult
     public mutating func record(plan: AlbumistID, albums: Int) -> Bool {
-        guard albums > 0, byPlan[plan.rawValue] == nil, !returned.contains(plan.rawValue) else { return false }
+        guard albums > 0, !counts(plan: plan.rawValue), !returned.contains(plan.rawValue) else { return false }
         byPlan[plan.rawValue] = albums
         return true
+    }
+
+    // MARK: Per album (Fable B7, 2.12.2026)
+
+    /// Free albums a plan would use now: its new albums and the albums it adds to that are not
+    /// counted yet. Extending a counted album costs nothing; a folder never counts.
+    public func cost(of use: FreeAlbumUse) -> Int {
+        use.new + use.albums.filter { albums[$0] == nil }.count
+    }
+
+    /// Whether a plan with this use may run: always once unlocked; without the unlock only while
+    /// what it costs fits into what is left, exactly at the limit included. A plan that costs
+    /// nothing (removing, taking back, adding to counted albums) always may.
+    public func allows(_ use: FreeAlbumUse, limit: Int, unlocked: Bool, reserved: [AlbumistID: Int] = [:]) -> Bool {
+        let cost = cost(of: use)
+        return unlocked || cost <= 0 || cost <= remaining(limit: limit, reserved: reserved)
+    }
+
+    /// Counts a finished plan per album (`ChangePlan.freeAlbums(applied: true)`): it now holds
+    /// each album it created or extended. Once per plan: a plan given back, or counted per plan
+    /// by an earlier version, is not counted again. New albums without an id (none once a plan
+    /// ran) count under a key of their own. Returns whether anything changed.
+    @discardableResult
+    public mutating func record(plan: AlbumistID, use: FreeAlbumUse) -> Bool {
+        guard byPlan[plan.rawValue] == nil, !returned.contains(plan.rawValue) else { return false }
+        let keys = use.albums.union((0..<max(0, use.new)).map { "\(plan.rawValue)/new/\($0)" })
+        var changed = false
+        for album in keys where albums[album, default: []].insert(plan.rawValue).inserted {
+            changed = true
+        }
+        return changed
+    }
+
+    /// Takes a plan out of every album it held; an album no plan holds any more stops counting.
+    private mutating func release(plan: String) -> Bool {
+        var changed = false
+        for (album, plans) in albums where plans.contains(plan) {
+            var rest = plans
+            rest.remove(plan)
+            albums[album] = rest.isEmpty ? nil : rest
+            changed = true
+        }
+        return changed
     }
 
     /// After an undo the albums are gone again. Plans counted by an older version give back
     /// `albums` from the old total, at most what is left of it, kept per plan together with
     /// the plan marked as given back (one value, one write). Once per plan.
+    /// A plan counted per album leaves its albums (an album another plan still holds keeps
+    /// counting: an undo deletes no album that holds photos another change wants; a retry is
+    /// the same change and holds none of the first run's albums, `ChangePlan.freeAlbums`).
+    /// Both forms are given back: two copies put together can hold a plan in both (K7).
     @discardableResult
     public mutating func giveBack(plan: AlbumistID, albums: Int) -> Bool {
         guard returned.insert(plan.rawValue).inserted else { return false }
-        if byPlan.removeValue(forKey: plan.rawValue) == nil {
+        let perPlan = byPlan.removeValue(forKey: plan.rawValue) != nil
+        let perAlbum = release(plan: plan.rawValue)
+        if !perPlan, !perAlbum {
             let fromOlderTotal = min(albums, legacyLeft)
             if fromOlderTotal > 0 { legacyReturned[plan.rawValue] = fromOlderTotal }
         }
@@ -89,17 +159,21 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// ever lost: every plan either copy counted stays counted, a plan given back in either
     /// copy stays given back, and the old total is the larger one, less what either copy gave
     /// back from it (per plan, so a give-back neither gets lost nor counts twice).
+    /// Per album: an album holds every plan either copy has for it, less the plans given back and
+    /// the plans a copy counted per plan (they keep that number and count no album twice, K7).
     public func merged(with other: FreeAlbumLedger) -> FreeAlbumLedger {
         let returned = returned.union(other.returned)
         var byPlan = byPlan.merging(other.byPlan) { max($0, $1) }
-        // A plan either copy counted per plan was never part of the older total, so its
-        // give-back is the per-plan one only (second review 18.11.: never twice).
-        let countedPerPlan = Set(byPlan.keys)
+        let albums = albums.merging(other.albums) { $0.union($1) }
+        // A plan either copy counted per plan or per album was never part of the older total, so
+        // its give-back is that one only (second review 18.11.: never twice).
+        let countedPerPlan = Set(byPlan.keys).union(albums.values.joined())
         for plan in returned { byPlan[plan] = nil }
         let legacyReturned = legacyReturned.merging(other.legacyReturned) { max($0, $1) }
             .filter { !countedPerPlan.contains($0.key) }
+        let perPlan = Set(byPlan.keys)
         return FreeAlbumLedger(legacyUsed: max(legacyUsed, other.legacyUsed), byPlan: byPlan, returned: returned,
-                               legacyReturned: legacyReturned)
+                               legacyReturned: legacyReturned, albums: albums.mapValues { $0.subtracting(returned).subtracting(perPlan) })
     }
 
     /// Plans the store shows as taken back never count, even if the app ended between the
@@ -108,7 +182,9 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     @discardableResult
     public mutating func settleUndone(_ plans: Set<AlbumistID>) -> Bool {
         var changed = false
-        for id in plans where byPlan.removeValue(forKey: id.rawValue) != nil {
+        for id in plans {
+            let perPlan = byPlan.removeValue(forKey: id.rawValue) != nil
+            guard release(plan: id.rawValue) || perPlan else { continue }
             returned.insert(id.rawValue)
             changed = true
         }
@@ -120,13 +196,20 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     // `legacyUsed` is written as what is left of the older total, as versions before the
     // per-plan give-backs read it (they lowered it themselves); the total as counted is
     // `legacyCounted`. A value without it (an earlier version wrote it) is that version's
-    // total, its give-backs already taken off.
+    // total, its give-backs already taken off. `albums` (since version 2) is new to earlier
+    // versions: they read the rest, and a tester build put back over a later one writes the
+    // value without it, which lowers the count (in the user's favour; testers only, an App
+    // Store app cannot go back).
     private enum CodingKeys: String, CodingKey {
-        case legacyUsed, byPlan, returned, legacyCounted, legacyReturned
+        case version, legacyUsed, byPlan, returned, legacyCounted, legacyReturned, albums
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        guard version <= Self.version else { throw StoredVersionTooNew(version: version) }
+        albums = (try c.decodeIfPresent([String: [String]].self, forKey: .albums) ?? [:])
+            .mapValues(Set.init).filter { !$0.value.isEmpty }
         byPlan = try c.decode([String: Int].self, forKey: .byPlan)
         returned = try c.decode(Set<String>.self, forKey: .returned)
         if let counted = try c.decodeIfPresent(Int.self, forKey: .legacyCounted) {
@@ -140,10 +223,38 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.version, forKey: .version)
+        try c.encode(albums.mapValues { $0.sorted() }, forKey: .albums)
         try c.encode(legacyLeft, forKey: .legacyUsed)
         try c.encode(byPlan, forKey: .byPlan)
         try c.encode(returned, forKey: .returned)
         try c.encode(legacyUsed, forKey: .legacyCounted)
         try c.encode(legacyReturned, forKey: .legacyReturned)
     }
+
+    /// A stored value as read: nothing there, readable, or one this code cannot read (damaged, or
+    /// written by a later version), which counts as no copy and is never written over (B10).
+    public static func read(_ data: Data?) -> StoredCopy<FreeAlbumLedger> {
+        guard let data else { return .none }
+        guard let ledger = try? JSONDecoder().decode(FreeAlbumLedger.self, from: data) else { return .unreadable }
+        return .readable(ledger)
+    }
+}
+
+/// The albums a plan uses from the free allowance, per album (Fable B7, 2.12.2026;
+/// `ChangePlan.freeAlbums(applied:)`, `FreeAlbumLedger.cost(of:)`).
+public struct FreeAlbumUse: Hashable, Sendable {
+    /// Albums by their id in Photos: the ones the plan made (once made) and the existing ones it
+    /// adds photos to.
+    public var albums: Set<String>
+    /// New albums of a plan that has not run yet: they have no id in Photos yet.
+    public var new: Int
+
+    public init(albums: Set<String> = [], new: Int = 0) {
+        self.albums = albums
+        self.new = new
+    }
+
+    /// Albums it touches, counted or not.
+    public var count: Int { albums.count + new }
 }

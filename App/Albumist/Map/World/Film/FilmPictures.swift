@@ -30,7 +30,7 @@ final class FilmPictures {
     @ObservationIgnored private(set) var sharp = 0
 
     /// The round photo's side on the map, in points.
-    static let roundSide: CGFloat = 34
+    nonisolated static let roundSide: CGFloat = 34
 
     init(ids: [AssetID?], pixels: CGSize, given: [UIImage?]? = nil) {
         self.ids = ids

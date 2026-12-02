@@ -39,11 +39,16 @@ run-name: >-
 #     although such paths changed. Its tests still run (CI with data safety, undo and purchases,
 #     the Release smoke test, the UI smoke test and its gate); the build stays internal.
 #   - owner (the owner's word of 2.12.2026, 19:10: "Ich wollte ihn sofort!!!! Die Prüfungen waren
-#     schon grün!!!", 19:11: "Nein; sofort!"): uploads at once, without a new test in this run,
-#     only with his words in owner_word and only when this exact app (its fingerprint) and its test
-#     code passed the full flow (flow-full) and the stress pass of 10,000 photos green in an earlier
-#     run, none red for that pair (the UI gate, ui_evidence.py, from earlier runs). Internal only,
-#     like the fast gate.
+#     schon grün!!!", 19:11: "Nein; sofort!"; its rules after the second review that evening,
+#     E30-36): uploads at once, without a new test in this run, only with his words in owner_word
+#     (at least 20 characters without the spaces and their date, checked in the job check, named in
+#     the tag) and only on earlier results of this exact app (its fingerprint), read by the UI gate
+#     (.github/scripts/owner_gate.py): the full flow (flow-full) and the stress pass of 10,000
+#     photos green for their test code; CI, Thread Sanitizer and the Release smoke test green in an
+#     earlier TestFlight run of this app; and nothing of this app red: no UI group, no core-macos,
+#     no CI, Thread Sanitizer or Release smoke test outside the machinery. A red or a missing
+#     green passes only when he names it in owner_accepts (never flow-full or the stress pass);
+#     the summary, the tag and "Was testen" name it. Internal only, like the fast gate.
 #   The stress pass belongs to the big and the small gate: the owner's rule 17.11. and his decision 4 want it
 #   before every upload, and the daily build uploads too (an internal build for the owner).
 #   Since the owner's decision of 20.11.2026, 17:20 it runs once before the merge (by hand on the
@@ -168,7 +173,19 @@ on:
         options: [auto, all]
         default: auto
       owner_word:
-        description: 'Only with the gate fast: the owner''s own words with their date (at least 20 characters). The fast build then goes ahead although analysis, albums, purchases, data or the pipeline changed since the last TestFlight build (his decision of 2.12.2026); its tests still run'
+        description: >-
+          With the gate fast or owner: the owner's own words on one line with their date (at least 20 characters
+          without the spaces, a date such as 2.12. or 2.12.2026); the tag names them. Needed for owner. With fast the
+          fast build then goes ahead although analysis, albums, purchases, data or the pipeline changed since the
+          last TestFlight build (his decision of 2.12.2026); its tests still run
+        type: string
+        default: ''
+      owner_accepts:
+        description: >-
+          Only with the gate owner, on the owner's word: what he accepts although it is not green for this app,
+          separated by spaces: UI groups by name, core-macos, ci, tsan, release-smoke (these three also when their
+          earlier green is missing). Never flow-full or the stress pass. A word that accepts nothing is an error; the
+          summary, the tag and "Was testen" name each one
         type: string
         default: ''
 
@@ -210,6 +227,8 @@ jobs:
       gate: ${{ steps.gate.outputs.gate }}
       ui_groups: ${{ steps.gate.outputs.ui_groups }}
       gate_groups: ${{ steps.gate.outputs.gate_groups }}
+      # The owner's words once checked (gate owner, or fast with his words), for the tag message.
+      owner_word: ${{ steps.words.outputs.words }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -258,18 +277,31 @@ jobs:
           esac
           { echo "gate=$GATE"; echo "ui_groups=$groups"; echo "gate_groups=$checked"; } >> "$GITHUB_OUTPUT"
           echo "### Gate: $GATE (UI groups: ${groups:-the smoke test only})" >> "$GITHUB_STEP_SUMMARY"
+      - name: The owner's words checked
+        # Every gate (second review of 2.12.2026, K1). Gate owner: his words are needed; gate fast:
+        # when given they must hold too. At least 20 characters without the spaces, their date (2.12.
+        # or 2.12.2026) and one line; read through env, never written into the script; on to the tag
+        # as the output words. owner_accepts with another gate than owner is an error (it would
+        # accept nothing). A red here fails this job: then the UI gate and the upload do not run
+        # (their if: needs this job's success, M1). .github/scripts/owner_gate.py words.
+        id: words
+        env:
+          GATE: ${{ steps.gate.outputs.gate }}
+          OWNER_WORD: ${{ inputs.owner_word }}
+          OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
+        run: python3 .github/scripts/owner_gate.py words
       - name: Fast gate allowed for these changes
         # Fails closed: only views, map, texts, tests and documents may have changed since the
         # last TestFlight build (fast_gate.py), else the small or the big gate applies. Unless the
-        # owner gave his words (input owner_word, his decision of 2.12.2026): then the path check
-        # is not applied, the run says so, and the fast build goes ahead with all of its tests.
+        # owner gave his words (input owner_word, his decision of 2.12.2026), checked by the step
+        # before: then the path check is not applied, the run says so (that step's warning and
+        # summary), and the fast build goes ahead with all of its tests.
         if: ${{ steps.gate.outputs.gate == 'fast' }}
         env:
-          OWNER_WORD: ${{ inputs.owner_word }}
+          OWNER_WORD: ${{ steps.words.outputs.words }}
         run: |
-          if [ "${#OWNER_WORD}" -ge 20 ]; then
-            echo "::warning title=Fast gate by the owner's word::path check not applied: $OWNER_WORD"
-            echo "### Fast gate by the owner's word (path check not applied): $OWNER_WORD" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$OWNER_WORD" ]; then
+            echo "Path check not applied: the owner's words, checked in the step before."
           else
             python3 .github/scripts/fast_gate.py check
           fi
@@ -579,8 +611,10 @@ jobs:
     # then restarts it with that job (requeue_no_runner.py counts this job as one that judges).
     name: UI gate (every group of the gate green for this app and its test code)
     needs: [check, tests, ui, ui-fast, stress]
+    # The owner build (gate owner) runs no test job before it, so its branch asks for the job check's
+    # own success (second review of 2.12.2026, M1): a later red step there (the owner's words) stops it.
     if: >-
-      ${{ !cancelled() && needs.check.outputs.ready == 'true' && (needs.check.outputs.gate == 'owner'
+      ${{ !cancelled() && needs.check.outputs.ready == 'true' && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
       || (needs.tests.result == 'success'
       && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
       && needs.stress.result == 'success')
@@ -594,6 +628,8 @@ jobs:
       checks: read
     outputs:
       text: ${{ steps.gate.outputs.text }}
+      # Owner build: what the owner accepted although not green (owner_gate.py), for the tag and "Was testen".
+      accepted: ${{ steps.gate.outputs.accepted }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -606,6 +642,8 @@ jobs:
           # Empty for the big gate (every group); the small gate's two groups.
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
           GATE: ${{ needs.check.outputs.gate }}
+          # Owner build: what the owner accepts although it is not green (his words, read by owner_gate.py).
+          OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
           # How the UI flow (or the UI smoke test) of this run ended: red means --ui-red below.
           UI_RESULT: ${{ needs.ui.result }}
           UI_FAST_RESULT: ${{ needs.ui-fast.result }}
@@ -621,10 +659,12 @@ jobs:
           # green or reported (Build 53, second review S1).
           red=()
           if [ "$GATE" = owner ]; then
-            # The owner's word (2.12.2026): no new test in this run. This app and its test code must
-            # have passed the full flow and the stress pass of 10,000 photos green in an earlier
-            # run, none red for that pair.
-            python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15
+            # The owner's word (2.12.2026, E30-36): no new test in this run. This app's full flow and
+            # stress pass of 10,000 photos green for their test code in an earlier run; CI, Thread
+            # Sanitizer and the Release smoke test green in an earlier TestFlight run of it; nothing
+            # of this app red (every group, core-macos, CI, TSan, Release smoke test), except what he
+            # names in owner_accepts (owner_gate.py).
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
           elif [ "$GATE" = fast ]; then
             if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
             python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
@@ -646,9 +686,10 @@ jobs:
     # the UI smoke test) must have ended, green or red: the UI gate judges its group jobs, counts a
     # red that .github/ui-report-only.json covers as reported and blocks every other red (Build 53,
     # 2.12.2026). Nothing else skips them.
+    # Gate owner: no test job ran before, so the job check must have succeeded itself (M1, as in ui-gate).
     if: >-
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.ui-gate.result == 'success'
-      && (needs.check.outputs.gate == 'owner'
+      && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
       || (needs.tests.result == 'success'
       && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
       && needs.stress.result == 'success')
@@ -826,10 +867,12 @@ jobs:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           GATE: ${{ needs.check.outputs.gate }}
+          # Owner build: what the owner accepted although not green (UI gate, owner_gate.py); its own line.
+          ACCEPTED: ${{ needs.ui-gate.outputs.accepted }}
         run: |
           python3 .github/scripts/testflight_notes.py upload --notes docs/TESTFLIGHT_NOTES.md \
             --build "${{ github.run_number }}" --sha "$GITHUB_SHA" --bundle-id app.albumist.ios \
-            --wait-minutes 20 --gate "${GATE/owner/fast}"
+            --wait-minutes 20 --gate "$GATE" --accepted "$ACCEPTED"
       - name: App Store Connect addresses of the website
         # Since the repository rename (21.11.2026) the Pages site is fuxinger.github.io/albumist-ios;
         # the old address is gone. Moves every address of the old site in App Store Connect (privacy
@@ -873,14 +916,24 @@ jobs:
           # Which UI groups ran in this run and which green results were reused (ui_evidence.py).
           UI_GATE: ${{ needs.ui-gate.outputs.text }}
           GATE: ${{ needs.check.outputs.gate }}
+          # The owner's words as the job check found them (gate owner, or fast with them; K1), and what
+          # he accepted although not green (owner build). Through env, never written into the script.
+          OWNER_WORD: ${{ needs.check.outputs.owner_word }}
+          ACCEPTED: ${{ needs.ui-gate.outputs.accepted }}
         run: |
           about="TestFlight build $GITHUB_RUN_NUMBER of $GITHUB_SHA (run $GITHUB_RUN_ID, attempt ${ATTEMPT:-$GITHUB_RUN_ATTEMPT}${EARLIER:+; $EARLIER}${UI_GATE:+; $UI_GATE})"
           if [ "$GATE" = small ]; then
             message="$about: small gate (daily build for the owner, not for testers): CI, the UI groups of the small gate and the stress pass green"
           elif [ "$GATE" = owner ]; then
-            message="$about: owner build (internal only, on the owner's word): no new test in this run; this app's full flow and stress pass green in an earlier run"
+            # daily_build.py (OWNER_TAG) knows an owner build by "owner build (internal only, on the owner's word".
+            message="$about: owner build (internal only, on the owner's word: $OWNER_WORD): no new test in this run;"
+            message="$message this app's full flow and stress pass green in an earlier run, CI, Thread Sanitizer and the"
+            message="$message Release smoke test in an earlier TestFlight run of it, nothing of it red"
+            message="$message${ACCEPTED:+, except what he accepted although not green: $ACCEPTED}"
           elif [ "$GATE" = fast ]; then
             message="$about: fast gate (internal build for the owner only, never for external testers or the App Store): CI, the Release smoke test and the UI smoke test green; no stress pass, no other UI group"
+            # Not as ${OWNER_WORD:+...}: bash wants the quote in "owner's" closed inside such braces.
+            if [ -n "$OWNER_WORD" ]; then message="$message; path check not applied on the owner's word: $OWNER_WORD"; fi
           else
             message="$about: CI, UI flow and stress pass green"
           fi

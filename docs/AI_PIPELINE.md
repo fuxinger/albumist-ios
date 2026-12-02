@@ -40,6 +40,14 @@ mindestens 0,35). Themenalben entstehen standardmäßig erst ab 15 Fotos mit Stu
 „wahrscheinlich“. Reisen und Orte beruhen auf GPS und gelten als sicher bzw. wahrscheinlich;
 Fotos ohne GPS werden nur zeitlich zugeordnet und als „nur vorgeschlagen“ markiert.
 
+Für die Suche zählt ein Vision-Begriff ab Konfidenz 0,5 (`LabelKeywords`). Begriffe für das,
+was hinter fast jedem Foto im Freien liegt (Himmel: `sky`, `blue_sky`, `cloudy`, `sky_other`),
+zählen erst ab 0,9 und nur, wenn Visions eigene Eichung sie für sicher hält: „Himmel“ findet
+Fotos, auf denen der Himmel das Motiv ist, nicht jedes Foto mit einem Streifen Himmel
+(I-07, 2.12.2026). Der Wert 0,9 ist geschätzt und noch nicht an echten Fotos gemessen.
+Titelbilder zeigen ein Foto, das Vision schlecht bewertet (Ästhetik-Wert unter 0: dunkel,
+unscharf), nur, wenn kein besseres da ist; ein Favorit des Nutzers gilt nie als schlecht.
+
 ## Trainings- bzw. Beispielstrategie
 Kein Training. Die Logik wird mit synthetischen Bibliotheken getestet (`AlbumistTestSupport`).
 Für spätere Tests mit echten Bildern werden nur frei lizenzierte Bilder (CC0/gemeinfrei)

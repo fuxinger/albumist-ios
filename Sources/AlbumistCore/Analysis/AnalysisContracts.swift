@@ -132,7 +132,8 @@ public struct LabelScore: Hashable, Sendable, Codable {
     /// Vision's own calibration for this label says it is right at high precision (90 %),
     /// whatever the raw confidence: confidences are not comparable between labels (0.4 can be
     /// sure for one and a guess for another). `nil` in results stored before it was asked.
-    /// Nothing relies on it yet; the confidence thresholds work as before.
+    /// Only the labels of what is behind most pictures rely on it (`LabelKeywords.subjectOnly`);
+    /// every other threshold works on the confidence.
     public var isPrecise: Bool?
 
     public init(_ identifier: String, _ confidence: Double, isPrecise: Bool? = nil) {

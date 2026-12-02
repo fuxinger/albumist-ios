@@ -129,7 +129,7 @@ struct ProposalCardTextTests {
         }
     }
 
-    /// A name chosen under "Anpassen" ("Neues Album wählen") wins over the stored one, as in the plan.
+    /// A name chosen under "Anpassen" (a new album, "Fertig") wins over the stored one, as in the plan.
     @Test func theNameChosenForTheNewAlbumWins() {
         let card = Self.card(Self.trip(), decision: .createNew(title: "Japan 2024", folderPath: nil), userTitle: "Kyoto")
         #expect(card.title == "Japan 2024")

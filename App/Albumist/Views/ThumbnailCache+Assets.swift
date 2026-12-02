@@ -21,8 +21,9 @@ extension ThumbnailCache {
         }
     }
 
-    /// A large version for the full-screen viewer: not kept in the cache (a few of them would
-    /// push out hundreds of thumbnails), and only what is on the device (no download).
+    /// A large version for the full-screen viewer and the photo a long press lifts (`PhotoPreview`,
+    /// I-04): not kept in the cache (a few of them would push out hundreds of thumbnails), and
+    /// only what is on the device (no download).
     func largeImage(for id: AssetID, pixels: CGSize) async -> UIImage? {
         guard let asset = await photoAsset(for: id) else { return nil }
         return await ThumbnailRequest.load(asset, size: pixels, manager: manager, contentMode: .aspectFit)

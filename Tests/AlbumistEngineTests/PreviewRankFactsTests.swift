@@ -98,7 +98,7 @@ struct PreviewRankUnexplainedTests {
     @Test func documentsTheirTextExplainsStayDocuments() {
         let letter = "Sehr geehrte Frau Muster,\nanbei die Unterlagen.\nMit freundlichen Grüßen\nHans"
         #expect(PreviewRank(facts(letter)) == .document)
-        let ticket = "Fahrkarte\nMünchen Hbf - Zwiesel\nGleis 12, Sitzplatz 45"
+        let ticket = "Fahrkarte\nMünchen Hbf - Musterstadt\nGleis 12, Sitzplatz 45"
         #expect(PreviewRank(facts(ticket)) == .document)
         // A screenshot with text that explains nothing sensitive is a document.
         #expect(PreviewRank(facts("Bestellung versandt, Lieferung morgen", utility: false, screenshot: true)) == .document)

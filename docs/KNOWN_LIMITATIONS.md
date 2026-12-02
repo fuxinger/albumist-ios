@@ -181,7 +181,7 @@
 - Derselbe Ort als Ort, an dem du öfter bist, und als häufiger Ort (gleich ab der Hälfte der
   Fotos des größeren): Bleibt der häufige Ort, weil er dir gehört (benannt, gewählt oder mit
   Album), fällt der Ort, an dem du öfter bist, weg. Fotos, die nur er hatte (bei Fuchs 87 von
-  509 rund um Zwiesel), sind dann in keinem dieser beiden Vorschläge; ohne anderen Vorschlag
+  509 rund um Musterstadt), sind dann in keinem dieser beiden Vorschläge; ohne anderen Vorschlag
   (etwa das Ortsalbum ihrer Stadt) bleiben sie „Unsortiert“, und ihre Reisen kommen nicht
   zurück, weil du dort öfter bist. Mit Absicht so (Entscheidung vom
   18.11.2026), damit kein zweites Album für fast dieselben Fotos vorgeschlagen wird.

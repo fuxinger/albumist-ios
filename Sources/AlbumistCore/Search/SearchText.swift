@@ -154,6 +154,11 @@ struct Bitset: Hashable, Sendable {
     var isEmpty: Bool { words.allSatisfy { $0 == 0 } }
     var cardinality: Int { words.reduce(0) { $0 + $1.nonzeroBitCount } }
 
+    /// Every position of this set is one of `other` as well (both of the same size).
+    func isSubset(of other: Bitset) -> Bool {
+        zip(words, other.words).allSatisfy { $0 & ~$1 == 0 }
+    }
+
     /// Set positions in ascending order.
     var positions: [Int] {
         var result: [Int] = []

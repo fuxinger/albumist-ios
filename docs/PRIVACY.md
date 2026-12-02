@@ -85,8 +85,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
 ### Sensible Dokumente in Vorschauen
 Fotos von Bankkarten, Kontoauszügen, Ausweisen und medizinischen Dokumenten erscheinen nicht als
 Vorschau oder Titelbild, **wenn die Analyse sie erkannt hat** (`PreviewRank`, `PreviewPicker`;
-iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Zwiesel“ zeigte unter seinen acht
-Vorschaufotos eine DKB-Karte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
+iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte unter seinen acht
+Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) („Vorschauen und Titelbilder“). Im Zweifel wird ein
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
 Titelbilder in den Listen (Vorschläge, Startpaket, Alben, „Schon gefunden“, Tage der

@@ -98,33 +98,45 @@ public struct PhotoMenu: Equatable, Sendable {
         public var aspectRatio: Double { width / height }
     }
 
-    /// The largest box the lifted photo fills: the width of an album's lifted preview
-    /// (`AlbumPreview`, 320 pt), as high as a photo taken upright (3:4) is at that width. Small
-    /// enough to leave room for the menu on the smallest iPhone.
-    public static let previewBounds = (width: 320.0, height: 320.0 * 4 / 3)
+    /// How far the lifted photo keeps from each side of the screen, in points: a page's margin.
+    public static let previewMargin = 16.0
+    /// How much of the screen's height the lifted photo takes at most. On the smallest iPhone
+    /// (375 × 667 pt) 427 pt, as high as the lift could be before (a photo taken upright 320 pt
+    /// wide, as an album's lifted preview), with room beneath for the menu's three items (about
+    /// 160 pt at the standard text size). An estimate, not measured on an iPhone: the long press's
+    /// screenshots show it (`FrameUITests`). At the largest text sizes the menu needs more room,
+    /// and the system lays the two out (no screenshot shows that yet).
+    public static let previewHeightShare = 0.64
     /// Proportions beyond any camera are held here, so the preview is never a line.
     public static let previewAspectRange: ClosedRange<Double> = 0.25...6
-    /// How much of the pixels it fills an image must bring, per side, to count as sharp: the
-    /// covers' rule (`ThumbnailRequest.sharpShare` in the app, the same 70 %).
-    public static let sharpShare = 0.7
 
-    /// The size of the lifted photo, in points: the image its cell shows (the grid's thumbnail,
-    /// `imageWidth` × `imageHeight` pixels, on a screen of `scale`), whole, in its own
-    /// proportions, as large as it is sharp (`sharpShare`), at most `previewBounds` (review C of
-    /// design wave 2, M2: lifted at once from what the cell shows, never a placeholder or a
-    /// blurry enlargement). Never smaller than its cell (`cellSide` points on its short side),
-    /// which shows the image that large already; a square of the cell when the image is not
-    /// known.
-    public static func liftSize(imageWidth: Double, imageHeight: Double, scale: Double, cellSide: Double) -> PreviewSize {
-        guard imageWidth > 0, imageHeight > 0, scale > 0 else { return PreviewSize(width: cellSide, height: cellSide) }
+    /// The box the lifted photo fills on a screen `screenWidth` × `screenHeight` points (upright,
+    /// the app's only way): the width less `previewMargin` on each side, and `previewHeightShare`
+    /// of the height: about 343 × 427 pt on the smallest iPhone (375 × 667), 408 × 612 pt on the
+    /// largest (440 × 956).
+    public static func previewBox(screenWidth: Double, screenHeight: Double) -> PreviewSize {
+        PreviewSize(width: max(0, screenWidth - 2 * previewMargin), height: max(0, screenHeight * previewHeightShare))
+    }
+
+    /// The size of the lifted photo, in points (I-04, Fuchs' iPhone 2.12.2026: the lift "sollte
+    /// etwas größer sein"): the photo whole, in its own proportions (`imageWidth` × `imageHeight`,
+    /// of the image its cell shows, which has them), as large as the screen leaves room for
+    /// (`previewBox`), as Photos lifts a photo. A photo taken upright is about 320 × 427 pt on the
+    /// smallest iPhone and 370 × 493 pt on an iPhone 17 Pro, one taken across 343 × 257 and
+    /// 370 × 278 pt; a panorama is as wide as the box and low. Before, the lift was only as
+    /// large as the image in memory was sharp: about 177 × 236 pt for a photo taken upright on the
+    /// smallest iPhone (Fuchs: "etwas größer").
+    /// The image shown first is the one in memory, enlarged; a sharp one follows (`PhotoPreview`
+    /// in the app). A square of the cell (`cellSide`) when the image or the screen is not known.
+    public static func liftSize(imageWidth: Double, imageHeight: Double, screenWidth: Double, screenHeight: Double,
+                                cellSide: Double) -> PreviewSize {
+        let box = previewBox(screenWidth: screenWidth, screenHeight: screenHeight)
+        guard imageWidth > 0, imageHeight > 0, box.width > 0, box.height > 0 else {
+            return PreviewSize(width: cellSide, height: cellSide)
+        }
         let ratio = min(max(imageWidth / imageHeight, previewAspectRange.lowerBound), previewAspectRange.upperBound)
-        let pixelsPerPoint = scale * sharpShare
-        // As high as the image is sharp, on the side that decides in these proportions.
-        var height = min(imageHeight / pixelsPerPoint, imageWidth / pixelsPerPoint / ratio)
-        // At least as large as its cell shows it (filled: its short side is the cell's side).
-        let shortSide = min(height * ratio, height)
-        if shortSide < cellSide { height *= cellSide / shortSide }
-        height = min(height, previewBounds.height, previewBounds.width / ratio)
+        // As high as the box allows, on the side that decides in these proportions.
+        let height = min(box.height, box.width / ratio)
         return PreviewSize(width: height * ratio, height: height)
     }
 }

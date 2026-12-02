@@ -229,11 +229,12 @@ final class AlbumistSearchUITests: XCTestCase {
         XCTAssertTrue(started, "The empty search shows no starting points")
         print("UI_FACT search starting points \(app.descendants(matching: .any).matching(identifier: "search.example").allElementsBoundByIndex.map(\.label))")
         // Design wave 3 (DS-13): after the analysis the starting points are photo tiles as in the
-        // tab "Alben": a name with "N Fotos" as its value, two side by side (well over 140 pt
-        // each; the word chips for papers are narrower), at most six, never "Live Photos" or
-        // "HDR". They are worked out after the page opens, so the first ones may be chips.
+        // tab "Alben": a name with "N Fotos" ("N Videos" for nothing but videos, I-12) as its
+        // value, two side by side (well over 140 pt each; the word chips for papers are
+        // narrower), at most six, never "Live Photos" or "HDR". They are worked out after the
+        // page opens, so the first ones may be chips.
         let counted = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value MATCHES %@",
-                                                                             "search.example", "[0-9.]+ Fotos?"))
+                                                                             "search.example", "[0-9.]+ (Fotos?|Videos?)"))
         func tiles() -> [XCUIElement] { counted.allElementsBoundByIndex.filter { $0.frame.width >= 140 } }
         let tiled = UITestWait.until("photo tiles among the search's starting points", timeout: 15) { !tiles().isEmpty }
         let shown = tiles()

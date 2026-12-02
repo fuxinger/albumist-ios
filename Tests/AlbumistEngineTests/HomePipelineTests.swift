@@ -151,6 +151,7 @@ struct HomePipelineTests {
         #expect(!before.proposals.contains { $0.title == "Deutschland" })
         #expect(notice.added == 1)
         #expect(notice.held == 0)
+        #expect(notice.line == .adjusted)
         #expect(try await s.pipeline.homeChangeNotice() == notice)
     }
 
@@ -194,6 +195,8 @@ struct HomePipelineTests {
         #expect(notice.held == 1)
         #expect(notice.added == 1)
         #expect(notice.removedTitles.count == 3)
+        // The card says it in one line (I-10): adjusted, the choice kept.
+        #expect(notice.line == .adjustedKeepingTheChoice)
         #expect(try await s.pipeline.homeChangeNotice() == notice)
 
         // The next analysis keeps it too.

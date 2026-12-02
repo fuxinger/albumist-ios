@@ -133,46 +133,85 @@ struct PhotoMenuItems: View {
     }
 }
 
-/// A photo larger, as the long press lifts it out of its grid (review C of design wave 2, M2):
-/// the image its cell shows, from the thumbnails' memory, at once, whole, in its own
-/// proportions, as large as it is sharp (`PhotoMenu.liftSize`: never smaller than the cell, at
-/// most 320 × 427 pt). So never an empty surface where the cell shows a photo, nothing loaded
-/// from iCloud, and no lift counted as a cover (`CoverStats` counts the cards' covers). In a
-/// grid that zooms (`gridWidth`) at least as large as at three in a row, also at five and seven
-/// in a row (review L9 of design wave 3), from the sharpest image of it in memory at the grid's
-/// sizes. Nothing is asked of Photos for the lift, so it can be an enlargement: at seven in a
-/// row with only the cell's 52-pt thumbnail in memory, that image at the 123.7 pt of three in a
-/// row on the 375-pt iPhone, about 2.4 times its size (review W8). Gone from memory (a memory
-/// warning) while its cell still shows it: that large, asked for again as the cell asks.
-/// Worked out in its own body, when SwiftUI draws the preview, not in the cell's; gets
-/// everything handed in (the system draws it apart from the screen).
-/// Decorative: the menu says what can be done with it.
+/// A photo larger, as the long press lifts it out of its grid (I-04, Fuchs' iPhone 2.12.2026:
+/// "sollte etwas größer sein"): whole, in its own proportions, as large as the screen leaves room
+/// for beside the menu (`PhotoMenu.liftSize`: about 320 × 427 pt for a photo taken upright on
+/// the smallest iPhone), as Photos lifts a photo. At once the image its cell shows, from the
+/// thumbnails' memory (review C of design wave 2, M2: never an empty surface where the cell shows
+/// a photo); in a grid that zooms (`gridWidth`) the sharpest image of it in memory at the grid's
+/// sizes (review L9 of design wave 3). That image is enlarged, so a sharp one follows at the
+/// lift's size, as the photo view gets its large picture (`ThumbnailCache.largeImage`): only
+/// what is on the iPhone, nothing downloaded, not kept in memory, and no lift counted as a cover
+/// (`CoverStats` counts the cards' covers). It replaces the first only when it has more pixels
+/// (`PhotoGridZoom.sharpestKept`); the size stays as the first image set it. Gone from memory (a
+/// memory warning) while its cell still shows it: a square of its cell, in a zooming grid as at
+/// three in a row, asked for again as the cell asks. Worked out in its own body, when SwiftUI
+/// draws the preview, not in the cell's; gets everything handed in (the system draws it apart
+/// from the screen). Decorative: the menu says what can be done with it.
 struct PhotoPreview: View {
     var id: AssetID
     /// The side its cell's thumbnail is asked for (`AssetThumbnail.side`), in points.
     var side: CGFloat
     /// The width of a grid that zooms (`PhotoGrid`), nil elsewhere.
     var gridWidth: CGFloat?
+    /// The screen's size in points; nil: the screen the app shows on (`screenSize`). The image
+    /// tests hand in the small and the large iPhone's.
+    var screen: CGSize?
     @Environment(\.displayScale) private var displayScale
+    /// The sharp image that followed, at the size the first one set.
+    @State private var sharp: Lift?
+
+    /// An image of the photo and the size it is lifted at, in points.
+    struct Lift {
+        var image: UIImage
+        var size: CGSize
+    }
 
     var body: some View {
-        // The lift's floor: the cell's side, in a zooming grid as at three in a row.
-        let lifted = gridWidth.map { CGFloat(PhotoGridZoom.liftSide(cell: Double(side), gridWidth: Double($0))) } ?? side
-        if let image = sharpestInMemory {
-            let size = PhotoMenu.liftSize(imageWidth: Double(image.size.width * image.scale),
-                                          imageHeight: Double(image.size.height * image.scale),
-                                          scale: Double(displayScale), cellSide: Double(lifted))
-            Image(uiImage: image)
+        if let lift = sharp ?? fromMemory {
+            Image(uiImage: lift.image)
                 .resizable()
                 .scaledToFill()
-                .frame(width: CGFloat(size.width), height: CGFloat(size.height))
+                .frame(width: lift.size.width, height: lift.size.height)
                 .clipped()
                 .accessibilityHidden(true)
+                .task { await sharpen() }
         } else {
             AssetThumbnail(id: id, side: side)
                 .environment(\.thumbnailShowsVideoLength, false) // the lifted photo, as from memory
-                .frame(width: lifted, height: lifted)
+                .frame(width: cellSquare, height: cellSquare)
         }
+    }
+
+    /// The lift while no image of the photo is in memory: a square of its cell, in a zooming grid
+    /// as at three in a row (`PhotoGridZoom.liftSide`).
+    private var cellSquare: CGFloat {
+        gridWidth.map { CGFloat(PhotoGridZoom.liftSide(cell: Double(side), gridWidth: Double($0))) } ?? side
+    }
+
+    /// The image in memory and its lift's size on this screen; nil when none is in memory.
+    private var fromMemory: Lift? {
+        guard let image = sharpestInMemory else { return nil }
+        let pixels = Self.pixels(of: image)
+        let screen = self.screen ?? Self.screenSize()
+        let size = PhotoMenu.liftSize(imageWidth: pixels.width, imageHeight: pixels.height, screenWidth: Double(screen.width),
+                                      screenHeight: Double(screen.height), cellSide: Double(cellSquare))
+        return Lift(image: image, size: CGSize(width: size.width, height: size.height))
+    }
+
+    /// The photo at the lift's pixels from the iPhone (`largeImage`: nothing downloaded, not
+    /// kept), in place of the enlarged first image when it has more pixels, at its size; not
+    /// asked for when the first image has the lift's pixels already (a panorama at three in a
+    /// row). Once: the task ends with the menu. It reads the first image again rather than
+    /// taking it along (an image is not handed into a task).
+    private func sharpen() async {
+        guard sharp == nil, let first = fromMemory else { return }
+        let pixels = CGSize(width: first.size.width * displayScale, height: first.size.height * displayScale)
+        let kept = Self.pixels(of: first.image)
+        guard kept.width < Double(pixels.width) || kept.height < Double(pixels.height) else { return }
+        guard let loaded = await ThumbnailCache.shared.largeImage(for: id, pixels: pixels), !Task.isCancelled else { return }
+        guard PhotoGridZoom.sharpestKept([Self.pixels(of: first.image), Self.pixels(of: loaded)]) == 1 else { return }
+        sharp = Lift(image: loaded, size: first.size)
     }
 
     /// The image of the photo to lift, from memory only. In a zooming grid the sharpest kept
@@ -184,7 +223,21 @@ struct PhotoPreview: View {
         let sides: [CGFloat] = [side] + PhotoGridZoom.sides(width: Double(gridWidth)).map { CGFloat($0) }
         var images = sides.compactMap { cache.cachedThumbnail(for: id, side: $0) }
         if let last = cache.thumbnailInMemory(for: id) { images.append(last) }
-        let pixels = images.map { (width: Double($0.size.width * $0.scale), height: Double($0.size.height * $0.scale)) }
-        return PhotoGridZoom.sharpestKept(pixels).map { images[$0] }
+        return PhotoGridZoom.sharpestKept(images.map(Self.pixels(of:))).map { images[$0] }
+    }
+
+    /// An image's size in pixels (`PhotoGridZoom.sharpestKept`, `PhotoMenu.liftSize`).
+    nonisolated private static func pixels(of image: UIImage) -> (width: Double, height: Double) {
+        (width: Double(image.size.width * image.scale), height: Double(image.size.height * image.scale))
+    }
+
+    /// The size the app shows on, in points (upright, its only way): the window of the active
+    /// window scene, which is the screen on an iPhone and smaller as an iPhone app on a Mac; its
+    /// screen's while it has no window; the smallest iPhone's (375 × 667) while none is known.
+    static func screenSize() -> CGSize {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        let window = scene?.keyWindow ?? scene?.windows.first
+        return window?.bounds.size ?? scene?.screen.bounds.size ?? CGSize(width: 375, height: 667)
     }
 }

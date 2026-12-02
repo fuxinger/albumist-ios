@@ -396,7 +396,7 @@ final class AppModel {
     /// screenshots and documents only when there are too few analysed ordinary photos, sensitive
     /// documents (bank cards, statements, IDs, medical papers, pictures taken for documents that
     /// their text does not explain) never. Ordinary photos are not listed (owner's iPhone, build
-    /// 36: a bank card among the preview photos of "Häufiger Ort in Zwiesel"). Worked out off the
+    /// 36: a bank card among the preview photos of "Häufiger Ort in Musterstadt"). Worked out off the
     /// main thread when the facts are refreshed; computed here only when that did not happen.
     var previewRanks: [AssetID: PreviewRank] {
         access(keyPath: \.facts)
@@ -453,23 +453,20 @@ final class AppModel {
 
     /// Photos the user took out of a suggestion ("Aus Vorschlag entfernen").
     var removedFromProposals: [AlbumistID: Set<AssetID>] = [:]
+    /// The user's decisions about single photos, as the last refresh read them
+    /// (`DerivedLibrary.overrides`): a card and "Anpassen" count only the photos the plan adds,
+    /// never one the user took out of an album by hand (second check of A101, N-1).
+    var userOverrides = OverrideSet()
 
     /// The photos of a suggestion as the user sees them: without removed ones, oldest first.
     func members(of proposal: AlbumProposal) -> [AssetID] {
         PreviewPicker.chronological(proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? []), dates: creationDates)
     }
 
-    /// Preview photos spread over the suggestion's time span, with its cover: ordinary photos
-    /// first, never a sensitive document, so a suggestion with too few other photos shows fewer
-    /// than `count` (its photo count, `members(of:)`, stays the same).
-    func previewIDs(for proposal: AlbumProposal, count: Int = 8) -> [AssetID] {
-        let members = proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? [])
-        return PreviewPicker.pick(members, dates: creationDates, cover: coverID(for: proposal), count: count, ranks: previewRanks)
-    }
-
-    /// The photo a suggestion shows in the lists and whose colours glow behind its photos: its
-    /// own cover unless that is a document or screenshot while it has ordinary photos, never a
-    /// sensitive document (`PreviewPicker.cover`). `nil` when it has no photo to show.
+    /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
+    /// after the others when Vision rates it poorly, I-07): its own cover unless that is a
+    /// document or screenshot while it has ordinary photos, never a sensitive document
+    /// (`PreviewPicker.cover`). `nil` when it has no photo to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
         let removed = removedFromProposals[proposal.id] ?? []
         let ranks = previewRanks
@@ -2232,6 +2229,7 @@ final class AppModel {
             history = refreshed.history
             undonePlans = refreshed.undone
             removedFromProposals = derived.removed
+            userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
         } catch {

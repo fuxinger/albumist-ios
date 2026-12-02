@@ -31,6 +31,15 @@ clock starts blind only a slot that came due since its last check (a missing nig
 a doubled one; each night workflow waits in its own concurrency group) and looks again after
 RETRY_MINUTES. A start (POST) is never sent twice for one call: the next look decides.
 
+Night runs give way to pull requests (E30-22 with E30-31 (1), Fuchs 2.12.2026). When a Mac job of a pull request's run
+has waited PR_WAIT_SECONDS for a Mac, the clock holds back night starts and cancels its own newest running night run
+(one per look; only a run it started itself, read again before the cancel: `own`; never the daily build, never a
+TestFlight run). A cancelled run is not done: the slot starts again in a gap of its window, at most MAX_RESTARTS times,
+and a window that closes without a finished run is CONDUCTOR_MISSED. After the cancel the clock reads the run's finished
+jobs and logs (a running job's log is not served, HTTP 404): a red that stood before the cancel stays red
+(CONDUCTOR_NIGHT_RED), anything else is no result, never green. While a night run of the clock runs, it looks every
+RETRY_MINUTES.
+
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
 from __future__ import annotations
@@ -41,11 +50,16 @@ import http.client
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mac_queue  # noqa: E402
+import ui_evidence  # noqa: E402
 
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 BOT = "github-actions[bot]"
@@ -63,6 +77,15 @@ STAGGER_MINUTES = 10
 # A run created this long before its slot still counts for it (clock skew between GitHub's API and
 # the runner; second review R1 (4)).
 SKEW_MINUTES = 10
+# E30-22 (2.12.2026): a pull request's Mac job that waited this long for a Mac makes night runs give way (any wait
+# already holds night starts back). An estimate, not measured: GitHub may take 120 s to list Mac jobs (mac_queue.SETTLE).
+PR_WAIT_SECONDS = 180
+# E30-22: a slot whose runs were all cancelled starts again at most this often (no endless cancel and restart).
+MAX_RESTARTS = 2
+# E30-31 (1): a red test in a Swift log (Swift Testing "✘ Test x() recorded an issue" or "failed after"; XCTest on
+# Linux "Test Case 'x' failed ("); a test whose name only holds "failed" ("◇ Test failedStep() started.") is none.
+SWIFT_RED = re.compile(r"✘ Test .+ (?:recorded an issue|failed after)|Test Case '[^']+' failed \(")
+UI_GROUP_IN_LOG = re.compile(r"UI_(?:PASS|VERDICT|RESULT) ([a-z0-9-]+)[ :]")
 DAILY = (0, 1, 2, 3, 4, 5, 6)  # Python's weekday(): Monday 0 ... Sunday 6
 
 
@@ -73,6 +96,7 @@ class Slot:
     days: tuple = DAILY  # weekdays (UTC) of the slot
     inputs: tuple = ()  # (name, value) pairs for workflow_dispatch
     late: int = 180  # minutes after the slot in which it may still start
+    yields: bool = True  # E30-22: gives way to pull requests (not the daily build, whose TestFlight run goes on)
 
     def at(self, day: dt.date) -> dt.datetime:
         hour, minute = map(int, self.time.split(":"))
@@ -97,7 +121,7 @@ TIMETABLE = (
     # 03:30 UTC = 04:30 in Berlin in winter: the daily TestFlight build (daily-build.yml decides
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.
-    Slot("daily-build.yml", "03:30", late=360),
+    Slot("daily-build.yml", "03:30", late=360, yields=False),
 )
 
 
@@ -165,12 +189,14 @@ def counts(run: dict) -> bool:
     return run.get("event") == "workflow_dispatch" and (run.get("actor") or {}).get("login") == BOT
 
 
-def ran(runs: list[dict], moment: dt.datetime) -> dict | None:
-    """The first counting run created at or after the slot's time, or None."""
-    for run in sorted(runs, key=lambda r: r["created_at"]):
-        if counts(run) and parse_time(run["created_at"]) >= moment - dt.timedelta(minutes=SKEW_MINUTES):
-            return run
-    return None
+def ran(runs: list[dict], moment: dt.datetime, gone: bool = False) -> dict | list | None:
+    """The first counting run created at or after the slot's time that was not cancelled, or None (E30-31 (1): a
+    run that gave way is not done). gone=True: the list of its cancelled counting runs instead."""
+    found = [run for run in sorted(runs, key=lambda r: r["created_at"]) if counts(run)
+             and parse_time(run["created_at"]) >= moment - dt.timedelta(minutes=SKEW_MINUTES)]
+    if gone:
+        return [run for run in found if run.get("conclusion") == "cancelled"]
+    return next((run for run in found if run.get("conclusion") != "cancelled"), None)
 
 
 def decide(now: dt.datetime, since: dt.datetime, runs_of) -> list[tuple]:
@@ -180,7 +206,8 @@ def decide(now: dt.datetime, since: dt.datetime, runs_of) -> list[tuple]:
     up to now without a counting run was missed (each one is reported once along the chain). When
     the runs cannot be read, only a slot that came due after `since` is started blind (a slot the
     last check already saw was started then, or was there: second review R1 (4)); the others are
-    "unknown" and looked at again soon."""
+    "unknown" and looked at again soon. A cancelled run is not done (E30-31 (1)): its slot starts again while its window
+    is open, at most MAX_RESTARTS times, and is missed when the window closes without another run (E30-22)."""
     actions = []
     earliest = min(since, now) - dt.timedelta(minutes=max(s.late for s in TIMETABLE))
     for slot, moment in occurrences(earliest - dt.timedelta(minutes=1), now):
@@ -190,20 +217,110 @@ def decide(now: dt.datetime, since: dt.datetime, runs_of) -> list[tuple]:
         if not window_open and not closed_now:
             continue
         try:
-            run = ran(runs_of(slot.workflow), moment)
+            runs = runs_of(slot.workflow)
+            run = ran(runs, moment)
         except ApiError as error:
             if window_open and moment > since:
                 actions.append(("start", slot, moment, f"runs unreadable ({error}); starting all the same"))
             else:
                 actions.append(("unknown", slot, moment, f"runs unreadable ({error})"))
             continue
+        gone = ran(runs, moment, gone=True)
+        if not run and gone and not slot.yields:
+            run = gone[0]  # the daily build: a cancel by hand stands, the clock starts no second TestFlight run
         if run:
             actions.append(("done", slot, moment, f"run {run['id']} ({run['event']}, {run['created_at']})"))
+        elif window_open and len(gone) > MAX_RESTARTS:
+            continue  # E30-22: no endless loop; CONDUCTOR_MISSED when the window closes
         elif window_open:
-            actions.append(("start", slot, moment, ""))
+            actions.append(("start", slot, moment, f"restart: run {gone[-1]['id']} was cancelled ({len(gone)} of "
+                                                   f"{MAX_RESTARTS})" if gone else ""))
         else:
-            actions.append(("missed", slot, moment, "no run in its window"))
+            actions.append(("missed", slot, moment, f"{len(gone)} run(s) cancelled, none finished" if gone
+                            else "no run in its window"))
     return actions
+
+
+def workflow_of(run: dict) -> str:
+    return (run.get("path") or "").rsplit("/", 1)[-1]
+
+
+def own(run: dict) -> bool:
+    """E30-22: a night run this clock started, the only kind it may cancel: workflow_dispatch by github-actions[bot] on
+    main of a TIMETABLE workflow that gives way. Not the daily build; a TestFlight run is testflight.yml's (daily-build.yml
+    starts it, and it calls ui.yml and the others); a schedule run or a run by hand is not the clock's."""
+    return (run.get("event") == "workflow_dispatch" and (run.get("actor") or {}).get("login") == BOT
+            and run.get("head_branch") == "main" and any(s.workflow == workflow_of(run) and s.yields for s in TIMETABLE))
+
+
+def slot_of(run: dict) -> tuple:
+    """(slot, time) a run of the clock counts for: the latest slot of its workflow up to its creation, or (None, None)."""
+    created = parse_time(run["created_at"])
+    found = [(s, m) for s, m in occurrences(created - dt.timedelta(days=1), created + dt.timedelta(minutes=SKEW_MINUTES))
+             if s.workflow == workflow_of(run)]
+    return found[-1] if found else (None, None)
+
+
+def pr_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
+    """E30-22: (seconds, which) of the Mac job of a pull request's run that has waited longest for a Mac
+    (mac_queue.queued_macs: not one its own run holds back); (-1, '') when none waits."""
+    get = get or api
+    longest = (-1, "")
+    for status in ("queued", "in_progress"):
+        for run in get("actions/runs", event="pull_request", status=status, per_page=100).get("workflow_runs", []):
+            if mac_queue.workflow(run) not in mac_queue.MAC_WORKFLOWS:
+                continue
+            for job in mac_queue.queued_macs(get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])):
+                waited = max(0, int((now - parse_time(job.get("created_at") or iso(now))).total_seconds()))
+                if waited > longest[0]:
+                    longest = (waited, f"run {run['id']}: {job.get('name')} waits {waited} s for a Mac")
+    return longest
+
+
+def cancel_run(run: dict, get=None) -> bool:
+    """E30-22: cancels one of this clock's own running night runs, read again just before; anything else stays."""
+    get = get or api
+    fresh = get(f"actions/runs/{int(run['id'])}")
+    if not own(fresh) or fresh.get("status") == "completed":
+        return False
+    get(f"actions/runs/{int(run['id'])}/cancel", method="POST")
+    return True
+
+
+def red_before_cancel(run: dict, get=None, log_of=None) -> tuple[bool, str]:
+    """E30-31 (1): whether a cancelled night run showed a red before the cancel, from its finished jobs and logs (the
+    log of a running job is not served, so only after the cancel). Red: a job that failed before the cancel, a step
+    that failed before the step the cancel stopped, or a red test in the log of a job the cancel stopped
+    (ui_evidence.red_in_log, after Ü3, for its UI group; SWIFT_RED for core tests); a log that is gone is red. Else no
+    result, never green. Raises when the jobs or a log cannot be read (the caller counts that as red)."""
+    get = get or api
+    log_of = log_of or ui_evidence.log_reader(ui_evidence.api)
+    jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
+    # The cancel: when the last job it stopped ended (an earlier "cancelled" job may have run out of time; a job that
+    # ends after the cancel, as one with always(), says nothing about before it).
+    cut = max((j.get("completed_at") or "" for j in jobs if j.get("conclusion") == "cancelled"), default="")
+    cut = cut or run.get("updated_at") or ""
+    for job in jobs:
+        name, steps = job.get("name") or "", job.get("steps") or []
+        if job.get("conclusion") in ("failure", "timed_out") and (not cut or (job.get("completed_at") or "") <= cut):
+            return True, f"job '{name}' failed before the cancel"
+        if job.get("conclusion") != "cancelled":
+            continue
+        stop = min((s.get("number", 0) for s in steps if s.get("conclusion") == "cancelled"), default=10 ** 6)
+        failed = [s for s in steps if s.get("conclusion") == "failure" and s.get("number", 0) < stop]
+        if failed:
+            return True, f"step '{failed[0].get('name')}' of '{name}' failed before the cancel"
+        if not any(s.get("conclusion") in ("success", "failure", "cancelled") for s in steps):
+            continue  # never ran: no log
+        log = log_of(job["id"])
+        if log is None:
+            return True, f"the log of '{name}' (job {job['id']}) is gone; a red stays red"
+        named = set(UI_GROUP_IN_LOG.findall(log or ""))
+        group = mac_queue.group_of(job) or (named.pop() if len(named) == 1 else "")
+        # A UI pass: only ui_evidence decides (a pass it judged machinery is no result, Ü3); else the core tests.
+        if ui_evidence.red_in_log(log, group) if group else (ui_evidence.red_in_log(log, "") or SWIFT_RED.search(log)):
+            return True, f"a red test in the log of '{name}' (job {job['id']})"
+    return False, "no result: the cancel came before a verdict"
 
 
 def next_slot(now: dt.datetime) -> dt.datetime:
@@ -238,8 +355,27 @@ def say(line: str) -> None:
             f.write(line + "\n\n")
 
 
+def night_after_cancel(run: dict, now: dt.datetime, judge, warn_only: bool) -> int:
+    """E30-31 (1): reports a cancelled night run of the clock once; the number of problems (0 or 1)."""
+    slot, moment = slot_of(run)
+    label = f"{workflow_of(run)} run {run['id']}" + (f" slot={iso(moment)}" if moment else "")
+    try:
+        red, why = judge(run)
+    except Exception as error:  # noqa: BLE001 - unclear counts as not done, and a red may hide in it
+        red, why = True, f"its jobs or logs could not be read ({type(error).__name__}: {error})"
+    if red:
+        say(f"::{'warning' if warn_only else 'error'}::CONDUCTOR_NIGHT_RED {label}: {why} (cancelled; the red stays)")
+        return 0 if warn_only else 1
+    if slot is not None and now < moment + dt.timedelta(minutes=slot.late):
+        say(f"CONDUCTOR_NO_RESULT {label}: {why}; not done, it starts again in its window")
+        return 0
+    say(f"::{'warning' if warn_only else 'error'}::CONDUCTOR_YIELDED {label}: {why}; its window is closed, not done")
+    return 0 if warn_only else 1
+
+
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
-              hop_minutes: int = HOP_MINUTES) -> tuple[dt.datetime, int]:
+              hop_minutes: int = HOP_MINUTES, waiting=pr_waiting, cancel=cancel_run,
+              judge=red_before_cancel) -> tuple[dt.datetime, int]:
     """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
     problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
@@ -250,18 +386,41 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
     warn_only = since is None
     since = since or begun - dt.timedelta(days=1)
     end = begun + dt.timedelta(minutes=hop_minutes)
-    started, problems = set(), 0
+    started, judged, told, problems = set(), set(), set(), 0  # told: done and hold lines once a hop (looks are frequent)
+    yielded = set()  # E30-22: runs this hop cancelled (a cancel takes a while; never sent twice)
+    first, cancels_since = warn_only, iso(since)  # E30-31 (1): cancelled runs judged by this hop
     say(f"CONDUCTOR_START started={iso(begun)} since={iso(since)} until={iso(end)}")
     while True:
         now = clock()
         soon = False
         try:
             runs_of = reader(now - dt.timedelta(days=2))
-            late_started = False
             actions = decide(now, since, runs_of)
+            mine = []  # E30-22: the clock's own night runs, from the lists decide read
+            for name in sorted({s.workflow for s in TIMETABLE if s.yields}):
+                try:
+                    mine += [run for run in runs_of(name) if own(run)]
+                except ApiError:
+                    soon = True
+            running = [run for run in mine if run.get("status") != "completed"]
+            active = [run for run in running if run["id"] not in yielded]
+            waited, pr = -1, ""  # a pull request's Mac job waits: no night start; PR_WAIT_SECONDS: a night run gives way
+            if active or any(a == "start" and s.yields for a, s, _, _ in actions):
+                try:
+                    waited, pr = waiting(now)
+                except Exception as error:  # noqa: BLE001 - an unreadable queue cancels nothing; starts go on
+                    say(f"::warning::CONDUCTOR_QUEUE_UNREADABLE {type(error).__name__}: {error}")
+            late_started = False
             for action, slot, moment, detail in actions:
-                key = (slot.workflow, moment)
+                # A restart (E30-22) has its own key: one per cancelled run, never a second start for one.
+                key = (slot.workflow, moment, detail if detail.startswith("restart") else "")
                 if action == "start" and key in started:
+                    continue
+                if action == "start" and slot.yields and pr:
+                    soon = True
+                    if ("hold", key) not in told:
+                        told.add(("hold", key))
+                        say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: a pull request needs the Macs ({pr})")
                     continue
                 if action == "start":
                     late = int((now - moment).total_seconds())
@@ -278,6 +437,7 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                         say(f"::error::CONDUCTOR_ERROR {slot.workflow} slot={iso(moment)}: {error}")
                         continue
                     started.add(key)
+                    soon = soon or slot.yields  # E30-22: look again soon while a night run runs
                     say(f"CONDUCTOR_DISPATCH {slot.workflow} slot={iso(moment)} late={late}s "
                         f"inputs={dict(slot.inputs)}{' ' + detail if detail else ''}")
                 elif action == "missed":
@@ -289,8 +449,24 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                 elif action == "unknown":
                     soon = True
                     say(f"::warning::CONDUCTOR_UNKNOWN {slot.workflow} slot={iso(moment)}: {detail}")
-                else:
+                elif (key, detail) not in told:
+                    told.add((key, detail))
                     say(f"CONDUCTOR_DONE {slot.workflow} slot={iso(moment)}: {detail}")
+            if waited >= PR_WAIT_SECONDS and active:
+                newest = max(active, key=lambda r: r["created_at"])
+                yielded.add(newest["id"])
+                try:
+                    if cancel(newest):
+                        say(f"::warning::CONDUCTOR_YIELD {workflow_of(newest)} run {newest['id']} cancelled: {pr}")
+                except ApiError as error:  # the run goes on; its result counts as always
+                    say(f"::warning::CONDUCTOR_YIELD_FAILED {workflow_of(newest)} run {newest['id']}: {error}")
+            for run in mine:
+                if run.get("conclusion") != "cancelled" or run["id"] in judged or (run.get("updated_at") or "") <= cancels_since:
+                    continue
+                judged.add(run["id"])
+                problems += night_after_cancel(run, now, judge, first and (run.get("updated_at") or "") < iso(begun))
+            if running:
+                soon = True  # E30-22: a pull request that needs the Macs waits at most about RETRY_MINUTES
             # B-R4-05 (2.12.2026): a window that closed while its runs could not be read ("unknown") is looked at again;
             # since never moves past its end, so its gap is still reported, once, when the run list answers.
             since = min([now] + [moment + dt.timedelta(minutes=slot.late, seconds=-1)

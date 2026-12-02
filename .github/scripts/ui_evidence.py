@@ -386,9 +386,9 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 # line of any pass but a green one or a "retry" that its allowed repeat replaced (REPEAT_OF) whose reasons are not all
 # explained (verdict_explained): only the reasons of the lines checked one by one (REPORT_ONLY_REASONS) and the result
 # bundle's text of a failure that the log shows on a listed entry's error line. So a verdict without reasons, an
-# unreadable result bundle and reasons over several lines stay red. A job without its own last line UI_RESULT (a
-# cancel, a runner lost, ui_tests.py stopped) gives no result, as without the entry (results; second review of Ü1:
-# S1, M1-M4, K2).
+# unreadable result bundle and reasons over several lines stay red. A job without a line UI_RESULT of its group (a
+# cancel, a runner lost, ui_tests.py stopped) gives no result after listed failures only, not "reported"; without
+# an entry it stays red (results; second review of Ü1: S1, M1-M4, K2; round 2: N4).
 # Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds REPORT_ONLY_DAYS calendar days
 # counting its date (`since`, which starts with YYYY-MM-DD; none before it); then its test is hard again, unless the
 # owner extended it (`extended_until` YYYY-MM-DD, with `extended_by`: his words and their date). An
@@ -669,8 +669,8 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
                         log_state = "reported only: " + "; ".join(f"{e['test']} ({e['finding']})" for e in covered)
                     else:
                         # Stopped after listed failures, before its own verdict (a cancel, a runner lost, ui_tests.py
-                        # stopped): the tests after them never ran. No result, as without the entry (second review of
-                        # Ü1, S1; red would hold the key for good).
+                        # stopped): the tests after them never ran. No result instead of "reported"; without the
+                        # entry it is red (second review of Ü1, S1 and N4; red here would hold the key for good).
                         result, log_state = "none", "stopped before its verdict, after listed failures only"
             found.append({
                 "group": match.group(1), "app": match.group(2), "tests": match.group(3),

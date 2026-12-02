@@ -687,9 +687,10 @@ Enden), wenn das Log diesen Fehler mit seiner Fehlerzeile zeigt. Rot bleiben als
 ein nicht lesbares Ergebnisbündel (gibt `xcresulttool` unter Last nach 300 s auf, bleibt auch ein nur gemeldeter Fehler
 rot; Befund Z85) und Gründe über mehrere Zeilen. Nach einem Simulator-Fehler ersetzt das Urteil der erlaubten
 Wiederholung das „retry“ des Durchgangs; fehlt die Wiederholung (übersprungen, nicht möglich, nichts zu wiederholen),
-bleibt es rot. Die Kopie einer Fehlerzeile sofort im Log (`UI_LIVE`) kürzt `ui_tests.py` nach 400 Zeichen; gekürzt muss
+bleibt es rot. Zeigt schon der erste Durchgang den Fehler eines nicht gelisteten Tests (etwa des Tests, in dem
+testmanagerd abstürzte), bleibt es ebenfalls rot, auch wenn die Wiederholung nur gelistete Fehler zeigt (Befund Z88). Die Kopie einer Fehlerzeile sofort im Log (`UI_LIVE`) kürzt `ui_tests.py` nach 400 Zeichen; gekürzt muss
 sie nur der Anfang des gelisteten Texts sein, es entscheidet die ganze Zeile aus dem Bericht des Durchgangs. Ein Job
-ohne eigene letzte Zeile `UI_RESULT` (abgebrochen, Runner verloren, `ui_tests.py` gestoppt) gibt nach gelisteten
+ohne Zeile `UI_RESULT` seiner Gruppe (abgebrochen, Runner verloren, `ui_tests.py` gestoppt) gibt nach gelisteten
 Fehlern kein Ergebnis statt „gemeldet“, denn die Tests danach liefen nie; ohne Eintrag bleibt er rot wie bisher
 (Zweitprüfung von Ü1, Runde 1: S1, M1–M4, K2). Seit der Entscheidung vom 1.12.2026 (E30-15,
 Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):

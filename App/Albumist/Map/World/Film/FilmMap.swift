@@ -36,8 +36,6 @@ final class FilmMap: NSObject {
     #endif
     private var tips: [Double]
     private var opacities: [Double]
-    /// When the lines are drawn again whole (`FilmLineRedraw`).
-    private var redraw = FilmLineRedraw()
     private var markers: [FilmMarker]
     private var penShown = false
     private var houseOpacity = 0.0
@@ -98,18 +96,13 @@ final class FilmMap: NSObject {
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
-        // Apple's map draws a line's tiles as wide as the camera's distance says then: every line that shows is drawn
-        // whole again once the camera has come nearer or gone farther by more than a little (`FilmLineRedraw`; the
-        // eighth recording: thick behind the pen, thin at it), else only the piece a line grew by (blind check of the
-        // fifth recording, M2: drawn whole each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes
-        // all of a line.
-        let whole = zip(frame.lineTips, frame.lineOpacities).contains { $0 > 0 && $1 > 0 } && redraw.whole(at: camera.distance)
         for index in tips.indices where index < frame.lineTips.count {
             let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
-            let changes = tip != tips[index] || opacity != opacities[index]
-            guard changes || (whole && tip > 0 && opacity > 0) else { continue }
+            guard tip != tips[index] || opacity != opacities[index] else { continue }
             let leg = flight.route.legs[index]
-            let changed = !whole && opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: camera.distance) : nil
+            // Only the piece the line grew by is drawn again (blind check of the fifth recording, M2: drawn again whole
+            // each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes all of it.
+            let changed = opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: frame.camera.distance) : nil
             tips[index] = tip
             opacities[index] = opacity
             let share = leg.drawnShare(along: tip)

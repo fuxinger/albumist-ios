@@ -2017,6 +2017,7 @@ class HostLoadTests(unittest.TestCase):
         order = []
         with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet") or []), \
                 mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
+                mock.patch.object(ui_tests, "quiet_sim", return_value=[]), \
                 mock.patch.object(ui_tests, "prepare"), tempfile.TemporaryDirectory() as out:
             self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out]), 0)
         self.assertEqual(order, ["quiet", "boot"])
@@ -2026,6 +2027,147 @@ class HostLoadTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(ui_tests.main(["quiet-host"]), 0)
         self.assertIn("HOST_QUIET a: off (x)", out.getvalue())
+
+
+class SimulatorQuietTests(unittest.TestCase):
+    """quiet_sim (A100 plan 2.12.2026, lever 2): the simulator's own services that keep a fresh
+    simulator busy for minutes (full UI run 46848285102: 2.7-8.3 min from the boot to the first
+    test) are booted out right after the boot; best effort, logged, never in the way."""
+
+    LIST = ("PID\tStatus\tLabel\n"
+            "-\t0\tcom.apple.chronod\n"
+            "412\t0\tcom.apple.apsd\n"
+            "530\t0\tUIKitApplication:com.apple.PosterBoard[3f2a][rb-legacy]\n"
+            "-\t0\tcom.apple.mobileassetd\n"
+            "-\t0\tcom.apple.amsengagementd\n"
+            "88\t0\tcom.apple.SpringBoard\n"
+            "-\t0\tUIKitApplication:com.apple.Preferences[91c0][rb-legacy]\n"
+            "97\t0\tcom.apple.assetsd\n"
+            "120\t0\tcom.apple.diagnosticd\n")
+
+    def fake(self, refuse=(), lists=None):
+        calls = []
+        if lists is None:
+            lists = [self.LIST, "PID\tStatus\tLabel\n412\t0\tcom.apple.apsd\n88\t0\tcom.apple.SpringBoard\n"]
+        lists = list(lists)
+
+        def run(command):
+            calls.append(command)
+            verb = command[5]
+            if verb == "list":
+                return (0, lists.pop(0)) if lists else (1, "")
+            target = command[6]
+            return (3, "Boot-out failed: 3: No such process") if any(r in target for r in refuse) else (0, "")
+        return calls, run
+
+    def test_it_boots_out_the_matching_jobs_and_tries_remove_when_bootout_fails(self):
+        calls, run = self.fake(refuse=("apsd",))
+        lines = ui_tests.quiet_sim("U", run=run)
+        self.assertEqual(lines[0], "SIM_QUIET widgets (chronod): off (bootout system/com.apple.chronod)")
+        self.assertEqual(lines[1], "SIM_QUIET lock screen posters (PosterBoard): off "
+                                   "(bootout system/UIKitApplication:com.apple.PosterBoard[3f2a][rb-legacy])")
+        self.assertEqual(lines[2], "SIM_QUIET push (apsd): still on (bootout system/com.apple.apsd: exit 3 Boot-out failed: "
+                                   "3: No such process; remove com.apple.apsd: exit 3 Boot-out failed: 3: No such process)")
+        self.assertEqual(lines[3], "SIM_QUIET Shortcuts in the background (BackgroundShortcutRunner): no such job")
+        self.assertEqual(lines[4], "SIM_QUIET check: 2 jobs, still loaded: com.apple.apsd (pid 412)")
+        self.assertIn(["xcrun", "simctl", "spawn", "U", "launchctl", "remove", "com.apple.apsd"], calls)
+
+    def test_it_never_touches_what_the_tests_or_the_app_use(self):
+        calls, run = self.fake()
+        ui_tests.quiet_sim("U", run=run)
+        touched = " ".join(" ".join(c[5:]) for c in calls if c[5] != "list")
+        for kept in ("mobileassetd", "amsengagementd", "SpringBoard", "Preferences", "assetsd", "diagnosticd"):
+            self.assertNotIn(kept, touched)
+
+    def test_a_list_that_fails_switches_nothing_off(self):
+        calls, run = self.fake(lists=[])
+        self.assertEqual(ui_tests.quiet_sim("U", run=run), ["SIM_QUIET nothing switched off: launchctl list in the simulator failed"])
+        self.assertEqual(len(calls), 1)
+
+    def test_a_check_that_fails_is_said(self):
+        _, run = self.fake(lists=[self.LIST])
+        self.assertEqual(ui_tests.quiet_sim("U", run=run)[-1], "SIM_QUIET check: launchctl list failed")
+
+    def test_it_reads_launchctl_list_with_spaces_too(self):
+        _, run = self.fake(lists=["PID     Status  Label\n-       0       com.apple.chronod\n77      0       com.apple.apsd\n"])
+        self.assertEqual(ui_tests.sim_jobs("U", run), {"com.apple.chronod": "-", "com.apple.apsd": "77"})
+
+    def test_one_that_hangs_does_not_hold_the_job(self):
+        lines = []
+        started = time.monotonic()
+        ui_tests.quiet_sim_bounded("U", limit=0.2, quiet=lambda: time.sleep(5) or [], out=lines.append)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(lines[0], "SIM_QUIET gave up after 0 s; the tests go on")
+        self.assertTrue(lines[1].startswith("UI_BOOT_TIMING simulator services switched off "), lines[1])
+
+    def test_one_that_raises_does_not_stop_the_job(self):
+        lines = []
+
+        def broken():
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")
+
+        ui_tests.quiet_sim_bounded("U", quiet=broken, out=lines.append)
+        self.assertTrue(lines[0].startswith("SIM_QUIET failed (UnicodeDecodeError"), lines[0])
+        self.assertEqual(len(lines), 2)
+
+    def boot_order(self, *extra):
+        order = []
+        with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet host") or []), \
+                mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
+                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid: order.append("quiet sim") or []), \
+                mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
+                tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out, *extra]), 0)
+        return order
+
+    def test_boot_quiets_the_simulator_right_after_its_boot(self):
+        self.assertEqual(self.boot_order(), ["quiet host", "boot", "quiet sim", "prepare"])
+
+    def test_the_comparison_boots_without_it(self):
+        self.assertEqual(self.boot_order("--no-quiet-sim"), ["quiet host", "boot", "prepare"])
+
+    def test_a_reset_quiets_the_erased_simulator_too(self):
+        order = []
+        with mock.patch.object(ui_tests, "sh", return_value=(0, "")), \
+                mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
+                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid: order.append("quiet sim") or []), \
+                mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(ui_tests.reset("U", False, False))
+        self.assertEqual(order, ["boot", "quiet sim", "prepare"])
+
+    def test_watch_looks_for_the_whole_time_and_says_when_it_was_first_calm(self):
+        probes = iter([None, 5.0, 1.0, 1.5, 0.9, 3.0, 0.5])
+        loads = iter([500.0, 450.0, 300.0, 200.0, 150.0, 140.0, 120.0])
+        now = [0.0]
+        lines = []
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        result = ui_tests.watch(lambda: next(probes), 60, load=lambda: next(loads), top=lambda: ["50.0 Rs  sim apsd"],
+                                sleep=sleep, clock=lambda: now[0], step=10, out=lines.append, label="quiet")
+        self.assertEqual(result["calm_after"], 30)
+        self.assertEqual((result["failed"], result["probes"]), (1, 7))
+        self.assertEqual(lines[0], "SIM_WATCH quiet +0 s: answered in failed, load(1m)=500")
+        self.assertIn("SIM_WATCH quiet top 50.0 Rs  sim apsd", lines)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY quiet: calm after 30 s; 1 of 7 probes failed; "
+                                    "load(1m) median 200, highest 500, last 120")
+        self.assertEqual(sum(line.startswith("SIM_WATCH quiet top") for line in lines), 2)
+
+    def test_watch_says_when_it_never_got_calm(self):
+        now = [0.0]
+        lines = []
+        ui_tests.watch(lambda: None, 20, load=lambda: 400.0, top=lambda: [], sleep=lambda s: now.__setitem__(0, now[0] + s),
+                       clock=lambda: now[0], step=10, out=lines.append)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY: not calm within 20 s; 3 of 3 probes failed; "
+                                    "load(1m) median 400, highest 400, last 400")
+
+    def test_quiet_sim_command_prints_and_exits_zero(self):
+        with mock.patch.object(ui_tests, "quiet_sim", return_value=["SIM_QUIET a: off (x)"]), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(ui_tests.main(["quiet-sim", "--udid", "U"]), 0)
+        self.assertIn("SIM_QUIET a: off (x)", out.getvalue())
 
 
 class SettleCommandTests(unittest.TestCase):

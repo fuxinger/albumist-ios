@@ -868,6 +868,46 @@ def settle(probe, load=lambda: os.getloadavg()[0], sleep=time.sleep, top=None,
             sleep(min(step, limit - waited))
 
 
+def watch(probe, seconds: float, load=lambda: os.getloadavg()[0], top=None, sleep=time.sleep,
+          clock=time.monotonic, step: float = SETTLE_STEP, out=None, label: str = "") -> dict:
+    """The Mac proof's look at a fresh simulator (`mac-proof.yml`, mode ui; A100 lever 2): for
+    `seconds` s a SIM_WATCH line every `step` s (how fast the simulator answered, the Mac's
+    1-minute load) and its busiest processes once a minute, then SIM_WATCH_SUMMARY: when it was
+    first calm by `settle`'s measure (SETTLE_CALM probes in a row under SETTLE_PROBE s), how many
+    probes failed, the median and the highest load. Unlike `settle` it does not stop at the first
+    calm (on a Mac at load 555 two probes in a row once answered in time, flow-other of full UI run
+    46848285102), so two boots compare over the same minutes. Measures only."""
+    out = out or (lambda line: print(line, flush=True))
+    top = top or busiest
+    tag = f"SIM_WATCH {label}".rstrip()
+    start, next_top, calm, calm_at, failed, loads = clock(), 0.0, 0, None, 0, []
+    while True:
+        answer = probe()
+        value = load()
+        at = clock() - start
+        loads.append(value)
+        failed += answer is None
+        calm = calm + 1 if answer is not None and answer < SETTLE_PROBE else 0
+        if calm >= SETTLE_CALM and calm_at is None:
+            calm_at = at
+        took = "failed" if answer is None else f"{answer:.1f} s"
+        out(f"{tag} +{at:.0f} s: answered in {took}, load(1m)={value:.0f}")
+        if at >= next_top:
+            next_top += 60
+            for line in top()[:6]:
+                out(f"{tag} top {line}")
+        if at >= seconds:
+            break
+        sleep(step)
+    ordered = sorted(loads)
+    result = {"calm_after": calm_at, "failed": failed, "probes": len(loads),
+              "load_median": ordered[len(ordered) // 2], "load_highest": ordered[-1], "load_last": loads[-1]}
+    calm_text = f"calm after {calm_at:.0f} s" if calm_at is not None else f"not calm within {seconds:.0f} s"
+    out(f"SIM_WATCH_SUMMARY{' ' + label if label else ''}: {calm_text}; {failed} of {len(loads)} probes failed; load(1m) median "
+        f"{result['load_median']:.0f}, highest {result['load_highest']:.0f}, last {result['load_last']:.0f}")
+    return result
+
+
 SIM_RUNTIME_MARKS = ("/CoreSimulator/Profiles/Runtimes/", "SimulatorRuntime")
 
 
@@ -1028,6 +1068,101 @@ def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
             out(line)
 
 
+# The simulator's own services that keep a freshly booted simulator busy for minutes and that no
+# test needs (A100 plan of 2.12.2026, lever 2). In full UI run 46848285102 the four groups waited
+# 2.7-8.3 min from the boot to their first test, the Mac's load at 300-590 on 3 cores: the Main
+# Thread Checker's launch of Settings alone took 1.6-2 min in two groups, then SIM_SETTLE. SIM_TOP
+# showed widget extensions (Reminders, Shortcuts, Health, Hearing), lock screen posters (Gradient,
+# Pride, Weather, Emoji) with their Metal compiler, apsd and BackgroundShortcutRunner. Every
+# launchd job of the simulator whose label matches is booted out right after the boot, before
+# `prepare` (`quiet_sim`), each best effort and logged as SIM_QUIET, like quiet-host for the Mac.
+# Kept on on purpose: mobileassetd (on-device assets the analysis may load), amsengagementd
+# (StoreKit's sheets), SpringBoard, Settings and everything else the tests use.
+QUIET_SIM = (
+    ("widgets (chronod)", r"^com\.apple\.chronod$"),
+    ("lock screen posters (PosterBoard)", r"PosterBoard"),
+    ("push (apsd)", r"^com\.apple\.apsd$"),
+    ("Shortcuts in the background (BackgroundShortcutRunner)", r"BackgroundShortcutRunner"),
+)
+QUIET_SIM_LIMIT = 60
+
+
+def sim_jobs(udid: str, run) -> dict[str, str] | None:
+    """The simulator's launchd jobs (`launchctl list` inside it) as label -> pid ("-" when it is
+    not running); None when the list failed."""
+    code, out = run(["xcrun", "simctl", "spawn", udid, "launchctl", "list"])
+    if code != 0:
+        return None
+    jobs = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[2] != "Label":
+            jobs[parts[2].strip()] = parts[0]
+    return jobs
+
+
+def quiet_sim(udid: str, run=None) -> list[str]:
+    """Boots out QUIET_SIM inside the simulator `udid`; returns one SIM_QUIET line per job (off
+    by which command, or not) and a check of what is still loaded. Never fails: the services of
+    a simulator runtime can change with Xcode."""
+    run = run or (lambda command: sh(command, timeout=30, quiet=True))
+    launchctl = ["xcrun", "simctl", "spawn", udid, "launchctl"]
+    jobs = sim_jobs(udid, run)
+    if jobs is None:
+        return ["SIM_QUIET nothing switched off: launchctl list in the simulator failed"]
+    lines, matched = [], []
+    for what, pattern in QUIET_SIM:
+        labels = sorted(label for label in jobs if re.search(pattern, label))
+        if not labels:
+            lines.append(f"SIM_QUIET {what}: no such job")
+        for label in labels:
+            matched.append(label)
+            tried = []
+            for command in (launchctl + ["bootout", f"system/{label}"], launchctl + ["remove", label]):
+                code, out = run(command)
+                if code == 0:
+                    lines.append(f"SIM_QUIET {what}: off ({' '.join(command[5:])})")
+                    break
+                tried.append(f"{' '.join(command[5:])}: exit {code} {' '.join(out.split())[:80]}".rstrip())
+            else:
+                lines.append(f"SIM_QUIET {what}: still on ({'; '.join(tried)})")
+    after = sim_jobs(udid, run) if matched else jobs
+    if after is None:
+        lines.append("SIM_QUIET check: launchctl list failed")
+    elif matched:
+        left = [f"{label} (pid {after[label]})" for label in matched if label in after]
+        lines.append(f"SIM_QUIET check: {len(after)} jobs, still loaded: {', '.join(left) or 'none of them'}")
+    return lines
+
+
+def quiet_sim_bounded(udid: str, limit: float = QUIET_SIM_LIMIT, quiet=None, out=None) -> None:
+    """quiet_sim after a boot: in its own thread, at most `limit` s; nothing it does stops the
+    job (a simulator that does not answer `simctl spawn` within its 30 s, output that is not
+    UTF-8). One SIM_QUIET line says why when it ended early."""
+    quiet = quiet or (lambda: quiet_sim(udid))
+    out = out or (lambda line: print(line, flush=True))
+    started = time.monotonic()
+    result: dict = {}
+
+    def work() -> None:
+        try:
+            result["lines"] = quiet()
+        except Exception as error:  # noqa: BLE001 - report only, the tests must go on
+            result["error"] = f"{type(error).__name__}: {error}"
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(timeout=limit)
+    if worker.is_alive():
+        out(f"SIM_QUIET gave up after {limit:.0f} s; the tests go on")
+    elif "error" in result:
+        out(f"SIM_QUIET failed ({result['error'][:160]}); the tests go on")
+    else:
+        for line in result.get("lines", []):
+            out(line)
+    out(f"UI_BOOT_TIMING simulator services switched off {time.monotonic() - started:.1f} s")
+
+
 # One boot attempt waits at most this long for `bootstatus` (BEFUNDE Z18, 30.11.2026: a boot
 # hung its whole 900 s, and the job's wait step, also 900 s, ended before attempt 2 could; good
 # boots took 130-285 s). A hung boot is shut down before the next attempt.
@@ -1096,6 +1231,7 @@ def reset(udid: str, reduce_motion: bool, increase_contrast: bool) -> bool:
     print("UI_SIM_ERASED", flush=True)
     if not boot(udid):
         return False
+    quiet_sim_bounded(udid)
     prepare(udid, reduce_motion, increase_contrast)
     return True
 
@@ -2534,6 +2670,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--reduce-motion", action="store_true")
     b.add_argument("--ready-file")
     b.add_argument("--out", default="build")
+    b.add_argument("--no-quiet-sim", action="store_true",
+                   help="leave the simulator's own services on (the Mac proof's comparison, mac-proof.yml)")
     f = sub.add_parser("flaky-summary")
     f.add_argument("records", nargs="*")
     r = sub.add_parser("run")
@@ -2556,6 +2694,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--deadline", type=float, default=0,
                    help="epoch second by which a pass must end (the job's limit minus a margin); 0: none")
     sub.add_parser("quiet-host")
+    q = sub.add_parser("quiet-sim")
+    q.add_argument("--udid", required=True)
+    v = sub.add_parser("watch", help="the Mac proof's look at a fresh simulator (mac-proof.yml, mode ui)")
+    v.add_argument("--udid", required=True)
+    v.add_argument("--seconds", type=float, default=240)
+    v.add_argument("--label", default="")
     w = sub.add_parser("settle")
     w.add_argument("--udid", required=True)
     w.add_argument("--limit", type=float, default=SETTLE_LIMIT)
@@ -2581,6 +2725,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "quiet-host":
         quiet_host_bounded()
         return 0
+    if args.command == "quiet-sim":
+        quiet_sim_bounded(args.udid)
+        return 0
+    if args.command == "watch":
+        watch(lambda: simulator_probe(args.udid), args.seconds, label=args.label)
+        return 0
     if args.command == "boot":
         # Before the boot, in every job that boots a simulator this way (ui.yml, ui-stress.yml,
         # testflight.yml): the boot is when the Mac is most starved (SIM_SETTLE).
@@ -2591,6 +2741,10 @@ def main(argv: list[str] | None = None) -> int:
             with open(os.path.join(args.out, "boot-retries.json"), "w", encoding="utf-8") as f:
                 json.dump(BOOT_RETRIES, f)
         if ok:
+            # Right after the boot, before `prepare`: its photo grant took 60-155 s in the boot
+            # storm (full UI run 46848285102, flow-other and contrast).
+            if not args.no_quiet_sim:
+                quiet_sim_bounded(args.udid)
             prepare(args.udid, reduce_motion=args.reduce_motion)
         else:
             print("simulator did not boot")

@@ -150,6 +150,8 @@
   Hause an einem Reisetag ohne eigene Fotos (auch nur eines, dritte Prüfung) oder vor einem
   solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
   (Teilen/Zusammenführen) korrigiert beides.
+- Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
+  Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 
 ## Reisefilm
 
@@ -196,6 +198,8 @@
 - Lädt keines der drei besten Fotos einer Station (etwa nur „Ausgewählte Fotos“ freigegeben oder
   alle seit der Analyse gelöscht), wächst an ihrer Stelle eine dunkle Fläche mit dem Ortsnamen
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
+- Beim schnellen Herabfliegen kann die Linie hinter dem Stift kurz breit und eckig aussehen, solange
+  Apples Karte noch Kacheln lädt (auf dem Cloud-Mac gesehen, Befunde-Liste Z105); am iPhone zu prüfen.
 
 ## Häufige Orte
 

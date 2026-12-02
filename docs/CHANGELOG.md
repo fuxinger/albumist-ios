@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 2.12. Reisen als eigene Alben (A102, E30-23): Jede Reise ist ein Album im Ordner ihres Landes unter „Reisen“
+  („Reisen › Italien › Rom, Mai 2025“); eine Reise durch mehrere Länder liegt im Land mit den meisten Fotos, das auch
+  vorn im Namen steht. Länder-Alben nur mit dem neuen Schalter „Länder als eigene Alben“ (aus); ein Foto in einem
+  vorhandenen Länder-Album zählt weiter als sortiert. Städte ab Werk an, nur für Städte, in denen man mehrmals war
+  (Fuchs 2.12.), mit genug Fotos und nie für das Zuhause. Regelmäßige Ausflüge behalten ihr eines Album, auch wenn nur
+  das Land den Ort benennt. Bestehende Alben bleiben, wo sie sind, und bekommen die neuen Fotos. Rückgängig entfernt
+  leere Ordner von Albumist, „Neue Ordner“ in Vorschau und Beleg nennt sie. Ordner zählen nie zu den Gratis-Alben.
 - 2.12. Reise-Film „Durch deine Augen“ in der App (Fuchs 1.12. gewählt, 2.12.: „Am besten dann gleich in die App“): Apples
   3D-Satellitenkarte fliegt von Ort zu Ort, der Strich wächst hinter der Kamera her und bleibt im Bild, auf langen
   Strecken höher. Jedes Foto wächst aus seinem Punkt auf der Karte, auf das Wichtige im Bild zugeschnitten (Apples
@@ -25,6 +32,14 @@
   Ankommen neben der Bildmitte, weil Apples Karte die Berge noch lädt, wächst sein Foto aus der Mitte; der
   Diagnosebericht nennt, wie lange die sichtbare Karte noch lud oder zeichnete, wie viele Ankünfte neben der Mitte
   lagen und wie weit das Foto in einem Bild höchstens sprang.
+- 2.12. Reise-Film nach Fuchs' fünfter Aufnahme (16:09: „schräger“, „immer mittig“, „viel Smoother“): Jeder Ort kommt
+  in der Bildmitte an (die App liest jedes Bild, wo die Karte den Ort zeichnet, und gleicht Apples Höhenfehler von
+  400 bis 1.160 m sanft aus, höchstens eine Viertel-Bildhöhe je Sekunde); im letzten Teil jedes Anflugs dreht die
+  Kamera um bis zu 25° in die Richtung, in die die Reise weitergeht. Unter dem wachsenden Foto liegt eine weiche,
+  unscharfe Fläche in seinen Farben statt Schwarz; die Linie zeichnet je Bild nur das neue Stück und hängt nicht mehr
+  hinter dem Stift. Das Fenster „Deine Reisen“ lässt sich am Titel, an den Zahlen, am Hauptknopf und an jeder Reise
+  ziehen, nicht nur am kleinen Griff (Fuchs' iPhone, 18:15); mit VoiceOver und Schaltersteuerung scrollt die Liste
+  wie bisher.
 - 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
   iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
   „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.

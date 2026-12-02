@@ -2107,6 +2107,31 @@ class Build53GateTests(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         return out.strip()
 
+    def test_the_tag_says_which_red_was_reported_only(self):
+        """Second review round 1, M2: after "(red, reported only)" the tag message said "... green". The tag step's own
+        shell lines run here; gh is a stand-in (no tag yet, it prints what it would create)."""
+        import textwrap
+        step = re.split(r"\n  [A-Za-z0-9_-]+:\n", self.text.split("      - name: Tag build-${{ github.run_number }}\n", 1)[1], maxsplit=1)[0]
+        lines = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        stub = 'gh() { case "$*" in *git/ref/tags/*) return 1 ;; *) echo "gh $*" ;; esac; }\n'
+
+        def message(gate, ui_gate):
+            out = subprocess.run(["bash", "-eo", "pipefail", "-c", stub + lines],
+                                 env={"GATE": gate, "UI_GATE": ui_gate, "TAG": "build-53", "GITHUB_RUN_NUMBER": "53",
+                                      "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1",
+                                      "GITHUB_REPOSITORY": "o/r", "GITHUB_STEP_SUMMARY": os.devnull, "PATH": os.environ["PATH"]},
+                                 capture_output=True, text=True, check=True).stdout
+            return out.split("Tagged aaaaaaa as build-53: ", 1)[1].strip()
+
+        reported = "UI groups (full, only flow-full contrast, stress pass 10000-15): flow-full here (red, reported only); contrast here"
+        self.assertTrue(message("small", reported).endswith(
+            "the UI groups of the small gate and the stress pass green, except the reds reported only above "
+            "(.github/ui-report-only.json)"))
+        self.assertTrue(message("big", reported).endswith("CI, UI flow and stress pass green, except the reds reported only "
+                                                          "above (.github/ui-report-only.json)"))
+        green = reported.replace(" (red, reported only)", "")
+        self.assertTrue(message("small", green).endswith("the UI groups of the small gate and the stress pass green"))
+
     def test_the_gate_is_strict_after_a_red_ui_flow(self):
         """Second review round 1, S1: after a red UI flow the gate gets --ui-red with the name of the job that ran the
         flow (its jobs are "<name> / ...", ui_evidence.ui_flow_check reads them); after a green one it does not."""

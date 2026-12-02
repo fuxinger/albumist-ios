@@ -75,9 +75,12 @@ run-name: >-
 #   3b. UI gate (Linux): every UI group of the gate must be green for exactly this app
 #      fingerprint and its own test fingerprint, from this run or an earlier one, and none may be
 #      red for that pair (a red is fixed, never re-run to green; .github/scripts/ui_evidence.py
-#      gate). It names the reused results and their flaky tests.
-#   4. Archive and upload, one Mac job, only when 1, 2, 3 and 3b are green (no click since
-#      19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
+#      gate). It names the reused results and their flaky tests. A red that
+#      .github/ui-report-only.json covers counts as reported (owner's rule of 29.11.2026); after a
+#      red UI flow only such a red may stand (--ui-red: every other job of the flow green, and a
+#      group that ran here counts only with its own job; Build 53, 2.12.2026).
+#   4. Archive and upload, one Mac job, only when 1, 2, 3b are green and 3 is green or red only by
+#      reds that 3b counted as reported (no click since 19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
 #      never re-run to green, earlier_attempts.py). Then it archives
 #      exactly this commit with the pinned Xcode and this run's number as the build number,
 #      checks the app's Info.plist (commit, build number, Xcode build), signs it for the App
@@ -116,6 +119,10 @@ run-name: >-
 #     the middle of a test step (e.g. "Run UI tests"), or a hiccup in "Select pinned Xcode" or
 #     "Generate Xcode project", needs a new run too. The upload job of an allowed re-run lists
 #     every earlier failure as a warning and in its summary, and the tag message names them.
+#     A run with a red that the UI gate counted as reported only is never completed by a re-run
+#     either, whichever job failed after it (the API, a secret, the upload): the upload job reads
+#     that red test step of the earlier attempt and stops. Start a new run then (second review of
+#     Build 53, M1 c).
 #     The UI build products are kept 3 days for this.
 #   - A run that uploaded is never re-run to a second upload: its first job and the start of the
 #     upload job stop when the tag build-<run number> exists ("Not uploaded by this run yet",
@@ -525,7 +532,8 @@ jobs:
     # groups or a reused earlier result), none red for that pair; see .github/scripts/
     # ui_evidence.py. Big gate: every group; small gate: its two (--groups). Linux, before the Mac
     # job. If the API does not answer it fails; re-run this job then (earlier_attempts.py counts
-    # it as machinery: it decides from the results alone). The stress pass must be green with
+    # it as machinery: it decides from the results alone), but after a red reported only in this
+    # run start a new run instead (top of this file). The stress pass must be green with
     # either gate. A red UI flow (or UI smoke test) does not skip this job: a group job whose every
     # failure an entry of .github/ui-report-only.json covers stays red, and only this job counts it
     # as reported (owner's rule of 29.11.2026). Build 53 (run 46803029597, 2.12.2026) skipped this
@@ -653,8 +661,9 @@ jobs:
         # "Re-run failed jobs" is only for a failure of the machinery (top of this file). This
         # step reads every job and step of the earlier attempts of this run: a failure of the
         # machinery is listed (warning and summary), any other failure (a test, a rule, a build,
-        # the archive) stops the upload: a red test is never re-run to green. If the API does not
-        # answer, this step fails; re-run this job then.
+        # the archive) stops the upload: a red test is never re-run to green, also one that the UI
+        # gate of an earlier attempt counted as reported only (start a new run then). If the API
+        # does not answer, this step fails; re-run this job then.
         id: earlier
         if: github.run_attempt != '1'
         env:
@@ -831,6 +840,12 @@ jobs:
           else
             message="$about: CI, UI flow and stress pass green"
           fi
+          # A red that .github/ui-report-only.json covers was counted as reported only (named above
+          # by the UI gate's text): the message must not say green without it (Build 53, second
+          # review M2).
+          case "$UI_GATE" in
+            *"(red, reported only)"*) message="$message, except the reds reported only above (.github/ui-report-only.json)" ;;
+          esac
           if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
             read -r type existing <<< "$ref"
             # An annotated tag points at a tag object, which points at the commit.

@@ -42,7 +42,7 @@ Fälle“):
 | Hält auf | kleines Tor (täglicher Build, Fuchs) | großes Tor (Tester, App Store) |
 |---|---|---|
 | ein roter schneller Test: Regeln, Kern-Tests auf Linux, iOS-Build, Kern- und App-Tests auf dem Mac (StoreKit eingeschlossen) | ja | ja |
-| ein roter UI-Test | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf |
+| ein roter UI-Test (außer einem Rot, das `.github/ui-report-only.json` abdeckt: nur gemeldet, gezählt) | nur in den Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal; bis S5 auch `accessibility`) | ja, jede UI-Gruppe im vollen Lauf |
 | ein roter kleiner Härtetest (10.000 Fotos, 15 Minuten) | ja (Regel 17.11. und Entscheidung 4: vor jedem Upload) | ja |
 | ein Fall mit ⛔ | nein | ja |
 | ein Fall mit ⚪ oder 📱, eine Lücke in den Tests (G5, unten) | nein | nein |
@@ -57,8 +57,9 @@ So wird es heute durchgesetzt:
   „Zwei Tore“). Großes Tor: CI, alle UI-Gruppen mit vollem Ergebnis und der kleine Härtetest
   müssen grün sein. Kleines Tor (täglicher Build, `daily-build.yml`): CI, die UI-Gruppen
   `flow-full`, `contrast` und der kleine Härtetest. Hochgeladen wird von selbst, nur von `main` und nur,
-  wenn alle Tore des Laufs grün sind (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
-  `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“).
+  wenn alle Tore des Laufs grün sind; ein UI-Rot, das die Liste „nur melden, gezählt“ abdeckt, zählt
+  dabei als gemeldet (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
+  `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“ und „Nur melden, gezählt“).
 - ⛔ liest kein Workflow. Vor jeder Freigabe eines Builds an Tester sieht der Koordinator in die
   Tabellen dieses Plans; steht dort ein ⛔, bekommt nur Fuchs den Build.
 - Einen Notfall-Weg ohne Tests gibt es nicht mehr: „force“ ist seit 18.11. aus `testflight.yml`

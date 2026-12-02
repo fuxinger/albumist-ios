@@ -413,7 +413,8 @@ Testcode gibt.
   übernommene Gruppe mit Lauf und Commit und listet deren wackelnde Tests (Test erst in der
   Wiederholung grün); das Tag `build-<Nummer>` nennt sie ebenfalls („UI groups: device reused
   from run …“). Antwortet die GitHub-API nicht, lädt der Lauf nicht hoch; dann nur diesen Job
-  wiederholen.
+  wiederholen, außer der Lauf hat ein nur gemeldetes Rot: dann einen neuen Lauf starten (Abschnitt „Nur melden,
+  gezählt“).
 - **Urteil jedes UI-Laufs**: der letzte Job **UI verdict (full)** bzw. **UI verdict (quick)**
   macht dieselbe Prüfung wie das Gate von TestFlight, auch wenn keine Gruppe laufen musste.
   Das Freigabe-Gate (`ci_gate.py`, Workflow „Release“) verlangt einen grünen Job
@@ -682,14 +683,26 @@ und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Ein
   Datum) in der Liste, ist das UI-Tor rot und nichts wird hochgeladen, auch wenn alle Gruppen grün sind. Der Tagesbuild
   und der Schnell-Build (nur für Fuchs) prüfen das nicht.
 - **Auch im TestFlight-Lauf (seit 2.12.2026).** Das UI-Tor (`ui-gate` in `testflight.yml`) läuft, sobald der UI-Ablauf
-  oder der UI-Rauchtest fertig ist, grün oder rot, und wertet die Liste aus wie das Urteil eines Pull Requests; der
-  Upload braucht das Tor grün. Abgebrochen oder übersprungen: kein Tor, kein Upload. Vorher übersprang der Lauf das
+  oder der UI-Rauchtest fertig ist, grün oder rot, und wertet die Liste aus wie das Urteil eines Pull Requests, mit
+  einem Unterschied: Es liest keine Logs, die die Gruppen-Jobs selbst aufbewahren (fehlt GitHub das Log eines nur
+  gemeldeten Rots, bleibt es rot, also kein Upload). Der Upload braucht das Tor grün. Abgebrochen oder übersprungen:
+  kein Tor, kein Upload.
+- **Nach einem roten UI-Ablauf ist das Tor streng (`--ui-red`, Zweitprüfung Runde 1, S1).** Dann darf nur ein Rot
+  stehen, das die Liste abdeckt: Jeder andere Job des Ablaufs (UI-Plan, UI-Build und die übrigen) muss grün oder
+  übersprungen sein, je Job der letzte Versuch. Eine Gruppe, deren Job in diesem Lauf geplant war, zählt nur mit diesem
+  Job, grün oder nur gemeldet; ein Grün aus einem anderen Lauf springt für sie nicht ein, und ein Rot ihres Schlüssels
+  irgendwo hält weiter auf. Ohne das hätte ein Simulator, der nicht startet, ein Durchgang ohne Ergebnis, ein roter Bau
+  oder ein Job ohne Mac über ein älteres Grün desselben Stands zum Upload geführt (nachgespielt auf Build 52). Ein Job
+  ohne Mac macht das Tor rot; `ui-requeue.yml` startet den Lauf dann mit diesem Job neu, denn das Tor urteilt nur. Vorher übersprang der Lauf das
   Tor bei jedem roten Gruppen-Job: Build 53 (Lauf 46803029597, kleines Tor) lud nichts hoch, obwohl der einzige Fehler
   von `flow-full` der Text eines Z38-Eintrags war; das Tor, für diesen Lauf nachgespielt, war grün. Der Lauf bleibt
   als Ganzes rot, denn der Gruppen-Job ist rot; ob hochgeladen wurde, zeigen der Upload-Job und der Tag
-  `build-<Nummer>`, dessen Text die Gruppe „(red, reported only)“ nennt. „Re-run failed jobs“ hilft danach nicht: Es
-  wiederholte den roten Gruppen-Job, und die früheren Versuche (`earlier_attempts.py`) zählen dessen Rot als Test und
-  halten den Upload auf. Für den Härtetest gibt es keine solche Liste; er muss grün sein.
+  `build-<Nummer>`, dessen Text die Gruppe „(red, reported only)“ nennt und am Ende „except the reds reported only“
+  sagt; die Prüfliste für Fuchs zu diesem Build nennt sie auch. Wiederholen hilft danach nicht, auch nicht nur für das
+  Tor oder den Upload (etwa wenn die API nicht antwortete oder ein Secret fehlte): Die früheren Versuche
+  (`earlier_attempts.py`) zählen das Rot des Gruppen-Jobs als Test und halten den Upload auf. Dann einen neuen Lauf
+  starten (Actions › TestFlight › Run workflow); der Tagesbuild startet auf demselben Commit keinen zweiten. Für den
+  Härtetest gibt es keine solche Liste; er muss grün sein.
 - Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
   `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
 
@@ -1078,7 +1091,9 @@ Mac, während der frühere 46748528487 auch noch wartete.
 
 Ein Build geht von selbst zu TestFlight, nur von `main` und nur, wenn jedes Tor seines Laufs grün
 ist: CI mit seinem Tor, UI-Tests und UI-Tor, Härtetest, Release-Kurztest und die früheren Versuche
-des Laufs (`earlier_attempts.py`: ein roter Test wird nie durch Wiederholen grün). Keine Eingabe
+des Laufs (`earlier_attempts.py`: ein roter Test wird nie durch Wiederholen grün). Einzige Ausnahme:
+ein Rot in den UI-Tests, das die Liste „nur melden, gezählt“ abdeckt; das UI-Tor zählt es als
+gemeldet (Abschnitt „Nur melden, gezählt“). Keine Eingabe
 überspringt eines davon. Der Upload-Job von `testflight.yml` läuft in der GitHub-Umgebung
 `testflight-upload`, die nur der Zweig `main` benutzen darf. Die vier Secrets (`ASC_KEY_ID`,
 `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`) liegen nur dort: GitHub gibt sie allein diesem Job.

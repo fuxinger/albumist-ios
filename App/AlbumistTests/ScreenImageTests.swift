@@ -83,10 +83,11 @@ struct ScreenImageTests {
     /// search cannot place, so the chips show one "nicht erkannt".
     static let typedSearch = "Roma 2024 qwzx"
 
-    /// Tall enough for the longest page at the largest text size (the settings, about 10,800 pt
-    /// in Mac proof 7); a page that does not fit fails (`RenderedScreen.overflow`), as it would
-    /// be checked only in part.
-    static let pageHeight: CGFloat = 12_000
+    /// Tall enough for the longest page at the largest text size (the settings: about 10,800 pt
+    /// in Mac proof 7, 12,230 pt in German at XXXL since A102's places settings, run 46956724676
+    /// on 2.12.2026); a page that does not fit fails (`RenderedScreen.overflow`), as it would be
+    /// checked only in part.
+    static let pageHeight: CGFloat = 14_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
     @Test(arguments: ScreenVariant.forThisRun)

@@ -678,10 +678,20 @@ und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Ein
 (`ui_evidence.py`, `reported_only`). Rot bleibt auch, was kein Testfall zeigt (Gegenprüfung A103, Prüfer A, Ü1,
 2.12.2026: ein neuer Fund des Main-Thread-Prüfers neben einem gelisteten Fehler zählte als gemeldet): eine Zeile
 `UI_QUALITY_GATE <Gruppe> red` (neue Hänger oder Funde des Main-Thread-Prüfers), `UI_REPORT_CUT` (der Bericht ist
-gekürzt, Fehlerzeilen können fehlen) oder der SwiftUI-Navigationsfehler, und jede `UI_VERDICT`-Zeile eines roten
-Durchgangs, die einen anderen Grund nennt als die der geprüften Testzeilen („an error was recorded“, „a test failed“,
-„a test suite failed“, „failures counted“, „accessibility finding“) und den Text eines gelisteten Fehlers im
-Ergebnisbündel (`result bundle: …`, auch dessen erste 200 Zeichen). Seit der Entscheidung vom 1.12.2026 (E30-15,
+gekürzt, Fehlerzeilen können fehlen), der SwiftUI-Navigationsfehler, ein Durchgang, den die Zeitgrenze des Jobs
+gestoppt hat („did not end before the job's deadline“; die Tests danach liefen nie), und jede `UI_VERDICT`-Zeile eines
+Durchgangs, der nicht grün war, mit einem Grund, den die geprüften Zeilen nicht erklären. Erklärt sind nur „an error
+was recorded“, „a test failed“, „a test suite failed“, „failures counted“, „accessibility finding“ und der Text eines
+gelisteten Fehlers im Ergebnisbündel (`result bundle: …`, auch dessen erste 200 Zeichen, ohne Leerzeichen an den
+Enden), wenn das Log diesen Fehler mit seiner Fehlerzeile zeigt. Rot bleiben also auch ein rotes Urteil ohne Grund,
+ein nicht lesbares Ergebnisbündel (gibt `xcresulttool` unter Last nach 300 s auf, bleibt auch ein nur gemeldeter Fehler
+rot; Befund Z85) und Gründe über mehrere Zeilen. Nach einem Simulator-Fehler ersetzt das Urteil der erlaubten
+Wiederholung das „retry“ des Durchgangs; fehlt die Wiederholung (übersprungen, nicht möglich, nichts zu wiederholen),
+bleibt es rot. Die Kopie einer Fehlerzeile sofort im Log (`UI_LIVE`) kürzt `ui_tests.py` nach 400 Zeichen; gekürzt muss
+sie nur der Anfang des gelisteten Texts sein, es entscheidet die ganze Zeile aus dem Bericht des Durchgangs. Ein Job
+ohne eigene letzte Zeile `UI_RESULT` (abgebrochen, Runner verloren, `ui_tests.py` gestoppt) gibt nach gelisteten
+Fehlern kein Ergebnis statt „gemeldet“, denn die Tests danach liefen nie; ohne Eintrag bleibt er rot wie bisher
+(Zweitprüfung von Ü1, Runde 1: S1, M1–M4, K2). Seit der Entscheidung vom 1.12.2026 (E30-15,
 Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):
 
 - **Höchstens 7 Tage.** `since` beginnt mit dem Datum des Eintrags (JJJJ-MM-TT). Der Eintrag gilt 7 Kalendertage, sein

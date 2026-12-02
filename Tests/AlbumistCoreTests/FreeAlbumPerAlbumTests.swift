@@ -175,20 +175,24 @@ struct FreeAlbumPerAlbumTests {
         #expect(FreeAlbumLedger.read(nil) == .none)
     }
 
-    /// "Erneut versuchen": the albums of the first run were counted with it; once run, the retry
-    /// holds them too, so an undo of the first run alone leaves them counted.
-    @Test func aRetryHoldsTheAlbumsOfItsFirstRun() {
+    /// "Erneut versuchen": the albums of the first run were counted with it, and the retry never
+    /// holds them (Fable K1: the undo of the first run deletes the album the retry filled too, as
+    /// the same change). An album the retry makes itself is its own.
+    @Test func aRetryNeverHoldsTheAlbumsOfItsFirstRun() {
         let first = Self.making("first", "rom")
-        let retry = Self.plan("retry", [PlanStep(id: "0", operation: .addAssets(album: .existing("rom"), assets: ["c"]), sourceID: nil,
-                                                 state: Self.done)], retried: ["rom"])
+        let retry = Self.plan("retry", [
+            PlanStep(id: "0", operation: .addAssets(album: .existing("rom"), assets: ["c"]), sourceID: nil, state: Self.done),
+            PlanStep(id: "1", operation: .createAlbum(key: "p", title: "Paris", parent: .topLevel), sourceID: nil,
+                     state: .succeeded(createdID: "paris", verifiedAt: Date(timeIntervalSince1970: 1))),
+        ], retried: ["rom"])
         var ledger = Self.counted([first])
-        #expect(retry.freeAlbums(applied: false) == FreeAlbumUse())
-        #expect(retry.freeAlbums(applied: true) == FreeAlbumUse(albums: ["rom"]))
+        #expect(retry.freeAlbums(applied: false) == FreeAlbumUse(new: 1))
+        #expect(retry.freeAlbums(applied: true) == FreeAlbumUse(albums: ["paris"]))
         ledger.record(plan: retry.id, use: retry.freeAlbums(applied: true))
-        #expect(ledger.used == 1)
+        #expect(ledger.used == 2)
         ledger.giveBack(plan: first.id, albums: 1)
-        #expect(ledger.used == 1)
-        ledger.giveBack(plan: retry.id, albums: 0)
+        #expect(ledger.used == 1, "Rom is gone with the undo of the first run")
+        ledger.giveBack(plan: retry.id, albums: 1)
         #expect(ledger.used == 0)
     }
 

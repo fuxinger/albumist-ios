@@ -6,8 +6,10 @@ import AlbumistTestSupport
 /// Random sequences with fixed promises (E30-21, Fable B8 no. 5): plays, new analyses, splits,
 /// merges, deleted photos, trips gone and back, purchase, refund and new installs in random
 /// order. The promises: a played trip whose remaining photos are all in one trip (and one anchor
-/// is still there) always plays; without the unlock never more than three slots; with it, never
-/// a sheet; unknown, never a sheet; samples change nothing; the count never goes down.
+/// is still there) always plays; without the unlock never more than three slots; every free film
+/// taken counts; one slot frees at most two trips (the halves of a split, Fable K4); with the
+/// unlock, never a sheet; unknown, never a sheet; samples change nothing; the count never goes
+/// down.
 @Suite("Free films in random sequences (B8)")
 struct FreeFilmHistoryTests {
     @Test(arguments: 0..<40)
@@ -51,6 +53,21 @@ struct FilmHistory: FilmFixtures {
 
     mutating func step() throws {
         try Self.steps[random.int(0, Self.steps.count - 1)](&self)
+        keepIDsUnique()
+    }
+
+    /// Ids stay unique within an analysis, as `TripIdentity.carryOver` keeps them: a later trip
+    /// with an id already taken gets a salted one.
+    mutating func keepIDsUnique() {
+        var seen = Set<AlbumistID>()
+        for index in trips.indices {
+            var salt = 0
+            while seen.contains(trips[index].id) {
+                salt += 1
+                trips[index].id = .stable("trip", trips[index].assets[0].rawValue, "\(salt)")
+            }
+            seen.insert(trips[index].id)
+        }
     }
 
     mutating func addTrip() {
@@ -74,7 +91,10 @@ struct FilmHistory: FilmFixtures {
         if trip.isSample { #expect(decision == .play(claims: false) && ledger.used(on: Self.here) == before) }
         if purchase == .unlocked { #expect(decision == .play(claims: false)) }
         if purchase == .unknown { #expect(decision != .unlock) }
-        if decision == .play(claims: true) { playedPhotos.append(trip.assets.map(\.rawValue)) }
+        if decision == .play(claims: true) {
+            playedPhotos.append(trip.assets.map(\.rawValue))
+            #expect(ledger.used(on: Self.here) == before + 1, "every free film taken counts (seed \(seed))")
+        }
     }
 
     /// A new analysis gives some trips the id of their first photo.
@@ -146,6 +166,8 @@ struct FilmHistory: FilmFixtures {
         #expect(used <= FreeFilmLedger.limit, "never more than three free films (seed \(seed))")
         let shelf = FilmTrips(trips)
         checkPlayedTripsPlay(in: shelf)
+        let free = trips.filter { !$0.isSample && ledger.frees($0, in: shelf) }.count
+        #expect(free <= 2 * ledger.slots.count, "at most two trips per free film (seed \(seed))")
         for trip in trips {
             let decision = FilmGate.decide(trip, in: shelf, ledger: ledger, device: Self.here, purchase: purchase)
             if purchase == .unlocked || trip.isSample { #expect(decision == .play(claims: false), "seed \(seed)") }

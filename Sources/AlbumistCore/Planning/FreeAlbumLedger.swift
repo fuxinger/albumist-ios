@@ -138,11 +138,15 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// `albums` from the old total, at most what is left of it, kept per plan together with
     /// the plan marked as given back (one value, one write). Once per plan.
     /// A plan counted per album leaves its albums (an album another plan still holds keeps
-    /// counting: an undo deletes no album that holds photos of another plan).
+    /// counting: an undo deletes no album that holds photos another change wants; a retry is
+    /// the same change and holds none of the first run's albums, `ChangePlan.freeAlbums`).
+    /// Both forms are given back: two copies put together can hold a plan in both (K7).
     @discardableResult
     public mutating func giveBack(plan: AlbumistID, albums: Int) -> Bool {
         guard returned.insert(plan.rawValue).inserted else { return false }
-        if byPlan.removeValue(forKey: plan.rawValue) == nil, !release(plan: plan.rawValue) {
+        let perPlan = byPlan.removeValue(forKey: plan.rawValue) != nil
+        let perAlbum = release(plan: plan.rawValue)
+        if !perPlan, !perAlbum {
             let fromOlderTotal = min(albums, legacyLeft)
             if fromOlderTotal > 0 { legacyReturned[plan.rawValue] = fromOlderTotal }
         }
@@ -155,7 +159,8 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// ever lost: every plan either copy counted stays counted, a plan given back in either
     /// copy stays given back, and the old total is the larger one, less what either copy gave
     /// back from it (per plan, so a give-back neither gets lost nor counts twice).
-    /// Per album: an album holds every plan either copy has for it, less the plans given back.
+    /// Per album: an album holds every plan either copy has for it, less the plans given back and
+    /// the plans a copy counted per plan (they keep that number and count no album twice, K7).
     public func merged(with other: FreeAlbumLedger) -> FreeAlbumLedger {
         let returned = returned.union(other.returned)
         var byPlan = byPlan.merging(other.byPlan) { max($0, $1) }
@@ -166,8 +171,9 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         for plan in returned { byPlan[plan] = nil }
         let legacyReturned = legacyReturned.merging(other.legacyReturned) { max($0, $1) }
             .filter { !countedPerPlan.contains($0.key) }
+        let perPlan = Set(byPlan.keys)
         return FreeAlbumLedger(legacyUsed: max(legacyUsed, other.legacyUsed), byPlan: byPlan, returned: returned,
-                               legacyReturned: legacyReturned, albums: albums.mapValues { $0.subtracting(returned) })
+                               legacyReturned: legacyReturned, albums: albums.mapValues { $0.subtracting(returned).subtracting(perPlan) })
     }
 
     /// Plans the store shows as taken back never count, even if the app ended between the

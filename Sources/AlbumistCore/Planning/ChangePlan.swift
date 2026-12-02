@@ -183,11 +183,12 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
     /// Folders never count (E30-23: a country becomes a folder of trip albums), nor do renaming
     /// or moving. `applied`: what really happened, each album made by its id in Photos (written
     /// down when Photos made it, also when the check after failed); otherwise what is planned,
-    /// new albums without an id yet, and without the albums the retried plan made (they were
-    /// counted with that run). Once applied, a retry holds those albums too: an undo of the
-    /// first run then leaves them counted while the retry's photos are in them.
+    /// new albums without an id yet. A retry never holds the albums the retried plan made or
+    /// filled (they count with that run): the undo of the first run takes the retry's photos
+    /// with it, as the same change, and deletes an album it made (second review Fable K1, K2).
     public func freeAlbums(applied: Bool) -> FreeAlbumUse {
         var use = FreeAlbumUse()
+        var unknown = 0
         for step in steps {
             switch step.operation {
             case .createAlbum(let key, _, _):
@@ -198,8 +199,10 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
                 if let made = resolvedKeys[key] {
                     use.albums.insert(made.rawValue)
                 } else if case .succeeded(let made, _) = step.state {
-                    // Without an id (never seen) the album still counts, under a key of its own.
-                    use.albums.insert(made?.rawValue ?? "\(id.rawValue)/\(key)")
+                    // Without an id (never seen) the album still counts, under a number of its own:
+                    // never its key, which holds its title and folders (K3, Schutz der Fotos).
+                    use.albums.insert(made?.rawValue ?? "\(id.rawValue)/made/\(unknown)")
+                    if made == nil { unknown += 1 }
                 }
             case .addAssets(.existing(let album), let assets):
                 if !(applied ? confirmedMedia(of: step) : assets).isEmpty { use.albums.insert(album.rawValue) }
@@ -207,7 +210,7 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
                 break
             }
         }
-        if !applied { use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue)) }
+        use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue))
         return use
     }
 

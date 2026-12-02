@@ -42,22 +42,27 @@ public struct FilmTrip: Hashable, Sendable {
 /// of every photo in a trip). A slot's anchor "is still there" while a photo of some trip has it.
 public struct FilmTrips: Sendable {
     public let trips: [FilmTrip]
-    /// Trip id → the hashes of its photos.
-    let hashes: [AlbumistID: Set<String>]
     /// The hashes of all photos in all trips.
     let present: Set<String>
+    /// Trip id → its place in `trips` (the first, should two trips share an id).
+    private let places: [AlbumistID: Int]
 
     public init(_ trips: [FilmTrip]) {
         self.trips = trips
-        var hashes: [AlbumistID: Set<String>] = [:]
-        for trip in trips {
-            hashes[trip.id, default: []].formUnion(trip.assets.map(FreeFilmLedger.anchor))
-        }
-        self.hashes = hashes
-        present = hashes.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        present = Set(trips.flatMap { $0.assets.map(FreeFilmLedger.anchor) })
+        var places: [AlbumistID: Int] = [:]
+        for (index, trip) in trips.enumerated() where places[trip.id] == nil { places[trip.id] = index }
+        self.places = places
     }
 
-    public func trip(_ id: AlbumistID) -> FilmTrip? { trips.first { $0.id == id } }
+    public func trip(_ id: AlbumistID) -> FilmTrip? { places[id].map { trips[$0] } }
+
+    /// The photos the count goes by: the trip's own, or, when it came without them, those of the
+    /// trip with its id in this analysis (Fable K5: a trip handed over by its id alone would take
+    /// a free film without anchors, lost at its next new id).
+    func photos(of trip: FilmTrip) -> [AssetID] {
+        trip.assets.isEmpty ? (self.trip(trip.id)?.assets ?? []) : trip.assets
+    }
 }
 
 /// What tapping "Abspielen" does (`FilmGate.decide`).
@@ -85,8 +90,11 @@ public enum FilmGate {
     public static func decide(_ trip: FilmTrip, in trips: FilmTrips, ledger: FreeFilmLedger, device: String?,
                               purchase: PurchaseState) -> FilmDecision {
         // Sample trips never count (B5), a bought unlock counts nothing (a refund later locks
-        // only what was never free), and a trip that holds a slot plays again and again.
-        if trip.isSample || purchase == .unlocked || ledger.frees(trip, in: trips) { return .play(claims: false) }
+        // only what was never free), and a trip that holds a slot plays again and again. A trip
+        // without a photo shows nothing and takes nothing (K5: never a slot without anchors).
+        if trip.isSample || purchase == .unlocked || trips.photos(of: trip).isEmpty || ledger.frees(trip, in: trips) {
+            return .play(claims: false)
+        }
         // With the purchase not read yet a free film is still used: the app waited for the read
         // first, a buyer loses nothing by it, and nobody waits in front of a trip that may play.
         if ledger.remaining(on: device) > 0 { return .play(claims: true) }
@@ -95,10 +103,12 @@ public enum FilmGate {
 
     /// The trip the film offer after the first analysis shows (A92): the first of `candidates`
     /// (the app's order) that plays. Never one that would show the purchase sheet or wait: no
-    /// purchase sheet is ever the first thing after the analysis.
+    /// purchase sheet is ever the first thing after the analysis. Never one without photos.
     public static func offer(_ candidates: [FilmTrip], in trips: FilmTrips, ledger: FreeFilmLedger, device: String?,
                              purchase: PurchaseState) -> FilmTrip? {
-        candidates.first { decide($0, in: trips, ledger: ledger, device: device, purchase: purchase).plays }
+        candidates.first {
+            !trips.photos(of: $0).isEmpty && decide($0, in: trips, ledger: ledger, device: device, purchase: purchase).plays
+        }
     }
 }
 
@@ -121,8 +131,10 @@ public struct FreeFilmLedger: Hashable, Sendable {
     public static let version = 1
 
     public struct Slot: Hashable, Sendable, Codable, Comparable {
-        /// The trip's id when it was first played: a hash (of its first photo's id, kept over
-        /// new analyses by `TripIdentity`), nothing of its content.
+        /// The hash of the trip's id when it was first played (`FreeFilmLedger.tripKey`; the id
+        /// itself is a hash of its first photo's id, kept over new analyses by `TripIdentity`):
+        /// nothing of its content, and not even the id as it is (Fable K4). One slot per key and
+        /// iPhone; a key never stands for two trips (`admit`).
         public var trip: String
         /// Hashes of up to `anchorCount` of its photos' ids (`FreeFilmLedger.anchor`), sorted.
         public var anchors: [String]
@@ -135,8 +147,15 @@ public struct FreeFilmLedger: Hashable, Sendable {
             self.device = device
         }
 
+        /// Read as written, but in the same form as made here (anchors sorted, each once).
+        public init(from decoder: any Decoder) throws {
+            let stored = try StoredSlot(from: decoder)
+            self.init(trip: stored.trip, anchors: stored.anchors, device: stored.device)
+        }
+
+        /// By trip, then the slot without a mark, then by mark (K6: nil and "" are two marks).
         public static func < (lhs: Slot, rhs: Slot) -> Bool {
-            (lhs.trip, lhs.device ?? "") < (rhs.trip, rhs.device ?? "")
+            (lhs.trip, lhs.device == nil ? 0 : 1, lhs.device ?? "") < (rhs.trip, rhs.device == nil ? 0 : 1, rhs.device ?? "")
         }
     }
 
@@ -159,15 +178,19 @@ public struct FreeFilmLedger: Hashable, Sendable {
     /// copies put together).
     public func remaining(on device: String?) -> Int { max(0, Self.limit - used(on: device)) }
 
-    /// Whether a slot frees this trip: by its id, or by at least half (and at least one) of a
-    /// slot's anchors that are still in some trip. Slots of every iPhone count here: on another
-    /// iPhone they find no trip, unless the photos kept their ids (then it is the same trip).
+    /// Whether a slot frees this trip: by at least half (and at least one) of a slot's anchors
+    /// that are still in some trip (or in this one), or by its id while it holds one of them or
+    /// none of them is left (Fable K4: an id can pass to a part of a merged and split trip that
+    /// holds none of the played photos, which then played free beside the two halves the anchors
+    /// free). Slots of every iPhone count here: on another iPhone they find no trip, unless the
+    /// photos kept their ids (then it is the same trip).
     public func frees(_ trip: FilmTrip, in trips: FilmTrips) -> Bool {
-        if slots.contains(where: { $0.trip == trip.id.rawValue }) { return true }
-        let mine = trips.hashes[trip.id] ?? Set(trip.assets.map(Self.anchor))
+        let key = Self.tripKey(trip.id)
+        let mine = Set(trips.photos(of: trip).map(Self.anchor))
         for slot in slots {
             let there = slot.anchors.filter { trips.present.contains($0) || mine.contains($0) }
             let held = there.filter { mine.contains($0) }.count
+            if slot.trip == key && (held > 0 || there.isEmpty) { return true }
             if held > 0 && held * 2 >= there.count { return true }
         }
         return false
@@ -180,7 +203,12 @@ public struct FreeFilmLedger: Hashable, Sendable {
     public mutating func admit(_ trip: FilmTrip, in trips: FilmTrips, device: String?, purchase: PurchaseState) -> FilmDecision {
         let decision = FilmGate.decide(trip, in: trips, ledger: self, device: device, purchase: purchase)
         if decision == .play(claims: true) {
-            insert(Slot(trip: trip.id.rawValue, anchors: Self.anchors(of: trip.assets), device: device))
+            // A trip that takes a slot while a slot of another trip has its id (K4: it holds none
+            // of that slot's anchors) gets a key of its own: one slot never stands for two trips,
+            // and every free film taken counts.
+            var salt = 0
+            while slots.contains(where: { $0.trip == Self.tripKey(trip.id, salt: salt) }) { salt += 1 }
+            insert(Slot(trip: Self.tripKey(trip.id, salt: salt), anchors: Self.anchors(of: trips.photos(of: trip)), device: device))
         }
         return decision
     }
@@ -196,7 +224,17 @@ public struct FreeFilmLedger: Hashable, Sendable {
     /// The hash an anchor keeps of a photo's id (a seed of its own, so it never equals another
     /// hash of the app). A photo id says nothing about the photo; its hash says even less.
     public static func anchor(_ asset: AssetID) -> String {
-        let hex = String(StableHash.fnv1a64("film\u{1F}" + asset.rawValue), radix: 16)
+        hash("film\u{1F}" + asset.rawValue)
+    }
+
+    /// The hash a slot keeps of the trip's id (a seed of its own, K4). `salt` > 0: the key of a
+    /// trip whose id another trip's slot has (`admit`); the id never finds that slot, its anchors do.
+    public static func tripKey(_ id: AlbumistID, salt: Int = 0) -> String {
+        hash("film-trip\u{1F}" + id.rawValue + (salt > 0 ? "\u{1F}\(salt)" : ""))
+    }
+
+    private static func hash(_ text: String) -> String {
+        let hex = String(StableHash.fnv1a64(text), radix: 16)
         return String(repeating: "0", count: 16 - hex.count) + hex
     }
 
@@ -210,17 +248,31 @@ public struct FreeFilmLedger: Hashable, Sendable {
         }
     }
 
+    /// One slot per trip and iPhone, its anchors those of every copy. A slot without a mark counts
+    /// on every iPhone, so it takes in the slots of the same trip with a mark, and a slot with a
+    /// mark joins one without (Fable K6: two copies, one written while the mark could not be
+    /// read, never make one trip use two free films). Nothing used on any iPhone is lost by it.
     private mutating func insert(_ slot: Slot) {
-        if let index = slots.firstIndex(where: { $0.trip == slot.trip && $0.device == slot.device }) {
-            slots[index] = Slot(trip: slot.trip, anchors: slots[index].anchors + slot.anchors, device: slot.device)
-        } else {
-            slots.append(slot)
-            slots.sort()
+        let same = slots.indices.filter { index in
+            slots[index].trip == slot.trip
+                && (slots[index].device == slot.device || slots[index].device == nil || slot.device == nil)
         }
+        let unmarked = slot.device == nil || same.contains { slots[$0].device == nil }
+        let anchors = same.flatMap { slots[$0].anchors } + slot.anchors
+        for index in same.reversed() { slots.remove(at: index) }
+        slots.append(Slot(trip: slot.trip, anchors: anchors, device: unmarked ? nil : slot.device))
+        slots.sort()
     }
 }
 
 // MARK: Stored form
+
+/// A slot as stored (`FreeFilmLedger.Slot.init(from:)`).
+private struct StoredSlot: Decodable {
+    var trip: String
+    var anchors: [String]
+    var device: String?
+}
 
 /// One stored copy of a count as it was read (Fable B10, 2.12.2026). A copy the code cannot read,
 /// damaged or written by a later version, counts as no copy (in the user's favour, never a

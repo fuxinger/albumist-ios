@@ -16,11 +16,12 @@ struct FreeFilmRecognitionTests: FilmFixtures {
         let rome = Self.trip("rom", 30)
         let ledger = Self.played([rome])
         let slot = try #require(ledger.slots.first)
-        #expect(slot.trip == rome.id.rawValue)
+        #expect(slot.trip == FreeFilmLedger.tripKey(rome.id))
         #expect(slot.anchors.count == FreeFilmLedger.anchorCount)
-        #expect(slot.anchors.allSatisfy { $0.count == 16 && $0.allSatisfy(\.isHexDigit) })
+        #expect((slot.anchors + [slot.trip]).allSatisfy { $0.count == 16 && $0.allSatisfy(\.isHexDigit) })
         let stored = try #require(String(bytes: try ledger.stored(), encoding: .utf8))
         #expect(!stored.contains("rom-"), "no photo id in the stored value: \(stored)")
+        #expect(!stored.contains(rome.id.rawValue), "nor the trip's id as it is (K4)")
         #expect(slot.device == Self.here)
     }
 
@@ -48,6 +49,8 @@ struct FreeFilmRecognitionTests: FilmFixtures {
         #expect(firstGone.id != rome.id)
         let decisions = ledger.tapsAlone([later, firstGone])
         #expect(decisions == Self.each(.play(claims: false), 2))
+        let missing = ledger.taps([later], in: FilmTrips([]))
+        #expect(missing == [.play(claims: false)], "a trip missing from the analysis brings its own photos")
         #expect(ledger.used(on: Self.here) == 1)
     }
 
@@ -105,6 +108,57 @@ struct FreeFilmRecognitionTests: FilmFixtures {
         let newID = Self.trip("x", photos: noAnchors)
         let decisions = ledger.tapsAlone([rest, sameID, newID])
         #expect(decisions == [.play(claims: false), .play(claims: false), .play(claims: true)])
+    }
+
+    /// The id frees a trip only while it holds one of the slot's anchors or none is left (Fable K4):
+    /// after a merge and a split the id can sit on a part with none of the played photos, beside
+    /// the two halves the anchors free. That part takes a slot of its own, and it counts.
+    @Test func theIdAloneFreesNoTripBesideItsAnchors() {
+        let trip = Self.trip("reise")
+        let names = trip.assets.map(\.rawValue)
+        var ledger = Self.played([trip])
+        let halves = [Self.trip("x", photos: Array(names[..<10]), id: AlbumistID("half-1")),
+                      Self.trip("x", photos: Array(names[10...]), id: AlbumistID("half-2"))]
+        let other = Self.trip("x", photos: (0..<12).map { "nachbar-\($0)" }, id: trip.id)
+        let decisions = ledger.taps(halves + [other], in: FilmTrips(halves + [other]))
+        #expect(decisions == [.play(claims: false), .play(claims: false), .play(claims: true)])
+        #expect(ledger.used(on: Self.here) == 2)
+        let again = ledger.taps(halves + [other, trip], in: FilmTrips(halves + [other]))
+        #expect(again == Self.each(.play(claims: false), 4))
+        #expect(Set(ledger.slots.map(\.trip)).count == 2, "one key per trip")
+    }
+
+    /// A trip without a photo shows nothing and takes no free film; a trip handed over by its id
+    /// alone counts with its photos in the analysis, so its slot keeps their anchors (Fable K5).
+    @Test func aTripWithoutPhotosTakesNothingAndOneByItsIdAloneKeepsItsAnchors() throws {
+        var ledger = FreeFilmLedger()
+        let empty = FilmTrip(id: AlbumistID("leer"), assets: [])
+        let first = ledger.taps([empty], in: FilmTrips([empty]))
+        #expect(first == [.play(claims: false)])
+        #expect(ledger.slots.isEmpty)
+        #expect(FilmGate.offer([empty], in: FilmTrips([empty]), ledger: ledger, device: Self.here, purchase: .locked) == nil)
+        let rome = Self.trip("rom")
+        let byID = FilmTrip(id: rome.id, assets: [])
+        let played = ledger.taps([byID], in: FilmTrips([rome]))
+        #expect(played == [.play(claims: true)])
+        let slot = try #require(ledger.slots.first)
+        #expect(slot.anchors.count == FreeFilmLedger.anchorCount)
+        let later = Self.trip("rom", photos: ["rom-early"] + rome.assets.map(\.rawValue))
+        let again = ledger.tapsAlone([later])
+        #expect(again == [.play(claims: false)], "a new id: the anchors find it")
+    }
+
+    /// A known limit (`docs/KNOWN_LIMITATIONS.md` with the app): a part of a played trip with
+    /// none of its anchors and a new id (only some photos to be seen, iCloud offline) counts as a
+    /// trip of its own; the whole trip, back again, is free.
+    @Test func aPartWithoutAnchorsCountsAsATripOfItsOwn() {
+        let trip = Self.trip("reise", 40)
+        var ledger = Self.played([trip])
+        let anchors = Set(FreeFilmLedger.anchors(of: trip.assets))
+        let part = Self.trip("x", photos: trip.assets.map(\.rawValue).filter { !anchors.contains(FreeFilmLedger.anchor(AssetID($0))) })
+        let decisions = ledger.tapsAlone([part, trip])
+        #expect(decisions == [.play(claims: true), .play(claims: false)])
+        #expect(ledger.used(on: Self.here) == 2)
     }
 
     // MARK: Slots are never given back (B3)

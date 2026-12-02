@@ -114,12 +114,19 @@ struct FreeFilmsTests: FilmFixtures {
                 }
             }
         }
-        // No free film left, nothing bought: only a trip that is free already, or none.
+        // Written out. No free film left, nothing bought: only a trip that is free already, a
+        // sample trip, or none; unknown: no offer that would wait; bought: the first.
         let full = Self.played(Array(real.prefix(3)), among: real)
-        let realShelf = FilmTrips(real)
-        #expect(FilmGate.offer(Array(real.suffix(2)), in: realShelf, ledger: full, device: Self.here, purchase: .locked) == nil)
-        #expect(FilmGate.offer([real[4], real[1]], in: realShelf, ledger: full, device: Self.here, purchase: .locked) == real[1])
-        #expect(FilmGate.offer([], in: realShelf, ledger: FreeFilmLedger(), device: Self.here, purchase: .locked) == nil)
+        func offer(_ candidates: [FilmTrip], _ ledger: FreeFilmLedger, _ purchase: PurchaseState = .locked) -> FilmTrip? {
+            FilmGate.offer(candidates, in: shelf, ledger: ledger, device: Self.here, purchase: purchase)
+        }
+        #expect(offer(Array(real.suffix(2)), full) == nil)
+        #expect(offer([real[4], real[1]], full) == real[1])
+        #expect(offer([real[4]] + samples, full) == samples[0])
+        #expect(offer([real[4]], full, .unknown) == nil)
+        #expect(offer([real[4]], full, .unlocked) == real[4])
+        #expect(offer([real[4]], Self.played([real[0]], among: real)) == real[4])
+        #expect(offer([], FreeFilmLedger()) == nil)
     }
 
     // MARK: Two copies (B8 no. 2)
@@ -140,6 +147,30 @@ struct FreeFilmsTests: FilmFixtures {
         #expect(all == Self.each(.play(claims: false), 5))
     }
 
+    /// The same slot in both copies keeps the anchors of both.
+    @Test func theSameSlotInTwoCopiesKeepsTheAnchorsOfBoth() {
+        let one = FreeFilmLedger(slots: [.init(trip: "t", anchors: ["a", "b"], device: Self.here)])
+        let other = FreeFilmLedger(slots: [.init(trip: "t", anchors: ["c"], device: Self.here)])
+        #expect(one.merged(with: other).slots == [.init(trip: "t", anchors: ["a", "b", "c"], device: Self.here)])
+    }
+
+    /// K6: a copy written while the mark could not be read has the trip without a mark; put
+    /// together with the copy that has it with a mark, the trip uses one free film, in any order.
+    @Test func aSlotWithoutAMarkAndTheSameWithAMarkCountOnce() {
+        let rome = Self.trip("rom")
+        var unmarked = FreeFilmLedger()
+        unmarked.admit(rome, in: FilmTrips([rome]), device: nil, purchase: .locked)
+        let marked = Self.played([rome])
+        let merged = unmarked.merged(with: marked)
+        #expect(merged == marked.merged(with: unmarked))
+        #expect(merged.slots.count == 1 && merged.slots.first?.device == nil)
+        #expect(merged.used(on: Self.here) == 1 && merged.used(on: Self.newPhone) == 1)
+        let slots: [FreeFilmLedger.Slot] = [.init(trip: "t", anchors: ["a"], device: nil), .init(trip: "t", anchors: ["b"], device: ""),
+                                            .init(trip: "t", anchors: ["c"], device: "d")]
+        #expect(FreeFilmLedger(slots: slots) == FreeFilmLedger(slots: slots.reversed()))
+        #expect(FreeFilmLedger(slots: slots).slots == [.init(trip: "t", anchors: ["a", "b", "c"], device: nil)])
+    }
+
     // MARK: Stored form (B8 no. 3, B10)
 
     @Test func theStoredFormReadsBackAndAnUnreadableOneIsNeverWrittenOver() throws {
@@ -156,12 +187,14 @@ struct FreeFilmsTests: FilmFixtures {
         #expect(later == .unreadable, "a value of a later version is kept as it is")
         let empty = try #require(FreeFilmLedger.read(Data(#"{"version":1,"slots":[]}"#.utf8)).value)
         #expect(empty.remaining(on: Self.here) == 3)
+        let unsorted = #"{"version":1,"slots":[{"trip":"t","anchors":["b","a","a"],"device":"d"}]}"#
+        #expect(FreeFilmLedger.read(Data(unsorted.utf8)).value?.slots.first?.anchors == ["a", "b"], "read in the same form as made")
     }
 
     // MARK: Big libraries
 
-    /// "Noch N" and the decision without a wait also with 3,000 and 10,000 photos in trips.
-    @Test(arguments: [3_000, 10_000])
+    /// "Noch N" and the decision without a wait also with 3,000, 10,000 and 50,000 photos in trips.
+    @Test(arguments: [3_000, 10_000, 50_000])
     func aBigLibraryDecidesWithoutAWait(photos: Int) {
         let trips = (0..<(photos / 50)).map { index in Self.trip("t\(index)", photos: (0..<50).map { "t\(index)-\($0)" }) }
         var ledger = Self.played(Array(trips.prefix(2)), among: trips)

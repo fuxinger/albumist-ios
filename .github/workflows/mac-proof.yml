@@ -35,8 +35,11 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmAimProofTests/testWhereAppleAims' }}
-  MARKER: ${{ inputs.marker || 'STATION_' }}
+  # Fifth recording (2.12.2026): Apple's farthest camera, a trip across half the globe and the Dolomites film, each
+  # given to -only-testing on its own (space-separated); then, not recorded, the screen images of the film's cards.
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmAimProofTests/testHowFarAppleZooms AlbumistTests/FilmProofTests' }}
+  SCREENS: AlbumistTests/ScreenImageTests
+  MARKER: ${{ inputs.marker || 'STATION_|SCREEN_(OK|FAIL|TREE) film|PREVIEW_JPEG screen-film' }}
   # Fourth proof (2.12.2026): the map's sheet and X from Fuchs' iPhone test (I-05, I-06), a UI test.
   SCHEME: Albumist
   GERMAN: ${{ inputs.german || 'false' }}
@@ -102,22 +105,41 @@ jobs:
             REC=$!
             for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
             echo "STATION_REC_START unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            ONLY_ARGS=()
+            for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
             xcodebuild test-without-building \
               -project Albumist.xcodeproj \
               -scheme "$SCHEME" \
               -destination "id=$UDID" \
               -derivedDataPath ../DD \
               -parallel-testing-enabled NO \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
             status=$?
-            echo "STATION_REC_STOP unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            echo "STATION_REC_STOP status=$status unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
             kill -INT "$REC"
             wait "$REC"
             echo "STATION_REC_LOG $(tr '\n' ' ' < ../rec-log.txt | cut -c1-300)" >> ../proof-log.txt
             echo "STATION_REC_FILE bytes=$(stat -f %z ../station.mov 2>/dev/null || echo 0)" >> ../proof-log.txt
+            # Not recorded: the film's cards as image tests, in German, as ci.yml's step "Screen images in German".
+            if [ -n "$SCREENS" ]; then
+              TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+                -project Albumist.xcodeproj \
+                -scheme "$SCHEME" \
+                -destination "id=$UDID" \
+                -derivedDataPath ../DD \
+                -parallel-testing-enabled NO \
+                -only-testing:"$SCREENS" \
+                -testLanguage de -testRegion DE \
+                COMPILER_INDEX_STORE_ENABLE=NO \
+                CODE_SIGNING_ALLOWED=NO > ../screens-log.txt 2>&1
+              screens=$?
+              grep -E "SCREEN_|PREVIEW_JPEG screen-film|✘|recorded an issue|Test run with|\*\* TEST" ../screens-log.txt >> ../proof-log.txt
+              echo "STATION_SCREENS status=$screens" >> ../proof-log.txt
+              [ "$status" = 0 ] && status=$screens
+            fi
           fi
           cd ..
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400

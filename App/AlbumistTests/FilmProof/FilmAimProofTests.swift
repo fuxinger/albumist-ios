@@ -74,6 +74,46 @@ final class FilmAimProofTests: XCTestCase {
         window.isHidden = true
     }
 
+    /// Second check, round 1 (2.12.2026, S1): the last picture of a trip across half the globe lies up to 60,000 km away
+    /// (`TripFlight.farthestFinaleDistance`). How far Apple's 3D satellite map lets the camera go, flat and tilted: each
+    /// camera is set, drawn, then read back.
+    func testHowFarAppleZooms() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        let controller = UIViewController()
+        let map = MKMapView(frame: window.bounds)
+        map.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
+        map.delegate = self
+        map.isUserInteractionEnabled = false
+        controller.view = map
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let range = map.cameraZoomRange
+        Self.mark("zoom start size=\(Int(map.bounds.width))x\(Int(map.bounds.height)) range=\(Int(range.minCenterCoordinateDistance))"
+                  + "...\(Int(range.maxCenterCoordinateDistance))")
+        // Between München and Sydney, as the film's last picture of that trip.
+        let center = CLLocationCoordinate2D(latitude: 12, longitude: 80)
+        for distance in [2_000_000.0, 8_000_000, 16_000_000, 24_000_000, 32_000_000, 45_000_000, 60_000_000] {
+            for pitch in [0.0, 25.0] {
+                drawn = false
+                map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: distance, pitch: pitch, heading: 0), animated: false)
+                let set = Date()
+                while !drawn, Date().timeIntervalSince(set) < 8 { try await Task.sleep(for: .milliseconds(100)) }
+                let waited = Date().timeIntervalSince(set)
+                try await Task.sleep(for: .seconds(1.0))
+                let camera = map.camera
+                let top = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.height * 0.1), toCoordinateFrom: map)
+                Self.mark(String(format: "ZOOM wanted=%.0f pitch=%.0f got=%.0f gotPitch=%.1f altitude=%.0f center=%.3f,%.3f top=%.3f,%.3f "
+                                 + "drawn=%ld waited=%.1f", distance, pitch, camera.centerCoordinateDistance, camera.pitch, camera.altitude,
+                                 camera.centerCoordinate.latitude, camera.centerCoordinate.longitude, top.latitude, top.longitude,
+                                 drawn ? 1 : 0, waited))
+            }
+        }
+        Self.mark("zoom end")
+        window.isHidden = true
+    }
+
     nonisolated static func mark(_ what: String) { FilmProofTests.mark(what) }
 }
 

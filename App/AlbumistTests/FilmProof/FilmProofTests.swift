@@ -32,37 +32,54 @@ final class FilmProofTests: XCTestCase {
     func testFilmInTheApp() async throws {
         let photos = ["seceda-2518", "pragser-wildsee", "drei-zinnen"].map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 3, "The photos next to this file could not be read")
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.windowLevel = .alert + 1
-        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "start")))
-        window.makeKeyAndVisible()
-        Self.mark("slate start")
-        try await Task.sleep(for: .seconds(1.5))
-        var closed = false
-        var finished: Date?
-        // Fourth recording (2.12.2026): as the third (title card, start over home, hidden map, closing titles), now with
-        // the numbers counting once the screen runs, the title card at most 10 s, a second visit for views left
-        // undrawn and the closing buttons in warm white; in German, as Fuchs sees it.
+        // Fifth recording (2.12.2026): as the fourth, now with the camera fine-tuned onto each stop under the cover
+        // (`FilmAim`) and the fixes of the second check, round 1; in German, as Fuchs sees it.
         let facts = FilmFacts(days: 6, places: 3, photos: 184, highest: 2_518)
         let request = FilmRequest(title: "Dolomiten", when: "Juli 2025", facts: facts, stops: Self.stops, home: Self.home,
                                   captions: Self.captions, given: photos)
+        try await play(request, label: "dolomites")
+    }
+
+    /// Second check, round 1 (2.12.2026, S1): a trip across half the globe (public cities, the photos of the Dolomites
+    /// as stand-ins) ends on the globe with both ends in the picture, not on the far side of the Earth.
+    func testFarTripFilm() async throws {
+        let photos = ["seceda-2518", "drei-zinnen"].map { Self.photo(named: $0) }
+        let stops = [TripFlight.Stop(coordinate: GeoCoordinate(latitude: 48.137, longitude: 11.575)),
+                     TripFlight.Stop(coordinate: GeoCoordinate(latitude: -33.8688, longitude: 151.2093))]
+        let captions = [FilmPlayer.Caption(place: "München", detail: "Tag 1 · 3. März"),
+                        FilmPlayer.Caption(place: "Sydney", detail: "Tag 3 · 5. März")]
+        let request = FilmRequest(title: "München und Sydney", when: "März 2025", facts: FilmFacts(days: 9, places: 2, photos: 212),
+                                  stops: stops, home: nil, captions: captions, given: photos)
+        try await play(request, label: "far")
+    }
+
+    /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s.
+    private func play(_ request: FilmRequest, label: String) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "start \(label)")))
+        window.makeKeyAndVisible()
+        Self.mark("slate start \(label)")
+        try await Task.sleep(for: .seconds(1.5))
+        var closed = false
+        var finished: Date?
         let film = TripFlightView(request: request, onClose: { closed = true }, onAgain: {}, log: { line in
             Self.mark(line)
             if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
         })
         window.rootViewController = UIHostingController(rootView: AnyView(film))
-        Self.mark("film start language=\(Locale.current.identifier) preferred=\(Locale.preferredLanguages.first ?? "-")")
+        Self.mark("film start \(label) language=\(Locale.current.identifier) preferred=\(Locale.preferredLanguages.first ?? "-")")
         let started = Date()
         // About 75 s with the waits; the closing titles stay 4 s after the film's end, then the slate.
         while Date().timeIntervalSince(started) < 150, !closed, finished.map({ Date().timeIntervalSince($0) < 4 }) ?? true {
             try await Task.sleep(for: .seconds(1))
             Self.mark("state app=\(UIApplication.shared.applicationState.rawValue) seconds=\(Int(Date().timeIntervalSince(started)))")
         }
-        Self.mark("film end")
-        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "end")))
+        Self.mark("film end \(label)")
+        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "end \(label)")))
         try await Task.sleep(for: .seconds(1.5))
-        Self.mark("slate end")
+        Self.mark("slate end \(label)")
         window.isHidden = true
     }
 

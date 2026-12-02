@@ -69,6 +69,30 @@ struct WorldMapFilmSourceTests {
     }
 }
 
+/// Apple's audit on the map (senior checks S-37, S-38, 1.12.2026): on iOS 26's see-through glass the sheet took the
+/// blue of the sea and its grey text and "Alle Länder als Liste" fell below 4.5:1; at the accessibility text sizes
+/// the pins' names ran over the screen's edge and the sheet's low height held only its title. What only the screen
+/// shows is checked by Apple's audit in the UI tests (contrast group); this keeps the fixes in the source.
+@Suite("World map sheet readable at every text size")
+struct WorldMapSheetReadableSourceTests {
+    @Test func theSheetIsSolidAndHigherAtTheLargestText() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
+        #expect(sheet.contains(".presentationBackground(Theme.background)"))
+        #expect(sheet.contains(".presentationDetents([lowHeight, .large])"))
+        #expect(sheet.contains(".presentationBackgroundInteraction(.enabled(upThrough: lowHeight))"))
+        #expect(sheet.contains(".fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42)"))
+        let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
+        #expect(row.contains("WorldMapText.rowDetail(trip)"), "the trip's time once, not in its name and again under it")
+    }
+
+    @Test func thePinsStopGrowingLikeTheMapsOwnNames() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
+        let pin = try #require(AppSource.body(of: ["struct WorldMapPin", "var body"], in: view))
+        #expect(pin.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
+        #expect(pin.contains(".accessibilityShowsLargeContentViewer { Text(verbatim: shownName) }"))
+    }
+}
+
 /// A69 (Fuchs 30.11.2026, "A und Kacheln in 1.0"): "Abspielen" in each trip's row, and the
 /// atlas's tiles open the map. What the app only wires up is checked in its source here; the
 /// taps themselves in `WorldMapUITests` (w2b, the atlas tile).

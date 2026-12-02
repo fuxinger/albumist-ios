@@ -1500,6 +1500,87 @@ final class AlbumistFlowUITests: XCTestCase {
         noTripQuestion()
     }
 
+    /// Fuchs' iPhone, 2.12.2026 (I-03): in "Anpassen" a tap on "Neues Album wählen" "bringt
+    /// nichts", and the sheet was "unverständlich". It now opens on what the suggestion does,
+    /// with a check mark that VoiceOver hears as selected; a tap on a choice moves the check mark
+    /// and keeps the sheet open, the name field belongs to the new album, and "In ein anderes
+    /// Album" comes back with the album picked and checked. It ends with "Abbrechen", which
+    /// leaves the trip as it was, so the tests after it meet the same suggestions; that "Fertig"
+    /// stores what changed is checked on Linux (AlbumChoiceTests, AdjustSheetSourceTests).
+    /// Test gap closed: no UI test opened "Anpassen". It makes its own album of the user first
+    /// (`ensureAlbum`), so the pick of an album is always checked, never skipped quietly (second
+    /// check of A101: without an album it ended green before the pick).
+    func test1e_AdjustShowsWhereThePhotosGo() {
+        continueAfterFailure = true
+        prepare()
+        ensureAlbum(for: "Anpassen")
+        guard UITestScreens.StartPage.openList(app, area: "trips", "open trips for Anpassen", timeout: 10) else {
+            XCTFail("Missing: open trips for Anpassen (\"Alle N\" of the trips on the start page)")
+            return
+        }
+        guard UITestScreens.Cards.open(suggestionRow(), in: app, "open a trip for Anpassen"),
+              UITestWait.until("trip page", timeout: 5, { UITestScreens.SuggestionPage.isShown(app) }) else { return }
+        let main = app.buttons["proposal.create"]
+        let before = main.exists ? main.label : ""
+        guard tap(moreActionsButton(), "more actions for Anpassen", timeout: 5),
+              tapMenuItem(menuItem("proposal.adjust", "Anpassen"), "open Anpassen") else { return }
+        let newAlbum = app.buttons["adjust.newAlbum"]
+        let albums = app.buttons.matching(identifier: "adjust.album")
+        let field = app.element(id: "adjust.titleField")
+        let done = app.buttons["adjust.done"]
+        defer { closeAdjust(main: main, before: before) }
+        guard UITestWait.until("Anpassen shows where the photos go", timeout: 5, { newAlbum.exists && done.exists }) else { return }
+        let checked = ([newAlbum] + albums.allElementsBoundByIndex).filter(\.isSelected).count
+        print("UI_FACT Anpassen opens with \(checked) choice(s) checked, the new album \(newAlbum.isSelected), \(albums.count) album(s) of the user")
+        XCTAssertLessThanOrEqual(checked, 1, "Anpassen checks \(checked) choices at once")
+        if checked == 0 { XCTAssertFalse(done.isEnabled, "\"Fertig\" can be tapped with nothing chosen") }
+        shot("68-adjust")
+        // Fuchs' tap, also when the new album is the choice already: the sheet stays open with it
+        // checked, its name below, and "Fertig" can be tapped (a trip has a name).
+        newAlbum.tap()
+        UITestWait.until("after a tap on the new album: the sheet open, the new album checked, its name below, Fertig to tap", timeout: 5) {
+            newAlbum.isSelected && field.exists && done.exists && done.isEnabled
+        }
+        guard tap(app.buttons["adjust.otherAlbum"], "Anpassen: another album", timeout: 5) else { return }
+        let picked = app.buttons["albumPicker.album"]
+        if picked.waitUntilExists(timeout: 5) {
+            picked.tap()
+        } else {
+            // Every album of the user is on the sheet already ("Keine weiteren Alben"): back, and
+            // pick one there. The test made an album, so one of the two lists has it.
+            print("UI_FACT Anpassen: no other album in the list, \(albums.count) on the sheet")
+            // text: the list's bar has no identifier of ours; SwiftUI names it by its title
+            let bar = app.navigationBars["Album wählen"]
+            if bar.exists { bar.buttons.element(boundBy: 0).tap() }
+            guard UITestWait.holds(timeout: 5, { albums.firstMatch.exists }) else {
+                XCTFail("Anpassen offers no album of the user, in the list or on the sheet, though the test made one")
+                return
+            }
+            albums.firstMatch.tap()
+        }
+        // Back on the sheet: the album picked has the check mark, the new album's name is gone.
+        UITestWait.until("back on Anpassen with the album picked checked and no name field", timeout: 5) {
+            newAlbum.exists && !newAlbum.isSelected && albums.allElementsBoundByIndex.contains(where: \.isSelected) && !field.exists
+        }
+        shot("68b-adjust-other-album")
+        newAlbum.tap()
+        UITestWait.until("the check mark back on the new album, its name below", timeout: 5) { newAlbum.isSelected && field.exists }
+    }
+
+    /// "Abbrechen" closes "Anpassen" and leaves the suggestion as it was: its button says what
+    /// it said before (`before`). Back to the start page for the tests after it.
+    private func closeAdjust(main: XCUIElement, before: String) {
+        let cancel = app.buttons["adjust.cancel"]
+        if cancel.exists {
+            cancel.tap()
+            UITestWait.disappears(cancel, "Anpassen closed by Abbrechen", timeout: 5)
+            if !UITestWait.until("the suggestion's button as before Anpassen", timeout: 5, { main.exists && main.label == before }) {
+                print("UI_FACT after Abbrechen the button says \"\(main.exists ? main.label : "-")\", before \"\(before)\"")
+            }
+        }
+        backToStartPage()
+    }
+
     /// Design review D4 (15.11.): "Ignorieren" can be taken back, right after the action
     /// ("Widerrufen") and later in "Ignoriert" ("Nicht mehr ignorieren"). Runs in the library.
     private func ignoreAndUndo() {

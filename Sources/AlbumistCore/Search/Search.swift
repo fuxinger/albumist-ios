@@ -25,7 +25,7 @@ public indirect enum SearchCriterion: Hashable, Sendable {
     case subtype(MediaSubtypes)
     case favorite
     case category(String)                    // ImageTaxonomy id, at least "plausible"
-    case label(String)                       // Vision identifier, confidence ≥ 0.5
+    case label(String)                       // Vision identifier that is a keyword (`LabelKeywords`)
     case documentType(DocumentType)
     case anyDocument
     case screenshotCategory(String)
@@ -70,6 +70,8 @@ public struct SearchToken: Hashable, Sendable {
     public var negated = false
     /// Photos in the library that match this term alone; `nil` before the search ran.
     public var count: Int?
+    /// Everything `count` counts is a video (I-12): VoiceOver says "2.425 Videos", not "Fotos".
+    public var videos = false
 
     public init(kind: Kind, label: String, detail: String? = nil, typed: String? = nil, negated: Bool = false, count: Int? = nil) {
         self.kind = kind
@@ -138,6 +140,8 @@ public struct SearchSuggestion: Hashable, Sendable, Identifiable {
     public var label: String
     public var kind: SearchToken.Kind
     public var count: Int
+    /// Everything it finds is a video (I-12): its count says "2.425 Videos", not "Fotos".
+    public var videos = false
     public var id: String { completion }
 }
 
@@ -213,6 +217,7 @@ public struct SearchEngine: Sendable {
             var token = clause.token
             token.negated = clause.negated
             token.count = set.all.cardinality
+            token.videos = index.onlyVideos(set.all)
             return token
         }
 

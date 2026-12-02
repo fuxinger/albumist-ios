@@ -14,6 +14,9 @@ struct PersonalPlaceNameSourceTests {
 
     static func source() throws -> String { try AppSource.read(file) }
 
+    /// Code without its whitespace (strings kept as they are).
+    static func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }
+
     /// "The suggestion of a personal place shows no name field" / "The name field does not say
     /// what it is for": the field with its label for VoiceOver, its identifier and the examples.
     @Test func theFieldSaysWhatItIsFor() throws {
@@ -57,13 +60,17 @@ struct PersonalPlaceNameSourceTests {
     }
 
     /// "\"Anpassen\" does not show the name typed in the suggestion" and "The name changed in
-    /// \"Anpassen\" is not in the suggestion's field": "Titel" in "Anpassen" is the page's own
-    /// name, the same text both ways.
+    /// \"Anpassen\" is not in the suggestion's field": "Anpassen" starts with the page's name and
+    /// "Fertig" writes it back, the same text both ways; "Abbrechen" leaves the page's name as it
+    /// was (second check of A101, K3: it kept what was typed in the sheet).
     @Test func anpassenEditsTheSameName() throws {
         let code = AppSource.code(try Self.source(), keepStrings: true)
         #expect(code.contains("AdjustProposalView(proposal: proposal, name: proposal.requiresUserName ? $name : nil)"))
-        #expect(code.contains("private var title: Binding<String> { name ?? $ownTitle }"))
-        #expect(code.contains("TextField(\"Titel\", text: title)"))
+        let start = Self.squeezed(try #require(AppSource.body(of: ["struct AdjustProposalView", "private func start("], in: code)))
+        #expect(start.contains("letgiven=name?.wrappedValue??model.userTitles[proposal.id]title=given??"))
+        #expect(code.contains("TextField(\"Name des neuen Albums\", text: $title)"))
+        let finish = Self.squeezed(try #require(AppSource.body(of: ["struct AdjustProposalView", "private func finish("], in: code)))
+        #expect(finish.contains("iflettitle=change.title{name?.wrappedValue=titlemodel.setUserTitle(title,for:proposal)}"))
     }
 
     /// "Going back from the named place stored the name": the name typed is stored only when
@@ -77,7 +84,7 @@ struct PersonalPlaceNameSourceTests {
         #expect(calls.allSatisfy { create.contains($0.offset) || applyNow.contains($0.offset) },
                 "storeTypedName is called outside create and applyNow")
         // Nothing else stores a name: only that, the creative title of a trip (its own button)
-        // and "Neues Album wählen" in "Anpassen".
+        // and "Fertig" in "Anpassen".
         let page = "struct ProposalDetailView"
         let allowed = [
             AppSource.bodyRange(of: [page, "private func storeTypedName("], in: source),

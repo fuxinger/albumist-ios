@@ -34,6 +34,21 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var photosMissing = 0
     /// Whether the film ran to its end (not closed before).
     public var finished = false
+    /// Views the hidden map drew before they showed, and views it left because the film went on first
+    /// (`FilmPreloader`).
+    public var preloadDrawn = 0
+    public var preloadSkipped = 0
+    /// Each part of the film on its own, by `FilmPart.rawValue`: where it stutters, if it does.
+    public var parts: [String: Part] = [:]
+
+    /// Frames of one part of the film (`FilmPart`).
+    public struct Part: Codable, Hashable, Sendable {
+        public var played = 0.0
+        public var intervals = 0
+        public var hitches = 0
+        /// Milliseconds.
+        public var longestFrame = 0
+    }
 
     public init(stops: Int = 0, calm: Bool = false, length: Double = 0) {
         self.stops = stops
@@ -45,20 +60,28 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case stops, calm, length, played, frames, intervals, slowFrames, hitches, longestFrame, waits, waited, waitsTimedOut
-        case photosAsked, photosSharp, photosMissing, finished
+        case photosAsked, photosSharp, photosMissing, finished, preloadDrawn, preloadSkipped, parts
     }
 
-    /// A frame shown at `now` (the screen's clock, seconds).
-    public mutating func frame(at now: Double) {
+    /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film.
+    public mutating func frame(at now: Double, part: FilmPart? = nil) {
         defer { lastFrame = now }
         frames += 1
         guard let last = lastFrame else { return }
         let gap = max(now - last, 0)
+        let milliseconds = Int((gap * 1_000).rounded())
         intervals += 1
         played += min(gap, 1)
         if gap > Self.slowFrame { slowFrames += 1 }
         if gap > Self.hitch { hitches += 1 }
-        longestFrame = max(longestFrame, Int((gap * 1_000).rounded()))
+        longestFrame = max(longestFrame, milliseconds)
+        guard let part else { return }
+        var counts = parts[part.rawValue] ?? Part()
+        counts.intervals += 1
+        counts.played += min(gap, 1)
+        if gap > Self.hitch { counts.hitches += 1 }
+        counts.longestFrame = max(counts.longestFrame, milliseconds)
+        parts[part.rawValue] = counts
     }
 
     /// The film was paused: the time until the next frame does not count.
@@ -79,7 +102,13 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 + "played \(Self.seconds(played)) s, \(finished ? "to the end" : "closed before the end")",
             "map film frames \(frames), \(rate) a second, slow \(slowFrames), hitches \(hitches), longest \(longestFrame) ms",
             "map film waits for the map \(waits) (\(Self.seconds(waited)) s), shown undrawn \(waitsTimedOut); "
-                + "photos \(photosSharp) sharp of \(photosAsked), missing \(photosMissing)",
+                + "photos \(photosSharp) sharp of \(photosAsked), missing \(photosMissing); "
+                + "hidden map views drawn \(preloadDrawn), skipped \(preloadSkipped)",
+            "map film parts: " + FilmPart.allCases.map { part in
+                guard let counts = parts[part.rawValue], counts.played > 0 else { return "\(part.rawValue) -" }
+                let rate = Int((Double(counts.intervals) / counts.played).rounded())
+                return "\(part.rawValue) \(rate) a second, hitches \(counts.hitches), longest \(counts.longestFrame) ms"
+            }.joined(separator: "; "),
         ]
     }
 

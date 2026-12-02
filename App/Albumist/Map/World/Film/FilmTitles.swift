@@ -1,0 +1,209 @@
+import SwiftUI
+import AlbumistMap
+
+// The trip film's titles (`TripFlightView`): the title card at the start and the closing titles at the end, with the
+// trip's numbers (`FilmFacts`).
+
+/// The title card (Fuchs 2.12.2026: "Evtl mit ein paar coolen Start Infos"): the trip's time, its name and its
+/// numbers counting up, from the tap on, on the dark cover while the hidden map loads the first flight under it. When
+/// that takes longer than the card, a thin line shows how far the map is. It fades as the map shows (`FilmFrame.title`).
+struct FilmTitleCard: View {
+    let request: FilmRequest
+    let player: FilmPlayer?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var counted = false
+
+    var body: some View {
+        let shown = player?.titleShown ?? 1
+        if shown > 0 {
+            let parts = FilmTitleText.parts(title: request.title, when: request.when)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                FilmTitleLines(name: parts.name, when: parts.when)
+                FilmFactsRow(facts: request.facts, counted: counted || reduceMotion)
+                FilmLoadingLine(share: player?.loaded ?? 0)
+                    .opacity(player?.waitsForMap == true ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Spacing.xl)
+            .opacity(shown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)))
+            .accessibilityValue(player?.waitsForMap == true ? Text("Karte wird geladen") : Text(verbatim: ""))
+            .accessibilityIdentifier("worldmap.film.title")
+            .allowsHitTesting(false)
+            .onAppear {
+                guard !reduceMotion, !counted else { return }
+                withAnimation(.easeOut(duration: 1.4).delay(0.35)) { counted = true }
+            }
+        }
+    }
+}
+
+/// The trip's time above its name, as on the title card and the closing titles.
+private struct FilmTitleLines: View {
+    let name: String
+    let when: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let when {
+                Text(verbatim: when)
+                    .font(.subheadline.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(1.2)
+                    .foregroundStyle(FilmStyle.warm)
+                    .lineLimit(2)
+            }
+            Text(verbatim: name)
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(FilmStyle.warmWhite)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+        }
+    }
+}
+
+/// The trip's numbers side by side: each large, its word small under it (`FilmFacts.shown`). In two rows or one under
+/// the other when the text is large.
+private struct FilmFactsRow: View {
+    let facts: FilmFacts
+    /// The numbers stand at their value; else at 0, and they count up when this changes in an animation.
+    let counted: Bool
+
+    var body: some View {
+        let kinds = facts.shown
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 22) {
+                ForEach(kinds, id: \.self) { item($0) }
+            }
+            Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: Theme.Spacing.m) {
+                ForEach(Array(stride(from: 0, to: kinds.count, by: 2)), id: \.self) { first in
+                    GridRow {
+                        item(kinds[first])
+                        if first + 1 < kinds.count { item(kinds[first + 1]) }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                ForEach(kinds, id: \.self) { item($0) }
+            }
+        }
+    }
+
+    private func item(_ kind: FilmFacts.Kind) -> some View {
+        let value = facts.value(kind)
+        return VStack(alignment: .leading, spacing: 2) {
+            EmptyView()
+                .modifier(FilmCountUp(kind: kind, value: counted ? Double(value) : 0))
+                .font(.title.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(FilmStyle.warmWhite)
+            Text(verbatim: FilmTexts.factWord(kind, value))
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(0.8)
+                .foregroundStyle(FilmStyle.warmWhite.opacity(0.75))
+        }
+        .fixedSize()
+    }
+}
+
+/// A number of the trip, counting up to its value frame by frame (an animatable modifier like `ShowArcFlight`).
+private struct FilmCountUp: ViewModifier, Animatable {
+    let kind: FilmFacts.Kind
+    var value: Double
+
+    nonisolated var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        Text(verbatim: FilmTexts.factNumber(kind, Int(value.rounded())))
+    }
+}
+
+/// How far the hidden map is under the title card: a thin warm line.
+private struct FilmLoadingLine: View {
+    let share: Double
+
+    var body: some View {
+        Capsule()
+            .fill(FilmStyle.warmWhite.opacity(0.18))
+            .frame(width: 160, height: 3)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(FilmStyle.warm)
+                    .frame(width: 160 * min(max(share, 0.04), 1), height: 3)
+                    .animation(.easeOut(duration: 0.3), value: share)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The closing titles (Fuchs 2.12.2026: "Da fehlt ein richtig schönes Ende"): under the whole trip, while the camera
+/// glides on, the trip's time, name and numbers again, then "Nochmal" and "Fertig". A dark band behind them keeps the
+/// text readable over snow and sand, and fades out above Apple's logo and legal link, which nothing covers.
+struct FilmClosingTitles: View {
+    let player: FilmPlayer
+    let onClose: () -> Void
+    let onAgain: () -> Void
+
+    var body: some View {
+        if player.endCard > 0 {
+            let parts = FilmTitleText.parts(title: player.title, when: player.when)
+            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                    FilmTitleLines(name: parts.name, when: parts.when)
+                    FilmFactsRow(facts: player.facts, counted: true)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: player.facts)))
+                .accessibilityIdentifier("worldmap.film.end")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
+                    VStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
+                }
+                .padding(.top, Theme.Spacing.s)
+                .opacity(player.endButtons)
+                .allowsHitTesting(player.endButtons > 0.5)
+                .accessibilityHidden(player.endButtons < 0.5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.top, 120)
+            .background {
+                LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0),
+                                       Gradient.Stop(color: .black.opacity(0.7), location: 0.4),
+                                       Gradient.Stop(color: .black.opacity(0.7), location: 0.8),
+                                       Gradient.Stop(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .horizontal)
+                    .allowsHitTesting(false)
+            }
+            // Above Apple's logo and legal link, which the map keeps at its bottom.
+            .padding(.bottom, 44)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .opacity(player.endCard)
+        }
+    }
+
+    private var again: some View {
+        Button("Nochmal", action: onAgain)
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
+            .accessibilityIdentifier("worldmap.film.again")
+    }
+
+    private var done: some View {
+        Button("Fertig", action: onClose)
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
+            .accessibilityIdentifier("worldmap.film.done")
+    }
+}

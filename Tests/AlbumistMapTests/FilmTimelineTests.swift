@@ -32,7 +32,7 @@ struct FilmTimelineTests {
         for (a, b) in zip(shown, shown.dropFirst()) { #expect(b.time >= a.time) }
     }
 
-    @Test("At a reveal it waits for the map, at most three seconds, and goes on from there without a jump")
+    @Test("At a reveal it waits for the map, at most four seconds, and goes on from there without a jump")
     func waitsForTheMap() throws {
         var timeline = FilmTimeline(start: -1, end: 20, reveals: [0, 8])
         // The map is drawn 1.5 s after the film reaches 0 (screen time 51), and never at the second reveal.
@@ -40,7 +40,7 @@ struct FilmTimelineTests {
         let atZero = shown.filter { abs($0.time) < 1e-9 }
         #expect(atZero.count > 80 && atZero.count < 95)
         let atEight = shown.filter { abs($0.time - 8) < 1e-9 }
-        #expect(atEight.count > 175 && atEight.count < 185)
+        #expect(atEight.count > 235 && atEight.count < 245)
         #expect(timeline.waits.count == 2)
         let first = try #require(timeline.waits.first), second = try #require(timeline.waits.last)
         #expect(first.mapDrawn && abs(first.seconds - 1.5) < 0.05)
@@ -88,6 +88,15 @@ struct FilmTimelineTests {
         #expect(timeline.waits.count == 1)
     }
 
+    @Test("Under the title card it waits for the map up to ten seconds (Fuchs: am Anfang noch nicht alles geladen)")
+    func waitsLongerUnderTheTitleCard() throws {
+        var timeline = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8])
+        _ = Self.run(&timeline, from: 0, seconds: 20) { _ in false }
+        let first = try #require(timeline.waits.first)
+        #expect(!first.mapDrawn && abs(first.seconds - FilmTimeline.longestIntroWait) < 0.05)
+        #expect(FilmTimeline.longestIntroWait == 10 && FilmTimeline.longestWait == 4)
+    }
+
     @Test("The real film waits once under the cover and once after each photo")
     func realFilm() {
         let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home)
@@ -115,8 +124,27 @@ struct FilmTimelineTests {
         #expect(measured.lines == [
             "map film last: stops 3, calm no, length 48.5 s, played 10.1 s, to the end",
             "map film frames 601, 59 a second, slow 2, hitches 1, longest 120 ms",
-            "map film waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1",
+            "map film waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1; hidden map views drawn 0, skipped 0",
+            "map film parts: intro -; flight -; photo -; ending -",
         ])
+        let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
+        #expect(decoded?.lines == measured.lines)
+    }
+
+    @Test("The report says how smoothly each part played: title card, flights, photos, closing titles")
+    func measurementByPart() {
+        var measured = FilmMeasurement(stops: 3, calm: false, length: 50)
+        var now = 0.0
+        for index in 0..<240 {
+            let part: FilmPart = index < 60 ? .intro : index < 120 ? .flight : index < 180 ? .photo : .ending
+            measured.frame(at: now, part: part)
+            now += index == 150 ? 0.09 : 1.0 / 60
+        }
+        measured.preloadDrawn = 14
+        measured.preloadSkipped = 1
+        #expect(measured.lines[2].hasSuffix("hidden map views drawn 14, skipped 1"))
+        #expect(measured.lines[3] == "map film parts: intro 60 a second, hitches 0, longest 17 ms; flight 60 a second, hitches 0, longest 17 ms; "
+            + "photo 56 a second, hitches 1, longest 90 ms; ending 60 a second, hitches 0, longest 17 ms")
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
         #expect(decoded?.lines == measured.lines)
     }

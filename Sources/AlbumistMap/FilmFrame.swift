@@ -19,8 +19,11 @@ public struct FilmFrame: Sendable {
     public var mapDim: Double
     /// The dark cover at the start (0 ... 1).
     public var cover: Double
+    /// The title card with the trip's numbers on the cover (0 ... 1).
     public var title: Double
+    /// The closing titles under the whole trip, and the buttons under them (0 ... 1).
     public var endCard: Double
+    public var endButtons: Double
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

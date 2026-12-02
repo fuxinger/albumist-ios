@@ -62,9 +62,14 @@ struct WorldMapSheet: View {
             .sheetSize(.page)
         }
         // The map's own heights (`SheetSizeSourceTests.mapsOwn`): it stays up at 42 % like Apple
-        // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view.
-        .presentationDetents([.fraction(0.42), .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.42)))
+        // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view. At the
+        // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
+        .presentationDetents([lowHeight, .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
+        // Solid, not iOS 26's see-through glass: on glass the sheet took the blue of the sea, and
+        // "11 Länder, 12 Reisen", "Alle Länder als Liste" and "Oktober 2024 · 16 Fotos" fell below
+        // 4.5:1 (Apple's audit, S-37; the same as the photo's details in `PhotoViewer`).
+        .presentationBackground(Theme.background)
         .interactiveDismissDisabled()
         .accessibilityAction(.escape) { escape() }
     }
@@ -80,9 +85,11 @@ struct WorldMapSheet: View {
     private func header(_ title: String, _ subtitle: String?, closable: Bool) -> some View {
         HStack(alignment: .top, spacing: Theme.Spacing.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                // Wraps, never cut (S-38: Apple's audit called the title clipped at the largest text).
+                Text(verbatim: title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityAction(named: Text("Karte schließen")) { onCloseMap() }
-                if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText) }
+                if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
             if closable {
@@ -129,7 +136,7 @@ struct WorldMapSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: trip.title).font(.body.weight(.semibold)).lineLimit(2)
-                    Text(verbatim: WorldMapText.when(trip.geometry)).font(.subheadline).foregroundStyle(.noteText)
+                    Text(verbatim: WorldMapText.rowDetail(trip)).font(.subheadline).foregroundStyle(.noteText)
                 }
                 Spacer(minLength: 0)
             }
@@ -286,4 +293,9 @@ struct WorldMapSheet: View {
         }
         grid(photos.shown(ofPlaces: [index]), all: own)
     }
+}
+
+private extension WorldMapSheet {
+    /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
+    var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
 }

@@ -4,14 +4,18 @@ import Foundation
 /// them) into the film's time, frame by frame.
 ///
 /// - At each of the film's `reveals` (the map shows again after the cover or a full-screen photo) it waits until the
-///   map has drawn its picture, at most `longestWait`: the photo stays a little longer instead of the map showing
-///   grey tiles (blind check 6, S3; Fuchs 2.12.2026: "3D baut sich nicht schnell genug auf").
+///   hidden map has visited the next flight's views and drawn its picture (`FilmPreloader`), at most `longestWait`:
+///   the photo stays a little longer instead of the map showing grey tiles (blind check 6, S3; Fuchs 2.12.2026: "3D
+///   baut sich nicht schnell genug auf"). Under the title card at the start it waits up to `longestIntroWait` (Fuchs
+///   2.12.2026: "am Anfang ist noch nicht alles fertig geladen").
 /// - A late frame never makes the film jump: the film moves on by at most `longestStep` per frame, so after a hitch
 ///   it goes on from where it was (Fuchs 2.12.2026: "es ruckelt noch etwas").
 /// - Paused, it stands still; going on carries on from the same moment.
 public struct FilmTimeline: Sendable {
     /// The longest the film waits at a reveal for the map: then it shows what is there.
-    public static let longestWait = 3.0
+    public static let longestWait = 4.0
+    /// The same under the title card at the start (a reveal at 0 or before): the trip's numbers show meanwhile.
+    public static let longestIntroWait = 10.0
     /// The most the film moves on in one frame (two frames at 30 a second).
     public static let longestStep = 1.0 / 15
 
@@ -55,7 +59,7 @@ public struct FilmTimeline: Sendable {
     public func waited(at now: Double) -> Double { waitingSince.map { max(now - $0, 0) } ?? 0 }
 
     /// The film's time for the frame shown at `now` (the screen's clock, seconds). `mapDrawn`: the map has drawn
-    /// everything since the camera last moved.
+    /// everything since the camera last moved, and the hidden map has no views left to visit before the reveal.
     public mutating func advance(to now: Double, mapDrawn: Bool) -> Double {
         guard isRunning, !isFinished else {
             lastNow = nil
@@ -65,7 +69,8 @@ public struct FilmTimeline: Sendable {
         lastNow = now
         if let since = waitingSince {
             let waited = max(now - since, 0)
-            guard mapDrawn || waited >= Self.longestWait else { return time }
+            let longest = reveals[nextReveal] <= 0 ? Self.longestIntroWait : Self.longestWait
+            guard mapDrawn || waited >= longest else { return time }
             waits.append(Wait(seconds: waited, mapDrawn: mapDrawn))
             waitingSince = nil
             nextReveal += 1

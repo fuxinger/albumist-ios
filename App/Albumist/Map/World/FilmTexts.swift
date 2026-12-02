@@ -30,6 +30,39 @@ enum FilmTexts {
         return String(localized: "mit \(names.formatted(.list(type: .and)))")
     }
 
+    /// The word under a number of the trip on the film's title card and closing titles (`FilmFacts`).
+    static func factWord(_ kind: FilmFacts.Kind, _ count: Int) -> String {
+        switch kind {
+        case .days: count == 1 ? String(localized: "Tag") : String(localized: "Tage")
+        case .places: count == 1 ? String(localized: "Ort") : String(localized: "Orte")
+        case .photos: count == 1 ? String(localized: "Foto") : String(localized: "Fotos")
+        case .highest: String(localized: "höchster Punkt")
+        case .countries: String(localized: "Länder")
+        }
+    }
+
+    /// A number of the trip as it shows: "184", the highest point with its unit symbol ("2.518 m"; "8,261 ft" where the
+    /// iPhone measures in feet), never broken between number and unit.
+    static func factNumber(_ kind: FilmFacts.Kind, _ value: Int) -> String {
+        guard kind == .highest else { return value.formatted() }
+        if Locale.current.measurementSystem == .us {
+            return Int((Double(value) / 0.3048).rounded()).formatted() + "\u{00A0}ft"
+        }
+        return value.formatted() + "\u{00A0}m"
+    }
+
+    /// What VoiceOver says for the title card and the closing titles: "Toskana, September 2026, 6 Tage, 3 Orte, 184 Fotos".
+    static func spokenTitle(name: String, when: String?, facts: FilmFacts) -> String {
+        var parts = [name]
+        if let when { parts.append(when) }
+        for kind in facts.shown {
+            let value = facts.value(kind)
+            let word = factWord(kind, value), number = factNumber(kind, value)
+            parts.append(kind == .highest ? "\(word) \(number)" : "\(number) \(word)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
     /// What each stop's photo says in the film: the place and its day.
     static func captions(_ trip: MapTrip, _ film: TripFilm) -> [FilmPlayer.Caption] {
         film.stations.map { station in

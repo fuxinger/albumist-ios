@@ -11,6 +11,8 @@ struct FilmRequest: Identifiable {
     let tripID: AlbumistID?
     let title: String
     let when: String
+    /// The trip's numbers on the title card and under the closing titles, the same as everywhere in the app.
+    let facts: FilmFacts
     let stops: [TripFlight.Stop]
     /// Home of the trip's time, rounded (`MapTrip.home`): the film starts and ends there when it is near enough.
     let home: GeoCoordinate?
@@ -24,16 +26,19 @@ struct FilmRequest: Identifiable {
         tripID = trip.id
         title = trip.title
         when = WorldMapText.when(trip.geometry)
+        facts = FilmFacts(trip: trip, film: film)
         stops = TripFlight.stops(of: film, geometry: trip.geometry)
         home = trip.home?.coordinate
         captions = FilmTexts.captions(trip, film)
         self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: 1).first }
     }
 
-    init(title: String, when: String, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption], given: [UIImage?]) {
+    init(title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption],
+         given: [UIImage?]) {
         tripID = nil
         self.title = title
         self.when = when
+        self.facts = facts
         self.stops = stops
         self.home = home
         self.captions = captions
@@ -45,11 +50,17 @@ struct FilmRequest: Identifiable {
 /// "Reise abspielen" as the film "Durch deine Augen" (Fuchs picked it on 1.12.2026, the second version "Viel besser"
 /// on 2.12.2026, and then: "Am besten dann gleich in die App"): Apple's 3D satellite map flying from stop to stop of
 /// the trip with the line growing behind the camera, each stop's best photo growing out of its place until it fills
-/// the screen and going back into it, and at the end the whole trip from above with "Nochmal" and "Fertig".
+/// the screen and going back into it.
+///
+/// After the first recording from the app (Fuchs 2.12.2026: "am Anfang ist noch nicht alles fertig geladen", "Da fehlt
+/// ein richtig schönes Ende", "Evtl mit ein paar coolen Start Infos"): it opens at once on a title card with the trip's
+/// name, time and numbers counting up while the hidden map loads the first flight under it, starts low over home, and
+/// ends on the whole trip with the same numbers as closing titles, then "Nochmal" and "Fertig".
 ///
 /// The film is worked out ahead (`TripFlight`, tested frame by frame on Linux) for this screen's size, and played
-/// frame by frame (`FilmPlayer`). With Reduce Motion the camera stays on the whole trip and everything fades (K7).
-/// Pause and close stay at the top right all the time; VoiceOver hears each place as its photo comes.
+/// frame by frame (`FilmPlayer`). With Reduce Motion the camera stays on the whole trip, everything fades and the
+/// numbers stand still (K7). Pause and close stay at the top right all the time; VoiceOver hears the title card, each
+/// place as its photo comes, and the closing titles.
 struct TripFlightView: View {
     let request: FilmRequest
     let onClose: () -> Void
@@ -67,11 +78,10 @@ struct TripFlightView: View {
             FilmStyle.cover.ignoresSafeArea()
             if let player {
                 FilmStage(player: player, onClose: close, onAgain: again)
-            } else {
-                ProgressView()
-                    .tint(FilmStyle.warmWhite)
-                    .accessibilityLabel(Text("Karte wird geladen"))
             }
+            // From the tap on, before the film is worked out: the trip while the map loads under it.
+            FilmTitleCard(request: request, player: player)
+            FilmControls(player: player, onClose: close)
         }
         .background {
             GeometryReader { proxy in
@@ -103,7 +113,7 @@ struct TripFlightView: View {
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
-        let made = FilmPlayer(title: request.title, when: request.when, flight: flight, captions: request.captions,
+        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
                               pictures: pictures, size: size)
         made.log = log
         player = made
@@ -122,7 +132,7 @@ struct TripFlightView: View {
 }
 
 /// The map and the layers over it: the map darkened under a photo, the photo, the cover, then (inside the safe
-/// area) the title, the photo's words, the end card and the buttons.
+/// area) the photo's words and the closing titles with their buttons.
 private struct FilmStage: View {
     let player: FilmPlayer
     let onClose: () -> Void
@@ -143,15 +153,8 @@ private struct FilmStage: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            if player.waitsForMap {
-                ProgressView()
-                    .tint(FilmStyle.warmWhite)
-                    .accessibilityLabel(Text("Karte wird geladen"))
-            }
-            FilmTitle(player: player)
             FilmCaption(player: player)
-            FilmEndCard(player: player, onClose: onClose, onAgain: onAgain)
-            FilmControls(player: player, onClose: onClose)
+            FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
         }
     }
 }
@@ -266,104 +269,24 @@ private struct FilmCaption: View {
     }
 }
 
-/// The trip's name and time at the start, high on the map, never near Apple's logo and legal link at the bottom.
-private struct FilmTitle: View {
-    let player: FilmPlayer
-
-    var body: some View {
-        if player.titleShown > 0 {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: player.title)
-                    .font(.largeTitle.weight(.semibold))
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.6)
-                Text(verbatim: player.when)
-                    .font(.body)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(FilmStyle.warmWhite)
-            .shadow(color: .black.opacity(0.55), radius: 8, y: 1)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, Theme.Spacing.xl)
-            .padding(.top, 64)
-            .background(alignment: .top) {
-                LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 280)
-                    .ignoresSafeArea()
-            }
-            .opacity(player.titleShown)
-            .accessibilityElement(children: .combine)
-            .allowsHitTesting(false)
-        }
-    }
-}
-
-/// At the end, under the whole trip and above Apple's logo: the trip's name, "Nochmal" and "Fertig".
-private struct FilmEndCard: View {
-    let player: FilmPlayer
-    let onClose: () -> Void
-    let onAgain: () -> Void
-
-    var body: some View {
-        if player.endCard > 0 {
-            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Das war \(player.title)").font(.title3.weight(.bold))
-                    Text(verbatim: player.when).font(.subheadline).foregroundStyle(.noteText)
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        again
-                        done
-                    }
-                    VStack(spacing: Theme.Spacing.s) {
-                        again
-                        done
-                    }
-                }
-            }
-            .padding(Theme.Spacing.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-            .padding(.horizontal, Theme.Spacing.l)
-            // Above Apple's logo and legal link, which the map keeps at its bottom.
-            .padding(.bottom, 44)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .opacity(player.endCard)
-            .allowsHitTesting(player.endCard > 0.5)
-        }
-    }
-
-    private var again: some View {
-        Button("Nochmal", action: onAgain)
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
-            .accessibilityIdentifier("worldmap.film.again")
-    }
-
-    private var done: some View {
-        Button("Fertig", action: onClose)
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
-            .accessibilityIdentifier("worldmap.film.done")
-    }
-}
-
-/// Pause and close, top right all the time (blind check 6: the buttons must not move). Like the map's bar, they grow
-/// with the text up to the largest normal size, and a long press shows them in the large content viewer.
+/// Pause and close, top right all the time, from the tap on (blind check 6: the buttons must not move). Like the
+/// map's bar, they grow with the text up to the largest normal size, and a long press shows them in the large content
+/// viewer. The whole round button answers a tap, not only its symbol (I-05).
 private struct FilmControls: View {
-    let player: FilmPlayer
+    let player: FilmPlayer?
     let onClose: () -> Void
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
 
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
-            if !player.isFinished {
+            if let player, !player.isFinished {
                 Button {
                     if player.isRunning { player.pause() } else { player.resume() }
                 } label: {
                     Image(systemName: player.isRunning ? "pause.fill" : "play.fill")
                         .font(.body.weight(.semibold))
                         .frame(width: side, height: side)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .background(.regularMaterial, in: Circle())
@@ -377,6 +300,7 @@ private struct FilmControls: View {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .frame(width: side, height: side)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .background(.regularMaterial, in: Circle())

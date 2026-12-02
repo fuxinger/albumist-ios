@@ -10,8 +10,6 @@ extension TripFlight {
     /// Tilt near the ground and high up (blind check 6, S1: at most 15° at the top, so both ends show).
     static let landingPitch = 33.0
     static let flightTopPitch = 10.0
-    static let openingPitch = 8.0
-    static let finalePitch = 4.0
     static let pitchLowDistance = 6_000.0
     static let pitchHighDistance = 120_000.0
     /// The tilt stays this far under Apple's cap (`FilmLens.maximumPitch(at:)`): over it the picture jumps.
@@ -46,22 +44,24 @@ extension TripFlight {
 
     // MARK: Opening
 
-    /// Seconds under the cover before the film shows: the hidden map draws the first landing, the way down and the
-    /// first picture (blind check 6, M3: "erst fliegen, wenn die Karte gezeichnet ist").
-    static let coverSeconds = 2.4
+    /// The title card with the trip's numbers shows at least this long before the map (Fuchs 2.12.2026: "Evtl mit ein
+    /// paar coolen Start Infos"); longer while the hidden map loads the first flight (`FilmTimeline.longestIntroWait`).
+    static let coverSeconds = 2.6
     static let coverFade = 0.8
-    static let titleStart = 0.3
+    /// The title card goes a little faster than the cover under it.
     static let titleFade = 0.6
-    static let titleEnd = 3.2
-    /// From home, the line first grows to the first stop while both are in view, then the camera goes down.
-    static let openingLineStart = 1.4
-    static let openingLineSeconds = 1.8
-    static let descentStart = 3.6
-    static let descentStartWithoutHome = 2.8
+    /// The first flight starts while the cover fades: no still picture after the title card.
+    static let firstFlightStart = 0.5
+    /// Home at the start (Fuchs 2.12.2026: "Der Anfang war nicht 3d und sollte evtl unten von zuhause starten. Dann erst
+    /// hochgehen"): low and tilted, looking towards the first stop, about 15 km of ground across the screen. That is
+    /// 1.5 times the 10 km rounding of home (`MapHome.gridMeters`): it shows the area, never a street, and no house (the
+    /// house shows only in views 300 to 3,000 km wide).
+    static let homeStartWidth = 1.5 * MapHome.gridMeters
+    static let homePitch = 33.0
+    /// Without home: the first stop from a little farther, gliding in.
+    static let approachFactor = 2.2
+    static let approachSeconds = 3.4
     static let dotFade = 0.4
-    /// High enough to show the region (v2: 1,500 km over the Alps, "ein starkes erstes Bild").
-    static let openingDistance = 1_500_000.0
-    static let openingDistanceWithoutHome = 120_000.0
 
     // MARK: Photos
 
@@ -86,13 +86,29 @@ extension TripFlight {
 
     // MARK: End
 
-    /// The whole trip at the end: north up, in the upper part of the screen; below it the name and the buttons
-    /// (blind check 6, M2).
-    static let finaleBand = Band(top: 0.1, bottom: 0.58, left: 0.08, right: 0.92)
-    static let openingBand = Band(top: 0.24, bottom: 0.86, left: 0.1, right: 0.9)
-    static let endCardDelay = 0.3
-    static let endCardFade = 0.6
+    /// The whole trip at the end in the upper part of the screen, north up and tilted in 3D, above the closing titles
+    /// (Fuchs 2.12.2026: "Der Schluss ist auch sehr merkwürdig. Da fehlt ein richtig schönes Ende"; the first recording
+    /// showed the trip small in a wide map, home far above it).
+    static let finaleBand = Band(top: 0.14, bottom: 0.55, left: 0.1, right: 0.9)
+    /// Home is part of the last picture only when the trip with it is at most this much farther away; else the way home
+    /// leaves the picture and the trip stays big.
+    static let finaleHomeFactor = 1.8
+    /// The tilt of the last picture: 3D up to `finaleNearDistance`, flatter for a trip across a continent.
+    static let finalePitchNear = 30.0
+    static let finalePitchFar = 8.0
+    static let finaleNearDistance = 150_000.0
+    static let finaleFarDistance = 2_000_000.0
     static let smallestFinaleDistance = 20_000.0
+    /// The camera reaches the last picture still moving away this fast (d ln(distance) per second), and glides on.
+    static let endGlideRate = 0.025
+    /// The glide under the closing titles lasts this long and turns this far (never hard to a stop).
+    static let endGlideSeconds = 9.0
+    static let endGlideTurn = 5.0
+    /// The closing titles come while the camera glides into the last picture, the buttons after them.
+    static let endCardLead = 0.5
+    static let endCardFade = 0.8
+    static let endButtonsDelay = 1.4
+    static let endButtonsFade = 0.5
 
     // MARK: Calm version
 
@@ -116,11 +132,12 @@ extension TripFlight {
         var start: Double
         var duration: Double
         var reveals: [Double]
+        var preloads: [FilmPreload]
         var visits: [Visit]
         var shots: [TimedShot]
         var lines: [LineGrowth]
-        var title: (fadeIn: Double, fadeOut: Double)
         var endCard: Double
+        var endButtons: Double
     }
 
     // MARK: The film
@@ -135,7 +152,7 @@ extension TripFlight {
     static func calmPlan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         let finale = finaleView(stops: stops, home: home, lens: lens)
-        let camera = Self.camera(looking: finale.target, height: 0, distance: finale.distance, pitch: finalePitch, heading: 0)
+        let camera = Self.camera(looking: finale.target, height: 0, distance: finale.distance, pitch: finale.pitch, heading: 0)
         var lines: [LineGrowth] = []
         var dot = 1.2
         if home != nil { lines.append(.fade(start: dot, seconds: calmLegFade)) }
@@ -149,9 +166,10 @@ extension TripFlight {
             open = closed + calmPause
         }
         let endCard = (visits.last?.closed ?? 0) + 0.9
-        return Plan(start: -calmCover, duration: endCard + endCardFade, reveals: [0], visits: visits,
-                    shots: [TimedShot(start: -calmCover, shot: .still(camera))], lines: lines, title: (titleStart, titleEnd),
-                    endCard: endCard)
+        return Plan(start: -calmCover, duration: endCard + endButtonsDelay + endButtonsFade + 2, reveals: [0],
+                    preloads: [FilmPreload(start: -calmCover, reveal: 0, views: [camera])], visits: visits,
+                    shots: [TimedShot(start: -calmCover, shot: .still(camera))], lines: lines, endCard: endCard,
+                    endButtons: endCard + endButtonsDelay)
     }
 
     /// The `x` in 0 ... 1 where the rising `curve` reaches `y`.
@@ -166,24 +184,35 @@ extension TripFlight {
 
     static func emptyPlan(lens: FilmLens) -> Plan {
         let camera = FilmCamera(center: GeoCoordinate(latitude: 0, longitude: 0), distance: 20_000_000, pitch: 0, heading: 0)
-        return Plan(start: 0, duration: 0, reveals: [], visits: [], shots: [TimedShot(start: 0, shot: .still(camera))], lines: [],
-                    title: (0, 0), endCard: 0)
+        return Plan(start: 0, duration: 0, reveals: [], preloads: [], visits: [], shots: [TimedShot(start: 0, shot: .still(camera))],
+                    lines: [], endCard: 0, endButtons: 0)
     }
 
     // MARK: Flights
 
     /// A pace that lands with the camera still coming closer at `landingZoom`.
     static func landingPace(_ path: FlightPath, seconds: Double) -> FlightPace {
+        pace(path, seconds: seconds, endRate: landingZoom)
+    }
+
+    /// A pace whose end still zooms at `endRate` (d ln(distance) per second, either way), not at rest.
+    static func pace(_ path: FlightPath, seconds: Double, endRate: Double) -> FlightPace {
         var ratio = 0.06
         var pace = FlightPace(endRatio: ratio, topShare: path.apexShare)
         let rate = abs(path.zoomRate(at: 1))
         guard rate > 1e-6, seconds > 0 else { return pace }
         for _ in 0..<3 {
             let actual = rate * pace.endSpeed / seconds
-            ratio = min(max(ratio * landingZoom / max(actual, 1e-9), 0), 0.35)
+            ratio = min(max(ratio * endRate / max(actual, 1e-9), 0), 0.35)
             pace = FlightPace(endRatio: ratio, topShare: path.apexShare)
         }
         return pace
+    }
+
+    /// How fast the camera zooms at the end of `flight`: d ln(distance) per second (negative while it comes closer).
+    static func endZoom(_ flight: FilmFlight) -> Double {
+        guard flight.duration > 0 else { return 0 }
+        return flight.path.zoomRate(at: 1) * flight.pace.endSpeed / flight.duration
     }
 
     /// How fast the camera comes closer as it lands (share of its distance per second).
@@ -193,8 +222,9 @@ extension TripFlight {
     }
 }
 
-/// Works out the film (`TripFlight.plan`): the opening, then for each stop its landing, its photo and the flight on,
-/// with what the hidden map draws while the photo fills the screen.
+/// Works out the film (`TripFlight.plan`): the first flight (from home, or gliding in to the first stop), then for each
+/// stop its landing, its photo and the flight on, with what the hidden map visits while the photo fills the screen, and
+/// the glide under the closing titles.
 struct FilmPlanner {
     typealias Film = TripFlight
 
@@ -205,6 +235,7 @@ struct FilmPlanner {
     let landingWidth = Film.landingDistance * FilmLens.extentPerDistance
     let bounds: ClosedRange<Double>
     let legPitch = PitchPlan(low: Film.landingPitch, high: Film.flightTopPitch)
+    let finale: TripFlight.Finale
     var plan: TripFlight.Plan
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) {
@@ -213,48 +244,61 @@ struct FilmPlanner {
         self.lens = lens
         self.route = route
         bounds = Film.flightSeconds(stops: stops.count)
-        plan = TripFlight.Plan(start: -Film.coverSeconds, duration: 0, reveals: [0], visits: [], shots: [], lines: [],
-                               title: (Film.titleStart, Film.titleEnd), endCard: 0)
+        finale = Film.finaleView(stops: stops, home: home, lens: lens)
+        plan = TripFlight.Plan(start: -Film.coverSeconds, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [],
+                               endCard: 0, endButtons: 0)
     }
 
     mutating func run() -> TripFlight.Plan {
-        let descent = descentFlight()
-        // Under the cover the hidden map draws the first landing, the way down and the first picture.
-        plan.shots = [
-            TimedShot(start: -Film.coverSeconds, shot: .still(descent.camera(at: descent.end))),
-            TimedShot(start: -Film.coverSeconds * 2 / 3, shot: .still(descent.camera(at: descent.start + descent.duration / 2))),
-            TimedShot(start: -Film.coverSeconds / 3, shot: .still(descent.camera(at: descent.start))),
-            TimedShot(start: descent.start, shot: .flight(descent))
-        ]
-        if home != nil {
-            // From home the line first grows to the first stop while both are in view; then the camera goes down.
-            let samples = Int(Film.openingLineSeconds * 60)
-            plan.lines.append(.table(start: Film.openingLineStart, step: 1.0 / 60,
-                                     tips: (0...samples).map { FlightPace.smootherstep(Double($0) / Double(samples)) }))
-        }
-        var arriving = descent
-        var dot = home == nil ? 0.6 : Film.openingLineStart - 0.2
+        let first = home.map { homeFlight(from: $0) } ?? approach()
+        // Under the title card the hidden map visits the first flight's views and then shows its start.
+        plan.shots = [TimedShot(start: -Film.coverSeconds, shot: .still(first.camera(at: first.start))),
+                      TimedShot(start: first.start, shot: .flight(first))]
+        plan.preloads = [FilmPreload(start: -Film.coverSeconds, reveal: 0, views: Film.preloadViews(first))]
+        var arriving = first
+        var dot = 0.0
         for index in stops.indices {
             arriving = visit(index, arriving: arriving, dot: dot)
             dot = plan.visits[index].shrink
         }
-        plan.shots.append(TimedShot(start: arriving.end, shot: .still(arriving.camera(at: arriving.end))))
-        plan.endCard = arriving.end + Film.endCardDelay
-        plan.duration = plan.endCard + Film.endCardFade
+        // Under the closing titles the camera glides on, slower and slower, turning a little.
+        let end = arriving.end
+        let turn = finale.distance < FilmLens.headingLimit ? Film.endGlideTurn : 0
+        plan.shots.append(TimedShot(start: end, shot: .glide(Glide(start: end, target: finale.target, distance: finale.distance,
+                                                                   pitch: finale.pitch, heading: 0, rate: Film.endZoom(arriving),
+                                                                   turn: turn))))
+        plan.endCard = end - Film.endCardLead
+        plan.endButtons = plan.endCard + Film.endButtonsDelay
+        plan.duration = end + Film.endGlideSeconds
         plan.reveals += plan.visits.map(\.shrink)
         return plan
     }
 
-    /// From high over home and the first stop (or the whole trip) down to the first stop, looking along the first way.
-    func descentFlight() -> FilmFlight {
+    /// From home, low and tilted, up and over to the first stop, the line growing from home (Fuchs 2.12.2026: "unten von
+    /// zuhause starten. Dann erst hochgehen").
+    mutating func homeFlight(from home: GeoCoordinate) -> FilmFlight {
         let first = stops[0]
-        let opening = Film.openingView(stops: stops, home: home, lens: lens)
-        let path = FlightPath(from: opening.target, width: opening.distance * FilmLens.extentPerDistance, to: first.coordinate,
-                              width: landingWidth, rho: Film.firstRho)
+        let startDistance = Film.homeStartWidth / lens.widthPerDistance
+        // Tilted like a landing from the start until high up, then as every flight.
+        let pitch = PitchPlan(low: Film.homePitch, high: Film.flightTopPitch, lowDistance: startDistance,
+                              highDistance: max(startDistance * 4, Film.pitchHighDistance))
+        let (path, heading) = Film.legPath(from: TripFlight.Stop(coordinate: home), to: first,
+                                           widths: (startDistance * FilmLens.extentPerDistance, landingWidth), lens: lens, pitch: pitch)
         let time = seconds(path)
-        return FilmFlight(path: path, pace: Film.landingPace(path, seconds: time),
-                          start: home == nil ? Film.descentStartWithoutHome : Film.descentStart, duration: time, fromHeight: 0,
-                          toHeight: first.height, heading: opening.heading, pitch: PitchPlan(low: Film.landingPitch, high: Film.openingPitch))
+        let flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.firstFlightStart,
+                                duration: time, fromHeight: 0, toHeight: first.height, heading: heading, pitch: pitch)
+        plan.lines.append(Film.legGrowth(flight, leg: route.legs[0], lens: lens))
+        return flight
+    }
+
+    /// Without home: the first stop from a little farther, gliding in, looking along the first leg.
+    func approach() -> FilmFlight {
+        let first = stops[0]
+        let path = FlightPath(from: first.coordinate, width: landingWidth * Film.approachFactor, to: first.coordinate, width: landingWidth,
+                              rho: Film.firstRho)
+        let heading = stops.count > 1 ? FlightPath.bearing(from: first.coordinate, to: stops[1].coordinate) : 0
+        return FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: Film.approachSeconds), start: Film.firstFlightStart,
+                          duration: Film.approachSeconds, fromHeight: first.height, toHeight: first.height, heading: heading, pitch: legPitch)
     }
 
     func seconds(_ path: FlightPath) -> Double { min(max(path.pathLength / Film.flightPace, bounds.lowerBound), bounds.upperBound) }
@@ -265,25 +309,20 @@ struct FilmPlanner {
         let arrival = arriving.end
         let hold = Film.photoSeconds(stops: stops.count)
         let open = arrival + Film.photoDelay, full = open + Film.photoGrow, shrink = full + hold
-        plan.visits.append(TripFlight.Visit(dot: dot, arrival: arrival, open: open, full: full, shrink: shrink, closed: shrink + Film.photoShrink,
-                                            dark: open + Film.photoGrow * Film.inverse(FlightPace.smootherstep, Film.growthAtLogo),
-                                            light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo)))
+        let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: open, full: full, shrink: shrink, closed: shrink + Film.photoShrink,
+                                     dark: open + Film.photoGrow * Film.inverse(FlightPace.smootherstep, Film.growthAtLogo),
+                                     light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo))
+        plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(start: arrival, target: stop.coordinate, height: stop.height,
                                                                       distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
                                                                       pitch: landed.pitch, heading: landed.heading,
                                                                       rate: Film.landingRate(arriving)))))
         let next = index + 1 < stops.count ? leg(from: index, start: shrink) : rise(start: shrink)
-        // While the photo fills the screen the hidden map draws the next flight's top, its end and its way down, and
-        // last the view the photo goes back into.
-        let top = next.path.apexShare.map { next.pace.time(atShare: $0) } ?? 0.5
-        let previews = [next.camera(at: next.start + next.duration * top), next.camera(at: next.end),
-                        next.camera(at: next.start + next.duration * 0.85)]
-        let slot = (hold - Film.departureLead) / Double(previews.count)
-        for (offset, preview) in previews.enumerated() {
-            plan.shots.append(TimedShot(start: full + slot * Double(offset), shot: .still(preview)))
-        }
-        plan.shots.append(TimedShot(start: shrink - Film.departureLead, shot: .still(next.camera(at: next.start))))
+        // Once the map is dark under the photo, the hidden map visits the next flight's views (`preloads`), and last the
+        // view the photo goes back into, where the film's own camera stands.
+        plan.shots.append(TimedShot(start: visit.dark, shot: .still(next.camera(at: next.start))))
+        plan.preloads.append(FilmPreload(start: visit.dark, reveal: shrink, views: Film.preloadViews(next)))
         plan.shots.append(TimedShot(start: shrink, shot: .flight(next)))
         return next
     }
@@ -291,10 +330,10 @@ struct FilmPlanner {
     /// The flight from stop `index` to the next one, and its line.
     mutating func leg(from index: Int, start: Double) -> FilmFlight {
         let stop = stops[index], target = stops[index + 1]
-        let path = Film.legPath(from: stop, to: target, width: landingWidth, lens: lens, pitch: legPitch)
+        let (path, heading) = Film.legPath(from: stop, to: target, widths: (landingWidth, landingWidth), lens: lens, pitch: legPitch)
         let time = seconds(path)
-        let flight = FilmFlight(path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
-                                fromHeight: stop.height, toHeight: target.height, heading: nil, pitch: legPitch)
+        let flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
+                                fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: legPitch)
         plan.lines.append(Film.legGrowth(flight, leg: route.legs[plan.lines.count], lens: lens))
         return flight
     }
@@ -302,15 +341,18 @@ struct FilmPlanner {
     /// The flight up from the last stop to the whole trip, north up, and the line back home.
     mutating func rise(start: Double) -> FilmFlight {
         let stop = stops[stops.count - 1]
-        let finale = Film.finaleView(stops: stops, home: home, lens: lens)
         let path = FlightPath(from: stop.coordinate, width: landingWidth, to: finale.target,
                               width: finale.distance * FilmLens.extentPerDistance, rho: Film.firstRho)
-        // Tilts down to `finalePitch` exactly at the end, also when the whole trip is a small one.
-        let pitch = PitchPlan(low: Film.landingPitch, high: Film.finalePitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
+        // Tilts to the last picture's tilt exactly at the end, also when the whole trip is a small one.
+        let pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
-        let flight = FilmFlight(path: path, pace: FlightPace(endRatio: 0, topShare: path.apexShare), start: start,
-                                duration: seconds(path), fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)
-        if home != nil { plan.lines.append(Film.returnGrowth(flight, leg: route.legs[plan.lines.count], lens: lens)) }
+        let time = seconds(path)
+        // It reaches the last picture still moving, and the glide under the titles goes on from there.
+        let flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
+                                duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)
+        if home != nil {
+            plan.lines.append(Film.returnGrowth(flight, leg: route.legs[plan.lines.count], lens: lens, homeInView: finale.showsHome))
+        }
         return flight
     }
 }

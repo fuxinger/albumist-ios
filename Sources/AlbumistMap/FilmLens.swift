@@ -64,6 +64,11 @@ public struct FilmLens: Hashable, Sendable {
     /// The same across the map's area.
     public var widthPerDistance: Double { Self.extentPerDistance * width / height }
 
+    /// Farther than this Apple's 3D map draws the globe and keeps it north up, whatever heading it is given (measured on
+    /// the Mac 2.12.2026, the app's film: heading kept at 1,108 km, ignored at 1,340 km; crossing the border the picture
+    /// turned at once by 176° and the map loaded anew). The film looks north in every view and flight that gets there.
+    public static let headingLimit = 1_000_000.0
+
     /// The steepest tilt Apple's 3D satellite map allows at `distance` (measured 2.12.2026): 35° above about 2,620 m,
     /// 60° above about 1,290 m, 70° below that, 75° under about 320 m. A tilt above it makes the picture jump.
     public static func maximumPitch(at distance: Double) -> Double {

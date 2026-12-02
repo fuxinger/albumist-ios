@@ -6,10 +6,12 @@ import AlbumistCore
 import AlbumistMap
 
 /// Plays a trip film (`TripFlight`) on Apple's 3D map (`FilmMap`), frame by frame with the screen (a display link at
-/// 60 frames a second): the film's clock (`FilmTimeline`) says the time of each frame, the film what it shows then,
-/// and the map and the layers over it (`TripFlightView`) show only that. Waits at each reveal until the map has
-/// drawn its picture (Fuchs 2.12.2026: "3D baut sich nicht schnell genug auf"), measures how it played for the
-/// diagnostic report (`FilmMeasurement`), and pauses in the background.
+/// 60 frames a second): the film's clock and the hidden map's visits (`FilmPlayback`, tested on Linux with a slow
+/// map) say what each frame shows, and the map and the layers over it (`TripFlightView`) show only that. While the
+/// title card or a full-screen photo hides the map, the map visits the next flight's views until Apple has drawn each,
+/// and the film waits at each reveal until the map has drawn its picture (Fuchs 2.12.2026: "3D baut sich nicht schnell
+/// genug auf", "am Anfang ist noch nicht alles fertig geladen"). It measures how it played for the diagnostic report
+/// (`FilmMeasurement`, each part on its own) and pauses in the background.
 @MainActor @Observable
 final class FilmPlayer {
     /// What a stop's photo says: the place and its day.
@@ -18,8 +20,13 @@ final class FilmPlayer {
         var detail: String
     }
 
+    /// Under the title card the line that shows how far the map is comes after the film has waited this long.
+    static let titleWaitShown = 0.6
+
     let title: String
     let when: String
+    /// The trip's numbers on the title card and under the closing titles.
+    let facts: FilmFacts
     let flight: TripFlight
     let captions: [Caption]
     let pictures: FilmPictures
@@ -30,15 +37,18 @@ final class FilmPlayer {
     /// Where the photo grows out of: its stop's marker on the map, in the map's points.
     private(set) var photoOrigin: CGPoint?
     private(set) var cover = 1.0
-    private(set) var titleShown = 0.0
+    private(set) var titleShown = 1.0
     private(set) var endCard = 0.0
+    private(set) var endButtons = 0.0
     private(set) var mapDim = 0.0
     private(set) var isRunning = true
     private(set) var isFinished = false
-    /// The film has waited a while for the map under the cover: the cover says that the map loads.
+    /// The film waits under the title card for the map longer than the card was planned: its thin line shows how far
+    /// the hidden map is (`loaded`, in steps of 5 %).
     private(set) var waitsForMap = false
+    private(set) var loaded = 0.0
 
-    @ObservationIgnored private var timeline: FilmTimeline
+    @ObservationIgnored private var playback: FilmPlayback
     @ObservationIgnored private var measurement: FilmMeasurement
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var nextVisit = -1
@@ -47,16 +57,17 @@ final class FilmPlayer {
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app.
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1)
+    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
 
-    init(title: String, when: String, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize) {
+    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize) {
         self.title = title
         self.when = when
+        self.facts = facts
         self.flight = flight
         self.captions = captions
         self.pictures = pictures
         map = FilmMap(flight: flight, pictures: pictures, size: size)
-        timeline = FilmTimeline(flight)
+        playback = FilmPlayback(flight)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
         pictures.arrived = { [weak map = self.map] stop in map?.photoArrived(stop) }
         show(flight.frame(at: flight.start), screenTime: nil)
@@ -77,7 +88,7 @@ final class FilmPlayer {
     func pause() {
         guard isRunning, !isFinished else { return }
         isRunning = false
-        timeline.pause()
+        playback.pause()
         measurement.paused()
         link?.isPaused = true
     }
@@ -85,7 +96,7 @@ final class FilmPlayer {
     func resume() {
         guard !isRunning, !isFinished else { return }
         isRunning = true
-        timeline.resume()
+        playback.resume()
         link?.isPaused = false
     }
 
@@ -100,12 +111,11 @@ final class FilmPlayer {
 
     fileprivate func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
-        measurement.frame(at: now)
-        let time = timeline.advance(to: now, mapDrawn: map.isDrawn)
-        let frame = flight.frame(at: time)
+        let frame = playback.frame(at: now, drawn: map.isDrawnForView)
+        measurement.frame(at: now, part: flight.part(at: playback.time))
         show(frame, screenTime: now)
-        if let log { note(frame, time: time, log: log) }
-        if timeline.isFinished { finish() }
+        if let log { note(frame, time: playback.time, log: log) }
+        if playback.isFinished { finish() }
     }
 
     /// The Mac proof's notes (`log`).
@@ -119,15 +129,25 @@ final class FilmPlayer {
                        apple.centerCoordinate.latitude, apple.centerCoordinate.longitude, apple.centerCoordinateDistance,
                        Double(apple.pitch), apple.heading, map.isDrawn ? 1 : 0))
         }
-        if timeline.waits.count > logged.waits, let wait = timeline.waits.last {
-            logged.waits = timeline.waits.count
+        let waits = playback.timeline.waits
+        if waits.count > logged.waits, let wait = waits.last {
+            logged.waits = waits.count
             log(String(format: "FILM_WAIT t=%@ seconds=%.2f drawn=%d", t, wait.seconds, wait.mapDrawn ? 1 : 0))
+        }
+        // Each step of the hidden map: which view of which window, and whether the map had drawn the one before.
+        if let position = playback.preloader.position, position.window != logged.window || position.view != logged.view {
+            logged.window = position.window
+            logged.view = position.view
+            let views = flight.preloads[position.window].views.count
+            log("FILM_PRELOAD t=\(t) window=\(position.window) view=\(position.view + 1)/\(views) mapDrawn=\(map.isDrawn ? 1 : 0) "
+                + "drawn=\(playback.preloader.drawn) skipped=\(playback.preloader.skipped)")
         }
         if let photo = frame.photo, photo.stop != logged.photo {
             logged.photo = photo.stop
             let marker = map.point(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
             let ground = map.groundPoint(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-            log("FILM_PHOTO t=\(t) stop=\(photo.stop) marker=\(marker) ground=\(ground) growth=\(String(format: "%.3f", photo.growth))")
+            log("FILM_PHOTO t=\(t) stop=\(photo.stop) marker=\(marker) ground=\(ground) growth=\(String(format: "%.3f", photo.growth)) "
+                + "mapDrawn=\(map.isDrawn ? 1 : 0)")
         }
         if frame.endCard > 0, logged.frames % 30 == 0 {
             log("FILM_LOGO t=\(t) \(map.logoFrames())")
@@ -145,7 +165,9 @@ final class FilmPlayer {
     private func record() {
         guard !recorded, measurement.frames > 0 else { return }
         recorded = true
-        measurement.take(timeline.waits)
+        measurement.take(playback.timeline.waits)
+        measurement.preloadDrawn = playback.preloader.drawn
+        measurement.preloadSkipped = playback.preloader.skipped
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
         measurement.photosMissing = pictures.missing.count
@@ -160,22 +182,26 @@ final class FilmPlayer {
         if cover != frame.cover { cover = frame.cover }
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }
+        if endButtons != frame.endButtons { endButtons = frame.endButtons }
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
-        // The photo grows out of its marker and goes back into it: where the map draws it, frame by frame.
-        if let shown = frame.photo, shown.growth < 1 {
+        // The photo grows out of its marker and goes back into it: where the map draws it, frame by frame; not while
+        // the map shows a view of the hidden map under the photo.
+        if let shown = frame.photo, shown.growth < 1, !playback.isVisiting {
             let origin = map.point(ofStop: shown.stop)
             if origin != photoOrigin { photoOrigin = origin }
         }
         if frame.photo != photo { photo = frame.photo }
         keepPictures()
         announce(frame.photo)
-        let waits = screenTime.map { timeline.isWaiting && cover > 0.5 && timeline.waited(at: $0) > 0.8 } ?? false
+        let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
+        let share = (playback.loaded * 20).rounded(.down) / 20
+        if share != loaded { loaded = share }
     }
 
     /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
     private func keepPictures() {
-        let time = timeline.time
+        let time = playback.time
         let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
         guard next != nextVisit else { return }
         nextVisit = next

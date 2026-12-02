@@ -204,9 +204,22 @@ struct WorldMapPin: View {
     var body: some View {
         Button(action: action) { label }
             .buttonStyle(.plain)
+            // Like the names on Apple's maps, a pin stops growing at the largest normal text size, and a long press
+            // shows its name in the large content viewer (S-38: at the accessibility sizes the names ran over the
+            // screen's edge, "2 world region…", "…rthern Europe").
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: shownName) }
             .accessibilityLabel(Text(verbatim: WorldMapPinText.label(for: group.pin, groupSize: group.memberIDs.count)))
             .accessibilityHint(Text(group.memberIDs.count > 1 ? "Zoomt hinein" : "Öffnet die Fotos"))
             .accessibilityIdentifier("worldmap.pin.\(levelName)")
+    }
+
+    /// The name the pin shows: "3 Länder" for a group of countries or regions, else the pin's name.
+    private var shownName: String {
+        switch group.pin.level {
+        case .worldRegion, .country: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: group.pin)
+        case .trip, .place: WorldMapPinText.name(of: group.pin)
+        }
     }
 
     private var levelName: String {
@@ -225,7 +238,7 @@ struct WorldMapPin: View {
         case .worldRegion, .country:
             HStack(spacing: 8) {
                 cover(side: 34)
-                Text(verbatim: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: pin))
+                Text(verbatim: shownName)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }

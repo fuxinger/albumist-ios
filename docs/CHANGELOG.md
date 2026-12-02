@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 2.12. Reise-Film „Durch deine Augen“ in der App (Fuchs 1.12. gewählt, 2.12.: „Am besten dann gleich in die App“): Apples
+  3D-Satellitenkarte fliegt von Ort zu Ort, der Strich wächst hinter der Kamera her und bleibt im Bild, auf langen
+  Strecken höher. Jedes Foto wächst aus seinem Punkt auf der Karte, auf das Wichtige im Bild zugeschnitten (Apples
+  Bildanalyse auf dem iPhone). Der Film läuft Bild für Bild mit dem Bildschirm und wartet an jedem Ort, bis die Karte
+  gezeichnet ist; der Diagnosebericht nennt, wie der letzte Film lief. Mit „Bewegung reduzieren“ die ruhige Fassung.
+  Dazu das Kartenblatt mit festem Hintergrund (Kontrast, S-37) und bei größter Schrift höher, die Stecknadeln wachsen
+  nur bis zur größten normalen Größe (S-38).
 - 1.12. Ortsnamen beim ersten Start wählen (A88 (7), E30-20): Die Zugriffs-Seite fragt „Wie genau sollen deine Orte
   sein?“ ohne Vorbelegung („Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“), „Weiter“ wartet auf
   die Wahl, und sie gilt schon für die erste Analyse. Dazu genauere Datenschutz-Texte (A82 V-02, V-04, R-09) und

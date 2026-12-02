@@ -141,6 +141,28 @@ struct CountryFolderTests {
         #expect(done.freeAlbumUse(applied: true) == 2)
     }
 
+    // MARK: What "Neue Ordner" names
+
+    /// The preview and the receipt name the new folders under "Neue Ordner" (draft A102):
+    /// „„Reisen“ und darin „Portugal“ und „Italien““. A folder that is there already is not
+    /// named; a new folder in it stands on its own. The receipt names what was made.
+    @Test func theNewFoldersAreNamedWithTheNewFoldersInThem() async throws {
+        let library = InMemoryPhotoLibrary(assets: photos)
+        let items = [trip("r1", "Rom, Mai 2024", in: "Italien", ids("a", 0..<10)),
+                     trip("p1", "Porto, Juni 2024", in: "Portugal", ids("a", 20..<30))]
+        let plan = planner.makePlan(from: items, inventory: try await library.currentInventory())
+        let both = [NewFolderGroup(title: "Reisen", inside: ["Portugal", "Italien"])]
+        #expect(plan.newFolderGroups() == both)
+        #expect(PlanReviewFacts(plan: plan, inventory: try await library.currentInventory()).newFolders == both)
+        let done = try await run(items, in: library)
+        #expect(PlanReceipt(plan: done, inventory: try await library.currentInventory()).newFolders == both)
+
+        let next = try await run([trip("s1", "Sevilla, März 2025", in: "Spanien", ids("a", 30..<40)),
+                                  trip("r2", "Rom, September 2025", in: "Italien", ids("a", 10..<20))], in: library)
+        #expect(PlanReceipt(plan: next, inventory: try await library.currentInventory()).newFolders == [NewFolderGroup(title: "Spanien")])
+        #expect(try await undo(next, folders: next.collectionsMade, in: library).newFolderGroups().isEmpty)
+    }
+
     // MARK: Where a trip lies
 
     /// A trip without a known country (only photos far out at sea, say) lies in "Reisen" itself.

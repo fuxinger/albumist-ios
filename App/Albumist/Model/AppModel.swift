@@ -1196,9 +1196,10 @@ final class AppModel {
             // lookups or hidden photos need a run.
             if let previous = await pipeline?.update(settings: settings) {
                 runAfterSettingsChange(from: previous, to: settings)
-                // "Album fürs Zuhause vorschlagen" and "Städte als eigene Alben" need no run, only
-                // the suggestions again (review P1-10, finding U-15): the home or the cities come
-                // or go at once. A run the change started makes them itself.
+                // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben" and "Länder als
+                // eigene Alben" need no run, only the suggestions again (review P1-10, finding
+                // U-15): the home, the towns or the countries come or go at once. A run the change
+                // started makes them itself.
                 if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
                    !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings) {
                     await remakeSuggestionsForSettings()
@@ -3508,6 +3509,10 @@ final class AppModel {
         var lines = ["Albumist diagnostic report", "created \(iso.string(from: Date()))", ""]
         lines.append("app \(AppInfo.version), \(system), \(device), language \(Locale.current.language.languageCode?.identifier ?? "?")")
         lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone), place names online \(settings.privacy.allowOnlineGeocoding)")
+        // The two switches for place albums (E30-23): trips lie in their country's folder either way.
+        let placeAlbums = settings.places
+        let levels = placeAlbums.albumLevels.map { String(describing: $0) }.joined(separator: " ")
+        lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

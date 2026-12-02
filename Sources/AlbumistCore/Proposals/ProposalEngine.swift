@@ -215,12 +215,22 @@ public struct ProposalEngine: Sendable {
     /// first). It gives a trip through several countries its folder and comes first in its name,
     /// so name and folder agree (E30-23, draft 2.12.2026).
     static func countriesByPhotos(_ places: [PlaceComponents]) -> [String] {
-        var counts: [String: (name: String, count: Int, first: Int)] = [:]
-        for (index, place) in places.enumerated() {
+        var visited: [String] = []
+        var names: [String: String] = [:]
+        var counts: [String: Int] = [:]
+        for place in places {
             guard let name = place.name(at: .country), !name.isEmpty else { continue }
-            counts[PlaceKey.normalize(name), default: (name, 0, index)].count += 1
+            let key = PlaceKey.normalize(name)
+            if counts[key] == nil {
+                visited.append(key)
+                names[key] = name
+            }
+            counts[key, default: 0] += 1
         }
-        return counts.values.sorted { a, b in a.count != b.count ? a.count > b.count : a.first < b.first }.map(\.name)
+        return visited.enumerated().sorted { a, b in
+            let photos = (counts[a.element] ?? 0, counts[b.element] ?? 0)
+            return photos.0 != photos.1 ? photos.0 > photos.1 : a.offset < b.offset
+        }.compactMap { names[$0.element] }
     }
 
     /// "Reisen" with the folder of the country where most of `places` lie ("Reisen › Thailand").

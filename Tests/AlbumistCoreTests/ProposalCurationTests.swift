@@ -391,6 +391,27 @@ struct ProposalCurationRuleTests {
         #expect(chosen.contains { $0.title == "2025 – Rom" })
     }
 
+    @Test func aNamedPlaceWinsOverTheSameTownAlbum() {
+        var lib = everydayLibrary()
+        for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
+            _ = trip(&lib, Self.tegernseeSpot, from: day, to: day, perDay: 12)
+        }
+        let a = analysis(lib, places: places)
+        let atLake = a.facts.filter { $0.place?.locality == "Tegernsee" }.map(\.id)
+        let named = FrequentPlace(id: .stable("fp", "lake"), centroid: Self.tegernseeSpot, radiusMeters: 100, assetIDs: atLake.sorted(),
+                                  distinctDays: 4, firstDate: Fixture.date("2025-05-04"), lastDate: Fixture.date("2025-08-17"), userName: "Unser See")
+        let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [named]))
+        #expect(proposals.map(\.title) == ["Unser See"])
+        var unnamed = named
+        unnamed.userName = nil
+        let other = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [unnamed]))
+        #expect(other.map(\.title) == ["Tegernsee"])
+    }
+}
+
+// MARK: - Moments, screenshots and themes
+
+extension ProposalCurationRuleTests {
     @Test func aBurstIsOneMoment() {
         var lib = everydayLibrary()
         let burst = (0..<25).map { i in
@@ -462,23 +483,6 @@ struct ProposalCurationRuleTests {
         let themes = germanEngine { $0.enabledAreas = [.imageCategories] }.proposals(for: AnalysisSnapshot(facts: facts))
         #expect(themes.map(\.title) == ["Hunde"])
         #expect(themes.first?.folderPath == ["Themen"])
-    }
-
-    @Test func aNamedPlaceWinsOverTheSameTownAlbum() {
-        var lib = everydayLibrary()
-        for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
-            _ = trip(&lib, Self.tegernseeSpot, from: day, to: day, perDay: 12)
-        }
-        let a = analysis(lib, places: places)
-        let atLake = a.facts.filter { $0.place?.locality == "Tegernsee" }.map(\.id)
-        let named = FrequentPlace(id: .stable("fp", "lake"), centroid: Self.tegernseeSpot, radiusMeters: 100, assetIDs: atLake.sorted(),
-                                  distinctDays: 4, firstDate: Fixture.date("2025-05-04"), lastDate: Fixture.date("2025-08-17"), userName: "Unser See")
-        let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [named]))
-        #expect(proposals.map(\.title) == ["Unser See"])
-        var unnamed = named
-        unnamed.userName = nil
-        let other = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [unnamed]))
-        #expect(other.map(\.title) == ["Tegernsee"])
     }
 }
 

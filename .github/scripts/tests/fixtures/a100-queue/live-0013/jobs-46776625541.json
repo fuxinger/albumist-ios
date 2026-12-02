@@ -1,0 +1,20 @@
+{
+ "jobs": [
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-02T00:11:04Z",
+   "id": 143103687591,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "Mac proof (one test class)",
+   "run_id": 46776625541,
+   "runner_group_name": "",
+   "runner_name": "",
+   "started_at": "2026-12-02T00:11:04Z",
+   "status": "queued"
+  }
+ ],
+ "total_count": 1
+}

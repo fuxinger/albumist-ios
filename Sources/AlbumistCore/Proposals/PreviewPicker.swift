@@ -3,7 +3,7 @@ import Foundation
 /// How well a photo suits being shown for a suggestion or album: its preview photos, its cover
 /// and the glow behind them, the list rows, the sorting show and the atlas share card. Nothing
 /// is ever left out of an album or suggestion because of it; it only decides what is shown for
-/// one (owner's iPhone, build 36: "Häufiger Ort in Zwiesel" showed a bank card with a readable
+/// one (owner's iPhone, build 36: "Häufiger Ort in Musterstadt" showed a bank card with a readable
 /// card number among its eight preview photos).
 /// When in doubt a picture is hidden: privacy wins over a full preview (second review).
 public enum PreviewRank: Int, Comparable, Sendable {
@@ -160,7 +160,10 @@ public enum PreviewPicker {
     /// 1. `cover` (the suggestion's own, `cover(_:preferred:proposal:ranks:)`), when it suits;
     /// 2. the other analysed ordinary photos: the user's `favorites` first, then the newest
     ///    (Photos keeps the newest photos on the device the longest; an album's cover is its
-    ///    newest photo, `newest`);
+    ///    newest photo, `newest`); those Vision rates poorly (`poorlyRated`: dark, blurred, a
+    ///    snap of nothing) only after the others, the suggestion's own cover too, unless the user
+    ///    made it a favourite: their choice outweighs Vision's (Fuchs' iPhone 2.12.2026, I-07:
+    ///    the search's tile "Himmel" was black);
     /// 3. only after them, photos the image analysis has not looked at yet (before the first
     ///    analysis is through, every photo), again favourites, then the newest.
     /// Never a sensitive document, and never a screenshot or another document either: a big
@@ -170,8 +173,8 @@ public enum PreviewPicker {
     /// once and keeps only the best `count` of each kind, so a suggestion of thousands of photos
     /// costs no sorting.
     public static func coverCandidates(_ ids: some Collection<AssetID>, cover: AssetID?, dates: [AssetID: Date],
-                                       ranks: [AssetID: PreviewRank], favorites: Set<AssetID> = [],
-                                       count: Int = 4) -> [AssetID] {
+                                       ranks: [AssetID: PreviewRank], favorites: Set<AssetID> = [], count: Int = 4,
+                                       poorlyRated: (AssetID) -> Bool = { _ in false }) -> [AssetID] {
         guard count > 0, !ids.isEmpty else { return [] }
         // Favourites first, then newer before older, undated last, ties by the smaller id.
         func precedes(_ a: AssetID, _ b: AssetID) -> Bool {
@@ -192,25 +195,35 @@ public enum PreviewPicker {
             best.insert(id, at: index)
             if best.count > count { best.removeLast() }
         }
-        var photos: [AssetID] = [], notAnalysed: [AssetID] = []
-        for id in ids where id != cover {
+        // The kind a photo goes with, best first: 0 analysed ordinary photos, 1 those Vision rates
+        // poorly (never a favourite: the user's choice outweighs Vision's), 2 photos not analysed
+        // yet; none for a document or a sensitive one.
+        func kind(of id: AssetID) -> Int? {
             switch ranks[id] ?? .photo {
-            case .photo: keep(id, in: &photos)
-            case .unknown: keep(id, in: &notAnalysed)
-            case .document, .sensitive: continue
+            case .photo: favorites.contains(id) || !poorlyRated(id) ? 0 : 1
+            case .unknown: 2
+            case .document, .sensitive: nil
             }
+        }
+        var kinds: [[AssetID]] = [[], [], []]
+        for id in ids where id != cover {
+            if let k = kind(of: id) { keep(id, in: &kinds[k]) }
         }
         // The suggestion's own cover leads its kind: before every other analysed photo, or, not
         // analysed yet, before the other photos not analysed yet (after the analysed ones, as
         // `cover` itself only takes it when no analysed ordinary photo is there).
-        if let cover, ids.contains(cover) {
-            switch ranks[cover] ?? .photo {
-            case .photo: photos.insert(cover, at: 0)
-            case .unknown: notAnalysed.insert(cover, at: 0)
-            case .document, .sensitive: break
-            }
-        }
-        return Array((photos + notAnalysed).prefix(count))
+        if let cover, ids.contains(cover), let k = kind(of: cover) { kinds[k].insert(cover, at: 0) }
+        return Array(kinds.joined().prefix(count))
+    }
+
+    /// Vision's aesthetics score (−1…1, `AssetFacts.aestheticsScore`) below which an analysed
+    /// photo is rated poorly for a cover: below the middle (an unknown score counts as the
+    /// middle, as for the map's film, `TripPhotos`).
+    public static let poorScore = 0.0
+
+    /// Whether `facts` say Vision rates the photo poorly for a cover (`poorScore`).
+    public static func isPoorlyRated(_ facts: AssetFacts?) -> Bool {
+        (facts?.aestheticsScore ?? poorScore) < poorScore
     }
 
     /// The preview of a suggestion: `count` of `ids` spread evenly over their time (one per

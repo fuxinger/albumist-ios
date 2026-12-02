@@ -53,7 +53,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
       die Sprache der Ortsnamen an Apples eigenen Kartendienst, nicht an uns; mit demselben Schalter lädt die Karte
-      „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele; keine Fotos und keine Namen); der Kauf läuft über Apple; die Diagnose teilt
+      „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele, im Reise-Film auch der nächste Ort schon vorab; keine Fotos und keine Namen); der Kauf läuft über Apple; die Diagnose teilt
       der Nutzer nur selbst über das Teilen-Menü (freiwillige Support-Anfrage, keine laufende Erfassung).
       Keine Tracking-Domains, kein Werbe-SDK. Datenschutz-URL eintragen (siehe unten).
 - [ ] **Datenschutz-Manifest** (`PrivacyInfo.xcprivacy`) mit den genutzten „Required Reason“-APIs

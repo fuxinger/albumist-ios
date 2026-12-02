@@ -184,10 +184,12 @@ public struct SortingShowAlbum: Hashable, Sendable, Identifiable {
 
     /// The albums of the show for `filled` (`ChangePlan.filledAlbums`, in plan order) of `plan`.
     /// `cardCovers`: the cover each suggestion's card showed; `personal`: the suggestions whose
-    /// photos never show (`ResultCoverSources`, taken as the plan starts).
+    /// photos never show (`ResultCoverSources`, taken as the plan starts); `poorlyRated`: the
+    /// photos Vision rates poorly (dark, blurred), tried after the others as on the cards (I-07).
     public static func cast(_ filled: [FilledAlbum], plan: ChangePlan, cardCovers: [AlbumistID: AssetID] = [:],
                             personal: Set<AlbumistID> = [], ranks: [AssetID: PreviewRank] = [:],
-                            dates: [AssetID: Date] = [:], favorites: Set<AssetID> = []) -> [SortingShowAlbum] {
+                            dates: [AssetID: Date] = [:], favorites: Set<AssetID> = [],
+                            poorlyRated: (AssetID) -> Bool = { _ in false }) -> [SortingShowAlbum] {
         // The photos the personal suggestions add: they show in no album.
         var personalPhotos = Set<AssetID>()
         if !personal.isEmpty {
@@ -216,7 +218,7 @@ public struct SortingShowAlbum: Hashable, Sendable, Identifiable {
             }
             let card = source.flatMap { cardCovers[$0] }
             var cover = PreviewPicker.coverCandidates(Set(photos), cover: card, dates: dates, ranks: ranks,
-                                                      favorites: favorites, count: coverCandidates)
+                                                      favorites: favorites, count: coverCandidates, poorlyRated: poorlyRated)
             if let first = cover.firstIndex(where: { !leading.contains($0) }), first > 0 {
                 cover = Array(cover[first...]) + Array(cover[..<first])
             }

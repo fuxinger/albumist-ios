@@ -64,11 +64,15 @@ jobs:
           swift test --parallel 2>&1 | tee core.log
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine.
+        # Watched (swift_test_watch.py, BEFUNDE Z72): 2.7-4.3 min in the nightly runs of 25.11.-1.12.; a hang is
+        # named before the step's limit instead of holding the job until its own.
+        timeout-minutes: 11
         run: |
           set +e
-          ALBUMIST_LOAD_TEST=1 swift test --skip-build --filter "LoadTests|JournalLoadTests" > load.log 2>&1
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 9 --quiet --log load.log -- \
+            swift test --skip-build --filter "LoadTests|JournalLoadTests"
           status=$?
-          grep -E "LOAD_|passed|failed|error" load.log
+          grep -E "LOAD_|TIMING_|passed|failed|error" load.log
           exit $status
       - name: Job summary
         if: always()
@@ -105,11 +109,15 @@ jobs:
           swift test --parallel 2>&1 | tee build/core.log
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine.
+        # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
+        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 75 min.
+        timeout-minutes: 15
         run: |
           set +e
-          ALBUMIST_LOAD_TEST=1 swift test --skip-build --filter "LoadTests|JournalLoadTests" > build/load.log 2>&1
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \
+            swift test --skip-build --filter "LoadTests|JournalLoadTests"
           status=$?
-          grep -E "LOAD_|passed|failed|error" build/load.log
+          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
           exit $status
       - name: Build (no cache) and test app
         # Deliberately without ci.yml's "Fresh simulator" step (18.11.): the nightly run is the

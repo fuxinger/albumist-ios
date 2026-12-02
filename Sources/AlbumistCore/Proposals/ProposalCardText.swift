@@ -66,15 +66,21 @@ public struct ProposalCardText: Equatable, Sendable {
     ///   - userTitle: the name the user gave it (`AppModel.userTitles`), or the one typed in the
     ///     open suggestion.
     ///   - removed: photos the user took out of it.
+    ///   - overrides: what the user decided about single photos (`OverrideSet`): a photo taken
+    ///     out of an album by hand, ignored or left out of the analysis is not counted as one the
+    ///     user's album gets, as the plan leaves it out (second check of A101, N-1); with the
+    ///     album out of reach, only one taken out of it by hand (Fable K-1). A new album still
+    ///     counts every photo of the suggestion (`photoCount`).
     ///   - hidesPreview: every photo is a sensitive document (`AppModel.previewHidden(for:)`).
     ///   - rootFolderTitle: the folder Albumist puts its albums in (`OrganizationSettings`).
     public init(proposal: AlbumProposal, decision: ProposalDecision?, userTitle: String?, match: MatchResult?,
-                inventory: CollectionInventory, removed: Set<AssetID> = [], hidesPreview: Bool = false,
-                rootFolderTitle: String = "", words: ProposalWords = .german) {
+                inventory: CollectionInventory, removed: Set<AssetID> = [], overrides: OverrideSet = OverrideSet(),
+                hidesPreview: Bool = false, rootFolderTitle: String = "", words: ProposalWords = .german) {
         let chosen = decision?.isAccepted == true
         let effective = chosen ? decision! : ProposalDecision.recommended(for: proposal, match: match, userTitle: userTitle)
         let outcome = ProposalOutcome(proposal: proposal, decision: effective, userTitle: userTitle, match: match,
-                                      inventory: inventory, removed: removed, rootFolderTitle: rootFolderTitle)
+                                      inventory: inventory, removed: removed, overrides: overrides,
+                                      rootFolderTitle: rootFolderTitle)
         let count = proposal.assetIDs.subtracting(removed).count
         let personal = proposal.isSensitive || hidesPreview
 
@@ -194,13 +200,18 @@ public enum ProposalOutcome: Equatable, Sendable {
     /// the planner: a new album without a name of its own takes the user's name for it
     /// (`userTitle`), else the suggestion's title; the planner tidies it (`AlbumTitle.sanitize`)
     /// and puts it below the root folder. A name typed but not stored yet may be passed as
-    /// `userTitle` too: blank is no name (`UserTitle.stored`).
+    /// `userTitle` too: blank is no name (`UserTitle.stored`). The photos an album of the user's
+    /// gets are those the planner adds: not one the user took out of the suggestion (`removed`),
+    /// nor one `overrides` keep out of the album or the suggestion (`OverrideSet.mayAdd`). With
+    /// the album out of reach, a count that never names fewer (`UserAlbums.missing`).
     public init(proposal: AlbumProposal, decision: ProposalDecision, userTitle: String?, match: MatchResult?,
-                inventory: CollectionInventory, removed: Set<AssetID> = [], rootFolderTitle: String = "") {
+                inventory: CollectionInventory, removed: Set<AssetID> = [], overrides: OverrideSet = OverrideSet(),
+                rootFolderTitle: String = "") {
         let name = userTitle.flatMap(UserTitle.stored)
         let root = OrganizationPlanner(rootFolderTitle: rootFolderTitle).rootFolderTitle
         func folder(_ path: [String]?) -> [String] { (root.isEmpty ? [] : [root]) + (path ?? proposal.folderPath) }
-        let albums = UserAlbums(inventory: inventory, match: match, members: proposal.assetIDs.subtracting(removed))
+        let albums = UserAlbums(inventory: inventory, match: match, photos: proposal.assetIDs,
+                                members: proposal.assetIDs.subtracting(removed), overrides: overrides, source: proposal.id)
 
         switch decision {
         case .undecided, .reject:
@@ -229,19 +240,37 @@ public enum ProposalOutcome: Equatable, Sendable {
     private struct UserAlbums {
         var inventory: CollectionInventory
         var match: MatchResult?
+        /// Every photo of the suggestion, as the match counted them.
+        var photos: Set<AssetID>
+        /// `photos` without those the user took out of the suggestion.
         var members: Set<AssetID>
+        var overrides: OverrideSet
+        var source: AlbumistID
 
         func albumTitle(_ id: CollectionID) -> String {
             if let album = inventory[id] { return album.title }
             return ([match?.best].compactMap { $0 } + (match?.alternatives ?? [])).first { $0.albumID == id }?.albumTitle ?? ""
         }
 
-        /// The photos the album does not hold yet; without the album at hand (limited access, a
-        /// sync), as the match measured it.
+        /// The photos the album does not hold yet and Albumist may add, as the matcher and the
+        /// planner count them (`OverrideSet.mayAdd`): one the user took out of the album by hand
+        /// stays out, so the card never says "2 Fotos ergänzen" for a plan that adds none (second
+        /// check of A101, N-1).
+        ///
+        /// Without the album at hand (limited access, a sync), as the match measured it: every
+        /// photo of the suggestion the album did not hold, as the match counted all of them,
+        /// less those taken out of this album by hand, which are not in it. One ignored or taken
+        /// out of the suggestion may be in the album, and leaving it out too would subtract it
+        /// twice and could say "Schon in deinem Album" for an album that lacks a photo (Fable K-1,
+        /// R2-1): rather one too many until the album is back than a false "fertig". The plan
+        /// adds nothing to an album out of reach.
         func missing(in id: CollectionID) -> Int {
-            if let album = inventory[id] { return members.subtracting(album.assetIDs).count }
+            if let album = inventory[id] {
+                return overrides.countAddable(members.subtracting(album.assetIDs), toAlbum: id, source: source)
+            }
             let candidate = ([match?.best].compactMap { $0 } + (match?.alternatives ?? [])).first { $0.albumID == id }
-            return max(0, members.count - (candidate?.metrics.intersection ?? 0))
+            let takenOut = photos.intersection(overrides.takenOut(of: id)).count
+            return max(0, photos.count - takenOut - (candidate?.metrics.intersection ?? 0))
         }
 
         func existing(_ id: CollectionID, title: String? = nil, adds: Bool) -> ProposalOutcome {

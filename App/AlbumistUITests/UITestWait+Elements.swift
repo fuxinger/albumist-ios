@@ -1,0 +1,44 @@
+import XCTest
+
+/// The waits for an element (A100 1c, 2.12.2026): XCTest's own wait looks first about a second
+/// after it begins, also when the element is there at once (`UITestPolling`). Every wait of the UI
+/// tests for an element comes here, looks at once and then four times a second for its first
+/// `UITestPolling.quickFor` seconds; XCTest's own wait does the rest, as before. The only calls of
+/// XCTest's waits for an element are here (`UITestPollingSourceTests`).
+@MainActor
+extension UITestWait {
+    /// `element` exists within `timeout` seconds; neither prints nor fails (`appears` does,
+    /// `waitUntilExists` is the same wait).
+    static func exists(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let start = Date()
+        if quickly(within: timeout, { element.exists }) { return true }
+        let rest = timeout - Date().timeIntervalSince(start)
+        return rest > 0 && element.waitForExistence(timeout: rest)
+    }
+
+    /// `element` is gone within `timeout` seconds, looked for as in `exists`; neither prints nor
+    /// fails (`disappears` does).
+    static func gone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let start = Date()
+        if quickly(within: timeout, { !element.exists }) { return true }
+        let rest = timeout - Date().timeIntervalSince(start)
+        guard rest > 0 else { return false }
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: rest) == .completed
+    }
+
+    /// The quick looks of an element's wait: for its first `UITestPolling.quickFor` seconds (at
+    /// most `timeout`), a look at once and then one after each `UITestPolling.quickPause`.
+    private static func quickly(within timeout: TimeInterval, _ look: () -> Bool) -> Bool {
+        poll(timeout: min(timeout, UITestPolling.quickFor), pause: UITestPolling.quickPause(afterLook:), look)
+    }
+}
+
+extension XCUIElement {
+    /// XCTest's `waitForExistence(timeout:)` with quick looks for the first seconds
+    /// (`UITestWait.exists`). The UI tests wait for an element through this one or `UITestWait`.
+    @MainActor
+    func waitUntilExists(timeout: TimeInterval) -> Bool {
+        UITestWait.exists(self, timeout: timeout)
+    }
+}

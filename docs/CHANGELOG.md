@@ -2,6 +2,31 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 2.12. Reise-Film „Durch deine Augen“ in der App (Fuchs 1.12. gewählt, 2.12.: „Am besten dann gleich in die App“): Apples
+  3D-Satellitenkarte fliegt von Ort zu Ort, der Strich wächst hinter der Kamera her und bleibt im Bild, auf langen
+  Strecken höher. Jedes Foto wächst aus seinem Punkt auf der Karte, auf das Wichtige im Bild zugeschnitten (Apples
+  Bildanalyse auf dem iPhone). Der Film läuft Bild für Bild mit dem Bildschirm und wartet an jedem Ort, bis die Karte
+  gezeichnet ist; der Diagnosebericht nennt, wie der letzte Film lief. Mit „Bewegung reduzieren“ die ruhige Fassung.
+  Nach Fuchs' erster Aufnahme (2.12.: „am Anfang ist noch nicht alles fertig geladen“, „Da fehlt ein richtig schönes
+  Ende“): ein Vorspann mit Name, Zeit und hochzählenden Reisezahlen (Tage, Orte, Fotos, bei Bergreisen der höchste
+  Punkt), unter dem die Karte verdeckt die Ansichten des ersten Flugs lädt (der Vorspann steht höchstens 10 s ab dem
+  Tipp); die Zahlen zählen erst, wenn der Bildschirm nach dem Aufbau der Karte im Takt läuft; der Film beginnt schräg
+  über der Gegend um das Zuhause (etwa 15 km, Zuhause bleibt auf 10 km gerundet) und steigt dann auf; unter jedem Foto
+  lädt die Karte die Ansichten des nächsten Flugs (höchstens 4 s Warten), ein nicht fertig gezeichneter Ausschnitt
+  kommt einmal wieder; am Ende ein Abspann mit Name, Zeit und denselben Zahlen über der ganzen Reise, „Nochmal“ und
+  „Fertig“ im warmen Weiß des Films.
+  Dazu das Kartenblatt mit festem Hintergrund (Kontrast, S-37) und bei größter Schrift höher, die Stecknadeln wachsen
+  nur bis zur größten normalen Größe (S-38). Aus Fuchs' iPhone-Test (2.12.): das X der Karte und „Deine Welt“ nehmen
+  den Tipp auf der ganzen Form an, nicht nur auf dem Symbol (I-05); das Blatt „Deine Reisen“ wächst beim Hochziehen
+  erst nach oben, dann rollt die Liste (I-06); die Reiseliste nennt den Monat nur einmal (I-14). Weit draußen hält
+  sich die Kamera an Apples auf dem Mac gemessene Grenzen (keine Neigung, höchstens 36.000 km), damit das Bild nicht
+  springt und nicht stehen bleibt; das Schlussbild zeigt immer mindestens ein Ende der Reise. Liegt ein Ort beim
+  Ankommen neben der Bildmitte, weil Apples Karte die Berge noch lädt, wächst sein Foto aus der Mitte; der
+  Diagnosebericht nennt, wie lange die sichtbare Karte noch lud oder zeichnete, wie viele Ankünfte neben der Mitte
+  lagen und wie weit das Foto in einem Bild höchstens sprang.
+- 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
+  iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
+  „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.
 - 1.12. Ortsnamen beim ersten Start wählen (A88 (7), E30-20): Die Zugriffs-Seite fragt „Wie genau sollen deine Orte
   sein?“ ohne Vorbelegung („Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“), „Weiter“ wartet auf
   die Wahl, und sie gilt schon für die erste Analyse. Dazu genauere Datenschutz-Texte (A82 V-02, V-04, R-09) und
@@ -282,6 +307,21 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 2.12. Fuchs' iPhone-Befunde (A101): Kürzere Hinweise in den Einstellungen (Datenschutz in einer Zeile), im Blatt
+  „Sortiert“ und auf der Karte „Dein Zuhause wurde geändert“, der Rest hinter „Mehr erfahren“; eine Prüfregel hält
+  neue lange Hinweise an (LONG_NOTE). „Anpassen“ zeigt die Wahl mit Häkchen, „Fertig“ übernimmt, „Abbrechen“ lässt
+  alles; unter jedem Album steht die Zahl, die der Plan ergänzt. Langes Drücken zeigt das Foto so groß, wie der
+  Bildschirm neben dem Menü Platz lässt. „Himmel“ findet nur Fotos mit dem Himmel als Motiv, Titelbilder sind nie
+  dunkel und beachten die Bewertung. Nie zwei Vorschläge mit demselben Namen in einem Bereich („Salzburg (Region)“,
+  „Salzburg (Stadt)“). Die Kachel „Videos“ zählt Videos. Neben „Reisen“ und den anderen Reihen der Startseite steht
+  „Alle anzeigen“ ohne Zahl: die Zahl zählte nur offene Vorschläge und las sich wie die Zahl aller Reisen (I-15). Ein
+  privater Ort ist aus Code, Tests und Doku entfernt (A105).
+- 2.12. UI-Tests schneller (A100, nur Test-Builds im Simulator): Die Beispiel-Mediathek wird einmal je Lauf gegen die
+  Tabelle der festen Analyse-Ergebnisse geprüft, im ersten Start der Gruppe contrast, statt in jedem Start mit
+  analysierter Mediathek (die Prüfung hielt die erste Vorbereitung einer Gruppe bis über 7 Minuten auf).
+  Animationen von SwiftUI sind in den UI-Tests aus, außer in den Tests, die Bewegung prüfen oder messen.
+  Die UI-Tests schauen nach einem Bildschirmelement sofort und in den ersten drei Sekunden viermal je Sekunde
+  nach; XCTests eigenes Warten sah frühestens nach rund einer Sekunde nach, auch wenn das Element schon da war.
 - 1.12. Außentexte nach den Fragen-Prüfungen (A82, Texte): Webseite und `PRIVACY.md` nennen alle Wege des Teilens und
   den Kurzbefehl „Offene Vorschläge“ (V-05) und die Kartenbilder von Apple (R-04); Support, Store, Presse und Prüfnotiz
   versprechen nicht mehr „alles wieder wie vorher“ (V-09, V-10); Pressemappe mit Backup und iCloud (V-03); Prüfnotiz
@@ -615,7 +655,7 @@
 - iPhone-Test Build 36: Ein Ort, an dem du öfter bist, heißt jetzt nach seiner Stadt (etwa
   „Dorfen“), nicht mehr nach dem Bundesland („Bayern“).
 - iPhone-Test Build 36: Derselbe Ort kam zweimal, als Ort, an dem du öfter bist („Bayern“), und
-  als häufiger Ort („Häufiger Ort in Zwiesel“). Jetzt einmal, als Ort, an dem du öfter bist.
+  als häufiger Ort („Häufiger Ort in Musterstadt“). Jetzt einmal, als Ort, an dem du öfter bist.
   Hast du dem häufigen Ort in der App einen Namen gegeben, ihn zum Erstellen ausgewählt oder
   hat er schon sein Album, bleibt er; ebenso ein Ort, an dem du öfter bist, den du ausgewählt
   hast oder der sein Album hat. Sagst du zu einem der beiden „Nicht jetzt“, bleibt der andere.
@@ -686,7 +726,7 @@
   Abfrage bei Fotos). Gesperrte UI-Läufe starten mit einer festen Zahl, die kein Rückgängig
   eines früheren Laufs mehr erhöht (auch nicht nach einem Neustart mitten im Abschluss).
 - Gerätetest 18.11. (dunkler Modus): Bei einem Ort, den nur du benennen kannst („Häufiger Ort in
-  Zwiesel“), sah man nicht, wo der Name hingehört. Das Feld mit dem Ortsnamen als grauem
+  Musterstadt“), sah man nicht, wo der Name hingehört. Das Feld mit dem Ortsnamen als grauem
   Platzhalter wirkte wie ein Titel, sein Rand verschwand im Dunkeln, und der Knopf sagte nur
   ausgegraut „Erst einen Namen eingeben“. Jetzt bleibt der Ort der Titel; darunter steht „Name
   für das Album“ als Formularzeile wie in den Einstellungen von iOS, mit Beispielen („z. B. Bei
@@ -698,7 +738,7 @@
   Gespeichert wird er erst, wenn du ein Album wählst oder anlegst. UI-Test test7.
 - iPhone-Test Build 36: Vorschaufotos, Titelbilder, Farbschein, Sortier-Show, „Gerade angesehen“
   und das Atlas-Bild zeigen keine sensiblen Dokumente mehr (Bankkarte, Kontoauszug, Ausweis,
-  Arztbrief; „Häufiger Ort in Zwiesel“ zeigte eine Karte mit lesbarer Nummer), wenn die Analyse
+  Arztbrief; „Häufiger Ort in Musterstadt“ zeigte eine Karte mit lesbarer Nummer), wenn die Analyse
   sie erkannt hat (Grenzen: `docs/KNOWN_LIMITATIONS.md`). Im Zweifel ausgeblendet: auch eine
   Karte ohne lesbare Nummer und jedes Bild, das die Bildanalyse für ein Dokument hielt und sein
   Text nicht erklärt. Noch nicht angesehene Fotos kommen nach den angesehenen. Bildschirmfotos

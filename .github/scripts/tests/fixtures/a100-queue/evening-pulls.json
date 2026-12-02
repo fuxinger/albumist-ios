@@ -1,0 +1,77 @@
+[
+ {
+  "number": 66,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-14rnoj",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "created_at": "2026-12-01T18:37:16Z",
+  "closed_at": null
+ },
+ {
+  "number": 67,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-i7kexo",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "created_at": "2026-12-01T18:44:41Z",
+  "closed_at": "2026-12-02T00:00:43Z"
+ },
+ {
+  "number": 68,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-2orksx",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "created_at": "2026-12-01T18:55:20Z",
+  "closed_at": "2026-12-02T01:13:55Z"
+ },
+ {
+  "number": 69,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-0a0rui",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "created_at": "2026-12-01T20:49:24Z",
+  "closed_at": "2026-12-01T23:22:02Z"
+ },
+ {
+  "number": 70,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-i7kexo",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "created_at": "2026-12-02T00:01:29Z",
+  "closed_at": null
+ }
+]

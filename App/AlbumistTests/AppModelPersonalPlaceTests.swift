@@ -14,7 +14,7 @@ import AlbumistCore
 @MainActor
 struct AppModelPersonalPlaceTests {
     /// The demo library's second frequent place (`DemoLibrary.grandma`): no name of its own.
-    static let place = AlbumProposal(id: AlbumistID("place-grandma"), kind: .frequentPlace, title: "Häufiger Ort in Zwiesel",
+    static let place = AlbumProposal(id: AlbumistID("place-grandma"), kind: .frequentPlace, title: "Häufiger Ort in Musterstadt",
                                      folderPath: ["Orte"], assetIDs: Set((0..<12).map { AssetID("g\($0)") }), reliability: .likely,
                                      isSensitive: true, requiresUserName: true)
 
@@ -39,7 +39,7 @@ struct AppModelPersonalPlaceTests {
         #expect(card.photoCount == 12)
     }
 
-    /// A name chosen under "Anpassen" ("Neues Album wählen") gives way to the field, and the
+    /// A name chosen under "Anpassen" (a new album, "Fertig") gives way to the field, and the
     /// field changed there is the name (owner's device test 18.11.: "Dahoam").
     @Test func theFieldWinsOverANameChosenBefore() {
         let model = AppModel()

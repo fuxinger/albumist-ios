@@ -37,6 +37,8 @@ enum UITestAppEnd {
         end(app)
         if let took = lastEnd, took >= slowEnd { settleAfterSlowEnd(took) }
         app.launchArguments += UITestStalls.arguments(besides: app.launchArguments)
+        // SwiftUI's animations off, except in the tests that check motion or measure (A100 1b).
+        app.launchArguments += UITestMotion.arguments(besides: app.launchArguments)
         mainThreadChecker(app)
         UITestLaunchRecord.shared.launching(app.launchArguments)
         justBefore()

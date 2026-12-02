@@ -1117,8 +1117,10 @@ class GroupTests(unittest.TestCase):
         # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
         # request and contrast at once; four since S5, 29.11., when contrast waited for
         # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
-        # Macs at most).
-        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
+        # Macs at most). Since A100 (2.12.2026) the Mac queue may lower it under the cap: the plan's
+        # max_parallel, 4 at most (test_workflows.py FullRunQueueWiringTests).
+        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| \(needs\.plan\.outputs\.max_parallel && "
+                                          r"fromJSON\(needs\.plan\.outputs\.max_parallel\)\) \|\| 4 \}\}\n")
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
@@ -1683,8 +1685,9 @@ class HostTerminateTests(unittest.TestCase):
         body = body[:body.index("\n    }\n")]
         self.assertEqual(body.count("app.launch()"), 1)
         order = [body.index(s) for s in ("end(app", "UITestStalls.arguments(besides: app.launchArguments)",
+                                         "UITestMotion.arguments(besides: app.launchArguments)",
                                          "UITestLaunchRecord.shared.launching(app.launchArguments)", "app.launch()")]
-        self.assertEqual(order, sorted(order), "end, watch file, record, then launch")
+        self.assertEqual(order, sorted(order), "end, watch file, animations (A100 1b), record, then launch")
         # Every test's launch clock (compared with the app's process start by late_launch,
         # lost_app_at_launch and lost_while_up) is taken after that end, right before the launch
         # (28.11.: AccessibilityUITests had none, contrast job 141071110442), and only there.
@@ -2025,6 +2028,38 @@ class HostLoadTests(unittest.TestCase):
         self.assertIn("HOST_QUIET a: off (x)", out.getvalue())
 
 
+class SimulatorWatchTests(unittest.TestCase):
+    """`ui_tests.py watch` (A100 plan 2.12.2026, mac-proof.yml mode ui): a fresh simulator watched
+    for fixed minutes, so that two boots compare over the same time."""
+
+    def test_watch_looks_for_the_whole_time_and_says_when_it_was_first_calm(self):
+        probes = iter([None, 5.0, 1.0, 1.5, 0.9, 3.0, 0.5])
+        loads = iter([500.0, 450.0, 300.0, 200.0, 150.0, 140.0, 120.0])
+        now = [0.0]
+        lines = []
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        result = ui_tests.watch(lambda: next(probes), 60, load=lambda: next(loads), top=lambda: ["50.0 Rs  sim apsd"],
+                                sleep=sleep, clock=lambda: now[0], step=10, out=lines.append, label="quiet")
+        self.assertEqual(result["calm_after"], 30)
+        self.assertEqual((result["failed"], result["probes"]), (1, 7))
+        self.assertEqual(lines[0], "SIM_WATCH quiet +0 s: answered in failed, load(1m)=500")
+        self.assertIn("SIM_WATCH quiet top 50.0 Rs  sim apsd", lines)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY quiet: calm after 30 s; 1 of 7 probes failed; "
+                                    "load(1m) median 200, highest 500, last 120")
+        self.assertEqual(sum(line.startswith("SIM_WATCH quiet top") for line in lines), 2)
+
+    def test_watch_says_when_it_never_got_calm(self):
+        now = [0.0]
+        lines = []
+        ui_tests.watch(lambda: None, 20, load=lambda: 400.0, top=lambda: [], sleep=lambda s: now.__setitem__(0, now[0] + s),
+                       clock=lambda: now[0], step=10, out=lines.append)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY: not calm within 20 s; 3 of 3 probes failed; "
+                                    "load(1m) median 400, highest 400, last 400")
+
+
 class SettleCommandTests(unittest.TestCase):
     """`ui_tests.py settle`: ci.yml's "Fresh simulator" waits like a UI pass (CI 44437759869:
     the load never went under 3.5, so the step always waited its whole 5 min)."""
@@ -2064,10 +2099,10 @@ class SleepRuleTests(unittest.TestCase):
         "AlbumistFlowUITests.swift": 42,
         "AlbumistLockedUITests.swift": 1,
         "UITestOnboarding.swift": 1,
-        # The poll interval of the condition waits (holds, which until, screenAtRest and never use),
-        # toBackground's own poll, the minimum time in the background, and atLeast: the rest of
-        # an old fixed time after the state was reached (second review of C2). Its callers are
-        # counted in AT_LEAST.
+        # The pause of the one poll (holds, which until, screenAtRest and never use, and the quick
+        # looks of an element's wait, A100 1c), toBackground's own poll, the minimum time in the
+        # background, and atLeast: the rest of an old fixed time after the state was reached
+        # (second review of C2). Its callers are counted in AT_LEAST.
         "UITestWait.swift": 4,
     }
     # UITestWait.atLeast calls per file (a fixed minimum after a wait; second review of C2):
@@ -2079,8 +2114,10 @@ class SleepRuleTests(unittest.TestCase):
     # AlbumistFlowUITests 15 since 25.11.: the welcome's screenshot waits for its entrance (the
     # icon, the headline and the promises come in about 1.2 s after "Los geht's"; UI run
     # 45567033486 showed an empty page above the button).
+    # WorldMapUITests 1 since 2.12. (A100 1c, second review of 1a-1c, K4): five screenshots of the map, which keeps
+    # its animations, a second after their wait began, as XCTest's own wait gave them before 1c.
     AT_LEAST = {"AccessibilityUITests.swift": 1, "DeviceConditionUITests.swift": 1,
-                "AlbumistFlowUITests.swift": 15}
+                "AlbumistFlowUITests.swift": 15, "WorldMapUITests.swift": 1}
     # Long sleeps (3 s or more, or a computed length) without a "// pacing:" note, per file:
     # the ones still standing in for a state. None left since the condition waits of
     # UITestWait.swift; a new one fails test_a_long_sleep_is_pacing_and_says_so.

@@ -114,7 +114,11 @@ struct SettingsView: View {
             } header: {
                 Text("Datenschutz")
             } footer: {
-                Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
+                // One line on every iPhone, the whole sentence behind "Mehr erfahren" (I-01, Fuchs'
+                // iPhone 2.12.: "zu lange und unverständlich"; decision 8A).
+                LearnMore(short: Text("Kein Foto wird hochgeladen."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."),
+                          title: Text("Datenschutz"))
             }
 
             if rejectedCount > 0 {
@@ -590,6 +594,13 @@ struct PrivacyView: View {
             }
             Section("Was dein Gerät verlässt") {
                 Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern. Albumist lädt keine Fotos hoch.")
+                // The map images from Apple (R-04, Z47), as the website and PRIVACY.md say; "die Ausschnitte", because the
+                // trip film loads the next flight's areas a little earlier (second check of the film 2.12.2026, K7).
+                Text("""
+                    Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. \
+                    Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
+                    Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
+                    """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
                 Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
             }

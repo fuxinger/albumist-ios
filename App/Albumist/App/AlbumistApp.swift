@@ -39,6 +39,7 @@ struct AlbumistApp: App {
                 .environment(model)
                 .environment(purchases)
                 .preferredColorScheme(UITestSupport.forcesDarkMode ? .dark : nil)
+                .uiTestAnimations()
                 .task {
                     purchases.start()
                     await model.bootstrap()
@@ -74,6 +75,27 @@ struct AlbumistApp: App {
                     }
                 }
         }
+    }
+}
+
+private extension View {
+    /// UI runs with `-AlbumistUITestNoAnimations` only (`UITestSupport.disablesAnimations`, A100
+    /// 1b): every transaction in the window loses its animation, also one that `withAnimation` or
+    /// `.animation(_:value:)` gave it, so animations and transitions end at once. A release build
+    /// and every other launch get the view as it is.
+    @ViewBuilder func uiTestAnimations() -> some View {
+        #if DEBUG
+        if UITestSupport.disablesAnimations {
+            transaction { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 

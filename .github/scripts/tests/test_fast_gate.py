@@ -59,7 +59,7 @@ class RefusedTests(unittest.TestCase):
         step = workflow.split("      - name: Upload to TestFlight\n", 1)[1].split("\n      - ", 1)[0]
         lines = step.split("        run: |\n", 1)[1].split("          set +e\n", 1)[0]
         self.assertEqual(workflow.count("testFlightInternalTestingOnly"), 1)
-        for gate, internal in (("fast", True), ("small", True), ("big", False)):
+        for gate, internal in (("fast", True), ("small", True), ("owner", True), ("big", False)):
             with self.subTest(gate=gate):
                 out = subprocess.run(["bash", "-c", "plutil() { echo \"plutil $*\"; }\n" + lines],
                                      env={"GATE": gate, "EXPORT_OPTIONS": "x.plist", "TEAM_ID": "T", "PATH": os.environ["PATH"]},
@@ -68,10 +68,13 @@ class RefusedTests(unittest.TestCase):
                 self.assertIn("plutil -insert method -string app-store-connect x.plist", out)
         # The big gate's UI check also wants an empty report-only list (owner's decision 1.12.2026).
         gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        # "${red[@]}": --ui-red after a red UI flow (Build 53, test_workflows.py, Build53GateTests).
+        # The owner build (his word of 2.12.2026): the earlier greens of this app's full flow and stress pass.
         self.assertEqual([line.strip() for line in gate.splitlines() if "ui_evidence.py gate" in line], [
-            "python3 .github/scripts/ui_evidence.py gate --smoke-only",
-            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15',
-            "python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers"])
+            'python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15',
+            'python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"'])
 
 
 class CheckTests(unittest.TestCase):

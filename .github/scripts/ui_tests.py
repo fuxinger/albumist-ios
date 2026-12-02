@@ -868,6 +868,50 @@ def settle(probe, load=lambda: os.getloadavg()[0], sleep=time.sleep, top=None,
             sleep(min(step, limit - waited))
 
 
+def watch(probe, seconds: float, load=lambda: os.getloadavg()[0], top=None, sleep=time.sleep,
+          clock=time.monotonic, step: float = SETTLE_STEP, out=None, label: str = "") -> dict:
+    """The Mac proof's look at a fresh simulator (`mac-proof.yml`, mode ui; A100 lever 2): for
+    `seconds` s a SIM_WATCH line every `step` s (how fast the simulator answered, the Mac's
+    1-minute load) and its busiest processes once a minute, then SIM_WATCH_SUMMARY: when it was
+    first calm by `settle`'s measure (SETTLE_CALM probes in a row under SETTLE_PROBE s), how many
+    probes failed, the median and the highest load. Unlike `settle` it does not stop at the first
+    calm (on a Mac at load 555 two probes in a row once answered in time, flow-other of full UI run
+    46848285102), so two boots compare over the same minutes. Measures only. Its first use, Mac
+    proofs 46876102389 and 46883350024 (2.12.2026): chronod's widget extensions, the lock screen
+    posters with their Metal compiler and apsd were the busiest after a boot, but switching them off
+    did not work, neither by `launchctl bootout` over `simctl spawn` right after the boot (no answer
+    within 30 s) nor by `simctl boot --disabledJob=<label>` (they ran all the same)."""
+    out = out or (lambda line: print(line, flush=True))
+    top = top or busiest
+    tag = f"SIM_WATCH {label}".rstrip()
+    start, next_top, calm, calm_at, failed, loads = clock(), 0.0, 0, None, 0, []
+    while True:
+        answer = probe()
+        value = load()
+        at = clock() - start
+        loads.append(value)
+        failed += answer is None
+        calm = calm + 1 if answer is not None and answer < SETTLE_PROBE else 0
+        if calm >= SETTLE_CALM and calm_at is None:
+            calm_at = at
+        took = "failed" if answer is None else f"{answer:.1f} s"
+        out(f"{tag} +{at:.0f} s: answered in {took}, load(1m)={value:.0f}")
+        if at >= next_top:
+            next_top += 60
+            for line in top()[:6]:
+                out(f"{tag} top {line}")
+        if at >= seconds:
+            break
+        sleep(step)
+    ordered = sorted(loads)
+    result = {"calm_after": calm_at, "failed": failed, "probes": len(loads),
+              "load_median": ordered[len(ordered) // 2], "load_highest": ordered[-1], "load_last": loads[-1]}
+    calm_text = f"calm after {calm_at:.0f} s" if calm_at is not None else f"not calm within {seconds:.0f} s"
+    out(f"SIM_WATCH_SUMMARY{' ' + label if label else ''}: {calm_text}; {failed} of {len(loads)} probes failed; load(1m) median "
+        f"{result['load_median']:.0f}, highest {result['load_highest']:.0f}, last {result['load_last']:.0f}")
+    return result
+
+
 SIM_RUNTIME_MARKS = ("/CoreSimulator/Profiles/Runtimes/", "SimulatorRuntime")
 
 
@@ -2556,6 +2600,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--deadline", type=float, default=0,
                    help="epoch second by which a pass must end (the job's limit minus a margin); 0: none")
     sub.add_parser("quiet-host")
+    v = sub.add_parser("watch", help="the Mac proof's look at a fresh simulator (mac-proof.yml, mode ui)")
+    v.add_argument("--udid", required=True)
+    v.add_argument("--seconds", type=float, default=240)
+    v.add_argument("--label", default="")
     w = sub.add_parser("settle")
     w.add_argument("--udid", required=True)
     w.add_argument("--limit", type=float, default=SETTLE_LIMIT)
@@ -2580,6 +2628,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "quiet-host":
         quiet_host_bounded()
+        return 0
+    if args.command == "watch":
+        watch(lambda: simulator_probe(args.udid), args.seconds, label=args.label)
         return 0
     if args.command == "boot":
         # Before the boot, in every job that boots a simulator this way (ui.yml, ui-stress.yml,

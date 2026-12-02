@@ -4,7 +4,7 @@ import AlbumistEngine
 
 /// The start page "Vorschläge" under its ring card, as `StartPage` decides it (design wave 1,
 /// drafts E1, E6, E7): the photo mosaic of the first analysis, one big part ("Schon gefunden",
-/// "Dein Startpaket" or "Neue Reisen"), the rows of cards with "Alle 41", the entry to "Deine
+/// "Dein Startpaket" or "Neue Reisen"), the rows of cards with "Alle anzeigen", the entry to "Deine
 /// Welt" under the trips, one calm card that says why when nothing is open, and "Alle
 /// Vorschläge" at the end.
 ///
@@ -41,10 +41,10 @@ struct StartSections: View {
     @State private var wasInBackground = false
 
     /// At the accessibility text sizes a row is one column of whole cards (draft E7): three of
-    /// them, "Alle 41" shows the rest.
+    /// them, "Alle anzeigen" shows the rest.
     private static let rowLimitAtLargestText = 3
 
-    /// "Alle N" of one area: "startPage.all.<area>", each spelled out, so the Linux rule
+    /// "Alle anzeigen" of one area: "startPage.all.<area>", each spelled out, so the Linux rule
     /// test_ui_identifiers.py sees every identifier a UI test may ask for (an interpolated one it
     /// cannot see). A new area without its line here does not build.
     private static func allIdentifier(_ area: OrganizationArea) -> String {
@@ -201,13 +201,13 @@ struct StartSections: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// One area: its title with "Alle 41", then the cards side by side (one column at the
+    /// One area: its title with "Alle anzeigen", then the cards side by side (one column at the
     /// accessibility sizes); a single card goes across the page.
     private func row(_ row: StartPage.Row, page: StartPage, proposals: [AlbumistID: AlbumProposal]) -> some View {
         let cards = row.cards.compactMap { proposals[$0] }
         let shown = typeSize.isAccessibilitySize ? Array(cards.prefix(Self.rowLimitAtLargestText)) : cards
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            StartSectionHeader(title: Text(row.area.title), all: row.showsAll ? row.openCount : nil,
+            StartSectionHeader(title: Text(row.area.title), showsAll: row.showsAll,
                                allIdentifier: Self.allIdentifier(row.area)) {
                 Navigator.push(.areaProposals(row.area), on: navigator)
             }
@@ -330,12 +330,15 @@ struct StartSections: View {
     }
 }
 
-/// A section's title ("Reisen", "Schon gefunden") with "Alle 41" at the side, below it at the
-/// accessibility text sizes.
+/// A section's title ("Reisen", "Schon gefunden") with "Alle anzeigen" at the side, below it at
+/// the accessibility text sizes. Without a number, as in Apple's own apps (Fuchs' iPhone finding
+/// I-15, 2.12.2026): "Reisen · Alle N" counted the open suggestions only, yet read as all trips,
+/// beside the map's number of trips, which counts every trip found.
 struct StartSectionHeader: View {
     var title: Text
-    var all: Int?
-    /// The identifier of "Alle 41" (UI tests); on the button only, not on the title too.
+    /// "Alle anzeigen" opens the area's list (`StartPage.Row.showsAll`).
+    var showsAll = false
+    /// The identifier of "Alle anzeigen" (UI tests); on the button only, not on the title too.
     var allIdentifier = ""
     var onAll: () -> Void = {}
 
@@ -345,11 +348,11 @@ struct StartSectionHeader: View {
                 .font(.title2.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let all {
+            if showsAll {
                 Spacer(minLength: Theme.Spacing.s)
                 Button(action: onAll) {
                     HStack(spacing: Theme.Spacing.xs) {
-                        Text("Alle \(all.formatted())")
+                        Text("Alle anzeigen")
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .accessibilityHidden(true)
@@ -360,9 +363,16 @@ struct StartSectionHeader: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                // Every row has one: VoiceOver names the area, Voice Control knows the button by
+                // the words it shows too (as the cards' buttons, `actionInputLabels`).
+                .accessibilityLabel(spokenAll)
+                .accessibilityInputLabels([Text("Alle anzeigen"), spokenAll])
                 .accessibilityIdentifier(allIdentifier)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// "Reisen, alle anzeigen".
+    private var spokenAll: Text { Text("\(title), alle anzeigen") }
 }

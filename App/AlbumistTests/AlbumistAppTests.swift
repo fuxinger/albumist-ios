@@ -343,9 +343,10 @@ struct HomeTextTests {
         #expect(bundle.localizedString(forKey: "Kein Zuhause festlegen", value: nil, table: nil) == "Don't set a home")
         let area = bundle.localizedString(forKey: "%@ und Umgebung", value: nil, table: nil)
         #expect(String(format: area, "Munich") == "Munich and surroundings")
-        let removed = bundle.localizedString(forKey: "%lld Vorschläge passen nicht mehr und sind weggefallen.", value: nil, table: nil)
-        #expect(String.localizedStringWithFormat(removed, 1) == "1 suggestion no longer fits and was removed.")
-        #expect(String.localizedStringWithFormat(removed, 3) == "3 suggestions no longer fit and were removed.")
+        // The card after a change of the home (I-10): one short line, no counts.
+        #expect(bundle.localizedString(forKey: "Dein Zuhause wurde geändert", value: nil, table: nil) == "Your home was updated")
+        #expect(bundle.localizedString(forKey: "Deine Auswahl und deine Alben bleiben, wie sie sind.", value: nil, table: nil)
+                == "Your selection and your albums stay as they are.")
     }
 }
 

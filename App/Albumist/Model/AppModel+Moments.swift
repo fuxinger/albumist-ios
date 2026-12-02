@@ -63,7 +63,9 @@ extension AppModel {
             guard case .addAssets(_, let assets) = step.operation else { continue }
             for id in assets where facts[id]?.asset.isFavorite == true { favorites.insert(id) }
         }
+        // A dark or blurred photo only after the others, as on the cards (I-07).
         return ResultCoverStack(plan: plan, ranks: previewRanks, dates: creationDates, favorites: favorites,
-                                covers: sources.covers, personalSources: sources.personal, expected: expected)
+                                covers: sources.covers, personalSources: sources.personal, expected: expected,
+                                poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
     }
 }

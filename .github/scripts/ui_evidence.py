@@ -148,9 +148,11 @@ STRESS_PASSES = (("10000", "15"), ("50000", "45"))
 JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]$")
 # The test steps of ui.yml's job core-macos: its green counts only when each of them passed (a
 # step skipped by its condition, e.g. without a simulator, tested nothing). test_workflows.py
-# checks the names against ui.yml.
+# checks the names against ui.yml. "Load test, hard limits" left the job with A100 1e (2.12.2026):
+# a green of an older job that ran it still counts (it has every step here), and a red there
+# stays red (no machinery step, classify_core).
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
-                   "Core tests (macOS), hard limits", "Load test, hard limits", "Build and test app", "Screen images in German")
+                   "Core tests (macOS), hard limits", "Build and test app", "Screen images in German")
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
 CORE_TIMEOUT_MINUTES = 50
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.
@@ -688,6 +690,13 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
                 runs[run["id"]] = run
     if run_id and run_id not in runs:
         runs[run_id] = call(f"actions/runs/{run_id}")
+    # The commits of these runs, fetched together instead of one `git fetch` each (Verifier.prefetch).
+    if hasattr(verifier, "prefetch"):
+        started = time.monotonic()
+        missing = verifier.prefetch(tested_sha(run) for run in runs.values() if run["id"] != run_id)
+        if missing:
+            print(f"UI_PREFETCH {missing} commit(s) of earlier runs missing here: {getattr(verifier, 'fetches', '?')} git fetch, "
+                  f"{len(getattr(verifier, 'gone', ()))} no longer on the remote, {time.monotonic() - started:.1f} s")
     # Must read: the current run, runs whose commit git does not know, and runs whose commit has
     # this app and the test code of one of the groups now (`keys`: their short test fingerprints,
     # full and quick). May read: runs of this app with only older test code (their reds are
@@ -720,16 +729,73 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
 class Verifier:
     """Recomputes the fingerprints of commits from git (fetching a missing one once)."""
 
+    PREFETCH_CHUNK = 200
+    # After this many commits the remote refused alone, prefetch splits no more batches: when
+    # every fetch fails (remote unreachable), halving takes twice the calls of one fetch each
+    # (review K1). A batch that fails then is left to `_have`, one fetch each as before.
+    PREFETCH_GONE_LIMIT = 8
+
     def __init__(self, cwd: str = ui_groups.ROOT):
         self.cwd, self.cache, self.apps, self.trees, self.cores = cwd, {}, {}, {}, {}
+        # What `prefetch` found in git or fetched, and what the remote no longer has: `_have`
+        # asks git about neither again.
+        self.present: set[str] = set()
+        self.gone: set[str] = set()
+        self.fetches = 0
 
     def _have(self, sha: str) -> bool:
         if not (sha and re.fullmatch(r"[0-9a-f]{40}", sha)):
             return False
+        if sha in self.present or sha in self.gone:
+            return True
         if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd,
                           capture_output=True).returncode != 0:
             subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", sha], cwd=self.cwd, capture_output=True)
         return True
+
+    def _missing(self, shas: list[str]) -> list[str]:
+        """Those of `shas` git does not have (one `git cat-file --batch-check` for all)."""
+        out = subprocess.run(["git", "cat-file", "--batch-check"], cwd=self.cwd, capture_output=True, text=True,
+                             input="".join(f"{sha}\n" for sha in shas))
+        if out.returncode != 0:
+            return list(shas)
+        return [line.split()[0] for line in out.stdout.splitlines() if line.endswith(" missing")]
+
+    def prefetch(self, shas) -> int:
+        """Fetches every commit of `shas` that git does not have in as few `git fetch` calls as it
+        can and returns how many were missing. C, 2.12.2026: the verdict of full UI run 46848285102
+        read 433 runs since FINGERPRINTS_SINCE and fetched their merge commits one by one (285
+        fetches, 175 s of its 3 min, more with every day). A batch that fails, as when the remote
+        no longer has one of them, is split in halves until that commit stands alone. After
+        PREFETCH_GONE_LIMIT such commits a batch is tried once more but no longer split; whatever
+        is still missing then is left to `_have`, which tries it alone as before."""
+        wanted = sorted({s for s in shas if s and re.fullmatch(r"[0-9a-f]{40}", s)} - self.present - self.gone)
+        if not wanted:
+            return 0
+        missing = self._missing(wanted)
+        self.present.update(set(wanted) - set(missing))
+        refused = 0
+
+        def fetch(chunk: list[str]) -> None:
+            nonlocal refused
+            self.fetches += 1
+            if subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", *chunk], cwd=self.cwd,
+                              capture_output=True).returncode == 0:
+                return
+            if len(chunk) == 1:
+                self.gone.add(chunk[0])
+                refused += 1
+                return
+            if refused >= self.PREFETCH_GONE_LIMIT:
+                return
+            fetch(chunk[:len(chunk) // 2])
+            fetch(chunk[len(chunk) // 2:])
+
+        for start in range(0, len(missing), self.PREFETCH_CHUNK):
+            fetch(missing[start:start + self.PREFETCH_CHUNK])
+        fetched = [sha for sha in missing if sha not in self.gone]
+        self.present.update(set(fetched) - set(self._missing(fetched) if fetched else []))
+        return len(missing)
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""
@@ -872,13 +938,23 @@ def where(entry: dict) -> str:
             f"({entry['workflow']}, {entry['event']}, {entry['sha'][:7]}{gone})")
 
 
-def unreadable(error: ApiError) -> str:
+def unreadable(error: ApiError, ui_red: str = "") -> str:
     """What the gate or the plan says when the history could not all be read, and what helps."""
     if isinstance(error, CoverageError):
         return (f"earlier results not readable completely ({error}; MAX_CALLS {MAX_CALLS} in "
                 ".github/scripts/ui_evidence.py): more runs of this app and test code than one call budget reads, "
                 "so a re-run ends the same way; change the app or the test code, or raise MAX_CALLS (docs/TESTFLIGHT.md)")
-    return f"earlier results not readable completely ({error}); re-run this job when the API answers"
+    return f"earlier results not readable completely ({error}); {again(ui_red)}"
+
+
+def again(ui_red: str, when: str = " when the API answers") -> str:
+    """What helps after the gate could not read something. With a red UI flow (--ui-red) a re-run helps only when
+    this run has no red reported only: earlier_attempts.py holds a re-run after one, and only a new run uploads
+    (docs/TESTFLIGHT.md; second review of Build 53, round 2, N3)."""
+    text = f"re-run this job{when}"
+    if ui_red:
+        text += "; after a red reported only in this run start a new run instead (earlier_attempts.py holds a re-run)"
+    return text
 
 
 def table(decisions: list[dict], running: set[str] | None = None) -> str:
@@ -1126,9 +1202,40 @@ def known_red(decisions: list[dict]) -> tuple[list[str], str]:
     return [d["group"] for d in red], " ".join(text.splitlines())[:900]
 
 
+def ui_flow_check(run_id: int | None, prefix: str, call) -> tuple[list[str], dict[str, str]]:
+    """For `gate --ui-red`: (why this run's UI flow blocks, {group: how its job ended} for the group
+    jobs of the flow). The flow's jobs are the jobs named "<prefix> / ..." (how GitHub names the
+    jobs of a called workflow), each in its latest attempt. A group job (JOB_NAME) is judged by its
+    own result in gate(), also when it was skipped (it was planned here and did not run); every
+    other job of the flow (UI plan, UI build, ...) must have passed or been skipped. No such job
+    listed blocks too (fails closed)."""
+    if not run_id:
+        return [f"{prefix}: no run id (GITHUB_RUN_ID) to read this run's jobs"], {}
+    latest = {}
+    for job in job_list(call, {"id": run_id}):
+        name = job.get("name") or ""
+        if name.startswith(prefix + " / "):
+            mark = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
+            if name not in latest or mark > latest[name][0]:
+                latest[name] = (mark, job)
+    mine = [job for _, job in latest.values()]
+    reds, here = [], {}
+    for job in mine:
+        ended = job.get("conclusion") or job.get("status") or "unknown"
+        match = JOB_NAME.search(job["name"])
+        if match:
+            here[match.group(1)] = ended
+        elif ended not in ("success", "skipped"):
+            reds.append(f"{job['name']}: {ended} in this run")
+    if not mine:
+        reds.append(f"{prefix}: none of its jobs listed for run {run_id}")
+    return reds, here
+
+
 def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = False,
          now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False,
-         smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False) -> int:
+         smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False,
+         ui_red: str = "") -> int:
     """`stress` ("<photos>-<minutes>", e.g. 10000-15): the stress pass of that size must be green
     for this app and its stress test fingerprint too (the owner's decision of 20.11.2026, 17:20:
     TestFlight takes the pass before the merge by content); `stress_only`: no UI group checked
@@ -1138,7 +1245,14 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     empty .github/ui-report-only.json or the owner's release of every entry (1.12.2026, E30-15);
     `core`: core-macos belongs to this run (ui.yml's full verdict, A75): green when its job in this
     run is green in every attempt (it ran here), or, when the plan reused it, a green for exactly
-    this key exists and no red at all."""
+    this key exists and no red at all.
+    `ui_red`: the UI flow of this TestFlight run ended red; its caller job's name ("UI flow", or "UI
+    smoke test (fast gate)"). Only a red that .github/ui-report-only.json covers may stand then
+    (Build 53, 2.12.2026; second review, S1: else a red without an entry, a simulator that did not
+    boot or a red UI build, let an older green of the same group upload): every other job of that
+    flow must have passed or been skipped (ui_flow_check), and a group whose job ran in it is
+    decided by this run's job alone (green or reported), never by a green of another run; a red
+    of its key anywhere still blocks."""
     tree, groups, app = current(tree)
     names = groups.names()
     chosen = only.split()
@@ -1177,14 +1291,29 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                                            "by a shared change' may miss them"))
     except (ApiError, KeyError) as error:
         print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
-        text = unreadable(error) if isinstance(error, ApiError) else \
-            f"earlier results not readable completely ({error}); re-run this job when the API answers"
+        text = unreadable(error, ui_red) if isinstance(error, ApiError) else \
+            f"earlier results not readable completely ({error}); {again(ui_red)}"
         print(earlier_attempts.command("error", "UI gate", text))
         return 1
+    flow_reds, judged, planned = [], entries, {}
+    if ui_red:
+        try:
+            flow_reds, planned = ui_flow_check(run_id, ui_red, call)
+        except (ApiError, KeyError) as error:
+            print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
+            print(earlier_attempts.command("error", "UI gate", unreadable(error, ui_red) if isinstance(error, ApiError) else
+                                           f"the jobs of this run are not readable ({error}); {again(ui_red, '')}"))
+            return 1
+        expected = set(checked) | ({ui_groups.SMOKE_GROUP} if smoke_only else set())
+        flow_reds += [f"{ui_red}: the job of group {g}, which this gate does not check, ended {planned[g]} in this run"
+                      for g in sorted(set(planned) - expected) if planned[g] not in ("success", "skipped")]
+        # A group whose job was planned here: a green of another run no longer stands for it (S1).
+        judged = [e for e in entries if not (e["group"] in planned and e["result"] in ("green", "reported")
+                                             and e["run_id"] != run_id)]
     print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
-    decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in checked]
+    decisions = [decide_mode(n, app, groups, judged, verifier, quick) for n in checked]
     if smoke_only:
-        decisions.append(decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), entries, verifier))
+        decisions.append(decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), judged, verifier))
     elif not stress_only:
         decisions += smoke_red(app, groups, entries, verifier)
     if size:
@@ -1198,7 +1327,11 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
     expired, unreleased = report_only_notes(now, testers)
-    parts, blocked = [], bool(unreleased)
+    parts, blocked = [], bool(unreleased) or bool(flow_reds)
+    for note in flow_reds:
+        parts.append(note)
+        print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "
+                                       ".github/ui-report-only.json covers may stand (Build 53, second review S1)."))
     for note in expired:
         print(earlier_attempts.command("warning", "UI report only expired", note))
     for note in unreleased:
@@ -1208,7 +1341,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         if d["state"] == "green":
             e = d["evidence"]
             here = e["run_id"] == run_id
-            parts.append(f"{d['group']} {'here' if here else 'reused from run %s (%s)' % (e['run_id'], e['sha'][:7])}")
+            parts.append(f"{d['group']} {'here' if here else 'reused from run %s (%s)' % (e['run_id'], e['sha'][:7])}"
+                         # The tag of a TestFlight build says it too (Build 53, 2.12.2026: a red that the list
+                         # covers no longer skips the gate, so a build can rest on it).
+                         + (" (red, reported only)" if e["result"] == "reported" else ""))
             if not here:
                 print(earlier_attempts.command("notice", f"{label} reused",
                                                f"green for this app and test code in {e['url']}"))
@@ -1225,7 +1361,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                    + (f" Of these, {', '.join(e['url'] for e in gone)}: GitHub has no log of it (deleted or never stored) "
                       "and the job kept no output, so whether a test failed there cannot be checked any more; it counts "
                       "as red until the app or the test changes." if gone else "")
-                   if d["state"] == "red" else f"no green {mode} result for this app and this test code")
+                   if d["state"] == "red" else
+                   f"its job in this run ended {planned[d['group']]} without a green result; with a red UI flow a green "
+                   "of another run does not stand in for it (Build 53, second review S1)" if d["group"] in planned else
+                   f"no green {mode} result for this app and this test code")
             parts.append(f"{d['group']} {d['state']}")
             print(earlier_attempts.command("error", label, why))
     for note in flaky:
@@ -1381,6 +1520,9 @@ def main(argv: list[str] | None = None) -> int:
                         "every entry released by the owner (testers_ok)")
     g.add_argument("--core", action="store_true",
                    help="core-macos belongs to this run (ui.yml's full verdict): green here, or reused for exactly its key")
+    g.add_argument("--ui-red", default="",
+                   help="TestFlight: this run's UI flow ended red; the name of its caller job (\"UI flow\" or \"UI smoke test "
+                        "(fast gate)\"): only a red the report-only list covers may stand, groups that ran here count only here")
     sp = sub.add_parser("stress-plan")
     sp.add_argument("--photos", required=True)
     sp.add_argument("--minutes", required=True)
@@ -1409,8 +1551,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.core and (args.smoke_only or args.stress_only or args.quick):
         print("::error title=UI gate::--core is for a full run with core-macos: not with --smoke-only, --stress-only or --quick")
         return 1
+    if args.ui_red and (args.pr or args.quick or args.core or args.stress_only):
+        print("::error title=UI gate::--ui-red is for TestFlight's gate only: not with --pr, --quick, --core or --stress-only")
+        return 1
     return gate(run_id, quick=args.quick, only=args.groups, stress=args.stress.strip(), stress_only=args.stress_only,
-                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core)
+                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core, ui_red=args.ui_red.strip())
 
 
 if __name__ == "__main__":

@@ -141,26 +141,70 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 
 /// The library on this simulator against the table (`DemoAnalysis.Table.coverage`), once the demo
 /// library is there in a launch with the argument: every photo with a demo file name is an entry
-/// and every entry is in Photos once, so a seed that drifted from the table ends the app (red).
+/// and every entry is in Photos, so a seed that drifted from the table ends the app (red). A photo
+/// that is there twice it does not see (second review of A100 1a-1c, round 2, N2; `count` does).
 /// Only the photos whose capture date is one of the table's are read with their file names.
+///
+/// Its steps go into the UI test's watch file (`UITestLifecycle.demoSteps`): begun, the photos
+/// fetched, every hundredth one read with its file name, its result: "ok", or "refused" just before
+/// the refusal ends the app, so the test fails there and does not read an end first (BEFUNDE Z44;
+/// second review of A100 1a-1c, K2: "demo-check-end" came before the refusal). Since this check came
+/// (S4, 30.11.2026) a group's first preparation took 279 to 678 s (180 to 309 s before; 279 s and
+/// 678 s within one run, so the Mac's load counts much), and in night run 46722226192 the seed of
+/// test3 had not ended after 600 s. The steps then showed where (UI run 46775196128): between the
+/// fetch and the hundredth photo read, 437 s in contrast and 217 s in flow-full, then 1 to 5 s for
+/// the rest; 3 s in flow-other. So it runs once per run (A100 1a, `UITestSupport.checksDemoLibrary`):
+/// what it compares is the same on every simulator of a run.
 enum AnalysedLibraryCheck {
     static func run(_ table: DemoAnalysis.Table) async {
+        let watch = MainThreadWatch.shared
+        watch.noteLoadStep("demo-check-begin")
         let refusal = await Task.detached(priority: .utility) { () -> DemoAnalysis.Refusal? in
             let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })
             let options = PHFetchOptions()
             options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
             let result = PHAsset.fetchAssets(with: options)
+            watch.noteLoadStep("demo-check-fetched-\(result.count)")
             var snapshots: [AssetSnapshot] = []
             result.enumerateObjects { asset, _, _ in
                 guard let date = asset.creationDate else { return }
                 let second = Int(date.timeIntervalSince1970.rounded())
                 guard seconds.contains(second) || seconds.contains(second - 1) || seconds.contains(second + 1) else { return }
                 autoreleasepool { snapshots.append(PhotoKitLibrary.snapshot(asset, withResources: true)) }
+                if snapshots.count % 100 == 0 { watch.noteLoadStep("demo-check-read-\(snapshots.count)") }
             }
             return table.coverage(of: snapshots)
         }.value
-        if let refusal { AnalysedLibraryAnalyzer.refuse(refusal, "library") }
+        if let refusal {
+            watch.noteLoadStep("demo-check-refused")
+            AnalysedLibraryAnalyzer.refuse(refusal, "library")
+        }
+        watch.noteLoadStep("demo-check-ok")
         NSLog("UITEST_ANALYSED_LIBRARY library holds every one of the %@ demo photos", "\(table.entries.count)")
+    }
+
+    /// The photos at the table's capture dates, in every launch with the analysed library that does
+    /// not run the whole check (`run`, once per run): "demo-count-<photos>-of-<entries>" in the watch
+    /// file. A seed that a test's end broke off is written again from its start by the next launch,
+    /// and its photos are then in Photos twice. The whole check never saw that (its entries are a
+    /// set); this count is the first that does: 240 of 240 as written, more with a batch twice
+    /// (second review of 1a-1c, K5, and its round 2, N2). Fast: no file names are read. Started
+    /// without waiting for it (N1). Reported only, until a full run shows that both numbers match
+    /// in every group (docs/TEST_PLAN.md, "Einmal je Lauf").
+    static func count(_ table: DemoAnalysis.Table) async {
+        let found = await Task.detached(priority: .utility) { () -> Int in
+            let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+            var matches = 0
+            PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+                guard let date = asset.creationDate else { return }
+                let second = Int(date.timeIntervalSince1970.rounded())
+                if seconds.contains(second) || seconds.contains(second - 1) || seconds.contains(second + 1) { matches += 1 }
+            }
+            return matches
+        }.value
+        MainThreadWatch.shared.noteLoadStep("demo-count-\(found)-of-\(table.entries.count)")
     }
 }
 #endif

@@ -1,7 +1,7 @@
 # TEMPORARY (BAU-LISTE B3, 2.12.2026): proves wait_build.py and the job graph of ui.yml on GitHub with Linux runners
 # only (no Mac minutes) before the full second check; removed again before the pull request is ready. Jobs named as in
 # ui.yml. A head commit with "b3-red" fails the build in attempt 1 after it started (red case); "Re-run failed jobs"
-# then runs the build again green while "UI build has a Mac" is carried over (rerun case).
+# then runs the build again green while "UI build has a Mac" is carried over (rerun case). Green case: run 46920754055.
 name: B3 proof (Linux only, temporary)
 on:
   push:

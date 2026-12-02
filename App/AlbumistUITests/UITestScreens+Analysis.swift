@@ -30,13 +30,13 @@ extension UITestScreens {
             let done = app.buttons["analysis.summary.done"]
             if done.exists { return true }
             let row = line(app)
-            guard row.waitForExistence(timeout: timeout) else {
+            guard row.waitUntilExists(timeout: timeout) else {
                 print("UI_FACT no analysis line (analysis.summary, analysis.finished) to open the sheet \"Analyse\"")
                 return false
             }
             Cards.reach(row, in: app)
             row.tap()
-            return done.waitForExistence(timeout: timeout)
+            return done.waitUntilExists(timeout: timeout)
         }
 
         /// Closes the sheet "Analyse" if it is open.
@@ -83,7 +83,7 @@ extension UITestScreens {
         /// `readFailed`, never complete (it was, while `try?` gave nil).
         static func counts(_ app: XCUIApplication, wait: TimeInterval = 3) -> Counts? {
             let row = line(app)
-            guard row.waitForExistence(timeout: wait) else { return nil }
+            guard row.waitUntilExists(timeout: wait) else { return nil }
             let read = snapshot(of: row)
             if read.gone { return nil }
             guard let shot = read.shot else {
@@ -102,7 +102,7 @@ extension UITestScreens {
             // "58 von 246 Fotos analysiert" or "Analyse fertig": the sheet says how far, and what
             // could not be read.
             // Open, and its (German) headline there: the counts are read from it.
-            guard openSheet(app), headline(app).waitForExistence(timeout: 10) else {
+            guard openSheet(app), headline(app).waitUntilExists(timeout: 10) else {
                 closeSheet(app)
                 print("UI_FACT analysis: '\(lineLabel)' and the sheet \"Analyse\" did not open")
                 return Counts(label: lineLabel, analyzed: 0, photos: 0, unreadable: 0, loads: lineLoads, readFailed: true)
@@ -137,7 +137,7 @@ extension UITestScreens {
         static func checkAgain(_ app: XCUIApplication, _ what: String,
                                file: StaticString = #filePath, line: UInt = #line) -> Bool {
             let again = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Neu prüfen"))
-            guard openSheet(app), again.firstMatch.waitForExistence(timeout: 5) else {
+            guard openSheet(app), again.firstMatch.waitUntilExists(timeout: 5) else {
                 closeSheet(app)
                 print("UI_STEP_MISSING \(what): no \"Neu prüfen\" in the sheet \"Analyse\"")
                 XCTFail("\(what): no \"Neu prüfen\" in the sheet \"Analyse\"", file: file, line: line)

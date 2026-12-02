@@ -60,9 +60,9 @@ extension FrameUITests {
     /// none left (as in AlbumistFlowUITests.test1b).
     private func unsortedPhotos() -> XCUIElementQuery {
         let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
-        if !photos.firstMatch.waitForExistence(timeout: 10) {
+        if !photos.firstMatch.waitUntilExists(timeout: 10) {
             UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "uncertain photos for the long press")
-            _ = photos.firstMatch.waitForExistence(timeout: 10)
+            _ = photos.firstMatch.waitUntilExists(timeout: 10)
         }
         return photos
     }
@@ -92,8 +92,12 @@ extension FrameUITests {
         guard closeMenu(notNow, pressed: pressed, items: [notNow.frame], "card menu closed by a tap beside it") else { return }
         let same = app.descendants(matching: .any).matching(identifier: identifier)
             .containing(NSPredicate(format: "identifier == %@ AND label == %@", "photoCard.body", name)).firstMatch
-        XCTAssertTrue(same.waitForExistence(timeout: 5), "After closing its menu the card '\(name)' is gone")
-        XCTAssertFalse(app.sheets.firstMatch.exists || app.alerts.firstMatch.exists, "Closing the card's menu left a question or a sheet")
+        XCTAssertTrue(same.waitUntilExists(timeout: 5), "After closing its menu the card '\(name)' is gone")
+        // A sheet or question that the tap beside the menu set off late: watched for a second, as XCTest's own wait
+        // gave it before A100 1c (second review of 1a-1c, M1).
+        UITestWait.never("closing the card's menu leaves no question or sheet", for: 1) {
+            app.sheets.firstMatch.exists || app.alerts.firstMatch.exists
+        }
     }
 
     /// A photo of "Unsortiert": it lifts with its three items, and "Ansehen" opens it large.

@@ -162,6 +162,35 @@ class RealRunTests(unittest.TestCase):
         self.assertEqual(api.calls[-1], ("actions/workflows/418308114/runs", {"per_page": 20}))
         self.assertNotIn("pulls/", " ".join(api.paths()))
 
+    def test_c_with_the_ui_gate_red_by_the_lost_job_it_is_restarted_too(self):
+        # Since Build 53 (2.12.2026) testflight.yml runs its UI gate after a red UI flow too (--ui-red): the group without
+        # a runner has no green of this run, so the gate is red. It only judges recorded results, so it does not stop the
+        # restart (second review round 1, M1 a); a red test keeps its own group job red, which does.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        gate = api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)
+        api.answers[f"check-runs/{gate['id']}/annotations"] = [
+            {"annotation_level": "failure", "title": "UI accessibility", "message": "its job in this run ended cancelled "
+             "without a green result; with a red UI flow a green of another run does not stand in for it"}]
+        gate.update(
+            conclusion="failure", started_at="2026-11-30T16:36:00Z", completed_at="2026-11-30T16:37:00Z",
+            steps=[{"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T16:36:00Z"},
+                   {"name": "UI groups green for this app and test code", "status": "completed", "conclusion": "failure",
+                    "started_at": "2026-11-30T16:36:10Z"}])
+        lost = "UI flow / UI accessibility (small iPhone) [accessibility app 57820ccb7359 tests 06f73678da8f]"
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "TestFlight", REQUEUED, (lost,)))
+        # With a red test in another group the run is not restarted, gate or not.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        other = next(j for j in api.jobs() if j["name"].startswith("UI flow / ") and "[" in j["name"] and j["name"] != lost
+                     and j["conclusion"] == "success")
+        other.update(conclusion="failure", steps=[
+            {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T15:20:00Z"},
+            {"name": "Run UI tests", "status": "completed", "conclusion": "failure", "started_at": "2026-11-30T15:25:00Z"}])
+        decision = decide(api)
+        self.assertFalse(decision.requeue)
+        self.assertIn(other["name"], decision.reason)
+
     def test_d_a_red_contrast_test_is_never_restarted(self):
         # PR #53 at 87828a0b: contrast red in "Run UI tests" (Z27). Nothing after the job list is read.
         api = Api(D)

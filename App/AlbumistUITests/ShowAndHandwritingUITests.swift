@@ -7,9 +7,12 @@ import UIKit
 ///
 /// A class of its own, in the UI group "device" since 28.11. (`.github/ui-groups.json`; before in
 /// "flow-other"), after the device-condition tests (XCTest runs the classes in alphabetical
-/// order, and the tests of a class too; test10 before it gives the photo access back). Each test brings the
-/// app to an onboarded, analysed demo library by itself (`prepare`). Test 1 rebuilds the
-/// database twice, without the backup copy: the tests after it find every suggestion open.
+/// order, and the tests of a class too; test10 before it gives the photo access back). Test 4 runs
+/// in "flow-full" since 2.12. (A100 1d), after the speed report. Each test brings the app to an
+/// onboarded, analysed demo library by itself (`prepare`), which does not reset the library.
+/// Test 1 rebuilds the database twice, without the backup copy: the tests after it find every
+/// suggestion open. Test 3 needs that (open trip suggestions), so it stays in "device": in
+/// "flow-full" the flow's test1 applies every trip first.
 /// Tests 3 and 4, the "Handschrift" half (DS-11), are an extension of this class in
 /// `ShowAndHandwritingUITests+Handwriting.swift`; the helpers it uses are internal.
 ///
@@ -26,8 +29,9 @@ final class ShowAndHandwritingUITests: XCTestCase {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
+        // test1 and test2 keep the app's animations (`UITestMotion`: the 100 %, the sorting show).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
-            + UITestStalls.arguments(besides: extra) + extra
+            + UITestStalls.arguments(besides: extra) + extra + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 
@@ -71,7 +75,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -177,7 +181,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
                 end.celebrated = end.celebrated || finished.exists
                 return end.celebrated || moment.exists
             }
-            end.moment = moment.waitForExistence(timeout: 5)
+            end.moment = moment.waitUntilExists(timeout: 5)
         }
         end.celebrated = end.celebrated || finished.exists
         print("UI_TIMING \(what) \(end.seconds) s (its Pause seen: \(ran))")

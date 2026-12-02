@@ -1,0 +1,41 @@
+[
+ {
+  "number": 70,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-i7kexo",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  }
+ },
+ {
+  "number": 66,
+  "draft": false,
+  "user": {
+   "login": "fuxinger"
+  },
+  "head": {
+   "ref": "claude/project-thread-14rnoj",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  }
+ },
+ {
+  "number": 32,
+  "draft": false,
+  "user": {
+   "login": "dependabot[bot]"
+  },
+  "head": {
+   "ref": "dependabot/github_actions/actions-d91c3a4ac1",
+   "repo": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  }
+ }
+]

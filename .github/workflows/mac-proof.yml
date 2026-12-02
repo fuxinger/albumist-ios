@@ -35,7 +35,7 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests' }}
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmAimProofTests/testWhereAppleAims' }}
   MARKER: ${{ inputs.marker || 'STATION_' }}
   # Fourth proof (2.12.2026): the map's sheet and X from Fuchs' iPhone test (I-05, I-06), a UI test.
   SCHEME: Albumist

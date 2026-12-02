@@ -58,19 +58,29 @@ enum UITestOnboarding {
     /// 46775196128), and what it compares is the same on every simulator of a run.
     static let checkDemoLibrary = "-AlbumistUITestCheckDemoLibrary"
 
-    /// The check of `checkDemoLibrary` ended in the app's current launch (its watch file, the
+    /// The check of `checkDemoLibrary` passed in the app's current launch (its watch file, the
     /// default `UITestStalls.path`), within `timeout`: after a seed in this launch it ended before
     /// the seed did; in a launch into a library seeded before it runs beside the test. Red when it
-    /// did not end; a refusal of the check ends the app, which fails the test as well.
+    /// did not pass: refused (the app writes it, then ends), not ended in time, or the watch file is
+    /// gone. The file goes when `demoLibraryCreated` reports at its time limit, and the check can
+    /// then never be read: red at once instead of 900 s more (second review of A100 1a-1c, K6).
     static func expectDemoLibraryChecked(in test: String, timeout: TimeInterval = 900) {
         let started = Date()
-        let ended = UITestWait.holds(timeout: timeout, interval: 2) {
-            UITestLifecycle.demoCheckEnded((try? String(contentsOfFile: UITestStalls.path, encoding: .utf8)) ?? "")
+        var result: Bool?
+        var gone = false
+        _ = UITestWait.holds(timeout: timeout, interval: 2) {
+            gone = !FileManager.default.fileExists(atPath: UITestStalls.path)
+            result = UITestLifecycle.demoCheckResult((try? String(contentsOfFile: UITestStalls.path, encoding: .utf8)) ?? "")
+            return gone || result != nil
         }
-        print(ended ? "UI_STEP_OK \(test) demo library checked against the table (once per run)"
-                    : "UI_STEP_MISSING \(test) demo library checked against the table (once per run)")
+        let step = "\(test) demo library checked against the table (once per run)"
+        switch result {
+        case true?: print("UI_STEP_OK \(step)")
+        case false?: print("UI_STEP_MISSING \(step): refused, the app ends (UITEST_ANALYSED_LIBRARY)")
+        case nil: print("UI_STEP_MISSING \(step): \(gone ? "the app's watch file is gone" : "no result within \(Int(timeout)) s")")
+        }
         print("UI_TIMING demo library check seen after \(Int(Date().timeIntervalSince(started))) s")
-        XCTAssertTrue(ended, "\(test): the check of the demo library against the table (once per run, A100) did not end")
+        XCTAssertEqual(result, true, "\(test): the check of the demo library against the table (once per run, A100) did not pass")
     }
 
     /// AlbumistFlowUITests.test1_FullFlow.

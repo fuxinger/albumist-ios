@@ -251,7 +251,8 @@ final class AlbumistSearchUITests: XCTestCase {
         let hits = search("search.result").waitUntilExists(timeout: 10)
         print(hits ? "UI_STEP_OK search results Italien 2022" : "UI_STEP_MISSING search results Italien 2022")
         XCTAssertTrue(hits, "Italien 2022 found nothing")
-        XCTAssertTrue(search("search.count").exists, "No hit count for Italien 2022")
+        // The count may follow the hits by a moment (the quick look of A100 1c; second review of 1a-1c, M2).
+        XCTAssertTrue(search("search.count").waitUntilExists(timeout: 3), "No hit count for Italien 2022")
         audit("search chips")
 
         // 2. Country and month ("Portugal April") left the UI test: the chips look as in 1, and

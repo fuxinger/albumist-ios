@@ -115,29 +115,48 @@ struct AnalysedLibrarySourceTests {
 
     /// A100 1a (2.12.2026): the library is checked against the table once per run. The check runs
     /// only in a launch that passes `-AlbumistUITestCheckDemoLibrary` beside the analysed library,
-    /// and only AccessibilityUITests test6 passes it (group contrast: every full run, both TestFlight
-    /// gates, the night), in its first launch, and fails when the check did not end. Until then
-    /// every launch with the analysed library ran it: 442 s of the contrast group's seed and 223 s in
-    /// a launch of flow-full in UI run 46775196128, where flow-other's took 3 s.
+    /// and only AccessibilityUITests test6 passes it (group contrast: every full run of a pull request
+    /// and both TestFlight gates; the nightly run starts only large-library), in its first launch, and
+    /// fails when the check did not pass. Until then every launch with the analysed library ran it:
+    /// 442 s of the contrast group's seed and 223 s in a launch of flow-full in UI run 46775196128,
+    /// where flow-other's took 3 s. The other launches with the analysed library count the photos at
+    /// the table's dates only (`AnalysedLibraryCheck.count`, second review of 1a-1c, K5).
     @Test func theLibraryIsCheckedOncePerRun() throws {
         // The switch: the analysed library and the argument (both only in a debug build's UI run).
         let switches = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
         #expect(AppSource.code(switches, keepStrings: true)
             .contains("static let checksDemoLibrary = analysedLibrary && flag(\"-AlbumistUITestCheckDemoLibrary\")"))
         // Every call of the check in the app asks for the switch first.
-        var calls: [String] = []
-        for file in AppSource.swiftFiles(under: "App/Albumist") {
-            let lines = AppSource.code(try AppSource.read(file)).components(separatedBy: "\n")
-            for (index, line) in lines.enumerated() where line.contains("AnalysedLibraryCheck.run(") {
-                let condition = line.contains("if ") || index == 0 ? line : lines[index - 1]
-                calls.append(file + ": " + condition.trimmingCharacters(in: .whitespaces))
-            }
-        }
+        let calls = try Self.conditionedCalls(of: "AnalysedLibraryCheck.run(")
         let guarded = ["App/Albumist/Platform/DemoLibrary.swift: "
                        + "if UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }",
                        "App/Albumist/Platform/UITestSwitches.swift: if checksDemoLibrary, !emptyLibrary, seededBefore {"]
         #expect(calls == guarded, "\(calls)")
+        // ... and every count of the photos at the table's dates asks for the other side of it.
+        let counts = try Self.conditionedCalls(of: "AnalysedLibraryCheck.count(")
+        let others = ["App/Albumist/Platform/DemoLibrary.swift: if UITestSupport.analysedLibrary, !UITestSupport.checksDemoLibrary "
+                      + "{ await AnalysedLibraryCheck.count(Self.analysisTable()) }",
+                      "App/Albumist/Platform/UITestSwitches.swift: if analysedLibrary, !checksDemoLibrary, !emptyLibrary, seededBefore {"]
+        #expect(counts == others, "\(counts)")
+    }
 
+    /// Each line of the app that calls `call`, with the condition it stands under: the line itself when it
+    /// has an `if`, else the line before.
+    static func conditionedCalls(of call: String) throws -> [String] {
+        var calls: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist") {
+            let lines = AppSource.code(try AppSource.read(file)).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains(call) {
+                let condition = line.contains("if ") || index == 0 ? line : lines[index - 1]
+                calls.append(file + ": " + condition.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        return calls
+    }
+
+    /// The UI tests' side of `theLibraryIsCheckedOncePerRun`: one test asks for the check, in a group of
+    /// every full run of a pull request, and waits for the app's line.
+    @Test func oneUITestAsksForTheCheckAndWaitsForIt() throws {
         // The UI tests: one file passes the argument, the accessibility test of the group contrast.
         let onboarding = try AppSource.read("App/AlbumistUITests/UITestOnboarding.swift")
         #expect(AppSource.code(onboarding, keepStrings: true).contains("static let checkDemoLibrary = \"-AlbumistUITestCheckDemoLibrary\""))
@@ -164,15 +183,20 @@ struct AnalysedLibrarySourceTests {
             order.append(try #require(test.range(of: needle), "\(needle) in \(test)"))
         }
         #expect(zip(order, order.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound }, "\(test)")
-        // ... and that test runs in the group contrast, in every full run of a pull request.
+        // ... and that test runs in the group contrast, in every full run of a pull request: a group
+        // with "pull_requests": false would take the check out of them (second review of 1a-1c, K8).
         let groups = try AppSource.read(".github/ui-groups.json")
-        #expect(groups.contains("\"group\": \"contrast\""))
-        #expect(groups.contains("\"only\": \"AccessibilityUITests/test6_MainScreensAuditedOnce\""))
+        let table = try #require(try JSONSerialization.jsonObject(with: Data(groups.utf8)) as? [String: Any])
+        let contrast = try #require((table["groups"] as? [[String: Any]])?.first { $0["group"] as? String == "contrast" })
+        #expect(contrast["only"] as? String == "AccessibilityUITests/test6_MainScreensAuditedOnce")
+        #expect(contrast["pull_requests"] == nil || contrast["pull_requests"] as? Bool == true, "\(contrast)")
 
         // The wait: the app's own line in the watch file, as long as the seed's wait, red without it.
         let expect = AppSource.code(try #require(AppSource.body(of: "static func expectDemoLibraryChecked(", in: onboarding)))
         #expect(AppSource.code(onboarding).contains("static func expectDemoLibraryChecked(in test: String, timeout: TimeInterval = 900) {"))
-        for needle in ["UITestLifecycle.demoCheckEnded(", "UITestStalls.path", "XCTAssertTrue(ended,"] {
+        // Red at once when the app refused or its watch file is gone (second review of 1a-1c, K2, K6).
+        for needle in ["UITestLifecycle.demoCheckResult(", "UITestStalls.path", "FileManager.default.fileExists(atPath: UITestStalls.path)",
+                       "return gone || result != nil", "XCTAssertEqual(result, true,"] {
             #expect(expect.contains(needle), "\(needle)")
         }
     }
@@ -188,8 +212,8 @@ struct AnalysedLibrarySourceTests {
         var order: [Range<String.Index>] = []
         for needle in ["noteLoadStep(\"demo-check-begin\")", "Task.detached(", "PHAsset.fetchAssets(with: options)",
                        "noteLoadStep(\"demo-check-fetched-\\(result.count)\")", "PhotoKitLibrary.snapshot(asset, withResources: true)",
-                       "noteLoadStep(\"demo-check-read-\\(snapshots.count)\")", "noteLoadStep(\"demo-check-end\")",
-                       "AnalysedLibraryAnalyzer.refuse("] {
+                       "noteLoadStep(\"demo-check-read-\\(snapshots.count)\")", "noteLoadStep(\"demo-check-refused\")",
+                       "AnalysedLibraryAnalyzer.refuse(", "noteLoadStep(\"demo-check-ok\")"] {
             order.append(try #require(checkCode.range(of: needle), "\(needle) in \(check)"))
         }
         #expect(zip(order, order.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound }, "\(check)")

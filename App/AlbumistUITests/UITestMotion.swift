@@ -20,6 +20,10 @@ enum UITestMotion {
         "AlbumistFlowUITests/test1_FullFlow",
         // The video plays in the photo view, and a pull closes it.
         "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+        // The tap-through sweep, at night and before uploads only (large-library): taps during a
+        // transition and hangs in an animation, which no other test sees since A100 1b (second
+        // review of 1a-1c, K3; it costs a pull request's run nothing).
+        "AlbumistFlowUITests/test3_TapThroughSweep",
         // The first analysis' 100 % once, and the sorting show's count while it runs.
         "ShowAndHandwritingUITests/test1_FirstFullAnalysisShowsItsHundredPercentOnce",
         "ShowAndHandwritingUITests/test2_SortingShowCountsThePhotosItSorts",

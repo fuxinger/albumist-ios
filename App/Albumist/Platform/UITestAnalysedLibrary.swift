@@ -145,7 +145,9 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 /// Only the photos whose capture date is one of the table's are read with their file names.
 ///
 /// Its steps go into the UI test's watch file (`UITestLifecycle.demoSteps`): begun, the photos
-/// fetched, every hundredth one read with its file name, ended (BEFUNDE Z44). Since this check came
+/// fetched, every hundredth one read with its file name, its result: "ok", or "refused" just before
+/// the refusal ends the app, so the test fails there and does not read an end first (BEFUNDE Z44;
+/// second review of A100 1a-1c, K2: "demo-check-end" came before the refusal). Since this check came
 /// (S4, 30.11.2026) a group's first preparation took 279 to 678 s (180 to 309 s before; 279 s and
 /// 678 s within one run, so the Mac's load counts much), and in night run 46722226192 the seed of
 /// test3 had not ended after 600 s. The steps then showed where (UI run 46775196128): between the
@@ -172,9 +174,34 @@ enum AnalysedLibraryCheck {
             }
             return table.coverage(of: snapshots)
         }.value
-        watch.noteLoadStep("demo-check-end")
-        if let refusal { AnalysedLibraryAnalyzer.refuse(refusal, "library") }
+        if let refusal {
+            watch.noteLoadStep("demo-check-refused")
+            AnalysedLibraryAnalyzer.refuse(refusal, "library")
+        }
+        watch.noteLoadStep("demo-check-ok")
         NSLog("UITEST_ANALYSED_LIBRARY library holds every one of the %@ demo photos", "\(table.entries.count)")
+    }
+
+    /// The photos at the table's capture dates, in every launch with the analysed library that does
+    /// not run the whole check (`run`, once per run): "demo-count-<photos>-of-<entries>" in the watch
+    /// file. A seed that a test's end broke off is written again from its start by the next launch,
+    /// and its photos are then in Photos twice; since A100 1a only the whole check saw that (second
+    /// review of 1a-1c, K5). Fast: no file names are read. Reported only, until a full run shows that
+    /// both numbers match in every group (docs/TEST_PLAN.md, "Einmal je Lauf").
+    static func count(_ table: DemoAnalysis.Table) async {
+        let found = await Task.detached(priority: .utility) { () -> Int in
+            let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+            var matches = 0
+            PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+                guard let date = asset.creationDate else { return }
+                let second = Int(date.timeIntervalSince1970.rounded())
+                if seconds.contains(second) || seconds.contains(second - 1) || seconds.contains(second + 1) { matches += 1 }
+            }
+            return matches
+        }.value
+        MainThreadWatch.shared.noteLoadStep("demo-count-\(found)-of-\(table.entries.count)")
     }
 }
 #endif

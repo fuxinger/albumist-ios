@@ -2080,8 +2080,10 @@ class SleepRuleTests(unittest.TestCase):
     # AlbumistFlowUITests 15 since 25.11.: the welcome's screenshot waits for its entrance (the
     # icon, the headline and the promises come in about 1.2 s after "Los geht's"; UI run
     # 45567033486 showed an empty page above the button).
+    # WorldMapUITests 1 since 2.12. (A100 1c, second review of 1a-1c, K4): five screenshots of the map, which keeps
+    # its animations, a second after their wait began, as XCTest's own wait gave them before 1c.
     AT_LEAST = {"AccessibilityUITests.swift": 1, "DeviceConditionUITests.swift": 1,
-                "AlbumistFlowUITests.swift": 15}
+                "AlbumistFlowUITests.swift": 15, "WorldMapUITests.swift": 1}
     # Long sleeps (3 s or more, or a computed length) without a "// pacing:" note, per file:
     # the ones still standing in for a state. None left since the condition waits of
     # UITestWait.swift; a new one fails test_a_long_sleep_is_pacing_and_says_so.

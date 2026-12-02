@@ -283,6 +283,10 @@ extension UITestSupport {
         if checksDemoLibrary, !emptyLibrary, seededBefore {
             await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
         }
+        // The other launches with the analysed library count the photos only (K5 of its second review).
+        if analysedLibrary, !checksDemoLibrary, !emptyLibrary, seededBefore {
+            await AnalysedLibraryCheck.count(DemoLibrary.analysisTable())
+        }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)
             NSLog("UITEST_LARGE_LIBRARY create-only launch done (added: %@)", added ? "yes" : "no")

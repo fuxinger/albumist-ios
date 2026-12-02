@@ -1221,7 +1221,8 @@ final class DeviceConditionUITests: XCTestCase {
         let screen = askAgain.waitUntilExists(timeout: 20)
         print(screen ? "UI_STEP_OK no-access screen after access reset" : "UI_STEP_MISSING no-access screen after access reset")
         XCTAssertTrue(screen, "Resetting photo access did not bring the \"Kein Zugriff\" screen")
-        XCTAssertFalse(button("Los geht").exists, "The introduction starts again after access was taken away")
+        // Watched for a second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1).
+        UITestWait.never("the introduction does not start again after access was taken away", for: 1) { button("Los geht").exists }
         if screen {
             // The screen's explanation, for the screenshot (asserted after the denial below).
             _ = UITestWait.holds(timeout: 5) { anything("Kein Zugriff auf deine Fotos").exists }
@@ -1337,8 +1338,10 @@ final class DeviceConditionUITests: XCTestCase {
         print(status ? "UI_STEP_OK empty status" : "UI_STEP_MISSING empty status")
         if !status { print("UI_FACT empty overview: \(allLabels(app.scrollViews.firstMatch))") }
         XCTAssertTrue(status, "The overview does not say that there is nothing to sort")
-        XCTAssertFalse(anything("0 von 0 sortiert").exists, "An empty library shows the sorted ring instead of saying why")
-        XCTAssertTrue(anything("Analyse aktuell").exists, "The analysis card of an empty library is not calm")
+        XCTAssertTrue(anything("Analyse aktuell").waitUntilExists(timeout: 2), "The analysis card of an empty library is not calm")
+        // Watched for a second, as XCTest's own wait gave it before A100 1c, and so are the checks below (second
+        // review of 1a-1c, M1).
+        UITestWait.never("an empty library says why, not the sorted ring", for: 1) { anything("0 von 0 sortiert").exists }
         let offers = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@ OR identifier == %@",
             "startPage.all.", "suggestion.card.", "starterSet.create")).firstMatch

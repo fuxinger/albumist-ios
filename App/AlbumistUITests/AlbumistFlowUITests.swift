@@ -798,8 +798,14 @@ final class AlbumistFlowUITests: XCTestCase {
         // The demo library holds 12 trips; "1 Reisen" was a real detection bug.
         let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Deine Welt")).firstMatch
         if teaser.waitUntilExists(timeout: 10) {
+            // The number may follow the button by a moment (the quick look of A100 1c finds the button at once): up
+            // to 5 s for at least 8; a real detection bug ("1 Reisen") stays red (second review of 1a-1c, M2).
+            var trips = 0
+            _ = UITestWait.holds(timeout: 5) {
+                trips = teaser.label.firstMatch(of: #/(\d+) Reise/#).flatMap { Int($0.1) } ?? 0
+                return trips >= 8
+            }
             print("UI_FACT atlas \(teaser.label)")
-            let trips = teaser.label.firstMatch(of: #/(\d+) Reise/#).flatMap { Int($0.1) } ?? 0
             XCTAssertGreaterThanOrEqual(trips, 8, "Too few trips detected in the demo library: \(teaser.label)")
         }
         shot("06-overview"); audit("overview")

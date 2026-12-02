@@ -556,11 +556,14 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   (`UITestMotion.motionTests`, Marke `-AlbumistUITestKeepAnimations` in jedem ihrer Starts): Ablauf test1
   (Bilder mitten in der Sortier-Show, Willkommen) und test1b (Video im Fotobetrachter), Show test1 und test2
   (100 % einmal, Zählung der Show), die Karte (Film, Kameraflug), die Messungen (PerformanceUITests, Gerät
-  test11 und test12). Prüfung (Linux): `UITestMotionTests`, `UITestMotionSourceTests`, Reihenfolge in
-  `test_ui_tests.py`. Erwartet (Schätzung, gemessen ist nichts): je Tipp mit Bildschirmwechsel einige
-  Zehntelsekunden; je vollem Lauf frühestens 0, wahrscheinlich 1–3, spätestens 5 Mac-Minuten, auf dem längsten
-  Weg (flow-other) höchstens 1–2 Minuten. Ob SwiftUI Navigation und Blätter ohne Animation zeigt und XCTest
-  danach weniger wartet, belegt erst der Mac-Kurzbeweis.
+  test11 und test12) und der Durchklick-Test Ablauf test3 (nur nachts und vor Uploads: Tipps während eines
+  Übergangs und Hänger in einer Animation, die seit 1b sonst kein Test mehr sieht; Zweitprüfung 1a–1c, K3).
+  Prüfung (Linux): `UITestMotionTests`, `UITestMotionSourceTests`, Reihenfolge in `test_ui_tests.py`.
+  Mac-Kurzbeweis 46805054840 (2.12.): Nach dem Tipp in die Liste „Alle N“ wartete der Test ohne Animation 406 und
+  512 ms statt 930 und 969 ms; bei den Tabs und dem Einstellungs-Blatt kein klarer Unterschied (eine Runde aus 7
+  Wechseln 14,1–15,0 s ohne, 14,8 s mit Animationen). Die frühere Schätzung von 1–3 Mac-Minuten je Lauf deckt das
+  nicht (dafür bräuchte es 120–360 solche Listenwechsel je Lauf): wahrscheinlich weniger. Gemessen wird im vollen
+  Lauf (Zweitprüfung 1a–1c, M2).
 - **1c, schneller auf Bildschirmelemente warten:** XCTests eigenes Warten auf ein Element (`waitForExistence`,
   ebenso ein `XCTNSPredicateExpectation`) schaut erst rund eine Sekunde nach seinem Beginn nach, dann etwa einmal
   je Sekunde. In den 16 Jobs der vier Läufe dauerten alle 228 solchen Wartezeiten, die `UITestWait` misst,
@@ -569,18 +572,28 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   fertig. Jedes Warten der UI-Tests auf ein Element (`waitUntilExists` an 209 Stellen, `UITestWait.appears`,
   `disappears`, `exists`, `gone`) schaut jetzt sofort und in den ersten drei Sekunden viermal je Sekunde nach,
   danach wartet XCTest wie bisher (`UITestPolling`, `UITestWait+Elements.swift`). Die Pause nach einem Nachsehen
-  ist nie kürzer, als es dauerte: Die Blicke belegen den Hauptthread der App höchstens zur Hälfte. Die festen
-  Pausen bleiben: 53 mit fester Länge (93,5 s, wenn jede einmal läuft), eine berechnete (höchstens 5 s), 17
-  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 36 s), 12 Takte von Abfragen. Jede nennt ihren Grund
-  („pacing:“), und keine steht für einen Zustand, den ein Element oder ein Rahmen zeigt (Ein- und Ausblenden,
-  Kacheln der Karte, Bilder, Zeit nach dem Ende des Prozesses, die Zeit, die ein Tipp hat, um irgendwohin zu
-  führen, der Takt von „mehrmals hintereinander“); Kandidaten nach dem Mac-Kurzbeweis von 1b sind die Pausen
-  vor Bildschirmfotos für Einblendungen in Tests ohne Animation (rund 7 s je Lauf). Prüfung (Linux):
-  `UITestPollingTests`, `UITestPollingSourceTests`. Erwartet (Schätzung): je Warten auf ein Element, das schon da
-  ist, rund 0,9 s weniger; je vollem Lauf frühestens 3, wahrscheinlich 5–8, spätestens 12 Mac-Minuten, auf dem
-  längsten Weg (flow-other) frühestens 1,3, wahrscheinlich 2–3, spätestens 4,5 Minuten. Gezählt sind nur die
-  Tipps mit Uhrzeit (184 je Lauf) und die gemessenen Wartezeiten (57 je Lauf); wie oft die übrigen Stellen
-  warten, steht in keinem Protokoll.
+  ist nie kürzer, als es dauerte: Die Blicke belegen den Hauptthread der App höchstens zur Hälfte. Unter Last
+  dauert eine kurze Frist deshalb länger: Bei 1,5 s je Blick endet `waitUntilExists(timeout: 2)` erst nach rund
+  4,5 s; die Prüfung wird nur langsamer, nie schwächer (Zweitprüfung 1a–1c, K7). Was nicht kommen darf, sieht
+  eine Prüfung eine Sekunde lang an (`UITestWait.never`), so lange, wie XCTests Warten davor ihr Zeit ließ; fünf
+  Stellen sahen seit 1c nur 0,1–0,25 s nach dem Zustand nach (M1: Meldung nach „Widerrufen“, Blatt nach dem
+  Kontextmenü, Willkommen ohne Zugriff, leere Mediathek, Menü der Karte). Werte, die direkt nach dem Warten gelesen
+  werden (Zahl der Reisen, Trefferzahl der Suche), bekommen ihre eigene kurze Frist (M2). Die festen Pausen
+  bleiben: 53 mit fester Länge (93,5 s, wenn jede einmal läuft), eine berechnete (höchstens 5 s), 18
+  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 36 s; eine davon vor fünf Bildschirmfotos der Karte, die
+  ihre Animationen behält: eine Sekunde nach dem Beginn des Wartens, K4), 12 Takte von Abfragen. Jede nennt ihren
+  Grund („pacing:“), und keine steht für einen Zustand, den ein Element zeigt (Ein- und Ausblenden, Kacheln der
+  Karte, Bilder, Zeit nach dem Ende des Prozesses, die Zeit, die ein Tipp hat, um irgendwohin zu führen, der Takt
+  von „mehrmals hintereinander“). Zwölf Pausen „the scroll comes to rest“ warten auf ruhende Rahmen, die
+  `UITestWait.screenAtRest` prüfen könnte (je rund 0,5 s, K8); Kandidaten sind auch die Pausen vor
+  Bildschirmfotos für Einblendungen in Tests ohne Animation (rund 7 s je Lauf). Prüfung (Linux):
+  `UITestPollingTests`, `UITestPollingSourceTests`. Mac-Kurzbeweis 46805054840: Wo das Element schon da war,
+  wartete der Test 99–174 ms statt 1125–1205 ms; nach einem Start sparte er nichts (1927 und 3233 ms gegen 1976
+  und 2408 ms). Erwartet (Schätzung): je vollem Lauf frühestens 3, wahrscheinlich 5–8, spätestens 12
+  Mac-Minuten, auf dem längsten Weg (flow-other) frühestens 1,3, wahrscheinlich 2–3, spätestens 4,5 Minuten.
+  Gezählt sind nur die Tipps mit Uhrzeit (184 je Lauf) und die gemessenen Wartezeiten (57 je Lauf); wie oft die
+  übrigen Stellen warten, steht in keinem Protokoll. Alle rund 230 Wartestellen zusammen zeigt erst der volle
+  Lauf; danach `UI_FLAKY_RETRY` und neue `UI_STEP_MISSING` in 3–5 vollen Läufen mit vorher vergleichen (M2).
 
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 
@@ -629,17 +642,29 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   dem zweiten Schalter `-AlbumistUITestCheckDemoLibrary` (`UITestOnboarding.checkDemoLibrary`,
   `UITestSupport.checksDemoLibrary`, nur zusammen mit der analysierten Mediathek), nach dem Anlegen
   oder in einem Start in eine schon angelegte Mediathek. Ihn setzt nur der erste Start von
-  `AccessibilityUITests/test6` (Gruppe contrast: jeder volle Lauf, beide TestFlight-Tore, nachts); der
-  Test ist rot, wenn die Prüfung nicht in der Wachdatei endet (`expectDemoLibraryChecked`, bis 900 s).
+  `AccessibilityUITests/test6` (Gruppe contrast: jeder volle Lauf eines Pull Requests und beide TestFlight-Tore;
+  der Nachtlauf startet nur large-library, Zweitprüfung 1a–1c, K1). Der Test ist rot, wenn in der Wachdatei nicht
+  `demo-check-ok` steht (`expectDemoLibraryChecked`): sofort bei `demo-check-refused`, das die App schreibt, bevor
+  die Ablehnung sie beendet (K2), sofort ohne Wachdatei (sie fehlt, wenn `demoLibraryCreated` an seiner Zeitgrenze
+  berichtet hat; K6), sonst nach 900 s. Die übrigen Starts mit der analysierten Mediathek zählen nur die Fotos an
+  den Aufnahmedaten der Tabelle, ohne Dateinamen (`AnalysedLibraryCheck.count`, `demo-count-N-of-240`): Ein Anlegen,
+  das ein Testende abbrach, schreibt der nächste Start von vorn, und die Fotos stehen doppelt in Fotos (K5). Nur
+  gemeldet; Ziel: hart (die App endet), sobald ein voller Lauf in jeder Gruppe dieselben Zahlen zeigt.
   Was sie vergleicht (Code des Anlegens, Tabelle, PhotoKit der festen Laufzeit), ist auf jedem
   Simulator eines Laufs gleich; Stempel und `Table.required` bleiben in jedem Start. Vorher lief sie in
   jedem Start mit Schalter: im UI-Lauf 46775196128 442 s des Anlegens in contrast (Job 143107516717),
   223 s in einem Start von flow-full (Job 143107517143, neben test1b), 3 s in flow-other, dessen erste
   Vorbereitung dann 112 s dauerte (in drei Läufen davor 318–787 s; device 494–553 s, dort ohne Schritte im
   Protokoll). Prüfung: `AnalysedLibrarySourceTests.theLibraryIsCheckedOncePerRun`,
-  `UITestLifecycleTests.theDemoCheckHasEndedOnlyWithItsEndLine` (Linux). Erwartet je Lauf: flow-other
+  `UITestLifecycleTests.theDemoCheckPassedOnlyWithItsOkLine` (Linux). Erwartet je Lauf (Schätzung): flow-other
   und device in der ersten Vorbereitung je bis 7–11 Min. schneller, flow-full bis 3–4 Min., contrast
-  unverändert; erst ein Mac-Lauf belegt es (`UI_TIMING prepare`).
+  unverändert. Der Mac-Kurzbeweis 46805054840 zeigte den Weg (Prüfung nach 2 s fertig), nicht den langsamen
+  Fall: Im UI-Lauf 46775196128 brauchte `PHAssetResource.assetResources` für die ersten 100 Fotos direkt nach dem
+  Anlegen 437 s, für die übrigen 140 nur 1–5 s, wohl ein einmaliges Warten auf Fotos. Dieselbe Abfrage macht die
+  Bestandsaufnahme der Analyse für jedes neue Foto, und die Analyse startet seit 1a direkt nach dem Anlegen: Die
+  Zeit kann also in die Analyse wandern, statt wegzufallen (Zweitprüfung 1a–1c, M2; rot wird dadurch nichts,
+  `prepare` wartet auf beides zusammen 900 s). Der volle Lauf misst `UI_TIMING prepare` und die erste Analyse je
+  Gruppe gegen 46748528487, 46752856472, 46770836406 und 46775196128.
 - **Tabelle gegen das, was angelegt wird (Linux):** Der Plan der Demo-Mediathek
   (`App/Albumist/Platform/DemoLibraryPlan.swift`, Namen, Daten, Orte, Texte) ist die Datei, aus der
   `DemoLibrary.seed` schreibt, und wird auf Linux mitgebaut (Ziel `AlbumistDemoPlan`).
@@ -658,7 +683,8 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   46722226192 wurde rot, weil `demoLibraryCreated` nur 600 s wartete; es wartet jetzt 900 s wie `prepare`
   (`docs/IMPROVEMENTS.md`, „Zeitgrenze gelockert“). Welcher Schritt die Zeit kostet, schreiben Anlegen und
   Prüfung in die Wachdatei (`UI_FACT app demo-written`, `demo-check-begin`, `demo-check-fetched-N`,
-  `demo-check-read-N`, `demo-check-end`); der Test druckt sie am Testende und beim Zeitlimit. Prüfung:
+  `demo-check-read-N`, `demo-check-ok` oder `demo-check-refused`, in den übrigen Starts `demo-count-N-of-M`); der
+  Test druckt sie am Testende und beim Zeitlimit. Prüfung:
   `AnalysedLibrarySourceTests.theSeedAndItsCheckSayHowFarTheyCame`, `UITestLifecycleTests.theDemoLibrarysStepsAreReadBack`.
 - **Offen (BEFUNDE Z44):** Endet ein Test, während die Prüfung läuft, bleibt die Beispiel-Mediathek geschrieben, aber
   unanalysiert: kein späterer Start holt die Analyse nach (UI-Läufe starten keine Analyse von selbst, Startregel

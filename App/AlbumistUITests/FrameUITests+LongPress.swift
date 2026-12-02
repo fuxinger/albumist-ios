@@ -93,7 +93,11 @@ extension FrameUITests {
         let same = app.descendants(matching: .any).matching(identifier: identifier)
             .containing(NSPredicate(format: "identifier == %@ AND label == %@", "photoCard.body", name)).firstMatch
         XCTAssertTrue(same.waitUntilExists(timeout: 5), "After closing its menu the card '\(name)' is gone")
-        XCTAssertFalse(app.sheets.firstMatch.exists || app.alerts.firstMatch.exists, "Closing the card's menu left a question or a sheet")
+        // A sheet or question that the tap beside the menu set off late: watched for a second, as XCTest's own wait
+        // gave it before A100 1c (second review of 1a-1c, M1).
+        UITestWait.never("closing the card's menu leaves no question or sheet", for: 1) {
+            app.sheets.firstMatch.exists || app.alerts.firstMatch.exists
+        }
     }
 
     /// A photo of "Unsortiert": it lifts with its three items, and "Ansehen" opens it large.

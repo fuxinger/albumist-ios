@@ -278,7 +278,12 @@ final class FrameUITests: XCTestCase {
         let asked = UITestScreens.QuickCreate.answerDeleteQuestion(app, timeout: 30) { !banner.exists }
         print("UI_FACT quick create undo asked by iOS: \(asked)")
         guard UITestWait.disappears(banner, "banner gone after Widerrufen", timeout: 60) else { return }
-        XCTAssertFalse(app.alerts.firstMatch.exists, "\"Widerrufen\" left a message: \(app.alerts.firstMatch.label)")
+        // A message of the app comes when Photos has answered, up to a second after the banner went: watched for a
+        // second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1). iOS's question, which
+        // may still fade out then, is let go first; a message of the app stays until it is answered.
+        _ = UITestWait.gone(app.alerts.firstMatch, timeout: 2)
+        let quiet = UITestWait.never("no message after \"Widerrufen\"", for: 1) { app.alerts.firstMatch.exists }
+        if !quiet { print("UI_FACT the message after Widerrufen: \(app.alerts.firstMatch.label)") }
         let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
         let back = again.waitUntilExists(timeout: 30)
         print(back ? "UI_STEP_OK the suggestion is open again" : "UI_STEP_MISSING the suggestion is open again")

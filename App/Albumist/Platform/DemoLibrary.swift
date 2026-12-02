@@ -100,6 +100,8 @@ final class DemoLibrary {
         // at rest, and went on while the check ran and the demo library was not analysed yet).
         // Once per run, in the launches that ask for it (A100 1a, `UITestSupport.checksDemoLibrary`).
         if UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
+        // The other launches with the analysed library count the photos only (K5 of its second review).
+        if UITestSupport.analysedLibrary, !UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.count(Self.analysisTable()) }
         #endif
         isDone = true
         model.startAnalysis(cause: .tap)

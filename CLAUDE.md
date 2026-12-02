@@ -115,10 +115,12 @@ Zweitprüfung: Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anleg
 (was in welches Album kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den
 geänderten Teil (Fuchs 1.12.2026, E30-19: „nur ganz gezielt“). Texte, Aussehen und Bedienung dort und alles andere
 prüft ein frischer Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt
-erst, wenn der Code gebaut ist und die schnellen Tests grün sind. Höchstens zwei Runden; Runde 2 prüft nur die
-Korrekturen aus Runde 1.
-Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
-Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
+erst, wenn der Code gebaut ist und die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs
+2.12.2026, E30-34): eine Runde; eine zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur.
+Schwer ist ein Fund, durch den Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, die App
+abstürzt oder hängt oder ein Tor ein Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten
+kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt
+es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
 Eine Fable-Prüfung dauert höchstens 30 Minuten je Runde: das Riskanteste zuerst, Befunde laufend in die Berichtsdatei;
 nach 30 Minuten stoppt der Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf
 Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). In der Bau-Strecke gilt (Fuchs 2.12.2026, E30-25): Berührt eine

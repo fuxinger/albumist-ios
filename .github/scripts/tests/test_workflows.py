@@ -1265,10 +1265,8 @@ class ReleaseSmokeTests(unittest.TestCase):
         # release mode), the stress pass and the smoke test at the same time; the UI build job runs
         # before the groups.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
-        # Between them since A100 the Mac queue's max_parallel (4 at most: FullRunQueueWiringTests).
-        found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| \(needs\.plan\.outputs\.max_parallel && "
-                          r"fromJSON\(needs\.plan\.outputs\.max_parallel\)\) \|\| (\d) \}\}\n", ui)
-        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || (the queue's max_parallel) || 4 }}")
+        found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
+        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
         in_release, otherwise = int(found.group(1)), int(found.group(2))
         # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit.
         self.assertEqual(otherwise, 4)
@@ -1729,10 +1727,10 @@ class PinnedActionTests(unittest.TestCase):
 
 
 class FullRunQueueWiringTests(unittest.TestCase):
-    """A100 step 2 (Fuchs 2.12.2026): full UI runs take the Macs one after another, with all five or,
-    while something else important needs Macs, at most three (mac_queue.py, step "Mac queue" of the
-    plan job). A slip here would let runs pass each other again, or start more Macs than the cap,
-    or hold a run that has no Mac job; mac_queue.py itself lets every unreadable case through."""
+    """A100 step 2 (Fuchs 2.12.2026): full UI runs take the Macs one after another, each with all five
+    (E30-32: the cap of three is gone; mac_queue.py, step "Mac queue" of the plan job). A slip here would
+    let runs pass each other again, or hold a run that has no Mac job; mac_queue.py itself lets every
+    unreadable case through."""
 
     def setUp(self):
         sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
@@ -1768,22 +1766,22 @@ class FullRunQueueWiringTests(unittest.TestCase):
 
         def plan(count, core):
             return {"plan": {"outputs": {"count": count, "core": core}}}
-        # kind: (context, steps) -> (the step runs, --core-runs, --release)
+        # kind: (context, steps) -> (the step runs, --release)
         return {
-            "ready pull request": (pr_context(), dict(code, **plan("4", "run")), (True, True, False)),
-            "ready, core-macos reused": (pr_context(), dict(code, **plan("4", "reuse")), (True, False, False)),
-            "ready, only core-macos": (pr_context(), dict(code, **plan("0", "run")), (True, True, False)),
-            "ready, no Mac job": (pr_context(), dict(code, **plan("0", "reuse")), (False, False, False)),
-            "draft's smoke test": (pr_context(draft=True), dict(code, **plan("1", "")), (False, False, False)),
-            "documentation only": (pr_context(), docs, (False, False, False)),
+            "ready pull request": (pr_context(), dict(code, **plan("4", "run")), (True, False)),
+            "ready, core-macos reused": (pr_context(), dict(code, **plan("4", "reuse")), (True, False)),
+            "ready, only core-macos": (pr_context(), dict(code, **plan("0", "run")), (True, False)),
+            "ready, no Mac job": (pr_context(), dict(code, **plan("0", "reuse")), (False, False)),
+            "draft's smoke test": (pr_context(draft=True), dict(code, **plan("1", "")), (False, False)),
+            "documentation only": (pr_context(), docs, (False, False)),
             "fork (its own concurrency group, still a full run)": (pr_context(fork=True), dict(code, **plan("4", "run")),
-                                                                    (True, True, False)),
-            "by hand": (hand, plan("5", "run"), (True, True, False)),
-            "by hand, quick": (quick, plan("4", ""), (True, False, False)),
-            "nightly (by the conductor)": (night, plan("1", ""), (False, False, False)),
-            "nightly (schedule)": (dispatch_context("refs/heads/main", event="schedule"), plan("1", ""), (False, False, False)),
-            "TestFlight's UI flow": (testflight, plan("3", ""), (True, False, True)),
-            "TestFlight's fast gate": (fast, plan("1", ""), (False, False, False)),
+                                                                    (True, False)),
+            "by hand": (hand, plan("5", "run"), (True, False)),
+            "by hand, quick": (quick, plan("4", ""), (True, False)),
+            "nightly (by the conductor)": (night, plan("1", ""), (False, False)),
+            "nightly (schedule)": (dispatch_context("refs/heads/main", event="schedule"), plan("1", ""), (False, False)),
+            "TestFlight's UI flow": (testflight, plan("3", ""), (True, True)),
+            "TestFlight's fast gate": (fast, plan("1", ""), (False, False)),
         }
 
     def test_the_queue_is_in_the_plan_job_and_never_fails_it(self):
@@ -1800,7 +1798,7 @@ class FullRunQueueWiringTests(unittest.TestCase):
         self.assertEqual(self.field(step, "id"), "queue")
         self.assertEqual(self.field(step, "continue-on-error"), "true")
         self.assertEqual(self.field(step, "run"),
-                         "python3 .github/scripts/mac_queue.py ${MAC_QUEUE_CORE:+--core-runs} ${MAC_QUEUE_RELEASE:+--release}")
+                         "python3 .github/scripts/mac_queue.py ${MAC_QUEUE_RELEASE:+--release}")
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
         # Every Mac job needs the plan job, so none starts before the step has let the run go.
         for job in ("build", "core-macos"):
@@ -1813,57 +1811,31 @@ class FullRunQueueWiringTests(unittest.TestCase):
     def test_which_runs_take_their_turn(self):
         rule = self.expr(self.field(self.step(self.mac_queue.QUEUE_STEP), "if"))
         step = self.step(self.mac_queue.QUEUE_STEP)
-        core_env = self.expr(re.search(r"MAC_QUEUE_CORE: (.*)", step).group(1))
         release_env = self.expr(re.search(r"MAC_QUEUE_RELEASE: (.*)", step).group(1))
-        core_if = self.expr(job_field(self.ui, "core-macos", "if"))
-        for kind, (ctx, steps, (runs, core, release)) in self.contexts().items():
+        self.assertNotIn("MAC_QUEUE_CORE", step)  # E30-32: no cap, so core-macos changes nothing
+        for kind, (ctx, steps, (runs, release)) in self.contexts().items():
             with self.subTest(kind=kind):
                 env = {"UI_LATE": self.env("UI_LATE", ctx)}
                 context = dict(ctx, steps=steps, env=env)
                 self.assertEqual(bool(gh_expr(rule, context)), runs)
                 if runs:
-                    self.assertEqual(bool(gh_expr(core_env, context)), core)
                     self.assertEqual(bool(gh_expr(release_env, context)), release)
-                # --core-runs exactly when core-macos runs (its own condition, with the plan's outputs).
-                outputs = dict((steps.get("plan") or {}).get("outputs", {}), docs_only=steps["docs"]["outputs"]["docs_only"]
-                               if "docs" in steps else "")
-                needs = {"plan": {"result": "success", "outputs": outputs}}
-                if runs:
-                    self.assertEqual(bool(gh_expr(core_if, dict(ctx, needs=needs))), core)
 
-    def test_the_outputs_set_the_groups_at_once_and_the_build_name(self):
-        plan = job_blocks(self.ui)["plan"]
-        self.assertIn("      macs: ${{ steps.queue.outputs.macs }}", plan)
-        self.assertIn("      max_parallel: ${{ steps.queue.outputs.max_parallel }}", plan)
+    def test_the_groups_at_once_and_the_build_name(self):
+        # E30-32 (Fuchs 2.12.2026): no cap any more, so the plan has no outputs for it and the build's name is fixed.
+        self.assertNotIn("steps.queue.outputs", self.ui)
+        self.assertNotIn("needs.plan.outputs.macs", self.ui)
+        self.assertNotIn("max_parallel", self.ui)
         parallel = self.expr(re.search(r"\n      max-parallel: (.*)\n", job_blocks(self.ui)["ui"]).group(1))
-        name = job_field(self.ui, "build", "name")
+        self.assertEqual(job_field(self.ui, "build", "name"), "UI build")
         hand, testflight = dispatch_context("refs/heads/claude/x"), dispatch_context("refs/heads/main", "TestFlight", True,
                                                                                      "workflow_call")
-        # (context, outputs of the queue step) -> (groups at once, the build job's name)
-        cases = {
-            "step skipped or failed (no outputs)": (hand, {}, (4, "UI build")),
-            "all five Macs": (hand, {"macs": "5", "max_parallel": "4"}, (4, "UI build")),
-            "cap beside core-macos": (hand, {"macs": "3", "max_parallel": "2"}, (2, "UI build (at most 3 Macs, 2 groups at once)")),
-            "cap without core-macos": (hand, {"macs": "3", "max_parallel": "3"}, (3, "UI build (at most 3 Macs, 3 groups at once)")),
-            "TestFlight (no outputs)": (testflight, {}, (3, "UI build")),
-        }
-        for kind, (ctx, outputs, (at_once, title)) in cases.items():
-            with self.subTest(kind=kind):
-                context = dict(ctx, needs={"plan": {"outputs": outputs}})
-                self.assertEqual(gh_expr(parallel, context), at_once)
-                evaluated = re.sub(r"\$\{\{(.*?)\}\}", lambda m: gh_expr(m.group(1), context) or "", name)
-                self.assertEqual(evaluated, title)
-                found = self.mac_queue.BUILD.match(evaluated)
-                self.assertIsNotNone(found)  # other runs read the groups at once from it
-                if found.group(2):
-                    self.assertEqual(int(found.group(2)), at_once)
-        # What the script writes keeps every run within the cap: core-macos and the groups at once.
-        for core in (True, False):
-            for macs in (self.mac_queue.MACS, self.mac_queue.CAP):
-                with self.subTest(core=core, macs=macs):
-                    at_once = self.mac_queue.GROUPS_AT_ONCE if macs == self.mac_queue.MACS else self.mac_queue.CAP - core
-                    self.assertLessEqual(at_once + core, macs)
-                    self.assertLessEqual(at_once, self.mac_queue.GROUPS_AT_ONCE)
+        self.assertEqual(gh_expr(parallel, hand), self.mac_queue.GROUPS_AT_ONCE)
+        self.assertEqual(gh_expr(parallel, testflight), self.mac_queue.RELEASE_GROUPS_AT_ONCE)
+        # Other runs read the groups at once from the build's name (mac_queue.BUILD): plain now, and with the cap
+        # in it for a run from before E30-32 that still runs.
+        self.assertIsNone(self.mac_queue.BUILD.match("UI build").group(2))
+        self.assertEqual(self.mac_queue.BUILD.match("UI build (at most 3 Macs, 2 groups at once)").group(2), "2")
 
     def test_time_limits_and_permissions(self):
         # Every step of the plan job has a limit of its own (second review of A100 step 2, K8: before A100 the

@@ -23,8 +23,8 @@ def job(name, conclusion, failed=(), cancelled=(), skipped=(), start="2026-11-17
 
 
 GREEN = job("Tests / App rules and strings", "success")
-# ui.yml, plan job (A100)
-QUEUE = "Mac queue (earlier full runs first, at most 3 Macs while something else important waits)"
+# ui.yml, plan job (A100; a re-run keeps its run's workflow and scripts, so the name before E30-32 needs no entry)
+QUEUE = "Mac queue (earlier full runs first)"
 
 
 class FailureTests(unittest.TestCase):

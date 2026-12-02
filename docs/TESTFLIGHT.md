@@ -995,33 +995,20 @@ Mac, während der frühere 46748528487 auch noch wartete.
   --wait 0`): Ein Lauf kann bis 90 Min. warten, lang genug für die Linux-Kerntests seines Commits. Sind sie bis dahin
   rot, scheitert der Plan-Job und kein Mac startet (A71, CLAUDE.md Regel 9; Zweitprüfung M2). Ein Abruf, kein Warten;
   offen oder nicht lesbar hält nichts auf.
-- **Wie viele Macs**, einmal bei der Freigabe entschieden (`max-parallel` steht dann für den ganzen Lauf fest; ein
-  Lauf, der seine Macs hat, wird nie verkleinert): alle 5, außer etwas anderes Wichtiges **wartet gerade auf einen
-  Mac**, dann höchstens 3 (die Gruppen 2 gleichzeitig neben „Core and app tests hard (macOS)“, ohne ihn 3; der Job
-  heißt dann „UI build (at most 3 Macs, N groups at once)“). **Wichtig** ist ein Mac-Job, der noch keinen Mac hat, von
-  einer Mac-Probe (`mac-proof.yml`), von CI (nicht der des eigenen Commits: der CI-Job eines Entwurfs, der nach
-  „Ready“ weiterläuft, prüft nichts, was der volle Lauf nicht auch prüft) oder von TestFlight außerhalb seines
-  UI-Ablaufs (Tests, Härtetest, Release-Rauchtest, schnelles Tor und nach Freigabe der Umgebung der Upload; sein Thread
-  Sanitizer läuft auf Linux, Zweitprüfung R2-K1). **Nicht wichtig:** ein Job, der
-  schon läuft (er hat seinen Mac), und jeder andere volle Lauf: Ein früher erstellter hat bei der Freigabe alle Macs,
-  die er braucht (sonst wartete dieser Lauf noch), ein später erstellter wartet auf diesen. Auch nicht: Rauchtests,
-  Nachtläufe, Forks, Code-Prüfungen, CI in seinen Linux-Jobs. TestFlights UI-Ablauf wartet auf seine Reihe und behält
-  seine 3 Gruppen. Zweitprüfung S1: Die erste Fassung zählte auch volle Läufe und laufende Jobs; am Abend des 1.12.
-  nachgespielt deckelte sie 6 von 6 vollen Läufen, jetzt 1 von 6 (dort wartete CIs Mac-Job des Entwurfs #68).
-- **Kommt etwas Wichtiges erst nach der Freigabe**, behält der volle Lauf seine Macs. Der neue Job bekommt den
-  nächsten frei werdenden Mac (bei allen 5 rund 28, 39, 39, 48 und 53 Min. nach der Freigabe, Mediane), wenn GitHub
-  ihn diesem Job gibt. Ein späterer voller Lauf wartet in der Reihe und bekommt bei seiner Freigabe wieder alle 5,
-  außer dann wartet etwas Wichtiges.
-- **Was der Deckel kostet** (Mediane der grünen Mac-Jobs 30.11.–2.12.): ein voller Lauf braucht ab der Freigabe mit
-  allen 5 Macs rund 52 Min., mit 3 Macs rund 84 Min. (31 Min. länger), ohne „Core and app tests hard (macOS)“ rund
-  64 Min. (11 Min. länger). Das gilt für den ganzen Lauf, auch wenn das Wichtige längst seinen Mac hat (nach dem Ende
-  von „Core and app tests hard (macOS)“ laufen dann nur 2 Gruppen, obwohl Macs frei sind; Zweitprüfung S1f). Die
-  Mac-Minuten bleiben gleich (rund 197 für einen ganzen Lauf eines Pull Requests). Wie oft gedeckelt wird, zeigt die
-  Messung nach dem Merge (Name des Build-Jobs); wird es oft, ist die nächste Stufe: das Wichtige zuerst starten lassen
-  und dann mit allen 5 gehen (Vorschlag 2 der Zweitprüfung), nur mit Fuchs.
-- **Hält nie auf**: Ist GitHub beim ersten Blick nicht lesbar oder die API knapp, geht der Lauf sofort mit allen Macs,
-  ohne geprüfte Reihe (wie vor A100); hat er schon gewartet, geht er dann mit höchstens 3, ebenso nach 90 Min. Warten
-  (Zweitprüfung R2-K3). Knapp heißt: weniger als 500 Abrufe der Stunde übrig (mehr, als ein Urteil höchstens braucht:
+- **Wie viele Macs**: immer alle 5, die Gruppen 4 gleichzeitig (`max-parallel` im Job „ui“ von `ui.yml`), auch wenn
+  gerade etwas anderes auf einen Mac wartet (Fuchs 2.12.2026, 15:34, E30-32). Ein wartender Mac-Beweis, CI- oder
+  TestFlight-Job bekommt den nächsten frei werdenden Mac, wenn GitHub ihn diesem Job gibt (bei allen 5 rund 28, 39, 39,
+  48 und 53 Min. nach der Freigabe, Mediane). TestFlights UI-Ablauf wartet auf seine Reihe und behält seine 3 Gruppen
+  neben Härtetest und Release-Rauchtest; das ist kein Deckel. Ein späterer voller Lauf wartet in der Reihe.
+- **Bis E30-32 gab es einen Deckel**: Wartete bei der Freigabe ein Mac-Job einer Mac-Probe, von CI (nicht der des
+  eigenen Commits) oder von TestFlight außerhalb seines UI-Ablaufs auf einen Mac, nahm der Lauf höchstens 3 (die Gruppen
+  2 gleichzeitig neben „Core and app tests hard (macOS)“, ohne ihn 3), und sein Build-Job hieß „UI build (at most 3 Macs,
+  N groups at once)“. Das kostete den ganzen Lauf rund 31 Min. (ab der Freigabe mit 5 Macs rund 52 Min., mit 3 rund
+  84 Min.; Mediane der grünen Mac-Jobs 30.11.–2.12.), traf seit #75 keinen Lauf und seit 30.11. gerechnet 1 von 32.
+  `mac_queue.py` liest den alten Namen noch, solange ein Lauf von vorher läuft.
+- **Hält nie auf**: Ist GitHub nicht lesbar oder die API knapp, geht der Lauf sofort mit allen Macs, ohne geprüfte
+  Reihe (wie vor A100), ebenso nach 90 Min. Warten (bis E30-32 nach dem Warten nur mit 3; Zweitprüfung R2-K3).
+  Knapp heißt: weniger als 500 Abrufe der Stunde übrig (mehr, als ein Urteil höchstens braucht:
   300, gemessen 10 bis 31) oder 250 für diesen Lauf. Der Verlaufsbericht `flaky_history.py` hört schon bei 800 auf: In
   einer knappen Stunde hört zuerst der Bericht auf, der nichts entscheidet, dann die Reihe, zuletzt Plan und Urteil
   (Zweitprüfung R2-M1: mit 600, der Grenze des Berichts, gab die Reihe im Modell des Abends vom 1.12. bei 2 bis 3 von 8
@@ -1036,7 +1023,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
   prüft nichts und zählt in `earlier_attempts.py` als Maschinerie (Zweitprüfung M1).
 - **Sichtbar**: Log und Zusammenfassung des Plan-Jobs nennen den Platz in der Reihe, wer davor wartet und warum, eine
   Schätzung (frühestens, wahrscheinlich, spätestens; kein Versprechen), die Wartezeit (`MAC_QUEUE go after N min`)
-  und die Zahl der Macs mit Grund. **API**: ein ganzer Blick liest die aktiven Läufe (drei Listen: laufend, wartend,
+  und warum er ging. **API**: ein ganzer Blick liest die aktiven Läufe (drei Listen: laufend, wartend,
   noch einmal laufend, weil ein Lauf zwischen zwei Abrufen von „wartend“ auf „laufend“ springen kann, gerade wenn er
   seine Macs bekommt; Zweitprüfung K2), die offenen Pull Requests (nur, wenn ein anderer PR-Lauf aktiv ist) und die
   Jobs jedes aktiven Laufs mit Mac-Job; beim Warten liest er jede Minute nur die Jobs des ersten wartenden Laufs davor,
@@ -1059,9 +1046,6 @@ Mac, während der frühere 46748528487 auch noch wartete.
     (K7). Was wiederverwendet wird, steht vor dem Warten fest; wird währenddessen ein passendes Grün fertig, läuft die
     Gruppe trotzdem (nur Mac-Zeit, K9). Wartende Plan-Jobs belegen je einen der 20 Plätze des Kontos für gleichzeitige
     Jobs (K11).
-  - Ob `max-parallel` aus der Ausgabe des Plans gilt und wie GitHub zurückgehaltene Gruppen meldet, zeigt der erste
-    echte Lauf: der volle Lauf des Hotfix-PR mit 5 Macs, den Weg mit 3 Macs der erste gedeckelte Lauf (dort nachsehen,
-    dass höchstens 2 bzw. 3 Gruppen gleichzeitig liefen).
   - Getestet an echten Antworten der API (`test_mac_queue.py`, `fixtures/a100-queue`: der Abend des 1.12.
     nachgespielt, Momentaufnahmen vom 2.12. um 00:13 und 02:33 UTC), die Verdrahtung in `test_workflows.py`
     (`FullRunQueueWiringTests`, `LinuxGateWiringTests`).

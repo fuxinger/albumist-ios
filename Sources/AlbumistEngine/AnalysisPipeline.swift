@@ -2438,8 +2438,9 @@ public actor AnalysisPipeline {
         let inView = Set(all.map(\.id))
         held = HeldSuggestions.apply(held, decisions: decisions, library: inView.union(try await store.outOfViewAssetIDs()),
                                      inView: inView, to: &suggestions)
-        // A country or town the user chose before it was kept back (E30-23) is shown as chosen,
-        // never kept back as well: one suggestion, one match.
+        // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
+        // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
+        // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
         let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
         suggestions.withheld.removeAll { shownIDs.contains($0.id) }
         // The full set after an early one: a suggestion of the early set the user already

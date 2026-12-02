@@ -34,7 +34,8 @@ public enum LibraryStatus {
         public var standInAlbum = 0
         /// In an own album that fits a suggestion the user dismissed.
         public var dismissedAlbum = 0
-        /// In an album that fits a country while "Länder als eigene Alben" is off (E30-23).
+        /// In an album that fits a place kept back (E30-23): a country while "Länder als eigene
+        /// Alben" is off, a town with too few photos for an album of its own now.
         public var withheldAlbum = 0
         /// Albumist put the photo into an album for this area.
         public var byAlbumist = 0
@@ -50,7 +51,7 @@ public enum LibraryStatus {
         /// 1354, no album 12".
         public var line: String {
             "sorted per area by own album \(ownAlbum), stand-in album \(standInAlbum), dismissed suggestion \(dismissedAlbum), "
-                + "country album without suggestion \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
+                + "kept-back place album \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
         }
     }
 

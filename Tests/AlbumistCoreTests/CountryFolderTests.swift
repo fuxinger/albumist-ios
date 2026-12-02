@@ -234,6 +234,39 @@ extension ProposalCurationRuleTests {
         }
     }
 
+    static let chiemseeSpot = GeoCoordinate(latitude: 47.8600, longitude: 12.3700)
+    static let salzburgSpot = GeoCoordinate(latitude: 47.8095, longitude: 13.0550)
+
+    /// Two regular destinations only the same country names (two lakes, offline) share one album:
+    /// both albums would be "Österreich" in "Reisen › Österreich". Before, the second one was
+    /// skipped and its 48 photos had no album at all (second check of A102, R2-1).
+    @Test(arguments: [false, true])
+    func routineDestinationsOnlyTheSameCountryNamesShareOneAlbum(atHome: Bool) throws {
+        var lib = everydayLibrary()
+        let spots = atHome ? [Self.tegernseeSpot, Self.chiemseeSpot] : [Self.innsbruckSpot, Self.salzburgSpot]
+        let sundays = [["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"], ["2025-05-11", "2025-06-15", "2025-07-20", "2025-08-24"]]
+        var outings = Set<AssetID>()
+        for (spot, days) in zip(spots, sundays) {
+            for day in days { outings.formUnion(trip(&lib, spot, from: day, to: day, perDay: 12)) }
+        }
+        let destination = atHome ? place("DE", "Deutschland", "Bayern", nil) : place("AT", "Österreich", nil, nil)
+        let a = analysis(lib, places: [(Fixture.Places.munichHome, place("DE", "Deutschland", "Bayern", nil))] + spots.map { ($0, destination) })
+        let country = destination.country ?? ""
+        for countries in [false, true] {
+            let s = germanEngine { $0.places.includesCountries = countries }.suggestions(for: a)
+            let holding = s.open.filter { !$0.assetIDs.isDisjoint(with: outings) }
+            #expect(holding.count == 1, "countries \(countries): \(holding.map { "\($0.title) \($0.assetIDs.count)" })")
+            let album = try #require(holding.first)
+            #expect(album.title == country && outings.isSubset(of: album.assetIDs) && album.folderPath == ["Reisen", country],
+                    "countries \(countries): \(album.title) \(album.assetIDs.count) \(album.folderPath)")
+            guard !countries else { continue }
+            // Each of the eight outings has the album as its stand-in, once.
+            let visits = s.standIns.filter { $0.reason == .routineVisit }
+            #expect(visits.count == 8 && Set(visits.compactMap(\.dropped)).count == 8 && visits.allSatisfy { $0.suggestion == album.id })
+            #expect(visits.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) } == outings)
+        }
+    }
+
     /// A town needs more photos for an album of its own since E30-23 (20, or 1 in 1,000) than
     /// before (10). A town in between is kept back: never shown, but the album Albumist made for
     /// it keeps counting (second check of A102, B2). Not the home town (rule 1), not a town of

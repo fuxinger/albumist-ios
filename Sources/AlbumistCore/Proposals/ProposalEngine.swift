@@ -359,29 +359,10 @@ public struct ProposalEngine: Sendable {
 
         // One album per place the user goes to again and again (Scenario B): every routine
         // visit there, and the longer trips there too.
-        var made = Set<AlbumistID>()
-        let tripsByID = Dictionary(trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for destination in regular.destinations {
-            let places = destination.members.compactMap { byID[$0]?.gpsPlace }
-            let firstVisit = destination.members.compactMap { byID[$0]?.asset.creationDate }.min()
-            let (name, key, _) = Self.primaryPlaceName(places, kind: .shortTrip, labels: labels,
-                                                       isHome: { home.isHome($0, at: firstVisit) })
-            // Whatever names the place, its country alone too: unlike the album of repeated trips
-            // below, this is the only album of the outings (second check of A102, B1).
-            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name else { continue }
-            let id = AlbumistID.stable("trip-place", key?.description ?? destination.anchor)
-            guard made.insert(id).inserted else { continue }
-            result.append(collection(id: id, name: name, key: key, members: destination.members, facts: byID))
-            // The routine visits there have no trip album: this album is theirs.
-            let members = Set(destination.members)
-            for tripID in destination.trips where regular.outings.contains(tripID) {
-                guard let trip = tripsByID[tripID] else { continue }
-                let visit = members.intersection(trip.geotaggedAssetIDs)
-                if !visit.isEmpty {
-                    routineVisits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
-                }
-            }
-        }
+        let routine = routineAlbums(regular, trips: trips, profile: profile, home: home, facts: byID)
+        result += routine.albums
+        routineVisits += routine.visits
+        var made = Set(routine.albums.map(\.id))
         // Repeated trips to the same place get that place's album next to the trips. Day trips
         // do not count: two afternoons in Innsbruck made three albums of the same 40 photos.
         var tripsPerPlace: [PlaceKey: [Draft]] = [:]
@@ -393,6 +374,51 @@ public struct ProposalEngine: Sendable {
             result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
         }
         return result.sorted(by: Self.byStart)
+    }
+
+    /// The albums of the regular destinations, and the routine visits each one stands for (a
+    /// routine visit has no trip album: the album of its destination is its album). Destinations
+    /// whose albums would have the same name share one album: two lakes in a country the device
+    /// knows only by name ("Österreich" without "Orte online genauer bestimmen") are one album
+    /// "Österreich", not one album and 48 photos without any (second check of A102, R2-1; a second
+    /// album of the same name in the same folder could not be made anyway).
+    private func routineAlbums(_ regular: RegularDestinations, trips: [Trip], profile: LibraryProfile, home: HomeContext,
+                               facts byID: [AssetID: AssetFacts]) -> (albums: [AlbumProposal], visits: [StandIn]) {
+        struct Shared { var name: String; var key: PlaceKey?; var members: [AssetID]; var trips: [AlbumistID] }
+        var albums: [(id: AlbumistID, album: Shared)] = []
+        for destination in regular.destinations {
+            let places = destination.members.compactMap { byID[$0]?.gpsPlace }
+            let firstVisit = destination.members.compactMap { byID[$0]?.asset.creationDate }.min()
+            let (name, key, _) = Self.primaryPlaceName(places, kind: .shortTrip, labels: labels,
+                                                       isHome: { home.isHome($0, at: firstVisit) })
+            // Whatever names the place, its country alone too: unlike the album of repeated trips,
+            // this is the only album of the outings (second check of A102, B1).
+            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name else { continue }
+            let id = AlbumistID.stable("trip-place", key?.description ?? destination.anchor)
+            if let i = albums.firstIndex(where: { $0.id == id }) {
+                albums[i].album.members += destination.members
+                albums[i].album.trips += destination.trips
+            } else {
+                albums.append((id, Shared(name: name, key: key, members: destination.members, trips: destination.trips)))
+            }
+        }
+        let tripsByID = Dictionary(trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var result: [AlbumProposal] = []
+        var visits: [StandIn] = []
+        for (id, album) in albums {
+            var seen = Set<AssetID>()
+            let members = album.members.filter { seen.insert($0).inserted }
+            result.append(collection(id: id, name: album.name, key: album.key, members: members, facts: byID))
+            var standing = Set<AlbumistID>()
+            for tripID in album.trips where regular.outings.contains(tripID) && standing.insert(tripID).inserted {
+                guard let trip = tripsByID[tripID] else { continue }
+                let visit = seen.intersection(trip.geotaggedAssetIDs)
+                if !visit.isEmpty {
+                    visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
+                }
+            }
+        }
+        return (result, visits)
     }
 
     private static func byStart(_ a: AlbumProposal, _ b: AlbumProposal) -> Bool {

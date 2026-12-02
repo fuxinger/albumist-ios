@@ -159,6 +159,8 @@ extension CountryFolderPipelineTests {
     /// A hut in the mountains of South Tyrol: no town, and a region with a name of two parts,
     /// which names no trip abroad (`ProposalEngine.primaryPlaceName`), so its country names it.
     static let hut = GeoCoordinate(latitude: 46.5400, longitude: 11.6200)
+    /// A second hut, 60 km away, also in Trentino-Südtirol: online too only "Italien" names it.
+    static let secondHut = GeoCoordinate(latitude: 46.1000, longitude: 11.1000)
 
     /// Everyday life in Munich and Sunday outings to the hut, 12 photos each.
     static func outings(_ days: [String]) -> (inout LibraryBuilder) -> Void {
@@ -177,7 +179,8 @@ extension CountryFolderPipelineTests {
         settings.privacy.allowOnlineGeocoding = true
         let store = try AlbumistStore(url: nil)
         let reader = InMemoryLibraryReader(assets: lib.assets, inventory: inventory)
-        let geocoder = FakeGeocoder(answers: HomePipelineTests.answers + [(hut, PlaceComponents(isoCountryCode: "IT", country: "Italien"))])
+        let geocoder = FakeGeocoder(answers: HomePipelineTests.answers + [(hut, PlaceComponents(isoCountryCode: "IT", country: "Italien")),
+                                                                          (secondHut, PlaceComponents(isoCountryCode: "IT", country: "Italien"))])
         let pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: FakeContentAnalyzer(), geocoder: geocoder, map: PipelineTests.map,
                                         conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar,
                                         time: ManualTime().source, now: { Fixture.date("2026-11-16") })
@@ -239,5 +242,28 @@ extension CountryFolderPipelineTests {
         let snapshot = try #require(try await s.pipeline.latestProposals())
         #expect(snapshot.proposals.contains { $0.id == italy.id })
         #expect(!snapshot.withheld.contains { $0.id == italy.id })
+    }
+
+    /// Sunday outings to two huts only their country names, through the whole analysis with the
+    /// standard settings: one album "Italien" holds both, and every photo there counts as
+    /// suggested. Before, the second hut's 48 photos had no suggestion and fell out of the count
+    /// (second check of A102, R2-1).
+    @Test func outingsToTwoPlacesOnlyTheirCountryNamesShareOneAlbum() async throws {
+        let s = try Self.setup { lib in
+            Self.outings(["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"])(&lib)
+            for day in ["2025-05-11", "2025-06-15", "2025-07-20", "2025-08-24"] { lib.daily(from: day, to: day, at: Self.secondHut, perDay: 12, hour: 10) }
+        }
+        let huts = Set(s.lib.assets.filter { asset in
+            asset.usableLocation.map { GeoMath.distance($0, Self.hut) < 5_000 || GeoMath.distance($0, Self.secondHut) < 5_000 } ?? false
+        }.map(\.id))
+        #expect(huts.count == 96)
+        _ = try await s.pipeline.run()
+        let snapshot = try #require(try await s.pipeline.latestProposals())
+        let holding = snapshot.proposals.filter { !$0.assetIDs.isDisjoint(with: huts) }
+        #expect(holding.count == 1, "\(holding.map { "\($0.title) \($0.kind) \($0.assetIDs.count)" })")
+        let album = try #require(holding.first)
+        #expect(album.title == "Italien" && album.madeOfTrips == true && huts.isSubset(of: album.assetIDs) && album.folderPath == ["Reisen", "Italien"])
+        let counted = try await Self.counted(s, huts, settings: s.settings)
+        #expect(counted.places == [.proposed] && !counted.overall.contains("outside"), "\(counted)")
     }
 }

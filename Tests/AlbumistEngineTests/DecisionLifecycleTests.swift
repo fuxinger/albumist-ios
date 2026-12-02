@@ -25,6 +25,14 @@ struct DecisionLifecycleTests {
         var initial: CollectionInventory
     }
 
+    /// German titles and the country album "Italien" (on request since E30-23).
+    static var germanWithCountries: OrganizationSettings {
+        var settings = OrganizationSettings()
+        settings.titleLanguage = .german
+        settings.places.includesCountries = true
+        return settings
+    }
+
     /// Munich everyday life, trips to Rome and Paris, screenshots, and an existing album
     /// "Sommer in Rom" that already holds part of the Rome trip.
     func world(language: TitleLanguage = .german) async throws -> World {
@@ -447,8 +455,7 @@ struct DecisionLifecycleTests {
                   skipping: trips.map { ($0.0, $0.1) })
         let away = trips.map { lib.daily(from: $0.0, to: $0.1, at: $0.2, perDay: 4, hour: 10) }
         let mine = CollectionSnapshot(id: "it", title: "Italien", assetIDs: Set(away[0]))
-        var settings = OrganizationSettings()
-        settings.titleLanguage = .german
+        let settings = Self.germanWithCountries
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([mine])),
@@ -515,8 +522,7 @@ struct DecisionLifecycleTests {
         let away = trips.map { lib.daily(from: $0.0, to: $0.1, at: $0.2, perDay: 4, hour: 10) }
         let holiday = CollectionSnapshot(id: "urlaub", title: "Urlaub in Italien", assetIDs: Set(away[0] + away[1]))
         let named = CollectionSnapshot(id: "named", title: "Italien", assetIDs: Set(away[2].prefix(10)))
-        var settings = OrganizationSettings()
-        settings.titleLanguage = .german
+        let settings = Self.germanWithCountries
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([holiday, named])),
@@ -549,8 +555,7 @@ struct DecisionLifecycleTests {
         let away = trips.map { lib.daily(from: $0.0, to: $0.1, at: $0.2, perDay: 4, hour: 10) }
         let messenger = (0..<60).map { lib.photo(at: Fixture.date("2020-02-01 12:00").addingTimeInterval(Double($0) * 3_600), nil) }
         let mine = CollectionSnapshot(id: "it", title: "Italien", assetIDs: Set(away[0]).union(messenger))
-        var settings = OrganizationSettings()
-        settings.titleLanguage = .german
+        let settings = Self.germanWithCountries
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([mine])),

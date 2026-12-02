@@ -264,6 +264,32 @@ extension TripFlightTests {
         #expect(GeoMath.distance(leg.point(along: 0.5), path.point(along: 0.5)) < 10)
     }
 
+    /// Second check 2.12.2026, M2: a leg over the date line is drawn with longitudes beyond 180° (`FilmRoute.leg`). The
+    /// part of the map drawn again as it grew (`FilmMap.grown`) had its ends brought back to -180 ... 180: it lay a
+    /// world's width beside the line, which fell behind the pen. Nadi (Fiji) to Faleolo (Samoa) and back, and a leg
+    /// in the Alps.
+    @Test("The line grows where it is drawn, also over the date line")
+    func lineStretchOverTheDateLine() throws {
+        let nadi = GeoCoordinate(latitude: -17.7553, longitude: 177.4431), faleolo = GeoCoordinate(latitude: -13.83, longitude: -172.0083)
+        for stops in [[nadi, faleolo], [faleolo, nadi], [Self.dolomites, TripFilmTests.wien]] {
+            let leg = try #require(FilmRoute(stops).legs.first)
+            let longitudes = leg.points.map(\.longitude)
+            let west = try #require(longitudes.min()), east = try #require(longitudes.max())
+            #expect(zip(longitudes, longitudes.dropFirst()).allSatisfy { abs($1 - $0) < 1 } && east - west < 15, "\(west) ... \(east)")
+            for step in 0..<360 {
+                let from = Double(step) / 360, to = Double(step + 1) / 360
+                let stretch = leg.stretch(from: from, to: to)
+                // On the line as drawn, between its two ends, which are the pen's points on the line's side.
+                #expect(stretch.allSatisfy { $0.longitude >= west - 1e-9 && $0.longitude <= east + 1e-9 }, "\(stops[0]) at \(from)")
+                let ends = [stretch[0], stretch[stretch.count - 1]]
+                for (end, share) in zip(ends, [from, to]) {
+                    let pen = leg.point(along: share)
+                    #expect(abs(MapHome.normalizedLongitude(end.longitude) - pen.longitude) < 1e-9 && abs(end.latitude - pen.latitude) < 1e-9)
+                }
+            }
+        }
+    }
+
     @Test("The lens puts the camera's point in the middle and nothing behind the camera")
     func lens() throws {
         let camera = FilmCamera(center: Self.dolomites, distance: 10_000, pitch: 30, heading: 45)

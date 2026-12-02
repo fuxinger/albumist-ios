@@ -31,13 +31,15 @@ public struct DeleteQuestion: Sendable {
     /// oldest first) folded in, as the undo stores them before it plans (third review,
     /// SHOULD-1), from the album list read now.
     /// `keptForOthers`: the photos other changes still want (P2-09): an album holding any stays.
-    public func undo(_ executed: ChangePlan, albums: [ManagedAlbumState], waiting: [ChangePlan],
-                     earlierUndos: [ChangePlan], keptForOthers: [CollectionID: Set<AssetID>] = [:], cached: CollectionInventory) async -> Bool {
+    /// `foldersByAlbumist`: the folders Albumist's changes made; one the undo empties goes too (E30-23).
+    public func undo(_ executed: ChangePlan, albums: [ManagedAlbumState], waiting: [ChangePlan], earlierUndos: [ChangePlan],
+                     foldersByAlbumist: Set<CollectionID> = [], keptForOthers: [CollectionID: Set<AssetID>] = [:],
+                     cached: CollectionInventory) async -> Bool {
         let made = executed.collectionsMade
         func deletes(_ current: CollectionInventory) -> Bool {
             let records = waiting.reduce(albums) { ManagedAlbumTracker().record($1, into: $0, inventory: current) }
-            return UndoPlanner().undoPlan(for: executed, albums: records, current: current, keptForOthers: keptForOthers,
-                                          earlierUndos: earlierUndos).deletesCollections
+            return UndoPlanner().undoPlan(for: executed, albums: records, current: current, foldersByAlbumist: foldersByAlbumist,
+                                          keptForOthers: keptForOthers, earlierUndos: earlierUndos).deletesCollections
         }
         // Every album Albumist keeps a record of is looked up when the list lacks it, as the
         // undo's own check completes the list (fourth review, NIT-2: an album an earlier plan
@@ -131,15 +133,17 @@ extension UndoPlanner {
     /// the user's own photos and albums stay. `AppModel.undo` and the question before it plan
     /// it the same way.
     /// `keptForOthers`: what the other changes the user still has want (`keptForOthers(undoing:plans:undone:)`).
+    /// `foldersByAlbumist`: the folders Albumist's changes made (`AlbumistStore.collectionsMadeByAlbumist`):
+    /// one this undo leaves empty goes too (E30-23).
     public func undoPlan(for executed: ChangePlan, albums: [ManagedAlbumState], current: CollectionInventory,
-                         keptForOthers: [CollectionID: Set<AssetID>] = [:],
+                         foldersByAlbumist: Set<CollectionID> = [], keptForOthers: [CollectionID: Set<AssetID>] = [:],
                          earlierUndos: [ChangePlan], id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan {
         var owned: [CollectionID: Set<AssetID>] = [:]
         for state in albums { owned[state.albumID, default: []].formUnion(state.addedByAlbumist) }
         // An album another plan made, left with only this plan's photos, goes too (plugin review N5).
         let created = Set(albums.filter(\.createdByAlbumist).map(\.albumID))
-        return undoPlan(for: executed, current: current, owned: owned, createdByAlbumist: created, keptForOthers: keptForOthers,
-                        earlierUndos: earlierUndos, id: id, now: now)
+        return undoPlan(for: executed, current: current, owned: owned, createdByAlbumist: created, foldersByAlbumist: foldersByAlbumist,
+                        keptForOthers: keptForOthers, earlierUndos: earlierUndos, id: id, now: now)
     }
 
     /// Per album the undo of `executed` touches, the photos other changes the user still has

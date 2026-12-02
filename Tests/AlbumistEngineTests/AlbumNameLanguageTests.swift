@@ -59,7 +59,8 @@ struct AlbumNameLanguageTests {
         await run.reader.set(assets: after)
         #expect(try await run.pipeline.run().isComplete)
         let english = try await Self.titles(run)
-        #expect(english.contains("Countries/Italy"), "\(english)")
+        // The country is the folder of its trips (E30-23).
+        #expect(english.contains { $0.hasPrefix("Trips/Italy/") }, "\(english)")
         #expect(!english.contains { $0.contains("Italien") || $0.contains("Latium") }, "\(english)")
         // Every stored country and region is named in English now.
         let places = try await run.store.places().values.map(\.components)
@@ -71,7 +72,7 @@ struct AlbumNameLanguageTests {
         await run.pipeline.update(settings: run.settings)
         #expect(try await run.pipeline.run().isComplete)
         let german = try await Self.titles(run)
-        #expect(german.contains("Länder/Italien"), "\(german)")
+        #expect(german.contains { $0.hasPrefix("Reisen/Italien/") }, "\(german)")
         #expect(!german.contains { $0.contains("Italy") }, "\(german)")
         #expect(Set(try await run.store.places().values.compactMap(\.components.country)) == ["Italien", "Deutschland"])
     }

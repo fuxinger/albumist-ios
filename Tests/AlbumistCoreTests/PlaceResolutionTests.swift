@@ -392,7 +392,8 @@ struct PlaceResolutionTests {
         #expect(fine.cellMeters(refining: false) == 400)
         var settings = OrganizationSettings()
         settings.enabledAreas = [.places]
-        settings.places.levels = [.country]
+        #expect(PlaceResolutionPolicy(settings: settings).deepestLevel == .locality, "towns by default (E30-23)")
+        settings.places.includesCities = false
         #expect(PlaceResolutionPolicy(settings: settings).deepestLevel == .country)
     }
 }

@@ -15,7 +15,8 @@ public struct FilmFrame: Sendable {
     /// How much the house shows (only in views 300 to 3,000 km wide, `MapHome.showsHouse`).
     public var house: Double
     public var photo: FilmPhoto?
-    /// Black over the map, under the photo (0 ... 1): no map without Apple's logo (blind check 6, M5).
+    /// Covers the map under the photo (0 ... 1): no map without Apple's logo (blind check 6, M5). The app covers it with
+    /// the photo's own colours, soft (`FilmPictures.soft`), black only until those are ready.
     public var mapDim: Double
     /// The dark cover at the start (0 ... 1).
     public var cover: Double

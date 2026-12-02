@@ -107,7 +107,12 @@ public struct FilmAim: Sendable {
     /// point it looks at moves towards (away from) the eye by lift × tan(pitch) and the distance shrinks (grows) by
     /// lift / cos(pitch), so the line of sight passes through the stop as drawn, the same distance from the eye.
     public func apple(_ camera: FilmCamera) -> FilmCamera {
-        let lift = lift(for: camera)
+        Self.apple(camera, lift: lift(for: camera))
+    }
+
+    /// The camera to give Apple's map for the film's `camera` where Apple aims `lift` metres above the ground it draws
+    /// at the point the camera looks at (`apple(_:)`; while the map shows, `FilmFollow` reads the lift every frame).
+    public static func apple(_ camera: FilmCamera, lift: Double) -> FilmCamera {
         guard abs(lift) > 0.01 else { return camera }
         let pitch = camera.pitch * .pi / 180, heading = camera.heading * .pi / 180
         let shift = -lift * tan(pitch)

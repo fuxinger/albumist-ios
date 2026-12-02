@@ -21,8 +21,10 @@ struct LifePatternTripTests {
         var questions: [RecurringPlaceCandidate] { report.candidates }
         /// Trip suggestions and the albums that gather several trips to one place.
         var tripAlbums: [AlbumProposal] { proposals.filter { $0.kind == .trip } }
+        /// With towns on (E30-23) a town's own album is the album of the visits there (I-11); both
+        /// lie in the folder of their country under "Reisen".
         var tripPlaceAlbums: [AlbumProposal] {
-            proposals.filter { if case .placeCollection = $0.kind { return $0.folderPath == ["Reisen"] } else { return false } }
+            proposals.filter { if case .placeCollection = $0.kind { return $0.folderPath.first == "Reisen" } else { return false } }
         }
         /// The album of a place the user is often at.
         var placeAlbums: [AlbumProposal] { proposals.filter { $0.kind == .frequentPlace } }
@@ -81,7 +83,11 @@ struct LifePatternTripTests {
         #expect(o.analysis.stays.count == library.stays.count)       // every workday photo is a stay away…
         #expect(o.analysis.stays.allSatisfy { $0.tripIndex == nil })  // …too small to be a trip
         #expect(o.questions.isEmpty)
-        #expect(o.tripAlbums.isEmpty && o.tripPlaceAlbums.isEmpty && o.placeAlbums.isEmpty)
+        #expect(o.tripAlbums.isEmpty && o.placeAlbums.isEmpty)
+        // Towns are on by default (E30-23): the town of work, with many visits and enough photos,
+        // is a town like any other, an album of its own in Germany's folder, never a trip.
+        #expect(o.tripPlaceAlbums.map(\.title) == ["Augsburg"])
+        #expect(o.tripPlaceAlbums.allSatisfy { $0.kind == .placeCollection(.locality) && $0.folderPath == ["Reisen", "Deutschland"] })
     }
 
     /// Photographing at work every day makes the workplace part of everyday life by itself.

@@ -49,19 +49,48 @@ struct WorldMapFilmSourceTests {
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
         #expect(tick.contains("if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {"))
-        #expect(tick.contains("drawn = false") && tick.contains("map.aim = playback.aim"))
+        #expect(tick.contains("drawn = false"))
+        // While the map shows the film's camera, where it draws the point that camera looks at, read before the frame
+        // is worked out: the next camera Apple gets keeps that point in the middle (`FilmFollow`, played on Linux
+        // against a map that aims above or below its ground; the fifth recording: a stop arrived far above the middle).
+        let focus = try #require(tick.range(of: "if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }"))
+        let worked = try #require(tick.range(of: "let frame = playback.frame(at: now, drawn: drawn)"))
+        #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= worked.lowerBound)
         #expect(tick.contains("show(frame, screenTime: now)"))
+        // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`).
+        #expect(player.contains("map.show(frame, camera: playback.appleCamera)"))
         // The report counts the frames from the film's start on, not while building the map holds the screen.
         #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))
-        #expect(map.contains("let camera = aim.apple(film)"), "the map gets the film's camera as Apple aims")
+        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera)", in: map))
+        #expect(show.contains("show(camera)"), "the map gets the film's camera as Apple aims")
+        // The invisible marker stands on the point the film's own camera looks at, not the one given to Apple.
+        #expect(show.contains("let center = frame.camera.center"))
+        #expect(map.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
         #expect(map.contains("isDrawn = fullyRendered"))
         #expect(map.contains("renderer.strokeEnd = CGFloat(share)"))
         #expect(map.contains("view.isUserInteractionEnabled = false"))
         // The camera is set only when it moves, or the map never says it has drawn everything.
         #expect(map.contains("if let shown = shownCamera, Self.same(shown, camera) { return }"))
+    }
+
+    /// Second check 2.12.2026, M2: the part of the map drawn again as the line grows is worked out from the line's own
+    /// points, across the date line too (`FilmRoute.Leg.stretch`, `TripFlightTests.lineStretchOverTheDateLine`).
+    @Test func theLineGrowsWhereItIsDrawn() throws {
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        let grown = try #require(AppSource.body(of: "static func grown(", in: map))
+        #expect(grown.contains("leg.stretch(from: from, to: to)") && !grown.contains("point(along:"), "\(grown)")
+    }
+
+    /// The eighth recording (2.12.2026): the wash around a meadow photo was black in its lower third. Drawn by Core Image
+    /// on the Mac in `FilmPictureCutTests`; this keeps the app's wash darker by a share of each colour's light.
+    @Test func theWashKeepsThePhotosColours() throws {
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"), keepStrings: true)
+        let soft = try #require(AppSource.body(of: "nonisolated static func soft", in: pictures))
+        #expect(soft.contains("\"CIExposureAdjust\""), "darker by a share of each colour's light")
+        #expect(!soft.contains("kCIInputBrightnessKey"), "a brightness takes the same off every colour: the dark ones go black")
     }
 
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
@@ -189,7 +218,7 @@ struct WorldMapSheetReadableSourceTests {
     @Test func theSheetIsSolidAndHigherAtTheLargestText() throws {
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
         #expect(sheet.contains(".presentationBackground(Theme.background)"))
-        #expect(sheet.contains(".presentationDetents([lowHeight, .large])"))
+        #expect(sheet.contains(".presentationDetents([lowHeight, .large], selection: height)"))
         #expect(sheet.contains(".presentationBackgroundInteraction(.enabled(upThrough: lowHeight))"))
         #expect(sheet.contains(".fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42)"))
         let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))

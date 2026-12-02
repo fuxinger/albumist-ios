@@ -210,7 +210,7 @@ struct CatalogWordingTests {
         + " was sicher ein Beispielfoto ist.":
             "some of the sample photos",
         "%lld Fotos bleiben im Album „%@“.": "sample photos; AppModel.swift (other work)",
-        "Ein Teil hat weniger als %lld Fotos mit Ort. Er wird kein eigener Reise-Vorschlag; seine Fotos bleiben in den Länder- und Orte-Alben.":
+        "Ein Teil hat weniger als %lld Fotos mit Ort. Er wird kein eigener Reise-Vorschlag.":
             "the minimum of a trip, a small fixed number",
         "%lld Tage": "the days of one trip",
         "%lld Tage mit Fotos": "HomeSettingsView.swift (other work): switch to „%lld %@ Tage mit Fotos“",

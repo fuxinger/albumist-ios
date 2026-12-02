@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "%@ und darin %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ with %2$@ inside"
+          }
+        }
+      }
+    },
     "%@, wenn Albumist offen bleibt" : {
       "localizations" : {
         "en" : {
@@ -1061,6 +1071,46 @@
         }
       }
     },
+    "%lld weitere" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weiterer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weitere"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Alben entfernt" : {
       "localizations" : {
         "en" : {
@@ -1081,6 +1131,26 @@
         }
       }
     },
+    "Alben für Städte, in denen du mehrmals warst. Länder auf Wunsch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums for cities you’ve visited more than once. Countries if you like."
+          }
+        }
+      }
+    },
+    "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums, assignments and empty folders made by Albumist will be removed."
+          }
+        }
+      }
+    },
     "Album entfernt" : {
       "localizations" : {
         "en" : {
@@ -1097,6 +1167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Album updated"
+          }
+        }
+      }
+    },
+    "Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Reisen und Städte vor." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist needs photos with a date and a place, from trips for example. From those it suggests albums for trips and cities."
           }
         }
       }
@@ -1147,6 +1227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist only assigns photos to albums. An album only points to your photos."
+          }
+        }
+      }
+    },
+    "Alle Fotos eines Landes in einem Album, zusätzlich zu den Reisen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All photos of a country in one album, in addition to the trips."
           }
         }
       }
@@ -1257,6 +1347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause"
+          }
+        }
+      }
+    },
+    "Braucht „Orte online genauer bestimmen“ unter Datenschutz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs “Refine places online” under Privacy."
           }
         }
       }
@@ -1481,6 +1581,16 @@
         }
       }
     },
+    "Ein Teil hat weniger als %lld Fotos mit Ort. Er wird kein eigener Reise-Vorschlag." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One part has fewer than %lld photos with a location. It will not become a trip suggestion of its own."
+          }
+        }
+      }
+    },
     "Entfernt die %lld neuen Alben. Deine Fotos bleiben." : {
       "localizations" : {
         "de" : {
@@ -1701,6 +1811,16 @@
         }
       }
     },
+    "Für Städte, in denen du mehrmals warst. Nie für dein Zuhause." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For cities you’ve visited more than once. Never for your home."
+          }
+        }
+      }
+    },
     "Ignorierte Fotos schlägt Albumist nicht mehr vor. Am Foto selbst ändert sich nichts." : {
       "localizations" : {
         "en" : {
@@ -1717,6 +1837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every change can be undone."
+          }
+        }
+      }
+    },
+    "Jede Reise wird ein Album im Ordner ihres Landes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each trip becomes an album in its country’s folder."
           }
         }
       }
@@ -1757,6 +1887,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change Now"
+          }
+        }
+      }
+    },
+    "Länder als eigene Alben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countries as Separate Albums"
           }
         }
       }
@@ -3431,6 +3571,16 @@
         }
       }
     },
+    "„%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”"
+          }
+        }
+      }
+    },
     "„%@“ anlegen" : {
       "localizations" : {
         "en" : {
@@ -4257,16 +4407,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A folder or album that should have been created first was missing."
-          }
-        }
-      }
-    },
-    "Ein Teil hat weniger als %lld Fotos mit Ort. Er wird kein eigener Reise-Vorschlag; seine Fotos bleiben in den Länder- und Orte-Alben." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One part has fewer than %lld photos with a location. It will not become a trip suggestion of its own; its photos stay in the countries and places albums."
           }
         }
       }
@@ -9107,26 +9247,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cities as Separate Albums"
-          }
-        }
-      }
-    },
-    "Zum Beispiel Rom und Florenz zusätzlich zu Italien." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For example Rome and Florence in addition to Italy."
-          }
-        }
-      }
-    },
-    "Alben für die Länder, in denen du fotografiert hast. Städte auf Wunsch." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albums for the countries where you took photos. Cities if you like."
           }
         }
       }
@@ -14151,16 +14271,6 @@
         }
       }
     },
-    "Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Länder und Reisen vor." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist needs photos with a date and a place, from trips for example. From those it suggests albums for countries and trips."
-          }
-        }
-      }
-    },
     "Mit Beispielfotos ausprobieren" : {
       "localizations" : {
         "en" : {
@@ -15707,16 +15817,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
-    "Alben und Zuordnungen von Albumist werden entfernt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albums and assignments made by Albumist will be removed."
           }
         }
       }

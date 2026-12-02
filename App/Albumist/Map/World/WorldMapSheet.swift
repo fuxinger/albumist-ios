@@ -11,6 +11,8 @@ import AlbumistMap
 struct WorldMapSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     let data: WorldMapData
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
@@ -24,24 +26,13 @@ struct WorldMapSheet: View {
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
     @State private var viewing: PhotoViewer.Start?
     @State private var countryPhotos: CountryCode?
+    /// Whether the sheet stands at its full height: pulled up there (it starts low).
+    @State private var isUp = false
 
     struct CountryCode: Identifiable { let id: String }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                switch selection {
-                case .home: home
-                case .country(let key): country(key)
-                case .trip(let id): if let trip = data.trip(id) { tripView(trip) } else { home }
-                case .place(let id, let index): if let trip = data.trip(id) { placeView(trip, index) } else { home }
-                }
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-            .padding(.top, Theme.Spacing.xl)
-            .padding(.bottom, Theme.Spacing.xl)
-        }
-        .scrollBounceBehavior(.basedOnSize)
+        sheetContent
         .fullScreenCover(item: $story) { story in
             PhotoStoryView(story: story)
         }
@@ -64,11 +55,11 @@ struct WorldMapSheet: View {
         // The map's own heights (`SheetSizeSourceTests.mapsOwn`): it stays up at 42 % like Apple
         // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view. At the
         // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
-        .presentationDetents([lowHeight, .large])
+        .presentationDetents([lowHeight, .large], selection: height)
         .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
-        // Pulled up anywhere, the sheet grows to the top first and only then scrolls, as Apple Maps' sheet (Fuchs'
-        // iPhone, 2.12.2026, I-06: "lässt sich nicht ziehen"; on the Mac a pull on the sheet scrolled the list in the
-        // low sheet and never grew it, Mac proof 46836403166; `WorldMapUITests.sheetMoves`).
+        // Apple's way for a sheet that grows before its list scrolls (Fuchs' iPhone, 2.12.2026, I-06: "lässt sich
+        // nicht ziehen"). On its own it did not do it here: on the Mac (proofs 46836403166 and 46935504623) and on
+        // Fuchs' iPhone a pull on the list scrolled it in the low sheet; the low list does not scroll (`sheetContent`).
         .presentationContentInteraction(.resizes)
         // Solid, not iOS 26's see-through glass: on glass the sheet took the blue of the sea, and
         // "11 Länder, 12 Reisen", "Alle Länder als Liste" and "Oktober 2024 · 16 Fotos" fell below
@@ -82,6 +73,63 @@ struct WorldMapSheet: View {
     /// closes.
     private func escape() {
         if selection == .home { onCloseMap() } else { selection = .home }
+    }
+
+    /// At the usual text sizes the head of the sheet (its title, its numbers and its one main button) stands above the
+    /// list, outside it: pulled there, the sheet grows and goes back down as by its grabber (Fuchs' iPhone, 2.12.2026,
+    /// 18:15: "nur wenn ich ganz genau den kleinen Schieber erwische"). Before, all of it was one list, and a pull
+    /// anywhere on it went to the list, also with `.resizes` (I-06): only the grabber above the list moved the sheet.
+    /// While the sheet is low its list does not scroll either, so a pull on a trip moves the sheet too, as in Apple Maps;
+    /// at its full height the list scrolls (Mac proof 46935504623: in the low sheet a pull on a trip scrolled the list and
+    /// left the sheet low). With VoiceOver or Switch Control it always scrolls: they move through the list by scrolling.
+    /// At the accessibility text sizes the head can be taller than the sheet's low height (S-38): there it scrolls with
+    /// the list as before, and the grabber moves the sheet.
+    @ViewBuilder private var sheetContent: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                    head
+                    list
+                }
+                .padding(.horizontal, Theme.Spacing.l)
+                .padding(.vertical, Theme.Spacing.xl)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.m) { head }
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .padding(.top, Theme.Spacing.xl)
+                    .padding(.bottom, Theme.Spacing.m)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.m) { list }
+                        .padding(.horizontal, Theme.Spacing.l)
+                        .padding(.bottom, Theme.Spacing.xl)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDisabled(!isUp && !voiceOver && !switchControl)
+            }
+        }
+    }
+
+    /// The head of what the sheet shows: its title, numbers and main button.
+    @ViewBuilder private var head: some View {
+        switch selection {
+        case .home: home
+        case .country(let key): country(key)
+        case .trip(let id): if let trip = data.trip(id) { tripView(trip) } else { home }
+        case .place(let id, let index): if let trip = data.trip(id) { placeView(trip, index) } else { home }
+        }
+    }
+
+    /// The rest under the head: the trips, a trip's stops and photos, a place's photos.
+    @ViewBuilder private var list: some View {
+        switch selection {
+        case .home: homeList
+        case .country(let key): countryList(key)
+        case .trip(let id): if let trip = data.trip(id) { tripList(trip) } else { homeList }
+        case .place(let id, let index): if let trip = data.trip(id) { placeList(trip, index) } else { homeList }
+        }
     }
 
     // MARK: Parts
@@ -186,18 +234,16 @@ struct WorldMapSheet: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
     }
+}
 
-    // MARK: Screens
+// MARK: Screens
 
+extension WorldMapSheet {
     @ViewBuilder private var home: some View {
         let trips = data.trips
         let countries = Set(trips.flatMap { $0.geometry.countryPhotos.keys }).count
         let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(trips.count) Reisen")].joined(separator: ", ")
         header(String(localized: "Deine Reisen"), trips.isEmpty ? nil : subtitle, closable: false)
-        if trips.isEmpty && data.loaded {
-            ContentUnavailableView("Noch keine Reisen", systemImage: "map",
-                                   description: Text("Sobald Albumist Reisen in deinen Fotos findet, stehen sie hier und auf der Karte."))
-        }
         // Under the title, not after the trips: with twenty trips the end of the list is far
         // below the sheet's 42 %, and the list is how people found their countries before.
         if let onCountryList {
@@ -209,6 +255,14 @@ struct WorldMapSheet: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .accessibilityIdentifier("worldmap.countryList")
+        }
+    }
+
+    @ViewBuilder private var homeList: some View {
+        let trips = data.trips
+        if trips.isEmpty && data.loaded {
+            ContentUnavailableView("Noch keine Reisen", systemImage: "map",
+                                   description: Text("Sobald Albumist Reisen in deinen Fotos findet, stehen sie hier und auf der Karte."))
         }
         LazyVStack(spacing: Theme.Spacing.s) {
             ForEach(trips) { tripRow($0) }
@@ -224,7 +278,10 @@ struct WorldMapSheet: View {
         mainButton("Alle Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.country.photos") {
             countryPhotos = CountryCode(id: key)
         }
-        ForEach(trips) { tripRow($0) }
+    }
+
+    @ViewBuilder private func countryList(_ key: String) -> some View {
+        ForEach(data.trips(inCountry: key)) { tripRow($0) }
     }
 
     @ViewBuilder private func tripView(_ trip: MapTrip) -> some View {
@@ -235,6 +292,18 @@ struct WorldMapSheet: View {
         switch film.kind {
         case .film:
             mainButton("Reise abspielen", systemImage: "play.fill", identifier: "worldmap.play") { onPlay(trip) }
+        case .photoStory:
+            mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
+                story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
+            }
+        }
+    }
+
+    @ViewBuilder private func tripList(_ trip: MapTrip) -> some View {
+        let film = data.film(trip)
+        let photos = data.photos(trip)
+        switch film.kind {
+        case .film:
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                 ForEach(Array(film.stations.enumerated()), id: \.offset) { _, station in
                     stationRow(trip, station)
@@ -242,9 +311,6 @@ struct WorldMapSheet: View {
             }
             .padding(.vertical, Theme.Spacing.xs)
         case .photoStory:
-            mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-                story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
-            }
             Text("Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film.")
                 .font(.subheadline).foregroundStyle(.noteText)
         }
@@ -277,6 +343,11 @@ struct WorldMapSheet: View {
         mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
             story = WorldPhotoStory(trip: trip, photos: photos, places: [index])
         }
+    }
+
+    @ViewBuilder private func placeList(_ trip: MapTrip, _ index: Int) -> some View {
+        let photos = data.photos(trip)
+        let own = photos.photos(ofPlaces: [index])
         if trip.geometry.places.count > 1 {
             Button {
                 onTap(.showTrip(trip.id))
@@ -295,6 +366,11 @@ struct WorldMapSheet: View {
 private extension WorldMapSheet {
     /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
     var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
+
+    /// The sheet's height as the system moves it: low or full (`isUp`), the low one as the text size has it now.
+    var height: Binding<PresentationDetent> {
+        Binding(get: { isUp ? .large : lowHeight }, set: { isUp = $0 == .large })
+    }
 
     /// The one main button of a part of the sheet.
     func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {

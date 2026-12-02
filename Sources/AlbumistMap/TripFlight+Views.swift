@@ -58,24 +58,33 @@ extension TripFlight {
     /// are on the screen, at most from `farthestFinaleDistance`. Where even that shows none of them (upright the Earth
     /// is then wider than the screen; ends nearly opposite lie behind its rim), the picture turns from the middle
     /// towards the last place just until that one is on the screen.
+    ///
+    /// The glide under the closing titles comes up to `exp(-endGlideRate * Glide.slowing)` closer (`Glide`): the Earth's
+    /// rim comes in, and a place just on the screen slips behind it (second check 2.12.2026, round 3, Z90: München–
+    /// Auckland showed no end of the trip from a second after the last picture on). So a place counts as on the screen
+    /// only when it is there from the glide's nearest point too.
     static func globeView(_ points: [GeoCoordinate], center: GeoCoordinate, lens: FilmLens) -> Finale {
-        func camera(_ target: GeoCoordinate, _ distance: Double) -> FilmCamera {
-            Self.camera(looking: target, height: 0, distance: distance, pitch: finalePitch(at: distance), heading: 0)
+        let nearest = exp(-endGlideRate * Glide.slowing)
+        func shows(_ point: GeoCoordinate, from target: GeoCoordinate, _ distance: Double) -> Bool {
+            [distance, distance * nearest].allSatisfy { gliding in
+                let camera = Self.camera(looking: target, height: 0, distance: gliding, pitch: finalePitch(at: distance), heading: 0)
+                return lens.shows(point, camera: camera, margin: globeMargin)
+            }
         }
         var distance = smallestFinaleDistance
         while distance < farthestFinaleDistance {
-            if points.allSatisfy({ lens.shows($0, camera: camera(center, distance), margin: globeMargin) }) { break }
+            if points.allSatisfy({ shows($0, from: center, distance) }) { break }
             distance = min(distance * 1.06, farthestFinaleDistance)
         }
         var target = center
-        if let last = points.last, !points.contains(where: { lens.shows($0, camera: camera(center, distance), margin: globeMargin) }) {
+        if let last = points.last, !points.contains(where: { shows($0, from: center, distance) }) {
             let projection = AzimuthalEquidistantProjection(center: center)
             let end = projection.project(last)
             var low = 0.0, high = 1.0
             for _ in 0..<30 {
                 let share = (low + high) / 2
                 let moved = projection.unproject(x: end.x * share, y: end.y * share)
-                if lens.shows(last, camera: camera(moved, distance), margin: globeMargin) { high = share } else { low = share }
+                if shows(last, from: moved, distance) { high = share } else { low = share }
             }
             target = projection.unproject(x: end.x * high, y: end.y * high)
         }
@@ -145,20 +154,10 @@ extension TripFlight {
     static func legPath(from a: Stop, to b: Stop, widths: (from: Double, to: Double), lens: FilmLens,
                         pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
         func made(_ rho: Double) -> FlightPath { FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho) }
-        func peak(_ path: FlightPath) -> Double { path.highestWidth / FilmLens.extentPerDistance }
         var rho = firstRho
         while true {
-            var path = made(rho)
-            if peak(path) >= FilmLens.farthestDistance {
-                // As high as Apple's map goes: the highest flight under it (the top rises with ρ).
-                var low = 0.1, high = rho
-                for _ in 0..<40 {
-                    let middle = (low + high) / 2
-                    if peak(made(middle)) < FilmLens.farthestDistance { low = middle } else { high = middle }
-                }
-                path = made(low)
-            }
-            let heading: Double? = peak(path) > FilmLens.headingLimit * 0.95 ? 0 : nil
+            let path = underApplesReach(rho: rho, made)
+            let heading: Double? = path.highestWidth / FilmLens.extentPerDistance > FilmLens.headingLimit * 0.95 ? 0 : nil
             if rho >= largestRho || path.rho < rho { return (path, heading) }
             // The flight as it will fly (its pace sets when it passes the top, and so the camera's direction there).
             let flight = FilmFlight(role: .leg, path: path, pace: FlightPace(endRatio: 0.06, topShare: path.apexShare), start: 0, duration: 1,
@@ -175,6 +174,21 @@ extension TripFlight {
 }
 
 extension TripFlight {
+    /// `made(rho)`, or, where its top lies as high as Apple's map goes (`FilmLens.farthestDistance`) or higher, the
+    /// highest flight under it (the top rises with ρ). Also the rise to the last picture (second check 2.12.2026,
+    /// round 3, Z91: five places in Europe, then Sydney, asked for 44,000 km and stood at the film's 36,000 km for 2.4 s).
+    static func underApplesReach(rho: Double, _ made: (Double) -> FlightPath) -> FlightPath {
+        func peak(_ path: FlightPath) -> Double { path.highestWidth / FilmLens.extentPerDistance }
+        let path = made(rho)
+        guard peak(path) >= FilmLens.farthestDistance else { return path }
+        var low = 0.1, high = rho
+        for _ in 0..<40 {
+            let middle = (low + high) / 2
+            if peak(made(middle)) < FilmLens.farthestDistance { low = middle } else { high = middle }
+        }
+        return made(low)
+    }
+
     /// The film's stops: each station's main place (the one it is named after), at its photos' altitude.
     public static func stops(of film: TripFilm, geometry: TripGeometry) -> [Stop] {
         film.stations.map { station in

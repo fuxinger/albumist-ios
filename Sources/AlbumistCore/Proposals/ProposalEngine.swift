@@ -208,12 +208,19 @@ public struct ProposalEngine: Sendable {
     /// the one visited first when two have as many ("Portugal & Spanien" lies in "Portugal" when
     /// most photos were taken there). Nil when no country is known.
     static func folderCountry(_ places: [PlaceComponents]) -> String? {
+        countriesByPhotos(places).first
+    }
+
+    /// The countries of `places`, the one with the most photos first (ties: the one visited
+    /// first). It gives a trip through several countries its folder and comes first in its name,
+    /// so name and folder agree (E30-23, draft 2.12.2026).
+    static func countriesByPhotos(_ places: [PlaceComponents]) -> [String] {
         var counts: [String: (name: String, count: Int, first: Int)] = [:]
         for (index, place) in places.enumerated() {
             guard let name = place.name(at: .country), !name.isEmpty else { continue }
             counts[PlaceKey.normalize(name), default: (name, 0, index)].count += 1
         }
-        return counts.values.min { a, b in a.count != b.count ? a.count > b.count : a.first < b.first }?.name
+        return counts.values.sorted { a, b in a.count != b.count ? a.count > b.count : a.first < b.first }.map(\.name)
     }
 
     /// "Reisen" with the folder of the country where most of `places` lie ("Reisen › Thailand").
@@ -499,7 +506,8 @@ public struct ProposalEngine: Sendable {
     /// 4. the country, unless it is the home country ("Kroatien"; road trips "Kroatien-Roadtrip", in English
     ///    "Croatia Road Trip"),
     /// 5. the two or three towns that hold most photos ("Salzburg & Berchtesgaden"),
-    /// 6. the countries in the order they were visited ("Portugal & Spanien").
+    /// 6. the countries, the one with the most photos first ("Portugal & Spanien"): it is also
+    ///    the trip's folder (`countriesByPhotos`, E30-23; before 2.12.2026 in visiting order).
     /// Regions and countries (3, 4) only name a trip that stayed (almost) in one country.
     static func primaryPlaceName(_ places: [PlaceComponents], kind: TripKind, labels: Labels,
                                  profile: LibraryProfile = LibraryProfile()) -> (String?, PlaceKey?, String?) {
@@ -568,8 +576,7 @@ public struct ProposalEngine: Sendable {
             // A long trip through the home country.
             return (kind == .roadTrip ? labels.roadTrip(country.0) : country.0, country.1, country.0)
         }
-        var seen = Set<String>()
-        let names = places.compactMap(\.country).filter { seen.insert($0).inserted }.prefix(3)
+        let names = countriesByPhotos(places).prefix(3)
         return (names.isEmpty ? nil : names.joined(separator: " & "), nil, nil)
     }
 

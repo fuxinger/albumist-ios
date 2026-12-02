@@ -190,7 +190,8 @@ struct ProposalCurationRuleTests {
         let augsburg = place("DE", "Deutschland", "Bayern", "Augsburg")
         let tegernsee = place("DE", "Deutschland", "Bayern", "Tegernsee")
         #expect(name([augsburg, augsburg, tegernsee, tegernsee], kind: .weekendTrip) == "Augsburg & Tegernsee")
-        // Across a border: the towns; across countries far apart: the countries in visiting order.
+        // Across a border: the towns; across countries far apart: the countries, the one with the
+        // most photos first, which is also the trip's folder (E30-23; before, in visiting order).
         let salzburg = place("AT", "Österreich", "Salzburg", "Salzburg")
         let berchtesgaden = place("DE", "Deutschland", "Bayern", "Berchtesgaden")
         #expect(name([salzburg, salzburg, berchtesgaden, berchtesgaden], kind: .weekendTrip) == "Salzburg & Berchtesgaden")
@@ -198,7 +199,15 @@ struct ProposalCurationRuleTests {
         let roadTrip = towns.enumerated().flatMap { i, town in
             Array(repeating: place(i < 2 ? "PT" : "ES", i < 2 ? "Portugal" : "Spanien", i < 2 ? "Lissabon" : "Andalusien", town), count: 2)
         }
-        #expect(name(roadTrip, kind: .roadTrip) == "Portugal & Spanien")
+        #expect(name(roadTrip, kind: .roadTrip) == "Spanien & Portugal")
+        #expect(ProposalEngine.folderCountry(roadTrip) == "Spanien")
+        let longerInPortugal = roadTrip.prefix(4) + roadTrip.prefix(4) + roadTrip.suffix(6)
+        #expect(name(Array(longerInPortugal), kind: .roadTrip) == "Portugal & Spanien")
+        #expect(ProposalEngine.folderCountry(Array(longerInPortugal)) == "Portugal")
+        // As many in both: the one visited first.
+        let even = roadTrip.prefix(4) + roadTrip.suffix(4)
+        #expect(name(Array(even), kind: .roadTrip) == "Portugal & Spanien")
+        #expect(ProposalEngine.folderCountry(Array(even)) == "Portugal")
         // On the lake itself: the lake.
         let garda = place("IT", "Italien", "Venetien", "Malcesine", water: "Gardasee")
         #expect(name([garda, garda, garda]) == "Gardasee")

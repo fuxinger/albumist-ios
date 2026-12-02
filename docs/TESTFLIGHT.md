@@ -1451,25 +1451,14 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
 TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte mit Datum in **owner_word** (mindestens
 20 Zeichen, sonst bricht „Upload setup“ ab).
 
-- **Läuft**: kein neuer Test in diesem Lauf. Nur „UI gate“ (`owner_gate.py gate --groups flow-full --stress
-  10000-15`), es liest die früheren Läufe genau dieser App (ihr Fingerabdruck). Hochgeladen wird nur, wenn
-  - der volle Ablauf (flow-full) und der Härtetest mit 10.000 Fotos für ihren Testcode grün und nie rot waren;
-  - CI, Thread Sanitizer und der Release-Kurztest in einem früheren TestFlight-Lauf dieser App grün waren;
-  - nichts dieser App rot ist: keine andere UI-Gruppe, kein core-macos, kein CI, kein Thread Sanitizer und kein
-    Release-Kurztest außerhalb der Maschinerie. Eine Gruppe ohne jedes Ergebnis sperrt nicht, die Zusammenfassung
-    nennt sie.
-
-  Ein Rot oder ein fehlendes Grün geht nur durch, wenn Fuchs es in **owner_accepts** mit Namen annimmt (eine
-  UI-Gruppe, `core-macos`, `ci`, `tsan` oder `release-smoke`; nie flow-full, der Härtetest oder der UI-Rauchtest).
-  Vorher nennt der Strang ihm jedes Rot dieser App; was er annimmt, steht in der Zusammenfassung, im Tag und in
-  „Was testen“. Ein Wort, das nichts annimmt, ist ein Fehler (Tippfehler). So seit der Zweitprüfung vom 2.12.2026
-  (schwere Funde S1, S2: vorher sah das Tor Rot anderer Gruppen und früherer Läufe nicht; E30-36, #90, mit #91 in
-  `main`). Dann „Archive and upload to TestFlight“.
-- **Läuft nicht**: CI, Thread Sanitizer, Release-Kurztest, UI-Rauchtest und alle übrigen UI-Gruppen; ihre Ergebnisse
-  liest das Tor aus früheren Läufen.
+- **Läuft**: kein neuer Test in diesem Lauf. Nur „UI gate“ (`ui_evidence.py gate --groups flow-full --stress
+  10000-15`): Genau diese App (ihr Fingerabdruck) mit ihrem Testcode muss den vollen Ablauf (flow-full) und den
+  Härtetest mit 10.000 Fotos in einem früheren Lauf grün bestanden haben, und keiner davon war für dieses Paar rot;
+  sonst kein Upload. Dann „Archive and upload to TestFlight“.
+- **Läuft nicht**: CI, Thread Sanitizer, Release-Kurztest, UI-Rauchtest und alle übrigen UI-Gruppen.
 - **Erkennbar an**: Laufname „TestFlight owner build (no new test, internal only)“, eine Warnung mit Fuchs' Worten,
   „Was testen“ sagt „no new test in this run“. Nur intern wie der Schnell-Build (`testFlightInternalTestingOnly`).
-- Tests: `test_owner_gate.py`, `test_workflows.py` (`test_owner_build_only_on_earlier_greens`), `test_fast_gate.py`.
+- Tests: `test_workflows.py` (`test_owner_build_only_on_earlier_greens`), `test_fast_gate.py`.
 
 - Alle Tore laufen in `testflight.yml` (Eingabe **gate**), damit Build-Nummern, Tags und „ein
   TestFlight-Lauf zur Zeit“ bleiben, wie sie sind. `daily-build.yml` (Linux, eine Minute, ohne

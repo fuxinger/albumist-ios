@@ -91,7 +91,7 @@ wird ein Befund mit Test.
 
 1. **VoiceOver** (Einstellungen › Bedienungshilfen › VoiceOver, oder dreimal Seitentaste, wenn so
    eingestellt): Albumist löschen und neu laden, dann nur mit Wischen und Doppeltippen: „Los geht’s“
-   → „Weiter“ → vollen Zugriff erlauben (die Analyse beginnt von selbst) → pausieren und weiter →
+   → „Mit Städten, Karte und Reise-Filmen“ wählen → „Weiter“ → vollen Zugriff erlauben (die Analyse beginnt von selbst) → pausieren und weiter →
    einen Vorschlag öffnen und ein Foto herausnehmen → Alben anlegen → rückgängig machen → Atlas
    öffnen → in der Suche „Rom“ suchen und ein Foto groß ansehen → eine Reise aufteilen und wieder
    zusammenlegen → einen Albumnamen ändern → Einstellungen › Vollversion: Kaufblatt öffnen (im

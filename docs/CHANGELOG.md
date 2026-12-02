@@ -5,6 +5,10 @@
 - 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
   iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
   „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.
+- 1.12. Ortsnamen beim ersten Start wählen (A88 (7), E30-20): Die Zugriffs-Seite fragt „Wie genau sollen deine Orte
+  sein?“ ohne Vorbelegung („Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“), „Weiter“ wartet auf
+  die Wahl, und sie gilt schon für die erste Analyse. Dazu genauere Datenschutz-Texte (A82 V-02, V-04, R-09) und
+  natürlichere Siri-Sätze (A61).
 - 1.12. Beispielfotos für App-Prüfer (A82, R-01, R-02, E30-13): Die Beispielfotos ergeben eine Reise mit drei Orten
   in den Dolomiten, die als Film läuft. Angeboten werden sie auch, wenn die Analyse nichts vorzuschlagen hat (etwa bei
   vielen Fotos ohne Ort), nur für die ganze Mediathek. Der ungenutzte Karten-Prototyp ist entfernt (V-12); Datenschutz,

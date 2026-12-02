@@ -9,6 +9,9 @@ import AlbumistEngine
 /// and "nur ein Jahr" are in the settings only. iOS asks about notifications when the user
 /// taps "Bescheid sagen, wenn fertig" on the analysis card (decision 3B), never here.
 ///
+/// The access page also asks "Wie genau sollen deine Orte sein?" with nothing chosen (decision
+/// Fuchs 1.12.2026, E30-20); its button waits for the choice, which `finishOnboarding` stores.
+///
 /// Every way through: access not asked yet ("Weiter", then the iOS question: full or limited
 /// starts the analysis, denied shows the way to the Settings app); denied or restricted before
 /// ("Einstellungen öffnen"; back with access, "Analyse starten"); readable before, e.g. a
@@ -35,6 +38,12 @@ struct OnboardingView: View {
     @State private var asking = false
     /// The analysis is started (a second tap does not start it twice).
     @State private var starting = false
+    /// "Wie genau sollen deine Orte sein?": nil until the user chooses (no choice made for them).
+    @State private var placeNames: Bool?
+    /// The choice could not be stored (a full disk): said above the button, nothing starts.
+    @State private var notStored = false
+    private static let notStoredText: LocalizedStringResource =
+        "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal."
 
     var body: some View {
         NavigationStack(path: $path) { // Own path: the onboarding pages only, no PushLink (navigation_rule.py OWN_STACKS).
@@ -68,14 +77,22 @@ struct OnboardingView: View {
     /// The end of the onboarding: the analysis starts over the part of the library stored
     /// before (the whole library on a first start), the main screen follows.
     private func start() {
-        guard !starting else { return }
+        guard !starting, let placeNames else { return }
         starting = true
-        model.finishOnboarding(scope: model.analysisScope)
+        notStored = false
+        Task {
+            // Not stored (a full disk): the page stays, says so, and the button can be tapped again.
+            if await !model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames) {
+                notStored = true
+                starting = false
+                AccessibilityNotification.Announcement(String(localized: Self.notStoredText)).post()
+            }
+        }
     }
 
     /// "Weiter": the iOS question; with access (full or limited) the analysis starts at once.
     private func askForAccess() {
-        guard !asking else { return }
+        guard !asking, placeNames != nil else { return }
         asking = true
         Task {
             await model.requestAccess()
@@ -89,35 +106,35 @@ struct OnboardingView: View {
     private var access: some View {
         OnboardingPage {
             IconTile(systemName: "photo.on.rectangle", tint: Theme.accent).scaleEffect(1.4).padding(.bottom, Theme.Spacing.s)
+                .hiddenAtAccessibilitySizes()
             Text("Zugriff auf deine Fotos").font(.title.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // Said where the user agrees (decision Fuchs 18.11.2026, review P2-03): place names come
-            // from Apple, on by default, switch in the settings.
-            // The same sentences, one promise per line with its symbol, as on the welcome
-            // (usability review U-08: eight grey lines, the main promise lost in them). The
-            // words are the edited ones and checked word for word (`PromiseWordingTests`).
             Text("Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // Place names from Apple are chosen here, with no choice made for the user (decision
+            // Fuchs 1.12.2026, E30-20, replaces "on by default" of 18.11.): first on the page, so
+            // at the largest text the choice is seen before the button that waits for it.
+            PlaceNamesChoice(choice: $placeNames)
+                // Fixed while the choice is stored: the rows show what is saved.
+                .disabled(starting)
+            // The promises, one per line with its symbol, as on the welcome (usability review
+            // U-08). The words are checked word for word (`PromiseWordingTests`).
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Label {
                     Text("Die Analyse passiert nur auf diesem Gerät.").fontWeight(.semibold)
                 } icon: {
                     Image(systemName: "lock.iphone").foregroundStyle(Theme.accent)
                 }
-                Label {
-                    Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.")
-                } icon: {
-                    Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent)
-                }
                 // Testers asked exactly here whether "full access" means the app may delete.
                 Label {
-                    Text("Albumist löscht und verändert nie ein Foto. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
+                    Text("Albumist löscht und verändert nie eines deiner Fotos. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
                 } icon: {
                     Image(systemName: "checkmark.shield").foregroundStyle(Theme.accent)
                 }
             }
+            .labelStyle(OnboardingPromiseLabelStyle())
             .font(.subheadline)
             .fixedSize(horizontal: false, vertical: true)
             switch model.access {
@@ -136,28 +153,124 @@ struct OnboardingView: View {
                 EmptyView()
             }
         } footer: {
-            if model.access.canRead {
-                // The photos can be read already (a relaunch after the iOS question, or back
-                // from the Settings app): the button says what happens.
-                Button("Analyse starten") { start() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(starting)
-                    .accessibilityIdentifier("onboarding.start")
-            } else if model.access == .denied || model.access == .restricted {
-                // iOS does not ask a second time: the way on is the Settings app.
-                Button("Einstellungen öffnen") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("access.settings")
-            } else {
-                // "Weiter", not "Zugriff erlauben": a screen before the system prompt must not
-                // read like the consent itself (App Review 5.1.1, plugin review K5).
-                Button("Weiter") { askForAccess() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(asking || starting)
-                    .accessibilityIdentifier("access.continue")
+            accessButton
+        }
+    }
+
+    @ViewBuilder private var accessButton: some View {
+        if model.access == .denied || model.access == .restricted {
+            // iOS does not ask a second time: the way on is the Settings app.
+            Button("Einstellungen öffnen") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("access.settings")
+        } else {
+            VStack(spacing: Theme.Spacing.s) {
+                // Waits for the place-name choice, and says so (a grey button alone gives no reason).
+                if notStored {
+                    Text(Self.notStoredText)
+                        .font(.footnote).foregroundStyle(.noteText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("access.notStored")
+                } else if placeNames == nil {
+                    Text("Wähle zuerst, wie genau deine Orte sein sollen.")
+                        .font(.footnote).foregroundStyle(.noteText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("access.chooseFirst")
+                }
+                if model.access.canRead {
+                    // The photos can be read already (a relaunch after the iOS question, or back
+                    // from the Settings app): the button says what happens.
+                    Button("Analyse starten") { start() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(starting || placeNames == nil)
+                        .accessibilityIdentifier("onboarding.start")
+                } else {
+                    // "Weiter", not "Zugriff erlauben": a screen before the system prompt must not
+                    // read like the consent itself (App Review 5.1.1, plugin review K5).
+                    Button("Weiter") { askForAccess() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(asking || starting || placeNames == nil)
+                        .accessibilityIdentifier("access.continue")
+                }
+            }
+        }
+    }
+}
+
+/// "Wie genau sollen deine Orte sein?" (A88 (7), draft `ortsnamen-schalter-2026-12-01`, decision
+/// Fuchs 1.12.2026, E30-20): two rows, neither chosen at first. `true` is "Orte online genauer
+/// bestimmen" on (place names and the map from Apple), `false` off (countries and regions from
+/// the offline map only). The same switch is in the settings under "Datenschutz".
+private struct PlaceNamesChoice: View {
+    @Binding var choice: Bool?
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            Text("Wie genau sollen deine Orte sein?").font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                row(online: true, title: "Mit Städten, Karte und Reise-Filmen",
+                    note: "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
+                Divider().padding(.leading, typeSize.isAccessibilitySize ? Theme.Spacing.l : 52)
+                row(online: false, title: "Nur Länder und Regionen",
+                    note: "Dein Gerät erkennt sie selbst. Keine Städte und Reise-Filme, statt der Karte ein Länder-Atlas.")
+            }
+            .background(Theme.card, in: shape)
+            // As `Card`: with Increase Contrast the white card gets an edge on the light grey.
+            .overlay {
+                if contrast == .increased { shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1) }
+            }
+            Text("Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“.")
+                .font(.footnote).foregroundStyle(.noteText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(online: Bool, title: LocalizedStringKey, note: LocalizedStringKey) -> some View {
+        let chosen = choice == online
+        return Button { choice = online } label: {
+            // At the accessibility sizes the circle stands above the words, which keep the width.
+            AdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(chosen ? Theme.accent : Theme.noteText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(note).font(.footnote).foregroundStyle(.noteText)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.vertical, Theme.Spacing.m)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(online ? "access.places.online" : "access.places.offline")
+    }
+}
+
+/// The promises on the access page: their symbols step aside at the accessibility text sizes,
+/// where they would squeeze the text to two or three words a line.
+private struct OnboardingPromiseLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
+            if !typeSize.isAccessibilitySize { configuration.icon }
+            configuration.title
         }
     }
 }
@@ -191,7 +304,7 @@ private struct WelcomePage: View {
             .frame(maxWidth: .infinity)
             .padding(.bottom, Theme.Spacing.m)
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                promise("iphone", "Deine Fotos bleiben auf deinem Gerät. Kein Foto wird hochgeladen.")
+                promise("iphone", "Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.")
                     .entrance(shown, order: 2, calm: reduceMotion)
                 promise("lock.shield", "Originale werden nie gelöscht, verändert oder kopiert.")
                     .entrance(shown, order: 3, calm: reduceMotion)

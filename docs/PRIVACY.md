@@ -3,8 +3,8 @@
 ## Datenverarbeitung
 Alle Analysen laufen auf dem Gerät. Kein Foto wird hochgeladen; Albumist hat keinen Server, kein
 Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen schickt iOS einzelne
-Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; das ist ab
-Werk an und in den Einstellungen abschaltbar (siehe „Externe Dienste“).
+Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; ob das
+geschieht, wählt der Nutzer beim ersten Start, und es ist in den Einstellungen änderbar (siehe „Externe Dienste“).
 
 Albumist liest die Mediathek, um Alben vorzuschlagen, und schreibt erst, wenn der Nutzer es antippt:
 Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Widerrufen“ gleich danach
@@ -33,7 +33,12 @@ Orte und Text aller Fotos).
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
-(Album- und Foto-Kennungen, Albumtitel). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
+(Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
+(`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
+(`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.homeChangeNotice`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
+geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
+Computer-Backups). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
 Zuhause, wenn du sie festgelegt oder bestätigt hast, und jeder Ort, zu dem du die Frage „Bist du
 hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigenen Bezeichnung). Ohne
 sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,
@@ -130,10 +135,12 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
-  die IP-Adresse des Geräts. Ab Werk an (Entscheidung
-  Fuchs 18.11.: zeigen mit Schalter, nicht vorab fragen). Das Onboarding sagt es auf der
-  Zugriffs-Seite in einem Satz; der Schalter „Orte online genauer bestimmen“ steht in den
-  Einstellungen unter „Datenschutz“. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
+  die IP-Adresse des Geräts. Keine Vorbelegung (Entscheidung Fuchs 1.12.2026, E30-20; ersetzt
+  „ab Werk an“ vom 18.11.): Die Zugriffs-Seite des Onboardings fragt „Wie genau sollen deine Orte
+  sein?“ mit „Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“, und „Weiter“
+  wartet auf die Wahl; sie gilt schon für die erste Analyse. Danach steht der Schalter „Orte online
+  genauer bestimmen“ in den Einstellungen unter „Datenschutz“. Wer die App vor dieser Frage
+  eingerichtet hat, behält seine Einstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
   selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
 - **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, jeweils für den

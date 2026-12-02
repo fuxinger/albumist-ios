@@ -548,6 +548,8 @@ final class DeviceConditionUITests: XCTestCase {
         // The access step is pushed; its own button follows below (or not, when access was
         // given before).
         _ = UITestWait.holds(timeout: 10) { app.staticTexts["Zugriff auf deine Fotos"].exists }
+        // The place-name choice first: both buttons wait for it (E30-20).
+        UITestOnboarding.choosePlaceNames(app)
         // "Weiter" before the iOS question (plugin review K5; it said "Zugriff erlauben" before).
         var answered = false
         if askAgain.waitForExistence(timeout: 5) {

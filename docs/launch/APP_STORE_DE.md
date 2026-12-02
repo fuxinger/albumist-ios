@@ -25,8 +25,8 @@ Regeln für jeden Satz:
 - „Deine Fotos“ statt „nie ein Foto“ (die App löscht auf Wunsch ihre eigenen Beispielfotos).
 - **Datenschutz überall gleich und genau:** „Albumist lädt keine Fotos hoch“ oder „Kein Foto
   wird hochgeladen“ (so sagt es die App) und „die Analyse läuft auf deinem iPhone“, aber nie
-  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Ab Werk gehen für Ortsnamen
-  Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (abschaltbar), mit der Karte
+  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Wer es beim ersten Start wählt, bei dem gehen für
+  Ortsnamen Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (änderbar), mit der Karte
   auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
   legen Produktseite, Pressetexte und Datenschutzerklärung nebeneinander.
 - **Wortlaut-Prüfung im Code:** `Tests/AlbumistCoreTests/PromiseWordingTests.swift` vergleicht den

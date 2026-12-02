@@ -697,7 +697,7 @@ class CallsTests(unittest.TestCase):
         # pull requests and the jobs of each active run of a Mac workflow (12 at the start); a light look once a
         # minute the jobs of the first run ahead (1); a full look every 10 looks and before the run goes. About two
         # a minute (83 in 39 min; 78 with two lists): three runs waiting at once take some 380 of the hour's 1,000,
-        # and below RESERVE (600) left the queue lets its run go, counted (NeverBlocksTests).
+        # and below RESERVE (500) left the queue lets its run go, counted (NeverBlocksTests).
         github = GitHub(evening, "2026-12-01T21:50:00Z")
         decide(github, 46752856472, core_runs=True)
         calls = github.calls_per_look()
@@ -736,9 +736,10 @@ class ConstantsTests(unittest.TestCase):
     def test_the_names_and_numbers_it_reads(self):
         self.assertEqual(mac_queue.GROUP.pattern, ui_evidence.JOB_NAME.pattern.replace("([0-9a-f]{12})", "[0-9a-f]{12}"))
         self.assertEqual(mac_queue.GROUPS_AT_ONCE, ui_evidence.MAC_GROUPS)
-        # The calls a UI run's plan and verdict need (ui_evidence.py twice), as flaky_history.py keeps them (K3).
-        self.assertEqual(mac_queue.RESERVE, flaky_history.RESERVE)
-        self.assertEqual(mac_queue.RESERVE, 2 * ui_evidence.MAX_CALLS)
+        # In a short hour the report of flaky_history.py stops first, then the queue, and what is left is more than
+        # one verdict (ui_evidence.py) needs at most (K3; R2-M1: at the report's line the queue gave up in a busy hour).
+        self.assertLess(ui_evidence.MAX_CALLS, mac_queue.RESERVE)
+        self.assertLess(mac_queue.RESERVE, flaky_history.RESERVE)
         self.assertLess(mac_queue.CAP, mac_queue.MACS)
         macs = sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))
                       if re.search(r"runs-on: *(xcode|macos)", self.read(os.path.basename(path))))

@@ -952,7 +952,8 @@ Mac, während der frühere 46748528487 auch noch wartete.
   heißt dann „UI build (at most 3 Macs, N groups at once)“). **Wichtig** ist ein Mac-Job, der noch keinen Mac hat, von
   einer Mac-Probe (`mac-proof.yml`), von CI (nicht der des eigenen Commits: der CI-Job eines Entwurfs, der nach
   „Ready“ weiterläuft, prüft nichts, was der volle Lauf nicht auch prüft) oder von TestFlight außerhalb seines
-  UI-Ablaufs (Tests, Härtetest, Release-Rauchtest, Thread Sanitizer, schnelles Tor). **Nicht wichtig:** ein Job, der
+  UI-Ablaufs (Tests, Härtetest, Release-Rauchtest, schnelles Tor und nach Freigabe der Umgebung der Upload; sein Thread
+  Sanitizer läuft auf Linux, Zweitprüfung R2-K1). **Nicht wichtig:** ein Job, der
   schon läuft (er hat seinen Mac), und jeder andere volle Lauf: Ein früher erstellter hat bei der Freigabe alle Macs,
   die er braucht (sonst wartete dieser Lauf noch), ein später erstellter wartet auf diesen. Auch nicht: Rauchtests,
   Nachtläufe, Forks, Code-Prüfungen, CI in seinen Linux-Jobs. TestFlights UI-Ablauf wartet auf seine Reihe und behält
@@ -969,9 +970,13 @@ Mac, während der frühere 46748528487 auch noch wartete.
   Mac-Minuten bleiben gleich (rund 197 für einen ganzen Lauf eines Pull Requests). Wie oft gedeckelt wird, zeigt die
   Messung nach dem Merge (Name des Build-Jobs); wird es oft, ist die nächste Stufe: das Wichtige zuerst starten lassen
   und dann mit allen 5 gehen (Vorschlag 2 der Zweitprüfung), nur mit Fuchs.
-- **Hält nie auf**: Ist GitHub nicht lesbar, geht der Lauf sofort mit allen Macs (wie vor A100); nach 90 Min. Warten
-  oder wenn die API knapp wird (weniger als 600 Abrufe der Stunde übrig, so viele hält auch `flaky_history.py` für Plan
-  und Urteil der UI-Läufe frei; oder 250 für diesen Lauf), geht er mit höchstens 3. Jeder dieser Fälle ist eine Warnung
+- **Hält nie auf**: Ist GitHub beim ersten Blick nicht lesbar oder die API knapp, geht der Lauf sofort mit allen Macs,
+  ohne geprüfte Reihe (wie vor A100); hat er schon gewartet, geht er dann mit höchstens 3, ebenso nach 90 Min. Warten
+  (Zweitprüfung R2-K3). Knapp heißt: weniger als 500 Abrufe der Stunde übrig (mehr, als ein Urteil höchstens braucht:
+  300, gemessen 10 bis 31) oder 250 für diesen Lauf. Der Verlaufsbericht `flaky_history.py` hört schon bei 800 auf: In
+  einer knappen Stunde hört zuerst der Bericht auf, der nichts entscheidet, dann die Reihe, zuletzt Plan und Urteil
+  (Zweitprüfung R2-M1: mit 600, der Grenze des Berichts, gab die Reihe im Modell des Abends vom 1.12. bei 2 bis 3 von 8
+  vollen Läufen auf, mit 500 und dem Bericht bei 800 bei keinem). Jeder dieser Fälle ist eine Warnung
   „Mac queue (counted)“ mit `MAC_QUEUE_UNCHECKED …` im Log und in der Zusammenfassung. Zählen wie bei „Jobs ohne Mac“
   oben, mit den Jobs „UI plan (which groups run)“ von `ui.yml` und `testflight.yml` und
   `startswith("MAC_QUEUE_UNCHECKED")`. Der Schritt scheitert nie (`continue-on-error`, 95 Min.). Bricht GitHub ihn an
@@ -987,10 +992,14 @@ Mac, während der frühere 46748528487 auch noch wartete.
   seine Macs bekommt; Zweitprüfung K2), die offenen Pull Requests (nur, wenn ein anderer PR-Lauf aktiv ist) und die
   Jobs jedes aktiven Laufs mit Mac-Job; beim Warten liest er jede Minute nur die Jobs des ersten wartenden Laufs davor,
   alle 10 Minuten und vor der Freigabe wieder alles. Am 1.12. abends nachgespielt: 12 Abrufe beim Start, 83 in 39 Min.
-  Warten (das Token hat 1.000 je Stunde); drei wartende Läufe zugleich brauchen rund 380 je Stunde.
+  Warten; drei wartende Läufe zugleich brauchen rund 380 je Stunde. Laut GitHub hat das Token 1.000 Abrufe je Stunde
+  und Repository; die Logs vom 1.12. passen nur knapp dazu. Wie viele der Stunde übrig sind, steht deshalb in
+  `MAC_QUEUE_API_CALLS` und wird nach dem Merge gemessen (R2-M1).
 - **Grenzen** (Zweitprüfung, Runde 1; selten oder ohne Wirkung auf Tore):
   - „UI known red“ und die Linux-Kerntests von `ui.yml` brauchen den Plan-Job und starten erst nach dem Warten; ein
-    schon bekannt roter Lauf wartet seine Reihe ab und meldet sich dann (M2b).
+    schon bekannt roter Lauf wartet seine Reihe ab und meldet sich dann (M2b). Spätere volle Läufe warten hinter ihm,
+    und nach dem Warten nimmt er trotzdem seine Macs („The groups still run“), obwohl sein Urteil schon feststeht.
+    Nur rote Linux-Prüfungen seines Commits halten ihn auf (Linux danach noch einmal; R2-K4).
   - Eine späte Gruppe (`ui-late`, eigenes `max-parallel` 1, nur von Hand mit `large-library`) wird gegen das
     `max-parallel` der Gruppen gerechnet; wartet sie, kann ein späterer Lauf vorbeiziehen (K1).
   - Gleiche Sekunde: Hat der Rauchtest eines Zweigs die höhere Nummer als der volle Lauf desselben Commits, gilt der

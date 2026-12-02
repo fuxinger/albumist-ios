@@ -23,7 +23,8 @@ def job(name, conclusion, failed=(), cancelled=(), skipped=(), start="2026-11-17
 
 
 GREEN = job("Tests / App rules and strings", "success")
-QUEUE = "Mac queue (earlier full runs first, at most 3 Macs while others need them)"  # ui.yml, plan job (A100)
+# ui.yml, plan job (A100)
+QUEUE = "Mac queue (earlier full runs first, at most 3 Macs while something else important waits)"
 
 
 class FailureTests(unittest.TestCase):
@@ -57,7 +58,7 @@ class FailureTests(unittest.TestCase):
                      "Key of this pass and whether it runs", "Stress pass green for this app and test code",
                      "Keep the retry record for the run summary", "Wait before the second try of the retry record",
                      "Keep the retry record for the run summary (second try)",
-                     "Mac queue (earlier full runs first, at most 3 Macs while others need them)"):
+                     QUEUE):
             with self.subTest(step=step):
                 self.assertTrue(earlier_attempts.is_machinery(step))
         for step in ("Run UI tests", "Select pinned Xcode", "Generate Xcode project", "Job summary"):

@@ -312,7 +312,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
-      - name: Mac queue (earlier full runs first, at most 3 Macs while others need them)
+      - name: Mac queue (earlier full runs first, at most 3 Macs while something else important waits)
         # A100 step 2 (Fuchs 2.12.2026: "Diese langen Wartezeiten sind ein echtes Problem"; 03:03:
         # "Höchsten 3 macs aber nur wenn was anders wichtiges ausgeht", "Sunst natürlich alle").
         # GitHub hands a freed Mac to any waiting job, not to the oldest (1.12.: the full run

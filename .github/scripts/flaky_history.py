@@ -21,9 +21,10 @@ Prints Markdown for the job summary and one ::notice line with the counts. It ne
 run (exit 0, whatever goes wrong; the workflow step also has continue-on-error and its own
 timeout, and earlier_attempts.py counts it as machinery): the groups and the gate decide. It
 stops early, and says so, after MAX_CALLS API calls, after DEADLINE seconds, or when fewer than
-RESERVE calls of the hour are left, so a UI run's plan and verdict (ui_evidence.py, MAX_CALLS
-each) always have theirs. Lists are read page by page; when one is cut at MAX_PAGES the summary
-says how many it listed of how many.
+RESERVE calls of the hour are left: it stops first in a short hour, before the Mac queue of a
+waiting run (mac_queue.py) and a UI run's plan and verdict (ui_evidence.py, MAX_CALLS each).
+Lists are read page by page; when one is cut at MAX_PAGES the summary says how many it listed
+of how many.
 
 Usage: GH_TOKEN=... GITHUB_REPOSITORY=owner/repo flaky_history.py [--days 7] [--max-calls 80]
 """
@@ -51,8 +52,11 @@ import ui_evidence  # noqa: E402
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 WORKFLOWS = ("ui.yml", "testflight.yml", "ui-stress.yml")
 MAX_CALLS = 80
-# Calls of the hour left for a UI run's plan and verdict (ui_evidence.py, MAX_CALLS each).
-RESERVE = 2 * ui_evidence.MAX_CALLS
+# Calls of the hour left when this report stops. In a short hour it stops first, since it decides
+# nothing; then the Mac queue of a waiting run (mac_queue.RESERVE, 500), last a UI run's plan and
+# verdict (ui_evidence.py, MAX_CALLS each). Second review of A100 step 2, round 2, R2-M1: at the
+# same line as this report the queue gave up in a busy evening hour and let later runs pass.
+RESERVE = 800
 DEADLINE = 120  # seconds; the workflow step has timeout-minutes: 3
 MAX_PAGES = 5  # pages of 100 per list
 # The time limits (timeout-minutes) of the jobs that are no UI group job (ui.yml's groups:

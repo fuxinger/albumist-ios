@@ -37,7 +37,8 @@ enough for the core tests to end), no Mac starts (second review, M2; linux_gate.
    core-macos, 3 without it). Important (`important`): a Mac job not started yet (`queued_macs`)
    of a Mac proof (mac-proof.yml), of CI (not one of this run's own commit: a draft's CI job that
    still runs after "Ready"; this run tests everything it tests) or of TestFlight outside its UI
-   flow (its tests, stress pass, Release smoke test, Thread Sanitizer, fast gate). Not: a job
+   flow (its tests, stress pass, Release smoke test, fast gate, the upload once its environment is
+   approved; its Thread Sanitizer runs on Linux, sanitize.yml with mac: false). Not: a job
    that runs (it has its Mac); another full run (one created earlier has every Mac it asks for
    when this run goes, else this run would still wait; one created later waits for this one;
    second review of A100 step 2, S1: counting them capped 6 of the 6 full runs of the evening
@@ -45,10 +46,11 @@ enough for the core tests to end), no Mac starts (second review, M2; linux_gate.
    important that comes after the run went takes the next free Mac like any job. TestFlight's UI
    flow keeps its 3 groups at once (--release, beside its stress pass and Release smoke test) and
    only takes its turn.
-3. Never blocks for ever and never fails the job: an unreadable answer (or no token) lets the run
-   go with all Macs, as before A100; after LIMIT seconds of waiting, or when the API budget runs
-   low (MAX_CALLS, RESERVE), it goes with at most CAP. Each of these is a ::warning:: and a
-   MAC_QUEUE_UNCHECKED line in the log and the job summary (counted).
+3. Never blocks for ever and never fails the job: at the first look an unreadable answer (or no
+   token) or a low API budget (MAX_CALLS, RESERVE) lets the run go with all Macs, its turn not
+   checked, as before A100; once it has waited, either of them or LIMIT seconds of waiting let it
+   go with at most CAP. Each of these is a ::warning:: and a MAC_QUEUE_UNCHECKED line in the log
+   and the job summary (counted). The calls of the hour left are in MAC_QUEUE_API_CALLS.
 4. API calls (GITHUB_TOKEN: 1,000 an hour for the repository, shared by every run): a full look
    reads the active runs (three lists: running, queued, running again, since a run changes
    between the two while it gets its Macs; second review, K2), the open pull requests (only when
@@ -92,9 +94,11 @@ MAX_AGE_HOURS = 12  # an older active run holds nothing up any more (as conducto
 READ_TIMEOUT = 20
 PAGES = 3  # pages of 100 a list, at most
 MAX_CALLS = 250  # calls of one run's queue in all
-# Calls of the hour left for the plans and verdicts of other runs: as flaky_history.RESERVE, 2 * ui_evidence.MAX_CALLS
-# (a UI run calls ui_evidence.py twice; second review, K3).
-RESERVE = 600
+# Calls of the hour left for the plans and verdicts of other runs: more than one verdict needs at most
+# (ui_evidence.MAX_CALLS, 300; measured 10 to 31 on 1.12.; second review, K3). flaky_history.py, which decides
+# nothing, stops earlier (800). With 600, as the report, the queue gave up for 2 of the 8 full runs of the evening
+# of 1.12. in the model of the hour; with 500 and the report at 800, for none (round 2, R2-M1).
+RESERVE = 500
 
 # Read in this order (K2): a run that turns from queued to running between the first two lists is in the third.
 # "pending" waits for its concurrency group, "waiting" for an approval: neither takes a Mac.
@@ -519,8 +523,11 @@ def decide(queue, sleep=time.sleep, clock=time.monotonic, limit=LIMIT, poll=POLL
             log.append(f"MAC_QUEUE {what}")
             head = f"### Mac queue: went after {waited:.0f} min, {what}"
             notes.append(f"- {capital(why)}.")
-        log.append(f"MAC_QUEUE_API_CALLS {queue.api.calls}")
-        notes.append(f"- API calls: {queue.api.calls}.")
+        # The calls of the hour left after the last one (X-RateLimit-Remaining): whether the token's hour is as short
+        # as the docs say is measured from these lines (R2-M1).
+        left = "unknown" if queue.api.left is None else queue.api.left
+        log.append(f"MAC_QUEUE_API_CALLS {queue.api.calls} (left in the hour: {left})")
+        notes.append(f"- API calls: {queue.api.calls} ({left} of the hour left).")
         parallel = GROUPS_AT_ONCE if macs == MACS else (CAP - 1 if core_runs else CAP)
         outputs = {} if (release or once) else {"macs": str(macs), "max_parallel": str(parallel)}
         return outputs, log, [head] + notes

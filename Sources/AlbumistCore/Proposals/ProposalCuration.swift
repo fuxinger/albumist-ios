@@ -258,6 +258,16 @@ extension ProposalEngine {
     /// quarter.
     static let distinguishingLevels: [PlaceLevel] = [.country, .administrativeArea, .subAdministrativeArea, .subLocality]
 
+    /// Where each of `facts` was taken (`AssetFacts.gpsPlace`) for `distinctTitles`, worked out
+    /// at the first question only: suggestions ask only when two share a name.
+    public static func lazyPlaces(of facts: [AssetFacts]) -> (AssetID) -> PlaceComponents? {
+        var places: [AssetID: PlaceComponents]?
+        return { id in
+            if places == nil { places = Dictionary(facts.compactMap { f in f.gpsPlace.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first }) }
+            return places?[id]
+        }
+    }
+
     /// Never two suggestions of one area under one name (Fuchs' iPhone 2.12.2026, I-11). Rule 3
     /// of `curated` takes the same photos under one name for one album; what is left are
     /// different photos under one name: two towns called "Neustadt", two places the user is

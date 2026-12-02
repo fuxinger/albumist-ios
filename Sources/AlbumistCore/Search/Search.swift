@@ -25,7 +25,7 @@ public indirect enum SearchCriterion: Hashable, Sendable {
     case subtype(MediaSubtypes)
     case favorite
     case category(String)                    // ImageTaxonomy id, at least "plausible"
-    case label(String)                       // Vision identifier, confidence ≥ 0.5
+    case label(String)                       // Vision identifier that is a keyword (`LabelKeywords`)
     case documentType(DocumentType)
     case anyDocument
     case screenshotCategory(String)

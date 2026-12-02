@@ -37,7 +37,8 @@ final class AlbumTabCache {
         refresh(model)
         let key = CoverKey(album: album.id, count: count)
         if let kept = covers[key], kept.photos == album.assetIDs { return kept.cover }
-        let cover = AlbumCover(album, dates: dates, ranks: ranks, count: count)
+        let facts = model.factsByID
+        let cover = AlbumCover(album, dates: dates, ranks: ranks, count: count, poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
         covers[key] = (album.assetIDs, cover)
         return cover
     }

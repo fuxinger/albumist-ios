@@ -2443,15 +2443,9 @@ public actor AnalysisPipeline {
             }
         }
         // One name in one area also beside what the user chose before (I-11): those keep their
-        // names, a new suggestion of the same name is numbered.
-        let chosenBefore = Set(held.map(\.id)).union(keptEarly)
-        if !chosenBefore.isEmpty {
-            var placeOf: [AssetID: PlaceComponents]?
-            suggestions.distinguishTitles(keeping: chosenBefore) { id in
-                if placeOf == nil { placeOf = Dictionary(facts.compactMap { f in f.gpsPlace.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first }) }
-                return placeOf?[id]
-            }
-        }
+        // names, a new suggestion of the same name is numbered (nothing to do without them: the
+        // engine's names are told apart already).
+        suggestions.distinguishTitles(keeping: Set(held.map(\.id)).union(keptEarly), placeOf: ProposalEngine.lazyPlaces(of: facts))
         let tripSets = trips.map { Set($0.allAssetIDs) }
         let unlocated = Set(all.filter { $0.usableLocation == nil }.map(\.id))
         let found = suggestions, albums = inventory

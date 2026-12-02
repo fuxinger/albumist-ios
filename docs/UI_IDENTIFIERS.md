@@ -65,6 +65,16 @@ same through all of these.
 5. The UI run of the pull request then shows that the test still finds everything (smoke test
    on the draft, the full run on "Ready for review").
 
+## Animations in the UI tests
+
+Every launch of a UI test in a debug build gets `-AlbumistUITestNoAnimations` from
+`UITestAppEnd.launch` (A100 1b): SwiftUI's animations and transitions end at once. A test that
+checks motion (the film, the camera's flight, the video, the sorting show) or measures what a
+user waits for keeps the app's animations: add it to `UITestMotion.motionTests` ("Class/test",
+or "Class" for all of its tests) and put `UITestMotion.markers(for: name)` into its class's
+launch arguments. `UITestMotionSourceTests` (Linux) checks that each listed test exists and that
+every launch of its class carries the marker.
+
 ## Preparing a test: the analysed demo library
 
 A test that needs the analysed demo library but does not test the analysis passes

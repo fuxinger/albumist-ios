@@ -31,8 +31,9 @@ final class WorldMapUITests: XCTestCase {
         }
         app = XCUIApplication()
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
+        // The film and the camera's flight keep the app's animations (`UITestMotion`).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
-            + UITestStalls.arguments(besides: extra + looks) + extra + looks
+            + UITestStalls.arguments(besides: extra + looks) + extra + looks + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 

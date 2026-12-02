@@ -22,7 +22,8 @@ final class PerformanceUITests: XCTestCase {
 
     private func launch(_ extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = Self.arguments + extra
+        // The measurements keep the app's animations (`UITestMotion`), as the runs before measured.
+        app.launchArguments = Self.arguments + extra + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 
@@ -112,7 +113,7 @@ final class PerformanceUITests: XCTestCase {
         // of `prepare` (that end can take up to a minute on a busy Mac and is no analysis).
         var began = Date()
         app = XCUIApplication()
-        app.launchArguments = Self.arguments + ["-AlbumistUITestRebuildDatabase"]
+        app.launchArguments = Self.arguments + ["-AlbumistUITestRebuildDatabase"] + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app) { began = Date() }
         // The analysis starts at launch with this switch; until its card shows "Pause" the idle
         // check would see the overview of a moment before it began.

@@ -1683,8 +1683,9 @@ class HostTerminateTests(unittest.TestCase):
         body = body[:body.index("\n    }\n")]
         self.assertEqual(body.count("app.launch()"), 1)
         order = [body.index(s) for s in ("end(app", "UITestStalls.arguments(besides: app.launchArguments)",
+                                         "UITestMotion.arguments(besides: app.launchArguments)",
                                          "UITestLaunchRecord.shared.launching(app.launchArguments)", "app.launch()")]
-        self.assertEqual(order, sorted(order), "end, watch file, record, then launch")
+        self.assertEqual(order, sorted(order), "end, watch file, animations (A100 1b), record, then launch")
         # Every test's launch clock (compared with the app's process start by late_launch,
         # lost_app_at_launch and lost_while_up) is taken after that end, right before the launch
         # (28.11.: AccessibilityUITests had none, contrast job 141071110442), and only there.

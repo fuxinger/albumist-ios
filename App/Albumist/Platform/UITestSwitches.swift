@@ -51,6 +51,15 @@ extension UITestSupport {
     /// app (`AnalysedLibraryAnalyzer`).
     static let checksDemoLibrary = analysedLibrary && flag("-AlbumistUITestCheckDemoLibrary")
 
+    /// `-AlbumistUITestNoAnimations` (A100 1b, 2.12.2026): SwiftUI's animations and transitions
+    /// end at once in the whole window (`uiTestAnimations` on `RootView` in `AlbumistApp`), so a
+    /// UI test waits less after each step. Debug builds in a UI run only (`flag`). The UI tests
+    /// pass it in every launch (`UITestAppEnd.launch`) but those of the tests that check motion
+    /// or measure (`UITestMotion.motionTests`). UIKit's own motion (the swipe back, a scroll's
+    /// deceleration, menus, the keyboard) and timed steps (the sorting show) are not animations
+    /// of SwiftUI and stay as they are.
+    static let disablesAnimations = flag("-AlbumistUITestNoAnimations")
+
     /// Compiled in every configuration, so the release answer of `AnalysedLibraryGate` is built
     /// in every build (as `MapPrototypeGate.isDebugBuild`).
     static var isDebugBuild: Bool {

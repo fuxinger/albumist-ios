@@ -26,7 +26,9 @@ final class DeviceConditionUITests: XCTestCase {
         }
         app = XCUIApplication()
         let stalls = UITestStalls.arguments(besides: extra)
+        // The measuring tests 11 and 12 keep the app's animations (`UITestMotion`).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"] + stalls + extra
+            + UITestMotion.markers(for: name)
         launchExtra = extra
         idleCounts = nil
         UITestAppEnd.launch(app)

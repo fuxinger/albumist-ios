@@ -540,6 +540,28 @@ Pipeline-Teil (Workflows gehören einem anderen Agenten, hier nicht geändert):
    Simulator als Vorlage würde es sparen), Barrierefreiheit test2 (559 s) und das Warten von
    Ablauf test6 auf das Ende der Analyse.
 
+## A100: kürzere volle UI-Läufe (2.12.2026)
+
+Ziel (Fuchs): ein voller UI-Lauf ohne Warten in höchstens 30 Minuten. Vorher (volle Läufe 46748528487,
+46752856472, 46770836406, 46775196128 vom 1. und 2.12.): 51–57 Min.; Job-Minuten je Gruppe flow-other 47–53,
+device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeiten auf die Macs“ vom 2.12.2026, „Lösung“.
+
+- **1a, Beispiel-Mediathek einmal je Lauf geprüft:** Abschnitt „Analysierte Demo-Mediathek“, „Einmal je Lauf“.
+- **1b, Animationen im Testmodus aus:** Jeder Start eines UI-Tests in einem Debug-Build bekommt
+  `-AlbumistUITestNoAnimations` (`UITestAppEnd.launch`, `UITestMotion.arguments`). Die App nimmt dann jeder
+  Transaktion im Fenster ihre Animation (`uiTestAnimations` auf `RootView`, `UITestSupport.disablesAnimations`:
+  nur in einem UI-Lauf eines Debug-Builds, im Release-Build nicht übersetzt). Animationen und Übergänge von
+  SwiftUI enden sofort; was UIKit selbst bewegt (Zurückwischen, Ausrollen, Menüs, Tastatur) und was nach Zeit
+  läuft (die Sortier-Show), bleibt. Ihre Animationen behalten die Tests, die Bewegung prüfen oder messen
+  (`UITestMotion.motionTests`, Marke `-AlbumistUITestKeepAnimations` in jedem ihrer Starts): Ablauf test1
+  (Bilder mitten in der Sortier-Show, Willkommen) und test1b (Video im Fotobetrachter), Show test1 und test2
+  (100 % einmal, Zählung der Show), die Karte (Film, Kameraflug), die Messungen (PerformanceUITests, Gerät
+  test11 und test12). Prüfung (Linux): `UITestMotionTests`, `UITestMotionSourceTests`, Reihenfolge in
+  `test_ui_tests.py`. Erwartet (Schätzung, gemessen ist nichts): je Tipp mit Bildschirmwechsel einige
+  Zehntelsekunden; je vollem Lauf frühestens 0, wahrscheinlich 1–3, spätestens 5 Mac-Minuten, auf dem längsten
+  Weg (flow-other) höchstens 1–2 Minuten. Ob SwiftUI Navigation und Blätter ohne Animation zeigt und XCTest
+  danach weniger wartet, belegt erst der Mac-Kurzbeweis.
+
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 
 Das erste `prepare` jeder Gruppe analysierte die Demo-Mediathek echt (2–5 Min., Vision auf

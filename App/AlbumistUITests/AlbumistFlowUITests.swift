@@ -21,9 +21,10 @@ final class AlbumistFlowUITests: XCTestCase {
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`);
         // the record says what the photo view saw of a swipe without effect (`explainSwipe`).
         try? FileManager.default.removeItem(atPath: Self.viewerRecord)
+        // test1 and test1b keep the app's animations (`UITestMotion`: the sorting show, the video).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
                                "-AlbumistUITestProgressLog", Self.viewerRecord]
-            + UITestStalls.arguments(besides: extra) + extra
+            + UITestStalls.arguments(besides: extra) + extra + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 

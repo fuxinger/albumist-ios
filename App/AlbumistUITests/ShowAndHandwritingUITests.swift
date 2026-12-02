@@ -26,8 +26,9 @@ final class ShowAndHandwritingUITests: XCTestCase {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
+        // test1 and test2 keep the app's animations (`UITestMotion`: the 100 %, the sorting show).
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
-            + UITestStalls.arguments(besides: extra) + extra
+            + UITestStalls.arguments(besides: extra) + extra + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 

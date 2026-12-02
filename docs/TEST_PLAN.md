@@ -595,6 +595,24 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   Gezählt sind nur die Tipps mit Uhrzeit (184 je Lauf) und die gemessenen Wartezeiten (57 je Lauf); wie oft die
   übrigen Stellen warten, steht in keinem Protokoll. Alle rund 230 Wartestellen zusammen zeigt erst der volle
   Lauf; danach `UI_FLAKY_RETRY` und neue `UI_STEP_MISSING` in 3–5 vollen Läufen mit vorher vergleichen (M2).
+- **Gemessen, erster voller Lauf mit 1a–1c** (46830854730 von PR #70, 2.12.): 51,6 Min. ohne Warten auf Macs (vorher
+  51–57). Job-Minuten: device 42,5 (Tests 33,4), flow-other 39,9 (30,9), flow-full 36,5 (22,2), contrast 11,6 (5,8;
+  vorher 22–25), Kerntests auf dem Mac 42,6. Große Gewinne: Ablauf test1d 294 statt 802 s, test1c 210 statt 644 s,
+  Apples Audit 350 statt 937 s; dagegen Show test1 685 statt 482 s (Ende der App 26 s, danach 64 s Warten auf einen
+  ruhigen Simulator, beide Analysen rund 20 % langsamer) und der Test „Foto aus Vorschlag nehmen“ 212 statt 55 s
+  (140 s Warten auf einen ruhigen Simulator nach einem Ende von 8 s): Last auf dem Mac, kein Fehler im Test.
+- **1d, Gruppen ausgleichen (2.12.):** Show test3 (ruhige Farbe des Titelbilds, 110 s) und test4 (Über-Seite, 61 s)
+  laufen in flow-full statt device (`.github/ui-groups.json`). Erwartet: device rund 39,7, flow-full 39,3,
+  flow-other 39,9 Job-Minuten, die längste Gruppe rund 2,6 Min. kürzer. Mehr geht mit vier Gruppen nicht: contrast
+  läuft auf dem kleinen iPhone mit „Bewegung reduzieren“, den Einstellungen des Audits, und nimmt keine anderen
+  Tests. Die Minuten einer Gruppe schwankten zwischen zwei Läufen um bis zu 8 (device 37,5–45,6); den Gewinn zeigt
+  erst die Kennzahl über mehrere Läufe.
+- **1e, Lasttest nicht mehr im vollen PR-Lauf auf dem Mac (Entscheidung Fuchs 2.12., E30-27):** `docs/TESTFLIGHT.md`,
+  „Voller UI-Lauf einmal vor dem Merge“. Er spart Mac-Minuten (5,7 je Lauf, Median aus 8 Läufen), auf dem längsten Weg
+  aber kaum Zeit, solange eine UI-Gruppe länger läuft als die Kerntests.
+- **Was danach bleibt (Schätzung):** Mit 1d und 1e rund 45–49 Min. je vollem Lauf ohne Warten. 30 Minuten brauchen
+  mehr: die Kerntests vor dem Merge nur auf Linux (dann hätten die UI-Gruppen fünf Macs statt vier; Fuchs entscheidet
+  mit Zahlen) und 1f (Prüfungen aus den UI-Tests in Linux-Tests).
 
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 

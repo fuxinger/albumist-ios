@@ -8,13 +8,16 @@ import ObjectiveC
 /// belong to XCTest or Accessibility, are read here (never written) and printed on one line, so the
 /// next finding without an element says what it was (`A11Y_NOELEMENT`, AccessibilityUITests).
 @MainActor
-enum UITestAuditIssueDump {
+final class UITestAuditIssueDump {
+    private var parts: [String] = []
+    private var seen = Set<ObjectIdentifier>()
+
     /// The finding as one line of at most `limit` characters.
     static func describe(_ issue: XCUIAccessibilityAuditIssue, limit: Int = 1600) -> String {
-        var parts = ["class \(NSStringFromClass(Swift.type(of: issue)))"]
-        var seen = Set<ObjectIdentifier>()
-        collect(issue, depth: 0, prefix: "", into: &parts, seen: &seen)
-        let line = parts.joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
+        let dump = UITestAuditIssueDump()
+        dump.parts.append("class \(NSStringFromClass(Swift.type(of: issue)))")
+        dump.collect(issue, depth: 0, prefix: "")
+        let line = dump.parts.joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")
         return String(line.prefix(limit))
     }
 
@@ -26,15 +29,14 @@ enum UITestAuditIssueDump {
         return own && !heavy
     }
 
-    private static func collect(_ object: AnyObject, depth: Int, prefix: String, into parts: inout [String],
-                                seen: inout Set<ObjectIdentifier>) {
+    private func collect(_ object: AnyObject, depth: Int, prefix: String) {
         guard seen.insert(ObjectIdentifier(object)).inserted else { return }
         var current: AnyClass? = object_getClass(object)
         while let cls = current, ObjectIdentifier(cls) != ObjectIdentifier(NSObject.self) {
             var count: UInt32 = 0
             if let ivars = class_copyIvarList(cls, &count) {
                 for index in 0..<Int(count) {
-                    collect(ivar: ivars[index], of: object, depth: depth, prefix: prefix, into: &parts, seen: &seen)
+                    collect(ivar: ivars[index], of: object, depth: depth, prefix: prefix)
                 }
                 free(ivars)
             }
@@ -42,12 +44,12 @@ enum UITestAuditIssueDump {
         }
     }
 
-    private static func collect(ivar: Ivar, of object: AnyObject, depth: Int, prefix: String, into parts: inout [String],
-                                seen: inout Set<ObjectIdentifier>) {
+    private func collect(ivar: Ivar, of object: AnyObject, depth: Int, prefix: String) {
         let name = prefix + (ivar_getName(ivar).map { String(cString: $0) } ?? "?")
         let encoding = ivar_getTypeEncoding(ivar).map { String(cString: $0) } ?? ""
         guard encoding.hasPrefix("@") else {
-            parts.append("\(name)=\(scalar(of: object, at: ivar, encoding: encoding))")
+            let at = UnsafeRawPointer(Unmanaged.passUnretained(object).toOpaque()).advanced(by: ivar_getOffset(ivar))
+            parts.append("\(name)=\(Self.number(at: at, encoding: encoding) ?? Self.geometry(at: at, encoding: encoding) ?? "(\(encoding))")")
             return
         }
         guard let value = object_getIvar(object, ivar) else {
@@ -56,41 +58,43 @@ enum UITestAuditIssueDump {
         }
         let valueObject = value as AnyObject
         let className = NSStringFromClass(Swift.type(of: valueObject))
-        let text = String(String(describing: value).prefix(240))
-        parts.append("\(name)=<\(className)> \(text)")
-        if depth < 2 && opens(className) {
-            collect(valueObject, depth: depth + 1, prefix: name + ".", into: &parts, seen: &seen)
+        parts.append("\(name)=<\(className)> \(String(describing: value).prefix(240))")
+        if depth < 2 && Self.opens(className) {
+            collect(valueObject, depth: depth + 1, prefix: name + ".")
         }
     }
 
-    /// A number, a truth value or a frame where the encoding says so; otherwise only the encoding.
-    private static func scalar(of object: AnyObject, at ivar: Ivar, encoding: String) -> String {
-        let base = UnsafeRawPointer(Unmanaged.passUnretained(object).toOpaque())
-        let at = base.advanced(by: ivar_getOffset(ivar))
+    /// A number or a truth value where the encoding says so.
+    private static func number(at pointer: UnsafeRawPointer, encoding: String) -> String? {
         switch encoding {
-        case "c", "C", "B": return "\(at.loadUnaligned(as: UInt8.self))"
-        case "s": return "\(at.loadUnaligned(as: Int16.self))"
-        case "S": return "\(at.loadUnaligned(as: UInt16.self))"
-        case "i", "l": return "\(at.loadUnaligned(as: Int32.self))"
-        case "I", "L": return "\(at.loadUnaligned(as: UInt32.self))"
-        case "q": return "\(at.loadUnaligned(as: Int64.self))"
-        case "Q": return "\(at.loadUnaligned(as: UInt64.self))"
-        case "f": return "\(at.loadUnaligned(as: Float.self))"
-        case "d": return "\(at.loadUnaligned(as: Double.self))"
-        default: break
+        case "c", "C", "B": "\(pointer.loadUnaligned(as: UInt8.self))"
+        case "s": "\(pointer.loadUnaligned(as: Int16.self))"
+        case "S": "\(pointer.loadUnaligned(as: UInt16.self))"
+        case "i", "l": "\(pointer.loadUnaligned(as: Int32.self))"
+        case "I", "L": "\(pointer.loadUnaligned(as: UInt32.self))"
+        case "q": "\(pointer.loadUnaligned(as: Int64.self))"
+        case "Q": "\(pointer.loadUnaligned(as: UInt64.self))"
+        case "f": "\(pointer.loadUnaligned(as: Float.self))"
+        case "d": "\(pointer.loadUnaligned(as: Double.self))"
+        default: nil
         }
+    }
+
+    /// A frame, a point or a size where the encoding says so (`CGRect.null` lies at infinity).
+    private static func geometry(at pointer: UnsafeRawPointer, encoding: String) -> String? {
+        func text(_ value: CGFloat) -> String { String(format: "%.0f", Double(value)) }
         if encoding.hasPrefix("{CGRect=") {
-            let rect = at.loadUnaligned(as: CGRect.self)
-            return "\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height))"
+            let rect = pointer.loadUnaligned(as: CGRect.self)
+            return "\(text(rect.origin.x)),\(text(rect.origin.y)) \(text(rect.size.width))x\(text(rect.size.height))"
         }
         if encoding.hasPrefix("{CGPoint=") {
-            let point = at.loadUnaligned(as: CGPoint.self)
-            return "\(Int(point.x)),\(Int(point.y))"
+            let point = pointer.loadUnaligned(as: CGPoint.self)
+            return "\(text(point.x)),\(text(point.y))"
         }
         if encoding.hasPrefix("{CGSize=") {
-            let size = at.loadUnaligned(as: CGSize.self)
-            return "\(Int(size.width))x\(Int(size.height))"
+            let size = pointer.loadUnaligned(as: CGSize.self)
+            return "\(text(size.width))x\(text(size.height))"
         }
-        return "(\(encoding))"
+        return nil
     }
 }

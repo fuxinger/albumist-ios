@@ -1206,13 +1206,7 @@ final class AccessibilityUITests: XCTestCase {
             reason = Self.reasonWithoutElement(type, summary: summary, barOverContent: barOverContent)
         }
         let line = "\(screen) | audit \(Self.name(of: type)) | \(summary) | label '\(label)' | \(place)"
-        // What XCTest keeps of a finding without an element (start page of the daily build,
-        // 2.12.2026): which element it was, where and in which process (`UITestAuditIssueDump`).
-        if issue.element == nil {
-            print("A11Y_NOELEMENT \(screen) | \(Self.name(of: type)) | \(UITestAuditIssueDump.describe(issue))")
-        } else if dumpAllIssues {
-            print("A11Y_ISSUE_DUMP \(screen) | \(Self.name(of: type)) | \(UITestAuditIssueDump.describe(issue))")
-        }
+        printInternals(of: issue, screen: screen)
         if let reason {
             print("A11Y_WARN \(line) | \(reason)")
         } else if type == .contrast {
@@ -1221,6 +1215,18 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_FAIL \(line)")
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
+        }
+    }
+
+    /// What XCTest keeps of a finding without an element (start page of the daily build,
+    /// 2.12.2026): which element it was, where and in which process (`UITestAuditIssueDump`). The
+    /// Mac proof of that finding prints it for every finding (`dumpAllIssues`).
+    private func printInternals(of issue: XCUIAccessibilityAuditIssue, screen: String) {
+        let type = Self.name(of: issue.auditType)
+        if issue.element == nil {
+            print("A11Y_NOELEMENT \(screen) | \(type) | \(UITestAuditIssueDump.describe(issue))")
+        } else if dumpAllIssues {
+            print("A11Y_ISSUE_DUMP \(screen) | \(type) | \(UITestAuditIssueDump.describe(issue))")
         }
     }
 

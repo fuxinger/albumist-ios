@@ -664,6 +664,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
 | Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
@@ -1140,8 +1141,23 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   wartenden Lauf der Gruppe abbrechen, dann den laufenden; sicher nur mit Actions > Conductor > Disable workflow.
   Jeder Hop zeigt einen abgebrochenen Lauf: den zu Beginn erbetenen Nachfolger, den die Übergabe ersetzt. **Kosten:** ein Linux-Job rund um die Uhr, im öffentlichen Repository kostenlos; er belegt einen der 20
   gleichzeitigen Jobs, keinen Mac. `asc-feedback.yml` (nur Linux) behält seinen Zeitplan.
-  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75), und Warten, wenn ein voller
-  Lauf eines Pull Requests die Macs belegt. Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
+  **Nachtläufe weichen PR-Läufen (E30-22, E30-31 (1), Fuchs 2.12.2026):** Wartet ein Mac-Job eines PR-Laufs, startet
+  der Taktgeber keinen Nachtlauf (`CONDUCTOR_HOLD`); wartet er 180 s (geschätzt, nicht gemessen), bricht der Taktgeber
+  seinen eigenen neuesten Nachtlauf ab (`CONDUCTOR_YIELD`, einen je Durchgang). Abbrechen darf er nur einen Lauf, den er
+  selbst gestartet hat (`workflow_dispatch` von `github-actions[bot]` auf `main` eines Nacht-Workflows, vor dem Abbruch
+  neu gelesen): nie einen fremden Lauf, nie einen Lauf von Hand, nie den Tagesbuild oder TestFlight. Ein abgebrochener
+  Nachtlauf gilt nicht als erledigt: Er startet in einer Lücke seines Fensters neu, höchstens zweimal; sonst wird der
+  Taktgeber rot (`CONDUCTOR_MISSED`, oder `CONDUCTOR_YIELDED`, wenn erst nach dem Fensterende abgebrochen wurde). Ein
+  abgebrochener Tagesbuild bleibt wie bisher erledigt. Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
+  weil GitHub das Log eines laufenden Jobs nicht herausgibt (404): Ein Rot, das vor dem Abbruch feststand, bleibt rot
+  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
+  verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
+  läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
+  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“; ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
+  Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
+  antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
+  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75). Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
   Minuten nach 03:30 UTC startet (Startzeiten: `CONDUCTOR_DISPATCH … late=…s` im Lauf des Taktgebers).
 
 ## Volle Läufe der Reihe nach (A100 Schritt 2, Fuchs 2.12.2026; ohne Deckel seit E30-32)

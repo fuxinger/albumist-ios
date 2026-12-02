@@ -52,7 +52,7 @@ class TimingReportTests(unittest.TestCase):
             ui = f.read()
         # The merge gate holds the limits hard: macOS core tests in a full run.
         self.assertIn("core-macos:", ui)
-        self.assertIn("needs: [plan, ui, ui-late, core-macos, core-linux]", ui)
+        self.assertIn("needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]", ui)
         core = ui.split("core-macos:", 1)[1].split("\n  build:", 1)[0]
         self.assertIn("Core tests (macOS), hard limits", core)
         self.assertIn("ALBUMIST_TIMING: hard", core)

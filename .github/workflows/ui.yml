@@ -80,6 +80,16 @@ run-name: >-
 #   test, testmanagerd crashed, also in the repeat) has no result (neither green nor red): its job
 #   fails in "No test result (...)", not in "Run UI tests".
 #
+# A group GitHub gives no Mac (Z28, E30-30, 2.12.2026): GitHub cancels such a job after 15 min or more ("The job was
+# not acquired by Runner ..."). In the full run of a pull request (attempt 1, never TestFlight, the daily build, CI or
+# the nightly run) the job ui-watch (.github/scripts/ui_replace.py, Linux) sees it and hands that group's entry of the
+# plan's matrix, byte for byte, to the job ui-replace, which runs the group once in the same run, with the same name,
+# env and steps (anchors, as ui-late), counted (UI_LOST_REPLACED). The verdict and the summary wait for it. Before,
+# ui-requeue.yml restarted the group only after the whole run had ended (about 30 min later); it still does for the
+# UI build, core-macos, a group lost later, a replacement without a Mac and every other workflow. The repository
+# variable UI_REPLACE_LOST=off switches the replacement off. The run then ends red although "UI verdict (full)" is
+# green (the lost job stays cancelled): only the verdict is the merge check. docs/TESTFLIGHT.md, "Jobs ohne Mac".
+#
 # Each group runs through .github/scripts/ui_tests.py: a pass that the simulator service lost
 # (an explicit "Error returned in reply from CoreSimulatorService", "Timed out waiting for AX
 # loaded notification", runner not installed or launched, ...) and in which neither the log,
@@ -123,6 +133,14 @@ on:
         description: The nightly run (large-library only, verdict "night"), as if started by the schedule
         type: boolean
         default: false
+      replace_proof:
+        # Z28's short Mac proof (CLAUDE.md rule 8; docs/TESTFLIGHT.md, "Jobs ohne Mac"): a group of this run's
+        # plan. The job ui does not start, and ui-watch hands that group to ui-replace as if GitHub had given it no
+        # Mac (UI_REPLACE_PROOF, never counted as a real loss). Only in a run by hand; empty (the default): nothing
+        # changes. Not a workflow_call input: TestFlight cannot set it.
+        description: 'Mac proof of Z28 only: this group counts as without a Mac (empty: off)'
+        type: string
+        default: ''
   # testflight.yml runs the UI flow for the commit it uploads, in the same run (release: true).
   workflow_call:
     inputs:
@@ -755,8 +773,11 @@ jobs:
     # Not the build itself: the group boots while it runs (job build-started, step "Wait for the
     # UI build").
     needs: [plan, build-started]
-    # Not when every group that runs is in ui-late (the matrix then holds only the placeholder).
-    if: ${{ !cancelled() && needs.build-started.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none' }}
+    # Not when every group that runs is in ui-late (the matrix then holds only the placeholder), and not in Z28's
+    # Mac proof by hand (input replace_proof: its group runs in ui-replace only).
+    if: >-
+      ${{ !cancelled() && needs.build-started.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'
+      && !(github.event_name == 'workflow_dispatch' && inputs.replace_proof) }}
     runs-on: xcode-27
     # actions: read for the step "Wait for the UI build" (the jobs of this run).
     permissions:
@@ -917,7 +938,8 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          # ui-replace (Z28) keeps its own: ui-out-<group>-replacement-attempt-<n> (ui_evidence.kept_log).
+          name: ui-out-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}-attempt-${{ github.run_attempt }}
           path: build/ui-tests-out.txt
           retention-days: 14
           if-no-files-found: ignore
@@ -930,7 +952,7 @@ jobs:
         timeout-minutes: 15
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-results-${{ matrix.group }}
+          name: ui-results-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}
           path: |
             build/*.xcresult
             build/*-log.txt
@@ -955,7 +977,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          name: ui-flaky-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}-attempt-${{ github.run_attempt }}
           path: build/flaky-*.json
           retention-days: 14
           if-no-files-found: ignore
@@ -968,7 +990,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}
+          name: ui-flaky-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}-attempt-${{ github.run_attempt }}
           path: build/flaky-*.json
           retention-days: 14
           if-no-files-found: ignore
@@ -1003,6 +1025,78 @@ jobs:
     env: *ui-env
     steps: *ui-steps
 
+  ui-watch:
+    # Z28 (Fuchs 2.12.2026, E30-30; .github/scripts/ui_replace.py has the rules): watches the groups of the job ui
+    # in the full run of a ready pull request of this repository, attempt 1 only, and hands every group GitHub gave
+    # no Mac ("not acquired") to ui-replace, once, byte for byte the plan's entry. A healthy run: done in a minute or
+    # two (every group has its Mac); no Mac job, and the verdict waits for the groups anyway. Never in a TestFlight
+    # run (release), a run by hand (except the Mac proof, input replace_proof), the nightly run, a draft, a fork or a
+    # Dependabot pull request (no plan, no build). Off with the repository variable UI_REPLACE_LOST=off.
+    name: UI groups without a Mac (replace once, Z28)
+    needs: [plan, build]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && vars.UI_REPLACE_LOST != 'off' && github.run_attempt == '1'
+      && !inputs.release && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'
+      && ((github.event_name == 'pull_request' && !github.event.pull_request.draft && !github.event.pull_request.head.repo.fork)
+      || (github.event_name == 'workflow_dispatch' && inputs.replace_proof)) }}
+    runs-on: ubuntu-24.04
+    # Its own limit (ui_replace.LIMIT, 72 min of watching) lies above GitHub's longest wait seen before "not
+    # acquired" (70.6 min, 46724749468); the step has room for its last reads (test_workflows.py checks the sums).
+    timeout-minutes: 85
+    # actions: read for the run's jobs, checks: read for GitHub's note on a job ("not acquired"). testflight.yml
+    # grants both to its call of this workflow (a called job may never ask for more, also when skipped).
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      matrix: ${{ steps.watch.outputs.matrix }}
+      count: ${{ steps.watch.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Replace groups without a Mac (once, counted)
+        id: watch
+        # Never red by itself: a failure here means no replacement, and ui-requeue.yml restarts as before.
+        continue-on-error: true
+        timeout-minutes: 78
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The plan's matrix as the plan wrote it; ui_replace.py hands on only entries found in it byte for byte.
+          PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
+          UI_REPLACE_PROOF: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_proof || '' }}
+        run: python3 .github/scripts/ui_replace.py
+
+  ui-replace:
+    # Z28: the groups ui-watch found without a Mac, once, in the same run and attempt (attempt 1 only: after a
+    # restart by ui-requeue.yml the group's own job in ui runs again, never both). Same name, env and steps as ui
+    # (YAML aliases, as ui-late), so ui_evidence.py finds its result like any group's: a green counts, a red blocks
+    # (the lost job has no result). Its matrix is exactly the plan's entries (ui_replace.py, rule 5). At most the
+    # groups that got no Mac, so the run never asks for more Macs than its plan did (four groups and core-macos).
+    # Skipped (ui-watch skipped, count 0 or ''), its matrix is not read: the documentation-only run 46559118344
+    # skipped ui and ui-late with the plan's matrix outputs empty and ended green.
+    name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
+    needs: [plan, build, ui-watch]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.ui-watch.result == 'success' && github.run_attempt == '1'
+      && needs.ui-watch.outputs.count != '' && needs.ui-watch.outputs.count != '0' }}
+    runs-on: xcode-27
+    # actions: read for the step "Wait for the UI build" of the shared steps (BAU-LISTE B3; here the build is green, one
+    # read).
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.ui-watch.outputs.matrix) }}
+    env: *ui-env
+    steps: *ui-steps
+
   verdict:
     # The run's verdict (the owner's rule of 17.11.): every group green for exactly this app and
     # its own test code, from this run or an earlier one, and none red for that pair; the same
@@ -1017,7 +1111,8 @@ jobs:
     # "night" for the nightly run (it checks large-library only): never the release gate's
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
     name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night) && 'quick' || ((github.event_name == 'schedule' || inputs.night) && 'night' || 'full')) }})
-    needs: [plan, ui, ui-late, core-macos, core-linux]
+    # ui-watch and ui-replace (Z28): the verdict waits for a replacement of a group GitHub gave no Mac.
+    needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]
     # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
     # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
     # a crashed plan, or a Dependabot one (no plan, see "plan"), merge untested. Here it is red.
@@ -1141,8 +1236,11 @@ jobs:
     # UI_SWEEP_SKIP lines, listed here per group (a real row taken for a section header shows).
     # In a TestFlight run, testflight.yml counts these records together with the stress pass's
     # ("Repeats and flaky tests"), so this job is left out there.
-    needs: [ui, ui-late]
-    if: ${{ always() && (needs.ui.result != 'skipped' || needs.ui-late.result != 'skipped') && !inputs.release }}
+    # ui-replace (Z28): its records too (ui-flaky-<group>-replacement-attempt-<n>).
+    needs: [ui, ui-late, ui-replace]
+    if: >-
+      ${{ always() && (needs.ui.result != 'skipped' || needs.ui-late.result != 'skipped' || needs.ui-replace.result != 'skipped')
+      && !inputs.release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # actions: read for the runs, jobs and retry records of the last days (UI history).

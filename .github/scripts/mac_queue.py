@@ -34,7 +34,9 @@ enough for the core tests to end), no Mac starts (second review, M2; linux_gate.
    - Waits for Macs (`waiting`): no job listed yet; a plan job (PLAN_JOBS) still running; a Mac
      job not started yet, except a group its own run holds back (max-parallel); its UI build still
      running; or its plan or UI build ended less than SETTLE seconds ago and the Mac jobs after it
-     are not listed yet (GitHub lists a job only once the jobs it needs have ended).
+     are not listed yet (GitHub lists a job only once the jobs it needs have ended); or a group of it
+     got no Mac and its job ui-watch (REPLACE_WATCH, ui_replace.py; Z28) may still replace it in the
+     same run, so no later full run goes between the loss and the replacement.
 2. How many Macs: all MACS in every full run, the groups GROUPS_AT_ONCE at once (ui.yml,
    max-parallel; E30-32). The queue only decides when a run goes. TestFlight's UI flow keeps its 3
    groups at once (--release, beside its stress pass and Release smoke test; not a cap) and only
@@ -103,6 +105,9 @@ QUEUE_STEP = "Mac queue"
 GROUP = re.compile(r"\[([a-z0-9-]+) app [0-9a-f]{12} tests [0-9a-f]{12}\]$")  # ui_evidence.JOB_NAME
 # The UI build job. Until E30-32 a capped run said so in its name; a run from before may still run (groups_at_once).
 BUILD = re.compile(r"^UI build(?: \(at most (\d+) Macs, (\d+) groups? at once\))?$")
+# Z28 (2.12.2026, E30-30): ui.yml's job ui-watch (ui_replace.py), which replaces a group GitHub gave no Mac in the
+# same run. Between the loss and the replacement's job the run still waits for a Mac (`waiting`).
+REPLACE_WATCH = "UI groups without a Mac (replace once, Z28)"
 # Minutes (median, p90) of green Mac jobs, 30.11.-2.12.2026 (n: 47 builds, 19 core, 17 contrast,
 # 15 flow-other, 14 device, 13 flow-full, 8 CI, 6 smoke, 5 Mac proofs, 3 Release smoke tests;
 # large-library and the stress pass from few runs). Only for the estimate.
@@ -320,7 +325,30 @@ def waiting(jobs, now, release=False):
         if (not queue or queue.get("conclusion") != "skipped") and not any(
                 is_mac(other) and family(other["name"]) == fam for other in jobs):
             return f"{job['name']} done, its Mac jobs not listed yet"
+    for job in jobs:
+        if is_group(job) and lost_group(job) and replacement_pending(jobs, job, now):
+            return f"{job['name']} got no Mac, its replacement follows ({REPLACE_WATCH})"
     return ""
+
+
+def lost_group(job):
+    """A group job GitHub ended before it had a Mac: red, no runner, no step started (Z28)."""
+    steps = job.get("steps")
+    return (job.get("status") == "completed" and job.get("conclusion") in ("cancelled", "failure", "timed_out")
+            and not job.get("runner_id") and isinstance(steps, list)
+            and not any(s.get("started_at") and s.get("status") != "queued" for s in steps if isinstance(s, dict)))
+
+
+def replacement_pending(jobs, lost, now):
+    """Whether the run's ui-watch (REPLACE_WATCH) may still replace `lost` in this run: it has not ended, or it ended
+    green less than SETTLE seconds ago and no second job of that group is listed yet (GitHub lists the job ui-replace
+    once the watch has ended). A replacement that is listed waits like any group (queued_macs) or has its Mac."""
+    fam = family(lost["name"])
+    watch = [job for job in jobs if base(job.get("name") or "") == REPLACE_WATCH and family(job["name"]) == fam]
+    if any(job.get("status") != "completed" for job in watch):
+        return True
+    twin = any(other is not lost and other.get("name") == lost["name"] for other in jobs)
+    return not twin and any(job.get("conclusion") == "success" and ended_ago(job, now) < SETTLE for job in watch)
 
 
 def holding(jobs):

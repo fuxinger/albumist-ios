@@ -2247,5 +2247,93 @@ class UiRedGateTests(unittest.TestCase):
         self.assertEqual(gate.call_args.kwargs["ui_red"], "UI flow")
 
 
+
+class ReplacementEvidenceTests(unittest.TestCase):
+    """Z28 (E30-30; ui_replace.py): ui.yml's job ui-replace runs a group GitHub gave no Mac once more, in the same run
+    and attempt, under the lost job's name. results() keeps both jobs (another start and end); the lost one has no
+    result (no step); the replacement's green counts, its red blocks, also against an older green of the same key
+    (ERGEBNIS-Z28.md 4.3, KRITIK-Z28.md 1). PR #74's real jobs (fixtures/z28), with replacements derived as in
+    test_requeue_no_runner.py (ReplacementRequeueTests)."""
+
+    MERGE = "b8302a2357dfa28e1a69df4bf362bfd44d30b0d5"  # the commit PR #74's run tested (its run-name)
+    APP = "c6f6ade6a6e7"
+    START = "2026-12-02T11:18:40Z"
+    RED_LOG = ("Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' failed (3.0 seconds).\n"
+               "UI_RESULT contrast fail\n")
+
+    def setUp(self):
+        from test_ui_replace import GREEN_79, LOST_74, PR74, PR79, Z28, job_by_id, jobs_of, load, replacement, run_of
+        self.load, self.job_by_id, self.replacement, self.green_79 = load, job_by_id, replacement, GREEN_79
+        self.doc, self.healthy = load(Z28, PR74), load(Z28, PR79)
+        self.run = run_of(self.doc)
+        self.jobs = jobs_of(self.doc)["jobs"]
+        self.lost = {group: job_by_id(self.doc, job_id) for group, job_id in LOST_74.items()}
+        self.keys = {group: ui_evidence.JOB_NAME.search(job["name"]).group(3) for group, job in self.lost.items()}
+        self.verifier = FakeVerifier({self.MERGE: (self.APP + "0" * 52, self.keys)})
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "requeue",
+                               "d-ui-contrast-red-46456160253-1.json"), encoding="utf-8") as f:
+            self.red = json.load(f)
+
+    def decide(self, group, runs):
+        return ui_evidence.decide(group, self.APP, self.keys[group], ui_evidence.results(
+            runs, logs=lambda job_id: self.RED_LOG, now=datetime(2026, 12, 20, tzinfo=timezone.utc)), self.verifier)
+
+    def green(self, group, job_id):
+        return self.replacement(self.lost[group], self.job_by_id(self.healthy, self.green_79[group]), self.START, job_id)
+
+    def red_one(self, group, job_id):
+        return self.replacement(self.lost[group], self.job_by_id(self.red, 142040329736), self.START, job_id)
+
+    def test_as_github_answered_the_lost_groups_have_no_result(self):
+        self.assertEqual(ui_evidence.tested_sha(self.run), self.MERGE)
+        for group in self.lost:
+            with self.subTest(group=group):
+                self.assertEqual(ui_evidence.classify(self.lost[group]), "none")
+                self.assertEqual(self.decide(group, [(self.run, self.jobs)])["state"], "missing")
+
+    def test_a_green_replacement_counts(self):
+        jobs = self.jobs + [self.green(group, 143420000001 + n) for n, group in enumerate(self.lost)]
+        for n, group in enumerate(self.lost):
+            with self.subTest(group=group):
+                found = [e for e in ui_evidence.results([(self.run, jobs)]) if e["group"] == group]
+                self.assertEqual(sorted(e["result"] for e in found), ["green", "none"])
+                decision = self.decide(group, [(self.run, jobs)])
+                self.assertEqual(decision["state"], "green")
+                self.assertEqual(decision["evidence"]["job_id"], 143420000001 + n)
+
+    def test_a_red_replacement_keeps_the_verdict_red(self):
+        jobs = self.jobs + [self.red_one("contrast", 143420000002)]
+        decision = self.decide("contrast", [(self.run, jobs)])
+        self.assertEqual(decision["state"], "red")
+        self.assertEqual([e["job_id"] for e in decision["reds"]], [143420000002])
+        # Also against a green of the same app and test key from an earlier run (a red is never re-run to green).
+        earlier = dict(self.run, id=46800000000, display_title=f"[merge {self.MERGE}] earlier",
+                       created_at="2026-12-02T08:00:00Z")
+        older = dict(self.green("contrast", 143300000000), run_id=46800000000, completed_at="2026-12-02T08:40:00Z")
+        decision = self.decide("contrast", [(self.run, jobs), (earlier, [older])])
+        self.assertEqual(decision["state"], "red")
+
+    def test_the_output_the_replacement_kept_stands_in_for_a_missing_log(self):
+        job = self.red_one("contrast", 143420000002)
+        with tempfile.TemporaryDirectory() as folder:
+            def keep(name, text):
+                os.makedirs(os.path.join(folder, name))
+                with open(os.path.join(folder, name, "ui-tests-out.txt"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            read = lambda: ui_evidence.kept_log(job, "contrast", folder=folder, run_id="46866312711")  # noqa: E731
+            self.assertIsNone(read())
+            keep(f"ui-out-contrast{ui_evidence.REPLACEMENT_SUFFIX}-attempt-1", "UI_PASS contrast first\nUI_RESULT contrast fail\n")
+            self.assertEqual(read(), "UI_PASS contrast first\nUI_RESULT contrast fail\n")
+            with mock.patch.dict(os.environ, {"UI_KEPT_LOGS": folder, "GITHUB_RUN_ID": "46866312711"}), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                found = [e for e in ui_evidence.results([(self.run, self.jobs + [job])], logs=lambda job_id: None)
+                         if e["job_id"] == 143420000002]
+            self.assertEqual([(e["result"], e["log"]) for e in found], [("red", "kept by the job (GitHub has no log)")])
+            # Both outputs there (a group's own job and a replacement in one attempt, which ui.yml never runs):
+            # whose is whose cannot be told, none is read, and a red stays red.
+            keep("ui-out-contrast-attempt-1", "UI_PASS contrast first\nUI_RESULT contrast pass\n")
+            self.assertIsNone(read())
+
+
 if __name__ == "__main__":
     unittest.main()

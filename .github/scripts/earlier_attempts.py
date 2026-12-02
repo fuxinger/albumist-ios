@@ -76,6 +76,9 @@ MACHINERY_STEPS = {
     # (wait_build.py). Both steps only wait for the build job; a red build is red in its own job
     # ("Build for testing" is no machinery), and here no test ran.
     "Wait until the UI build has a Mac", "Wait for the UI build",
+    # ui.yml, job ui-watch (Z28, 2.12.2026; ui_replace.py): reads the run's jobs and hands a group GitHub gave no Mac
+    # to ui-replace; it tests nothing and never ends red by itself (continue-on-error), so a re-run hides no test.
+    "Replace groups without a Mac (once, counted)",
 }
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")

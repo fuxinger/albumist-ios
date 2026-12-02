@@ -160,6 +160,8 @@ MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
 # timeout-minutes of ui.yml's group jobs (test_workflows.py checks it): a job that did not
 # succeed after running this long was stopped by its time limit, which is red (a hang), log or not.
 GROUP_TIMEOUT_MINUTES = 150
+# The artifacts of ui.yml's job ui-replace carry this after the group's name (Z28; ui_replace.ARTIFACT_SUFFIX).
+REPLACEMENT_SUFFIX = "-replacement"
 # Of the calls, this many are kept for the logs of reds and the annotations of reused greens:
 # runs that only hold older test code of this app are read only while more are left.
 RESERVED_CALLS = 60
@@ -618,9 +620,17 @@ def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | Non
     run_id = os.environ.get("GITHUB_RUN_ID", "") if run_id is None else run_id
     if not folder or not run_id or str(job.get("run_id")) != str(run_id):
         return None
-    path = os.path.join(folder, f"ui-out-{group}-attempt-{job.get('run_attempt') or 1}", "ui-tests-out.txt")
+    # The job ui-replace (Z28, ui_replace.py) keeps its output as ui-out-<group>-replacement-attempt-<n>: a group it
+    # replaced has no other job that ran in that attempt. Both there: whose is whose cannot be told, none is read
+    # (a red stays red).
+    attempt = job.get("run_attempt") or 1
+    paths = [os.path.join(folder, f"ui-out-{group}{suffix}-attempt-{attempt}", "ui-tests-out.txt")
+             for suffix in ("", REPLACEMENT_SUFFIX)]
+    found = [path for path in paths if os.path.isfile(path)]
+    if len(found) != 1:
+        return None
     try:
-        with open(path, encoding="utf-8", errors="replace") as file:
+        with open(found[0], encoding="utf-8", errors="replace") as file:
             return file.read()
     except OSError:
         return None

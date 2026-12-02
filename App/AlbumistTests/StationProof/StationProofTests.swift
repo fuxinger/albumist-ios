@@ -506,8 +506,9 @@ private enum Film {
     static let numbers = "7 Tage · 3 Orte · 560 km"
     /// Each approach starts 6 km before its place, along the photo's direction of view.
     static let back = 6_000.0
-    /// How long one run of the film is on screen, with the 2.5 s under the cover.
-    static let seconds = 48.5
+    /// The runs of the recording: the whole film is 48.5 s on screen with the 2.5 s under the cover, the rest from the
+    /// photo of the Pragser Wildsee 21.5 s (2.5 s under the photo, 14.5 s to the end card, then the end card).
+    static let runs: [(name: String, fromLeg: Int, seconds: Double)] = [("teil2-warmup", 2, 21.5), ("teil2", 2, 21.5)]
 
     /// High over the home city, looking south to the Alps.
     static var homeCamera: MapCamera {
@@ -639,18 +640,34 @@ private enum Film {
 private struct FilmProofView: View {
     let name: String
     let photos: [UIImage]
+    /// 0: the whole film. 2: the rest from the photo of the Pragser Wildsee on, which starts on that photo (title and
+    /// push-in done) with the camera already at the next approach, exactly as the whole film shows it at 26.4 s.
+    let startLeg: Int
 
-    @State private var position = MapCameraPosition.camera(Film.homeCamera)
-    @State private var leg = 0
+    @State private var position: MapCameraPosition
+    @State private var leg: Int
     @State private var flight = 0
-    @State private var coverOpacity = 1.0
+    @State private var coverOpacity: Double
     @State private var showsDate = false
     @State private var showsCaption = false
-    @State private var shown = [false, false, false]
-    @State private var pushed = [false, false, false]
-    @State private var titled = [false, false, false]
+    @State private var shown: [Bool]
+    @State private var pushed: [Bool]
+    @State private var titled: [Bool]
     @State private var showsEnd = false
     @State private var cameraLog = CameraLog()
+
+    init(name: String, photos: [UIImage], fromLeg startLeg: Int = 0) {
+        self.name = name
+        self.photos = photos
+        self.startLeg = startLeg
+        let rest = startLeg == 2
+        _position = State(initialValue: .camera(rest ? Film.entryCamera(Film.places[2]) : Film.homeCamera))
+        _leg = State(initialValue: rest ? 2 : 0)
+        _coverOpacity = State(initialValue: rest ? 0 : 1)
+        _shown = State(initialValue: [false, rest, false])
+        _pushed = State(initialValue: [false, rest, false])
+        _titled = State(initialValue: [false, rest, false])
+    }
 
     var body: some View {
         ZStack {
@@ -873,12 +890,38 @@ private struct FilmProofView: View {
     }
 
     private func play() async {
-        // The tiles load under the cover (a fixed 2.5 s here, see the station above).
+        // The tiles load under the cover (a fixed 2.5 s here, see the station above), for the rest under the photo.
         try? await Task.sleep(for: .seconds(2.5))
         let zero = ContinuousClock.now
+        let begin = startLeg == 2 ? 26.4 : 0
         func at(_ seconds: Double) async {
-            try? await Task.sleep(until: zero.advanced(by: .seconds(seconds)), clock: .continuous)
+            try? await Task.sleep(until: zero.advanced(by: .seconds(seconds - begin)), clock: .continuous)
         }
+        if startLeg < 2 {
+            await playToPragserWildsee(at)
+        }
+        // Drei Zinnen.
+        await at(26.4)
+        fly(2)
+        leave(1)
+        await at(32.4)
+        dive(2)
+        await at(33.6)
+        withAnimation(.easeOut(duration: 0.8)) { titled[2] = true }
+        // The end: up until the whole trip is seen, then the numbers and the buttons.
+        await at(35.3)
+        leg = 3
+        await at(35.4)
+        fly(3)
+        withAnimation(.easeOut(duration: 0.3)) { titled[2] = false }
+        withAnimation(.easeInOut(duration: 0.6)) { shown[2] = false }
+        await at(40.9)
+        withAnimation(.easeOut(duration: 0.8)) { showsEnd = true }
+        StationProofTests.mark("end card", name)
+    }
+
+    /// From home to the photo of the Pragser Wildsee (0 to 26.4 s).
+    private func playToPragserWildsee(_ at: (Double) async -> Void) async {
         fly(0)
         withAnimation(.easeOut(duration: 0.35)) { coverOpacity = 0 }
         await at(0.2)
@@ -906,31 +949,16 @@ private struct FilmProofView: View {
         moveOn(to: 2)
         await at(24.6)
         withAnimation(.easeOut(duration: 0.8)) { titled[1] = true }
-        // Drei Zinnen.
-        await at(26.4)
-        fly(2)
-        leave(1)
-        await at(32.4)
-        dive(2)
-        await at(33.6)
-        withAnimation(.easeOut(duration: 0.8)) { titled[2] = true }
-        // The end: up until the whole trip is seen, then the numbers and the buttons.
-        await at(35.3)
-        leg = 3
-        await at(35.4)
-        fly(3)
-        withAnimation(.easeOut(duration: 0.3)) { titled[2] = false }
-        withAnimation(.easeInOut(duration: 0.6)) { shown[2] = false }
-        await at(40.9)
-        withAnimation(.easeOut(duration: 0.8)) { showsEnd = true }
-        StationProofTests.mark("end card", name)
     }
 }
 
 @MainActor
 final class StationProofTests: XCTestCase {
-    /// The whole film twice (the first run loads the map's tiles along the way), each after a black slate; the
-    /// workflow records the simulator's screen and cuts at the slates. (The station alone: `StationProofView`.)
+    /// The film's runs, each after a black slate; the workflow records the simulator's screen and cuts at the slates.
+    /// (The station alone: `StationProofView`.) The first recording of the whole film (7733f8f6, run 46798125489)
+    /// lost the simulator's picture after 28 s, at the photo of the Pragser Wildsee, although the test and Apple's
+    /// camera ran on to the end; so this one records only the rest from that photo on, twice (the first run loads
+    /// the map's tiles), and logs the app's state each second and every change of it.
     func testWholeFilm() async throws {
         let photos = try Film.places.map { place in
             try XCTUnwrap(Self.photo(named: place.photo), "The photo \(place.photo).jpg next to this file could not be read")
@@ -941,14 +969,33 @@ final class StationProofTests: XCTestCase {
         window.overrideUserInterfaceStyle = .dark
         window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "start")))
         window.makeKeyAndVisible()
-        for (index, name) in ["film-warmup", "film"].enumerated() {
-            window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "\(index) \(name)")))
-            Self.mark("slate run=\(index)", name)
+        let events: [Notification.Name] = [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification,
+                                           UIApplication.didBecomeActiveNotification, UIApplication.didReceiveMemoryWarningNotification,
+                                           UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification]
+        let observers = events.map { event in
+            NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
+                StationProofTests.mark("event \(event.rawValue)", "app")
+            }
+        }
+        defer {
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        }
+        for (index, run) in Film.runs.enumerated() {
+            window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "\(index) \(run.name)")))
+            Self.mark("slate run=\(index)", run.name)
             try await Task.sleep(for: .seconds(1.5))
-            window.rootViewController = ProofHost(rootView: AnyView(FilmProofView(name: name, photos: photos)))
-            Self.mark("start run=\(index)", name)
-            try await Task.sleep(for: .seconds(Film.seconds))
-            Self.mark("end run=\(index)", name)
+            let view = FilmProofView(name: run.name, photos: photos, fromLeg: run.fromLeg)
+            window.rootViewController = ProofHost(rootView: AnyView(view))
+            Self.mark("start run=\(index)", run.name)
+            let started = Date()
+            while true {
+                let left = run.seconds - Date().timeIntervalSince(started)
+                if left <= 0 { break }
+                try await Task.sleep(for: .seconds(min(1, left)))
+                Self.mark("state app=\(UIApplication.shared.applicationState.rawValue) scene=\(scene.activationState.rawValue) "
+                          + "key=\(window.isKeyWindow) hidden=\(window.isHidden)", run.name)
+            }
+            Self.mark("end run=\(index)", run.name)
         }
         window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "end")))
         Self.mark("slate final", "end")

@@ -68,7 +68,9 @@ final class FilmProofTests: XCTestCase {
             Self.mark(line)
             if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
         })
-        window.rootViewController = UIHostingController(rootView: AnyView(film))
+        // The film pauses while its scene is not active (second check, round 1); a window of its own has no scene phase
+        // from SwiftUI, so both films of the fifth recording, third try, stood paused under the title (run 46886846399).
+        window.rootViewController = UIHostingController(rootView: AnyView(film.environment(\.scenePhase, .active)))
         Self.mark("film start \(label) language=\(Locale.current.identifier) preferred=\(Locale.preferredLanguages.first ?? "-")")
         let started = Date()
         // About 75 s with the waits; the closing titles stay 4 s after the film's end, then the slate.

@@ -74,44 +74,51 @@ final class FilmAimProofTests: XCTestCase {
         window.isHidden = true
     }
 
-    /// Second check, round 1 (2.12.2026, S1): the last picture of a trip across half the globe lies up to 60,000 km away
-    /// (`TripFlight.farthestFinaleDistance`). How far Apple's 3D satellite map lets the camera go, flat and tilted: each
-    /// camera is set, drawn, then read back.
+    /// Second check, round 1 (2.12.2026, S1), second look: the first look (run 46886846399) found Apple's map flat (pitch
+    /// 0) at 16,000 km and farther, still tilted at 8,000 km, and no farther away than 38,953 km on a 390 x 844 map. Where
+    /// between 8,000 and 16,000 km it turns flat, and whether that and the farthest distance depend on the map's size (a
+    /// second map of half the size). Each camera is set, then read back.
     func testHowFarAppleZooms() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         let controller = UIViewController()
-        let map = MKMapView(frame: window.bounds)
-        map.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
-        map.delegate = self
-        map.isUserInteractionEnabled = false
-        controller.view = map
+        controller.view = UIView(frame: window.bounds)
+        controller.view.backgroundColor = .black
+        let full = MKMapView(frame: window.bounds)
+        let half = MKMapView(frame: CGRect(x: 0, y: 0, width: window.bounds.width / 2, height: window.bounds.height / 2))
+        for map in [full, half] {
+            map.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
+            map.delegate = self
+            map.isUserInteractionEnabled = false
+            controller.view.addSubview(map)
+        }
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        // `cameraZoomRange` is optional in the SDK (rec5 build failed on reading it as a value, run 46878566284).
-        let range = map.cameraZoomRange.map { "\(Int($0.minCenterCoordinateDistance))...\(Int($0.maxCenterCoordinateDistance))" } ?? "none"
-        Self.mark("zoom start size=\(Int(map.bounds.width))x\(Int(map.bounds.height)) range=\(range)")
+        Self.mark("zoom start")
         // Between München and Sydney, as the film's last picture of that trip.
         let center = CLLocationCoordinate2D(latitude: 12, longitude: 80)
-        for distance in [2_000_000.0, 8_000_000, 16_000_000, 24_000_000, 32_000_000, 45_000_000, 60_000_000] {
-            for pitch in [0.0, 25.0] {
-                drawn = false
-                map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: distance, pitch: pitch, heading: 0), animated: false)
-                let set = Date()
-                while !drawn, Date().timeIntervalSince(set) < 8 { try await Task.sleep(for: .milliseconds(100)) }
-                let waited = Date().timeIntervalSince(set)
-                try await Task.sleep(for: .seconds(1.0))
-                let camera = map.camera
-                let top = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.height * 0.1), toCoordinateFrom: map)
-                Self.mark(String(format: "ZOOM wanted=%.0f pitch=%.0f got=%.0f gotPitch=%.1f altitude=%.0f center=%.3f,%.3f top=%.3f,%.3f "
-                                 + "drawn=%ld waited=%.1f", distance, pitch, camera.centerCoordinateDistance, camera.pitch, camera.altitude,
-                                 camera.centerCoordinate.latitude, camera.centerCoordinate.longitude, top.latitude, top.longitude,
-                                 drawn ? 1 : 0, waited))
-            }
+        for distance in [8_500_000.0, 9_000_000, 9_500_000, 10_000_000, 11_000_000, 12_000_000, 13_000_000, 14_000_000, 15_000_000] {
+            try await measure(full, center: center, distance: distance, pitch: 10)
+        }
+        for (distance, pitch) in [(9_000_000.0, 10.0), (12_000_000, 10), (60_000_000, 0)] {
+            try await measure(half, center: center, distance: distance, pitch: pitch)
         }
         Self.mark("zoom end")
         window.isHidden = true
+    }
+
+    /// Sets the camera, waits until the map has drawn (at most 3 s), then notes what Apple made of it.
+    private func measure(_ map: MKMapView, center: CLLocationCoordinate2D, distance: Double, pitch: Double) async throws {
+        drawn = false
+        map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: distance, pitch: pitch, heading: 0), animated: false)
+        let set = Date()
+        while !drawn, Date().timeIntervalSince(set) < 3 { try await Task.sleep(for: .milliseconds(100)) }
+        let waited = Date().timeIntervalSince(set)
+        try await Task.sleep(for: .seconds(0.5))
+        let camera = map.camera
+        Self.mark(String(format: "ZOOM size=%.0fx%.0f wanted=%.0f pitch=%.0f got=%.0f gotPitch=%.1f drawn=%ld waited=%.1f", map.bounds.width,
+                         map.bounds.height, distance, pitch, camera.centerCoordinateDistance, camera.pitch, drawn ? 1 : 0, waited))
     }
 
     nonisolated static func mark(_ what: String) { FilmProofTests.mark(what) }

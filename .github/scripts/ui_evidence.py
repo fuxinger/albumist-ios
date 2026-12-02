@@ -1,11 +1,13 @@
 """Which UI groups have to run, and whether every group is green for exactly this app and its own
 test code (the owner's rule of 17.11.).
 
-  python3 .github/scripts/ui_evidence.py plan --groups auto|all|"device contrast" [--quick]
+  python3 .github/scripts/ui_evidence.py plan --groups auto|all|"device contrast"|"auto flow-full contrast" [--quick]
       For ui.yml: writes the job matrix of the groups that run (`matrix`, `count`) to
       $GITHUB_OUTPUT and a table to the job summary. "auto" runs every group that has no usable
       green result for this app fingerprint and its test fingerprint (ui_groups.py); "all" runs
-      every group; names run those groups (also when they have a result).
+      every group; names run those groups (also when they have a result); "auto" with names
+      runs those of the named groups that "auto" would run (E30-33 (1), P1: the small gate of
+      the daily build takes over a green of exactly this state instead of a second sample).
   python3 .github/scripts/ui_evidence.py gate [--quick] [--groups "flow-full contrast"]
       For testflight.yml before the upload (always full) and the "UI verdict" job of ui.yml:
       exits 1 unless every group's evidence holds (below). Writes `text=<one line>` (for the tag
@@ -1127,12 +1129,16 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     fps = groups.fingerprints(quick)
     words = choice.split()
     unknown = [w for w in words if w not in names + ["auto", "all"]]
-    if unknown or (len(words) > 1 and set(words) & {"auto", "all"}):
-        print(f"::error title=UI groups::unknown choice {choice!r}; use auto, all or some of: {' '.join(names)}")
+    # "auto" may come first, followed by names (E30-33 (1), P1, Fuchs 2.12.2026: of the small gate's groups only those
+    # without a usable green for exactly this app and test code); "all" only alone.
+    if unknown or words.count("auto") + words.count("all") > 1 or "auto" in words[1:] or ("all" in words and len(words) > 1):
+        print(f"::error title=UI groups::unknown choice {choice!r}; use auto, all, some of: {' '.join(names)}, "
+              "or auto followed by some of them")
         return 1
+    only = words[1:] if words[:1] == ["auto"] else []
     decisions, note = None, ""
     mode = "quick" if quick else "full"
-    if words in ([], ["auto"]):
+    if words[:1] in ([], ["auto"]):
         verifier = verifier or Verifier()
         call = counted(call or api)
         try:
@@ -1145,12 +1151,12 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                       "(call budget); their reds are not listed")
             if core_tests:
                 core = decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
-            decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names]
+            decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names if not only or n in only]
             run = [d["group"] for d in decisions if d["state"] != "green"]
             decisions += smoke_red(app, groups, entries, verifier)
         except (ApiError, KeyError) as error:
-            run, core = names, None
-            note = f"Earlier results not readable completely ({error}): every group runs."
+            run, core = [n for n in names if not only or n in only], None
+            note = f"Earlier results not readable completely ({error}): every {'named ' if only else ''}group runs."
             if isinstance(error, CoverageError):
                 note += f" More runs of this app and test code than one call budget reads (MAX_CALLS {MAX_CALLS}): the gate will fail the same way."
             print(f"::warning title=UI groups::{note}")
@@ -1205,7 +1211,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     if later:
         md += ["", f"After CI's macOS job, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
                "at once)."]
-    left = [n for n in names if n not in run and n not in not_here]
+    left = [n for n in names if n not in run and n not in not_here and (not only or n in only)]
     if not_here:
         md += ["", f"Not in a pull request's run: {', '.join(not_here)} (runs before every upload, at night on "
                "main and by hand)."]
@@ -1214,6 +1220,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                "of a TestFlight run checks that again)."]
     elif left:
         md += ["", f"Not chosen: {', '.join(left)}."]
+    if only and len(only) < len(names):
+        md += ["", f"Not chosen: {', '.join(n for n in names if n not in only)}."]
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     red, red_text = known_red(decisions or [])
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}\ncount={len(run)}\n"

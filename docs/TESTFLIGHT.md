@@ -1261,7 +1261,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
@@ -1269,6 +1269,16 @@ Jobs davor brauchen sie nicht.
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
 | Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
+
+**Tagesbuild übernimmt ein Grün** (E30-33 (1), P1, Fuchs 2.12.2026 „Ja, alle drei“): Bis dahin liefen `flow-full` und
+`contrast` in jedem Tagesbuild neu, auch wenn genau dieser Stand im vollen Lauf seines Pull Requests schon grün war
+(rund 60 Mac-Minuten je Build; in den 7 Tagen bis 2.12. hätten 5 von 8 Tagesbuilds alles übernehmen können, 1 einen
+Teil; Gegenprüfung `PRUEFER-P1.md`). Seitdem plant der UI-Ablauf des kleinen Tors `auto flow-full contrast`
+(`ui_evidence.py plan`): Es läuft nur die der zwei Gruppen, die für genau diese App und ihren Testcode kein Grün hat
+oder dafür rot war. Das UI-Tor prüft beide wie vorher, aus diesem Lauf oder einem früheren; Härtetest,
+Release-Kurztest und Upload-Bedingungen bleiben. Laufen beide nicht, plant der UI-Ablauf nichts, und kein Mac startet
+für ihn. Wackelnde Tests sollen die Läufe der Pull Requests und die Nachtläufe finden, nicht der Build für Fuchs; das
+große Tor übernimmt ein Grün so schon seit 20.11.
 
 Builds aus dem kleinen und dem schnellen Tor sperrt App Store Connect für externe Tester und die Einreichung: der
 Export setzt bei beiden `testFlightInternalTestingOnly` (beim kleinen Tor seit 1.12.2026, A85, Prüfbefund P-01; vorher

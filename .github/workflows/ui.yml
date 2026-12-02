@@ -119,7 +119,7 @@ on:
   workflow_dispatch:
     inputs:
       groups:
-        description: 'auto (groups without a green result for this app and their test code), all, or group names'
+        description: 'auto (groups without a green result for this app and their test code), all, group names, or auto with names (only those without a green)'
         type: string
         default: auto
       quick:
@@ -149,7 +149,7 @@ on:
         type: boolean
         default: false
       groups:
-        description: auto, all, or group names (see workflow_dispatch)
+        description: auto, all, group names, or auto with group names (see workflow_dispatch)
         type: string
         default: auto
       quick:

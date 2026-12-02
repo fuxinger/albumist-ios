@@ -223,12 +223,15 @@ jobs:
           UI_GROUPS: ${{ inputs.ui_groups || 'auto' }}
           # The small gate's UI groups (docs/TESTFLIGHT.md, "Zwei Tore"): the full flow with video
           # and the small iPhone (contrast: Apple's audit once; since S5, 29.11., the accessibility
-          # walk is image tests in CI's macOS job).
+          # walk is image tests in CI's macOS job). The UI flow runs only those of them without a
+          # green for exactly this app and test code ("auto" with their names, E30-33 (1), P1,
+          # Fuchs 2.12.2026; before, both ran again in every daily build, about 60 Mac minutes);
+          # the gate checks both, from this run or an earlier one.
           SMALL_GATE_GROUPS: flow-full contrast
         run: |
           case "$GATE" in
             big) groups="$UI_GROUPS"; checked="" ;;
-            small) groups="$SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
+            small) groups="auto $SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
             fast) groups=""; checked="" ;;
             *) echo "::error title=Gate::unknown gate $GATE (big, small or fast)"; exit 1 ;;
           esac

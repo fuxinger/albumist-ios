@@ -952,9 +952,41 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.plan("auto", self.NIGHT, tree=HEAD)[0], 0)
         self.assertEqual(self.outputs()["count"], "0")
         self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["none"])
-        for wrong in ("everything", "auto device"):
+        for wrong in ("everything", "device auto", "auto all", "all device", "auto auto device", "auto nothing"):
             with self.subTest(choice=wrong):
                 self.assertEqual(self.plan(wrong, [])[0], 1)
+
+    def test_auto_with_names_runs_only_those_without_a_green(self):
+        # E30-33 (1), P1 (Fuchs 2.12.2026): the daily build's small gate plans "auto flow-full contrast" and takes over
+        # a green of exactly this app and test code instead of a second sample. NIGHT: device green for TEST_ONLY's
+        # keys, small not (its test code changed).
+        code, log = self.plan("auto device small", self.NIGHT)
+        self.assertEqual(code, 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["small"])
+        self.assertEqual(self.outputs()["count"], "1")
+        self.assertIn("UI_PLAN reuse device: green in [run 1", log)
+        self.assertIn("UI_PLAN runs: small (choice: auto device small, full)", log)
+        summary = self.read(self.summary)
+        self.assertIn("Not run again: device", summary)
+        self.assertIn("Not chosen: full, other.", summary)
+        # Every named group green: nothing runs (the placeholder), and the gate takes the earlier green.
+        os.remove(self.output)
+        self.assertEqual(self.plan("auto device", self.NIGHT)[0], 0)
+        self.assertEqual(self.outputs()["count"], "0")
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["none"])
+        # A red for the key keeps the group running (and known), as with auto alone.
+        os.remove(self.output)
+        red = self.NIGHT + [run(8, "b" * 40, [job("device", "failure", "failure", tests=TEST_ONLY_FPS["device"],
+                                                     end="2026-11-19T13:00:00Z")])]
+        self.plan("auto device", red)
+        self.assertEqual(self.outputs()["count"], "1")
+        self.assertEqual(self.outputs()["known_red"], "device")
+        # Earlier results not readable: the named groups run, not every group.
+        os.remove(self.output)
+        code, log = self.plan("auto device small", self.NIGHT, fail=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["device", "small"])
+        self.assertIn("every named group runs", self.read(self.summary))
 
     def test_a_draft_runs_only_the_smoke_test(self):
         # Stage 1 (26.11.2026): a draft pull request runs the two smoke tests, quick, one Mac,

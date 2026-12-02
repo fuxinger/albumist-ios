@@ -393,7 +393,9 @@ class TestFlightWiringTests(unittest.TestCase):
         check = job_blocks(text)["check"]
         self.assertIn("GATE: ${{ inputs.gate || 'big' }}", check)
         self.assertIn("big) groups=\"$UI_GROUPS\"; checked=\"\" ;;", check)
-        self.assertIn("small) groups=\"$SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
+        # E30-33 (1), P1: the UI flow runs only those of the small gate's groups without a green for exactly this
+        # state ("auto" with their names); the gate checks both.
+        self.assertIn("small) groups=\"auto $SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
         self.assertIn("fast) groups=\"\"; checked=\"\" ;;", check)
         self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small or fast)\"; exit 1 ;;", check)
         # The fast gate is refused for risky changes, in the check job before any Mac starts.

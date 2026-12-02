@@ -153,7 +153,11 @@ class OutcomeTests(unittest.TestCase):
             stress = f.read()
         self.assertIn("- name: Run UI tests\n", ui)
         self.assertIn("- name: No test result (", ui)
-        self.assertIn("name: ui-flaky-${{ matrix.group }}-attempt-${{ github.run_attempt }}", ui)
+        self.assertIn("name: ui-flaky-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"
+                      "-attempt-${{ github.run_attempt }}", ui)
+        # Z28: the records of the job ui-replace (ui-flaky-<group>-replacement-attempt-<n>) are read and counted
+        # too; what a record counts comes from its contents, not from the artifact's name.
+        self.assertTrue(flaky_history.RECORD.match("ui-flaky-contrast-replacement-attempt-1"))
         self.assertIn("- name: Stress run\n", stress)
         self.assertIn("name: flaky-stress-attempt-${{ github.run_attempt }}", stress)
         with open(os.path.join(root, "testflight.yml"), encoding="utf-8") as f:

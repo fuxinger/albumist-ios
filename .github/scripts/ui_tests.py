@@ -205,6 +205,8 @@ AGGREGATE = re.compile(r"Test Suite '.*' failed|with [1-9]\d* failures?\b")
 
 # Echoed into the job log while a pass runs (HostGrants.check).
 LIVE = re.compile(r"Test [Cc]ase '.*' failed|: error: -\[")
+# Characters of such a line in its copy at once (UI_LIVE); the pass's report prints the whole line (ui_evidence.py).
+LIVE_CUT = 400
 
 # Lines that carry data, not messages (base64 screenshots and video).
 DATA_LINE = re.compile(r"PREVIEW_JPEG|UI_VIDEO_B64")
@@ -1540,7 +1542,7 @@ class HostGrants(threading.Thread):
         # (or a runner lost) after it is still red for ui_evidence.py.
         for line in complete.splitlines():
             if LIVE.search(line) and not DATA_LINE.search(line):
-                print(f"UI_LIVE {line[:400]}", flush=True)
+                print(f"UI_LIVE {line[:LIVE_CUT]}", flush=True)
 
     def run(self) -> None:
         while not self.stopped.wait(self.interval):

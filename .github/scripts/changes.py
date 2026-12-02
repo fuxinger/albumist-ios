@@ -30,6 +30,15 @@ tested the content, not CI's new job). Any API or git failure runs the job. Such
 counts as tested for a later push (find_base), so a following documentation-only merge is compared
 with it and not with an older commit.
 
+P2 (E30-33 (2), Fuchs 2.12.2026 "Ja, alle drei"): a tree that differs from that merge commit's only in
+documentation counts as the same content too, when every differing file is under docs/ or a *.md in the
+root, and none is read by a test of the macOS job (ui_groups.core_reads: the app's unit tests and the package
+tests with a platform condition; the other package tests read their texts on Linux in this same CI run, job
+core-linux). The case: documentation pull requests merged while a full run ran (PR #74, run 46866312711:
+CLAUDE.md and two files under docs/; the macOS job then ran 47 min on main for nothing). The merge commit's
+tree comes from the API (it may no longer be fetchable), this commit's from git; anything else, a file a test
+reads, or any failure runs the job.
+
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA,
 GITHUB_RUN_ID, GITHUB_OUTPUT, WORKFLOW (file name, e.g. ci.yml), JOB_PREFIX.
 """
@@ -158,6 +167,62 @@ def tree_of(sha):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+def is_plain_docs(path):
+    """P2: documentation outside the app and the tests (docs/, a *.md in the root)."""
+    return path.startswith("docs/") or ("/" not in path and path.endswith(".md"))
+
+
+def local_entries(sha):
+    """{path: (mode, object id)} of the files (and submodules) of a commit, from git; None when git fails."""
+    out = git("ls-tree", "-r", "-z", "--full-tree", sha)
+    if out.returncode != 0:
+        return None
+    entries = {}
+    for entry in out.stdout.split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            mode, kind, oid = meta.split()
+            if kind in ("blob", "commit"):
+                entries[path] = (mode, oid)
+    return entries
+
+
+def api_entries(tree):
+    """The same for a tree from the API; None when the answer is cut short (truncated)."""
+    answer = api(f"git/trees/{tree}", recursive=1)
+    if answer.get("truncated") or not isinstance(answer.get("tree"), list):
+        return None
+    return {e["path"]: (e["mode"], e["sha"]) for e in answer["tree"] if e.get("type") in ("blob", "commit")}
+
+
+def mac_reads(head):
+    """The files outside the app and the tests that a test of the macOS job reads at `head` (ui_groups.core_reads; its
+    readers are about 30 files, about 340 KB, fetched on demand in this job's checkout without file contents)."""
+    import ui_groups  # pylint: disable=import-outside-toplevel
+    return ui_groups.core_reads(ui_groups.GitTree(head, cwd=os.getcwd()))
+
+
+def documentation_difference(tree, head):
+    """P2: the files in which `head` differs from the tree `tree` when each is documentation that no test of the
+    macOS job reads; None otherwise (also when nothing differs, or anything cannot be told)."""
+    theirs, ours = api_entries(tree), local_entries(head)
+    if theirs is None or ours is None:
+        return None
+    files = sorted(path for path in set(theirs) | set(ours) if theirs.get(path) != ours.get(path))
+    if not files or not all(is_plain_docs(path) for path in files):
+        return None
+    try:
+        read = mac_reads(head)
+    except Exception as error:  # noqa: BLE001 - the job runs
+        print(f"CHANGES which files the tests on the Mac read is not known ({error}): CI's macOS job runs")
+        return None
+    hit = [path for path in files if path in read]
+    if hit:
+        print(f"CHANGES {head[:7]} differs in documentation a test on the Mac reads ({', '.join(hit)}): CI's macOS job runs")
+        return None
+    return files
+
+
 def pull_request_tested(head):
     """For a push to main: (pull request number, UI run) of the merged pull request whose newest
     full verdict passed for a merge commit with exactly `head`'s tree; None otherwise."""
@@ -182,8 +247,15 @@ def pull_request_tested(head):
                 continue
             # Runs come newest first: the newest full verdict of this head decides, a green one
             # behind a red one does not count (Zweitprüfung A75, k6).
-            if mac_verdict(jobs) and api(f"git/commits/{merge.group(1)}").get("tree", {}).get("sha") == tree:
-                return pull["number"], run
+            if mac_verdict(jobs):
+                tested = api(f"git/commits/{merge.group(1)}").get("tree", {}).get("sha")
+                if tested == tree:
+                    return pull["number"], run
+                docs = documentation_difference(tested, head) if tested else None
+                if docs:
+                    print(f"CHANGES {head[:7]} differs from the tested merge commit {merge.group(1)[:7]} only in "
+                          f"documentation no test on the Mac reads ({len(docs)}: {', '.join(docs[:10])}): the same content (P2)")
+                    return pull["number"], run
             break
     return None
 
@@ -239,7 +311,8 @@ def main():
         number, run = tested
         result = {"code": "false", "swift": "false", "base": head}
         reason = (f"pull request #{number} passed its full UI run {run['id']} ({run.get('html_url', '')}) on a merge "
-                  f"commit with exactly this tree; the macOS job would test the same content again")
+                  f"commit with this tree (or one that differs only in documentation no test on the Mac reads, P2); "
+                  f"the macOS job would test the same content again")
     elif docs:
         parent = git("rev-parse", f"{head}^1").stdout.strip()
         result = {"code": "false", "swift": "false", "base": parent}

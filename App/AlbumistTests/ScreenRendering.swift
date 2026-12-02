@@ -186,9 +186,12 @@ enum ScreenRendering {
         }
     }
 
-    /// The text styles at the variant's size, for the one-line check (`ScreenChecks.cutOnOneLine`).
-    static func lineFonts(_ variant: ScreenVariant) -> [ScreenChecks.LineFont] {
-        let traits = UITraitCollection(preferredContentSizeCategory: variant.sizeCategory)
+    /// The text styles at the variant's size, for the one-line check (`ScreenChecks.cutOnOneLine`);
+    /// with `cap`, at most at that size (the pinned bars stop at the first accessibility size,
+    /// `pinnedBar()`, `ScreenChecks.pinnedBarTexts`).
+    static func lineFonts(_ variant: ScreenVariant, upTo cap: UIContentSizeCategory? = nil) -> [ScreenChecks.LineFont] {
+        let size = cap.map { variant.sizeCategory > $0 ? $0 : variant.sizeCategory } ?? variant.sizeCategory
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
         let styles: [(String, UIFont.TextStyle)] = [
             ("largeTitle", .largeTitle), ("title", .title1), ("title2", .title2), ("title3", .title3), ("headline", .headline),
             ("body", .body), ("callout", .callout), ("subheadline", .subheadline), ("footnote", .footnote),

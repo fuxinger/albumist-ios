@@ -1137,13 +1137,30 @@ final class AppModel {
         if !UITestSupport.isRunning { startAnalysis() }
     }
 
-    func finishOnboarding(scope: OrganizationScope) {
+    /// The end of the onboarding with the place-name choice of the access page (E30-20). The
+    /// choice is stored first: only once it is on disk does the onboarding end and the first run
+    /// start, with the pipeline already holding it, so "Nur Länder und Regionen" never asks Apple
+    /// for a name, in this run or after a relaunch. False when it could not be stored (a full
+    /// disk): the access page stays and says so (second review of A88 (7), finding 2).
+    @discardableResult
+    func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) async -> Bool {
+        var chosen = settings
+        chosen.privacy.allowOnlineGeocoding = onlineGeocoding
+        do {
+            try await store?.setValue(chosen, forKey: Key.settings)
+        } catch {
+            return false
+        }
+        settings = chosen
+        _ = await pipeline?.update(settings: chosen)
+        saveSafetyBackup()
         onboardingDone = true
         phase = .ready
         if access.canRead { LibraryChangeWatcher.shared.start() }
         // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
         // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
         startAnalysis(scope: scope, cause: .tap)
+        return true
     }
 
     /// "Nur 2026" or the whole library, also later in Settings and on the overview. A run in
@@ -3492,7 +3509,7 @@ final class AppModel {
         let iso = ISO8601DateFormatter()
         var lines = ["Albumist diagnostic report", "created \(iso.string(from: Date()))", ""]
         lines.append("app \(AppInfo.version), \(system), \(device), language \(Locale.current.language.languageCode?.identifier ?? "?")")
-        lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone)")
+        lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone), place names online \(settings.privacy.allowOnlineGeocoding)")
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

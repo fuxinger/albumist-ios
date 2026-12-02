@@ -64,7 +64,7 @@ sagt jetzt „replays trips as calm movies“, weil eine Reise an einem Ort eine
 App „movie“ sagt; der Satz zum Rückgängigmachen sagt „Changes can be undone“, V-09.)
 
 Warum so formuliert (Zweitprüfung 26.11.): „without uploading a single photo“ statt „without a
-single photo leaving the device“, weil ab Werk Koordinaten für Ortsnamen an Apple gehen und
+single photo leaving the device“, weil Koordinaten für Ortsnamen an Apple gehen können und
 iCloud-Fotos Fotos ohnehin in iCloud hält; „Upload“ stimmt immer. „can follow“ las sich wie
 „kommt in einem späteren Update“, darum „can get albums too“. „favorite places“ → „frequent
 places“ (so heißt die Funktion). „the Photos app“ statt „Apple Photos“: So schreibt Apples

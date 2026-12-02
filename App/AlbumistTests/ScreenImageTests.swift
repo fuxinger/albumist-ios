@@ -89,6 +89,8 @@ struct ScreenImageTests {
     func mainScreens(_ variant: ScreenVariant) async throws {
         let outlines = await AtlasOutlines.shared.load(from: nil)
         let fonts = ScreenRendering.lineFonts(variant)
+        // The bars pinned to the bottom stop growing at the first accessibility size (`pinnedBar()`).
+        let pinnedFonts = ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)
         for screen in Screen.allCases {
             let model = ScreenFixture.model()
             let plans = try await ScreenFixture.plans(model)
@@ -117,7 +119,7 @@ struct ScreenImageTests {
             }
             #expect(overflow <= 1, "\(screen.rawValue) \(variant.name): the page runs \(Int(overflow)) pt past \(Int(Self.pageHeight)), checked only in part")
             let findings = ScreenChecks.findings(in: elements, screen: page.bounds, english: variant.english,
-                                                 shelves: page.shelves(), bars: page.bars(), fonts: fonts)
+                                                 shelves: page.shelves(), bars: page.bars(), fonts: fonts, pinnedFonts: pinnedFonts)
             for finding in findings {
                 print("SCREEN_FAIL \(screen.rawValue) \(variant.name) | \(finding)")
                 Issue.record("\(screen.rawValue) \(variant.name): \(finding)")

@@ -15,7 +15,9 @@ final class LibraryChangeWatcher: NSObject, PHPhotoLibraryChangeObserver {
 
     /// Only with read access: registering earlier could bring up the permission question.
     func start() {
-        guard !registered else { return }
+        // Not in the app's unit tests (their host has no photo access; AppModelPlaceNamesChoiceTests
+        // ends an onboarding with full access in memory): no registration, no question.
+        guard !registered, !Purchases.hostsUnitTests else { return }
         registered = true
         // Off the main thread: registering talks to the Photos service, which can keep a caller
         // waiting while it sets up or writes the library (a fresh simulator, new photos).

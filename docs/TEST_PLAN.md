@@ -556,8 +556,11 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   (`UITestMotion.motionTests`, Marke `-AlbumistUITestKeepAnimations` in jedem ihrer Starts): Ablauf test1
   (Bilder mitten in der Sortier-Show, Willkommen) und test1b (Video im Fotobetrachter), Show test1 und test2
   (100 % einmal, Zählung der Show), die Karte (Film, Kameraflug), die Messungen (PerformanceUITests, Gerät
-  test11 und test12) und der Durchklick-Test Ablauf test3 (nur nachts und vor Uploads: Tipps während eines
-  Übergangs und Hänger in einer Animation, die seit 1b sonst kein Test mehr sieht; Zweitprüfung 1a–1c, K3).
+  test11 und test12), der Durchklick-Test Ablauf test3 (nur nachts und vor Uploads: Tipps während eines
+  Übergangs und Hänger in einer Animation, die seit 1b sonst kein Test mehr sieht; Zweitprüfung 1a–1c, K3)
+  und das Zurückwischen vom linken Rand (PhotoGrid test3): Ohne Animationen blieb sein Kontrollwisch auf der
+  Seite (voller Lauf 46830854730 von PR #70, 2.12.; mit Animationen vorher grün). Ob der Wisch ohne sie nur zu
+  früh kam oder das Zurückwischen ohne sie anders läuft, ist offen (Befund Z75).
   Prüfung (Linux): `UITestMotionTests`, `UITestMotionSourceTests`, Reihenfolge in `test_ui_tests.py`.
   Mac-Kurzbeweis 46805054840 (2.12.): Nach dem Tipp in die Liste „Alle N“ wartete der Test ohne Animation 406 und
   512 ms statt 930 und 969 ms; bei den Tabs und dem Einstellungs-Blatt kein klarer Unterschied (eine Runde aus 7

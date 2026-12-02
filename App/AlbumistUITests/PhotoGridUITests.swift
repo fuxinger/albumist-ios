@@ -27,6 +27,7 @@ final class PhotoGridUITests: XCTestCase {
         try? FileManager.default.removeItem(atPath: Self.pinchRecord)
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
                                "-AlbumistUITestProgressLog", Self.pinchRecord] + UITestStalls.arguments(besides: extra) + extra
+            + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 

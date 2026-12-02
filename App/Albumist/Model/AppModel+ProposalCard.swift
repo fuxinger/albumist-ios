@@ -24,7 +24,7 @@ extension AppModel {
     }
 
     /// The user's decision as the card shows it. A name typed in the open suggestion is the new
-    /// album's name, also over one chosen before under "Anpassen" ("Neues Album wählen" stores it
+    /// album's name, also over one chosen before under "Anpassen" ("Fertig" stores it
     /// with the decision, where it would win over the field: second review of design wave 1);
     /// with the field blank there is no name yet.
     private func shownDecision(for proposal: AlbumProposal, typedTitle: String?) -> ProposalDecision? {

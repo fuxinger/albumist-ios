@@ -57,13 +57,13 @@ struct PersonalPlaceNameSourceTests {
     }
 
     /// "\"Anpassen\" does not show the name typed in the suggestion" and "The name changed in
-    /// \"Anpassen\" is not in the suggestion's field": "Titel" in "Anpassen" is the page's own
+    /// \"Anpassen\" is not in the suggestion's field": the name in "Anpassen" is the page's own
     /// name, the same text both ways.
     @Test func anpassenEditsTheSameName() throws {
         let code = AppSource.code(try Self.source(), keepStrings: true)
         #expect(code.contains("AdjustProposalView(proposal: proposal, name: proposal.requiresUserName ? $name : nil)"))
         #expect(code.contains("private var title: Binding<String> { name ?? $ownTitle }"))
-        #expect(code.contains("TextField(\"Titel\", text: title)"))
+        #expect(code.contains("TextField(\"Name\", text: title)"))
     }
 
     /// "Going back from the named place stored the name": the name typed is stored only when
@@ -77,7 +77,7 @@ struct PersonalPlaceNameSourceTests {
         #expect(calls.allSatisfy { create.contains($0.offset) || applyNow.contains($0.offset) },
                 "storeTypedName is called outside create and applyNow")
         // Nothing else stores a name: only that, the creative title of a trip (its own button)
-        // and "Neues Album wählen" in "Anpassen".
+        // and "Fertig" in "Anpassen".
         let page = "struct ProposalDetailView"
         let allowed = [
             AppSource.bodyRange(of: [page, "private func storeTypedName("], in: source),

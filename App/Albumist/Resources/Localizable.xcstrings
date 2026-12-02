@@ -3441,26 +3441,6 @@
         }
       }
     },
-    "Angelegt wird erst mit „Album anlegen“." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is created until you tap “Create Album”."
-          }
-        }
-      }
-    },
-    "Ergänzt wird erst, wenn du in der Vorschau bestätigst." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing is added until you confirm in the preview."
-          }
-        }
-      }
-    },
     "„%@“ anlegen" : {
       "localizations" : {
         "en" : {
@@ -6291,16 +6271,6 @@
         }
       }
     },
-    "Titel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Title"
-          }
-        }
-      }
-    },
     "Umbenannt" : {
       "localizations" : {
         "en" : {
@@ -6567,16 +6537,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist recognizes your existing albums and adds to them instead of making duplicates."
-          }
-        }
-      }
-    },
-    "Vorhandenes Album ergänzen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to existing album"
           }
         }
       }
@@ -7987,16 +7947,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist remembers this and suggests a new or another matching album instead. Nothing changes in the album itself."
-          }
-        }
-      }
-    },
-    "Anderes Album wählen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Another Album"
           }
         }
       }
@@ -11191,12 +11141,122 @@
         }
       }
     },
-    "Neues Album wählen" : {
+    "Wohin sollen die Fotos?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose New Album"
+            "value" : "Where should the photos go?"
+          }
+        }
+      }
+    },
+    "In ein neues Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into a new album"
+          }
+        }
+      }
+    },
+    "In dein Album „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into your album “%@”"
+          }
+        }
+      }
+    },
+    "In ein anderes Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into another album"
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos kommen dazu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto kommt dazu"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos kommen dazu"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo will be added"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos will be added"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Alle Fotos sind schon darin" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already has all the photos"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
           }
         }
       }
@@ -11472,66 +11532,6 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "Suggestion with %2$@ photos"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld %@ gemeinsame Fotos" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ gemeinsames Foto"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ gemeinsame Fotos"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ shared photo"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ shared photos"
                     }
                   }
                 }

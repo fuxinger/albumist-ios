@@ -166,7 +166,14 @@
   Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise, beide Enden im Bild,
   eines kann hinter dem Abspann liegen. Ist die Reise breiter als der Bildschirm oder liegen die Orte fast
   gegenüber (etwa München–Auckland), dreht das Bild von der Mitte zum letzten Ort, bis er zu sehen ist; das
-  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`).
+  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`). Je nach
+  Flugrichtung gleitet die Kamera danach unter dem Abspann näher (etwa München–Auckland, nicht Auckland–München);
+  dann liegen gleich nach der Ankunft im Schlussbild beide Enden hinter dem Erdrand, die Linie bleibt zu sehen
+  (Zweitprüfung 2.12.2026, Runde 3; Befunde-Liste Z90).
+- Viele Orte in einer Gegend und ein ferner letzter Ort (etwa fünf Orte in Europa, dann Sydney): Der Aufstieg zum
+  Schlussbild steht bis 2,8 s an der Grenze von 36.000 km und zoomt dann wieder hinein, ein Knick in der Bewegung
+  (Befunde-Liste Z91). Bei mehr als sechs Orten mit langen Etappen wird das Bild weit draußen mit bis zu 32° pro
+  Sekunde flach statt mit höchstens 25° (Befunde-Liste Z92). Beides kommt mit dem nächsten Karten-Schritt.
 - Etappen von West nach Ost über etwa 8.000 km und fast gegenüberliegende Orte: Am höchsten Punkt des
   Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
   Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht

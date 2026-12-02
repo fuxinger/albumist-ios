@@ -96,3 +96,148 @@ struct CountryFolderPipelineTests {
         #expect(try await library.currentInventory().collections.isEmpty)
     }
 }
+
+// MARK: Second check of A102
+
+extension CountryFolderPipelineTests {
+    /// What `AppModel.refreshDerived` counts for `ids`: their states for "Länder und Orte" and overall.
+    static func counted(_ s: HomePipelineTests.Setup, _ ids: Set<AssetID>, settings: OrganizationSettings) async throws
+        -> (places: Set<AreaStatus>, overall: Set<String>) {
+        let snapshot = try await s.pipeline.latestProposals()
+        let contents = try await s.store.results(ContentAnalysis.self, kind: "content")
+        let byAlbumist = LibraryStatus.organizedByAlbumist(try await s.store.managedAlbums(), inventory: try await s.store.loadInventory(),
+                                                         snapshot: snapshot)
+        let computed = LibraryStatus.computeWithReasons(
+            facts: try await s.pipeline.currentFacts(), snapshot: snapshot, settings: settings,
+            overrides: OverrideSet(try await s.store.overrides()), contentAnalyzed: Set(contents.filter { $0.value.failedAttempts == nil }.keys),
+            organizedByAlbumist: byAlbumist, calendar: Fixture.calendar)
+        let resolver = OrganizationStatusResolver(primaryAreas: settings.primaryAreas)
+        let states = ids.compactMap { computed.states[$0] }
+        return (Set(states.compactMap { $0.areas[.places] }),
+                Set(states.map { resolver.isOutsideMainAreas($0) ? "outside" : "\(resolver.overall($0))" }))
+    }
+
+    /// Two day trips to Hamburg, 6 photos each: a town album when 10 photos were enough.
+    static func twoShortVisits(_ lib: inout LibraryBuilder) {
+        lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2, hour: 19,
+                  skipping: [("2025-05-11", "2025-05-13"), ("2026-04-01", "2026-04-03")])
+        lib.daily(from: "2025-05-12", to: "2025-05-12", at: HomePipelineTests.hamburg, perDay: 6, hour: 10)
+        lib.daily(from: "2026-04-02", to: "2026-04-02", at: HomePipelineTests.hamburg, perDay: 6, hour: 10)
+    }
+
+    /// Albumist made "Hamburg" for the town before E30-23, when 10 photos were enough; a town
+    /// needs 20 now. Its photos stay sorted, also in the home country, where no country is kept
+    /// back that could count them (second check of A102, B2: they had left the ring), and
+    /// Albumist suggests nothing new for them.
+    @Test func anOldTownAlbumWithFewerPhotosThanATownNeedsNowKeepsCounting() async throws {
+        var lib = LibraryBuilder()
+        Self.twoShortVisits(&lib)
+        let hamburg = Set(lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, HomePipelineTests.hamburg) < 10_000 } ?? false }.map(\.id))
+        #expect(hamburg.count == 12)
+        let first = try HomePipelineTests().setup(Self.twoShortVisits)
+        var before = first.settings
+        before.places.cityMinPhotos = 10
+        await first.pipeline.update(settings: before)
+        _ = try await first.pipeline.run()
+        let town = try #require(try await first.pipeline.latestProposals()?.proposals.first { $0.kind == .placeCollection(.locality) })
+
+        let folder = CollectionSnapshot(id: "orte", title: "Orte", kind: .folder, childIDs: ["album-hh"])
+        let album = CollectionSnapshot(id: "album-hh", title: town.title, parentID: "orte", assetIDs: hamburg)
+        let s = try HomePipelineTests().setup(Self.twoShortVisits, inventory: CollectionInventory([folder, album]))
+        try await s.store.saveManagedAlbums([ManagedAlbumState(albumID: "album-hh", sourceID: town.id, lastKnownTitle: town.title,
+                                                               lastKnownParentID: "orte", lastKnownMembers: hamburg,
+                                                               addedByAlbumist: hamburg, createdByAlbumist: true)])
+        _ = try await s.pipeline.run()
+        let snapshot = try #require(try await s.pipeline.latestProposals())
+        #expect(snapshot.withheld.map(\.id).contains(town.id))
+        #expect(!snapshot.proposals.contains { [.places, .trips].contains($0.kind.area) && !$0.assetIDs.isDisjoint(with: hamburg) },
+                "\(snapshot.proposals.map(\.title))")
+        let counted = try await Self.counted(s, hamburg, settings: s.settings)
+        #expect(counted.places == [.organized] && counted.overall == ["fullyOrganized"], "\(counted)")
+    }
+
+    /// A hut in the mountains of South Tyrol: no town, and a region with a name of two parts,
+    /// which names no trip abroad (`ProposalEngine.primaryPlaceName`), so its country names it.
+    static let hut = GeoCoordinate(latitude: 46.5400, longitude: 11.6200)
+
+    /// Everyday life in Munich and Sunday outings to the hut, 12 photos each.
+    static func outings(_ days: [String]) -> (inout LibraryBuilder) -> Void {
+        { lib in
+            lib.daily(from: "2025-01-01", to: "2026-10-31", at: Fixture.Places.munichHome, perDay: 2, hour: 18)
+            for day in days { lib.daily(from: day, to: day, at: Self.hut, perDay: 12, hour: 10) }
+        }
+    }
+
+    static func setup(_ build: (inout LibraryBuilder) -> Void, inventory: CollectionInventory = CollectionInventory()) throws
+        -> HomePipelineTests.Setup {
+        var lib = LibraryBuilder()
+        build(&lib)
+        var settings = OrganizationSettings()
+        settings.titleLanguage = .german
+        settings.privacy.allowOnlineGeocoding = true
+        let store = try AlbumistStore(url: nil)
+        let reader = InMemoryLibraryReader(assets: lib.assets, inventory: inventory)
+        let geocoder = FakeGeocoder(answers: HomePipelineTests.answers + [(hut, PlaceComponents(isoCountryCode: "IT", country: "Italien"))])
+        let pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: FakeContentAnalyzer(), geocoder: geocoder, map: PipelineTests.map,
+                                        conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar,
+                                        time: ManualTime().source, now: { Fixture.date("2026-11-16") })
+        return HomePipelineTests.Setup(pipeline: pipeline, store: store, reader: reader, analyzer: FakeContentAnalyzer(), geocoder: geocoder,
+                                       settings: settings, lib: lib)
+    }
+
+    /// Albumist made "Italien" for the country before E30-23; it holds four outings to the hut.
+    /// A fifth comes. With countries kept back now, the album of the outings ("Italien", second
+    /// check of A102, B1) fills the old album with the new outing: never a second "Italien", and
+    /// the outings in it stay sorted.
+    @Test func theOutingsToAPlaceOnlyItsCountryNamesFillTheOldCountryAlbum() async throws {
+        let days = ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17", "2026-06-14"]
+        var lib = LibraryBuilder()
+        Self.outings(days)(&lib)
+        let atHut = lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, Self.hut) < 5_000 } ?? false }
+        let old = Set(atHut.filter { ($0.creationDate ?? .distantFuture) < Fixture.date("2026-01-01") }.map(\.id))
+        let new = Set(atHut.map(\.id)).subtracting(old)
+        #expect(old.count == 48 && new.count == 12)
+        // The suggestion the album was made for: the country, shown before E30-23.
+        let first = try Self.setup(Self.outings(days))
+        _ = try await first.pipeline.run()
+        let country = try #require(try await first.pipeline.latestProposals()?.withheld.first { $0.title == "Italien" })
+
+        let folder = CollectionSnapshot(id: "laender", title: "Länder", kind: .folder, childIDs: ["album-it"])
+        let album = CollectionSnapshot(id: "album-it", title: "Italien", parentID: "laender", assetIDs: old)
+        let s = try Self.setup(Self.outings(days), inventory: CollectionInventory([folder, album]))
+        try await s.store.saveManagedAlbums([ManagedAlbumState(albumID: "album-it", sourceID: country.id, lastKnownTitle: "Italien",
+                                                               lastKnownParentID: "laender", lastKnownMembers: old,
+                                                               addedByAlbumist: old, createdByAlbumist: true)])
+        _ = try await s.pipeline.run()
+        let snapshot = try #require(try await s.pipeline.latestProposals())
+        let holding = snapshot.proposals.filter { [.places, .trips].contains($0.kind.area) && !$0.assetIDs.isDisjoint(with: old.union(new)) }
+        #expect(holding.count == 1, "\(holding.map { "\($0.title) \($0.kind)" })")
+        let visits = try #require(holding.first)
+        #expect(visits.title == "Italien" && visits.madeOfTrips == true && visits.assetIDs == old.union(new))
+        let match = try #require(snapshot.matches[visits.id])
+        #expect(match.status == .extendable && match.best?.albumID == "album-it", "\(match.status)")
+        #expect(snapshot.withheld.contains { $0.id == country.id })
+        let counted = try await Self.counted(s, old, settings: s.settings)
+        #expect(counted.places == [.organized], "\(counted)")
+    }
+
+    /// "Italien" was chosen before "Dein Zuhause" changed, so it is held as chosen
+    /// (`HeldSuggestions`). Countries kept back since E30-23, it is shown as chosen and not kept
+    /// back as well: one suggestion, one match (second check of A102).
+    @Test func aHeldCountryIsShownAndNotKeptBackAsWell() async throws {
+        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome)
+        var before = s.settings
+        before.places.includesCountries = true
+        before.places.includesCities = false
+        await s.pipeline.update(settings: before)
+        _ = try await s.pipeline.run()
+        let italy = try #require(try await s.pipeline.latestProposals()?.proposals.first { $0.title == "Italien" })
+        try await s.store.setValue([italy.id: ProposalDecision.createNew(title: nil, folderPath: nil)], forKey: "user.decisions")
+        try await s.store.setValue([italy], forKey: "user.heldSuggestions")
+        await s.pipeline.update(settings: s.settings)
+        _ = try await s.pipeline.run()
+        let snapshot = try #require(try await s.pipeline.latestProposals())
+        #expect(snapshot.proposals.contains { $0.id == italy.id })
+        #expect(!snapshot.withheld.contains { $0.id == italy.id })
+    }
+}

@@ -203,3 +203,66 @@ struct CountryFolderTests {
         #expect(withRegions.albumLevels == [.administrativeArea, .locality])
     }
 }
+
+// MARK: Second check of A102
+
+extension ProposalCurationRuleTests {
+    /// Routine outings to a place only its country names (a hut in the mountains; offline, any
+    /// place in the home region) keep the one album of their destination with the standard
+    /// settings: they have no trip albums, it is their only one (second check of A102, B1:
+    /// without it, 48 of 48 photos had no album).
+    @Test(arguments: [false, true])
+    func routineOutingsNamedByTheirCountryKeepTheirAlbum(atHome: Bool) throws {
+        var lib = everydayLibrary()
+        let spot = atHome ? Self.tegernseeSpot : Self.innsbruckSpot
+        var outings = Set<AssetID>()
+        for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
+            outings.formUnion(trip(&lib, spot, from: day, to: day, perDay: 12))
+        }
+        // Offline the device knows the country and the region only; the home region names nothing.
+        let destination = atHome ? place("DE", "Deutschland", "Bayern", nil) : place("AT", "Österreich", nil, nil)
+        let a = analysis(lib, places: [(Fixture.Places.munichHome, place("DE", "Deutschland", "Bayern", nil)), (spot, destination)])
+        let country = destination.country ?? ""
+        for countries in [false, true] {
+            let s = germanEngine { $0.places.includesCountries = countries }.suggestions(for: a)
+            let holding = s.open.filter { !$0.assetIDs.isDisjoint(with: outings) }
+            #expect(holding.count == 1, "countries \(countries): \(holding.map(\.title))")
+            let album = try #require(holding.first)
+            #expect(album.title == country && outings.isSubset(of: album.assetIDs) && album.folderPath == ["Reisen", country],
+                    "countries \(countries): \(album.title) \(album.folderPath)")
+            #expect(!s.open.contains { $0.kind == .trip })
+        }
+    }
+
+    /// A town needs more photos for an album of its own since E30-23 (20, or 1 in 1,000) than
+    /// before (10). A town in between is kept back: never shown, but the album Albumist made for
+    /// it keeps counting (second check of A102, B2). Not the home town (rule 1), not a town of
+    /// one trip (rule 2); towns and countries kept back apart.
+    @Test func townsWithTooFewPhotosForAnAlbumAreKeptBack() throws {
+        let weekends = [("2025-03-08", "2025-03-09"), ("2025-10-11", "2025-10-12")]
+        let rome = [("2025-05-10", "2025-05-15"), ("2026-04-11", "2026-04-16")]
+        let lisbon = ("2025-09-06", "2025-09-10")
+        var lib = everydayLibrary(away: weekends + rome + [lisbon])
+        for (from, to) in weekends { _ = trip(&lib, Self.innsbruckSpot, from: from, to: to, perDay: 4) }
+        for (from, to) in rome { _ = trip(&lib, Fixture.Places.rome, from: from, to: to, perDay: 4) }
+        _ = trip(&lib, Self.lisbonSpot, from: lisbon.0, to: lisbon.1, perDay: 3)
+        let a = analysis(lib, places: places)
+        func kept(_ s: Suggestions, _ level: PlaceLevel) -> [String] {
+            s.withheld.filter { $0.kind == .placeCollection(level) }.map(\.title).sorted()
+        }
+        let standard = germanEngine().suggestions(for: a)
+        // Innsbruck: 16 photos on two weekends. Rome: 48 on two trips, an album of its own.
+        // Lisbon: 15 on one trip, that trip's album. Munich: home.
+        #expect(kept(standard, .locality) == ["Innsbruck"])
+        #expect(standard.open.contains { $0.title == "Rom" && $0.kind == .placeCollection(.locality) })
+        #expect(!standard.open.contains { $0.title == "Innsbruck" || $0.title == "Lissabon" })
+        #expect(kept(standard, .country) == ["Italien", "Österreich"])
+        // The town has the id of the suggestion that made its album when 10 photos were enough.
+        let before = germanEngine { $0.places.cityMinPhotos = 10 }.proposals(for: a)
+        let town = try #require(before.first { $0.title == "Innsbruck" })
+        #expect(standard.withheld.first { $0.title == "Innsbruck" }?.id == town.id)
+        // With countries on, the towns alone; with towns off, no town at all.
+        #expect(germanEngine { $0.places.includesCountries = true }.suggestions(for: a).withheld.map(\.title) == ["Innsbruck"])
+        #expect(kept(germanEngine { $0.places.includesCities = false }.suggestions(for: a), .locality).isEmpty)
+    }
+}

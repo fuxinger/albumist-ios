@@ -65,10 +65,9 @@ public struct ProposalEngine: Sendable {
         let areas = settings.enabledAreas
         if stop() { return none }
         if areas.contains(.places) {
-            result += placeProposals(usable, profile: profile)
-            // "Länder als eigene Alben" off (E30-23): the countries are worked out all the same, so
-            // that an album the user or Albumist has for one keeps its photos sorted.
-            if !settings.places.includesCountries { withheld = placeProposals(usable, profile: profile, levels: [.country]) }
+            let places = placeSuggestions(usable, profile: profile)
+            result += places.shown
+            withheld = places.withheld
         }
         if stop() { return none }
         if areas.contains(.trips) { result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, routineVisits: &standIns) }
@@ -104,17 +103,43 @@ public struct ProposalEngine: Sendable {
                                        placeOf: Self.lazyPlaces(of: usable))
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        if !withheld.isEmpty {
-            // The countries kept back follow the first two rules too: home is no album, and a
-            // country seen on one trip only is that trip's album. Otherwise "Marokko" would take
-            // the user's own album "Marokko" from the trip it belongs to when albums are matched.
-            var unused: [StandIn] = []
-            let ids = Set(withheld.map(\.id))
-            withheld = curated(result.filter { $0.kind == .trip } + withheld, home: home, standIns: &unused).filter { ids.contains($0.id) }
-        }
+        if !withheld.isEmpty { withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) }
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
+    }
+
+    /// The place albums to show, and the places worked out all the same and kept back so that
+    /// the albums that fit them keep their photos sorted (`Suggestions.withheld`, E30-23):
+    /// - the countries while "Länder als eigene Alben" is off;
+    /// - the towns between the photos any place needs and the more a town needs now, so that an
+    ///   album Albumist made for one when fewer were enough keeps counting (second check of
+    ///   A102, B2).
+    func placeSuggestions(_ facts: [AssetFacts], profile: LibraryProfile) -> (shown: [AlbumProposal], withheld: [AlbumProposal]) {
+        var shown: [AlbumProposal] = []
+        var withheld: [AlbumProposal] = []
+        let cities = cityMinimum(profile)
+        for p in placeProposals(facts, profile: profile, townMinimum: min(cities, settings.places.minPhotos)) {
+            if p.kind == .placeCollection(.locality) && profile.shots(in: p.assetIDs) < cities { withheld.append(p) } else { shown.append(p) }
+        }
+        if !settings.places.includesCountries { withheld += placeProposals(facts, profile: profile, levels: [.country]) }
+        return (shown, withheld)
+    }
+
+    /// What is kept back follows the first two curation rules too: home is no album, and a
+    /// country or town seen on one trip only is that trip's album. Otherwise "Marokko" would take
+    /// the user's own album "Marokko" from the trip it belongs to when albums are matched. Towns
+    /// and countries apart: one kept back never goes for another (rule 3), each keeps the albums
+    /// that fit it.
+    func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> [AlbumProposal] {
+        func curatedAlone(_ some: [AlbumProposal]) -> [AlbumProposal] {
+            guard !some.isEmpty else { return [] }
+            var unused: [StandIn] = []
+            let ids = Set(some.map(\.id))
+            return curated(trips + some, home: home, standIns: &unused).filter { ids.contains($0.id) }
+        }
+        let isTown = { (p: AlbumProposal) in p.kind == .placeCollection(.locality) }
+        return curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
     }
 
     // MARK: Places (4.1)
@@ -122,7 +147,9 @@ public struct ProposalEngine: Sendable {
     /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
     /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
     /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
-    func placeProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile(), levels wanted: [PlaceLevel]? = nil) -> [AlbumProposal] {
+    /// `townMinimum`: the photos a town needs, `cityMinimum` unless given.
+    func placeProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile(), levels wanted: [PlaceLevel]? = nil,
+                        townMinimum: Int? = nil) -> [AlbumProposal] {
         let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
@@ -167,7 +194,7 @@ public struct ProposalEngine: Sendable {
                 keptByName[identity] = key
             }
         }
-        let cities = cityMinimum(profile)
+        let cities = townMinimum ?? cityMinimum(profile)
         return groups.compactMap { key, value -> AlbumProposal? in
             let minimum = key.level == .locality ? cities : settings.places.minPhotos
             guard profile.shots(in: value.assets) >= minimum, let name = displayName(value.components, level: key.level) else { return nil }
@@ -199,7 +226,8 @@ public struct ProposalEngine: Sendable {
     /// Photos a town needs for an album of its own (E30-23, "nur für Städte mit genug Fotos"):
     /// `PlaceSettings.cityMinPhotos`, in a large library 1 in 1,000 photos. A stopover or a town
     /// passed through leaves too few; a town seen on one trip only is that trip's album anyway
-    /// (curation rule 2). `CityAlbumThresholdTests` shows what the number leaves.
+    /// (curation rule 2). `CityAlbumThresholdTests` shows what the number leaves. A town with
+    /// fewer, but as many as any place needs, is kept back (`Suggestions.withheld`).
     func cityMinimum(_ profile: LibraryProfile) -> Int {
         LibraryProfile.scaled(settings.places.cityMinPhotos, perMille: 1, of: profile.photoCount)
     }
@@ -338,7 +366,9 @@ public struct ProposalEngine: Sendable {
             let firstVisit = destination.members.compactMap { byID[$0]?.asset.creationDate }.min()
             let (name, key, _) = Self.primaryPlaceName(places, kind: .shortTrip, labels: labels,
                                                        isHome: { home.isHome($0, at: firstVisit) })
-            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name, gathersAlbum(key) else { continue }
+            // Whatever names the place, its country alone too: unlike the album of repeated trips
+            // below, this is the only album of the outings (second check of A102, B1).
+            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name else { continue }
             let id = AlbumistID.stable("trip-place", key?.description ?? destination.anchor)
             guard made.insert(id).inserted else { continue }
             result.append(collection(id: id, name: name, key: key, members: destination.members, facts: byID))
@@ -377,9 +407,10 @@ public struct ProposalEngine: Sendable {
         )
     }
 
-    /// Whether the trips to the place with `key` get an album of that place. Not a country while
-    /// "Länder als eigene Alben" is off (E30-23): two trips to Thailand are two albums in the
-    /// folder "Thailand", not one album with both.
+    /// Whether the repeated trips to the place with `key` get an album of that place next to their
+    /// own. Not a country while "Länder als eigene Alben" is off (E30-23): two trips to Thailand
+    /// are two albums in the folder "Thailand", not one album with both. Routine outings keep
+    /// the album of their destination whatever names it: they have no other.
     private func gathersAlbum(_ key: PlaceKey?) -> Bool {
         key?.level != .country || settings.places.includesCountries
     }

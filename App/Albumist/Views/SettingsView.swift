@@ -285,8 +285,7 @@ private struct PlaceAlbumSwitches: View {
     var body: some View {
         @Bindable var model = model
         let online = model.settings.privacy.allowOnlineGeocoding
-        Toggle(isOn: Binding(get: { online && model.settings.places.includesCities },
-                             set: { model.settings.places.includesCities = $0 })) {
+        Toggle(isOn: online ? $model.settings.places.includesCities : .constant(false)) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Städte als eigene Alben")

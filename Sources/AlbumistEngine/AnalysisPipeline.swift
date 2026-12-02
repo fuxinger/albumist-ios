@@ -108,9 +108,9 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     public var datedAfterwards: Set<AssetID> = []
     /// Frequent places left out as the user's home (`Suggestions.homePlaces`, review P1-10).
     public var homePlaces: Set<AlbumistID> = []
-    /// The countries while "Länder als eigene Alben" is off (`Suggestions.withheld`, E30-23):
-    /// never shown; an album that fits one still counts as sorted. Matched with the dismissed
-    /// suggestions.
+    /// The countries while "Länder als eigene Alben" is off and the towns with too few photos
+    /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
+    /// still counts as sorted. Matched with the dismissed suggestions.
     public var withheld: [AlbumProposal] = []
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
@@ -2438,6 +2438,10 @@ public actor AnalysisPipeline {
         let inView = Set(all.map(\.id))
         held = HeldSuggestions.apply(held, decisions: decisions, library: inView.union(try await store.outOfViewAssetIDs()),
                                      inView: inView, to: &suggestions)
+        // A country or town the user chose before it was kept back (E30-23) is shown as chosen,
+        // never kept back as well: one suggestion, one match.
+        let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
+        suggestions.withheld.removeAll { shownIDs.contains($0.id) }
         // The full set after an early one: a suggestion of the early set the user already
         // decided on stays, even when the full analysis would not make it any more (review
         // minor: a decision must not lose its suggestion).

@@ -48,11 +48,12 @@ public struct Suggestions: Sendable {
     /// Frequent places left out as the user's home (review P1-10, `ProposalEngine.withoutHome`):
     /// their photos are not counted as unsorted for "Häufige Orte".
     public var homePlaces: Set<AlbumistID> = []
-    /// The countries while "Länder als eigene Alben" is off (E30-23): never shown, never made.
-    /// An album that fits one (the user's own "Italien", or one Albumist made before the switch
-    /// came) keeps its photos sorted; a photo in no such album does not count for them
-    /// (`LibraryStatus`), so turning countries off leaves no photo unsorted for good. Home and
-    /// countries seen on one trip only are not among them (curation rules 1 and 2).
+    /// The countries while "Länder als eigene Alben" is off, and the towns with enough photos for
+    /// a place but too few for a town's album (E30-23): never shown, never made. An album that
+    /// fits one (the user's own "Italien", or one Albumist made before E30-23) keeps its photos
+    /// sorted; a photo in no such album does not count for them (`LibraryStatus`), so turning
+    /// countries off leaves no photo unsorted for good. Home and countries or towns seen on one
+    /// trip only are not among them (curation rules 1 and 2).
     public var withheld: [AlbumProposal] = []
 
     public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = [],

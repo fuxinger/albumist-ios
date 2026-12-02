@@ -167,9 +167,9 @@ public enum LibraryStatus {
             if isUncertain(by) { uncertainIn[s.area, default: []].formUnion(s.assetIDs) }
             note(fittingAlbums(snapshot?.matches[by.id], kind: by.kind, title: by.title), .standIn, s.area, s.assetIDs)
         }
-        // A country while "Länder als eigene Alben" is off (E30-23): only a photo in an album that
-        // fits it counts for it, as sorted. Albumist makes no album for the others, so they do
-        // not count (as a country with too few photos).
+        // A country while "Länder als eigene Alben" is off, a town with too few photos for its own
+        // album (E30-23): only a photo in an album that fits it counts for it, as sorted. Albumist
+        // makes no album for the others, so they do not count (as a place with too few photos).
         for p in snapshot?.withheld ?? [] {
             suggestionReads += 1
             note(fittingAlbums(snapshot?.matches[p.id], kind: p.kind, title: p.title), .withheld, p.kind.area, p.assetIDs)

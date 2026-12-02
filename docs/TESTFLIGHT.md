@@ -1065,6 +1065,27 @@ Mac, während der frühere 46748528487 auch noch wartete.
     nachgespielt, Momentaufnahmen vom 2.12. um 00:13 und 02:33 UTC), die Verdrahtung in `test_workflows.py`
     (`FullRunQueueWiringTests`, `LinuxGateWiringTests`).
 
+## Kürzere Läufe ohne weniger Prüfungen (E30-29, Fuchs 2.12.2026)
+
+- **Frühere Läufe gebündelt holen** (#79, `ui_evidence.Verifier.prefetch`): Plan, Urteil und TestFlight-Tor lesen
+  frühere Läufe und brauchen deren Commits; die meisten fehlen im Klon des Runners (Merge-Commits geschlossener Pull
+  Requests). Statt einzeln (285 `git fetch` im Lauf 46848285102) fragt `git cat-file --batch-check` in einem Aufruf,
+  was fehlt, und `git fetch` holt es in Bündeln von 200. Kennt GitHub einen Commit nicht mehr, lehnt es das ganze Bündel
+  ab: dann wird halbiert, bis er allein steht; nach 8 abgelehnten Commits wird ein Bündel noch einmal ganz versucht,
+  aber nicht mehr geteilt, der Rest kommt einzeln wie früher. Ein verschwundener Commit ergibt wie vorher kein
+  App-Ergebnis. Die Zeile `UI_PREFETCH` nennt fehlende Commits, Abrufe, verschwundene und Sekunden. Gemessen im vollen
+  Lauf 46889634897: „Plan the UI groups“ 72 → 25 s, Urteil 188 → 26 s, zusammen rund 3,5 Minuten je vollem Lauf.
+- **Mac-Beweis für die UI-Maschinerie** (`mac-proof.yml`, Modus `ui`; `ui_tests.py watch`): ein Mac, nur eine
+  UI-Testklasse, keine Tore. Der Beweis schaut dem frisch gestarteten Simulator feste Minuten zu (`SIM_WATCH`-Zeilen mit
+  den fleißigsten Prozessen), lässt die Tests laufen und kann danach (Eingabe `control`) den Simulator löschen, neu
+  starten und gleich lange zuschauen.
+- **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
+  `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
+  gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis
+  46876102389), und mit `simctl boot --disabledJob=` liefen die drei Dienste trotzdem, mit Prozessnummern aus dem
+  Start (46883350024). Der Simulator braucht nach „booted“ rund 130 bis 180 s, bis er ruhig ist, egal ob in dieser Zeit
+  der Fotozugriff oder die Ruhephase wartet; beides parallel zu machen, bringt darum fast nichts.
+
 ## Code-Scanning (CodeQL)
 
 - Python und Workflows: bei jedem Pull Request, auf Linux.

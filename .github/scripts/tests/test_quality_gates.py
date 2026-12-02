@@ -277,7 +277,34 @@ class MacSideTests(unittest.TestCase):
         launch = [c for c in calls if c[0][:3] == ["xcrun", "simctl", "launch"]][0]
         self.assertEqual(launch[1], "/R/lib.dylib")  # inserted into the launched app only
         self.assertNotIn("SIMCTL_CHILD_DYLD_INSERT_LIBRARIES", os.environ)
-        self.assertEqual([c[0][1] for c in calls if c[0][0] == "ps"], ["-p", "-p"])
+        # Each preflight looks once whether the launched app survived and once whether Settings ended.
+        self.assertEqual([c[0][1:3] for c in calls if c[0][0] == "ps"], [["-p", "4711"]] * 4)
+        self.assertEqual([c for c in calls if c[0][0] == "kill"], [])
+
+    def test_settings_that_survive_the_preflight_are_ended(self):
+        # Z106 (2.12.2026): `simctl terminate` timed out and Settings stayed in front of the tests.
+        calls, running = [], [True]
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[0] == "kill":
+                running[0] = False
+            if cmd[0] == "ps":
+                return (0, "/Volumes/iOS/Applications/Preferences.app/Preferences\n") if running[0] else (1, "")
+            return 0, ""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(ui_tests.end_preflight_app("4711", run, sleep=lambda s: None))
+        self.assertIn(["kill", "-9", "4711"], calls)
+        self.assertIn("still ran after simctl terminate: killed", out.getvalue())
+        # Ended by terminate, or the pid now belongs to another process: nothing is killed, nothing said.
+        for answer in ((1, ""), (0, "/usr/libexec/other\n")):
+            calls.clear()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertTrue(ui_tests.end_preflight_app("4711", lambda cmd, **kw: calls.append(cmd) or answer, sleep=lambda s: None))
+            self.assertEqual([c for c in calls if c[0] == "kill"], [])
+            self.assertEqual(out.getvalue(), "")
 
     def test_a_gate_file_with_the_wrong_shape_only_reports(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:

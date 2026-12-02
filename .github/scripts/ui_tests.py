@@ -2311,7 +2311,25 @@ def mtc_preflight(udid: str, dylib: str, run=sh, sleep=time.sleep, retried: bool
     alive, _ = run(["ps", "-p", match.group(1)], timeout=30, quiet=True)
     run(["xcrun", "simctl", "terminate", udid, PREFLIGHT_APP], timeout=60, quiet=True)
     print(f"UI_MTC_PREFLIGHT {PREFLIGHT_APP} with the checker {'kept running' if alive == 0 else 'ended at once'}", flush=True)
+    end_preflight_app(match.group(1), run, sleep)
     return alive == 0
+
+
+def end_preflight_app(pid: str, run=sh, sleep=time.sleep) -> bool:
+    """Settings must not stay in front of the tests: XCTest then launches the app from it, and the
+    app's status bar shows the way back ("◀ Settings"), an element of another process. That was in
+    3 of 22 contrast runs, each after a slow preflight whose `simctl terminate` timed out unchecked
+    (Z106, 2.12.2026: Settings still ran 78 s later; the start page audit found an "Element has no
+    description" without an element in one of them). Kills it, only while that pid is still Settings."""
+    status, name = run(["ps", "-p", pid, "-o", "comm="], timeout=30, quiet=True)
+    if status != 0 or "Preferences" not in name:
+        return True
+    run(["kill", "-9", pid], timeout=30, quiet=True)
+    sleep(2)
+    status, name = run(["ps", "-p", pid, "-o", "comm="], timeout=30, quiet=True)
+    ended = status != 0 or "Preferences" not in name
+    print(f"UI_MTC_PREFLIGHT {PREFLIGHT_APP} still ran after simctl terminate: {'killed' if ended else 'still running'}", flush=True)
+    return ended
 
 
 def collect_console(udid: str, out: str, name: str, label: str, run=sh) -> str:

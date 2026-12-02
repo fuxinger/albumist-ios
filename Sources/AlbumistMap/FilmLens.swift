@@ -1,0 +1,142 @@
+import Foundation
+import AlbumistCore
+
+/// Where the camera of the trip film (`TripFlight`) is: the point it looks at on the ground, its distance from that
+/// point, its tilt from straight down and the compass direction it looks in, as Apple's 3D map takes a camera
+/// (`MKMapCamera(lookingAtCenter:fromDistance:pitch:heading:)`).
+public struct FilmCamera: Hashable, Sendable {
+    public var center: GeoCoordinate
+    /// Metres from the eye to `center`.
+    public var distance: Double
+    /// Degrees from looking straight down (0) towards the horizon (90).
+    public var pitch: Double
+    /// Degrees clockwise from north, 0 ..< 360.
+    public var heading: Double
+
+    public init(center: GeoCoordinate, distance: Double, pitch: Double, heading: Double) {
+        self.center = center
+        self.distance = distance
+        self.pitch = pitch
+        self.heading = FilmCamera.normalized(heading)
+    }
+
+    /// `degrees` in 0 ..< 360.
+    public static func normalized(_ degrees: Double) -> Double {
+        let value = degrees.truncatingRemainder(dividingBy: 360)
+        return value < 0 ? value + 360 : value
+    }
+
+    /// The signed turn from `a` to `b` in degrees, the short way (-180 ... 180).
+    public static func turn(from a: Double, to b: Double) -> Double {
+        var delta = normalized(b) - normalized(a)
+        if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
+        return delta
+    }
+}
+
+/// Apple's 3D satellite map seen as a pinhole camera, measured on the Mac (Karte strand, 2.12.2026, `fit_fov.py`:
+/// four marks of the second film's last picture on 3 points): 28.8° from the top to the bottom of the map's area,
+/// whatever its width, the camera's `center` in the middle of that area. On an iPhone held upright the map shows
+/// about 0.51 times its distance from top to bottom and 0.24 times across.
+///
+/// Used to plan the film (both ends of a leg in view at its highest point, the end of the line never out of view, the
+/// whole trip above the end card) and to test it on Linux. Apple's map also caps the tilt by the distance
+/// (`maximumPitch(at:)`, measured the same night).
+public struct FilmLens: Hashable, Sendable {
+    /// Degrees from the top to the bottom of the map's area.
+    public static let verticalFieldOfView = 28.8
+
+    /// The map's area in points.
+    public var width: Double
+    public var height: Double
+
+    /// An iPhone held upright (390 × 810 points above the home indicator, as measured).
+    public static let phone = FilmLens(width: 390, height: 810)
+
+    public init(width: Double, height: Double) {
+        self.width = max(width, 1)
+        self.height = max(height, 1)
+    }
+
+    /// Metres of ground from the top to the bottom of the map's area per metre of distance, looking straight down.
+    public static var extentPerDistance: Double { 2 * tan(verticalFieldOfView / 2 * .pi / 180) }
+
+    /// The same across the map's area.
+    public var widthPerDistance: Double { Self.extentPerDistance * width / height }
+
+    /// The steepest tilt Apple's 3D satellite map allows at `distance` (measured 2.12.2026): 35° above about 2,620 m,
+    /// 60° above about 1,290 m, 70° below that, 75° under about 320 m. A tilt above it makes the picture jump.
+    public static func maximumPitch(at distance: Double) -> Double {
+        if distance > 2_620 { return 35 }
+        if distance > 1_290 { return 60 }
+        if distance > 320 { return 70 }
+        return 75
+    }
+
+    /// Where `point` (`height` metres above sea level) lands on the map's area, in points from its top left corner;
+    /// `nil` behind the camera or on the far side of the Earth.
+    public func project(_ point: GeoCoordinate, height: Double = 0, camera: FilmCamera) -> (x: Double, y: Double)? {
+        let frame = CameraFrame(camera)
+        let p = Vector3.onEarth(point, height: height)
+        let q = p - frame.eye
+        let depth = q.dot(frame.forward)
+        guard depth > 1e-6 else { return nil }
+        // The far side of the Earth: the ground there faces away from the eye.
+        if (frame.eye - p).dot(p.normalized) < -1e-9 * p.length { return nil }
+        let focal = self.height / 2 / tan(Self.verticalFieldOfView / 2 * .pi / 180)
+        return (width / 2 + focal * q.dot(frame.right) / depth, self.height / 2 - focal * q.dot(frame.up) / depth)
+    }
+
+    /// Whether `point` is on the map's area with `margin` (a share of the width and of the height) to every edge.
+    public func shows(_ point: GeoCoordinate, height: Double = 0, camera: FilmCamera, margin: Double) -> Bool {
+        guard let spot = project(point, height: height, camera: camera) else { return false }
+        return spot.x >= width * margin && spot.x <= width * (1 - margin)
+            && spot.y >= self.height * margin && spot.y <= self.height * (1 - margin)
+    }
+}
+
+/// The camera's eye and its three directions on the Earth as a sphere, in metres from the Earth's centre.
+struct CameraFrame {
+    var eye: Vector3
+    /// Where it looks.
+    var forward: Vector3
+    /// To the right of the picture and to its top.
+    var right: Vector3
+    var up: Vector3
+
+    init(_ camera: FilmCamera) {
+        let center = Vector3.onEarth(camera.center, height: 0)
+        let normal = center.normalized
+        let latitude = camera.center.latitude * .pi / 180, longitude = camera.center.longitude * .pi / 180
+        let east = Vector3(x: -sin(longitude), y: cos(longitude), z: 0)
+        let north = Vector3(x: -sin(latitude) * cos(longitude), y: -sin(latitude) * sin(longitude), z: cos(latitude))
+        let heading = camera.heading * .pi / 180, pitch = camera.pitch * .pi / 180
+        let ahead = north * cos(heading) + east * sin(heading)
+        forward = ahead * sin(pitch) - normal * cos(pitch)
+        right = east * cos(heading) - north * sin(heading)
+        up = right.cross(forward)
+        eye = center - forward * camera.distance
+    }
+}
+
+struct Vector3: Hashable {
+    var x: Double
+    var y: Double
+    var z: Double
+
+    static func onEarth(_ point: GeoCoordinate, height: Double) -> Vector3 {
+        let latitude = point.latitude * .pi / 180, longitude = point.longitude * .pi / 180
+        let radius = GeoMath.earthRadiusMeters + height
+        return Vector3(x: radius * cos(latitude) * cos(longitude), y: radius * cos(latitude) * sin(longitude), z: radius * sin(latitude))
+    }
+
+    var length: Double { (x * x + y * y + z * z).squareRoot() }
+    var normalized: Vector3 { self * (1 / max(length, 1e-12)) }
+
+    func dot(_ other: Vector3) -> Double { x * other.x + y * other.y + z * other.z }
+    func cross(_ o: Vector3) -> Vector3 { Vector3(x: y * o.z - z * o.y, y: z * o.x - x * o.z, z: x * o.y - y * o.x) }
+
+    static func + (a: Vector3, b: Vector3) -> Vector3 { Vector3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z) }
+    static func - (a: Vector3, b: Vector3) -> Vector3 { Vector3(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z) }
+    static func * (a: Vector3, s: Double) -> Vector3 { Vector3(x: a.x * s, y: a.y * s, z: a.z * s) }
+}

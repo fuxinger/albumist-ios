@@ -1,0 +1,1150 @@
+{
+ "what": "The only TestFlight run with re-runs (3 attempts, 17.11.2026): attempt 2 failed in its upload to App Store Connect (machinery), attempt 3 uploaded.",
+ "source": "GET actions/runs/44202320389/attempts/<n>/jobs?per_page=100 for n = 1, 2, 3, read 2.12.2026 about 19:30 UTC; cut to the fields earlier_attempts.py reads (jobs: id, run, attempt, name, status, conclusion, times, runner; steps: name, status, conclusion, start).",
+ "answers": {
+  "actions/runs/44202320389/attempts/1/jobs": {
+   "total_count": 8,
+   "jobs": [
+    {
+     "id": 134459287796,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "TestFlight secrets",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-17T23:46:48Z",
+     "completed_at": "2026-11-17T23:46:54Z",
+     "runner_id": 1000001323,
+     "runner_name": "GitHub Actions 1000001323",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:49Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:50Z"
+      },
+      {
+       "name": "App changes since the last TestFlight build",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:51Z"
+      },
+      {
+       "name": "Run if [ -n \"$KEY_ID\" ] && [ -n \"$ISSUER_ID\" ] && [ -n \"$KEY_P8\" ] && [ -n \"$TEAM_ID\" ]; then",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:51Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:51Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:52Z"
+      }
+     ]
+    },
+    {
+     "id": 134459349219,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Wait for CI",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-17T23:46:57Z",
+     "completed_at": "2026-11-18T00:07:16Z",
+     "runner_id": 1000001324,
+     "runner_name": "GitHub Actions 1000001324",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:57Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-17T23:47:00Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:47:00Z"
+      },
+      {
+       "name": "Wait for the CI run of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:47:06Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:07:14Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:07:14Z"
+      }
+     ]
+    },
+    {
+     "id": 134459349277,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Wait for green tests",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-17T23:46:56Z",
+     "completed_at": "2026-11-18T01:00:13Z",
+     "runner_id": 1000001325,
+     "runner_name": "GitHub Actions 1000001325",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:57Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-17T23:46:57Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:57Z"
+      },
+      {
+       "name": "Wait for CI and UI flow of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-17T23:46:58Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T01:00:11Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T01:00:11Z"
+      }
+     ]
+    },
+    {
+     "id": 134469110998,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Build release archive",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T00:10:59Z",
+     "completed_at": "2026-11-18T00:16:50Z",
+     "runner_id": 1000001333,
+     "runner_name": "GitHub Actions 1000001333",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:00Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:02Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:06Z"
+      },
+      {
+       "name": "Paths",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:11Z"
+      },
+      {
+       "name": "Generate Xcode project",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:11Z"
+      },
+      {
+       "name": "Content-based file times (lets the build cache work, see the script)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:19Z"
+      },
+      {
+       "name": "Build cache",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T00:11:19Z"
+      },
+      {
+       "name": "Archive (unsigned; signed for the App Store during export)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:11:19Z"
+      },
+      {
+       "name": "Pack archive",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:16:36Z"
+      },
+      {
+       "name": "Keep archive for the upload",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:16:39Z"
+      },
+      {
+       "name": "Keep the build cache small",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T00:16:43Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:16:43Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T00:16:44Z"
+      }
+     ]
+    },
+    {
+     "id": 134493711614,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Remove the archive artifact",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T01:00:15Z",
+     "completed_at": "2026-11-18T01:00:18Z",
+     "runner_id": 1000001336,
+     "runner_name": "GitHub Actions 1000001336",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T01:00:16Z"
+      },
+      {
+       "name": "Run for id in $(gh api \"repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts\" --jq '.artifacts[] | select(.name == \"testflight-archive\") | .id'); do",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T01:00:16Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T01:00:17Z"
+      }
+     ]
+    },
+    {
+     "id": 134493713791,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Tag the TestFlight build",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-18T01:00:14Z",
+     "completed_at": "2026-11-18T01:00:13Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 134493713904,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "Upload to TestFlight",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-18T01:00:14Z",
+     "completed_at": "2026-11-18T01:00:13Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 134493714631,
+     "run_id": 44202320389,
+     "run_attempt": 1,
+     "name": "What to Test",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-18T01:00:14Z",
+     "completed_at": "2026-11-18T01:00:13Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    }
+   ]
+  },
+  "actions/runs/44202320389/attempts/2/jobs": {
+   "total_count": 8,
+   "jobs": [
+    {
+     "id": 134545060533,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "TestFlight secrets",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:04:16Z",
+     "completed_at": "2026-11-18T03:04:26Z",
+     "runner_id": 1000001342,
+     "runner_name": "GitHub Actions 1000001342",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:17Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:19Z"
+      },
+      {
+       "name": "App changes since the last TestFlight build",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:25Z"
+      },
+      {
+       "name": "Run if [ -n \"$KEY_ID\" ] && [ -n \"$ISSUER_ID\" ] && [ -n \"$KEY_P8\" ] && [ -n \"$TEAM_ID\" ]; then",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:25Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:25Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:26Z"
+      }
+     ]
+    },
+    {
+     "id": 134545144337,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Wait for green tests",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:04:30Z",
+     "completed_at": "2026-11-18T03:04:43Z",
+     "runner_id": 1000001343,
+     "runner_name": "GitHub Actions 1000001343",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:31Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:04:34Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:34Z"
+      },
+      {
+       "name": "Wait for CI and UI flow of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:39Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:40Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:41Z"
+      }
+     ]
+    },
+    {
+     "id": 134545144508,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Wait for CI",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:04:29Z",
+     "completed_at": "2026-11-18T03:04:39Z",
+     "runner_id": 1000001344,
+     "runner_name": "GitHub Actions 1000001344",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:29Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:04:31Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:31Z"
+      },
+      {
+       "name": "Wait for the CI run of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:36Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:38Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:38Z"
+      }
+     ]
+    },
+    {
+     "id": 134545225193,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Build release archive",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:04:42Z",
+     "completed_at": "2026-11-18T03:09:40Z",
+     "runner_id": 1000001345,
+     "runner_name": "GitHub Actions 1000001345",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:43Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:44Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:47Z"
+      },
+      {
+       "name": "Paths",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:51Z"
+      },
+      {
+       "name": "Generate Xcode project",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:52Z"
+      },
+      {
+       "name": "Content-based file times (lets the build cache work, see the script)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:59Z"
+      },
+      {
+       "name": "Build cache",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:04:59Z"
+      },
+      {
+       "name": "Archive (unsigned; signed for the App Store during export)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:04:59Z"
+      },
+      {
+       "name": "Pack archive",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:26Z"
+      },
+      {
+       "name": "Keep archive for the upload",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:30Z"
+      },
+      {
+       "name": "Keep the build cache small",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:09:33Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:33Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:34Z"
+      }
+     ]
+    },
+    {
+     "id": 134547227914,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Upload to TestFlight",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-11-18T03:09:43Z",
+     "completed_at": "2026-11-18T03:11:15Z",
+     "runner_id": 1000001346,
+     "runner_name": "GitHub Actions 1000001346",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:43Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:44Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:46Z"
+      },
+      {
+       "name": "Paths",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:48Z"
+      },
+      {
+       "name": "Download the archive of this run",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:48Z"
+      },
+      {
+       "name": "Archive of the gated commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:50Z"
+      },
+      {
+       "name": "App Store Connect key",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:09:50Z"
+      },
+      {
+       "name": "Upload to TestFlight",
+       "status": "completed",
+       "conclusion": "failure",
+       "started_at": "2026-11-18T03:09:50Z"
+      },
+      {
+       "name": "Remove key",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:05Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:05Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:06Z"
+      }
+     ]
+    },
+    {
+     "id": 134547853861,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Remove the archive artifact",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:11:17Z",
+     "completed_at": "2026-11-18T03:11:23Z",
+     "runner_id": 1000001347,
+     "runner_name": "GitHub Actions 1000001347",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:18Z"
+      },
+      {
+       "name": "Run for id in $(gh api \"repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts\" --jq '.artifacts[] | select(.name == \"testflight-archive\") | .id'); do",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:18Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:22Z"
+      }
+     ]
+    },
+    {
+     "id": 134547856027,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "Tag the TestFlight build",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-18T03:11:16Z",
+     "completed_at": "2026-11-18T03:11:15Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 134547856549,
+     "run_id": 44202320389,
+     "run_attempt": 2,
+     "name": "What to Test",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-18T03:11:16Z",
+     "completed_at": "2026-11-18T03:11:15Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    }
+   ]
+  },
+  "actions/runs/44202320389/attempts/3/jobs": {
+   "total_count": 8,
+   "jobs": [
+    {
+     "id": 134547999409,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "TestFlight secrets",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:11:40Z",
+     "completed_at": "2026-11-18T03:11:44Z",
+     "runner_id": 1000001348,
+     "runner_name": "GitHub Actions 1000001348",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:40Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:41Z"
+      },
+      {
+       "name": "App changes since the last TestFlight build",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:42Z"
+      },
+      {
+       "name": "Run if [ -n \"$KEY_ID\" ] && [ -n \"$ISSUER_ID\" ] && [ -n \"$KEY_P8\" ] && [ -n \"$TEAM_ID\" ]; then",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:42Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:43Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:43Z"
+      }
+     ]
+    },
+    {
+     "id": 134548045699,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Wait for green tests",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:11:47Z",
+     "completed_at": "2026-11-18T03:11:57Z",
+     "runner_id": 1000001349,
+     "runner_name": "GitHub Actions 1000001349",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:47Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:11:50Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:50Z"
+      },
+      {
+       "name": "Wait for CI and UI flow of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:54Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:55Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:56Z"
+      }
+     ]
+    },
+    {
+     "id": 134548045862,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Wait for CI",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:11:48Z",
+     "completed_at": "2026-11-18T03:12:00Z",
+     "runner_id": 1000001350,
+     "runner_name": "GitHub Actions 1000001350",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:49Z"
+      },
+      {
+       "name": "Forced upload",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:11:51Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:51Z"
+      },
+      {
+       "name": "Wait for the CI run of this commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:56Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:57Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:11:57Z"
+      }
+     ]
+    },
+    {
+     "id": 134548146570,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Build release archive",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:12:02Z",
+     "completed_at": "2026-11-18T03:16:17Z",
+     "runner_id": 1000001351,
+     "runner_name": "GitHub Actions 1000001351",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:03Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:04Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:08Z"
+      },
+      {
+       "name": "Paths",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:14Z"
+      },
+      {
+       "name": "Generate Xcode project",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:14Z"
+      },
+      {
+       "name": "Content-based file times (lets the build cache work, see the script)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:25Z"
+      },
+      {
+       "name": "Build cache",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:12:25Z"
+      },
+      {
+       "name": "Archive (unsigned; signed for the App Store during export)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:12:25Z"
+      },
+      {
+       "name": "Pack archive",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:09Z"
+      },
+      {
+       "name": "Keep archive for the upload",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:11Z"
+      },
+      {
+       "name": "Keep the build cache small",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-18T03:16:13Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:13Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:14Z"
+      }
+     ]
+    },
+    {
+     "id": 134549857971,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Upload to TestFlight",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:16:20Z",
+     "completed_at": "2026-11-18T03:18:58Z",
+     "runner_id": 1000001352,
+     "runner_name": "GitHub Actions 1000001352",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:20Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:22Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:24Z"
+      },
+      {
+       "name": "Paths",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:28Z"
+      },
+      {
+       "name": "Download the archive of this run",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:28Z"
+      },
+      {
+       "name": "Archive of the gated commit",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:28Z"
+      },
+      {
+       "name": "App Store Connect key",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:29Z"
+      },
+      {
+       "name": "Upload to TestFlight",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:16:29Z"
+      },
+      {
+       "name": "Remove key",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:18:54Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:18:54Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:18:56Z"
+      }
+     ]
+    },
+    {
+     "id": 134550913847,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "What to Test",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:19:01Z",
+     "completed_at": "2026-11-18T03:20:38Z",
+     "runner_id": 1000001354,
+     "runner_name": "GitHub Actions 1000001354",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:01Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:02Z"
+      },
+      {
+       "name": "Set \"Was testen\" for this build",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:03Z"
+      },
+      {
+       "name": "Remove key",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:20:36Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:20:36Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:20:37Z"
+      }
+     ]
+    },
+    {
+     "id": 134550913869,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Remove the archive artifact",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:19:01Z",
+     "completed_at": "2026-11-18T03:19:04Z",
+     "runner_id": 1000001353,
+     "runner_name": "GitHub Actions 1000001353",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:02Z"
+      },
+      {
+       "name": "Run for id in $(gh api \"repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts\" --jq '.artifacts[] | select(.name == \"testflight-archive\") | .id'); do",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:02Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:03Z"
+      }
+     ]
+    },
+    {
+     "id": 134550913875,
+     "run_id": 44202320389,
+     "run_attempt": 3,
+     "name": "Tag the TestFlight build",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-18T03:19:01Z",
+     "completed_at": "2026-11-18T03:19:09Z",
+     "runner_id": 1000001355,
+     "runner_name": "GitHub Actions 1000001355",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:02Z"
+      },
+      {
+       "name": "Tag build-36",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:02Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-18T03:19:06Z"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -664,6 +664,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
 | Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
@@ -731,6 +732,55 @@ Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):
   Härtetest gibt es keine solche Liste; er muss grün sein.
 - Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
   `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
+
+### Härtung von Urteil und Läufer (BAU-LISTE Punkt 6, 2.12.2026)
+
+Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac-Ausgaben getestet, grüner und roter Fall
+(Z26). Sie macht das Urteil strenger, mit einer Ausnahme (Ü3), die aus einem Rot nur „kein Ergebnis“ macht, nie ein Grün.
+
+- **Exit 0 nur mit passendem Log (A103 Nr. 15, B-R1-13):** Endet xcodebuild mit 0, gilt der Durchgang nur dann als
+  grün, wenn sein Log keinen gescheiterten Test, keine gescheiterte Testgruppe, kein „TEST FAILED“, keine gezählten
+  Fehler und keinen unbeendeten Test zeigt (`ui_tests.zero_exit_red`); sonst ist er rot und wird nicht wiederholt.
+  Erwartete Fehler (XCTExpectFailure) zählen nicht. Eine echte Mac-Ausgabe, in der XCTExpectFailure griff, fehlt noch
+  (in 137 UI-Job-Logs vom 1. und 2.12. griff keins sichtbar). Ein gezählter Fehler bei Exit 0 kann es aber nicht geben:
+  Dann wäre die Testgruppe gescheitert, und xcodebuild endete mit 65.
+- **Letzter Blick (Ü5):** Nach dem Ende des Durchgangs liest die Rechte-Wache das Log ein letztes Mal, damit auch Fehler
+  der letzten Sekunden als `UI_LIVE` im Job-Log stehen.
+- **Bildtest-Zeilen (Z45):** Der englische App-Test-Schritt von core-macos (`ci.yml`, `ui.yml`) zeigt die
+  `SCREEN_`-Zeilen der Bildtests (bis zu 500) nach dem großen Auszug; sein Exit-Status bleibt der von xcodebuild.
+- **Kein klebendes Rot nach einem Abbruch in einer erlaubten Wiederholung (Ü3):** Hat `ui_tests.py` einen Durchgang als
+  Technik beurteilt (`UI_VERDICT <Gruppe> <Durchgang>: retry`), läuft er noch einmal; die Fehlerzeilen, die er davor
+  spiegelte, sind kein Ergebnis. Wird der Lauf in der Wiederholung abgebrochen, zählen vor der letzten solchen Zeile nur
+  fail-Urteile, danach jede Fehlerzeile (`ui_evidence.red_in_log`). Abnahme an fünf echten Logs (`fixtures/ue3`):
+  142475965033 und 142051210038 kein Ergebnis; 143161634032, 142024654336 und 141964601547 rot.
+- **Leeres Log ist rot (A103 Nr. 05):** Ein leeres Log (nur Leerzeichen oder BOM) zählt wie ein fehlendes, also rot
+  („log gone“), auch wenn die gesicherte Ausgabe leer ist. Ein abgebrochenes Log ohne Fehlerzeile bleibt „kein
+  Ergebnis“.
+- **Listen nur vollständig:** Lauf- und Job-Listen gelten nur als gelesen, wenn die erste Seite eine ganzzahlige
+  `total_count` nennt und am Ende mindestens so viele verschiedene Kennungen da sind. Sonst gilt die Liste wie bei einem
+  API-Fehler als nicht lesbar: Der Plan lässt alle Gruppen laufen, das Urteil ist rot. Doppelte Einträge (ein Lauf, der
+  beim Blättern dazukam) werden entfernt, ohne Abbruch.
+- **Frühere Versuche nur mit ganzer Job-Liste (B-R3-01):** `earlier_attempts.py` nimmt eine Job-Liste nur, wenn sie
+  vollständig zu diesem Lauf und Versuch passt und jeder rote Job seine Schritte zeigt (ohne Schritte nur ohne Runner,
+  `runner_id` 0 oder leer). Sonst ist sie nicht lesbar und das Ergebnis rot (`valid_answer`).
+- **Nur-melden-Einträge mit Beleg:** Ein Eintrag in `ui-report-only.json` deckt ein Rot nur, wenn die Logs beider
+  genannten Jobs genau diesen Test als gescheitert zeigen. Ist das nicht lesbar, deckt der Eintrag nichts, und es kommt
+  die Warnung „UI report only not proven“. Das kostet rund 1 bis 2 s je Beleg-Log und nur dann, wenn ein Eintrag ein Rot
+  abdecken würde.
+- **TestFlight-Tor nur bei rotem Testschritt (Z76):** Im TestFlight-Tor zählt ein Job dieses Laufs nur als „nur
+  gemeldet“, wenn außer „Run UI tests“ kein Schritt rot ist; sonst hält das Tor und nennt den Schritt. Nicht mit zählen
+  die Schritte, die laut `ui.yml` scheitern dürfen (`continue-on-error`: „Upload video of the sorting show“, „Upload
+  test output“, erster Versuch von „Keep the retry record for the run summary“, Liste `MAY_FAIL_STEPS`); ein Test
+  gleicht diese Liste mit `ui.yml` ab.
+- **Einstellungen nach dem Vorlauf beendet (Z106):** Der Vorlauf des Main-Thread-Prüfers (`ui_tests.mtc_preflight`)
+  startet die Einstellungen-App. Hing danach `simctl terminate` (3 von 23 Läufen), blieb sie vorn, und die App startete
+  mit dem Rücksprung „◀ Settings“ in der Statusleiste. Jetzt prüft der Vorlauf, ob der Prozess noch läuft, und beendet
+  ihn dann hart (`UI_MTC_PREFLIGHT ... still ran after simctl terminate: killed`). Ob das den einmaligen Fund „Element
+  has no description“ ohne Element auf der Startseite erklärt (Tagesbuild 46916890340), ist offen: Im Mac-Beweis
+  46948729946 kam er in 24 Prüfungen der Startseite nicht wieder, auch nicht mit dem Rücksprung.
+- **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
+  `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
+  Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -848,6 +898,11 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
   Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+- **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
+  nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
+  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
+  startet `ui-requeue.yml` nicht neu, denn das Tor wäre danach wieder rot. GitHub zeigt höchstens 10 Fehler je Schritt;
+  steht der andere Grund weiter hinten, kann ein unnötiger Neustart passieren (nur Mac-Zeit, nie ein falscher Upload).
 - **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
   einer aus einem früheren Versuch, gelesen wie vor dem Upload (`earlier_attempts.py`): Ist dort ein Job (außer Urteil
   und Zusammenfassung) in einem Schritt außerhalb der Technik rot gewesen, gibt es keinen Neustart, auch wenn jemand
@@ -1086,8 +1141,23 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   wartenden Lauf der Gruppe abbrechen, dann den laufenden; sicher nur mit Actions > Conductor > Disable workflow.
   Jeder Hop zeigt einen abgebrochenen Lauf: den zu Beginn erbetenen Nachfolger, den die Übergabe ersetzt. **Kosten:** ein Linux-Job rund um die Uhr, im öffentlichen Repository kostenlos; er belegt einen der 20
   gleichzeitigen Jobs, keinen Mac. `asc-feedback.yml` (nur Linux) behält seinen Zeitplan.
-  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75), und Warten, wenn ein voller
-  Lauf eines Pull Requests die Macs belegt. Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
+  **Nachtläufe weichen PR-Läufen (E30-22, E30-31 (1), Fuchs 2.12.2026):** Wartet ein Mac-Job eines PR-Laufs, startet
+  der Taktgeber keinen Nachtlauf (`CONDUCTOR_HOLD`); wartet er 180 s (geschätzt, nicht gemessen), bricht der Taktgeber
+  seinen eigenen neuesten Nachtlauf ab (`CONDUCTOR_YIELD`, einen je Durchgang). Abbrechen darf er nur einen Lauf, den er
+  selbst gestartet hat (`workflow_dispatch` von `github-actions[bot]` auf `main` eines Nacht-Workflows, vor dem Abbruch
+  neu gelesen): nie einen fremden Lauf, nie einen Lauf von Hand, nie den Tagesbuild oder TestFlight. Ein abgebrochener
+  Nachtlauf gilt nicht als erledigt: Er startet in einer Lücke seines Fensters neu, höchstens zweimal; sonst wird der
+  Taktgeber rot (`CONDUCTOR_MISSED`, oder `CONDUCTOR_YIELDED`, wenn erst nach dem Fensterende abgebrochen wurde). Ein
+  abgebrochener Tagesbuild bleibt wie bisher erledigt. Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
+  weil GitHub das Log eines laufenden Jobs nicht herausgibt (404): Ein Rot, das vor dem Abbruch feststand, bleibt rot
+  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
+  verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
+  läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
+  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“; ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
+  Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
+  antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
+  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75). Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
   Minuten nach 03:30 UTC startet (Startzeiten: `CONDUCTOR_DISPATCH … late=…s` im Lauf des Taktgebers).
 
 ## Volle Läufe der Reihe nach (A100 Schritt 2, Fuchs 2.12.2026; ohne Deckel seit E30-32)

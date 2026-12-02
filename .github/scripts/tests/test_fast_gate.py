@@ -69,9 +69,11 @@ class RefusedTests(unittest.TestCase):
         # The big gate's UI check also wants an empty report-only list (owner's decision 1.12.2026).
         gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
         # "${red[@]}": --ui-red after a red UI flow (Build 53, test_workflows.py, Build53GateTests).
-        # The owner build (his word of 2.12.2026): the earlier greens of this app's full flow and stress pass.
+        # The owner build (his word of 2.12.2026, E30-36): owner_gate.py, on the earlier results of this app
+        # (test_owner_gate.py).
+        self.assertEqual([line.strip() for line in gate.splitlines() if "owner_gate.py gate" in line], [
+            'python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15'])
         self.assertEqual([line.strip() for line in gate.splitlines() if "ui_evidence.py gate" in line], [
-            'python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15',
             'python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"',
             'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"',
             'python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"'])

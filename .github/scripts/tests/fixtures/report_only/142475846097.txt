@@ -1,0 +1,4 @@
+2026-12-01T08:20:24.2064370Z UI_LIVE <unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.
+2026-12-01T08:20:24.2514350Z UI_LIVE Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (484.233 seconds).
+2026-12-01T08:31:00.1524670Z <unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.
+2026-12-01T08:31:00.1662420Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (484.233 seconds).

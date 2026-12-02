@@ -17,13 +17,17 @@ reaches TestFlight without a click. For daily-build.yml: Linux, no secret.
         3. This app is not in TestFlight yet: no build-<number> tag (testflight.yml tags every
            uploaded build, and only those) is on a commit with this commit's app fingerprint
            (ui_groups.py: what goes into the app; docs, tests and the pipeline do not count). No
-           new build, and no new question to the owner, while the app is unchanged.
+           new build, and no new question to the owner, while the app is unchanged. Also after an
+           owner build (gate owner: uploaded on the owner's word, no new test in its run); then
+           the answer says so, and whether the small gate runs once for that app is the owner's
+           decision (second review of 2.12.2026, M2).
         4. No TestFlight run of exactly this commit, or of an earlier commit with the same app
            from which only documentation changed (*.md, docs/; as changes.py), got past its
            first job ("Upload setup", before 19.11. "Upload approval"), whatever its result: a red
            test is fixed in a new commit that changes code, tests or the pipeline, never re-run to
            green because a doc changed. A run that stopped in its first job (not set up yet, API
-           down) tested nothing and does not count.
+           down) tested nothing and does not count, nor does an owner build (its run name says so):
+           it runs no test (second review of 2.12.2026, M2).
       Started by hand, testflight.yml can still build any commit with either gate.
 
 The workflow then starts testflight.yml on main with the input gate=small (gh workflow run, the
@@ -50,6 +54,10 @@ WORKFLOW = "testflight.yml"
 CHECK_JOB = "Upload setup"
 CHECK_JOBS = (CHECK_JOB, "Upload approval")
 TAG = re.compile(r"^build-(\d+)$")
+# An owner build (testflight.yml, gate owner: the owner's word of 2.12.2026, E30-36) runs no test
+# job: its run name (run-name) and its tag message say so (second review of 2.12.2026, M2).
+OWNER_RUN = "TestFlight owner build"
+OWNER_TAG = "owner build (internal only, on the owner's word"
 
 
 def build_tags(cwd: str = ui_groups.ROOT) -> dict[str, str]:
@@ -62,6 +70,20 @@ def build_tags(cwd: str = ui_groups.ROOT) -> dict[str, str]:
         if TAG.match(name):
             tags[name] = peeled[0] if peeled else obj  # an annotated tag points at a tag object
     return tags
+
+
+def owner_tags(cwd: str = ui_groups.ROOT) -> frozenset[str]:
+    """The build-<number> tags of owner builds: annotated tags whose message says so (OWNER_TAG)."""
+    out = subprocess.run(["git", "for-each-ref", "--format=%(refname:short)%00%(objecttype)%00%(contents)%00", "refs/tags/build-*"],
+                         cwd=cwd, capture_output=True, text=True)
+    fields = out.stdout.split("\0")
+    return frozenset(name.strip() for name, kind, message in zip(fields[0::3], fields[1::3], fields[2::3])
+                     if kind == "tag" and OWNER_TAG in message)
+
+
+def is_owner_run(run: dict) -> bool:
+    """Whether a TestFlight run is an owner build (its run name, testflight.yml run-name)."""
+    return any((run.get(key) or "").startswith(OWNER_RUN) for key in ("display_title", "name"))
 
 
 def is_docs(path: str) -> bool:
@@ -91,9 +113,10 @@ def got_past_the_check(call, run: dict) -> bool:
 
 
 def decide(head: str, app: str, runs: list[dict], tags: dict[str, str], setup: tuple[list, list, list],
-           app_of, passed_check, docs_only=lambda sha: False) -> tuple[bool, str]:
+           app_of, passed_check, docs_only=lambda sha: False, owner_built: frozenset[str] = frozenset()) -> tuple[bool, str]:
     """(start, why). app_of(sha) -> app fingerprint or None; passed_check(run) -> bool;
-    docs_only(sha) -> whether only documentation changed from sha to head."""
+    docs_only(sha) -> whether only documentation changed from sha to head; owner_built: the tags of
+    owner builds (owner_tags)."""
     problems = setup[0]
     if problems:
         return False, (f"{'; '.join(problems)}: the daily build starts once the upload environment is set up "
@@ -106,8 +129,13 @@ def decide(head: str, app: str, runs: list[dict], tags: dict[str, str], setup: t
                        f"started behind it ({r.get('html_url', '')})")
     for tag, sha in sorted(tags.items(), key=lambda t: -int(TAG.match(t[0]).group(1))):
         if app_of(sha) == app:
-            return False, f"this app is in TestFlight already: {tag} ({sha[:7]}) has the same app fingerprint"
+            owner = (f"; {tag} is an owner build (uploaded on the owner's word, no new test in its run): whether the "
+                     f"small gate runs once for this app is the owner's decision (start TestFlight by hand with the "
+                     f"gate small)" if tag in owner_built else "")
+            return False, f"this app is in TestFlight already: {tag} ({sha[:7]}) has the same app fingerprint{owner}"
     for r in runs:
+        if is_owner_run(r):
+            continue  # an owner build tested nothing (M2)
         sha = r.get("head_sha") or ""
         same = sha == head
         # The cheap local checks first; passed_check asks the API.
@@ -142,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
             start, why = decide(head, app, runs, build_tags(), upload_approval.review(environment, public, branches,
                                                                              upload_approval.private_plan_ok()),
                                 verifier.app,
-                                lambda run: got_past_the_check(call, run), lambda sha: docs_only_since(sha, head))
+                                lambda run: got_past_the_check(call, run), lambda sha: docs_only_since(sha, head),
+                                owner_built=owner_tags())
         except ui_evidence.ApiError as error:
             start, why = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand"
     print(f"DAILY_BUILD {'start' if start else 'no build'}: {why}")

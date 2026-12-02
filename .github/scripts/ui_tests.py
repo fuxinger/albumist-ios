@@ -534,6 +534,29 @@ RUNNER_HUNG_AFTER = 600
 SUITE_STARTED = re.compile(r"Test Suite '(?!All tests'|Selected tests'|AlbumistUITests\.xctest')[^']+' started")
 RUNNER_HUNG_LINE = "test runner hung before its first test (XCTest stopped it)"
 
+# B-R1-13 (2.12.2026, from patch 15 of ChatGPT's review): exit status 0 alone is not green. xcodebuild ends 0 only when
+# every test passed (it is not told to retry failures), so a pass whose own log says otherwise is red, never repeated:
+# a test case that failed, a suite that failed, a count of failures, "** TEST FAILED **", a test that started and never
+# ended. An expected failure (XCTExpectFailure, e.g. AccessibilityUITests.audit) is none of these: XCTest writes
+# "<file>:<line>: Expected failure in -[...]", the test passes, and the summary counts no failure ("with 0 failures (0
+# unexpected)"; "unexpected" counts thrown errors and exceptions, not expected failures).
+ZERO_EXIT_RED = re.compile(r"Test Suite '.*' failed|\b[1-9]\d* failures? \(\d+ unexpected\)|^\s*\*\* TEST (?:EXECUTE )?FAILED \*\*\s*$")
+
+
+def zero_exit_red(log: str) -> list[str]:
+    """Why a pass with exit status 0 is red after all (ZERO_EXIT_RED), or [] when its log agrees."""
+    reasons = []
+    failed = sorted(name for name, state in finished_tests(log).items() if state == "failed")
+    if failed:
+        reasons.append(f"exit status 0, but a test failed: {', '.join(failed)}")
+    said = next((line.strip() for line in log.splitlines() if not DATA_LINE.search(line) and ZERO_EXIT_RED.search(line)), None)
+    if said:
+        reasons.append(f"exit status 0, but the log says: {said[:200]}")
+    unfinished = running_test(log)
+    if unfinished:
+        reasons.append(f"exit status 0, but {unfinished} started and never ended")
+    return reasons
+
 
 def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
     """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
@@ -563,10 +586,14 @@ def decide(status: int, log: str, crash_reports: list[str] | None = None, probe:
 
     A green pass needs a test that passed, in it or in the group's first pass (the repeat runs
     only what did not pass there): a group whose every test skipped itself (XCTSkip) tested
-    nothing and is red, never green (G5-08 of the review of 18.11.2026).
+    nothing and is red, never green (G5-08 of the review of 18.11.2026). And its log must agree
+    with the exit status 0 (zero_exit_red, B-R1-13).
     """
     ran = finished_tests(log)
     if status == 0:
+        contradiction = zero_exit_red(log)
+        if contradiction:
+            return "fail", contradiction
         if not ran:
             return "fail", ["no test ran (a renamed test, or a selection that matches nothing)"]
         if "passed" not in [*finished_tests(earlier).values(), *ran.values()]:
@@ -1494,6 +1521,8 @@ class HostGrants(threading.Thread):
         self.calm = calm or self.settle_simulator
         self.answer = answer or (lambda path, text: write_host_answer(self.udid, path, text))
         self.stopped = threading.Event()
+        # Guards the reading of the log (offset, tail): the last look in `stop` may come while the thread still answers.
+        self.reading = threading.Lock()
         self.offset = 0
         self.tail = ""
 
@@ -1511,19 +1540,23 @@ class HostGrants(threading.Thread):
             return end_app_process(self.udid, pid)
         return terminate_app(self.udid, asked)
 
-    def check(self) -> None:
-        """Reads what was added to the log since the last call; one answer per complete request line."""
-        try:
-            with open(self.log_path, encoding="utf-8", errors="replace") as log:
-                log.seek(self.offset)
-                chunk = log.read()
-                self.offset = log.tell()
-        except OSError:
-            chunk = ""
-        complete, _, self.tail = (self.tail + chunk).rpartition("\n")
+    def check(self, last: bool = False) -> None:
+        """Reads what was added to the log since the last call; one answer per complete request line. `last` (from
+        `stop`): xcodebuild has ended, so a line without its line end is whole too, and no request is answered."""
+        with self.reading:
+            try:
+                with open(self.log_path, encoding="utf-8", errors="replace") as log:
+                    log.seek(self.offset)
+                    chunk = log.read()
+                    self.offset = log.tell()
+            except OSError:
+                chunk = ""
+            complete, _, self.tail = (self.tail + chunk).rpartition("\n")
+            if last:
+                complete, self.tail = f"{complete}\n{self.tail}", ""
         # Whether the end of the request just before an "ended" one left the app gone.
         ended = False
-        for kind, asked, detail in host_requests(complete):
+        for kind, asked, detail in [] if last else host_requests(complete):
             if kind == "grant":
                 granted = self.grant()
                 # The test waits for this answer instead of a fixed 190 s (`write_host_answer`).
@@ -1551,6 +1584,9 @@ class HostGrants(threading.Thread):
     def stop(self) -> None:
         self.stopped.set()
         self.join(timeout=30)
+        # Ü5 (2.12.2026): one last look, so a failure of the pass's last seconds (the thread looks every `interval`)
+        # shows as UI_LIVE too, once: it reads on from where the thread stopped reading.
+        self.check(last=True)
 
 
 def device_state(udid: str) -> str:
@@ -2311,7 +2347,25 @@ def mtc_preflight(udid: str, dylib: str, run=sh, sleep=time.sleep, retried: bool
     alive, _ = run(["ps", "-p", match.group(1)], timeout=30, quiet=True)
     run(["xcrun", "simctl", "terminate", udid, PREFLIGHT_APP], timeout=60, quiet=True)
     print(f"UI_MTC_PREFLIGHT {PREFLIGHT_APP} with the checker {'kept running' if alive == 0 else 'ended at once'}", flush=True)
+    end_preflight_app(match.group(1), run, sleep)
     return alive == 0
+
+
+def end_preflight_app(pid: str, run=sh, sleep=time.sleep) -> bool:
+    """Settings must not stay in front of the tests: XCTest then launches the app from it, and the
+    app's status bar shows the way back ("◀ Settings"), an element of another process. That was in
+    3 of 22 contrast runs, each after a slow preflight whose `simctl terminate` timed out unchecked
+    (Z106, 2.12.2026: Settings still ran 78 s later; the start page audit found an "Element has no
+    description" without an element in one of them). Kills it, only while that pid is still Settings."""
+    status, name = run(["ps", "-p", pid, "-o", "comm="], timeout=30, quiet=True)
+    if status != 0 or "Preferences" not in name:
+        return True
+    run(["kill", "-9", pid], timeout=30, quiet=True)
+    sleep(2)
+    status, name = run(["ps", "-p", pid, "-o", "comm="], timeout=30, quiet=True)
+    ended = status != 0 or "Preferences" not in name
+    print(f"UI_MTC_PREFLIGHT {PREFLIGHT_APP} still ran after simctl terminate: {'killed' if ended else 'still running'}", flush=True)
+    return ended
 
 
 def collect_console(udid: str, out: str, name: str, label: str, run=sh) -> str:

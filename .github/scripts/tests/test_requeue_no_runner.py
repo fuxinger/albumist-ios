@@ -242,6 +242,102 @@ class RealRunTests(unittest.TestCase):
         self.assertFalse(decision.requeue)
         self.assertIn(other["name"], decision.reason)
 
+    # Z77: the real error annotations of TestFlight's UI gate in run 46916890340 (Build 55, job 143655135341, read on
+    # 2.12.2026): GitHub's own note on the failed step, and contrast red for this app and its test code.
+    GATE_55 = [{"annotation_level": "failure", "title": "", "message": "Process completed with exit code 1."},
+               {"annotation_level": "failure", "title": "UI contrast", "message": "red for this app and this test code in "
+                "https://github.com/fuxinger/albumist-ios/actions/runs/46916890340/job/143646550677. A red test is never "
+                "re-run to green: fix it (the test or the app changes) and start a new run."}]
+    LOST_C = "UI flow / UI accessibility (small iPhone) [accessibility app 57820ccb7359 tests 06f73678da8f]"
+    S1 = ". With a red UI flow only a red that .github/ui-report-only.json covers may stand (Build 53, second review S1)."
+
+    @staticmethod
+    def gate_red(api, *errors):
+        """Derived from run C: its UI gate ran (since Build 53 also after a red UI flow) and is red with GitHub's note
+        and these errors (title, message) as ui_evidence.gate writes them."""
+        gate = api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)
+        gate.update(conclusion="failure", steps=[
+            {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T16:36:00Z"},
+            {"name": "UI groups green for this app and test code", "status": "completed", "conclusion": "failure",
+             "started_at": "2026-11-30T16:36:10Z"}])
+        api.answers[f"check-runs/{gate['id']}/annotations"] = RealRunTests.GATE_55[:1] + [
+            {"annotation_level": "failure", "title": title, "message": message} for title, message in errors]
+        return api
+
+    def test_c_z77_a_gate_red_only_for_the_jobs_without_a_mac_is_restarted(self):
+        # Run C as GitHub answered (accessibility without a runner), the smoke test green: the gate names only that group.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        self.gate_red(api, ("UI accessibility", "its job in this run ended cancelled without a green result; with a red UI "
+                            "flow a green of another run does not stand in for it (Build 53, second review S1)"))
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "TestFlight", REQUEUED, (self.LOST_C,)))
+        # Derived: the UI build got no runner instead, its groups were skipped, "UI build has a Mac" is red. The gate
+        # names the build, the job that waits for it and the groups without any result: all left so by the build.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        build = api.job("UI flow / UI build")
+        build.update(conclusion="cancelled", runner_id=0, steps=[])
+        api.answers[f"check-runs/{build['id']}/annotations"] = api.answers["check-runs/141948654836/annotations"]
+        for job in api.jobs():
+            if ui_evidence.JOB_NAME.search(job["name"]) and job["name"].startswith("UI flow / "):
+                job.update(conclusion="skipped", steps=[])
+        waits = f"UI flow / {requeue_no_runner.BUILD_STARTED}"
+        api.jobs().append({"id": build["id"] + 1, "name": waits, "status": "completed", "conclusion": "failure",
+                           "runner_id": 1000006999, "steps": [{"name": "Wait until the UI build has a Mac", "status": "completed",
+                                                               "conclusion": "failure", "started_at": "2026-11-30T15:00:00Z"}]})
+        api.answers[f"check-runs/{build['id'] + 1}/annotations"] = [
+            {"annotation_level": "failure", "title": "UI build", "message": "UI build ended cancelled, no runner"}]
+        self.gate_red(api, ("UI flow red", f"UI flow / UI build: cancelled in this run{self.S1}"),
+                      ("UI flow red", f"{waits}: failure in this run{self.S1}"),
+                      ("UI accessibility", "no green full result for this app and this test code"))
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "TestFlight", REQUEUED, ("UI flow / UI build",)))
+
+    def test_c_z77_a_gate_red_for_another_reason_is_not_restarted(self):
+        why = f"job {requeue_no_runner.TESTFLIGHT_UI_GATE} is red for more than the jobs without a runner ("
+        # Run C (accessibility without a runner) with the gate's real errors of Build 55, as if that red of contrast
+        # were older: after a restart the gate would be red again.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        self.gate_red(api)
+        api.answers[f"check-runs/{api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)['id']}/annotations"] = self.GATE_55
+        decision = decide(api)
+        self.assertFalse(decision.requeue)
+        self.assertTrue(decision.reason.startswith(why + "UI contrast: red for this app and this test code in https://"),
+                        decision.reason)
+        # N2 (second review of Build 53, round 2): the big gate red for entries without the owner's release (its own
+        # text); the Release smoke test got no runner, accessibility green. Until Z77 this took a Mac for 25-30 min.
+        entry = {"test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch", "finding": "Z38", "since": "2026-12-02"}
+        with mock.patch.object(ui_evidence, "report_only_entries", return_value=[entry]):
+            unreleased = ui_evidence.report_only_notes(testers=True)[1]
+        self.assertEqual(len(unreleased), 1)
+        api = Api(C)
+        api.job(self.LOST_C)["conclusion"] = "success"
+        smoke = api.job("Release build smoke test (UI)")
+        smoke.update(steps=[], runner_id=0)
+        api.answers[f"check-runs/{smoke['id']}/annotations"] = api.answers["check-runs/141948654836/annotations"]
+        self.gate_red(api, ("UI report only before a build for testers", unreleased[0]))
+        decision = decide(api)
+        self.assertFalse(decision.requeue)
+        self.assertTrue(decision.reason.startswith(why + "UI report only before a build for testers: "), decision.reason)
+        # No error of its own (it stopped before it judged), or an error that names no job without a runner: unclear.
+        for errors in ((), (("UI flow red", f"UI flow: none of its jobs listed for run 46436899782{self.S1}"),),
+                       (("UI contrast", "its job in this run ended cancelled without a green result"),)):
+            with self.subTest(errors=errors):
+                api = Api(C)
+                api.job("Release build smoke test (UI)")["conclusion"] = "success"
+                self.assertFalse(decide(self.gate_red(api, *errors)).requeue)
+
+    def test_z77_the_gate_writes_the_errors_the_guard_reads(self):
+        # check_gate reads ui_evidence.gate's texts and the names testflight.yml gives the flows: a change there must
+        # change the guard too.
+        source, testflight = read(".github/scripts/ui_evidence.py"), read(".github/workflows/testflight.yml")
+        for text in (f'"error", "{requeue_no_runner.GATE_FLOW_RED}"', "{job['name']}: {ended} in this run",
+                     "{ui_red}: the job of group {g}, which this gate", f"{requeue_no_runner.GATE_NO_RESULT}{{planned[",
+                     f"{requeue_no_runner.GATE_NONE}{{mode}} result", "f\"UI {d['group']}\""):
+            self.assertIn(text, source)
+        for flow in requeue_no_runner.GATE_FLOWS:
+            self.assertIn(f'red=(--ui-red "{flow[:-len(" / ")]}")', testflight)
+
     def test_d_a_red_contrast_test_is_never_restarted(self):
         # PR #53 at 87828a0b: contrast red in "Run UI tests" (Z27). Nothing after the job list is read.
         api = Api(D)

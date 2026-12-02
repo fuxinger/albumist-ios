@@ -1,0 +1,5 @@
+2026-12-02T02:20:05.0476030Z UI_PASS large-library first: -only-testing:AlbumistUITests/DeviceConditionUITests/test11_LargeLibrary -only-testing:AlbumistUITests/AlbumistFlowUITests/test3_TapThroughSweep
+2026-12-02T02:31:47.4315120Z UI_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/UITestOnboarding.swift:129: error: -[AlbumistUITests.AlbumistFlowUITests test3_TapThroughSweep] : XCTAssertTrue failed - test3: demo library not created
+2026-12-02T02:34:56.7123960Z UI_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AlbumistFlowUITests.swift:2140: error: -[AlbumistUITests.AlbumistFlowUITests test3_TapThroughSweep] : failed - Row '19 Vorschläge bereit, Ansehen' on Vorschläge did nothing
+2026-12-02T02:37:53.6725870Z UI_LIVE Test Case '-[AlbumistUITests.AlbumistFlowUITests test3_TapThroughSweep]' failed (1007.203 seconds).
+2026-12-02T02:51:55.6883710Z ##[error]The operation was canceled.

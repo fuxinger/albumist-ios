@@ -1,0 +1,10 @@
+2026-12-02T17:38:23.5180530Z UI_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AccessibilityUITests.swift:561: error: -[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce] : failed - audit start page: 1 accessibility finding(s): elementDescription '-'
+2026-12-02T17:44:55.3943300Z UI_LIVE Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' failed (926.336 seconds).
+2026-12-02T17:46:04.1247740Z A11Y_FAIL audit start page | audit elementDescription | Element has no description | label '-' | -
+2026-12-02T17:46:04.1250810Z /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AccessibilityUITests.swift:561: error: -[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce] : failed - audit start page: 1 accessibility finding(s): elementDescription '-'
+2026-12-02T17:46:06.4809330Z Test Case '-[AlbumistUITests.AccessibilityUITests test6_MainScreensAuditedOnce]' failed (926.336 seconds).
+2026-12-02T17:46:06.4809860Z 	 Executed 1 test, with 1 failure (0 unexpected) in 926.336 (926.447) seconds
+2026-12-02T17:46:06.4810280Z 	 Executed 1 test, with 1 failure (0 unexpected) in 926.336 (926.456) seconds
+2026-12-02T17:46:06.4810700Z 	 Executed 1 test, with 1 failure (0 unexpected) in 926.336 (926.458) seconds
+2026-12-02T17:46:10.4767070Z UI_VERDICT contrast first: fail (accessibility finding; an error was recorded; a test failed; a test suite failed; failures counted; result bundle: failed - audit start page: 1 accessibility finding(s): elementDescription '-')
+2026-12-02T17:46:11.4824290Z UI_RESULT contrast fail

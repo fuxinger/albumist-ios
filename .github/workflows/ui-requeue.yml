@@ -30,7 +30,10 @@ name: Requeue jobs without a Mac
 #     is machinery, any other red step of an earlier attempt stops the upload. Only "Repeats and
 #     flaky tests" and the UI gate may be red besides the lost jobs: since Build 53 (2.12.2026) the
 #     gate also runs after a red UI flow, and a group job without a runner makes it red; it only
-#     judges recorded results and runs again with the restarted job (requeue_no_runner.py).
+#     judges recorded results and runs again with the restarted job (requeue_no_runner.py). The
+#     gate only while each of its errors names just what the jobs without a runner left without a
+#     result (Z77, 2.12.2026): red for another reason (an older red, an entry of
+#     .github/ui-report-only.json before a build for testers) it would be red again, no restart.
 #   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
 # Left out:

@@ -1981,16 +1981,6 @@
         }
       }
     },
-    "Das war %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That was %@"
-          }
-        }
-      }
-    },
     "Datum wird vorgeschlagen" : {
       "localizations" : {
         "en" : {
@@ -4831,6 +4821,16 @@
         }
       }
     },
+    "höchster Punkt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest point"
+          }
+        }
+      }
+    },
     "Länder" : {
       "localizations" : {
         "en" : {
@@ -5621,6 +5621,16 @@
         }
       }
     },
+    "Orte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places"
+          }
+        }
+      }
+    },
     "Orte online genauer bestimmen" : {
       "localizations" : {
         "en" : {
@@ -6087,6 +6097,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search for places, years, topics or text in screenshots."
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days"
           }
         }
       }

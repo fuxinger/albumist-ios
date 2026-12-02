@@ -1,4 +1,5 @@
 import MapKit
+import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -29,6 +30,11 @@ final class FilmMap: NSObject {
     private var houseOpacity = 0.0
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
+    /// When the camera last moved (the screen's clock), and whether the map began to draw since.
+    private var movedAt = 0.0
+    private var drawingSinceMove = false
+    /// A map that begins no new picture this long after the camera moved has nothing new to draw.
+    static let quietAfterMove = 0.5
 
     init(flight: TripFlight, pictures: FilmPictures, size: CGSize) {
         self.flight = flight
@@ -110,6 +116,15 @@ final class FilmMap: NSObject {
         let center = CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude)
         view.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: camera.distance, pitch: CGFloat(camera.pitch),
                                    heading: camera.heading), animated: false)
+        movedAt = CACurrentMediaTime()
+        drawingSinceMove = false
+    }
+
+    /// Whether the map has drawn everything of the camera it was given last (`FilmPlayback`): it began to draw after
+    /// the camera moved and finished all of it, or began nothing new for `quietAfterMove`. Right after a move the map
+    /// may still report the picture before.
+    var isDrawnForView: Bool {
+        isDrawn && (drawingSinceMove || CACurrentMediaTime() - movedAt > Self.quietAfterMove)
     }
 
     static func same(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
@@ -211,6 +226,7 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
 
     func mapViewWillStartRenderingMap(_ mapView: MKMapView) {
         isDrawn = false
+        drawingSinceMove = true
     }
 
     func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {

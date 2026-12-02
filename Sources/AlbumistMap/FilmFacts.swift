@@ -56,3 +56,21 @@ public struct FilmFacts: Hashable, Sendable {
         }
     }
 }
+
+/// The trip's name and time on the film's title card and closing titles, the time once (as in the map's list, I-14:
+/// "Tortoreto, September 2026" stood over "September 2026"): a name that ends in the time loses it, and the time stands
+/// under it; a name that says the time anywhere else keeps it, and nothing stands under it.
+public enum FilmTitleText {
+    public static func parts(title: String, when: String) -> (name: String, when: String?) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let time = when.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !time.isEmpty else { return (name, nil) }
+        let loose: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        for separator in [", ", " · ", " – ", " - ", " "] {
+            guard let range = name.range(of: separator + time, options: loose.union([.anchored, .backwards])) else { continue }
+            let rest = name[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !rest.isEmpty { return (rest, time) }
+        }
+        return name.range(of: time, options: loose) == nil ? (name, time) : (name, nil)
+    }
+}

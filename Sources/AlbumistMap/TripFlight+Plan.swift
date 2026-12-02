@@ -282,8 +282,8 @@ struct FilmPlanner {
         // Tilted like a landing from the start until high up, then as every flight.
         let pitch = PitchPlan(low: Film.homePitch, high: Film.flightTopPitch, lowDistance: startDistance,
                               highDistance: max(startDistance * 4, Film.pitchHighDistance))
-        let (path, heading) = Film.legPath(from: TripFlight.Stop(coordinate: home), fromWidth: startDistance * FilmLens.extentPerDistance,
-                                           to: first, toWidth: landingWidth, lens: lens, pitch: pitch)
+        let (path, heading) = Film.legPath(from: TripFlight.Stop(coordinate: home), to: first,
+                                           widths: (startDistance * FilmLens.extentPerDistance, landingWidth), lens: lens, pitch: pitch)
         let time = seconds(path)
         let flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.firstFlightStart,
                                 duration: time, fromHeight: 0, toHeight: first.height, heading: heading, pitch: pitch)
@@ -330,7 +330,7 @@ struct FilmPlanner {
     /// The flight from stop `index` to the next one, and its line.
     mutating func leg(from index: Int, start: Double) -> FilmFlight {
         let stop = stops[index], target = stops[index + 1]
-        let (path, heading) = Film.legPath(from: stop, fromWidth: landingWidth, to: target, toWidth: landingWidth, lens: lens, pitch: legPitch)
+        let (path, heading) = Film.legPath(from: stop, to: target, widths: (landingWidth, landingWidth), lens: lens, pitch: legPitch)
         let time = seconds(path)
         let flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
                                 fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: legPitch)

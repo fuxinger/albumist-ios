@@ -23,15 +23,15 @@ extension TripFlight {
         let points = stops.map(\.coordinate)
         let trip = finaleFraming(points, lens: lens)
         if let home {
-            let withHome = finaleFraming(points + [home], lens: lens)
-            if withHome.distance <= trip.distance * finaleHomeFactor { return Finale(target: withHome.target, distance: withHome.distance,
-                                                                                         pitch: withHome.pitch, showsHome: true) }
+            var withHome = finaleFraming(points + [home], lens: lens)
+            withHome.showsHome = true
+            if withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
         }
-        return Finale(target: trip.target, distance: trip.distance, pitch: trip.pitch, showsHome: false)
+        return trip
     }
 
     /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`).
-    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> (target: GeoCoordinate, distance: Double, pitch: Double) {
+    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> Finale {
         let center = GeoMath.centroid(points) ?? points[0]
         var pitch = finalePitchNear
         var view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
@@ -43,7 +43,7 @@ extension TripFlight {
             view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
                            lens: lens)
         }
-        return (view.target, view.distance, pitch)
+        return Finale(target: view.target, distance: view.distance, pitch: pitch, showsHome: false)
     }
 
     /// The last picture's tilt: `finalePitchNear` up to `finaleNearDistance`, `finalePitchFar` from `finaleFarDistance`.
@@ -113,11 +113,11 @@ extension TripFlight {
     /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), and its
     /// heading: along the way (`nil`), or north all the way when its top lies beyond Apple's globe border
     /// (`FilmLens.headingLimit`), where Apple keeps the picture north up.
-    static func legPath(from a: Stop, fromWidth: Double, to b: Stop, toWidth: Double, lens: FilmLens,
+    static func legPath(from a: Stop, to b: Stop, widths: (from: Double, to: Double), lens: FilmLens,
                         pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
         var rho = firstRho
         while true {
-            let path = FlightPath(from: a.coordinate, width: fromWidth, to: b.coordinate, width: toWidth, rho: rho)
+            let path = FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho)
             let heading: Double? = path.highestWidth / FilmLens.extentPerDistance > FilmLens.headingLimit * 0.95 ? 0 : nil
             if rho >= largestRho { return (path, heading) }
             // The flight as it will fly (its pace sets when it passes the top, and so the camera's direction there).

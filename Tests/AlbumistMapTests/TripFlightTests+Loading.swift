@@ -92,22 +92,45 @@ struct FilmPreloaderTests {
         #expect(preloader.camera(at: 10.2, now: 100.2, drawn: false) == Self.camera(1))
         #expect(preloader.isBusy && preloader.progress == 0)
         #expect(preloader.camera(at: 10.3, now: 100.3, drawn: true) == Self.camera(2))
-        #expect(preloader.progress == 0.5)
+        #expect(abs(preloader.progress - 1.0 / 3) < 1e-12)
         #expect(preloader.camera(at: 10.5, now: 100.5, drawn: true) == Self.camera(3))
-        #expect(!preloader.isBusy && preloader.progress == 1)
+        // The last view counts once the film goes on (`FilmPlayback.loaded`).
+        #expect(!preloader.isBusy && abs(preloader.progress - 2.0 / 3) < 1e-12)
+        #expect(preloader.position?.window == 0 && preloader.position?.view == 2)
         #expect(preloader.camera(at: 14, now: 104, drawn: true) == Self.camera(3))
         #expect(preloader.drawn == 2 && preloader.skipped == 0)
         #expect(preloader.camera(at: 15.1, now: 105.1, drawn: true) == nil)
     }
 
-    @Test("A view the map does not draw in time is left after 2.5 s; at the reveal it goes to the last view at once")
+    @Test("A view the map does not draw in time is left after 2.5 s; waiting at a photo's reveal it visits on for 1.5 s")
     func movesOnWithoutTheMap() {
         var preloader = FilmPreloader([Self.window])
         _ = preloader.camera(at: 10, now: 100, drawn: false)
         #expect(preloader.camera(at: 12, now: 102, drawn: false) == Self.camera(1))
         #expect(preloader.camera(at: 12.6, now: 102.6, drawn: false) == Self.camera(2))
-        #expect(preloader.camera(at: 15, now: 103, drawn: false) == Self.camera(3))
+        // The film reaches the reveal and waits there (`FilmTimeline`): the hidden map visits on ...
+        #expect(preloader.camera(at: 15, now: 103, drawn: false) == Self.camera(2))
+        #expect(preloader.isBusy)
+        // ... until the last view has 2.5 s left of the film's 4 s, then it goes there at once.
+        #expect(FilmPreloader.hold(Self.window) == FilmTimeline.longestWait - FilmPreloader.lastViewTime)
+        #expect(preloader.camera(at: 15, now: 104.25, drawn: false) == Self.camera(2))
+        #expect(preloader.camera(at: 15, now: 104.5, drawn: false) == Self.camera(3))
         #expect(preloader.skipped == 1 && preloader.drawn == 0 && !preloader.isBusy)
+    }
+
+    @Test("Under the title card the film waits up to 10 s: the hidden map visits on for 7.5 s of it")
+    func titleCardHoldsLonger() {
+        let intro = FilmPreload(start: -2.5, reveal: 0, views: (1...6).map { Self.camera(Double($0)) })
+        #expect(FilmPreloader.hold(intro) == 7.5)
+        var preloader = FilmPreloader([intro])
+        #expect(preloader.camera(at: -2.5, now: 0, drawn: false) == Self.camera(1))
+        // A slow network: each view is left after 2.5 s, also while the film waits at the reveal.
+        #expect(preloader.camera(at: 0, now: 2.5, drawn: false) == Self.camera(2))
+        #expect(preloader.camera(at: 0, now: 5, drawn: false) == Self.camera(3))
+        #expect(preloader.camera(at: 0, now: 7.5, drawn: false) == Self.camera(4))
+        #expect(preloader.camera(at: 0, now: 9.75, drawn: false) == Self.camera(4))
+        #expect(preloader.camera(at: 0, now: 10, drawn: false) == Self.camera(6))
+        #expect(preloader.skipped == 2 && !preloader.isBusy)
     }
 
     @Test("Each window starts from its first view")
@@ -130,6 +153,21 @@ struct FilmFactsTests {
         let borders = FilmFacts(days: 9, places: 5, photos: 412, highest: nil, countries: 3)
         #expect(borders.shown == [.days, .places, .photos, .countries])
         #expect(FilmFacts(days: 2, places: 1, photos: 20).shown == [.days, .places, .photos])
+    }
+
+    @Test("The trip's name and time: the time once, under the name",
+          arguments: [("Tortoreto, September 2026", "September 2026", "Tortoreto", "September 2026"),
+                      ("Tegernsee & Bad Wiessee, Juni 2026", "Juni 2026", "Tegernsee & Bad Wiessee", "Juni 2026"),
+                      ("Kyoto, Oktober – November 2024", "Oktober – November 2024", "Kyoto", "Oktober – November 2024"),
+                      ("Thailand 2018", "Oktober 2018", "Thailand 2018", "Oktober 2018"),
+                      ("Sommer mit Oma", "Juli 2025", "Sommer mit Oma", "Juli 2025"),
+                      ("Rom im September 2026 mit Freunden", "September 2026", "Rom im September 2026 mit Freunden", ""),
+                      ("September 2026", "September 2026", "September 2026", ""),
+                      ("Tortoreto, september 2026", "September 2026", "Tortoreto", "September 2026")])
+    func titleAndTime(title: String, when: String, name: String, under: String) {
+        let parts = FilmTitleText.parts(title: title, when: when)
+        #expect(parts.name == name)
+        #expect(parts.when == (under.isEmpty ? nil : under))
     }
 
     @Test("From the trip: the same numbers as everywhere in the app")

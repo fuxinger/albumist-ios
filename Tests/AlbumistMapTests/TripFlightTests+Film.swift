@@ -82,45 +82,86 @@ extension TripFlightTests {
 
     // MARK: Start and end
 
-    @Test("It starts high over home and the first stop, the line grows between them, then the camera goes down")
+    @Test("It opens on the title card, then low over home, tilted, looking to the first stop, and rises at once (Fuchs)")
     func opening() throws {
         let flight = Self.film(30)
         #expect(flight.home == Self.home)
-        let start = flight.frame(at: 0)
-        #expect(start.cover == 1 && start.title == 0)
-        #expect(flight.frame(at: 1).title == 1)
-        #expect(flight.frame(at: 3.3).title == 0, "the title goes before the line is drawn through it (K2)")
-        let opening = flight.camera(at: 1)
-        #expect(opening.distance >= 1_400_000 && opening.pitch <= 10)
-        #expect(flight.lens.shows(Self.home, camera: opening, margin: 0.1))
-        #expect(flight.lens.shows(Self.dolomites, camera: opening, margin: 0.1))
-        // The title stays clear of both: they lie below the top quarter of the screen.
-        for point in [Self.home, Self.dolomites] { #expect(try #require(flight.lens.project(point, camera: opening)).y > 0.2 * flight.lens.height) }
-        #expect(flight.frame(at: 1.3).lineTips[0] == 0)
-        #expect(flight.frame(at: 3.3).lineTips[0] == 1)
-        #expect(flight.camera(at: 3.5) == opening, "the camera waits until the line is there")
-        #expect(start.house == 1)
+        let first = flight.frame(at: flight.start)
+        #expect(first.cover == 1 && first.title == 1)
+        #expect(flight.frame(at: 0).cover == 1 && flight.frame(at: 0).title == 1)
+        #expect(flight.frame(at: TripFlight.titleFade).title == 0 && flight.frame(at: TripFlight.coverFade).cover == 0)
+        // At the reveal: home in the middle, about 15 km across (never closer than its 10 km rounding), tilted, no house.
+        let start = flight.camera(at: 0)
+        #expect(GeoMath.distance(start.center, Self.home) < 500)
+        let width = flight.viewWidth(start)
+        #expect(width >= 1.4 * MapHome.gridMeters && width <= 1.6 * MapHome.gridMeters)
+        #expect(start.pitch >= 30)
+        #expect(abs(FilmCamera.turn(from: start.heading, to: FlightPath.bearing(from: Self.home, to: Self.dolomites))) < 5)
+        #expect(flight.frame(at: 0).house == 0)
+        #expect(flight.camera(at: 0.4) == start)
+        // It rises at once, the line growing from home.
+        let rising = flight.camera(at: TripFlight.firstFlightStart + 1.5)
+        #expect(rising.distance > start.distance * 1.1)
+        #expect(flight.frame(at: TripFlight.firstFlightStart + 1.5).lineTips[0] > 0)
+        #expect(flight.frame(at: TripFlight.firstFlightStart + 1.5).pen != nil)
     }
 
-    @Test("It ends north up, the whole trip and home in the upper part, the end card below after the camera stood still (M2)")
+    @Test("Without home it opens on the first stop from a little farther, gliding in, and its photo comes")
+    func openingWithoutHome() throws {
+        let flight = TripFlight(stops: Self.stops(30), home: nil)
+        let start = flight.camera(at: 0)
+        let approach = try #require(Self.flights(flight).first)
+        #expect(approach.role == .first && abs(approach.path.fromWidth / approach.path.toWidth - TripFlight.approachFactor) < 1e-9)
+        #expect(start.distance > flight.camera(at: flight.visits[0].arrival).distance * 1.4)
+        #expect(flight.lens.shows(Self.dolomites, height: 2_500, camera: start, margin: 0.3))
+        #expect(flight.visits[0].arrival - 0 < 5)
+        #expect(flight.frame(at: 0).house == 0)
+    }
+
+    @Test("It ends on the whole trip, big, tilted and north up above the closing titles; the camera glides on (Fuchs)")
     func ending() throws {
         for km in [2.0, 30, 300, 3_000] {
             let flight = Self.film(km)
-            let end = flight.camera(at: flight.duration)
-            #expect(end.heading == 0 && end.pitch <= 10)
+            let finale = TripFlight.finaleView(stops: flight.stops, home: flight.home, lens: flight.lens)
+            let arrival = flight.endCardTime + TripFlight.endCardLead
+            let arrived = flight.camera(at: arrival)
+            #expect(arrived.heading == 0)
+            #expect(arrived.pitch >= (finale.distance <= 150_000 ? 28 : 7), "\(km) km: flat at the end")
             var points = flight.stops.map(\.coordinate)
-            if let home = flight.home { points.append(home) }
+            if finale.showsHome, let home = flight.home { points.append(home) }
+            var box = (left: Double.infinity, right: -Double.infinity, top: Double.infinity, bottom: -Double.infinity)
             for point in points {
-                let spot = try #require(flight.lens.project(point, camera: end))
-                #expect(spot.y >= 0.09 * flight.lens.height && spot.y <= 0.59 * flight.lens.height, "\(km) km")
-                #expect(spot.x >= 0.07 * flight.lens.width && spot.x <= 0.93 * flight.lens.width, "\(km) km")
+                let spot = try #require(flight.lens.project(point, camera: arrived))
+                #expect(spot.y >= 0.13 * flight.lens.height && spot.y <= 0.56 * flight.lens.height, "\(km) km: \(spot.y)")
+                #expect(spot.x >= 0.09 * flight.lens.width && spot.x <= 0.91 * flight.lens.width, "\(km) km: \(spot.x)")
+                box = (min(box.left, spot.x), max(box.right, spot.x), min(box.top, spot.y), max(box.bottom, spot.y))
             }
-            let stopped = flight.duration - TripFlight.endCardFade - TripFlight.endCardDelay
-            #expect(flight.camera(at: stopped) == end)
-            #expect(flight.frame(at: stopped + 0.29).endCard == 0)
-            #expect(flight.frame(at: flight.duration).endCard == 1)
-            if flight.home != nil { #expect(flight.frame(at: flight.duration).house == 1, "home shows at the end") }
+            // Big: the trip fills most of the band's width or height, unless it is smaller than the nearest last picture.
+            if finale.distance > TripFlight.smallestFinaleDistance * 1.01 {
+                let wide = (box.right - box.left) / (0.8 * flight.lens.width), high = (box.bottom - box.top) / (0.41 * flight.lens.height)
+                #expect(max(wide, high) >= 0.75, "\(km) km: the trip is small at the end (\(wide), \(high))")
+            }
+            // The titles come while the camera glides in, the buttons after them; the camera never stops hard.
+            #expect(flight.frame(at: flight.endCardTime - 0.01).endCard == 0)
+            #expect(flight.frame(at: flight.endButtonsTime - 0.01).endButtons == 0)
+            #expect(flight.frame(at: flight.duration).endCard == 1 && flight.frame(at: flight.duration).endButtons == 1)
+            #expect(flight.endButtonsTime > flight.endCardTime + 1)
+            let late = flight.camera(at: flight.duration - 1)
+            #expect(late != flight.camera(at: flight.duration - 2), "\(km) km: the camera stands still under the titles")
+            #expect(abs(log(late.distance / arrived.distance)) < 0.1)
+            #expect(abs(FilmCamera.turn(from: 0, to: flight.camera(at: flight.duration).heading)) <= TripFlight.endGlideTurn + 0.01)
+            #expect(flight.frame(at: flight.duration).lineTips.allSatisfy { $0 == 1 })
         }
+    }
+
+    @Test("Home is in the last picture when it lies near the trip; far from it, the way home leaves the picture")
+    func homeInTheLastPicture() {
+        let far = TripFlight.finaleView(stops: Self.stops(30), home: Self.home, lens: .phone)
+        #expect(!far.showsHome, "home 200 km from a 60 km trip")
+        // Home amid the trip (a round trip from home): in the last picture.
+        let stops = Self.stops(30)
+        let amid = GeoMath.centroid(stops.map(\.coordinate)) ?? Self.dolomites
+        #expect(TripFlight.finaleView(stops: stops, home: amid, lens: .phone).showsHome)
     }
 
     @Test("The house shows only in views 300 to 3,000 km wide, also in the film (privacy)", arguments: lengths)
@@ -171,9 +212,10 @@ extension TripFlightTests {
             for (a, b) in zip(frame.lineOpacities, frame.lineOpacities.dropFirst()) where b > 0 { #expect(a == 1) }
         }
         #expect(lastPhoto == 2)
-        #expect(still.heading == 0 && still.pitch <= 10)
+        #expect(still.heading == 0 && still.pitch <= TripFlight.finalePitchNear)
         #expect(flight.frame(at: flight.duration).lineOpacities.allSatisfy { $0 == 1 })
-        #expect(flight.frame(at: flight.duration).endCard == 1)
+        #expect(flight.frame(at: flight.duration).endCard == 1 && flight.frame(at: flight.duration).endButtons == 1)
+        #expect(flight.preloads.count == 1 && flight.preloads[0].views == [still])
     }
 
     // MARK: Pieces

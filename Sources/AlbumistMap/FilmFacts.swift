@@ -1,0 +1,58 @@
+import Foundation
+
+/// The trip's numbers on the film's title card and under its closing titles (Fuchs 2.12.2026: "Evtl mit ein paar
+/// coolen Start Infos"): the same numbers the app shows elsewhere for the trip (`TripGeometry`), worked out on the
+/// iPhone from the photos. At most four: days, places, photos, and the highest point of a mountain trip or the
+/// countries of a trip across borders.
+public struct FilmFacts: Hashable, Sendable {
+    public var days: Int
+    /// The film's stops.
+    public var places: Int
+    public var photos: Int
+    /// The highest place of the trip in metres (its photos' altitude, `TripPlace.altitude`), from `highestFrom` up.
+    public var highest: Int?
+    /// The countries of the trip's photos, from two up.
+    public var countries: Int?
+
+    /// A trip reaching this high is a mountain trip: its highest point is one of its numbers.
+    public static let highestFrom = 1_000.0
+
+    public init(days: Int, places: Int, photos: Int, highest: Int? = nil, countries: Int? = nil) {
+        self.days = max(days, 0)
+        self.places = max(places, 0)
+        self.photos = max(photos, 0)
+        self.highest = highest
+        self.countries = countries
+    }
+
+    public init(trip: MapTrip, film: TripFilm) {
+        let geometry = trip.geometry
+        let top = geometry.places.compactMap(\.altitude).filter(\.isFinite).max()
+        let countries = geometry.countryPhotos.keys.count
+        self.init(days: geometry.days, places: film.stations.count, photos: geometry.photoCount,
+                  highest: top.flatMap { $0 >= Self.highestFrom ? Int($0.rounded()) : nil },
+                  countries: countries >= 2 ? countries : nil)
+    }
+
+    /// Which numbers show, in this order: days, places, photos, then the highest point, else the countries.
+    public var shown: [Kind] {
+        var kinds: [Kind] = [.days, .places, .photos]
+        if highest != nil { kinds.append(.highest) } else if countries != nil { kinds.append(.countries) }
+        return kinds
+    }
+
+    public enum Kind: Hashable, Sendable {
+        case days, places, photos, highest, countries
+    }
+
+    /// The number of `kind` (0 when the trip has none).
+    public func value(_ kind: Kind) -> Int {
+        switch kind {
+        case .days: days
+        case .places: places
+        case .photos: photos
+        case .highest: highest ?? 0
+        case .countries: countries ?? 0
+        }
+    }
+}

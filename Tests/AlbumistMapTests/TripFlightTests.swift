@@ -9,7 +9,10 @@ import Testing
 /// Test gaps closed (blind check 6 of the second film, and Fuchs on his iPhone): no leg was ever seen from one end to
 /// the other (S1); the orange line ran ahead of the camera out of view ("Der Orange Strich sollte nie schneller als
 /// die Kammera sein"); long legs did not zoom out further; the map spun at 18° a second (M6); Apple's logo was
-/// covered while the map showed (M5); the end card lay on the route, south up (M2); no calm version (K7).
+/// covered while the map showed (M5); the end card lay on the route, south up (M2); no calm version (K7). From the
+/// first recording of the app's film (2.12.2026): the picture turned by 176° where Apple's globe begins, because no
+/// test knew that Apple keeps the globe north up (`noTurnAtTheGlobe`); the map was grey on the way down, because no test
+/// asked what the hidden map visits before a flight shows (`hiddenMapVisitsTheNextFlight`).
 @Suite("Trip flight")
 struct TripFlightTests {
     /// A demo home (Munich), never a tester's.
@@ -44,9 +47,12 @@ struct TripFlightTests {
     static func mapShows(_ frame: FilmFrame) -> Bool { frame.cover < 0.999 && frame.mapDim < 0.999 }
 
     /// The flights between stops.
-    static func legs(_ flight: TripFlight) -> [FilmFlight] {
+    static func legs(_ flight: TripFlight) -> [FilmFlight] { flights(flight).filter { $0.role == .leg } }
+
+    /// Every flight of the film, in order: the first (from home, or gliding in), the legs, the rise to the whole trip.
+    static func flights(_ flight: TripFlight) -> [FilmFlight] {
         flight.shots.compactMap { shot in
-            if case .flight(let leg) = shot.shot, leg.heading == nil { return leg }
+            if case .flight(let leg) = shot.shot { return leg }
             return nil
         }
     }
@@ -87,12 +93,17 @@ struct TripFlightTests {
     @Test("The line's end never leaves the screen and never races over it (Fuchs: nie schneller als die Kamera)", arguments: lengths)
     func lineNeverOutrunsTheCamera(km: Double) throws {
         let flight = Self.film(km)
+        // The way home may leave the last picture towards home, when home is not in it: just beyond the edge.
+        let homeLeg = flight.home == nil ? nil : flight.route.legs.count - 1
+        let homeOutside = homeLeg != nil && !TripFlight.finaleView(stops: flight.stops, home: flight.home, lens: flight.lens).showsHome
         var drawn = 0
         var previous: (x: Double, y: Double)?
         for (t, frame) in Self.frames(flight) {
             guard Self.mapShows(frame), let pen = frame.pen else { previous = nil; continue }
             drawn += 1
-            #expect(flight.lens.shows(pen, camera: frame.camera, margin: 0.02), "\(km) km: the line's end is out of view at \(t) s")
+            let leavesForHome = homeOutside && frame.lineTips[homeLeg ?? 0] > 0
+            #expect(flight.lens.shows(pen, camera: frame.camera, margin: leavesForHome ? -0.02 : 0.02),
+                    "\(km) km: the line's end is out of view at \(t) s")
             let spot = try #require(flight.lens.project(pen, camera: frame.camera))
             if let previous {
                 let speed = ((spot.x - previous.x) * (spot.x - previous.x) + (spot.y - previous.y) * (spot.y - previous.y)).squareRoot() * 60
@@ -114,9 +125,10 @@ struct TripFlightTests {
                 previous[index] = tip
             }
         }
-        let firstFlown = flight.home == nil ? 0 : 1
-        for (index, visit) in flight.visits.enumerated().dropFirst() {
-            #expect(flight.frame(at: visit.arrival).lineTips[firstFlown + index - 1] == 1, "\(km) km: leg into stop \(index) unfinished")
+        // With home, the first line runs from home into the first stop.
+        for (index, visit) in flight.visits.enumerated() where flight.home != nil || index > 0 {
+            let line = flight.home == nil ? index - 1 : index
+            #expect(flight.frame(at: visit.arrival).lineTips[line] == 1, "\(km) km: leg into stop \(index) unfinished")
         }
         #expect(previous.allSatisfy { $0 == 1 })
     }
@@ -149,8 +161,9 @@ struct TripFlightTests {
             previous = camera
         }
         #expect(fastestTurn <= 8, "\(km) km: turns \(fastestTurn)° a second")
-        // ln per second: ×5.2 a second for legs up to 300 km, ×10 for 3,000 km (measured 2.12.2026: 1.66 and 2.23).
-        #expect(fastestZoom <= (km <= 300 ? 1.65 : 2.3) + 0.05, "\(km) km: zooms \(fastestZoom) a second")
+        // ln per second: ×5.2 a second for legs up to 300 km, ×11 for 3,000 km (measured 2.12.2026: 1.66 and 2.23; 2.40
+        // since flights beyond Apple's globe border look north: an east-west leg across the narrow screen rises higher).
+        #expect(fastestZoom <= (km <= 300 ? 1.65 : 2.4) + 0.05, "\(km) km: zooms \(fastestZoom) a second")
     }
 
     @Test("The tilt always stays under Apple's cap for the distance (the picture jumps over it)", arguments: lengths)

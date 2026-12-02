@@ -9,32 +9,47 @@ extension TripFlight {
         var heading: Double
     }
 
-    /// Home and the first stop from high up, the first way running up the screen; or, without home, the whole trip.
-    static func openingView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens) -> View {
-        let first = stops[0].coordinate
-        if let home {
-            let way = FlightPath(from: home, width: 1, to: first, width: 1, rho: 1)
-            let heading = way.bearing(along: 0.5)
-            let houseDistance = MapHome.houseMinimumWidthMeters * 1.25 / lens.widthPerDistance
-            return framing(Framing(points: [home, first], center: way.point(along: 0.5), heading: heading, pitch: openingPitch,
-                                   band: openingBand, smallest: max(openingDistance, houseDistance)), lens: lens)
-        }
-        let points = stops.map(\.coordinate)
-        let heading = stops.count > 1 ? FlightPath.bearing(from: first, to: stops[1].coordinate) : 0
-        return framing(Framing(points: points, center: GeoMath.centroid(points) ?? first, heading: heading, pitch: openingPitch,
-                               band: openingBand, smallest: openingDistanceWithoutHome), lens: lens)
+    /// The last picture of the film (`finaleView`): where it looks, from how far, how tilted, and whether home is in it.
+    struct Finale: Sendable {
+        var target: GeoCoordinate
+        var distance: Double
+        var pitch: Double
+        var showsHome: Bool
     }
 
-    /// The whole trip (and home) north up in the upper part of the screen.
-    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens) -> View {
-        var points = stops.map(\.coordinate)
-        var smallest = smallestFinaleDistance
+    /// The whole trip north up in the upper part of the screen, tilted in 3D, big: home only when the trip with home is
+    /// at most `finaleHomeFactor` farther away (else the way home leaves the picture).
+    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens) -> Finale {
+        let points = stops.map(\.coordinate)
+        let trip = finaleFraming(points, lens: lens)
         if let home {
-            points.append(home)
-            smallest = max(smallest, MapHome.houseMinimumWidthMeters * 1.25 / lens.widthPerDistance)
+            let withHome = finaleFraming(points + [home], lens: lens)
+            if withHome.distance <= trip.distance * finaleHomeFactor { return Finale(target: withHome.target, distance: withHome.distance,
+                                                                                         pitch: withHome.pitch, showsHome: true) }
         }
-        return framing(Framing(points: points, center: GeoMath.centroid(points) ?? points[0], heading: 0, pitch: finalePitch,
-                               band: finaleBand, smallest: smallest), lens: lens)
+        return Finale(target: trip.target, distance: trip.distance, pitch: trip.pitch, showsHome: false)
+    }
+
+    /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`).
+    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> (target: GeoCoordinate, distance: Double, pitch: Double) {
+        let center = GeoMath.centroid(points) ?? points[0]
+        var pitch = finalePitchNear
+        var view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
+                           lens: lens)
+        for _ in 0..<4 {
+            let wanted = finalePitch(at: view.distance)
+            guard abs(wanted - pitch) > 0.1 else { break }
+            pitch = wanted
+            view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
+                           lens: lens)
+        }
+        return (view.target, view.distance, pitch)
+    }
+
+    /// The last picture's tilt: `finalePitchNear` up to `finaleNearDistance`, `finalePitchFar` from `finaleFarDistance`.
+    static func finalePitch(at distance: Double) -> Double {
+        let x = (log(max(distance, 1)) - log(finaleNearDistance)) / (log(finaleFarDistance) - log(finaleNearDistance))
+        return finalePitchNear + (finalePitchFar - finalePitchNear) * FlightPace.smoothstep(x)
     }
 
     /// The nearest view from `smallest` on, looking in `heading`, that shows all `points` inside `band`, moved along
@@ -95,20 +110,24 @@ extension TripFlight {
 
     // MARK: Legs
 
-    /// The leg from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1).
-    static func legPath(from a: Stop, to b: Stop, width: Double, lens: FilmLens, pitch: PitchPlan) -> FlightPath {
+    /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), and its
+    /// heading: along the way (`nil`), or north all the way when its top lies beyond Apple's globe border
+    /// (`FilmLens.headingLimit`), where Apple keeps the picture north up.
+    static func legPath(from a: Stop, fromWidth: Double, to b: Stop, toWidth: Double, lens: FilmLens,
+                        pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
         var rho = firstRho
         while true {
-            let path = FlightPath(from: a.coordinate, width: width, to: b.coordinate, width: width, rho: rho)
-            if rho >= largestRho { return path }
+            let path = FlightPath(from: a.coordinate, width: fromWidth, to: b.coordinate, width: toWidth, rho: rho)
+            let heading: Double? = path.highestWidth / FilmLens.extentPerDistance > FilmLens.headingLimit * 0.95 ? 0 : nil
+            if rho >= largestRho { return (path, heading) }
             // The flight as it will fly (its pace sets when it passes the top, and so the camera's direction there).
-            let flight = FilmFlight(path: path, pace: FlightPace(endRatio: 0.06, topShare: path.apexShare), start: 0, duration: 1,
-                                fromHeight: a.height, toHeight: b.height, heading: nil, pitch: pitch)
+            let flight = FilmFlight(role: .leg, path: path, pace: FlightPace(endRatio: 0.06, topShare: path.apexShare), start: 0, duration: 1,
+                                    fromHeight: a.height, toHeight: b.height, heading: heading, pitch: pitch)
             let top = path.apexShare.map { flight.pace.time(atShare: $0) } ?? 0.5
             let camera = flight.camera(at: top)
             if lens.shows(a.coordinate, height: a.height, camera: camera, margin: topMargin),
                lens.shows(b.coordinate, height: b.height, camera: camera, margin: topMargin) {
-                return path
+                return (path, heading)
             }
             rho += rhoStep
         }

@@ -4,19 +4,25 @@ import AlbumistCore
 /// "Reise abspielen" as the film "Durch deine Augen" (Fuchs picked it on 1.12.2026; v2 "Viel besser" on 2.12.2026;
 /// 2.12.2026 05:29: "Am besten dann gleich in die App"): Apple's 3D satellite map, the camera flying from stop to stop
 /// of the trip (`TripFilm`'s stations), the line growing with it, and at each stop the best photo growing out of its
-/// place until it fills the screen, then going back into it as a small round photo. At the end the whole trip from
-/// above, north up, with its name and the buttons below it.
+/// place until it fills the screen, then going back into it as a small round photo.
+///
+/// After the first recording from the app (Fuchs 2.12.2026, 07:39–07:51: "ruckelt definitiv noch", "am Anfang ist noch
+/// nicht alles fertig geladen", "Da fehlt ein richtig schönes Ende", "Der Anfang war nicht 3d und sollte evtl unten von
+/// zuhause starten. Dann erst hochgehen", "Evtl mit ein paar coolen Start Infos"): it opens on a title card with the
+/// trip's numbers while the hidden map loads the first flight, starts low over home, tilted, and rises to the first
+/// stop; it ends on the whole trip, big and tilted, the camera gliding on under the closing titles.
 ///
 /// Worked out ahead, as a pure function of the film's time (`frame(at:)`), so it can be tested on Linux and paused,
 /// and the app only draws what it says, frame by frame:
 /// - The camera flies each leg along the path of van Wijk and Nuij (`FlightPath`), looking along the leg, high enough
 ///   that both ends are in view at the top (blind check 6, S1). It never turns while the map shows: turns happen under
-///   the full-screen photos.
+///   the full-screen photos. A flight that gets farther than Apple's globe border looks north all the way
+///   (`FilmLens.headingLimit`): Apple turns the picture there at once.
 /// - The line's end is the point the camera looks at while it rises, and runs on to the next stop only near the top,
 ///   where that stop is in view (Fuchs 2.12.2026: "Der Orange Strich sollte nie schneller als die Kammera sein").
-/// - While a photo fills the screen the hidden map visits the next leg's top and landing, so Apple's map has their
-///   pictures before they show (Fuchs: "3D baut sich nicht schnell genug auf"); the app waits at `reveals` until the
-///   map is drawn.
+/// - While the cover or a photo hides the map, the app takes the hidden map through the next flight's views
+///   (`preloads`) until Apple has drawn each (Fuchs: "3D baut sich nicht schnell genug auf"), and waits at `reveals`
+///   until the map is drawn.
 /// - With Reduce Motion (`calm`) the camera stays on the whole trip, the legs and photos fade in and out.
 public struct TripFlight: Sendable {
     /// A stop of the film: where its photo grows out of the map.
@@ -43,13 +49,16 @@ public struct TripFlight: Sendable {
     public let duration: Double
     /// When the map shows again after the cover or a full-screen photo: the app may wait there until it is drawn.
     public let reveals: [Double]
+    /// What the hidden map visits before each reveal, one window per reveal.
+    public let preloads: [FilmPreload]
     /// When each stop's photo fills the screen and when it starts to go back.
     public let visits: [Visit]
+    /// When the closing titles come, and the buttons under them.
+    public let endCardTime: Double
+    public let endButtonsTime: Double
 
     let shots: [TimedShot]
     let lines: [LineGrowth]
-    let titleTimes: (fadeIn: Double, fadeOut: Double)
-    let endCardTime: Double
 
     /// One stop's photo: grows (or fades) in from `open`, fills the screen from `full`, goes back from `shrink`, is
     /// back in its place at `closed`. Its dot shows from `dot`.
@@ -79,11 +88,12 @@ public struct TripFlight: Sendable {
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
+        preloads = plan.preloads
         visits = plan.visits
         shots = plan.shots
         lines = plan.lines
-        titleTimes = plan.title
         endCardTime = plan.endCard
+        endButtonsTime = plan.endButtons
     }
 
     // MARK: What shows
@@ -103,8 +113,17 @@ public struct TripFlight: Sendable {
         }
         return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
-                     title: Self.fade(t, in: titleTimes.fadeIn, Self.titleFade, out: titleTimes.fadeOut, Self.titleFade),
-                     endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade))
+                     title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
+                     endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
+                     endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+    }
+
+    /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
+    public func part(at time: Double) -> FilmPart {
+        if visits.contains(where: { time >= $0.open && time < $0.closed }) { return .photo }
+        if time < 0 { return .intro }
+        if time >= endCardTime { return .ending }
+        return .flight
     }
 
     /// Where the camera is at `time`.
@@ -188,17 +207,20 @@ public struct TripFlight: Sendable {
 
 // MARK: - Camera shots
 
-/// One piece of the camera's way: a still view, a flight, or the slow glide after a landing.
+/// One piece of the camera's way: a still view, a flight, the slow glide after a landing, or the last glide under the
+/// closing titles.
 enum Shot: Sendable {
     case still(FilmCamera)
     case flight(FilmFlight)
     case drift(Drift)
+    case glide(Glide)
 
     func camera(at t: Double) -> FilmCamera {
         switch self {
         case .still(let camera): camera
         case .flight(let flight): flight.camera(at: t)
         case .drift(let drift): drift.camera(at: t)
+        case .glide(let glide): glide.camera(at: t)
         }
     }
 }
@@ -223,6 +245,17 @@ struct PitchPlan: Sendable {
 }
 
 struct FilmFlight: Sendable {
+    /// Which flight of the film it is.
+    enum Role: Sendable {
+        /// From home to the first stop, or gliding in to it without home.
+        case first
+        /// From one stop to the next.
+        case leg
+        /// From the last stop up to the whole trip.
+        case rise
+    }
+
+    var role: Role
     var path: FlightPath
     var pace: FlightPace
     var start: Double
@@ -283,6 +316,30 @@ struct Drift: Sendable {
     }
 }
 
+/// Under the closing titles the camera glides on the way it came, slower and slower, and turns a little (Fuchs
+/// 2.12.2026: "Da fehlt ein richtig schönes Ende"): the picture stays alive and never stops hard.
+struct Glide: Sendable {
+    var start: Double
+    var target: GeoCoordinate
+    var distance: Double
+    var pitch: Double
+    var heading: Double
+    /// How fast it moved away (positive) or closer at the start: d ln(distance) per second.
+    var rate: Double
+    /// Degrees it turns in all, evenly eased over `TripFlight.endGlideSeconds`.
+    var turn: Double
+
+    /// The time over which its speed falls to a third.
+    static let slowing = 3.0
+
+    func camera(at t: Double) -> FilmCamera {
+        let elapsed = max(t - start, 0)
+        let away = rate * Self.slowing * (1 - exp(-elapsed / Self.slowing))
+        let turned = turn * FlightPace.smoothstep(elapsed / TripFlight.endGlideSeconds)
+        return TripFlight.camera(looking: target, height: 0, distance: distance * exp(away), pitch: pitch, heading: heading + turned)
+    }
+}
+
 /// How far a leg of the line is drawn over time.
 enum LineGrowth: Sendable {
     /// The share of the way at `start + i * step` (the film's own version).
@@ -300,6 +357,8 @@ enum LineGrowth: Sendable {
             let x = (t - start) / step
             let index = Int(x)
             guard index < tips.count - 1 else { return (tips[tips.count - 1], 1) }
+            // The way home drawn at once out of view (`TripFlight.returnGrowth`): no end in between.
+            if tips[index + 1] == 1, 1 - tips[index] > 0.05 { return (tips[index], 1) }
             let fraction = x - Double(index)
             return (tips[index] + (tips[index + 1] - tips[index]) * fraction, 1)
         }

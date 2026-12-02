@@ -28,8 +28,10 @@ extension TripFlight {
         return .table(start: flight.start, step: step, tips: tips)
     }
 
-    /// The way back home grows while the camera rises to the whole trip, never faster than it comes into view.
-    static func returnGrowth(_ flight: FilmFlight, leg: FilmRoute.Leg, lens: FilmLens) -> LineGrowth {
+    /// The way back home grows while the camera rises to the whole trip, never faster than it comes into view. When home
+    /// is not in the last picture (`Finale.showsHome`), the way leaves the screen towards it: it grows to the edge, and
+    /// the rest, out of view, is drawn at once (the camera rising shows more of it as it goes).
+    static func returnGrowth(_ flight: FilmFlight, leg: FilmRoute.Leg, lens: FilmLens, homeInView: Bool) -> LineGrowth {
         let step = 1.0 / 120
         let count = Int((flight.duration / step).rounded(.up))
         let speed = 1 / max(flight.duration * 0.6, 0.5)
@@ -41,12 +43,13 @@ extension TripFlight {
         var tip = 0.0
         for index in 0...count {
             let t = flight.start + Double(index) * step
-            if t >= flight.start + 0.3 {
+            if t >= flight.start + 0.3, tip < 1 {
                 let camera = flight.camera(at: t)
                 // Never faster over the screen than `lineViewsPerSecond`: low down, home is far away in views.
                 let limit = lineViewsPerSecond * camera.distance * FilmLens.extentPerDistance * step / length
                 let wanted = min(1, tip + min(limit, max(speed * step, (1 - tip) / max(finish - t, step) * step)))
-                tip = max(tip, farthestShown(from: tip, to: wanted, leg: leg, camera: camera, lens: lens))
+                let shown = farthestShown(from: tip, to: wanted, leg: leg, camera: camera, lens: lens, margin: homeInView ? 0.04 : 0)
+                tip = !homeInView && shown < wanted - 1e-9 ? 1 : max(tip, shown)
             }
             tips.append(tip)
         }
@@ -56,9 +59,10 @@ extension TripFlight {
     /// The line's end moves at most this many screen heights a second.
     static let lineViewsPerSecond = 0.6
 
-    /// The farthest share of the way between `from` and `to` whose point is on the screen.
-    static func farthestShown(from: Double, to: Double, leg: FilmRoute.Leg, camera: FilmCamera, lens: FilmLens) -> Double {
-        let margin = 0.04
+    /// The farthest share of the way between `from` and `to` whose point is on the screen, `margin` inside its edges
+    /// (a negative margin: just beyond them).
+    static func farthestShown(from: Double, to: Double, leg: FilmRoute.Leg, camera: FilmCamera, lens: FilmLens,
+                              margin: Double = 0.04) -> Double {
         if lens.shows(leg.point(along: to), camera: camera, margin: margin) { return to }
         var low = from, high = to
         for _ in 0..<12 {

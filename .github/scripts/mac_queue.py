@@ -10,7 +10,9 @@ the time, and GitHub hands a freed Mac to any waiting job, not to the oldest: on
 for three. Fuchs 2.12.2026, 15:34 (E30-32): the cap of three Macs while something else important
 waited for one is gone. Since #75 it never capped a run; counted from 30.11. it would have capped
 1 of 32 full runs, for about 31 min more for the whole run. A Mac proof, CI or TestFlight job that
-waits takes the next free Mac like any job.
+waits gets a freed Mac only when GitHub gives it one, like any job: no priority (1.12.: CI's Mac
+job of run 46749588562 waited 72 min while four Mac jobs created after it started;
+tests/fixtures/a100-queue/evening-jobs.json).
 
 Called by the plan job of ui.yml (step "Mac queue"), after the plan and the Linux checks, before
 any Mac job (every Mac job needs the plan job), in every full run: a ready pull request's run, a

@@ -984,7 +984,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   Lauf eines Pull Requests die Macs belegt. Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
   Minuten nach 03:30 UTC startet (Startzeiten: `CONDUCTOR_DISPATCH … late=…s` im Lauf des Taktgebers).
 
-## Volle Läufe der Reihe nach (A100 Schritt 2, Fuchs 2.12.2026)
+## Volle Läufe der Reihe nach (A100 Schritt 2, Fuchs 2.12.2026; ohne Deckel seit E30-32)
 
 Fuchs: „Diese langen Wartezeiten sind ein echtes Problem“, um 03:03 Uhr: „Höchsten 3 macs aber nur wenn was anders
 wichtiges ausgeht“ und „Sunst natürlich alle“. Gemessen vorher: vom „Ready for review“ bis zum Urteil im Median 85 Min.
@@ -1007,8 +1007,9 @@ Mac, während der frühere 46748528487 auch noch wartete.
   offen oder nicht lesbar hält nichts auf.
 - **Wie viele Macs**: immer alle 5, die Gruppen 4 gleichzeitig (`max-parallel` im Job „ui“ von `ui.yml`), auch wenn
   gerade etwas anderes auf einen Mac wartet (Fuchs 2.12.2026, 15:34, E30-32). Ein wartender Mac-Beweis, CI- oder
-  TestFlight-Job bekommt den nächsten frei werdenden Mac, wenn GitHub ihn diesem Job gibt (bei allen 5 rund 28, 39, 39,
-  48 und 53 Min. nach der Freigabe, Mediane). TestFlights UI-Ablauf wartet auf seine Reihe und behält seine 3 Gruppen
+  TestFlight-Job bekommt einen frei werdenden Mac nur, wenn GitHub ihn diesem Job gibt (bei allen 5 werden Macs rund 28,
+  39, 39, 48 und 53 Min. nach der Freigabe frei, Mediane). Vorfahrt hat er nicht: Am 1.12. wartete der Mac-Job von CI im
+  Lauf 46749588562 72 Min., während vier später angelegte Mac-Jobs starteten (Zweitprüfung von E30-32, M1). TestFlights UI-Ablauf wartet auf seine Reihe und behält seine 3 Gruppen
   neben Härtetest und Release-Rauchtest; das ist kein Deckel. Ein späterer voller Lauf wartet in der Reihe.
 - **Bis E30-32 gab es einen Deckel**: Wartete bei der Freigabe ein Mac-Job einer Mac-Probe, von CI (nicht der des
   eigenen Commits) oder von TestFlight außerhalb seines UI-Ablaufs auf einen Mac, nahm der Lauf höchstens 3 (die Gruppen
@@ -1026,8 +1027,8 @@ Mac, während der frühere 46748528487 auch noch wartete.
   „Mac queue (counted)“ mit `MAC_QUEUE_UNCHECKED …` im Log und in der Zusammenfassung. Zählen wie bei „Jobs ohne Mac“
   oben, mit den Jobs „UI plan (which groups run)“ von `ui.yml` und `testflight.yml` und
   `startswith("MAC_QUEUE_UNCHECKED")`. Der Schritt scheitert nie (`continue-on-error`, 95 Min.). Bricht GitHub ihn an
-  seiner eigenen Zeitgrenze ab (nur, wenn ein Abruf über die Wartezeit hinaus hängt), bleiben seine Ausgaben leer und
-  der Lauf geht mit 4 Gruppen wie vor A100, ohne `MAC_QUEUE_UNCHECKED` (der Schritt steht dann rot im Plan-Job). Jeder
+  seiner eigenen Zeitgrenze ab (nur, wenn ein Abruf über die Wartezeit hinaus hängt), geht der Lauf wie jeder andere
+  mit 4 Gruppen, ohne `MAC_QUEUE_UNCHECKED` (der Schritt steht dann rot im Plan-Job). Jeder
   Schritt des Plan-Jobs hat eine eigene Zeitgrenze, der Job 135 statt 10 Min. (`docs/IMPROVEMENTS.md`). Ein Abbruch
   oder ein verlorener Runner im Warteschritt sperrt den TestFlight-Upload nach „Re-run failed jobs“ nicht: Der Schritt
   prüft nichts und zählt in `earlier_attempts.py` als Maschinerie (Zweitprüfung M1).

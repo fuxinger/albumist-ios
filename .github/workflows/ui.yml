@@ -11,7 +11,7 @@ run-name: >-
 # (ui-supersede.yml).
 # Since A100 (2.12.2026) full runs take the five Macs one after another: the step "Mac queue" of
 # the plan releases a full run's Mac jobs once no full run created before it still waits for
-# Macs, with all five Macs, or three while something else important waits for a Mac (plan job).
+# Macs, each with all five Macs (E30-32; no priority for other Mac jobs, see the step).
 #
 #   1. Core tests (Linux): the core library's tests on a free Linux runner, side by side with
 #      the UI build since 27.11. (waiting for them held the build 9.5 min); the verdict needs
@@ -314,8 +314,10 @@ jobs:
         # waited too). Every Mac job of this run needs this job, so this step releases them only
         # when no full run created before this one still waits for Macs. The run then takes all
         # five Macs (four groups at once, max-parallel of the job "ui"): E30-32 (Fuchs 2.12.2026,
-        # 15:34) dropped the cap of three while something else important waited; a Mac proof, CI
-        # or TestFlight job that waits takes the next free Mac. Never blocks: unreadable answers,
+        # 15:34) dropped the cap of three while something else important waited. A Mac proof, CI
+        # or TestFlight job that waits gets a freed Mac only when GitHub gives it one, like any job:
+        # no priority (1.12.: CI's Mac job of run 46749588562 waited 72 min while four Mac jobs
+        # created after it started; fixtures/a100-queue/evening-jobs.json). Never blocks: unreadable answers,
         # 90 min of waiting or a low API budget let the run go, each a counted warning
         # (MAC_QUEUE_UNCHECKED). In every full run: a ready pull request's, one by hand, TestFlight's
         # UI flow (--release: its turn only, its three groups stay). Not in a draft's smoke test,

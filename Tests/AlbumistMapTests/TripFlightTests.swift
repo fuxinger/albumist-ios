@@ -44,7 +44,7 @@ struct TripFlightTests {
     }
 
     /// The map is on the screen: no cover over it, not dark under a photo.
-    static func mapShows(_ frame: FilmFrame) -> Bool { frame.cover < 0.999 && frame.mapDim < 0.999 }
+    static func mapShows(_ frame: FilmFrame) -> Bool { frame.mapShows }
 
     /// The flights between stops.
     static func legs(_ flight: TripFlight) -> [FilmFlight] { flights(flight).filter { $0.role == .leg } }

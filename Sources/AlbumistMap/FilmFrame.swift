@@ -56,3 +56,31 @@ public struct FilmPhoto: Hashable, Sendable {
     /// The place's name and day on the photo.
     public var caption: Double
 }
+
+extension FilmFrame {
+    /// Whether the map shows: not under the dark cover at the start, nor under the black of a photo.
+    public var mapShows: Bool { cover < 0.999 && mapDim < 0.999 }
+}
+
+extension FilmPhoto {
+    /// Up to this share of the map's height from its middle a growing photo starts at its stop's marker as the map draws
+    /// it (lifted onto its mountain, where the line ends) ...
+    public static let markerTrusted = 0.03
+    /// ... and from this share on at the middle, where the film's camera puts each stop as it arrives; in between it
+    /// moves smoothly from the one to the other. On the Mac in the cloud each marker began 85 to 790 points above the
+    /// middle and came there only seconds later, once the map had loaded the mountain's height (Mac proof 2.12.2026,
+    /// run 46894411639): the photo grew out of the top of the screen, once from above it (Fuchs' acceptance list,
+    /// point 9).
+    public static let markerIgnored = 0.08
+
+    /// Where a growing photo starts on a map `width` × `height` points: at `marker` (its stop's marker as the map draws
+    /// it; nil when the map shows none) while that lies near the middle, else at the middle. A shrinking photo goes back
+    /// into its marker as drawn (the map has had the whole photo to load meanwhile).
+    public static func growthOrigin(marker: (x: Double, y: Double)?, width: Double, height: Double) -> (x: Double, y: Double) {
+        let middle = (x: width / 2, y: height / 2)
+        guard let marker, marker.x.isFinite, marker.y.isFinite, height > 0 else { return middle }
+        let off = hypot(marker.x - middle.x, marker.y - middle.y) / height
+        let share = 1 - FlightPace.smoothstep((off - markerTrusted) / (markerIgnored - markerTrusted))
+        return (middle.x + (marker.x - middle.x) * share, middle.y + (marker.y - middle.y) * share)
+    }
+}

@@ -178,6 +178,39 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         return newAlbums + extended.subtracting(albumsFromRetriedPlan ?? []).count
     }
 
+    /// The albums this plan uses from the free allowance, per album, as `FreeAlbumLedger` counts
+    /// them since 2.12.2026 (Fable B7): its new albums and the existing albums it adds photos to.
+    /// Folders never count (E30-23: a country becomes a folder of trip albums), nor do renaming
+    /// or moving. `applied`: what really happened, each album made by its id in Photos (written
+    /// down when Photos made it, also when the check after failed); otherwise what is planned,
+    /// new albums without an id yet, and without the albums the retried plan made (they were
+    /// counted with that run). Once applied, a retry holds those albums too: an undo of the
+    /// first run then leaves them counted while the retry's photos are in them.
+    public func freeAlbums(applied: Bool) -> FreeAlbumUse {
+        var use = FreeAlbumUse()
+        for step in steps {
+            switch step.operation {
+            case .createAlbum(let key, _, _):
+                guard applied else {
+                    use.new += 1
+                    continue
+                }
+                if let made = resolvedKeys[key] {
+                    use.albums.insert(made.rawValue)
+                } else if case .succeeded(let made, _) = step.state {
+                    // Without an id (never seen) the album still counts, under a key of its own.
+                    use.albums.insert(made?.rawValue ?? "\(id.rawValue)/\(key)")
+                }
+            case .addAssets(.existing(let album), let assets):
+                if !(applied ? confirmedMedia(of: step) : assets).isEmpty { use.albums.insert(album.rawValue) }
+            default:
+                break
+            }
+        }
+        if !applied { use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue)) }
+        return use
+    }
+
     /// Existing albums this plan verifiably added media to (the ones `freeAlbumUse(applied:
     /// true)` counts as extended).
     public var extendedAlbums: Set<CollectionID> {

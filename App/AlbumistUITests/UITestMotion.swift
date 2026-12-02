@@ -34,6 +34,10 @@ enum UITestMotion {
         "PerformanceUITests",
         "DeviceConditionUITests/test11_LargeLibrary",
         "DeviceConditionUITests/test12_StressManyPhotosICloudOnlyOffline",
+        // The swipe from the left edge back from a trip's page: UIKit's interactive transition.
+        // Without animations its control swipe stayed on the page (PR #70, run 46830854730, the
+        // first run after 1b; green with them before).
+        "PhotoGridUITests/test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting",
     ]
 
     /// "Class/test" of XCTest's name of a test ("-[AlbumistUITests.Class test]"); nil for another text.

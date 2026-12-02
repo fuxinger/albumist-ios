@@ -56,7 +56,9 @@ dem Koordinator (E30-15).
 Fuchs' ausdrückliches Wort geht vor (Fuchs 2.12.2026, E30-35; um 16:26: „Wenn ich das sage wird es gemacht“): Sagt er
 ausdrücklich, dass etwas ohne vollen Lauf nach `main` soll oder ein Lauf weichen soll, nennt der Strang einmal das Risiko
 und macht es dann. Den Schutz von `main` (Ruleset „main schützen“) schaltet nur Fuchs selbst ab und wieder an. Der Schutz
-der Fotos geht immer vor.
+der Fotos geht immer vor. Für einen Build sofort auf sein Wort hat `testflight.yml` zwei Schalter (E30-36): das Tor
+`fast` mit seinen Worten in `owner_word` und das Tor `owner` (`docs/TESTFLIGHT.md`, „Viertes Tor“). Vor dem Tor `owner`
+nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was er ausdrücklich annimmt.
 
 ## Immer
 

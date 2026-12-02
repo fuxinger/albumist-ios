@@ -1089,10 +1089,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   bekam keinen Mac und ihr Ersatz kommt noch (Z28: solange `ui-watch` läuft oder vor höchstens 2 Min. grün endete).
   Grenze: Verliert eine Gruppe ihren Mac, während ihr UI-Build noch läuft, ist `ui-watch` noch nicht gelistet (er
   wartet auf den Build), und der Lauf gilt bis dahin nicht als wartend; ein späterer voller Lauf kann dann vor dem
-  Ersatz Macs bekommen (Zweitprüfung Z28, K4; Befund Z99, nur Reihenfolge, kein Tor). Grenze: Lässt GitHub einen
-  Lauf ohne einen Job in „queued“ hängen (2.12.2026: UI-Lauf 46918941678 von #82, seit 15:47 UTC, obwohl der ältere
-  Lauf seiner Gruppe um 15:48 abgebrochen war), gilt er als wartend („no job listed yet“) und hält jeden später
-  angelegten vollen Lauf bis zum Limit von 90 Min. auf. Abhilfe: Der Strang des Laufs bricht ihn ab (Befund Z101).
+  Ersatz Macs bekommen (Zweitprüfung Z28, K4; Befund Z99, nur Reihenfolge, kein Tor). Ein Lauf, den GitHub nach
+  einem Neustart ohne einen Job hängen lässt (2.12.2026: UI-Lauf 46918941678 von #82; Abbrechen lehnt GitHub mit 409
+  ab), steht in keiner der Status-Listen, die die Reihe liest, und hält niemanden auf; nur die Liste nach Zweig zeigt
+  ihn (Befund Z101).
 - **Linux danach noch einmal** (Schritt „Linux checks of this commit again (after the Mac queue)“, `linux_gate.py
   --wait 0`): Ein Lauf kann bis 90 Min. warten, lang genug für die Linux-Kerntests seines Commits. Sind sie bis dahin
   rot, scheitert der Plan-Job und kein Mac startet (A71, CLAUDE.md Regel 9; Zweitprüfung M2). Ein Abruf, kein Warten;

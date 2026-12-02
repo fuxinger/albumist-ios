@@ -97,6 +97,9 @@ final class AccessibilityUITests: XCTestCase {
     private var ownBarElements: [(label: String, frame: CGRect)] = []
     /// "Contrast failed" findings waiting for the second contrast audit.
     private var pendingContrast: [PendingContrast] = []
+    /// The Mac proof of the start page finding prints what XCTest keeps of every finding
+    /// (`A11Y_ISSUE_DUMP`), not only of those without an element.
+    private var dumpAllIssues = false
     /// A "contrast failed" finding: the element's label, the report line and the audit's detail.
     private struct PendingContrast {
         let label: String
@@ -192,6 +195,60 @@ final class AccessibilityUITests: XCTestCase {
         walk("audit en xxxl dark", .english, english: true, short: true)
         auditSearch("audit en xxxl dark", english: true)
         finish("main screens audited once")
+    }
+
+    /// Mac proof of the start page finding (daily build 46916890340, contrast job 143646550677,
+    /// 2.12.2026): Apple's audit reported "Element has no description" without an element on the
+    /// start page, once in 22 contrast runs. That run's screens had the system breadcrumb
+    /// "◀ Settings" (Settings still in front at the launch after a slow Main Thread Checker
+    /// preflight), as had two green runs. Audits the welcome and the start page several times with
+    /// the breadcrumb and without, the last rounds of each under CPU load, and prints what XCTest
+    /// keeps of every finding (`A11Y_ISSUE_DUMP`, `A11Y_NOELEMENT`). Only for mac-proof.yml.
+    func test7_StartPageAuditProof() {
+        continueAfterFailure = true
+        dumpAllIssues = true
+        // 1. Settings in front at the launch, as after the slow preflight: the breadcrumb.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.activate()
+        print("UI_FACT proof Settings in front before the launch: state \(settings.state.rawValue)")
+        launch()
+        proofStatusBar("launch from Settings")
+        if app.buttons["onboarding.letsGo"].waitUntilExists(timeout: 30) {
+            for round in 1...4 { check("proof breadcrumb welcome \(round)") }
+        }
+        onboardAndSeed(checking: false)
+        proofStartPage("proof breadcrumb start page", rounds: 6, underLoad: 4)
+        // 2. A launch from the home screen: no breadcrumb.
+        launch()
+        proofStatusBar("plain launch")
+        proofStartPage("proof plain start page", rounds: 6, underLoad: 4)
+        finish("start page audit proof")
+    }
+
+    /// The start page as the walk reaches it, then `rounds` checks and `underLoad` more with every
+    /// core busy (`CPUBurner`; the red run's Mac had a load of 200-680).
+    private func proofStartPage(_ tag: String, rounds: Int, underLoad: Int) {
+        let words = Words.german
+        let startTab = tabButton(words.startTab)
+        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
+        UITestWait.appears(startPageGear(words), "\(tag) shown", timeout: 20)
+        _ = UITestScreens.StartPage.allSuggestions(app).waitUntilExists(timeout: 20)
+        proofStatusBar(tag)
+        for round in 1...(rounds + underLoad) {
+            let burner = round > rounds ? CPUBurner(threads: ProcessInfo.processInfo.activeProcessorCount * 2) : nil
+            if burner != nil { print("UI_FACT \(tag) \(round) under load, load(1m) \(CPUBurner.load())") }
+            check("\(tag) \(round)")
+            burner?.stop()
+        }
+    }
+
+    /// The breadcrumb, if any: SpringBoard's status bar as XCTest reads it, the app's, and a picture.
+    private func proofStatusBar(_ when: String) {
+        let bar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        let parts = bar.exists ? bar.descendants(matching: .any).allElementsBoundByIndex.prefix(30)
+            .map { "\($0.elementType.rawValue):'\($0.label)' \(Int($0.frame.minX)),\(Int($0.frame.minY))" }.joined(separator: ", ") : "none"
+        print("UI_FACT proof status bar \(when): app status bars \(app.statusBars.count), SpringBoard's: \(parts)")
+        shot("proof-status-\(slug(when))")
     }
 
     private func auditSearch(_ tag: String, english: Bool = false) {
@@ -1149,6 +1206,13 @@ final class AccessibilityUITests: XCTestCase {
             reason = Self.reasonWithoutElement(type, summary: summary, barOverContent: barOverContent)
         }
         let line = "\(screen) | audit \(Self.name(of: type)) | \(summary) | label '\(label)' | \(place)"
+        // What XCTest keeps of a finding without an element (start page of the daily build,
+        // 2.12.2026): which element it was, where and in which process (`UITestAuditIssueDump`).
+        if issue.element == nil {
+            print("A11Y_NOELEMENT \(screen) | \(Self.name(of: type)) | \(UITestAuditIssueDump.describe(issue))")
+        } else if dumpAllIssues {
+            print("A11Y_ISSUE_DUMP \(screen) | \(Self.name(of: type)) | \(UITestAuditIssueDump.describe(issue))")
+        }
         if let reason {
             print("A11Y_WARN \(line) | \(reason)")
         } else if type == .contrast {

@@ -408,7 +408,8 @@ Testcode gibt.
 - **TestFlight**: der Lauf ruft die UI-Tests mit „auto“ auf (kleines Tor: nur `flow-full` und
   `contrast`, Abschnitt „Zwei Tore“). Vor dem Hochladen prüft der Job
   **UI gate** auf Linux, dass jede Gruppe des Tors für genau diese App und ihren Testcode grün
-  ist (aus diesem Lauf oder einem früheren) und keine dafür rot war. Seine Zusammenfassung nennt jede
+  ist (aus diesem Lauf oder einem früheren) und keine dafür rot war; ein Rot, das `.github/ui-report-only.json` ganz
+  erklärt, zählt dort als „reported only“ (Abschnitt „Nur melden, gezählt“). Seine Zusammenfassung nennt jede
   übernommene Gruppe mit Lauf und Commit und listet deren wackelnde Tests (Test erst in der
   Wiederholung grün); das Tag `build-<Nummer>` nennt sie ebenfalls („UI groups: device reused
   from run …“). Antwortet die GitHub-API nicht, lädt der Lauf nicht hoch; dann nur diesen Job
@@ -680,6 +681,15 @@ und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Ein
   `ui_evidence.py gate --testers`: Steht ein Eintrag ohne Fuchs' Freigabe für Tester (`testers_ok`, seine Worte mit
   Datum) in der Liste, ist das UI-Tor rot und nichts wird hochgeladen, auch wenn alle Gruppen grün sind. Der Tagesbuild
   und der Schnell-Build (nur für Fuchs) prüfen das nicht.
+- **Auch im TestFlight-Lauf (seit 2.12.2026).** Das UI-Tor (`ui-gate` in `testflight.yml`) läuft, sobald der UI-Ablauf
+  oder der UI-Rauchtest fertig ist, grün oder rot, und wertet die Liste aus wie das Urteil eines Pull Requests; der
+  Upload braucht das Tor grün. Abgebrochen oder übersprungen: kein Tor, kein Upload. Vorher übersprang der Lauf das
+  Tor bei jedem roten Gruppen-Job: Build 53 (Lauf 46803029597, kleines Tor) lud nichts hoch, obwohl der einzige Fehler
+  von `flow-full` der Text eines Z38-Eintrags war; das Tor, für diesen Lauf nachgespielt, war grün. Der Lauf bleibt
+  als Ganzes rot, denn der Gruppen-Job ist rot; ob hochgeladen wurde, zeigen der Upload-Job und der Tag
+  `build-<Nummer>`, dessen Text die Gruppe „(red, reported only)“ nennt. „Re-run failed jobs“ hilft danach nicht: Es
+  wiederholte den roten Gruppen-Job, und die früheren Versuche (`earlier_attempts.py`) zählen dessen Rot als Test und
+  halten den Upload auf. Für den Härtetest gibt es keine solche Liste; er muss grün sein.
 - Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
   `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
 
@@ -1112,7 +1122,7 @@ Jobs davor brauchen sie nicht.
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
-| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
+| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
 | Bis zum Upload-Job | rund 70 Minuten (CI rund 20, dann bestimmt der Härtetest mit rund 45 die Dauer) | 2–2,5 Stunden (ohne UI-Gruppen rund 65–70 Minuten wie das kleine Tor) |

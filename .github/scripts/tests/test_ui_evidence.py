@@ -1549,5 +1549,72 @@ class CoreJobsOfRealRunsTests(unittest.TestCase):
         self.assertEqual(ui_evidence.classify_core(pushed), "none")
 
 
+class Build53Tests(unittest.TestCase):
+    """Build 53 (TestFlight daily build, small gate, run 46803029597, 2.12.2026) uploaded nothing: the only failure of
+    flow-full was the text of a Z38 entry in .github/ui-report-only.json, but testflight.yml skipped its UI gate, as the
+    UI flow had a red job (test_workflows.py, Build53GateTests). fixtures/b53: GitHub's answers for that run, cut to the
+    fields read here, and the lines of the flow-full job's log that reported_only and red_in_log read (the whole log has
+    4 MB; both functions give the same answer for it). Rule Z26: real output, green and red case."""
+
+    FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "b53")
+    FLOW_FULL_JOB = 143216838205
+    # The entry as it stood in the list (since 2026-12-01, so it held on 2.12.).
+    ENTRY = {"test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+             "failure": "Failed to swipe left Target Application 'app.albumist.ios': Timed out while evaluating UI query.",
+             "jobs": [142408242522, 142475846097], "finding": "Z38 (drittes Mal an derselben Stelle, neuer Text)",
+             "evidence": "Lauf 46577810046 Job 142408242522 und Lauf 46598542614 Job 142475846097",
+             "since": "2026-12-01 Karte"}
+    # When the gate would have run: the stress pass, the last job it waits for, ended at 05:08:57.
+    WHEN = datetime(2026, 12, 2, 5, 9, tzinfo=timezone.utc)
+    APP = "9ea256c463da"
+    TESTS = {"flow-full": "6a4d04085ab1", "contrast": "733ef400ddfb", "stress-10000-15": "da768803d7b6"}
+
+    def setUp(self):
+        with open(os.path.join(self.FIXTURES, "testflight-46803029597.json"), encoding="utf-8") as f:
+            fixture = json.load(f)
+        self.testflight_run, self.jobs = fixture["run"], fixture["jobs"]
+        with open(os.path.join(self.FIXTURES, "flow-full-143216838205.txt"), encoding="utf-8") as f:
+            self.log = f.read()
+
+    def found(self, entries, log=None):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ui-report-only.json")
+            with open(path, "w") as f:
+                json.dump({"entries": entries}, f)
+            logs = {self.FLOW_FULL_JOB: self.log if log is None else log}
+            with mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", path), \
+                    mock.patch.object(ui_evidence.time, "sleep", lambda s: None):
+                return ui_evidence.results([(self.testflight_run, self.jobs)], logs=logs.get, now=self.WHEN)
+
+    def decisions(self, found):
+        verifier = FakeVerifier({self.testflight_run["head_sha"]: (self.APP, self.TESTS)})
+        return {group: ui_evidence.decide(group, self.APP, tests, found, verifier) for group, tests in self.TESTS.items()}
+
+    def test_the_red_that_the_list_covers_counts_as_reported_and_the_small_gate_is_green(self):
+        found = self.found([self.ENTRY])
+        self.assertEqual({e["group"]: e["result"] for e in found},
+                         {"flow-full": "reported", "contrast": "green", "stress-10000-15": "green"})
+        self.assertIn("Z38", next(e["log"] for e in found if e["group"] == "flow-full"))
+        decided = self.decisions(found)
+        self.assertEqual({group: d["state"] for group, d in decided.items()},
+                         {"flow-full": "green", "contrast": "green", "stress-10000-15": "green"})
+        self.assertEqual(decided["flow-full"]["evidence"]["job_id"], self.FLOW_FULL_JOB)
+
+    def test_without_the_entry_or_with_any_other_failure_the_small_gate_is_red(self):
+        crash = self.log.replace("UI_RESULT flow-full fail", "UI_CRASH_REPORT Albumist-2026-12-02.ips\nUI_RESULT flow-full fail")
+        other = self.log.replace(
+            "Test Case '-[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried]' passed",
+            "<unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test5_InterruptedPlanCanBeLeftAndRetried] : "
+            "XCTAssertTrue failed - The plan was not left\nTest Case '-[AlbumistUITests.AlbumistFlowUITests "
+            "test5_InterruptedPlanCanBeLeftAndRetried]' failed")
+        self.assertNotEqual(other, self.log)
+        for entries, log in (([], None), ([self.ENTRY], crash), ([self.ENTRY], other),
+                             ([dict(self.ENTRY, since="2026-11-25 Karte")], None)):  # expired on 1.12.
+            with self.subTest(entries=len(entries), changed=log is not None):
+                found = self.found(entries, log)
+                self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "red")
+                self.assertEqual(self.decisions(found)["flow-full"]["state"], "red")
+
+
 if __name__ == "__main__":
     unittest.main()

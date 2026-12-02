@@ -1210,7 +1210,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         if d["state"] == "green":
             e = d["evidence"]
             here = e["run_id"] == run_id
-            parts.append(f"{d['group']} {'here' if here else 'reused from run %s (%s)' % (e['run_id'], e['sha'][:7])}")
+            parts.append(f"{d['group']} {'here' if here else 'reused from run %s (%s)' % (e['run_id'], e['sha'][:7])}"
+                         # The tag of a TestFlight build says it too (Build 53, 2.12.2026: a red that the list
+                         # covers no longer skips the gate, so a build can rest on it).
+                         + (" (red, reported only)" if e["result"] == "reported" else ""))
             if not here:
                 print(earlier_attempts.command("notice", f"{label} reused",
                                                f"green for this app and test code in {e['url']}"))

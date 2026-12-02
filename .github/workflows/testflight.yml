@@ -526,13 +526,18 @@ jobs:
     # ui_evidence.py. Big gate: every group; small gate: its two (--groups). Linux, before the Mac
     # job. If the API does not answer it fails; re-run this job then (earlier_attempts.py counts
     # it as machinery: it decides from the results alone). The stress pass must be green with
-    # either gate.
+    # either gate. A red UI flow (or UI smoke test) does not skip this job: a group job whose every
+    # failure an entry of .github/ui-report-only.json covers stays red, and only this job counts it
+    # as reported (owner's rule of 29.11.2026); every other red blocks here. Build 53 (run
+    # 46803029597, 2.12.2026) skipped this job and so its upload, although flow-full's only failure
+    # was the text Z38 lists; this job replayed for that run was green. Cancelled or skipped, no gate.
     name: UI gate (every group of the gate green for this app and its test code)
     needs: [check, tests, ui, ui-fast, stress]
     if: >-
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.tests.result == 'success'
-      && ((needs.check.outputs.gate != 'fast' && needs.ui.result == 'success' && needs.stress.result == 'success')
-      || (needs.check.outputs.gate == 'fast' && needs.ui-fast.result == 'success')) }}
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && needs.stress.result == 'success')
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # actions: read for the runs and jobs, checks: read for the flaky warnings of reused jobs.
@@ -571,14 +576,17 @@ jobs:
   release:
     name: Archive and upload to TestFlight
     needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]
-    # The tests, the UI flow, the stress pass, the Release smoke test, the UI gate and the Thread
-    # Sanitizer pass of this run must all be green, with the big and the small gate; with the
-    # fast gate the UI smoke test stands for the UI flow and there is no stress pass (26.11.2026).
-    # Nothing else skips them.
+    # The tests, the stress pass, the Release smoke test, the UI gate and the Thread Sanitizer pass
+    # of this run must all be green, with the big and the small gate; with the fast gate the UI
+    # smoke test stands for the UI flow and there is no stress pass (26.11.2026). The UI flow (or
+    # the UI smoke test) must have ended, green or red: the UI gate judges its group jobs, counts a
+    # red that .github/ui-report-only.json covers as reported and blocks every other red (Build 53,
+    # 2.12.2026). Nothing else skips them.
     if: >-
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.tests.result == 'success'
-      && ((needs.check.outputs.gate != 'fast' && needs.ui.result == 'success' && needs.stress.result == 'success')
-      || (needs.check.outputs.gate == 'fast' && needs.ui-fast.result == 'success'))
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && needs.stress.result == 'success')
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure')))
       && needs.tsan.result == 'success' && needs.release-smoke.result == 'success' && needs.ui-gate.result == 'success' }}
     # No click since the owner's decision of 19.11.2026 (it replaced decision 5 of 18.11.): the job
     # starts when every gate above is green, in the environment testflight-upload, which only

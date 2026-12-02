@@ -362,23 +362,28 @@ class TestFlightWiringTests(unittest.TestCase):
         always = ("tests", "release-smoke", "ui-gate", "tsan")
         need_of = {"big": ("ui", "stress"), "small": ("ui", "stress"), "fast": ("ui-fast",)}
         jobs = ("tests", "ui", "ui-fast", "stress", "release-smoke", "ui-gate", "tsan")
+        # A red UI flow or UI smoke test is judged by the UI gate, which counts a red that .github/ui-report-only.json
+        # covers as reported and blocks every other red (Build 53, 2.12.2026: run 46803029597 skipped its gate, so a
+        # red that the list covered stopped the upload; Build53GateTests). Cancelled or skipped, nothing runs.
+        judged = ("ui", "ui-fast")
         for job, own in (("ui-gate", ("tests",)), ("release", always)):
             rule = job_field(text, job, "if")
             self.assertTrue(rule.startswith("${{ ") and rule.endswith(" }}"), rule)
             expr = rule[4:-3]
             self.assertNotIn("inputs.", rule)
             for gate in ("big", "small", "fast"):
-                for broken in (None,) + jobs:
-                    with self.subTest(job=job, gate=gate, red=broken):
+                for broken, outcome in [(None, "")] + [(j, o) for j in jobs for o in ("failure", "cancelled", "skipped")]:
+                    with self.subTest(job=job, gate=gate, red=broken, outcome=outcome):
                         needs = {"check": {"outputs": {"ready": "true", "gate": gate}}}
                         for j in jobs:
-                            needs[j] = {"result": "failure" if j == broken else "success"}
+                            needs[j] = {"result": outcome if j == broken else "success"}
                         # The jobs a gate does not have are skipped.
                         for j in ("ui", "stress") if gate == "fast" else ("ui-fast",):
                             if j != broken:
                                 needs[j] = {"result": "skipped"}
                         required = set(own) | set(need_of[gate])
-                        expected = broken is None or broken not in required
+                        expected = (broken is None or broken not in required
+                                    or (broken in judged and outcome == "failure"))
                         self.assertEqual(bool(gh_expr(expr.replace("!cancelled()", "true"), {"needs": needs})),
                                          expected)
         check = job_blocks(text)["check"]
@@ -2033,6 +2038,59 @@ class ConductorTests(unittest.TestCase):
                 if os.path.basename(path) != "conductor.yml":
                     self.assertNotRegex(code, r"runs-on: .*(macos|xcode)", path)
         self.assertEqual(sorted(scheduled), ["asc-feedback.yml", "conductor.yml"])
+
+
+class Build53GateTests(unittest.TestCase):
+    """Build 53 (TestFlight daily build, small gate, run 46803029597, 2.12.2026): flow-full was red only by a text that
+    .github/ui-report-only.json listed (Z38), and testflight.yml skipped its UI gate and so the upload, as the UI flow
+    had a red job. The job conditions evaluated with that run's real job results (fixtures/b53, GitHub's answers): the
+    gate runs now and decides (test_ui_evidence.py, Build53Tests: green with the entry, red without it); the upload
+    needs the gate. A cancelled UI flow still stops both."""
+
+    def setUp(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "b53", "testflight-46803029597.json"),
+                  encoding="utf-8") as f:
+            self.jobs = json.load(f)["jobs"]
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+
+    def result(self, name):
+        """A job's result as `needs` gives it: a called workflow's (its jobs are "<name> / ...") is failure when one of
+        its jobs failed, cancelled when one was cancelled, else success; skipped when none ran."""
+        jobs = [j for j in self.jobs if j["name"] == name or j["name"].startswith(name + " / ")]
+        conclusions = {j["conclusion"] for j in jobs}
+        for result in ("failure", "cancelled"):
+            if result in conclusions:
+                return result
+        return "success" if conclusions - {"skipped"} else "skipped"
+
+    def needs(self, **override):
+        names = {"tests": "Tests", "ui": "UI flow", "ui-fast": "UI smoke test (fast gate)", "stress": "Stress pass",
+                 "tsan": "Thread Sanitizer", "release-smoke": "Release build smoke test (UI)"}
+        needs = {job: {"result": self.result(name)} for job, name in names.items()}
+        needs["check"] = {"outputs": {"ready": "true", "gate": "small"}}
+        needs["ui-gate"] = {"result": "success"}
+        for job, result in override.items():
+            needs[job.replace("_", "-")] = {"result": result}
+        return needs
+
+    def runs(self, job, needs):
+        rule = job_field(self.text, job, "if")
+        return bool(gh_expr(rule[4:-3].replace("!cancelled()", "true"), {"needs": needs}))
+
+    def test_the_real_results_of_build_53(self):
+        self.assertEqual({job: n["result"] for job, n in self.needs().items() if job not in ("check", "ui-gate")},
+                         {"tests": "success", "ui": "failure", "ui-fast": "skipped", "stress": "success",
+                          "tsan": "success", "release-smoke": "success"})
+        # The gate runs (it was skipped) and judges flow-full's red; the upload follows the gate.
+        self.assertTrue(self.runs("ui-gate", self.needs()))
+        self.assertTrue(self.runs("release", self.needs(ui_gate="success")))
+        self.assertFalse(self.runs("release", self.needs(ui_gate="failure")))
+        self.assertFalse(self.runs("release", self.needs(ui_gate="skipped")))
+        # Cancelled or skipped UI flow, or a red stress pass (it has no report-only list): no gate, no upload.
+        for override in ({"ui": "cancelled"}, {"ui": "skipped"}, {"stress": "failure"}, {"tests": "failure"}):
+            with self.subTest(**override):
+                self.assertFalse(self.runs("ui-gate", self.needs(**override)))
+                self.assertFalse(self.runs("release", self.needs(**override)))
 
 
 if __name__ == "__main__":

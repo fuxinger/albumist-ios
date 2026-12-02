@@ -66,6 +66,10 @@ struct WorldMapSheet: View {
         // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
         .presentationDetents([lowHeight, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
+        // Pulled up anywhere, the sheet grows to the top first and only then scrolls, as Apple Maps' sheet (Fuchs'
+        // iPhone, 2.12.2026, I-06: "lässt sich nicht ziehen"; on the Mac a pull on the sheet scrolled the list in the
+        // low sheet and never grew it, Mac proof 46836403166; `WorldMapUITests.sheetMoves`).
+        .presentationContentInteraction(.resizes)
         // Solid, not iOS 26's see-through glass: on glass the sheet took the blue of the sea, and
         // "11 Länder, 12 Reisen", "Alle Länder als Liste" and "Oktober 2024 · 16 Fotos" fell below
         // 4.5:1 (Apple's audit, S-37; the same as the photo's details in `PhotoViewer`).
@@ -105,16 +109,6 @@ struct WorldMapSheet: View {
                 .accessibilityIdentifier("worldmap.sheet.close")
             }
         }
-    }
-
-    private func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .accessibilityIdentifier(identifier)
     }
 
     /// A trip: tapped, it shows on the map with its photos; a trip that plays as a film has its
@@ -299,4 +293,15 @@ struct WorldMapSheet: View {
 private extension WorldMapSheet {
     /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
     var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
+
+    /// The one main button of a part of the sheet.
+    func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityIdentifier(identifier)
+    }
 }

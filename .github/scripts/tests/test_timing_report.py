@@ -76,6 +76,7 @@ class TimingReportTests(unittest.TestCase):
         load = next(s for s in linux.split("\n      - ")[1:] if "--filter LoadTests" in s)
         self.assertIn("ALBUMIST_LOAD_TEST=1 ", load)
         self.assertNotIn("\n        if:", load)
+        self.assertNotIn("continue-on-error", load)  # a red load step must stay red (second review of 1e, round 2, K-R2-1)
         for name in ("nightly.yml", "testflight.yml", "ui-stress.yml"):
             with open(os.path.join(root, ".github", "workflows", name)) as f:
                 self.assertNotIn("ALBUMIST_TIMING", f.read(), name)

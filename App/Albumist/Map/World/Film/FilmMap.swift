@@ -24,6 +24,10 @@ final class FilmMap: NSObject {
     private var house: FilmHouseAnnotation?
     /// The camera last given to Apple's map: the film's, fine-tuned near the stops (`FilmAim`).
     private var shownCamera: FilmCamera?
+    #if DEBUG
+    /// How often the camera moved (the Mac proof notes a marker anew after each move).
+    private(set) var shownMoves = 0
+    #endif
     /// Where Apple's map looks near each stop, as measured under the cover (`FilmPlayback.measureAim`).
     var aim: FilmAim
     private var tips: [Double]
@@ -45,7 +49,7 @@ final class FilmMap: NSObject {
         tips = Array(repeating: 0, count: flight.route.legs.count)
         opacities = Array(repeating: 1, count: flight.route.legs.count)
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
-        aim = FilmAim(stops: flight.stops.map(\.coordinate))
+        aim = FilmAim(stops: flight.stops)
         view = MKMapView(frame: CGRect(origin: .zero, size: size))
         super.init()
         view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
@@ -118,6 +122,9 @@ final class FilmMap: NSObject {
         let camera = aim.apple(film)
         if let shown = shownCamera, Self.same(shown, camera) { return }
         shownCamera = camera
+        #if DEBUG
+        shownMoves += 1
+        #endif
         let center = CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude)
         view.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: camera.distance, pitch: CGFloat(camera.pitch),
                                    heading: camera.heading), animated: false)
@@ -163,8 +170,8 @@ final class FilmMap: NSObject {
     }
 
     #if DEBUG
-    /// Where stop `index` lies on the screen by its coordinate alone, at sea level (the Mac proof compares it with
-    /// `point(ofStop:)`).
+    /// Where MapKit puts stop `index` on the screen by its coordinate alone, not its marker (the Mac proof compares it
+    /// with `point(ofStop:)`).
     func groundPoint(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
         let point = view.convert(stops[index].coordinate, toPointTo: view)
@@ -265,8 +272,11 @@ enum FilmStyle {
     static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
     /// Under the map while it draws its first picture.
     static let cover = Color(white: 0.07)
-    /// The title card and the closing titles grow with the text up to this size (`FilmEndCard`).
-    static let largestType = DynamicTypeSize.accessibility2
+    /// The title card and the closing titles grow with the text up to this size: both still fit under the film's buttons
+    /// on the smallest iPhone (second check 2.12.2026, N1: at the second size the closing titles were taller than it).
+    static let largestType = DynamicTypeSize.accessibility1
+    /// How far the film's buttons reach down, at most (`FilmControls`: 8 pt, then 44 pt grown to about 60): words below.
+    static let controlsClearance: CGFloat = 72
 }
 
 final class FilmStopAnnotation: NSObject, MKAnnotation {

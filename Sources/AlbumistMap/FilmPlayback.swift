@@ -20,13 +20,16 @@ public struct FilmPlayback: Sendable {
     public private(set) var aim: FilmAim
     /// The last frame's camera (the film's).
     private var lastCamera: FilmCamera?
+    /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
+    /// changed (`FilmPreloader.longestHold`).
+    private var heldView: FilmCamera?
 
     /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
     public init(_ flight: TripFlight, titleSince: Double? = nil) {
         self.flight = flight
         timeline = FilmTimeline(flight, titleSince: titleSince)
         preloader = FilmPreloader(flight.preloads)
-        aim = FilmAim(stops: flight.stops.map(\.coordinate))
+        aim = FilmAim(stops: flight.stops)
     }
 
     /// The film's time of the last frame.
@@ -41,12 +44,13 @@ public struct FilmPlayback: Sendable {
         let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy)
         var frame = flight.frame(at: time)
         if timeline.isWarm,
-           let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now)) {
+           let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {
             frame.camera = view
             isVisiting = true
         } else {
             isVisiting = false
         }
+        if !isVisiting || heldView != frame.camera { heldView = nil }
         lastCamera = frame.camera
         return frame
     }
@@ -64,7 +68,9 @@ public struct FilmPlayback: Sendable {
     /// still move.
     public mutating func measureAim(stop: Int, below: Double, height: Double, at now: Double) -> Bool {
         guard isVisiting, let shown = lastCamera else { return false }
-        return aim.measured(stop: stop, below: below, camera: shown, height: height, at: now) != .done
+        let holds = aim.measured(stop: stop, below: below, camera: shown, height: height, at: now) != .done
+        heldView = holds ? shown : nil
+        return holds
     }
 
     /// Stands still (`now`: the screen's time, for a pause before the first frame; `FilmTimeline.pause(at:)`).

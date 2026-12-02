@@ -239,7 +239,7 @@ struct FilmTimelineTests {
                 + "late 2, hitches 1, longest 120 ms",
             "map film iPhone at the start: low power -, warmth -; at the end: low power -, warmth -",
             "map film title card 0.0 s (warm-up 0 ms); waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1, "
-                + "no answer -; hidden map views drawn 0, undrawn 0, skipped 0",
+                + "no answer at first -; hidden map views drawn 0, undrawn 0, skipped 0",
             "map film parts: intro -; flight -; photo -; ending -",
         ])
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
@@ -288,7 +288,7 @@ struct FilmTimelineTests {
         #expect(measured.slowFrames == 2 && measured.hitches == 1 && measured.allowedRate == 30)
         #expect(measured.lines[1].hasSuffix("30 a second of 30 allowed, late 2, hitches 1, longest 150 ms"))
         #expect(measured.lines[2] == "map film iPhone at the start: low power yes, warmth fair; at the end: low power no, warmth serious")
-        #expect(measured.lines[3].contains("missing 0, no answer 1; "))
+        #expect(measured.lines[3].contains("missing 0, no answer at first 1; "))
         #expect(measured.lines[0].hasSuffix("closed before the end"))
         // Closed before the first frame: said so.
         #expect(FilmMeasurement(stops: 2).lines[0].hasSuffix("played 0.0 s, closed before it started"))

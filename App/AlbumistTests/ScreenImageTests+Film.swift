@@ -21,6 +21,9 @@ extension ScreenImageTests {
     /// Both cards are drawn at the device's size in each variant: every part of them on the screen and under the film's
     /// buttons, and the usual checks; the text stops growing at `FilmStyle.largestType`, so the one-line check measures
     /// it there. The closing titles over a light grey, as over snow or sand, where their dark band matters most.
+    ///
+    /// Second check, 2.12.2026 (N1): VoiceOver's frame of the title card was the whole screen, and at the second
+    /// accessibility size the closing titles filled the small iPhone, their time under the buttons.
     @Test(arguments: ScreenVariant.forThisRun)
     func filmTitlesFitTheScreen(_ variant: ScreenVariant) async throws {
         let facts = FilmFacts(days: 12, places: 9, photos: 1_284, highest: 2_518)
@@ -37,7 +40,8 @@ extension ScreenImageTests {
                                .background(Color(white: 0.85))),
                            expected: ["worldmap.film.end", "worldmap.film.again", "worldmap.film.done"]),
         ]
-        let fonts = ScreenRendering.lineFonts(variant, upTo: .accessibilityLarge)
+        // `FilmStyle.largestType` (accessibility1) is UIKit's accessibilityMedium.
+        let fonts = ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)
         for card in cards {
             let shown = try await ScreenRendering.render(card.view, variant, model: AppModel(), expecting: card.expected)
             defer { shown.close() }

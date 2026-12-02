@@ -34,8 +34,8 @@ final class FilmPictures {
     @ObservationIgnored private var loads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private(set) var asked = 0
     @ObservationIgnored private(set) var sharp = 0
-    /// Stops whose photo Photos did not give in time (`CoverFetch.noAnswer`): asked once more, then shown without it
-    /// (second check 2.12.2026, M1: counted nowhere before, and never asked again for the stop playing).
+    /// Stops whose photo Photos did not give in time (`CoverFetch.noAnswer`): asked once more, then the stop's next best
+    /// photo (second check 2.12.2026, M1: counted nowhere before, and never asked again for the stop playing).
     @ObservationIgnored private(set) var unanswered: Set<Int> = []
 
     /// The round photo's side on the map, in points.

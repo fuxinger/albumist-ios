@@ -37,6 +37,10 @@ public struct FilmPreloader: Sendable {
     /// A frame later than this after the one before: the screen stood still, and that time does not count as a view's
     /// (the Mac proof, 2.12.2026: building the map held the screen 2.2 s, and the first view was left undrawn).
     public static let standstill = 0.25
+    /// The time the map stays on a view for the aim (`FilmAim`: a marker settling, the map drawing the camera the aim
+    /// changed) does not count as the view's, up to this much (second check 2.12.2026, N3: with a map taking 1.2 s a
+    /// picture, views it had drawn timed out, and fewer of the next flight's views were loaded).
+    public static let longestHold = 2.0
 
     public let windows: [FilmPreload]
     /// Views the map had drawn when the hidden map moved on, views it left undrawn after `longestView`, and views it
@@ -52,6 +56,8 @@ public struct FilmPreloader: Sendable {
     private var step = 0
     private var since = 0.0
     private var lastNow: Double?
+    /// How long the aim held the current view so far, of `longestHold`.
+    private var heldFor = 0.0
 
     public init(_ windows: [FilmPreload]) {
         self.windows = windows.filter { !$0.views.isEmpty }
@@ -59,8 +65,10 @@ public struct FilmPreloader: Sendable {
 
     /// The camera the hidden map shows at the film's `time` and the screen's `now` instead of the film's own, or nil
     /// outside the windows. `drawn`: the map has drawn everything since the camera last moved. `left`: the most the
-    /// film still waits for the map (`FilmTimeline.waitLeft`), nil while it does not wait yet.
-    public mutating func camera(at time: Double, now: Double, drawn mapDrawn: Bool, left: Double? = nil) -> FilmCamera? {
+    /// film still waits for the map (`FilmTimeline.waitLeft`), nil while it does not wait yet. `hold`: the view the
+    /// aim keeps the map on, if any (`FilmPlayback.measureAim`).
+    public mutating func camera(at time: Double, now: Double, drawn mapDrawn: Bool, left: Double? = nil,
+                                hold: FilmCamera? = nil) -> FilmCamera? {
         defer { lastNow = now }
         guard let current = windows.firstIndex(where: { time >= $0.start && time <= $0.reveal }) else {
             window = nil
@@ -72,8 +80,15 @@ public struct FilmPreloader: Sendable {
             order = Array(views.indices)
             step = 0
             since = now
+            heldFor = 0
         } else {
-            if let last = lastNow, now - last > Self.standstill { since += now - last }
+            if let last = lastNow, now - last > Self.standstill {
+                since += now - last
+            } else if let last = lastNow, let hold, hold == views[order[step]], heldFor < Self.longestHold {
+                let held = min(now - last, Self.longestHold - heldFor)
+                heldFor += held
+                since += held
+            }
             move(now: now, drawn: mapDrawn, left: left, views: views)
         }
         return views[order[step]]
@@ -89,6 +104,7 @@ public struct FilmPreloader: Sendable {
             skipped += last - step
             step = last
             since = now
+            heldFor = 0
         } else if (mapDrawn && shown >= Self.shortestView) || shown >= Self.longestView {
             if mapDrawn {
                 drawn += 1
@@ -101,6 +117,7 @@ public struct FilmPreloader: Sendable {
             }
             step += 1
             since = now
+            heldFor = 0
         }
     }
 

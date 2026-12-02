@@ -50,7 +50,9 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var lowPowerAtEnd: Bool?
     public var warmthAtStart: String?
     public var warmthAtEnd: String?
-    /// Stops whose photo Photos did not give in time, even when asked a second time.
+    /// Stops whose photo Photos did not give in time at first: asked once more, then the stop's next best photo. Counted
+    /// also when that came (second check 2.12.2026, N5): how often Photos was busy, not what the film missed
+    /// (`photosMissing`).
     public var photosNoAnswer: Int?
     /// How long the film stood at its first frame until the screen ran smoothly (building Apple's map), milliseconds;
     /// its frames are not counted above.
@@ -149,7 +151,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 + "at the end: low power \(Self.yesNo(lowPowerAtEnd)), warmth \(warmthAtEnd ?? "-")",
             "map film title card \(Self.seconds(titleCard)) s (warm-up \(warmUp) ms); waits for the map \(waits) "
                 + "(\(Self.seconds(waited)) s), shown undrawn \(waitsTimedOut); photos \(photosSharp) sharp of \(photosAsked), "
-                + "missing \(photosMissing), no answer \(photosNoAnswer.map(String.init) ?? "-"); "
+                + "missing \(photosMissing), no answer at first \(photosNoAnswer.map(String.init) ?? "-"); "
                 + "hidden map views drawn \(preloadDrawn), undrawn \(preloadUndrawn), skipped \(preloadSkipped)",
             "map film parts: " + FilmPart.allCases.map { part in
                 guard let counts = parts[part.rawValue], counts.played > 0 else { return "\(part.rawValue) -" }

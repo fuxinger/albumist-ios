@@ -325,6 +325,19 @@ class TestFlightWiringTests(unittest.TestCase):
         nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
         self.assertIn("uses: ./.github/workflows/sanitize.yml", nightly)
 
+    def test_fast_gate_owner_switch_only_with_his_words(self):
+        # The owner's switch (his decision of 2.12.2026, 19:03: "Bau sofort einen Schalter ein"; 19:05: only on
+        # demand): only the fast gate's path check (fast_gate.py) yields, and only to his own words of at least 20
+        # characters, read through env (never written into the script). Every test of the fast gate still runs.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn("owner_word", workflow_inputs(text))
+        self.assertEqual(text.count("inputs.owner_word"), 1)
+        self.assertIn("OWNER_WORD: ${{ inputs.owner_word }}", text)
+        self.assertIn('if [ "${#OWNER_WORD}" -ge 20 ]; then', text)
+        self.assertIn("python3 .github/scripts/fast_gate.py check", text)
+        self.assertEqual(job_field(text, "ui-fast", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
+
     def test_nothing_skips_the_tests_before_an_upload(self):
         # G5-02/G6-02: the owner decided on 17.11. to remove the emergency input "force", which
         # uploaded a TestFlight build without running any test. No workflow has an input or a

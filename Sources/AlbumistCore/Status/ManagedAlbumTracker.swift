@@ -290,8 +290,9 @@ public struct OverrideSet: Sendable {
 
     /// How many of `assets` may go into `album` for the suggestion `source` (`mayAdd` both
     /// ways), counted by the decisions rather than photo by photo: each intersection walks the
-    /// smaller side, so a suggestion of 50,000 photos costs about what it did before the
-    /// decisions were counted (second check of A101, Fable M-1).
+    /// smaller side, so the cost follows the smaller of the two counts and no string is built
+    /// per photo (second check of A101, Fable M-1: 20,000 photos 0.4 ms instead of 21 ms; with
+    /// 2,000 ignored photos, 50,000 cost about 5 ms).
     public func countAddable(_ assets: Set<AssetID>, toAlbum album: CollectionID, source: AlbumistID) -> Int {
         var barred: Set<AssetID> = []
         for decided in [takenOut(of: album), neverAddInSource[source] ?? [], ignoredAssets, excludedAssets] where !decided.isEmpty {

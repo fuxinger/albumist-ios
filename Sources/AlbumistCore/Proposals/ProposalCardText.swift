@@ -202,15 +202,16 @@ public enum ProposalOutcome: Equatable, Sendable {
     /// and puts it below the root folder. A name typed but not stored yet may be passed as
     /// `userTitle` too: blank is no name (`UserTitle.stored`). The photos an album of the user's
     /// gets are those the planner adds: not one the user took out of the suggestion (`removed`),
-    /// nor one `overrides` keep out of the album or the suggestion (`OverrideSet.mayAdd`).
+    /// nor one `overrides` keep out of the album or the suggestion (`OverrideSet.mayAdd`). With
+    /// the album out of reach, a count that never names fewer (`UserAlbums.missing`).
     public init(proposal: AlbumProposal, decision: ProposalDecision, userTitle: String?, match: MatchResult?,
                 inventory: CollectionInventory, removed: Set<AssetID> = [], overrides: OverrideSet = OverrideSet(),
                 rootFolderTitle: String = "") {
         let name = userTitle.flatMap(UserTitle.stored)
         let root = OrganizationPlanner(rootFolderTitle: rootFolderTitle).rootFolderTitle
         func folder(_ path: [String]?) -> [String] { (root.isEmpty ? [] : [root]) + (path ?? proposal.folderPath) }
-        let albums = UserAlbums(inventory: inventory, match: match, members: proposal.assetIDs.subtracting(removed),
-                                overrides: overrides, source: proposal.id)
+        let albums = UserAlbums(inventory: inventory, match: match, photos: proposal.assetIDs,
+                                members: proposal.assetIDs.subtracting(removed), overrides: overrides, source: proposal.id)
 
         switch decision {
         case .undecided, .reject:
@@ -239,6 +240,9 @@ public enum ProposalOutcome: Equatable, Sendable {
     private struct UserAlbums {
         var inventory: CollectionInventory
         var match: MatchResult?
+        /// Every photo of the suggestion, as the match counted them.
+        var photos: Set<AssetID>
+        /// `photos` without those the user took out of the suggestion.
         var members: Set<AssetID>
         var overrides: OverrideSet
         var source: AlbumistID
@@ -253,18 +257,20 @@ public enum ProposalOutcome: Equatable, Sendable {
         /// stays out, so the card never says "2 Fotos ergänzen" for a plan that adds none (second
         /// check of A101, N-1).
         ///
-        /// Without the album at hand (limited access, a sync), as the match measured it: only a
-        /// photo taken out of this album by hand is surely not in it. An ignored one may be in
-        /// it, and leaving it out too would subtract it twice and could say "Schon in deinem
-        /// Album" for an album that lacks a photo (Fable K-1): rather one too many until the
-        /// album is back than a false "fertig".
+        /// Without the album at hand (limited access, a sync), as the match measured it: every
+        /// photo of the suggestion the album did not hold, as the match counted all of them,
+        /// less those taken out of this album by hand, which are not in it. One ignored or taken
+        /// out of the suggestion may be in the album, and leaving it out too would subtract it
+        /// twice and could say "Schon in deinem Album" for an album that lacks a photo (Fable K-1,
+        /// R2-1): rather one too many until the album is back than a false "fertig". The plan
+        /// adds nothing to an album out of reach.
         func missing(in id: CollectionID) -> Int {
             if let album = inventory[id] {
                 return overrides.countAddable(members.subtracting(album.assetIDs), toAlbum: id, source: source)
             }
             let candidate = ([match?.best].compactMap { $0 } + (match?.alternatives ?? [])).first { $0.albumID == id }
-            let takenOut = members.intersection(overrides.takenOut(of: id)).count
-            return max(0, members.count - takenOut - (candidate?.metrics.intersection ?? 0))
+            let takenOut = photos.intersection(overrides.takenOut(of: id)).count
+            return max(0, photos.count - takenOut - (candidate?.metrics.intersection ?? 0))
         }
 
         func existing(_ id: CollectionID, title: String? = nil, adds: Bool) -> ProposalOutcome {

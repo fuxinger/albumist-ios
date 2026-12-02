@@ -130,6 +130,23 @@ extension AlbumChoiceTests {
         #expect(Self.onTheCard(outOfReach, overrides: overrides) == .addsTo(album: Self.toskana, title: "Toskana", newPhotos: 1))
     }
 
+    /// The same for a photo the user took out of the suggestion (Fable R2-1): it may still be in
+    /// the album. "Toskana" holds 15 of the 16, among them "f14", which the user took out of the
+    /// suggestion; one photo is missing, and the card says so with the album at hand or not.
+    @Test func aPhotoTakenOutOfTheSuggestionInTheAlbumIsNoFalseDoneOutOfReach() {
+        let proposal = Card.florence().proposal
+        let album = CollectionSnapshot(id: Self.toskana, title: "Toskana", assetIDs: Set((0..<15).map { AssetID("f\($0)") }))
+        let match = Card.match(proposal, .extendable, best: Card.candidate(Self.toskana, "Toskana", proposal: 16, albumCount: 15, shared: 15))
+        let overrides = OverrideSet([UserOverride(scope: .assetInSource(AssetID("f14"), proposal.id), decision: .neverAdd)])
+        let florence = Card.Matched(proposal: proposal, match: match, inventory: CollectionInventory([album]))
+        #expect(Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides) == 1)
+        for inventory in [florence.inventory, CollectionInventory()] {
+            let card = ProposalCardText(proposal: proposal, decision: .extendExisting(Self.toskana), userTitle: nil, match: match,
+                                        inventory: inventory, removed: [AssetID("f14")], overrides: overrides).outcome
+            #expect(card == .addsTo(album: Self.toskana, title: "Toskana", newPhotos: 1), "\(inventory.collections.count) albums")
+        }
+    }
+
     /// The other side of it: an ignored photo that is not in the album counts until the album is
     /// back, one too many rather than a false "fertig"; with the album at hand the number is the
     /// plan's again.
@@ -167,8 +184,10 @@ extension AlbumChoiceTests {
     /// cases against the planner; 200 seeded ones stay here, also as the check that counting by
     /// the decisions, `OverrideSet.countAddable`, counts as `mayAdd` does): "Toskana" holds a
     /// random part of "Florenz" and other photos; photos are taken out of it by hand (only those
-    /// not in it), out of the suggestion, ignored or left out of the analysis, at random. With
-    /// the album out of reach, the card never names fewer than the plan adds once it is back.
+    /// not in it), out of the suggestion, ignored or left out of the analysis, at random. The
+    /// card and the sheet get the photos taken out of the suggestion as `removed`, as the app
+    /// passes them (Fable R2-1). With the album out of reach, the card never names fewer than
+    /// the plan adds once it is back.
     @Test func theCardCountsAsThePlanForAnyMix() {
         var random = SeededRandom(seed: 101)
         let proposal = Card.florence().proposal
@@ -190,6 +209,10 @@ extension AlbumChoiceTests {
                 }
             }
             let overrides = OverrideSet(decided)
+            let removed = Set(decided.compactMap { override -> AssetID? in
+                if case .assetInSource(let photo, _) = override.scope { return photo }
+                return nil
+            })
             let album = CollectionSnapshot(id: Self.toskana, title: "Toskana", assetIDs: held.union(Card.ids("other", 5)))
             let match = Card.match(proposal, .extendable,
                                    best: Card.candidate(Self.toskana, "Toskana", proposal: 16, albumCount: held.count + 5, shared: held.count))
@@ -198,14 +221,14 @@ extension AlbumChoiceTests {
             for decision in decisions {
                 let planned = Self.planned(florence, decision, overrides: overrides)
                 let card = ProposalCardText(proposal: proposal, decision: decision, userTitle: nil, match: match,
-                                            inventory: florence.inventory, overrides: overrides).outcome
+                                            inventory: florence.inventory, removed: removed, overrides: overrides).outcome
                 let away = ProposalCardText(proposal: proposal, decision: decision, userTitle: nil, match: match,
-                                            inventory: outOfReach.inventory, overrides: overrides).outcome
+                                            inventory: outOfReach.inventory, removed: removed, overrides: overrides).outcome
                 #expect(Self.added(card) == planned, "round \(round), \(decision)")
                 #expect(Self.added(away) >= planned, "round \(round), \(decision)")
             }
             let sheet = AlbumChoice.photosAdded(to: Self.toskana, proposal: proposal, match: match, inventory: florence.inventory,
-                                                removed: [], overrides: overrides)
+                                                removed: removed, overrides: overrides)
             #expect(sheet == Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides), "round \(round)")
         }
     }

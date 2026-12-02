@@ -34,6 +34,8 @@ public enum LibraryStatus {
         public var standInAlbum = 0
         /// In an own album that fits a suggestion the user dismissed.
         public var dismissedAlbum = 0
+        /// In an album that fits a country while "Länder als eigene Alben" is off (E30-23).
+        public var withheldAlbum = 0
         /// Albumist put the photo into an album for this area.
         public var byAlbumist = 0
         /// Taken where the user lives: no place album.
@@ -47,7 +49,8 @@ public enum LibraryStatus {
         /// album 800, stand-in album 620, dismissed suggestion 0, Albumist 0; not counted home
         /// 1354, no album 12".
         public var line: String {
-            "sorted per area by own album \(ownAlbum), stand-in album \(standInAlbum), dismissed suggestion \(dismissedAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
+            "sorted per area by own album \(ownAlbum), stand-in album \(standInAlbum), dismissed suggestion \(dismissedAlbum), "
+                + "country album without suggestion \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
         }
     }
 
@@ -65,7 +68,7 @@ public enum LibraryStatus {
     }
 
     /// Where an album that fits a photo came from.
-    private enum Source: Int { case own, standIn, dismissed }
+    private enum Source: Int { case own, standIn, dismissed, withheld }
 
     /// A photo analysed before "Themen" or "Dokumente" was turned on has no labels yet: neither
     /// area is known for it until the next run gave them (`DerivedLibraryStatus.labelsMissing`).
@@ -164,6 +167,13 @@ public enum LibraryStatus {
             if isUncertain(by) { uncertainIn[s.area, default: []].formUnion(s.assetIDs) }
             note(fittingAlbums(snapshot?.matches[by.id], kind: by.kind, title: by.title), .standIn, s.area, s.assetIDs)
         }
+        // A country while "Länder als eigene Alben" is off (E30-23): only a photo in an album that
+        // fits it counts for it, as sorted. Albumist makes no album for the others, so they do
+        // not count (as a country with too few photos).
+        for p in snapshot?.withheld ?? [] {
+            suggestionReads += 1
+            note(fittingAlbums(snapshot?.matches[p.id], kind: p.kind, title: p.title), .withheld, p.kind.area, p.assetIDs)
+        }
 
         let resolver = OrganizationStatusResolver(primaryAreas: settings.primaryAreas)
         let mediaTypes = MediaTypeClassifier()
@@ -187,7 +197,8 @@ public enum LibraryStatus {
             for area in settings.enabledAreas {
                 var a = AreaFacts()
                 let byAlbumist = organizedByAlbumist[area]?.contains(f.id) ?? false
-                let hasAlbum = byAlbumist || (albumIn[area]?.contains(f.id) ?? false)
+                let inWithheldAlbum = fitting[.withheld]?[area]?[f.id].map { !$0.isDisjoint(with: f.albumIDs) } ?? false
+                let hasAlbum = byAlbumist || inWithheldAlbum || (albumIn[area]?.contains(f.id) ?? false)
                 var notCounted: WritableKeyPath<Reasons, Int>?
                 switch area {
                 case .places:
@@ -239,7 +250,7 @@ public enum LibraryStatus {
                 }
                 a.proposed = proposedIn[area]?.contains(f.id) ?? false
                 a.uncertain = uncertainIn[area]?.contains(f.id) ?? false
-                let source = [Source.own, .standIn, .dismissed].first { source in
+                let source = [Source.own, .standIn, .dismissed, .withheld].first { source in
                     guard let albums = fitting[source]?[area]?[f.id] else { return false }
                     return !albums.isDisjoint(with: f.albumIDs)
                 }
@@ -261,6 +272,7 @@ public enum LibraryStatus {
                     case .own: reasons.ownAlbum += 1
                     case .standIn: reasons.standInAlbum += 1
                     case .dismissed: reasons.dismissedAlbum += 1
+                    case .withheld: reasons.withheldAlbum += 1
                     }
                 }
             }
@@ -315,7 +327,7 @@ public enum LibraryStatus {
         guard let snapshot else { return [:] }
         var areaOf: [AlbumistID: OrganizationArea] = [:]
         for s in snapshot.standIns { if let dropped = s.dropped { areaOf[dropped] = s.area } }
-        for p in snapshot.dismissed + snapshot.proposals { areaOf[p.id] = p.kind.area }
+        for p in snapshot.withheld + snapshot.dismissed + snapshot.proposals { areaOf[p.id] = p.kind.area }
         var result: [OrganizationArea: Set<AssetID>] = [:]
         for state in managed {
             guard let album = inventory[state.albumID] else { continue }

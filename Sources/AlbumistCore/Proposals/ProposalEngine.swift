@@ -61,9 +61,15 @@ public struct ProposalEngine: Sendable {
         let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
         var result: [AlbumProposal] = []
         var standIns: [StandIn] = []
+        var withheld: [AlbumProposal] = []
         let areas = settings.enabledAreas
         if stop() { return none }
-        if areas.contains(.places) { result += placeProposals(usable, profile: profile) }
+        if areas.contains(.places) {
+            result += placeProposals(usable, profile: profile)
+            // "Länder als eigene Alben" off (E30-23): the countries are worked out all the same, so
+            // that an album the user or Albumist has for one keeps its photos sorted.
+            if !settings.places.includesCountries { withheld = placeProposals(usable, profile: profile, levels: [.country]) }
+        }
         if stop() { return none }
         if areas.contains(.trips) { result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, routineVisits: &standIns) }
         if stop() { return none }
@@ -100,13 +106,16 @@ public struct ProposalEngine: Sendable {
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
-                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes)
+                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
     }
 
     // MARK: Places (4.1)
 
-    func placeProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
-        let levels = settings.places.levels.sorted()
+    /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
+    /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
+    /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
+    func placeProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile(), levels wanted: [PlaceLevel]? = nil) -> [AlbumProposal] {
+        let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
         for f in facts {
@@ -150,12 +159,14 @@ public struct ProposalEngine: Sendable {
                 keptByName[identity] = key
             }
         }
-        let base = labels.folder(for: .places)
+        let cities = cityMinimum(profile)
         return groups.compactMap { key, value -> AlbumProposal? in
-            guard profile.shots(in: value.assets) >= settings.places.minPhotos, let name = displayName(value.components, level: key.level) else { return nil }
-            var path = [base]
+            let minimum = key.level == .locality ? cities : settings.places.minPhotos
+            guard profile.shots(in: value.assets) >= minimum, let name = displayName(value.components, level: key.level) else { return nil }
+            var path = [labels.folder(for: .trips)]
+            if key.level >= .country, let country = displayName(value.components, level: .country) { path.append(country) }
             if settings.places.hierarchical {
-                for parent in levels where parent < key.level {
+                for parent in levels where parent > .country && parent < key.level {
                     if let n = displayName(value.components, level: parent) { path.append(n) }
                 }
             }
@@ -170,10 +181,36 @@ public struct ProposalEngine: Sendable {
                 assetIDs: value.assets,
                 reliability: disputed ? .uncertain : .certain,
                 reasons: [.photosInPlace(count: value.assets.count, place: name)] + (disputed ? [.disputedArea(place: name)] : []),
-                placeKeys: keysOf[key] ?? [key]
+                placeKeys: keysOf[key] ?? [key],
+                madeOfTrips: false
             )
         }
         .sorted { $0.id.rawValue < $1.id.rawValue }
+    }
+
+    /// Photos a town needs for an album of its own (E30-23, "nur für Städte mit genug Fotos"):
+    /// `PlaceSettings.cityMinPhotos`, in a large library 1 in 1,000 photos. A stopover or a town
+    /// passed through leaves too few; a town seen on one trip only is that trip's album anyway
+    /// (curation rule 2). `CityAlbumThresholdTests` shows what the number leaves.
+    func cityMinimum(_ profile: LibraryProfile) -> Int {
+        LibraryProfile.scaled(settings.places.cityMinPhotos, perMille: 1, of: profile.photoCount)
+    }
+
+    /// The folder of a trip or of a place's trips (E30-23): the country with most of `places`,
+    /// the one visited first when two have as many ("Portugal & Spanien" lies in "Portugal" when
+    /// most photos were taken there). Nil when no country is known.
+    static func folderCountry(_ places: [PlaceComponents]) -> String? {
+        var counts: [String: (name: String, count: Int, first: Int)] = [:]
+        for (index, place) in places.enumerated() {
+            guard let name = place.name(at: .country), !name.isEmpty else { continue }
+            counts[PlaceKey.normalize(name), default: (name, 0, index)].count += 1
+        }
+        return counts.values.min { a, b in a.count != b.count ? a.count > b.count : a.first < b.first }?.name
+    }
+
+    /// "Reisen" with the folder of the country where most of `places` lie ("Reisen › Thailand").
+    func tripFolder(_ places: [PlaceComponents]) -> [String] {
+        [labels.folder(for: .trips)] + (Self.folderCountry(places).map { [$0] } ?? [])
     }
 
     private func displayName(_ c: PlaceComponents, level: PlaceLevel) -> String? {
@@ -233,12 +270,8 @@ public struct ProposalEngine: Sendable {
             let zones = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { finder.zone(of: $0.gpsPlace, at: $0.asset.usableLocation) } }
             let timeZone = zones.first ?? calendar.timeZone
             let formatter = DateRangeFormatter(language: settings.titleLanguage, timeZone: timeZone, endTimeZone: zones.last)
-            var path = [labels.folder(for: .trips)]
-            if settings.trips.folderPerYear {
-                var cal = calendar
-                cal.timeZone = timeZone
-                path.append(String(cal.component(.year, from: trip.start)))
-            }
+            // One folder per country, the trips in it (E30-23; the year folders before).
+            let path = tripFolder(places)
             let placeLabel = name ?? labels.unknownPlace
             drafts.append(Draft(trip: trip, name: placeLabel, key: key, country: country, places: places, formatter: formatter, path: path,
                                 title: renderTripTitle(placeLabel, country: country, places: places, trip: trip, formatter: formatter, precise: false)))
@@ -280,7 +313,7 @@ public struct ProposalEngine: Sendable {
             let firstVisit = destination.members.compactMap { byID[$0]?.asset.creationDate }.min()
             let (name, key, _) = Self.primaryPlaceName(places, kind: .shortTrip, labels: labels,
                                                        isHome: { home.isHome($0, at: firstVisit) })
-            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name else { continue }
+            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name, gathersAlbum(key) else { continue }
             let id = AlbumistID.stable("trip-place", key?.description ?? destination.anchor)
             guard made.insert(id).inserted else { continue }
             result.append(collection(id: id, name: name, key: key, members: destination.members, facts: byID))
@@ -298,7 +331,7 @@ public struct ProposalEngine: Sendable {
         // do not count: two afternoons in Innsbruck made three albums of the same 40 photos.
         var tripsPerPlace: [PlaceKey: [Draft]] = [:]
         for d in drafts where d.trip.kind != .dayTrip { if let key = d.key { tripsPerPlace[key, default: []].append(d) } }
-        for (key, repeated) in tripsPerPlace where repeated.count >= 2 {
+        for (key, repeated) in tripsPerPlace where repeated.count >= 2 && gathersAlbum(key) {
             let id = AlbumistID.stable("trip-place", key.description)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
@@ -319,7 +352,15 @@ public struct ProposalEngine: Sendable {
         )
     }
 
-    /// The album of a place visited on several trips: "Tegernsee", with when and how often.
+    /// Whether the trips to the place with `key` get an album of that place. Not a country while
+    /// "Länder als eigene Alben" is off (E30-23): two trips to Thailand are two albums in the
+    /// folder "Thailand", not one album with both.
+    private func gathersAlbum(_ key: PlaceKey?) -> Bool {
+        key?.level != .country || settings.places.includesCountries
+    }
+
+    /// The album of a place visited on several trips: "Tegernsee", with when and how often, in
+    /// the folder of its country under "Reisen" (E30-23).
     private func collection(id: AlbumistID, name: String, key: PlaceKey?, members: [AssetID], facts: [AssetID: AssetFacts]) -> AlbumProposal {
         let assets = Set(members)
         let dates = members.compactMap { facts[$0]?.asset.creationDate }
@@ -336,11 +377,12 @@ public struct ProposalEngine: Sendable {
             id: id,
             kind: .placeCollection(key?.level ?? .locality),
             title: name,
-            folderPath: [labels.folder(for: .trips)],
+            folderPath: tripFolder(members.compactMap { facts[$0]?.gpsPlace }),
             assetIDs: assets,
             reliability: .likely,
             reasons: reasons,
-            placeKeys: key.map { [$0] } ?? []
+            placeKeys: key.map { [$0] } ?? [],
+            madeOfTrips: true
         )
     }
 

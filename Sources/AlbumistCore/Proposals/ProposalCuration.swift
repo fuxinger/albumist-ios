@@ -48,12 +48,19 @@ public struct Suggestions: Sendable {
     /// Frequent places left out as the user's home (review P1-10, `ProposalEngine.withoutHome`):
     /// their photos are not counted as unsorted for "Häufige Orte".
     public var homePlaces: Set<AlbumistID> = []
+    /// The countries while "Länder als eigene Alben" is off (E30-23): never shown, never made.
+    /// An album that fits one (the user's own "Italien", or one Albumist made before the switch
+    /// came) keeps its photos sorted; a photo in no such album does not count for them
+    /// (`LibraryStatus`), so turning countries off leaves no photo unsorted for good.
+    public var withheld: [AlbumProposal] = []
 
-    public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = []) {
+    public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = [],
+                withheld: [AlbumProposal] = []) {
         self.open = open
         self.dismissed = dismissed
         self.standIns = standIns
         self.homePlaces = homePlaces
+        self.withheld = withheld
     }
 }
 
@@ -101,14 +108,11 @@ extension ProposalEngine {
                  users: Set<AlbumistID> = []) -> [AlbumProposal] {
         let tripFolder = labels.folder(for: .trips)
         func isPlaceAlbum(_ p: AlbumProposal) -> Bool {
-            if case .placeCollection = p.kind { return p.folderPath.first != tripFolder }
+            if case .placeCollection = p.kind { return !p.isMadeOfTrips(legacyTripFolder: tripFolder) }
             return false
         }
-        /// The album of the trips to a place ("Reisen"), shown in the place's area.
-        func isVisitsAlbum(_ p: AlbumProposal) -> Bool {
-            if case .placeCollection = p.kind { return p.folderPath.first == tripFolder }
-            return false
-        }
+        /// The album of the trips to a place, shown in the place's area.
+        func isVisitsAlbum(_ p: AlbumProposal) -> Bool { p.isMadeOfTrips(legacyTripFolder: tripFolder) }
         func isTheme(_ p: AlbumProposal) -> Bool {
             if case .imageCategory = p.kind { return true }
             return false

@@ -2526,7 +2526,7 @@ final class AppModel {
 
     // MARK: Places the user is often at
 
-    /// A trip, or the album that gathers several trips to one place ("Reisen › Garmisch"):
+    /// A trip, or the album that gathers several trips to one place ("Reisen › Deutschland › Garmisch"):
     /// the suggestions where "Keine Reise, hier bin ich öfter" makes sense. Like the trip
     /// workshop, only while Albumist has not made the album yet: an album that exists would
     /// lose the trips it stands for.
@@ -2534,7 +2534,7 @@ final class AppModel {
         let tripFolder = Labels(settings.titleLanguage).folder(for: .trips)
         switch proposal.kind {
         case .trip: break
-        case .placeCollection where proposal.folderPath.first == tripFolder: break
+        case .placeCollection where proposal.isMadeOfTrips(legacyTripFolder: tripFolder): break
         default: return false
         }
         return !managedAlbums.contains { $0.allSourceIDs.contains(proposal.id) }

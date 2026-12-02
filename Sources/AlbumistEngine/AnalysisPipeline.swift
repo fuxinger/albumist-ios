@@ -2432,12 +2432,24 @@ public actor AnalysisPipeline {
         // decided on stays, even when the full analysis would not make it any more (review
         // minor: a decision must not lose its suggestion).
         var keptMatches: [AlbumistID: MatchResult] = [:]
+        var keptEarly = Set<AlbumistID>()
         if !early, let previous = try await latestProposals(), previous.isEarly,
            let decided = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
             for p in previous.proposals where !present.contains(p.id) && (decided[p.id] ?? .undecided) != .undecided {
                 suggestions.open.append(p)
+                keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
+            }
+        }
+        // One name in one area also beside what the user chose before (I-11): those keep their
+        // names, a new suggestion of the same name is numbered.
+        let chosenBefore = Set(held.map(\.id)).union(keptEarly)
+        if !chosenBefore.isEmpty {
+            var placeOf: [AssetID: PlaceComponents]?
+            suggestions.distinguishTitles(keeping: chosenBefore) { id in
+                if placeOf == nil { placeOf = Dictionary(facts.compactMap { f in f.gpsPlace.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first }) }
+                return placeOf?[id]
             }
         }
         let tripSets = trips.map { Set($0.allAssetIDs) }

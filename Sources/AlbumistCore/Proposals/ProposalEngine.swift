@@ -92,12 +92,18 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         // Curated before rejections are taken out: a trip the user said no to still stands for
         // its country, which would otherwise come back as the same photos under another name.
-        let kept = curated(result, home: home, standIns: &standIns, users: users.union(named))
+        // One name in one area, one album (I-11): what curation left under one name is told
+        // apart by where its photos were taken (looked up only then).
+        var placeOf: [AssetID: PlaceComponents]?
+        let kept = Self.distinctTitles(curated(result, home: home, standIns: &standIns, users: users.union(named))) { id in
+            if placeOf == nil { placeOf = Dictionary(usable.compactMap { f in f.gpsPlace.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first }) }
+            return placeOf?[id]
+        }
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
-                           standIns: Self.resolved(standIns, kept: Set(kept.map(\.id))), homePlaces: notHome.homes)
+                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes)
     }
 
     // MARK: Places (4.1)

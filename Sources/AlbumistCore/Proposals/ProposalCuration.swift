@@ -71,7 +71,11 @@ public struct Suggestions: Sendable {
 /// 3. Of two suggestions with (nearly) the same photos, the more telling one stays: a named
 ///    place, then a trip, then a place album (the more specific level first: the user chose
 ///    towns), then the album of a repeatedly visited place, then documents, screenshots,
-///    themes, and last a place still waiting for a name.
+///    themes, and last a place still waiting for a name. Under one name in one area two
+///    suggestions are one album to the user: then the less telling one's photos need only be
+///    mostly in the other, and the album of the visits to a place gives way to that place's
+///    own album (Fuchs' iPhone 2.12.2026, I-11: a town twice under "Länder und Orte").
+///    Different photos under one name are told apart in the name (`distinctTitles`).
 /// Years, months, media types, messengers and people are left as they are: they are opt-in,
 /// and the user asked for exactly that view.
 extension ProposalEngine {
@@ -98,6 +102,11 @@ extension ProposalEngine {
         let tripFolder = labels.folder(for: .trips)
         func isPlaceAlbum(_ p: AlbumProposal) -> Bool {
             if case .placeCollection = p.kind { return p.folderPath.first != tripFolder }
+            return false
+        }
+        /// The album of the trips to a place ("Reisen"), shown in the place's area.
+        func isVisitsAlbum(_ p: AlbumProposal) -> Bool {
+            if case .placeCollection = p.kind { return p.folderPath.first == tripFolder }
             return false
         }
         func isTheme(_ p: AlbumProposal) -> Bool {
@@ -180,10 +189,17 @@ extension ProposalEngine {
                 }
             }
             let isUsersPlace = p.kind == .frequentPlace && users.contains(p.id)
+            let name = AlbumTitle.normalized(p.title)
             let duplicate = shared.filter { kept, count in
-                if isUsersPlace && isPlace(list[kept]) { return false }
-                let larger = max(p.assetIDs.count, list[kept].assetIDs.count)
-                return Double(count) >= Double(larger) * Self.sameAlbumShare
+                let other = list[kept]
+                if isUsersPlace && isPlace(other) { return false }
+                // The visits to a place are in its own album too, nearby photos aside (I-11).
+                if isVisitsAlbum(p) && isPlaceAlbum(other) && !Set(other.placeKeys).isDisjoint(with: p.placeKeys) { return true }
+                // One name in one area is one album to the user: the photos of the less telling
+                // one need only be mostly in the other (I-11: 632 of a town's 734 photos).
+                let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name
+                let base = sameName ? p.assetIDs.count : max(p.assetIDs.count, other.assetIDs.count)
+                return Double(count) >= Double(base) * Self.sameAlbumShare
             }.max { ($0.value, $1.key) < ($1.value, $0.key) }
             if let duplicate {
                 dropped.insert(offset)
@@ -213,18 +229,108 @@ extension ProposalEngine {
 
     /// Stand-ins point at a suggestion that is kept: one that was itself left out (a routine
     /// visit's place album with the same photos as a town) hands its photos on to the one kept
-    /// for it. Stand-ins that lead nowhere are dropped.
-    static func resolved(_ standIns: [StandIn], kept: Set<AlbumistID>) -> [StandIn] {
+    /// for it. Stand-ins that lead nowhere are dropped, and each names only photos its album
+    /// holds: a routine visit's photos in a village nearby are not in the town's album, and
+    /// counted as waiting for it they would never count as sorted (I-11, `LibraryStatus`).
+    static func resolved(_ standIns: [StandIn], kept: [AlbumProposal]) -> [StandIn] {
+        let byID = Dictionary(kept.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var next: [AlbumistID: AlbumistID] = [:]
         for s in standIns { if let dropped = s.dropped, next[dropped] == nil { next[dropped] = s.suggestion } }
         return standIns.compactMap { s in
             var s = s
             var hops = 0
-            while !kept.contains(s.suggestion), let further = next[s.suggestion], hops < 8 {
+            while byID[s.suggestion] == nil, let further = next[s.suggestion], hops < 8 {
                 s.suggestion = further
                 hops += 1
             }
-            return kept.contains(s.suggestion) ? s : nil
+            guard let album = byID[s.suggestion] else { return nil }
+            s.assetIDs = s.assetIDs.filter { album.assetIDs.contains($0) || album.optionalAssetIDs.contains($0) }
+            return s.assetIDs.isEmpty ? nil : s
         }
+    }
+}
+
+// MARK: One name, one album (I-11)
+
+extension ProposalEngine {
+    /// The levels whose names tell two suggestions of one name apart, broadest first: two towns
+    /// called "Neustadt" by their region, two places the user is often at in one town by their
+    /// quarter.
+    static let distinguishingLevels: [PlaceLevel] = [.country, .administrativeArea, .subAdministrativeArea, .subLocality]
+
+    /// Never two suggestions of one area under one name (Fuchs' iPhone 2.12.2026, I-11). Rule 3
+    /// of `curated` takes the same photos under one name for one album; what is left are
+    /// different photos under one name: two towns called "Neustadt", two places the user is
+    /// often at in one town. They are told apart by the first of `distinguishingLevels` where
+    /// each has a name of its own ("Neustadt (Hessen)", "München (Schwabing)"); where none
+    /// does, the one with most photos keeps the name and the others are numbered, as unnamed
+    /// places are ("Häufiger Ort in München 2"). Order and ids stay, so the user's decisions
+    /// stay with their suggestions; a second pass changes nothing.
+    /// - Parameter keeping: suggestions whose name stays (chosen by the user before a change in
+    ///   "Dein Zuhause", `HeldSuggestions`): the others of their name are numbered.
+    public static func distinctTitles(_ proposals: [AlbumProposal], keeping: Set<AlbumistID> = [],
+                                      placeOf: (AssetID) -> PlaceComponents?) -> [AlbumProposal] {
+        func key(_ title: String, _ area: OrganizationArea) -> String { "\(area.rawValue)|\(AlbumTitle.normalized(title))" }
+        let groups = Dictionary(grouping: proposals.indices) { key(proposals[$0].title, proposals[$0].kind.area) }.values
+            .filter { $0.count > 1 }.sorted { $0[0] < $1[0] }
+        guard !groups.isEmpty else { return proposals }
+        var result = proposals
+        var taken = Set(proposals.map { key($0.title, $0.kind.area) })
+        for indices in groups {
+            let title = proposals[indices[0]].title, area = proposals[indices[0]].kind.area
+            if !indices.contains(where: { keeping.contains(proposals[$0].id) }),
+               let names = distinguishingNames(indices.map { proposals[$0] }, title: title, placeOf: placeOf) {
+                let renamed = names.map { "\(title) (\($0))" }
+                if renamed.allSatisfy({ !taken.contains(key($0, area)) }) {
+                    for (index, name) in zip(indices, renamed) { result[index].title = name }
+                    taken.formUnion(renamed.map { key($0, area) })
+                    continue
+                }
+            }
+            // The user's own first, then the one with most photos: they keep the name.
+            let ranked = indices.sorted { a, b in
+                let (pa, pb) = (proposals[a], proposals[b])
+                let (ka, kb) = (keeping.contains(pa.id), keeping.contains(pb.id))
+                if ka != kb { return ka }
+                if pa.assetIDs.count != pb.assetIDs.count { return pa.assetIDs.count > pb.assetIDs.count }
+                return pa.id.rawValue < pb.id.rawValue
+            }
+            var number = 2
+            for index in ranked.dropFirst() where !keeping.contains(proposals[index].id) {
+                while taken.contains(key("\(title) \(number)", area)) { number += 1 }
+                result[index].title = "\(title) \(number)"
+                taken.insert(key(result[index].title, area))
+            }
+        }
+        return result
+    }
+
+    /// For each suggestion, the name its photos have most at the first level where every one
+    /// has a name, all different and none the shared title itself; nil where no level does.
+    static func distinguishingNames(_ proposals: [AlbumProposal], title: String, placeOf: (AssetID) -> PlaceComponents?) -> [String]? {
+        let shared = AlbumTitle.normalized(title)
+        for level in distinguishingLevels {
+            var names: [String] = []
+            for p in proposals {
+                var counts: [String: Int] = [:]
+                for id in p.assetIDs {
+                    if let name = placeOf(id)?.name(at: level), !name.isEmpty { counts[name, default: 0] += 1 }
+                }
+                guard let most = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key else { break }
+                names.append(most)
+            }
+            let normalized = Set(names.map(AlbumTitle.normalized))
+            if names.count == proposals.count, normalized.count == names.count, !normalized.contains(shared) { return names }
+        }
+        return nil
+    }
+}
+
+extension Suggestions {
+    /// `ProposalEngine.distinctTitles` over the shown and the set-aside suggestions together.
+    public mutating func distinguishTitles(keeping: Set<AlbumistID> = [], placeOf: (AssetID) -> PlaceComponents?) {
+        let all = ProposalEngine.distinctTitles(open + dismissed, keeping: keeping, placeOf: placeOf)
+        open = Array(all.prefix(open.count))
+        dismissed = Array(all.dropFirst(open.count))
     }
 }

@@ -325,6 +325,31 @@ class TestFlightWiringTests(unittest.TestCase):
         nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
         self.assertIn("uses: ./.github/workflows/sanitize.yml", nightly)
 
+    def test_fast_gate_owner_switch_only_with_his_words(self):
+        # The owner's switch (his decision of 2.12.2026, 19:03: "Bau sofort einen Schalter ein"; 19:05: only on
+        # demand): only the fast gate's path check (fast_gate.py) yields, and only to his own words of at least 20
+        # characters, read through env (never written into the script). Every test of the fast gate still runs.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn("owner_word", workflow_inputs(text))
+        self.assertEqual(text.count("inputs.owner_word"), 2)
+        self.assertIn("OWNER_WORD: ${{ inputs.owner_word }}", text)
+        self.assertIn('if [ "${#OWNER_WORD}" -ge 20 ]; then', text)
+        self.assertIn("python3 .github/scripts/fast_gate.py check", text)
+        self.assertEqual(job_field(text, "ui-fast", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
+
+    def test_owner_build_only_on_earlier_greens(self):
+        # The owner build (his word of 2.12.2026, 19:10 and 19:11: "Die Prüfungen waren schon grün", "sofort"): no
+        # test job runs, the gate needs his words, and the UI gate must find this app's full flow and its stress pass
+        # of 10,000 photos green from an earlier run; the build stays internal.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn('the gate owner needs the owner\'s words in owner_word (at least 20 characters)', text)
+        self.assertIn("python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15", text)
+        self.assertIn('if [ "$GATE" = fast ] || [ "$GATE" = small ] || [ "$GATE" = owner ]; then', text)
+        for job in ("tests", "tsan", "release-smoke"):
+            self.assertIn("needs.check.outputs.gate != 'owner'", job_field(text, job, "if"))
+        self.assertIn("needs.ui-gate.result == 'success'", job_field(text, "release", "if"))
+
     def test_nothing_skips_the_tests_before_an_upload(self):
         # G5-02/G6-02: the owner decided on 17.11. to remove the emergency input "force", which
         # uploaded a TestFlight build without running any test. No workflow has an input or a
@@ -345,7 +370,9 @@ class TestFlightWiringTests(unittest.TestCase):
                 flags = re.findall(r"add_argument\(\s*[\"']--([\w-]+)[\"']", read(path))
                 self.assertEqual([f for f in flags if re.search(r"(?i)force|untested|skip[-_]?(?:tests?|gate)|no[-_]?tests?", f)], [])
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true'")
+        # The owner build (gate owner, his word of 2.12.2026) runs no test job: it uploads an app whose full flow and
+        # stress pass are green from an earlier run (test_owner_build_only_on_earlier_greens).
+        self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'")
         for job in ("ui", "stress"):
             self.assertIn("tests", [need.strip() for need in job_field(text, job, "needs").split(",")])
         # Three gates. Big and small (the owner's decision 10 of 18.11.2026) differ only in the UI
@@ -393,9 +420,11 @@ class TestFlightWiringTests(unittest.TestCase):
         check = job_blocks(text)["check"]
         self.assertIn("GATE: ${{ inputs.gate || 'big' }}", check)
         self.assertIn("big) groups=\"$UI_GROUPS\"; checked=\"\" ;;", check)
-        self.assertIn("small) groups=\"$SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
+        # E30-33 (1), P1: the UI flow runs only those of the small gate's groups without a green for exactly this
+        # state ("auto" with their names); the gate checks both.
+        self.assertIn("small) groups=\"auto $SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
         self.assertIn("fast) groups=\"\"; checked=\"\" ;;", check)
-        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small or fast)\"; exit 1 ;;", check)
+        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small, fast or owner)\"; exit 1 ;;", check)
         # The fast gate is refused for risky changes, in the check job before any Mac starts.
         self.assertIn("python3 .github/scripts/fast_gate.py check", check)
         self.assertIn("fetch-tags: true", check)
@@ -405,7 +434,7 @@ class TestFlightWiringTests(unittest.TestCase):
         # docs/TESTFLIGHT.md ("Zwei Tore"): flow-full and contrast (since S5, 29.11., the
         # accessibility walk is image tests in CI's macOS job and Apple's audit one test in
         # contrast), each shorter than the stress pass beside them.
-        # The gate checks exactly the groups the UI flow ran.
+        # The gate checks both groups, whether the UI flow ran them or reused a green (P1).
         import json
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         small = re.search(r"\n          SMALL_GATE_GROUPS: (.+)\n", text).group(1).split()
@@ -530,7 +559,8 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("path: build/ui-tests-out.txt", upload)
         self.assertIn("if: always()", upload)
         self.assertIn("continue-on-error: true", upload)
-        self.assertIn("name: ui-out-${{ matrix.group }}-attempt-${{ github.run_attempt }}", upload)
+        self.assertIn("name: ui-out-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"
+                      "-attempt-${{ github.run_attempt }}", upload)
         self.assertTrue(earlier_attempts.is_machinery("Upload test output"))
 
     def test_ui_flow_checkouts_keep_no_token(self):
@@ -578,6 +608,34 @@ def job_steps(text, job):
             fields[found.group(1)] = value
         steps.append((fields.get("name", ""), " ".join(fields.get("if", "").split()), fields.get("run", "")))
     return steps
+
+
+class StringsExportTests(unittest.TestCase):
+    """E30-33 (3), Fuchs 2.12.2026: the strings export for translation (no test, about 5.6 Mac minutes each) runs only
+    in a TestFlight run (the daily build; testflight.yml calls ci.yml with release) or in a run of CI by hand, never on
+    main, a draft or a pull request. The Texte strands take it from the daily build (docs/TESTFLIGHT.md, "Texte-Export")."""
+
+    def test_only_testflight_and_a_run_by_hand_export_the_strings(self):
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        conditions = {name: cond for name, cond, _ in job_steps(ci, "ios")
+                      if name in ("Export strings for translation", "Upload strings")}
+        self.assertEqual(len(conditions), 2)
+        self.assertEqual(len(set(conditions.values())), 1, conditions)
+        condition = conditions["Export strings for translation"]
+        self.assertTrue(condition.startswith("success() && "), condition)
+        expr = condition[len("success() && "):]
+
+        def exports(event, inputs, udid="ABC"):
+            return bool(gh_expr(expr, {"github": {"event_name": event}, "inputs": inputs,
+                                       "steps": {"sim": {"outputs": {"udid": udid}}}}))
+        self.assertTrue(exports("workflow_dispatch", {"release": True}))  # the daily build, started by daily-build.yml
+        self.assertTrue(exports("push", {"release": True}))  # a TestFlight run whatever started it
+        self.assertTrue(exports("workflow_dispatch", {}))  # CI by hand
+        self.assertFalse(exports("push", {}))  # main
+        self.assertFalse(exports("pull_request", {}))  # a draft's push
+        self.assertFalse(exports("workflow_dispatch", {"release": True}, udid=""))  # no simulator: nothing was built
+        caller = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertRegex(caller, r"uses: \./\.github/workflows/ci\.yml\n(?:.*\n){0,6}?\s+release: true\n")
 
 
 class CompileFirstTests(unittest.TestCase):
@@ -1131,7 +1189,8 @@ class StressBeforeMergeTests(unittest.TestCase):
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         jobs = job_blocks(tf)
         gate = "\n".join(r for _, _, r in job_steps(tf, "ui-gate"))
-        self.assertEqual(gate.count("--stress 10000-15"), 2)
+        # Big and small gate, and the owner build (his word of 2.12.2026: the earlier green stress pass of this app).
+        self.assertEqual(gate.count("--stress 10000-15"), 3)
         # Still called in every run with the small pass; the upload still needs it green
         # (a pass skipped for a green one by content leaves the called workflow green).
         self.assertIn("photos: '10000'", jobs["stress"])
@@ -1251,7 +1310,9 @@ class ReleaseSmokeTests(unittest.TestCase):
         # Beside CI, the UI flow and the stress pass (since 26.11.2026, fast gate): it needs the
         # check only; a red CI still blocks the upload.
         self.assertEqual([n.strip() for n in job_field(text, "release-smoke", "needs").split(",")], ["check"])
-        self.assertEqual(job_field(text, "release-smoke", "if"), "${{ needs.check.outputs.ready == 'true' }}")
+        # Not in the owner build (his word of 2.12.2026), which runs no test job.
+        self.assertEqual(job_field(text, "release-smoke", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' }}")
         # The upload needs it green, with either gate.
         self.assertIn("release-smoke", [n.strip() for n in job_field(text, "release", "needs").split(",")])
         self.assertIn("needs.release-smoke.result == 'success'", job_field(text, "release", "if"))
@@ -1265,10 +1326,8 @@ class ReleaseSmokeTests(unittest.TestCase):
         # release mode), the stress pass and the smoke test at the same time; the UI build job runs
         # before the groups.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
-        # Between them since A100 the Mac queue's max_parallel (4 at most: FullRunQueueWiringTests).
-        found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| \(needs\.plan\.outputs\.max_parallel && "
-                          r"fromJSON\(needs\.plan\.outputs\.max_parallel\)\) \|\| (\d) \}\}\n", ui)
-        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || (the queue's max_parallel) || 4 }}")
+        found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
+        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
         in_release, otherwise = int(found.group(1)), int(found.group(2))
         # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit.
         self.assertEqual(otherwise, 4)
@@ -1300,7 +1359,7 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
     so they can be required checks of main; a pull request of documentation only gets them
     green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
 
-    MAC_JOBS = ("core-macos", "build", "ui", "ui-late")
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace")
 
     def setUp(self):
         self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
@@ -1341,9 +1400,23 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
                     code = dict(ctx, needs=dict(needs, plan={"result": "success", "outputs": {"docs_only": "false",
                                                                                              "count": "3"}}))
                     self.assertEqual(bool(gh_expr(expr, code)), job == "build" or not draft)
-        for job in ("ui", "ui-late"):
+        # The groups of ui need the Linux job build-started (BAU-LISTE B3: they boot while the build runs), which runs
+        # under the build's own rule and only when ui has a group (first_group): no Mac job for documentation either.
+        # ui-replace (Z28) also needs ui-watch green, which needs the build: no build, no replacement.
+        for job, needed in (("ui", "build-started"), ("ui-late", "build"), ("ui-replace", "build")):
             with self.subTest(job=job):
-                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+                self.assertIn(needed, job_field(self.ui, job, "needs"))
+                self.assertIn(f"needs.{needed}.result == 'success'", job_field(self.ui, job, "if"))
+        expr = ReadyPullRequestTests.condition(self.ui, "build-started").replace(
+            "fromJSON(needs.plan.outputs.matrix).include[0].group", "first_group")
+        for kind, draft in (("ready", False), ("draft", True)):
+            with self.subTest(job="build-started", kind=kind):
+                self.assertIn("ubuntu", job_field(self.ui, "build-started", "runs-on"))
+                docs = {"plan": {"result": "success", "outputs": {"docs_only": "true", "count": ""}}}
+                self.assertFalse(gh_expr(expr, dict(pr_context(draft=draft), needs=docs, first_group=None)))
+                code = {"plan": {"result": "success", "outputs": {"docs_only": "false", "count": "3"}}}
+                self.assertTrue(gh_expr(expr, dict(pr_context(draft=draft), needs=code, first_group="flow-other")))
+                self.assertFalse(gh_expr(expr, dict(pr_context(draft=draft), needs=code, first_group="none")))
         # Every other job that runs on a Mac is one of these (a new Mac job must say what it does here).
         macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
         self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
@@ -1430,26 +1503,265 @@ class LateGroupConditionTests(unittest.TestCase):
     def test_ui_ui_late_and_summary_by_the_plan(self):
         hand = dispatch_context("refs/heads/claude/x")
         testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
-        # kind: (context, ui's first group, late_count, result of build, ui, ui-late) -> runs ui, ui-late, summary
+        # kind: (context, ui's first group, late_count, result of build, of build-started, ui, ui-late) -> runs ui,
+        # ui-late, summary. Since BAU-LISTE B3 ui needs build-started (green once the build has a Mac): a build red
+        # after it had a Mac still starts the groups, which stop red in their step "Wait for the UI build".
         cases = {
-            "pull request (all four groups in ui)": (pr_context(), "flow-other", "0", "success", "success", "skipped",
-                                                     (True, False, True)),
-            "by hand with large-library": (hand, "large-library", "1", "success", "success", "success", (True, True, True)),
-            "only groups after core-macos": (hand, "none", "1", "success", "skipped", "success", (False, True, True)),
+            "pull request (all four groups in ui)": (pr_context(), "flow-other", "0", "success", "success", "success",
+                                                     "skipped", (True, False, True)),
+            "by hand with large-library": (hand, "large-library", "1", "success", "success", "success", "success",
+                                           (True, True, True)),
+            "only groups after core-macos": (hand, "none", "1", "success", "skipped", "skipped", "success",
+                                             (False, True, True)),
             "every group green already (no build)": (pr_context(), "none", "0", "skipped", "skipped", "skipped",
-                                                     (False, False, False)),
-            "UI build red": (pr_context(), "flow-other", "0", "failure", "skipped", "skipped", (False, False, False)),
-            "documentation only": (pr_context(), None, "", "skipped", "skipped", "skipped", (False, False, False)),
-            "TestFlight (no late groups, no summary)": (testflight, "large-library", "0", "success", "success", "skipped",
-                                                        (True, False, False)),
+                                                     "skipped", (False, False, False)),
+            "UI build red after it had a Mac": (pr_context(), "flow-other", "0", "failure", "success", "failure",
+                                                "skipped", (True, False, True)),
+            "UI build without a Mac": (pr_context(), "flow-other", "0", "failure", "failure", "skipped", "skipped",
+                                       (False, False, False)),
+            "documentation only": (pr_context(), None, "", "skipped", "skipped", "skipped", "skipped",
+                                   (False, False, False)),
+            "TestFlight (no late groups, no summary)": (testflight, "large-library", "0", "success", "success", "success",
+                                                        "skipped", (True, False, False)),
         }
-        for kind, (ctx, first, late, build, ui, ui_late, runs) in cases.items():
+        for kind, (ctx, first, late, build, started, ui, ui_late, runs) in cases.items():
             with self.subTest(kind=kind):
+                # ui-replace (Z28) is skipped in all of these: no group went without a Mac.
                 needs = {"plan": {"result": "success", "outputs": {"late_count": late}}, "build": {"result": build},
-                         "ui": {"result": ui}, "ui-late": {"result": ui_late}}
+                         "build-started": {"result": started}, "ui": {"result": ui}, "ui-late": {"result": ui_late},
+                         "ui-replace": {"result": "skipped"}}
                 context = dict(ctx, needs=needs, first_group=first)
                 self.assertEqual(tuple(bool(gh_expr(self.condition(job), context)) for job in ("ui", "ui-late", "summary")),
                                  runs)
+
+
+class ReplacementWiringTests(unittest.TestCase):
+    """Z28 (Fuchs 2.12.2026, 15:26, E30-30; .github/scripts/ui_replace.py): which runs get the watcher ui-watch and
+    the replacement ui-replace, what they need, and what waits for them. ERGEBNIS-Z28.md 4: only the full run of a
+    pull request, never with inputs.release (TestFlight, the daily build), never the nightly run, CI or a run by
+    hand (but the Mac proof); only groups, one wave; verdict and summary wait; a switch; own artifact names; the
+    watcher's rights and time limit. The conditions are evaluated as in LateGroupConditionTests."""
+
+    # ui's condition before Z28 (since BAU-LISTE B3 the groups need build-started, green once the build has a Mac).
+    OLD_UI = ("!cancelled() && needs.build-started.result == 'success' && "
+              "fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'")
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        import ui_replace
+        self.ui_evidence, self.ui_replace = ui_evidence, ui_replace
+
+    def condition(self, job, cancelled=False, expr=None):
+        """The job's if: for gh_expr: !cancelled() and always() as the run is (not) cancelled, the first group of
+        ui's matrix as first_group."""
+        expr = (expr or job_field(self.ui, job, "if")).replace("${{", "").replace("}}", "").strip()
+        for function, value in (("!cancelled()", "false" if cancelled else "true"), ("always()", "true"),
+                                ("fromJSON(needs.plan.outputs.matrix).include[0].group", "first_group")):
+            expr = expr.replace(function, value)
+        self.assertIsNone(re.search(r"\w\(", expr), expr)
+        return expr
+
+    @staticmethod
+    def contexts():
+        """kind: (context, whether ui-watch runs there when its UI build is green)."""
+        hand = dispatch_context("refs/heads/claude/x")
+        proof = dict(hand, inputs={"replace_proof": "contrast", "groups": "contrast", "quick": True})
+        return {
+            "ready pull request": (pr_context(), True),
+            "draft (smoke test)": (pr_context(draft=True), False),
+            "pull request from a fork": (pr_context(fork=True), False),
+            "TestFlight and its daily build (release)": (dispatch_context("refs/heads/main", "TestFlight", True,
+                                                                          "workflow_call"), False),
+            "by hand": (hand, False),
+            "by hand, quick": (dict(hand, inputs={"quick": True}), False),
+            "night (schedule)": (dispatch_context("refs/heads/main", event="schedule"), False),
+            "night (input night)": (dict(hand, inputs={"night": True}), False),
+            "Mac proof by hand (input replace_proof)": (proof, True),
+        }
+
+    @staticmethod
+    def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None,
+                started=None):
+        github = dict(ctx["github"], run_attempt=attempt, job="ui-watch")
+        # build-started (B3) as the build: green once it has a Mac, so here green or not with it, unless `started`.
+        needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build},
+                 "build-started": {"result": started or build}}
+        if watch is not None:
+            needs["ui-watch"] = watch
+        return dict(ctx, github=github, needs=needs, first_group=first, vars={} if switch is None else {"UI_REPLACE_LOST": switch})
+
+    def test_the_watcher_only_in_the_full_run_of_a_pull_request(self):
+        watch = self.condition("ui-watch")
+        for kind, (ctx, runs) in self.contexts().items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(watch, self.context(ctx))), runs)
+        ready = self.contexts()["ready pull request"][0]
+        proof = self.contexts()["Mac proof by hand (input replace_proof)"][0]
+        cases = {
+            # #75 (46848285102): the UI build got no Mac; no group ran, nothing to replace (ui-requeue.yml restarts).
+            "UI build without a Mac": (dict(build="cancelled"), False),
+            "UI build red": (dict(build="failure"), False),
+            # Second review B3, K1: "UI build has a Mac" red (API unreadable, its runner lost) and the build green: no
+            # group started; the watcher would read for 72 min and hold the verdict.
+            "UI build has a Mac red, the build green": (dict(started="failure"), False),
+            "UI build has a Mac cancelled, the build green": (dict(started="cancelled"), False),
+            "documentation only, every group green already, Dependabot (no plan)": (dict(build="skipped"), False),
+            "Dependabot": (dict(build="skipped", plan="skipped"), False),
+            "every group after core-macos (ui-late)": (dict(first="none"), False),
+            "attempt 2 (a restart by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
+            "switched off": (dict(switch="off"), False),
+            "switch set otherwise": (dict(switch="on"), True),
+        }
+        for kind, (change, runs) in cases.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(watch, self.context(ready, **change))), runs)
+        self.assertFalse(gh_expr(watch, self.context(proof, switch="off")))
+        # A run cancelled as a whole (ui-supersede.yml after a newer push, by hand): no watch.
+        self.assertFalse(gh_expr(self.condition("ui-watch", cancelled=True), self.context(ready)))
+
+    def test_the_replacement_only_after_the_watcher_named_groups(self):
+        replace = self.condition("ui-replace")
+        ready = self.contexts()["ready pull request"][0]
+        green = {"result": "success", "outputs": {"count": "3", "matrix": "{}"}}
+        self.assertTrue(gh_expr(replace, self.context(ready, watch=green)))
+        for kind, (change, watch) in {
+            "nothing replaced": ({}, dict(green, outputs={"count": "0"})),
+            "no output (the step failed)": ({}, dict(green, outputs={"count": ""})),
+            "watcher skipped": ({}, {"result": "skipped", "outputs": {}}),
+            "watcher red": ({}, {"result": "failure", "outputs": {"count": "3"}}),
+            "watcher cancelled": ({}, {"result": "cancelled", "outputs": {"count": "3"}}),
+            "attempt 2": ({"attempt": "2"}, green),
+            "UI build not green": ({"build": "cancelled"}, green),
+        }.items():
+            with self.subTest(kind=kind):
+                self.assertFalse(gh_expr(replace, self.context(ready, watch=watch, **change)))
+        self.assertFalse(gh_expr(self.condition("ui-replace", cancelled=True), self.context(ready, watch=green)))
+
+    def test_the_groups_job_is_unchanged_but_in_the_mac_proof(self):
+        ui, old = self.condition("ui"), self.condition("ui", expr=self.OLD_UI)
+        for kind, (ctx, _) in self.contexts().items():
+            for build in ("success", "cancelled"):
+                with self.subTest(kind=kind, build=build):
+                    context = self.context(ctx, build=build)
+                    proof = kind.startswith("Mac proof")
+                    self.assertEqual(bool(gh_expr(ui, context)), False if proof else bool(gh_expr(old, context)))
+
+    def test_verdict_and_summary_wait_for_the_replacement(self):
+        self.assertEqual(job_field(self.ui, "ui-watch", "needs"), "plan, build, build-started")
+        self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, ui-watch")
+        verdict = job_field(self.ui, "verdict", "needs").split(", ")
+        self.assertEqual(sorted(verdict), sorted(["plan", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
+                                                  "core-linux"]))
+        self.assertIn("ui-replace", job_field(self.ui, "summary", "needs").split(", "))
+        summary = self.condition("summary")
+        skipped = {"result": "skipped"}
+        for kind, (results, runs) in {
+            "the Mac proof (ui skipped, ui-replace ran)": (("skipped", "skipped", "success"), True),
+            "a pull request with a replacement": (("failure", "skipped", "success"), True),
+            "nothing ran": (("skipped", "skipped", "skipped"), False),
+        }.items():
+            with self.subTest(kind=kind):
+                needs = {job: {"result": result} for job, result in zip(("ui", "ui-late", "ui-replace"), results)}
+                self.assertEqual(bool(gh_expr(summary, dict(pr_context(), needs=needs))), runs)
+        testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
+        needs = {"ui": {"result": "success"}, "ui-late": skipped, "ui-replace": skipped}
+        self.assertFalse(gh_expr(summary, dict(testflight, needs=needs)))
+
+    def test_the_replacement_is_the_groups_job_with_the_watchers_matrix(self):
+        block = job_blocks(self.ui)["ui-replace"]
+        self.assertIn("    env: *ui-env\n", block + "\n")
+        self.assertIn("    steps: *ui-steps", block)
+        self.assertEqual(job_field(self.ui, "ui-replace", "name"), job_field(self.ui, "ui", "name"))
+        self.assertEqual(job_field(self.ui, "ui-replace", "runs-on"), job_field(self.ui, "ui", "runs-on"))
+        self.assertIn("matrix: ${{ fromJSON(needs.ui-watch.outputs.matrix) }}", block)
+        self.assertIn("matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}", job_blocks(self.ui)["ui"])
+        self.assertIn("fail-fast: false", block)
+        # At most the groups that got no Mac, never more at once than the full run's groups (no cap, E30-32).
+        self.assertIn(f"max-parallel: {self.ui_evidence.MAC_GROUPS}\n", block + "\n")
+        if yaml is not None:
+            jobs = yaml.safe_load(self.ui)["jobs"]
+            for key in ("env", "steps", "timeout-minutes", "runs-on", "name"):
+                with self.subTest(key=key):
+                    self.assertEqual(jobs["ui-replace"][key], jobs["ui"][key])
+            self.assertEqual(jobs["ui-replace"]["timeout-minutes"], self.ui_evidence.GROUP_TIMEOUT_MINUTES)
+
+    def test_a_skipped_replacement_does_not_read_its_matrix(self):
+        # Skipped ui-watch (every run but a ready pull request's): empty outputs, so ui-replace's matrix would be
+        # fromJSON(''). GitHub does not read the matrix of a job its if: skips: the documentation-only run
+        # 46559118344 (fixtures/a100-queue) skipped ui and ui-late while the plan's matrix outputs were empty (its step
+        # "Plan the UI groups" skipped) and ended green.
+        with open(os.path.join(ROOT, ".github", "scripts", "tests", "fixtures", "a100-queue", "docs-only-46559118344.json"),
+                  encoding="utf-8") as f:
+            doc = json.load(f)
+        listed = doc["jobs"]["46559118344"]
+        listed = listed["jobs"] if isinstance(listed, dict) else listed
+        self.assertEqual(doc["workflow_runs"][0]["conclusion"], "success")
+        plan = next(job for job in listed if job["name"] == "UI plan (which groups run)")
+        self.assertEqual(next(s for s in plan["steps"] if s["name"] == "Plan the UI groups")["conclusion"], "skipped")
+        groups = [job for job in listed if job["name"].startswith("UI ${{ matrix.title }}")]
+        self.assertEqual([(job["status"], job["conclusion"]) for job in groups], [("completed", "skipped")] * 2)
+        self.assertIn("matrix: ${{ steps.plan.outputs.matrix }}", job_blocks(self.ui)["plan"])
+        self.assertIn("matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}", job_blocks(self.ui)["ui"])
+        self.assertIn("matrix: ${{ fromJSON(needs.plan.outputs.late_matrix) }}", job_blocks(self.ui)["ui-late"])
+        self.assertIn("needs.ui-watch.outputs.count != ''", job_field(self.ui, "ui-replace", "if"))
+
+    def test_own_artifact_names(self):
+        steps = job_blocks(self.ui)["ui"]
+        suffix = "${{ github.job == 'ui-replace' && '-replacement' || '' }}"
+        for name in ("ui-out-${{ matrix.group }}%s-attempt-${{ github.run_attempt }}" % suffix,
+                     "ui-results-${{ matrix.group }}%s" % suffix,
+                     "ui-flaky-${{ matrix.group }}%s-attempt-${{ github.run_attempt }}" % suffix):
+            with self.subTest(name=name):
+                self.assertIn(f"name: {name}\n", steps + "\n")
+        expr = suffix.replace("${{", "").replace("}}", "").strip()
+        self.assertEqual(gh_expr(expr, {"github": {"job": "ui"}}), "")
+        self.assertEqual(gh_expr(expr, {"github": {"job": "ui-replace"}}), self.ui_evidence.REPLACEMENT_SUFFIX)
+        self.assertEqual(self.ui_replace.ARTIFACT_SUFFIX, self.ui_evidence.REPLACEMENT_SUFFIX)
+        # The verdict and the summary download them by pattern.
+        self.assertIn("pattern: ui-out-*", job_blocks(self.ui)["verdict"])
+        self.assertIn("pattern: ui-flaky-*", job_blocks(self.ui)["summary"])
+
+    def test_the_watcher_reads_only_and_outlasts_githubs_wait(self):
+        block = job_blocks(self.ui)["ui-watch"]
+        self.assertIn("ubuntu", job_field(self.ui, "ui-watch", "runs-on"))
+        if yaml is not None:
+            job = yaml.safe_load(self.ui)["jobs"]["ui-watch"]
+            self.assertEqual(job["permissions"], {"contents": "read", "actions": "read", "checks": "read"})
+            self.assertEqual(job["outputs"], {"matrix": "${{ steps.watch.outputs.matrix }}",
+                                              "count": "${{ steps.watch.outputs.count }}"})
+            step = next(s for s in job["steps"] if s.get("name") == self.ui_replace.WATCH_STEP)
+            self.assertEqual(step["id"], "watch")
+            self.assertIs(step["continue-on-error"], True)
+            self.assertEqual(step["run"], "python3 .github/scripts/ui_replace.py")
+            self.assertEqual(step["env"]["PLAN_MATRIX"], "${{ needs.plan.outputs.matrix }}")
+            self.assertEqual(step["env"]["GH_TOKEN"], "${{ github.token }}")
+            self.assertIn("inputs.replace_proof", step["env"]["UI_REPLACE_PROOF"])
+            checkout = job["steps"][0]
+            # GitHub's longest wait seen before "not acquired": 70.6 min (46724749468). The step outlasts the
+            # script's limit with its last reads; checkout and step fit in the job.
+            limit = self.ui_replace.LIMIT + self.ui_replace.POLL + self.ui_replace.SETTLE
+            self.assertGreater(job["timeout-minutes"], 70.6)
+            self.assertGreaterEqual(step["timeout-minutes"] * 60, limit + 120)
+            self.assertLess(step["timeout-minutes"] + checkout["timeout-minutes"], job["timeout-minutes"])
+        self.assertIn("permissions:", block)
+        self.assertNotIn("write", block)
+        # testflight.yml calls ui.yml: it grants what ui-watch asks for (CalledWorkflowPermissionTests checks all).
+        calls = [b for b in job_blocks(self.testflight).values() if "uses: ./.github/workflows/ui.yml" in b]
+        for call in calls:
+            self.assertIn("actions: read", call)
+            self.assertIn("checks: read", call)
+
+    def test_the_proof_input_is_by_hand_only(self):
+        if yaml is None:
+            self.skipTest("PyYAML is missing (it is on the hosted runners)")
+        on = yaml.safe_load(self.ui).get("on", yaml.safe_load(self.ui).get(True))
+        self.assertIn("replace_proof", on["workflow_dispatch"]["inputs"])
+        self.assertEqual(on["workflow_dispatch"]["inputs"]["replace_proof"]["default"], "")
+        self.assertNotIn("replace_proof", on["workflow_call"]["inputs"])
+        self.assertIsNone(SKIP_INPUT.search("replace_proof"))
 
 
 class LinuxGateWiringTests(unittest.TestCase):
@@ -1493,9 +1805,12 @@ class LinuxGateWiringTests(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
                 self.assertIn("needs.plan.result == 'success'", job_field(self.ui, job, "if"))
-        for job in ("ui", "ui-late"):
+        # The groups of ui need build-started (BAU-LISTE B3), which needs the plan passed like build; ui-late the build.
+        self.assertIn("plan", job_field(self.ui, "build-started", "needs"))
+        self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "build-started", "if"))
+        for job, needed in (("ui", "build-started"), ("ui-late", "build"), ("ui-replace", "build")):
             with self.subTest(job=job):
-                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+                self.assertIn(f"needs.{needed}.result == 'success'", job_field(self.ui, job, "if"))
         macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
         self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
 
@@ -1729,10 +2044,10 @@ class PinnedActionTests(unittest.TestCase):
 
 
 class FullRunQueueWiringTests(unittest.TestCase):
-    """A100 step 2 (Fuchs 2.12.2026): full UI runs take the Macs one after another, with all five or,
-    while something else important needs Macs, at most three (mac_queue.py, step "Mac queue" of the
-    plan job). A slip here would let runs pass each other again, or start more Macs than the cap,
-    or hold a run that has no Mac job; mac_queue.py itself lets every unreadable case through."""
+    """A100 step 2 (Fuchs 2.12.2026): full UI runs take the Macs one after another, each with all five
+    (E30-32: the cap of three is gone; mac_queue.py, step "Mac queue" of the plan job). A slip here would
+    let runs pass each other again, or hold a run that has no Mac job; mac_queue.py itself lets every
+    unreadable case through."""
 
     def setUp(self):
         sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
@@ -1768,22 +2083,22 @@ class FullRunQueueWiringTests(unittest.TestCase):
 
         def plan(count, core):
             return {"plan": {"outputs": {"count": count, "core": core}}}
-        # kind: (context, steps) -> (the step runs, --core-runs, --release)
+        # kind: (context, steps) -> (the step runs, --release)
         return {
-            "ready pull request": (pr_context(), dict(code, **plan("4", "run")), (True, True, False)),
-            "ready, core-macos reused": (pr_context(), dict(code, **plan("4", "reuse")), (True, False, False)),
-            "ready, only core-macos": (pr_context(), dict(code, **plan("0", "run")), (True, True, False)),
-            "ready, no Mac job": (pr_context(), dict(code, **plan("0", "reuse")), (False, False, False)),
-            "draft's smoke test": (pr_context(draft=True), dict(code, **plan("1", "")), (False, False, False)),
-            "documentation only": (pr_context(), docs, (False, False, False)),
+            "ready pull request": (pr_context(), dict(code, **plan("4", "run")), (True, False)),
+            "ready, core-macos reused": (pr_context(), dict(code, **plan("4", "reuse")), (True, False)),
+            "ready, only core-macos": (pr_context(), dict(code, **plan("0", "run")), (True, False)),
+            "ready, no Mac job": (pr_context(), dict(code, **plan("0", "reuse")), (False, False)),
+            "draft's smoke test": (pr_context(draft=True), dict(code, **plan("1", "")), (False, False)),
+            "documentation only": (pr_context(), docs, (False, False)),
             "fork (its own concurrency group, still a full run)": (pr_context(fork=True), dict(code, **plan("4", "run")),
-                                                                    (True, True, False)),
-            "by hand": (hand, plan("5", "run"), (True, True, False)),
-            "by hand, quick": (quick, plan("4", ""), (True, False, False)),
-            "nightly (by the conductor)": (night, plan("1", ""), (False, False, False)),
-            "nightly (schedule)": (dispatch_context("refs/heads/main", event="schedule"), plan("1", ""), (False, False, False)),
-            "TestFlight's UI flow": (testflight, plan("3", ""), (True, False, True)),
-            "TestFlight's fast gate": (fast, plan("1", ""), (False, False, False)),
+                                                                    (True, False)),
+            "by hand": (hand, plan("5", "run"), (True, False)),
+            "by hand, quick": (quick, plan("4", ""), (True, False)),
+            "nightly (by the conductor)": (night, plan("1", ""), (False, False)),
+            "nightly (schedule)": (dispatch_context("refs/heads/main", event="schedule"), plan("1", ""), (False, False)),
+            "TestFlight's UI flow": (testflight, plan("3", ""), (True, True)),
+            "TestFlight's fast gate": (fast, plan("1", ""), (False, False)),
         }
 
     def test_the_queue_is_in_the_plan_job_and_never_fails_it(self):
@@ -1800,7 +2115,7 @@ class FullRunQueueWiringTests(unittest.TestCase):
         self.assertEqual(self.field(step, "id"), "queue")
         self.assertEqual(self.field(step, "continue-on-error"), "true")
         self.assertEqual(self.field(step, "run"),
-                         "python3 .github/scripts/mac_queue.py ${MAC_QUEUE_CORE:+--core-runs} ${MAC_QUEUE_RELEASE:+--release}")
+                         "python3 .github/scripts/mac_queue.py ${MAC_QUEUE_RELEASE:+--release}")
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
         # Every Mac job needs the plan job, so none starts before the step has let the run go.
         for job in ("build", "core-macos"):
@@ -1813,57 +2128,31 @@ class FullRunQueueWiringTests(unittest.TestCase):
     def test_which_runs_take_their_turn(self):
         rule = self.expr(self.field(self.step(self.mac_queue.QUEUE_STEP), "if"))
         step = self.step(self.mac_queue.QUEUE_STEP)
-        core_env = self.expr(re.search(r"MAC_QUEUE_CORE: (.*)", step).group(1))
         release_env = self.expr(re.search(r"MAC_QUEUE_RELEASE: (.*)", step).group(1))
-        core_if = self.expr(job_field(self.ui, "core-macos", "if"))
-        for kind, (ctx, steps, (runs, core, release)) in self.contexts().items():
+        self.assertNotIn("MAC_QUEUE_CORE", step)  # E30-32: no cap, so core-macos changes nothing
+        for kind, (ctx, steps, (runs, release)) in self.contexts().items():
             with self.subTest(kind=kind):
                 env = {"UI_LATE": self.env("UI_LATE", ctx)}
                 context = dict(ctx, steps=steps, env=env)
                 self.assertEqual(bool(gh_expr(rule, context)), runs)
                 if runs:
-                    self.assertEqual(bool(gh_expr(core_env, context)), core)
                     self.assertEqual(bool(gh_expr(release_env, context)), release)
-                # --core-runs exactly when core-macos runs (its own condition, with the plan's outputs).
-                outputs = dict((steps.get("plan") or {}).get("outputs", {}), docs_only=steps["docs"]["outputs"]["docs_only"]
-                               if "docs" in steps else "")
-                needs = {"plan": {"result": "success", "outputs": outputs}}
-                if runs:
-                    self.assertEqual(bool(gh_expr(core_if, dict(ctx, needs=needs))), core)
 
-    def test_the_outputs_set_the_groups_at_once_and_the_build_name(self):
-        plan = job_blocks(self.ui)["plan"]
-        self.assertIn("      macs: ${{ steps.queue.outputs.macs }}", plan)
-        self.assertIn("      max_parallel: ${{ steps.queue.outputs.max_parallel }}", plan)
+    def test_the_groups_at_once_and_the_build_name(self):
+        # E30-32 (Fuchs 2.12.2026): no cap any more, so the plan has no outputs for it and the build's name is fixed.
+        self.assertNotIn("steps.queue.outputs", self.ui)
+        self.assertNotIn("needs.plan.outputs.macs", self.ui)
+        self.assertNotIn("max_parallel", self.ui)
         parallel = self.expr(re.search(r"\n      max-parallel: (.*)\n", job_blocks(self.ui)["ui"]).group(1))
-        name = job_field(self.ui, "build", "name")
+        self.assertEqual(job_field(self.ui, "build", "name"), "UI build")
         hand, testflight = dispatch_context("refs/heads/claude/x"), dispatch_context("refs/heads/main", "TestFlight", True,
                                                                                      "workflow_call")
-        # (context, outputs of the queue step) -> (groups at once, the build job's name)
-        cases = {
-            "step skipped or failed (no outputs)": (hand, {}, (4, "UI build")),
-            "all five Macs": (hand, {"macs": "5", "max_parallel": "4"}, (4, "UI build")),
-            "cap beside core-macos": (hand, {"macs": "3", "max_parallel": "2"}, (2, "UI build (at most 3 Macs, 2 groups at once)")),
-            "cap without core-macos": (hand, {"macs": "3", "max_parallel": "3"}, (3, "UI build (at most 3 Macs, 3 groups at once)")),
-            "TestFlight (no outputs)": (testflight, {}, (3, "UI build")),
-        }
-        for kind, (ctx, outputs, (at_once, title)) in cases.items():
-            with self.subTest(kind=kind):
-                context = dict(ctx, needs={"plan": {"outputs": outputs}})
-                self.assertEqual(gh_expr(parallel, context), at_once)
-                evaluated = re.sub(r"\$\{\{(.*?)\}\}", lambda m: gh_expr(m.group(1), context) or "", name)
-                self.assertEqual(evaluated, title)
-                found = self.mac_queue.BUILD.match(evaluated)
-                self.assertIsNotNone(found)  # other runs read the groups at once from it
-                if found.group(2):
-                    self.assertEqual(int(found.group(2)), at_once)
-        # What the script writes keeps every run within the cap: core-macos and the groups at once.
-        for core in (True, False):
-            for macs in (self.mac_queue.MACS, self.mac_queue.CAP):
-                with self.subTest(core=core, macs=macs):
-                    at_once = self.mac_queue.GROUPS_AT_ONCE if macs == self.mac_queue.MACS else self.mac_queue.CAP - core
-                    self.assertLessEqual(at_once + core, macs)
-                    self.assertLessEqual(at_once, self.mac_queue.GROUPS_AT_ONCE)
+        self.assertEqual(gh_expr(parallel, hand), self.mac_queue.GROUPS_AT_ONCE)
+        self.assertEqual(gh_expr(parallel, testflight), self.mac_queue.RELEASE_GROUPS_AT_ONCE)
+        # Other runs read the groups at once from the build's name (mac_queue.BUILD): plain now, and with the cap
+        # in it for a run from before E30-32 that still runs.
+        self.assertIsNone(self.mac_queue.BUILD.match("UI build").group(2))
+        self.assertEqual(self.mac_queue.BUILD.match("UI build (at most 3 Macs, 2 groups at once)").group(2), "2")
 
     def test_time_limits_and_permissions(self):
         # Every step of the plan job has a limit of its own (second review of A100 step 2, K8: before A100 the
@@ -2256,6 +2545,67 @@ class MacProofUiTests(unittest.TestCase):
         cond = self.steps["Second sample (erased, booted again, watched)"][0]
         self.assertIn("steps.products.outcome == 'success'", cond)
         self.assertIn("\n        id: products\n", self.job)
+
+
+
+def jobs_running(text, script):
+    """The job ids whose steps run `script`, shared steps included (`steps: &name` in one job, `steps: *name` in others,
+    as ui-late and ui-replace take the steps of ui)."""
+    blocks, anchors = job_blocks(text), {}
+    for block in blocks.values():
+        found = re.search(r"\n    steps: &([A-Za-z0-9_-]+)\n", "\n" + block)
+        if found:
+            anchors[found.group(1)] = script in block.split(found.group(0).strip(), 1)[1]
+    running = []
+    for job, block in blocks.items():
+        alias = re.search(r"\n    steps: \*([A-Za-z0-9_-]+)", "\n" + block)
+        if script in block or (alias and anchors.get(alias.group(1))):
+            running.append(job)
+    return running
+
+
+class BuildWaitTests(unittest.TestCase):
+    """BAU-LISTE B3 (2.12.2026): the groups boot while the UI build runs and read this run's jobs with the run's token
+    (wait_build.py). ui.yml grants only contents: read at the top, so every job that runs it needs actions: read of its
+    own; without it GitHub refuses the read (403), the wait reads again until its limit (60 min) and the group ends red
+    without a test. Z28's ui-replace runs the same steps as ui (YAML alias) and so needs it too."""
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+
+    def test_every_job_that_waits_for_the_build_may_read_the_jobs_of_the_run(self):
+        waiting = jobs_running(self.ui, "wait_build.py")
+        self.assertEqual(sorted(waiting), ["build-started", "ui", "ui-late", "ui-replace"])
+        top = self.ui.split("\njobs:\n", 1)[0]
+        self.assertRegex(top, r"\npermissions:\n  contents: read\n")
+        self.assertNotIn("actions:", top)
+        granted = r"\n    permissions:\n(?:      [a-z-]+: [a-z]+\n)*      actions: read\n"
+        for job in waiting:
+            with self.subTest(job=job):
+                self.assertRegex("\n" + job_blocks(self.ui)[job] + "\n", granted)
+        # Red case: ui-replace as Z28 first wrote it (no permissions of its own) is found.
+        bare = re.sub(r"(\n  ui-replace:\n(?:    .*\n|\s*\n)*?)    permissions:\n      contents: read\n      actions: read\n",
+                      r"\1", self.ui, count=1)
+        self.assertNotEqual(bare, self.ui)
+        self.assertNotRegex("\n" + job_blocks(bare)["ui-replace"] + "\n", granted)
+
+    def test_the_two_waits_and_where_they_run(self):
+        self.assertIn("python3 .github/scripts/wait_build.py started", job_blocks(self.ui)["build-started"])
+        self.assertIn("ubuntu", job_field(self.ui, "build-started", "runs-on"))
+        shared = job_blocks(self.ui)["ui"]
+        self.assertIn("python3 .github/scripts/wait_build.py done", shared)
+        # The wait comes after the background boot and before the build products are downloaded.
+        self.assertLess(shared.index("Boot simulator (in the background)"), shared.index("Wait for the UI build"))
+        self.assertLess(shared.index("Wait for the UI build"), shared.index("Download build products"))
+
+    def test_the_upload_names_the_wait_steps_as_they_are(self):
+        # earlier_attempts.py counts both waits as machinery (no test ran), by name: a renamed step must fail here.
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        for job, step in (("ui", "Wait for the UI build"), ("build-started", "Wait until the UI build has a Mac")):
+            with self.subTest(step=step):
+                self.assertIn(f"      - name: {step}\n", job_blocks(self.ui)[job])
+                self.assertIn(step, earlier_attempts.MACHINERY_STEPS)
 
 
 if __name__ == "__main__":

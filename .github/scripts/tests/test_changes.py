@@ -1,5 +1,6 @@
 """changes.py: which pull requests keep CI's macOS job off (rebuild stage S7, 30.11.2026)."""
 import contextlib
+import copy
 import io
 import json
 import os
@@ -160,6 +161,12 @@ class MainTestedByPullRequestTests(unittest.TestCase):
                                  {"name": verdict, "conclusion": conclusion, "steps": run_steps}]}
             if path.startswith("git/commits/"):
                 return {"tree": {"sha": self.trees[path.split("/")[-1]]}}
+            if path.startswith("git/trees/"):  # P2: the tested tree, as the API lists it
+                self.assertEqual(params, {"recursive": 1})
+                listing = git(self.dir, "ls-tree", "-r", "--full-tree", path.split("/")[-1])
+                entries = [dict(zip(("mode", "type", "sha"), meta.split()), path=name)
+                           for meta, name in (line.split("\t", 1) for line in listing.splitlines())]
+                return {"sha": path.split("/")[-1], "truncated": False, "tree": entries}
             raise AssertionError(path)
         call.calls = calls
         return call
@@ -171,6 +178,48 @@ class MainTestedByPullRequestTests(unittest.TestCase):
     def test_the_same_tree_passed_before_the_merge(self):
         number, run = self.check_tested(self.squash)
         self.assertEqual((number, run["id"]), (61, 5))
+
+    def on_main(self, start, files):
+        """A commit on main after `start` that changes `files` (path: text)."""
+        git(self.dir, "checkout", "-q", "--detach", start)
+        self.commit(files)
+        return git(self.dir, "rev-parse", "HEAD")
+
+    def test_p2_a_difference_only_in_documentation_counts_as_the_same_content(self):
+        """P2 (E30-33 (2)): documentation merged while the full run ran (PR #74 on 2.12.2026)."""
+        docs = self.on_main(self.squash, {"docs/DECISIONS.md": "E30-33", "CLAUDE.md": "rules", "docs/new/notes.md": "x"})
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            number, run = self.check_tested(docs)
+        self.assertEqual((number, run["id"]), (61, 5))
+        self.assertIn("only in documentation no test on the Mac reads (3: CLAUDE.md, docs/DECISIONS.md, docs/new/notes.md)",
+                      log.getvalue())
+
+    def test_p2_documentation_a_test_on_the_mac_reads_runs_the_job(self):
+        # The run tested a merge commit holding an app test that reads docs/PRIVACY.md; main then changed that text.
+        tested = self.on_main(self.squash, {"App/AlbumistTests/PromiseTests.swift": 'let text = "docs/PRIVACY.md"\n',
+                                            "docs/PRIVACY.md": "Photos never leave the iPhone."})
+        self.trees[tested] = git(self.dir, "rev-parse", f"{tested}^{{tree}}")
+        changed = self.on_main(tested, {"docs/PRIVACY.md": "Photos never leave your iPhone."})
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertIsNone(self.check_tested(changed, title=f"[merge {tested}] A pull request"))
+        self.assertIn("differs in documentation a test on the Mac reads (docs/PRIVACY.md)", log.getvalue())
+        # The same text read by a package test without a platform condition: it reads it on Linux in this same run.
+        package = self.on_main(self.squash, {"Tests/AlbumistCoreTests/PromiseTests.swift": 'let text = "docs/PRIVACY.md"\n',
+                                             "docs/PRIVACY.md": "Photos never leave the iPhone."})
+        self.trees[package] = git(self.dir, "rev-parse", f"{package}^{{tree}}")
+        changed = self.on_main(package, {"docs/PRIVACY.md": "Photos never leave your iPhone."})
+        with contextlib.redirect_stdout(io.StringIO()):
+            number, _ = self.check_tested(changed, title=f"[merge {package}] A pull request")
+        self.assertEqual(number, 61)
+
+    def test_p2_code_or_an_unreadable_test_list_runs_the_job(self):
+        both = self.on_main(self.squash, {"docs/DECISIONS.md": "E30-33", "Sources/Core.swift": "struct Core { let y = 2 }"})
+        self.assertIsNone(self.check_tested(both))
+        docs = self.on_main(self.squash, {"docs/DECISIONS.md": "E30-33"})
+        with mock.patch.object(changes, "mac_reads", side_effect=ValueError("no commit")), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertIsNone(self.check_tested(docs))
+        self.assertIn("which files the tests on the Mac read is not known (no commit)", log.getvalue())
 
     def test_a_merge_that_changes_ci_yml_runs_the_job(self):
         """Zweitprüfung A75, k5: the full UI run tested the content, not a new version of CI's job."""
@@ -321,17 +370,49 @@ class RealRunsTests(unittest.TestCase):
             return case["answers"][path + (f"?{changes.urllib.parse.urlencode(params)}" if params else "")]
         # The API's part; whether a merge changed ci.yml is git's (test_a_merge_that_changes_ci_yml_runs_the_job),
         # and a test checkout may lack these commits.
+        # P2: this commit's own tree entries and the files the Mac's tests read, as git and ui_groups gave them then.
+        local = {path: tuple(entry) for path, entry in case.get("local_entries", {}).items()}
         with mock.patch.object(changes, "api", call), mock.patch.object(changes, "tree_of", return_value=case["tree"]), \
                 mock.patch.object(changes, "REPO", "fuxinger/albumist-ios"), \
-                mock.patch.object(changes, "changes_ci", return_value=False):  # the fixtures' repository (public)
+                mock.patch.object(changes, "changes_ci", return_value=False), \
+                mock.patch.object(changes, "local_entries", return_value=local), \
+                mock.patch.object(changes, "mac_reads", return_value=set(case.get("reads", []))), \
+                contextlib.redirect_stdout(io.StringIO()):  # the fixtures' repository (public)
             return changes.pull_request_tested(case["head"])
 
     def test_main_after_pr_57_was_tested_by_its_full_run(self):
         number, run = self.replay("main-pr57-same-tree.json")
         self.assertEqual((number, run["id"]), (57, 46540643115))
 
-    def test_main_after_pr_49_was_not(self):
-        self.assertIsNone(self.replay("main-pr49-main-moved.json"))
+    def test_main_after_pr_49_differs_only_in_claude_md(self):
+        # A75 left the macOS job on here (main moved); the difference was CLAUDE.md alone (P2, 2.12.2026).
+        number, run = self.replay("main-pr49-main-moved.json")
+        self.assertEqual((number, run["id"]), (49, 46375923230))
+
+    def test_p2_main_after_pr_74_differs_only_in_documentation(self):
+        # The case of P2 (E30-33 (2)): documentation PRs #76-#78 merged while #74's full run ran; CI's macOS job then
+        # ran 47 min on main (job 143471047878) on content the run had tested.
+        number, run = self.replay("main-pr74-docs-only.json")
+        self.assertEqual((number, run["id"]), (74, 46866312711))
+
+    def test_p2_anything_else_runs_the_job(self):
+        """Derived from the PR #74 case, one thing changed each (GitHub gave none of these for a commit on main)."""
+        case = self.load("main-pr74-docs-only.json")
+        tree_key = next(key for key in case["answers"] if key.startswith("git/trees/"))
+        code = {"path": "Sources/AlbumistCore/Analysis.swift", "mode": "100644", "type": "blob", "sha": "1" * 40}
+        for why, change in {
+            "a code file differs too": lambda c: c["answers"][tree_key]["tree"].append(code),
+            "a submodule or file only on main": lambda c: c["local_entries"].update({"tools/new.sh": ["100755", "2" * 40]}),
+            "a test on the Mac reads one of the files": lambda c: c.update(reads=["docs/TESTFLIGHT.md"]),
+            "a .md below the root (a resource of the app)": lambda c: c["answers"][tree_key]["tree"].append(
+                dict(code, path="App/Resources/Help.md")),
+            "the API cut the tree short": lambda c: c["answers"][tree_key].update(truncated=True),
+        }.items():
+            with self.subTest(why=why):
+                changed = copy.deepcopy(case)
+                change(changed)
+                with mock.patch.object(self, "load", return_value=changed):
+                    self.assertIsNone(self.replay("main-pr74-docs-only.json"))
 
     def test_only_a_full_verdict_that_checked_the_macs_counts(self):
         jobs = self.load("verdicts.json")["jobs"]

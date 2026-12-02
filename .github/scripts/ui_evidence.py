@@ -726,6 +726,9 @@ class Verifier:
     """Recomputes the fingerprints of commits from git (fetching a missing one once)."""
 
     PREFETCH_CHUNK = 200
+    # After this many commits the remote refused alone, prefetch stops splitting: when every
+    # fetch fails (remote unreachable), halving takes twice the calls of one fetch each (review K1).
+    PREFETCH_GONE_LIMIT = 8
 
     def __init__(self, cwd: str = ui_groups.ROOT):
         self.cwd, self.cache, self.apps, self.trees, self.cores = cwd, {}, {}, {}, {}
@@ -757,20 +760,26 @@ class Verifier:
         can and returns how many were missing. C, 2.12.2026: the verdict of full UI run 46848285102
         read 433 runs since FINGERPRINTS_SINCE and fetched their merge commits one by one (285
         fetches, 175 s of its 3 min, more with every day). A batch that fails, as when the remote
-        no longer has one of them, is split in halves until that commit stands alone; whatever is
-        still missing then is left to `_have`, which tries it alone as before."""
+        no longer has one of them, is split in halves until that commit stands alone. After
+        PREFETCH_GONE_LIMIT such commits it stops; whatever is still missing then is left to
+        `_have`, which tries it alone as before."""
         wanted = sorted({s for s in shas if s and re.fullmatch(r"[0-9a-f]{40}", s)} - self.present - self.gone)
         if not wanted:
             return 0
         missing = self._missing(wanted)
         self.present.update(set(wanted) - set(missing))
+        refused = 0
 
         def fetch(chunk: list[str]) -> None:
+            nonlocal refused
+            if refused >= self.PREFETCH_GONE_LIMIT:
+                return
             if subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", *chunk], cwd=self.cwd,
                               capture_output=True).returncode == 0:
                 return
             if len(chunk) == 1:
                 self.gone.add(chunk[0])
+                refused += 1
                 return
             fetch(chunk[:len(chunk) // 2])
             fetch(chunk[len(chunk) // 2:])

@@ -390,6 +390,66 @@ class PrefetchTests(unittest.TestCase):
         self.assertEqual({sha: batched.app(sha) for sha in self.merges}, expected)
         self.assertTrue(all(expected.values()))
 
+    def fetches(self, calls):
+        return [c for c in calls if c[:2] == ["git", "fetch"]]
+
+    def test_several_batches_and_a_gone_commit_in_one_of_them(self):
+        gone = "d" * 40
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [gone]), 4)
+            fetches = self.fetches(calls)
+            # Two batches of two (sorted); the one with the gone commit fails and is split in two.
+            first = sorted(self.merges + [gone]).index(gone) < 2
+            self.assertEqual([len(f) - 5 for f in fetches], [2, 1, 1, 2] if first else [2, 2, 1, 1])
+            self.assertEqual((verifier.gone, verifier.present), ({gone}, set(self.merges)))
+            calls.clear()
+            self.assertEqual([verifier._have(sha) for sha in self.merges + [gone]], [True] * 4)
+            self.assertEqual(calls, [])
+
+    def test_a_remote_that_refuses_everything_costs_no_more_than_one_fetch_each(self):
+        # Review K1 (2.12.2026): halving down to every single commit took 2N-1 calls for N; after
+        # PREFETCH_GONE_LIMIT refused commits the rest is left to _have, one fetch each as before.
+        self.git(self.clone, "remote", "set-url", "origin", os.path.join(self.root, "nowhere.git"))
+        unknown = [f"{n:x}" * 40 for n in range(1, 11)]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 3), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(unknown), 10)
+            # 10, 5, 2, 1, 1, 3, 1: three commits found alone, then no more splitting.
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [10, 5, 2, 1, 1, 3, 1])
+            self.assertEqual(len(verifier.gone), 3)
+            self.assertEqual(verifier.present, set())
+            calls.clear()
+            self.assertEqual([verifier.app(sha) for sha in unknown], [None] * 10)
+            self.assertEqual(len(self.fetches(calls)), 7)
+
+    def test_a_check_that_fails_leaves_every_commit_to_have(self):
+        import subprocess
+        real = subprocess.run
+        calls = []
+
+        def run(command, *args, **kwargs):
+            calls.append(list(command))
+            if "--batch-check" in command:
+                return subprocess.CompletedProcess(command, 128, "", "fatal: broken")
+            return real(command, *args, **kwargs)
+
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            # Every commit counts as missing, the one fetch brings them all; none counts as present.
+            self.assertEqual(verifier.prefetch(self.merges + [self.base]), 4)
+            self.assertEqual(len(self.fetches(calls)), 1)
+            self.assertEqual(verifier.present, set())
+            calls.clear()
+            got = {sha: verifier.app(sha) for sha in self.merges}
+            self.assertEqual(self.fetches(calls), [])
+        self.assertEqual(got, {sha: ui_evidence.Verifier(cwd=self.clone).app(sha) for sha in self.merges})
+        self.assertTrue(all(got.values()))
+
     def test_fetch_history_prefetches_the_tested_commits_of_the_runs_it_lists(self):
         asked = []
 

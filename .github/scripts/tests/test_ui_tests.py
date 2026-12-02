@@ -2070,7 +2070,84 @@ class SimulatorQuietTests(unittest.TestCase):
                                    "3: No such process; remove com.apple.apsd: exit 3 Boot-out failed: 3: No such process)")
         self.assertEqual(lines[3], "SIM_QUIET Shortcuts in the background (BackgroundShortcutRunner): no such job")
         self.assertEqual(lines[4], "SIM_QUIET check: 2 jobs, still loaded: com.apple.apsd (pid 412)")
+        self.assertEqual(lines[5], "SIM_QUIET SpringBoard: pid 88 before and after")
+        self.assertEqual(len(lines), 6)
         self.assertIn(["xcrun", "simctl", "spawn", "U", "launchctl", "remove", "com.apple.apsd"], calls)
+
+    def test_the_check_sees_a_job_that_came_back_under_a_new_label_and_a_restarted_springboard(self):
+        # Review K4 (2.12.2026): an app's label holds a new id each launch; by the labels switched
+        # off the check said "none of them" although PosterBoard ran again.
+        again = ("PID\tStatus\tLabel\n"
+                 "611\t0\tUIKitApplication:com.apple.PosterBoard[77b1][rb-legacy]\n"
+                 "702\t0\tcom.apple.SpringBoard\n")
+        _, run = self.fake(lists=[self.LIST, again])
+        lines = ui_tests.quiet_sim("U", run=run)
+        self.assertEqual(lines[-2], "SIM_QUIET check: 2 jobs, still loaded: "
+                                    "UIKitApplication:com.apple.PosterBoard[77b1][rb-legacy] (pid 611)")
+        self.assertEqual(lines[-1], "SIM_QUIET SpringBoard: pid 88 before, 702 after (it restarted)")
+
+    def test_springboard_gone_after_or_never_there_is_said(self):
+        _, run = self.fake(lists=[self.LIST, "PID\tStatus\tLabel\n"])
+        self.assertEqual(ui_tests.quiet_sim("U", run=run)[-1], "SIM_QUIET SpringBoard: pid 88 before, gone after (it restarted)")
+        without = "".join(line + "\n" for line in self.LIST.splitlines() if "SpringBoard" not in line)
+        _, run = self.fake(lists=[without, "PID\tStatus\tLabel\n"])
+        self.assertEqual(ui_tests.quiet_sim("U", run=run)[-1], "SIM_QUIET SpringBoard: no such job")
+
+    def test_no_command_starts_after_the_deadline(self):
+        # Review K3 (2.12.2026): quiet_sim_bounded gave up after its limit, but its thread went on
+        # booting out, up to 30 s a command, inside the tests. Each fake command takes 0.4 s.
+        now = [0.0]
+        calls, run = self.fake()
+
+        def slow(command):
+            now[0] += 0.4
+            return run(command)
+
+        lines = ui_tests.quiet_sim("U", run=slow, deadline=1.0, clock=lambda: now[0])
+        self.assertEqual([c[5] for c in calls], ["list", "bootout", "bootout"])
+        self.assertEqual(lines, ["SIM_QUIET widgets (chronod): off (bootout system/com.apple.chronod)",
+                                 "SIM_QUIET lock screen posters (PosterBoard): off "
+                                 "(bootout system/UIKitApplication:com.apple.PosterBoard[3f2a][rb-legacy])",
+                                 "SIM_QUIET stopped at its time limit; what is left stays on"])
+
+    def test_the_check_is_skipped_after_the_deadline_too(self):
+        now = [0.0]
+        calls, run = self.fake()
+
+        def slow(command):
+            now[0] += 0.4
+            return run(command)
+
+        lines = ui_tests.quiet_sim("U", run=slow, deadline=1.6, clock=lambda: now[0])
+        self.assertEqual([c[5] for c in calls], ["list", "bootout", "bootout", "bootout"])
+        self.assertEqual(lines[-2:], ["SIM_QUIET Shortcuts in the background (BackgroundShortcutRunner): no such job",
+                                      "SIM_QUIET stopped at its time limit; what is left stays on"])
+
+    def test_a_command_gets_no_more_time_than_is_left(self):
+        timeouts = []
+
+        def sh(command, timeout=300, quiet=False):
+            timeouts.append(timeout)
+            return 1, ""
+
+        with mock.patch.object(ui_tests, "sh", side_effect=sh):
+            ui_tests.quiet_sim("U", deadline=time.monotonic() + 12)
+            ui_tests.quiet_sim("U", deadline=time.monotonic() - 5)
+            ui_tests.quiet_sim("U")
+        self.assertTrue(10 < timeouts[0] <= 12, timeouts)
+        self.assertEqual(timeouts[1:], [1.0, 30.0])
+
+    def test_bounded_hands_its_limit_on_as_the_deadline(self):
+        seen = {}
+
+        def quiet_sim(udid, deadline=None):
+            seen["deadline"] = deadline
+            return []
+
+        with mock.patch.object(ui_tests, "quiet_sim", side_effect=quiet_sim):
+            before = time.monotonic()
+            ui_tests.quiet_sim_bounded("U", limit=60, out=lambda line: None)
+        self.assertTrue(before + 59 < seen["deadline"] <= time.monotonic() + 60, seen)
 
     def test_it_never_touches_what_the_tests_or_the_app_use(self):
         calls, run = self.fake()
@@ -2114,7 +2191,7 @@ class SimulatorQuietTests(unittest.TestCase):
         order = []
         with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet host") or []), \
                 mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
-                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid: order.append("quiet sim") or []), \
+                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid, **kw: order.append("quiet sim") or []), \
                 mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
                 tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out, *extra]), 0)
@@ -2130,7 +2207,7 @@ class SimulatorQuietTests(unittest.TestCase):
         order = []
         with mock.patch.object(ui_tests, "sh", return_value=(0, "")), \
                 mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
-                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid: order.append("quiet sim") or []), \
+                mock.patch.object(ui_tests, "quiet_sim", side_effect=lambda udid, **kw: order.append("quiet sim") or []), \
                 mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(ui_tests.reset("U", False, False))

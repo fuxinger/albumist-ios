@@ -1085,6 +1085,8 @@ QUIET_SIM = (
     ("Shortcuts in the background (BackgroundShortcutRunner)", r"BackgroundShortcutRunner"),
 )
 QUIET_SIM_LIMIT = 60
+# SpringBoard's job: its pid before and after shows whether switching off restarted it.
+SPRINGBOARD = "com.apple.SpringBoard"
 
 
 def sim_jobs(udid: str, run) -> dict[str, str] | None:
@@ -1101,16 +1103,24 @@ def sim_jobs(udid: str, run) -> dict[str, str] | None:
     return jobs
 
 
-def quiet_sim(udid: str, run=None) -> list[str]:
+def quiet_sim(udid: str, run=None, deadline: float | None = None, clock=time.monotonic) -> list[str]:
     """Boots out QUIET_SIM inside the simulator `udid`; returns one SIM_QUIET line per job (off
-    by which command, or not) and a check of what is still loaded. Never fails: the services of
-    a simulator runtime can change with Xcode."""
-    run = run or (lambda command: sh(command, timeout=30, quiet=True))
+    by which command, or not), a check of what is still loaded and SpringBoard's pid before and
+    after (a new pid: it restarted). Never fails: the services of a simulator runtime can change
+    with Xcode. With `deadline` (a `clock` time) no command starts after it and none gets more
+    time than is left: quiet_sim_bounded gives up then, and nothing of this may go on inside the
+    tests (review K3, 2.12.2026: each `simctl spawn` may take its 30 s, under the very load this
+    is for)."""
+    def left() -> float:
+        return 30.0 if deadline is None else min(30.0, deadline - clock())
+
+    run = run or (lambda command: sh(command, timeout=max(1.0, left()), quiet=True))
     launchctl = ["xcrun", "simctl", "spawn", udid, "launchctl"]
     jobs = sim_jobs(udid, run)
     if jobs is None:
         return ["SIM_QUIET nothing switched off: launchctl list in the simulator failed"]
     lines, matched = [], []
+    late = "SIM_QUIET stopped at its time limit; what is left stays on"
     for what, pattern in QUIET_SIM:
         labels = sorted(label for label in jobs if re.search(pattern, label))
         if not labels:
@@ -1119,6 +1129,8 @@ def quiet_sim(udid: str, run=None) -> list[str]:
             matched.append(label)
             tried = []
             for command in (launchctl + ["bootout", f"system/{label}"], launchctl + ["remove", label]):
+                if left() <= 0:
+                    return lines + [late]
                 code, out = run(command)
                 if code == 0:
                     lines.append(f"SIM_QUIET {what}: off ({' '.join(command[5:])})")
@@ -1126,12 +1138,25 @@ def quiet_sim(udid: str, run=None) -> list[str]:
                 tried.append(f"{' '.join(command[5:])}: exit {code} {' '.join(out.split())[:80]}".rstrip())
             else:
                 lines.append(f"SIM_QUIET {what}: still on ({'; '.join(tried)})")
-    after = sim_jobs(udid, run) if matched else jobs
+    if not matched:
+        return lines
+    if left() <= 0:
+        return lines + [late]
+    after = sim_jobs(udid, run)
     if after is None:
-        lines.append("SIM_QUIET check: launchctl list failed")
-    elif matched:
-        left = [f"{label} (pid {after[label]})" for label in matched if label in after]
-        lines.append(f"SIM_QUIET check: {len(after)} jobs, still loaded: {', '.join(left) or 'none of them'}")
+        return lines + ["SIM_QUIET check: launchctl list failed"]
+    # By the patterns, not the labels switched off: a job that came back under a new label (an
+    # app's label holds a new id each launch) is still loaded (review K4).
+    left_on = [f"{label} (pid {pid})" for label, pid in sorted(after.items())
+               if any(re.search(pattern, label) for _, pattern in QUIET_SIM)]
+    lines.append(f"SIM_QUIET check: {len(after)} jobs, still loaded: {', '.join(left_on) or 'none of them'}")
+    board = [jobs.get(SPRINGBOARD), after.get(SPRINGBOARD)]
+    if board[0] is None:
+        lines.append("SIM_QUIET SpringBoard: no such job")
+    elif board[0] == board[1]:
+        lines.append(f"SIM_QUIET SpringBoard: pid {board[0]} before and after")
+    else:
+        lines.append(f"SIM_QUIET SpringBoard: pid {board[0]} before, {board[1] or 'gone'} after (it restarted)")
     return lines
 
 
@@ -1139,9 +1164,9 @@ def quiet_sim_bounded(udid: str, limit: float = QUIET_SIM_LIMIT, quiet=None, out
     """quiet_sim after a boot: in its own thread, at most `limit` s; nothing it does stops the
     job (a simulator that does not answer `simctl spawn` within its 30 s, output that is not
     UTF-8). One SIM_QUIET line says why when it ended early."""
-    quiet = quiet or (lambda: quiet_sim(udid))
     out = out or (lambda line: print(line, flush=True))
     started = time.monotonic()
+    quiet = quiet or (lambda: quiet_sim(udid, deadline=started + limit))
     result: dict = {}
 
     def work() -> None:

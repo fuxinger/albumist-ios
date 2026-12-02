@@ -19,8 +19,20 @@ final class FilmMap: NSObject {
     let view: MKMapView
     private let flight: TripFlight
     private let pictures: FilmPictures
-    /// The line's two polylines per leg (its dark edge under it, then the line), by object.
-    private var roles: [ObjectIdentifier: (leg: Int, edge: Bool)] = [:]
+    /// The strokes of the line, bottom to top (wow draft 3: it glows): a wide warm glow and a halo, the dark edge, the
+    /// line and its bright core; at the end the light running over the whole route, with its own glow.
+    enum Stroke: CaseIterable {
+        case glow, halo, edge, line, core, lightGlow, light
+
+        var isLight: Bool { self == .lightGlow || self == .light }
+    }
+
+    /// The line's polylines per leg, by object.
+    private var roles: [ObjectIdentifier: (leg: Int, stroke: Stroke)] = [:]
+    /// Wow draft 3: how far the light at the end has run over each leg, and its spark.
+    private var lightTips: [Double]
+    private let spark = FilmSparkAnnotation()
+    private var sparkShown = false
     private var renderers: [ObjectIdentifier: MKPolylineRenderer] = [:]
     private var stops: [FilmStopAnnotation] = []
     private let pen = FilmPenAnnotation()
@@ -36,8 +48,6 @@ final class FilmMap: NSObject {
     #endif
     private var tips: [Double]
     private var opacities: [Double]
-    /// When the lines are drawn again whole (`FilmLineRedraw`).
-    private var redraw = FilmLineRedraw()
     private var markers: [FilmMarker]
     private var penShown = false
     private var houseOpacity = 0.0
@@ -58,6 +68,7 @@ final class FilmMap: NSObject {
         self.pictures = pictures
         tips = Array(repeating: 0, count: flight.route.legs.count)
         opacities = Array(repeating: 1, count: flight.route.legs.count)
+        lightTips = Array(repeating: 0, count: flight.route.legs.count)
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
         view = MKMapView(frame: CGRect(origin: .zero, size: size))
         super.init()
@@ -71,9 +82,9 @@ final class FilmMap: NSObject {
         view.accessibilityElementsHidden = true
         for (index, leg) in flight.route.legs.enumerated() {
             let coordinates = leg.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            for edge in [true, false] {
+            for stroke in Stroke.allCases where !(flight.calm && stroke.isLight) {
                 let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
-                roles[ObjectIdentifier(polyline)] = (index, edge)
+                roles[ObjectIdentifier(polyline)] = (index, stroke)
                 view.addOverlay(polyline, level: .aboveLabels)
             }
         }
@@ -98,28 +109,24 @@ final class FilmMap: NSObject {
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
-        // Apple's map draws a line's tiles as wide as the camera's distance says then: every line that shows is drawn
-        // whole again once the camera has come nearer or gone farther by more than a little (`FilmLineRedraw`; the
-        // eighth recording: thick behind the pen, thin at it), else only the piece a line grew by (blind check of the
-        // fifth recording, M2: drawn whole each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes
-        // all of a line.
-        let whole = zip(frame.lineTips, frame.lineOpacities).contains { $0 > 0 && $1 > 0 } && redraw.whole(at: camera.distance)
         for index in tips.indices where index < frame.lineTips.count {
             let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
-            let changes = tip != tips[index] || opacity != opacities[index]
-            guard changes || (whole && tip > 0 && opacity > 0) else { continue }
+            guard tip != tips[index] || opacity != opacities[index] else { continue }
             let leg = flight.route.legs[index]
-            let changed = !whole && opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: camera.distance) : nil
+            // Only the piece the line grew by is drawn again (blind check of the fifth recording, M2: drawn again whole
+            // each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes all of it.
+            let changed = opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: frame.camera.distance) : nil
             tips[index] = tip
             opacities[index] = opacity
             let share = leg.drawnShare(along: tip)
-            for (id, role) in roles where role.leg == index {
+            for (id, role) in roles where role.leg == index && !role.stroke.isLight {
                 guard let renderer = renderers[id] else { continue }
                 renderer.strokeEnd = CGFloat(share)
                 renderer.alpha = CGFloat(opacity)
                 if let changed { renderer.setNeedsDisplay(changed) } else { renderer.setNeedsDisplay() }
             }
         }
+        showLight(frame)
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
             markers[index] = marker
             (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index])
@@ -141,19 +148,13 @@ final class FilmMap: NSObject {
     }
 
     /// The part of the map where `leg`'s line changes as its end moves from `from` to `to` (shares of the way), with room
-    /// for the line's width and round end seen from `distance` metres; nil where that is not one piece of the flat map
-    /// (across the date line), and the whole line is drawn again.
+    /// for the line's width and round end seen from `distance` metres. Worked out from the same points as the line, with
+    /// their longitudes beyond 180° across the date line (`FilmRoute.Leg.stretch`): it lies where the line lies. Nil
+    /// where that would span half the flat map: the whole line is drawn again.
     static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
-        let start = min(from, to), end = max(from, to)
-        let count = leg.points.count
-        var points = [leg.point(along: start), leg.point(along: end)]
-        for index in 0..<count {
-            let share = Double(index) / Double(count - 1)
-            if share > start, share < end { points.append(leg.points[index]) }
-        }
+        let points = leg.stretch(from: from, to: to)
         var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
         for point in points {
-            guard abs(point.longitude) <= 180 else { return nil }
             let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
             low = (min(low.x, mapPoint.x), min(low.y, mapPoint.y))
             high = (max(high.x, mapPoint.x), max(high.y, mapPoint.y))
@@ -167,6 +168,33 @@ final class FilmMap: NSObject {
 
     /// Moves the camera, unless it stands where it is: a camera set again and again would keep the map from ever saying
     /// it has drawn everything (`isDrawn`).
+    /// Wow draft 3: the light running over the whole route at the end, and its spark.
+    private func showLight(_ frame: FilmFrame) {
+        for index in lightTips.indices where index < frame.lightTips.count {
+            let tip = frame.lightTips[index]
+            guard tip != lightTips[index] else { continue }
+            let leg = flight.route.legs[index]
+            let changed = Self.grown(leg, from: lightTips[index], to: tip, distance: frame.camera.distance)
+            lightTips[index] = tip
+            let share = leg.drawnShare(along: tip)
+            for (id, role) in roles where role.leg == index && role.stroke.isLight {
+                guard let renderer = renderers[id] else { continue }
+                renderer.strokeEnd = CGFloat(share)
+                if let changed { renderer.setNeedsDisplay(changed) } else { renderer.setNeedsDisplay() }
+            }
+        }
+        if let point = frame.lightPen {
+            spark.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            if !sparkShown {
+                sparkShown = true
+                view.addAnnotation(spark)
+            }
+        } else if sparkShown {
+            sparkShown = false
+            view.removeAnnotation(spark)
+        }
+    }
+
     private func show(_ camera: FilmCamera) {
         if let shown = shownCamera, Self.same(shown, camera) { return }
         shownCamera = camera
@@ -275,16 +303,33 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
         let renderer = MKPolylineRenderer(polyline: polyline)
         renderer.lineCap = .round
         renderer.lineJoin = .round
-        if role.edge {
+        switch role.stroke {
+        case .glow:
+            renderer.strokeColor = FilmStyle.warmLine.withAlphaComponent(0.2)
+            renderer.lineWidth = 18
+        case .halo:
+            renderer.strokeColor = FilmStyle.warmLine.withAlphaComponent(0.35)
+            renderer.lineWidth = 10
+        case .edge:
             // A dark edge under the line: it stays visible over snow, sand and clouds.
-            renderer.strokeColor = UIColor.black.withAlphaComponent(0.35)
-            renderer.lineWidth = 7
-        } else {
+            renderer.strokeColor = UIColor.black.withAlphaComponent(0.3)
+            renderer.lineWidth = 6.5
+        case .line:
             renderer.strokeColor = FilmStyle.warmLine
-            renderer.lineWidth = 4
+            renderer.lineWidth = 4.5
+        case .core:
+            renderer.strokeColor = FilmStyle.warmWhiteLine
+            renderer.lineWidth = 1.6
+        case .lightGlow:
+            renderer.strokeColor = UIColor.white.withAlphaComponent(0.4)
+            renderer.lineWidth = 16
+        case .light:
+            renderer.strokeColor = UIColor.white
+            renderer.lineWidth = 3.5
         }
-        renderer.strokeEnd = CGFloat(flight.route.legs[role.leg].drawnShare(along: tips[role.leg]))
-        renderer.alpha = CGFloat(opacities[role.leg])
+        let tip = role.stroke.isLight ? lightTips[role.leg] : tips[role.leg]
+        renderer.strokeEnd = CGFloat(flight.route.legs[role.leg].drawnShare(along: tip))
+        renderer.alpha = role.stroke.isLight ? 1 : CGFloat(opacities[role.leg])
         renderers[ObjectIdentifier(polyline)] = renderer
         return renderer
     }
@@ -300,6 +345,9 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
         case is FilmPenAnnotation:
             return mapView.dequeueReusableAnnotationView(withIdentifier: FilmPenView.reuse)
                 ?? FilmPenView(annotation: annotation, reuseIdentifier: FilmPenView.reuse)
+        case is FilmSparkAnnotation:
+            return mapView.dequeueReusableAnnotationView(withIdentifier: FilmSparkView.reuse)
+                ?? FilmSparkView(annotation: annotation, reuseIdentifier: FilmSparkView.reuse)
         case is FilmHouseAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmHouseView.reuse)
                 ?? FilmHouseView(annotation: annotation, reuseIdentifier: FilmHouseView.reuse)

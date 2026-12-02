@@ -404,6 +404,7 @@ struct HomeNamingTests {
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
         settings.enabledAreas = [.places, .trips]
+        settings.places.includesCountries = true // a country album, on request since E30-23
         let engine = ProposalEngine(settings: settings, calendar: Fixture.calendar)
         let home = HomeSettings().choosing(HomePlace(center: konstanz, components: nil), from: nil, date: now)
         func titles(_ lib: LibraryBuilder) -> Set<String> {

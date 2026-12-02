@@ -16,7 +16,7 @@ public struct FilmPlayback: Sendable {
     /// Whether the last frame's camera was a view of the hidden map, not the film's own.
     public private(set) var isVisiting = false
     /// Where Apple's map looks near each stop, fine-tuned under the cover (`measureAim`); the map is given
-    /// `aim.apple(frame.camera)`.
+    /// `aim.apple(frame.camera)`, while it shows the film's camera with `follow`'s correction on top (`appleCamera`).
     public private(set) var aim: FilmAim
     /// Keeps the point the film's camera looks at in the middle while the map shows that camera.
     public private(set) var follow = FilmFollow()

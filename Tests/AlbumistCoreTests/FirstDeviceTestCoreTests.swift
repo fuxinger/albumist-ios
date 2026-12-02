@@ -32,7 +32,8 @@ struct FirstDeviceTestCoreTests {
     @Test func aCountryWithAndWithoutItsCodeIsOneSuggestion() {
         let withCode = facts(40, from: 0, PlaceComponents(isoCountryCode: "DE", country: "Deutschland"))
         let withoutCode = facts(12, from: 100, PlaceComponents(country: "Deutschland"))
-        let proposals = engine { $0.enabledAreas = [.places] }.proposals(for: AnalysisSnapshot(facts: withCode + withoutCode + livingInAustria))
+        let proposals = engine { $0.enabledAreas = [.places]; $0.places.includesCountries = true }
+            .proposals(for: AnalysisSnapshot(facts: withCode + withoutCode + livingInAustria))
         let germany = proposals.filter { $0.title == "Deutschland" }
         #expect(germany.count == 1)
         #expect(germany.first?.assetIDs.count == 52)

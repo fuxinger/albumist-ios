@@ -325,6 +325,31 @@ class TestFlightWiringTests(unittest.TestCase):
         nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
         self.assertIn("uses: ./.github/workflows/sanitize.yml", nightly)
 
+    def test_fast_gate_owner_switch_only_with_his_words(self):
+        # The owner's switch (his decision of 2.12.2026, 19:03: "Bau sofort einen Schalter ein"; 19:05: only on
+        # demand): only the fast gate's path check (fast_gate.py) yields, and only to his own words of at least 20
+        # characters, read through env (never written into the script). Every test of the fast gate still runs.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn("owner_word", workflow_inputs(text))
+        self.assertEqual(text.count("inputs.owner_word"), 2)
+        self.assertIn("OWNER_WORD: ${{ inputs.owner_word }}", text)
+        self.assertIn('if [ "${#OWNER_WORD}" -ge 20 ]; then', text)
+        self.assertIn("python3 .github/scripts/fast_gate.py check", text)
+        self.assertEqual(job_field(text, "ui-fast", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
+
+    def test_owner_build_only_on_earlier_greens(self):
+        # The owner build (his word of 2.12.2026, 19:10 and 19:11: "Die Prüfungen waren schon grün", "sofort"): no
+        # test job runs, the gate needs his words, and the UI gate must find this app's full flow and its stress pass
+        # of 10,000 photos green from an earlier run; the build stays internal.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn('the gate owner needs the owner\'s words in owner_word (at least 20 characters)', text)
+        self.assertIn("python3 .github/scripts/ui_evidence.py gate --groups flow-full --stress 10000-15", text)
+        self.assertIn('if [ "$GATE" = fast ] || [ "$GATE" = small ] || [ "$GATE" = owner ]; then', text)
+        for job in ("tests", "tsan", "release-smoke"):
+            self.assertIn("needs.check.outputs.gate != 'owner'", job_field(text, job, "if"))
+        self.assertIn("needs.ui-gate.result == 'success'", job_field(text, "release", "if"))
+
     def test_nothing_skips_the_tests_before_an_upload(self):
         # G5-02/G6-02: the owner decided on 17.11. to remove the emergency input "force", which
         # uploaded a TestFlight build without running any test. No workflow has an input or a
@@ -345,7 +370,9 @@ class TestFlightWiringTests(unittest.TestCase):
                 flags = re.findall(r"add_argument\(\s*[\"']--([\w-]+)[\"']", read(path))
                 self.assertEqual([f for f in flags if re.search(r"(?i)force|untested|skip[-_]?(?:tests?|gate)|no[-_]?tests?", f)], [])
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true'")
+        # The owner build (gate owner, his word of 2.12.2026) runs no test job: it uploads an app whose full flow and
+        # stress pass are green from an earlier run (test_owner_build_only_on_earlier_greens).
+        self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'")
         for job in ("ui", "stress"):
             self.assertIn("tests", [need.strip() for need in job_field(text, job, "needs").split(",")])
         # Three gates. Big and small (the owner's decision 10 of 18.11.2026) differ only in the UI
@@ -395,7 +422,7 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("big) groups=\"$UI_GROUPS\"; checked=\"\" ;;", check)
         self.assertIn("small) groups=\"$SMALL_GATE_GROUPS\"; checked=\"$SMALL_GATE_GROUPS\" ;;", check)
         self.assertIn("fast) groups=\"\"; checked=\"\" ;;", check)
-        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small or fast)\"; exit 1 ;;", check)
+        self.assertIn("*) echo \"::error title=Gate::unknown gate $GATE (big, small, fast or owner)\"; exit 1 ;;", check)
         # The fast gate is refused for risky changes, in the check job before any Mac starts.
         self.assertIn("python3 .github/scripts/fast_gate.py check", check)
         self.assertIn("fetch-tags: true", check)
@@ -1131,7 +1158,8 @@ class StressBeforeMergeTests(unittest.TestCase):
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         jobs = job_blocks(tf)
         gate = "\n".join(r for _, _, r in job_steps(tf, "ui-gate"))
-        self.assertEqual(gate.count("--stress 10000-15"), 2)
+        # Big and small gate, and the owner build (his word of 2.12.2026: the earlier green stress pass of this app).
+        self.assertEqual(gate.count("--stress 10000-15"), 3)
         # Still called in every run with the small pass; the upload still needs it green
         # (a pass skipped for a green one by content leaves the called workflow green).
         self.assertIn("photos: '10000'", jobs["stress"])
@@ -1251,7 +1279,9 @@ class ReleaseSmokeTests(unittest.TestCase):
         # Beside CI, the UI flow and the stress pass (since 26.11.2026, fast gate): it needs the
         # check only; a red CI still blocks the upload.
         self.assertEqual([n.strip() for n in job_field(text, "release-smoke", "needs").split(",")], ["check"])
-        self.assertEqual(job_field(text, "release-smoke", "if"), "${{ needs.check.outputs.ready == 'true' }}")
+        # Not in the owner build (his word of 2.12.2026), which runs no test job.
+        self.assertEqual(job_field(text, "release-smoke", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' }}")
         # The upload needs it green, with either gate.
         self.assertIn("release-smoke", [n.strip() for n in job_field(text, "release", "needs").split(",")])
         self.assertIn("needs.release-smoke.result == 'success'", job_field(text, "release", "if"))

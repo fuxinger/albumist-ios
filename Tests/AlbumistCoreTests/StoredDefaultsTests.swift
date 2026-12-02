@@ -69,7 +69,8 @@ struct StoredDefaultsTests {
     @Test func aValueOfThisVersionReadsExactlyAsWritten() throws {
         var settings = OrganizationSettings()
         settings.trips.minPhotos = 25
-        settings.places.includesCities = true
+        settings.places.includesCities = false
+        settings.places.includesCountries = true
         settings.privacy.allowOnlineGeocoding = false
         settings.imageCategories.disabledCategories = ["Essen"]
         settings.rootFolderTitle = "Meine Alben"
@@ -81,8 +82,8 @@ struct StoredDefaultsTests {
     @Test func realSettingsFromAnEarlierVersionKeepEveryChoice() throws {
         var settings = OrganizationSettings()
         settings.trips.minPhotos = 25
-        settings.trips.folderPerYear = false
-        settings.places.includesCities = true
+        settings.trips.placeCollectionForRepeatedTrips = false
+        settings.places.includesCities = false
         settings.privacy.allowOnlineGeocoding = false
         settings.people.advanced.minGroupSize = 5
         settings.enabledAreas.remove(.screenshots)

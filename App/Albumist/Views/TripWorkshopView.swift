@@ -310,7 +310,7 @@ struct TripWorkshopView: View {
                 PartRow(number: 2, part: preview.second)
             }
             if preview.first.count < minimum || preview.second.count < minimum {
-                Text("Ein Teil hat weniger als \(minimum) Fotos mit Ort. Er wird kein eigener Reise-Vorschlag; seine Fotos bleiben in den Länder- und Orte-Alben.")
+                Text("Ein Teil hat weniger als \(minimum) Fotos mit Ort. Er wird kein eigener Reise-Vorschlag.")
                     .font(.footnote).foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
             }

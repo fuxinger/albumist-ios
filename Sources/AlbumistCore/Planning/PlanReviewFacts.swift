@@ -12,6 +12,8 @@ public struct PlanReviewFacts: Hashable, Sendable {
     /// The plan these facts belong to.
     public var planID: AlbumistID
     public var summary: PlanSummary
+    /// The folders the plan creates, as "Neue Ordner" names them (`ChangePlan.newFolderGroups`).
+    public var newFolders: [NewFolderGroup]
     /// Every album the plan creates or extends (`ChangePlan.albumPreview`).
     public var albums: [PlannedAlbumPreview]
     /// The plan's conflicts in plan order, each with the name of the album it is about.
@@ -30,6 +32,7 @@ public struct PlanReviewFacts: Hashable, Sendable {
     public init(plan: ChangePlan, inventory: CollectionInventory, order: [AlbumistID] = [], ranks: [AssetID: PreviewRank] = [:]) {
         planID = plan.id
         summary = plan.summary
+        newFolders = plan.newFolderGroups()
         albums = plan.albumPreview(inventory: inventory, order: order, ranks: ranks)
         conflicts = plan.conflicts.map { ResolvedConflict($0, inventory: inventory) }
         isBlocking = plan.conflicts.contains(where: \.isBlocking)

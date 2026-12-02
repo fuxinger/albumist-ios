@@ -53,12 +53,13 @@ struct ProposalEngineTests {
     }
 
     /// Place and month, in words (first device test 15.11.: "Rom · 12.05.–19.05.2024" read like
-    /// a form and was cut off in the album grid of Photos). The days are in the reason.
-    @Test func tripsAreNamedAfterDominantCityAndFiledByYear() {
+    /// a form and was cut off in the album grid of Photos). The days are in the reason. Filed in
+    /// the folder of their country under "Reisen", no longer by year (E30-23).
+    @Test func tripsAreNamedAfterDominantCityAndFiledByCountry() {
         let proposals = engine().proposals(for: romeAnalysis()).filter { $0.kind == .trip }
         #expect(proposals.count == 2)
         #expect(proposals.first?.title == "Rom, Mai 2024")
-        #expect(proposals.first?.folderPath == ["Reisen", "2024"])
+        #expect(proposals.allSatisfy { $0.folderPath == ["Reisen", "Italien"] })
         #expect(proposals.allSatisfy { $0.reliability == .likely })
         guard case .photosInPlaceDuringPeriod(let count, let place, let start, _)? = proposals.first?.reasons.first else {
             Issue.record("trip without its period")
@@ -67,42 +68,51 @@ struct ProposalEngineTests {
         #expect(count == 48 && place == "Rom" && start == Fixture.date("2024-05-12 10:00"))
     }
 
-    /// Scenario B: a place album next to repeated trips, when it is more than the country
-    /// album. With only Rome in Italy, "Rom" and "Italien" would be the same photos twice.
+    /// Scenario B: the album of the visits next to repeated trips, in the folder of their
+    /// country. With towns on (the standard since E30-23) the town's own album is that album
+    /// (I-11); without towns it is the album of the visits. With only Rome in Italy and country
+    /// albums on, "Rom" and "Italien" would be the same photos twice.
     @Test func repeatedTripsGetPermanentPlaceCollection() {
         let analysis = italyAnalysis()
-        let all = engine().proposals(for: analysis)
-        let collection = all.first { if case .placeCollection = $0.kind, $0.folderPath == ["Reisen"] { return true } else { return false } }
+        let all = engine { $0.places.includesCities = false }.proposals(for: analysis)
+        let collection = all.first { $0.isMadeOfTrips(legacyTripFolder: "Reisen") }
         #expect(collection?.title == "Rom")
+        #expect(collection?.folderPath == ["Reisen", "Italien"])
         let romeTrips = all.filter { $0.kind == .trip && $0.title.hasPrefix("Rom") }.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
         #expect(collection?.assetIDs == romeTrips)
-        #expect(all.contains { $0.title == "Italien" && $0.folderPath == ["Länder"] })
+        #expect(!all.contains { $0.title == "Italien" }, "countries only on request (E30-23)")
 
-        let without = engine { $0.trips.placeCollectionForRepeatedTrips = false }.proposals(for: analysis)
-        #expect(!without.contains { $0.folderPath == ["Reisen"] })
+        let standard = engine().proposals(for: analysis).filter { $0.title == "Rom" }
+        #expect(standard.map(\.kind) == [.placeCollection(.locality)])
+        #expect(standard.first?.folderPath == ["Reisen", "Italien"])
 
-        // Only Rome: the country album already is that collection.
-        let onlyRome = engine().proposals(for: romeAnalysis())
-        #expect(onlyRome.contains { $0.title == "Italien" })
-        #expect(!onlyRome.contains { $0.folderPath == ["Reisen"] })
+        let without = engine { $0.places.includesCities = false; $0.trips.placeCollectionForRepeatedTrips = false }.proposals(for: analysis)
+        #expect(!without.contains { $0.isMadeOfTrips(legacyTripFolder: "Reisen") })
+
+        // Only Rome, with country albums: the country album already is that collection.
+        let onlyRome = engine { $0.places.includesCities = false; $0.places.includesCountries = true }.proposals(for: romeAnalysis())
+        #expect(onlyRome.contains { $0.title == "Italien" && $0.folderPath == ["Reisen", "Italien"] })
+        #expect(!onlyRome.contains { $0.isMadeOfTrips(legacyTripFolder: "Reisen") })
     }
 
-    /// Default: countries only, so a trip does not turn into four albums (usability test 14.11.2026).
-    @Test func citiesAreOptInByDefault() {
+    /// The standard since E30-23: towns on, countries only on request. Rome, seen on two trips,
+    /// gets its album in Italy's folder; home (Munich) never does (Fuchs 2.12.2026: a town needs
+    /// more than one visit).
+    @Test func townsAreOnAndCountriesOnRequestByDefault() {
         let places = engine().proposals(for: romeAnalysis()).filter { $0.kind.area == .places }
-        #expect(places.contains { $0.title == "Italien" && $0.folderPath == ["Länder"] })
-        #expect(!places.contains { $0.title == "München" })
-        #expect(!places.contains { $0.folderPath == ["Länder", "Italien"] })
+        #expect(places.contains { $0.title == "Rom" && $0.kind == .placeCollection(.locality) && $0.folderPath == ["Reisen", "Italien"] })
+        #expect(!places.contains { $0.kind == .placeCollection(.country) })
+        #expect(!places.contains { $0.title == "München" || $0.title == "Deutschland" })
     }
 
-    /// Towns go into a folder of their country. The home town is no album (it is most of the
-    /// library), and Florence, seen on one trip, is that trip's album.
+    /// Towns and countries go into the folder of their country under "Reisen". The home town is
+    /// no album (it is most of the library), and Florence, seen on one trip, is that trip's album.
     @Test func placeCollectionsAreHierarchical() {
-        let places = engine { $0.places.levels = PlaceSettings.Preset.countriesAndCities.levels }
+        let places = engine { $0.places.apply(.countriesAndCities) }
             .proposals(for: italyAnalysis()).filter { $0.kind.area == .places }
-        let rome = places.first { $0.title == "Rom" && $0.folderPath != ["Reisen"] }
-        #expect(rome?.folderPath == ["Länder", "Italien"])
-        #expect(places.contains { $0.title == "Italien" && $0.folderPath == ["Länder"] })
+        let rome = places.first { $0.title == "Rom" }
+        #expect(rome?.folderPath == ["Reisen", "Italien"])
+        #expect(places.contains { $0.title == "Italien" && $0.folderPath == ["Reisen", "Italien"] })
         #expect(!places.contains { $0.title == "München" || $0.title == "Deutschland" })
         #expect(!places.contains { $0.title == "Florenz" })
         // The town album and the album of repeated Rome trips are the same photos: one stays.
@@ -154,7 +164,9 @@ struct ProposalEngineTests {
     @Test func englishTitles() {
         let proposals = engine { $0.titleLanguage = .english }.proposals(for: romeAnalysis())
         #expect(proposals.contains { $0.folderPath.first == "Trips" })
-        #expect(proposals.contains { $0.folderPath == ["Countries"] })
+        // The country's folder is named as the place is; the analysis asks for place names in
+        // the language of the album names (`AlbumNameLanguageTests`), this test's places are German.
+        #expect(proposals.filter { $0.kind == .trip }.allSatisfy { $0.folderPath == ["Trips", "Italien"] })
     }
 }
 
@@ -237,12 +249,18 @@ struct SearchTests {
 
 @Suite("Cities switch")
 struct CitiesSwitchTests {
+    /// Towns on and countries off by default (E30-23); each switch is its own value, and the
+    /// levels of a preset add only the levels between them.
     @Test func switchTurnsCityAlbumsOnAndOff() {
         var places = PlaceSettings()
-        #expect(!places.includesCities)
-        places.includesCities = true
-        #expect(places.levels == [.country, .locality])
+        #expect(places.includesCities && !places.includesCountries)
+        #expect(places.albumLevels == [.locality])
+        places.includesCountries = true
+        #expect(places.albumLevels == [.country, .locality])
         places.includesCities = false
-        #expect(places.levels == [.country])
+        #expect(places.albumLevels == [.country])
+        places.apply(.countriesRegionsCities)
+        #expect(places.includesCities && places.includesCountries)
+        #expect(places.albumLevels == PlaceSettings.Preset.countriesRegionsCities.levels.sorted())
     }
 }

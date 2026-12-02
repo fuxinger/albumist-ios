@@ -16,13 +16,34 @@ public struct FilmRoute: Hashable, Sendable {
         /// Each point's share of the drawn length (0 for the first, 1 for the last).
         public var drawnShares: [Double]
 
-        /// The point `along` (0 ... 1) of the way.
+        /// The point `along` (0 ... 1) of the way, its longitude in -180 ... 180 (for the map's markers).
         public func point(along: Double) -> GeoCoordinate {
+            let coordinate = line(along: along)
+            return GeoCoordinate(latitude: coordinate.latitude, longitude: MapHome.normalizedLongitude(coordinate.longitude))
+        }
+
+        /// The point `along` (0 ... 1) of the way on the line as the map draws it: its longitude continuous with the
+        /// line's own points, beyond 180° across the date line.
+        public func line(along: Double) -> GeoCoordinate {
             let (index, fraction) = Self.place(along, count: points.count)
             let a = points[index], b = points[min(index + 1, points.count - 1)]
-            let coordinate = GeoCoordinate(latitude: a.latitude + (b.latitude - a.latitude) * fraction,
-                                           longitude: a.longitude + (b.longitude - a.longitude) * fraction)
-            return GeoCoordinate(latitude: coordinate.latitude, longitude: MapHome.normalizedLongitude(coordinate.longitude))
+            return GeoCoordinate(latitude: a.latitude + (b.latitude - a.latitude) * fraction,
+                                 longitude: a.longitude + (b.longitude - a.longitude) * fraction)
+        }
+
+        /// The line from the share `from` to `to` of the way (in either order): its ends and the line's own points
+        /// between them, as the map draws the line (`line(along:)`). The part of the map drawn again as the line grows
+        /// lies around these (`FilmMap.grown`; second check 2.12.2026, M2: with its ends in -180 ... 180 it lay a world's
+        /// width beside a line over the date line, which then fell behind the pen).
+        public func stretch(from: Double, to: Double) -> [GeoCoordinate] {
+            let start = min(from, to), end = max(from, to)
+            var stretch = [line(along: start)]
+            for index in points.indices {
+                let share = Double(index) / Double(points.count - 1)
+                if share > start, share < end { stretch.append(points[index]) }
+            }
+            stretch.append(line(along: end))
+            return stretch
         }
 
         /// The share of the drawn length up to the point `along` of the way.
@@ -72,6 +93,14 @@ public struct FilmRoute: Hashable, Sendable {
         let total = lengths[lengths.count - 1]
         let shares = total > 0 ? lengths.map { $0 / total } : points.indices.map { Double($0) / Double(points.count - 1) }
         return Leg(from: from, to: to, points: points, drawnShares: shares)
+    }
+
+    /// Metres along the great circle from `a` to `b`.
+    static func meters(_ a: GeoCoordinate, _ b: GeoCoordinate) -> Double {
+        let radians = Double.pi / 180
+        let dLatitude = (b.latitude - a.latitude) * radians, dLongitude = (b.longitude - a.longitude) * radians
+        let h = pow(sin(dLatitude / 2), 2) + cos(a.latitude * radians) * cos(b.latitude * radians) * pow(sin(dLongitude / 2), 2)
+        return 2 * 6_371_000 * asin(min(sqrt(h), 1))
     }
 
     /// The point on the flat map MapKit draws on (Mercator, in units of the world's width).

@@ -21,6 +21,11 @@ final class FilmPenAnnotation: NSObject, MKAnnotation {
 }
 
 /// The point the film's camera looks at, moved every frame (`FilmMap.focusBelow`).
+/// Wow draft 3: the spark of the light running over the whole route at the end.
+final class FilmSparkAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate = CLLocationCoordinate2D()
+}
+
 final class FilmFocusAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
@@ -75,6 +80,9 @@ final class FilmStopView: MKAnnotationView {
         photo.isHidden = marker.kind != .photo
         photo.image = image
         alpha = CGFloat(marker.opacity)
+        // Wow draft 3: the round photo springs up as the light at the end passes it.
+        let scale = CGFloat(marker.scale)
+        photo.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 }
 
@@ -102,6 +110,29 @@ final class FilmPenView: MKAnnotationView {
 }
 
 /// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).
+/// Wow draft 3: a bright spark with a warm glow at the head of the light at the end.
+final class FilmSparkView: MKAnnotationView {
+    static let reuse = "film.spark"
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 14, height: 14)
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        backgroundColor = .white
+        layer.cornerRadius = 7
+        layer.shadowColor = FilmStyle.warmLine.cgColor
+        layer.shadowOpacity = 1
+        layer.shadowRadius = 12
+        layer.shadowOffset = .zero
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
 final class FilmHouseView: MKAnnotationView {
     static let reuse = "film.house"
 

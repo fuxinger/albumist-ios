@@ -1196,9 +1196,10 @@ final class AppModel {
             // lookups or hidden photos need a run.
             if let previous = await pipeline?.update(settings: settings) {
                 runAfterSettingsChange(from: previous, to: settings)
-                // "Album fürs Zuhause vorschlagen" and "Städte als eigene Alben" need no run, only
-                // the suggestions again (review P1-10, finding U-15): the home or the cities come
-                // or go at once. A run the change started makes them itself.
+                // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben" and "Länder als
+                // eigene Alben" need no run, only the suggestions again (review P1-10, finding
+                // U-15): the home, the towns or the countries come or go at once. A run the change
+                // started makes them itself.
                 if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
                    !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings) {
                     await remakeSuggestionsForSettings()
@@ -2526,7 +2527,7 @@ final class AppModel {
 
     // MARK: Places the user is often at
 
-    /// A trip, or the album that gathers several trips to one place ("Reisen › Garmisch"):
+    /// A trip, or the album that gathers several trips to one place ("Reisen › Deutschland › Garmisch"):
     /// the suggestions where "Keine Reise, hier bin ich öfter" makes sense. Like the trip
     /// workshop, only while Albumist has not made the album yet: an album that exists would
     /// lose the trips it stands for.
@@ -2534,7 +2535,7 @@ final class AppModel {
         let tripFolder = Labels(settings.titleLanguage).folder(for: .trips)
         switch proposal.kind {
         case .trip: break
-        case .placeCollection where proposal.folderPath.first == tripFolder: break
+        case .placeCollection where proposal.isMadeOfTrips(legacyTripFolder: tripFolder): break
         default: return false
         }
         return !managedAlbums.contains { $0.allSourceIDs.contains(proposal.id) }
@@ -3508,6 +3509,10 @@ final class AppModel {
         var lines = ["Albumist diagnostic report", "created \(iso.string(from: Date()))", ""]
         lines.append("app \(AppInfo.version), \(system), \(device), language \(Locale.current.language.languageCode?.identifier ?? "?")")
         lines.append("photo access \(access.rawValue), onboarding done \(onboardingDone), place names online \(settings.privacy.allowOnlineGeocoding)")
+        // The two switches for place albums (E30-23): trips lie in their country's folder either way.
+        let placeAlbums = settings.places
+        let levels = placeAlbums.albumLevels.map { String(describing: $0) }.joined(separator: " ")
+        lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).
@@ -3591,12 +3596,16 @@ final class AppModel {
         let earlier: [ChangePlan]
         // Photos other changes the user still has want in the same albums stay (review P2-09).
         let keep: [CollectionID: Set<AssetID>]
+        // Folders any change of Albumist made: one this undo leaves empty goes too (E30-23).
+        let folders: Set<CollectionID>
         do {
             earlier = try await store.reverts(of: executed.id)
             keep = try await store.keptForOthers(undoing: executed)
+            folders = try await store.collectionsMadeByAlbumist()
         } catch { message = .failure(error.localizedDescription); return }
         // The same planning as the question before it (`DeleteQuestion.undo`).
-        let undoPlan = UndoPlanner().undoPlan(for: executed, albums: albums, current: current, keptForOthers: keep, earlierUndos: earlier)
+        let undoPlan = UndoPlanner().undoPlan(for: executed, albums: albums, current: current, foldersByAlbumist: folders,
+                                              keptForOthers: keep, earlierUndos: earlier)
         // A plan that was cut off is settled first (plugin review K2).
         if PlanGate.refusal(for: undoPlan, interrupted: interruptedPlan) != nil {
             message = AppMessage(title: interruptedPlan?.reverts != nil
@@ -3656,8 +3665,9 @@ final class AppModel {
         let waiting = (try? await store?.plansAwaitingFinalization()) ?? []
         let earlier = (try? await store?.reverts(of: executed.id)) ?? []
         let keep = (try? await store?.keptForOthers(undoing: executed)) ?? [:]
+        let folders = (try? await store?.collectionsMadeByAlbumist()) ?? []
         return await DeleteQuestion(library: library).undo(executed, albums: albums, waiting: waiting, earlierUndos: earlier,
-                                                           keptForOthers: keep, cached: inventory)
+                                                           foldersByAlbumist: folders, keptForOthers: keep, cached: inventory)
     }
 
     /// Whether "Alles rückgängig machen" for the interrupted plan deletes an album or folder.

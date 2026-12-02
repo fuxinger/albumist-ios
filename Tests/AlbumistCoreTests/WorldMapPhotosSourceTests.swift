@@ -76,15 +76,17 @@ struct WorldMapFilmSourceTests {
         #expect(map.contains("if let shown = shownCamera, Self.same(shown, camera) { return }"))
     }
 
-    /// The eighth recording (2.12.2026): the line thick behind the pen and thin at it while the camera came down, and
-    /// the wash around a meadow photo black in its lower third. The rules are tested on Linux (`FilmLineRedraw`) and
-    /// drawn by Core Image on the Mac (`FilmPictureCutTests`); this keeps the app on them.
-    @Test func theLineAndTheWashKeepTheirLook() throws {
+    /// Second check 2.12.2026, M2: the part of the map drawn again as the line grows is worked out from the line's own
+    /// points, across the date line too (`FilmRoute.Leg.stretch`, `TripFlightTests.lineStretchOverTheDateLine`).
+    @Test func theLineGrowsWhereItIsDrawn() throws {
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
-        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera)", in: map))
-        #expect(show.contains("redraw.whole(at: camera.distance)"))
-        #expect(show.contains("guard changes || (whole && tip > 0 && opacity > 0) else { continue }"))
-        #expect(show.contains("let changed = !whole && opacity == opacities[index] ? Self.grown("))
+        let grown = try #require(AppSource.body(of: "static func grown(", in: map))
+        #expect(grown.contains("leg.stretch(from: from, to: to)") && !grown.contains("point(along:"), "\(grown)")
+    }
+
+    /// The eighth recording (2.12.2026): the wash around a meadow photo was black in its lower third. Drawn by Core Image
+    /// on the Mac in `FilmPictureCutTests`; this keeps the app's wash darker by a share of each colour's light.
+    @Test func theWashKeepsThePhotosColours() throws {
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"), keepStrings: true)
         let soft = try #require(AppSource.body(of: "nonisolated static func soft", in: pictures))
         #expect(soft.contains("\"CIExposureAdjust\""), "darker by a share of each colour's light")
@@ -216,7 +218,7 @@ struct WorldMapSheetReadableSourceTests {
     @Test func theSheetIsSolidAndHigherAtTheLargestText() throws {
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
         #expect(sheet.contains(".presentationBackground(Theme.background)"))
-        #expect(sheet.contains(".presentationDetents([lowHeight, .large])"))
+        #expect(sheet.contains(".presentationDetents([lowHeight, .large], selection: height)"))
         #expect(sheet.contains(".presentationBackgroundInteraction(.enabled(upThrough: lowHeight))"))
         #expect(sheet.contains(".fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42)"))
         let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))

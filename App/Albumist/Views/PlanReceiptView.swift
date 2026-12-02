@@ -173,7 +173,9 @@ struct PlanReceiptView: View {
         Section {
             if receipt.albumsCreated > 0 { row("rectangle.stack.badge.plus", "Neue Alben", receipt.albumsCreated) }
             if receipt.albumsExtended > 0 { row("plus.rectangle.on.rectangle", "Ergänzte Alben", receipt.albumsExtended) }
-            if !receipt.createdFolders.isEmpty { row("folder.badge.plus", "Neue Ordner", receipt.createdFolders.count) }
+            if !receipt.createdFolders.isEmpty {
+                row("folder.badge.plus", "Neue Ordner", receipt.createdFolders.count, detail: NewFolderLine.text(receipt.newFolders))
+            }
             row("photo", "Fotos einsortiert", receipt.photosAdded)
             if receipt.assignmentsAdded != receipt.photosAdded { row("square.on.square", "Album-Zuordnungen", receipt.assignmentsAdded) }
             if receipt.renamed > 0 { row("pencil", "Umbenannt", receipt.renamed) }
@@ -414,14 +416,20 @@ struct PlanReceiptView: View {
         covers.map { $0[album.id] ?? PlanCovers.Cover(ids: [], hidden: false) }
     }
 
-    private func row(_ symbol: String, _ title: LocalizedStringKey, _ value: Int) -> some View {
+    /// `detail`: a second line under the title (the names of the new folders, draft A102).
+    private func row(_ symbol: String, _ title: LocalizedStringKey, _ value: Int, detail: String? = nil) -> some View {
         HStack(spacing: Theme.Spacing.m) {
             Image(systemName: symbol)
                 .foregroundStyle(Theme.accent)
                 .frame(width: iconWidth)
                 .accessibilityHidden(true)
                 .hiddenAtAccessibilitySizes()
-            Text(title)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(.noteText)
+                }
+            }
             Spacer(minLength: Theme.Spacing.s)
             Text(value.formatted()).monospacedDigit().font(.body.weight(.semibold))
         }
@@ -616,7 +624,29 @@ enum UndoQuestion {
     }
 
     static func note(rest: Bool) -> Text {
+        // Empty folders of Albumist go too, also those of an earlier change (E30-23, draft A102).
         rest ? Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
-            : Text("Alben und Zuordnungen von Albumist werden entfernt.")
+            : Text("Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.")
+    }
+}
+
+/// The second line of "Neue Ordner" in the preview and on the receipt (draft A102, 2.12.2026):
+/// „„Reisen“ und darin „Thailand““. More than three names in one place say how many more:
+/// „„Reisen“ und darin „Thailand“, „Italien“ und 12 weitere“.
+enum NewFolderLine {
+    static func text(_ groups: [NewFolderGroup]) -> String? {
+        guard !groups.isEmpty else { return nil }
+        return list(groups.map { group -> String in
+            let title = String(localized: "„\(group.title)“")
+            guard !group.inside.isEmpty else { return title }
+            let inside = list(group.inside.map { String(localized: "„\($0)“") })
+            return String(localized: "\(title) und darin \(inside)")
+        })
+    }
+
+    private static func list(_ names: [String]) -> String {
+        guard names.count > 3 else { return names.formatted(.list(type: .and)) }
+        let shown = Array(names.prefix(2)) + [String(localized: "\(names.count - 2) weitere")]
+        return shown.formatted(.list(type: .and))
     }
 }

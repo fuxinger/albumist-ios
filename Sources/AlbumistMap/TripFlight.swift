@@ -15,9 +15,11 @@ import AlbumistCore
 /// Worked out ahead, as a pure function of the film's time (`frame(at:)`), so it can be tested on Linux and paused,
 /// and the app only draws what it says, frame by frame:
 /// - The camera flies each leg along the path of van Wijk and Nuij (`FlightPath`), looking along the leg, high enough
-///   that both ends are in view at the top (blind check 6, S1). It never turns while the map shows: turns happen under
-///   the full-screen photos. A flight that gets farther than Apple's globe border looks north all the way
-///   (`FilmLens.headingLimit`): Apple turns the picture there at once.
+///   that both ends are in view at the top (blind check 6, S1). The big turns happen under the full-screen photos;
+///   while the map shows, it turns only a little and slowly as it comes down to a stop, towards where the trip goes on
+///   (`landingTurn`, Fuchs 2.12.2026: "bei einem stop etwas schräg Richtung Wegstrecke blicken"). A flight that gets
+///   farther than Apple's globe border looks north all the way (`FilmLens.headingLimit`): Apple turns the picture there
+///   at once.
 /// - The line's end is the point the camera looks at while it rises, and runs on to the next stop only near the top,
 ///   where that stop is in view (Fuchs 2.12.2026: "Der Orange Strich sollte nie schneller als die Kammera sein").
 /// - While the cover or a photo hides the map, the app takes the hidden map through the next flight's views
@@ -30,10 +32,17 @@ public struct TripFlight: Sendable {
         public var coordinate: GeoCoordinate
         /// Metres above sea level of the ground there (its photos' altitude); 0 when unknown.
         public var height: Double
+        /// The compass direction its first photo looks in (the photo's own direction, if it has one): the camera turns
+        /// there before the landscape becomes the photo ("Durch deine Augen"); nil: towards where the trip goes on.
+        public var heading: Double?
+        /// How many of its photos the film shows, one after the other (1 ... `TripFlight.mostShots`).
+        public var photos: Int
 
-        public init(coordinate: GeoCoordinate, height: Double = 0) {
+        public init(coordinate: GeoCoordinate, height: Double = 0, heading: Double? = nil, photos: Int = 1) {
             self.coordinate = coordinate
             self.height = min(max(height, -450), 6_000)
+            self.heading = heading.flatMap { $0.isFinite ? FilmCamera.normalized($0) : nil }
+            self.photos = min(max(photos, 1), TripFlight.mostShots)
         }
     }
 
@@ -59,6 +68,11 @@ public struct TripFlight: Sendable {
 
     let shots: [TimedShot]
     let lines: [LineGrowth]
+    /// Wow draft 3: when the light starts to run over the whole route at the end (infinity: never), the share of its
+    /// run each leg of `route` takes, and when it passes each stop.
+    public let lightTime: Double
+    let lightShares: [ClosedRange<Double>]
+    let lightPasses: [Double]
 
     /// One stop's photo: grows (or fades) in from `open`, fills the screen from `full`, goes back from `shrink`, is
     /// back in its place at `closed`. Its dot shows from `dot`.
@@ -94,6 +108,35 @@ public struct TripFlight: Sendable {
         lines = plan.lines
         endCardTime = plan.endCard
         endButtonsTime = plan.endButtons
+        lightTime = plan.light
+        lightShares = Self.lightShares(route)
+        let shares = lightShares
+        lightPasses = stops.indices.map { index in
+            let point = kept == nil ? index : index + 1
+            let share = point < shares.count ? shares[point].lowerBound : 1
+            return plan.light + Self.lightSeconds * Self.inverse(Self.evenEase, share)
+        }
+    }
+
+    /// Each leg's share of the light's run, by the square root of its length: short legs between places near each other
+    /// still show, the long way home does not drag.
+    static func lightShares(_ route: FilmRoute) -> [ClosedRange<Double>] {
+        let weights = route.legs.map { max(sqrt(FilmRoute.meters($0.from, $0.to)), 1) }
+        let total = weights.reduce(0, +)
+        var share = 0.0
+        return weights.map { weight in
+            let next = min(share + weight / total, 1)
+            defer { share = next }
+            return share...next
+        }
+    }
+
+    /// 0 ... 1 at an even pace, starting and stopping softly over the first and last `soft` share.
+    static func evenEase(_ u: Double) -> Double {
+        let soft = 0.15, x = min(max(u, 0), 1), top = 1 / (1 - soft)
+        if x < soft { return top * x * x / (2 * soft) }
+        if x > 1 - soft { return 1 - top * (1 - x) * (1 - x) / (2 * soft) }
+        return top * (x - soft / 2)
     }
 
     // MARK: What shows
@@ -111,11 +154,24 @@ public struct TripFlight: Sendable {
             opacities.append(opacity)
             if !calm, tip > 0, tip < 1 { pen = route.legs[index].point(along: tip) }
         }
-        return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
-                     house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
-                     title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
-                     endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
-                     endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+        var frame = FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
+                              house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
+                              title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
+                              endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
+                              endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+        // Wow draft 3: the light over the whole route at the end, its spark, and the closing numbers counting with it.
+        if lightTime.isFinite, !calm {
+            let u = (t - lightTime) / Self.lightSeconds
+            let share = Self.evenEase(u)
+            frame.endCount = share
+            if u > 0 {
+                frame.lightTips = lightShares.map { min(max((share - $0.lowerBound) / max($0.upperBound - $0.lowerBound, 1e-9), 0), 1) }
+                if u < 1, let leg = lightShares.firstIndex(where: { share <= $0.upperBound }) {
+                    frame.lightPen = route.legs[leg].point(along: frame.lightTips[leg])
+                }
+            }
+        }
+        return frame
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -144,8 +200,14 @@ public struct TripFlight: Sendable {
     // MARK: Pieces of the frame
 
     func markers(at t: Double) -> [FilmMarker] {
-        visits.map { visit in
-            if t >= visit.closed { return FilmMarker(kind: .photo, opacity: 1) }
+        visits.indices.map { index in
+            let visit = visits[index]
+            if t >= visit.closed {
+                // Wow draft 3: as the light at the end passes it, the round photo springs up.
+                let since = index < lightPasses.count ? t - lightPasses[index] : -1
+                let scale = since > 0 ? 1 + Self.popGrowth * (1 - exp(-7 * since) * cos(13 * since)) : 1
+                return FilmMarker(kind: .photo, opacity: 1, scale: scale)
+            }
             if calm, t >= visit.shrink {
                 return FilmMarker(kind: .photo, opacity: Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink))
             }
@@ -157,19 +219,38 @@ public struct TripFlight: Sendable {
     func photo(at t: Double) -> FilmPhoto? {
         guard let index = visits.firstIndex(where: { t >= $0.open && t < $0.closed }) else { return nil }
         let visit = visits[index]
-        let push = Self.ramp(t, from: visit.full, seconds: visit.shrink - visit.full)
-        let scale = calm ? 1 : 1 + Self.photoPush * push
-        let caption = Self.fade(t, in: visit.open + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
-                                Self.captionLead)
         if calm {
+            let caption = Self.fade(t, in: visit.open + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
+                                    Self.captionLead)
             let opacity = t < visit.shrink ? Self.ramp(t, from: visit.open, seconds: visit.full - visit.open)
                 : 1 - Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink)
             return FilmPhoto(stop: index, growth: 1, opacity: opacity, scale: 1, caption: caption)
         }
-        let growth = t < visit.shrink
-            ? FlightPace.smootherstep((t - visit.open) / (visit.full - visit.open))
-            : 1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink))
-        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption)
+        // Wow draft 3: the landscape becomes the photo (it dissolves in over the whole screen, the bottom kept clear for
+        // Apple's logo until the map is covered), the place's other photos follow, each moving slowly, and the last goes
+        // back into its place.
+        let caption = Self.fade(t, in: visit.full + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
+                                Self.captionLead)
+        let count = stops[index].photos
+        let growth = t < visit.shrink ? 1 : 1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink))
+        var photo = FilmPhoto(stop: index, growth: growth, opacity: FlightPace.smoothstep((t - visit.open) / (visit.full - visit.open)),
+                              scale: 1, caption: caption)
+        func motion(_ shot: Int) -> Double {
+            let begin = shot == 0 ? visit.open : visit.full + Double(shot) * Self.shotSeconds - Self.crossfadeSeconds
+            let end = shot == count - 1 ? visit.closed : visit.full + Double(shot + 1) * Self.shotSeconds
+            return min(max((t - begin) / (end - begin), 0), 1)
+        }
+        let shot = max(0, min(Int(floor((t - visit.full) / Self.shotSeconds)), count - 1))
+        photo.shot = shot
+        photo.motion = motion(shot)
+        let next = visit.full + Double(shot + 1) * Self.shotSeconds
+        if shot + 1 < count, t > next - Self.crossfadeSeconds {
+            photo.incoming = shot + 1
+            photo.incomingOpacity = FlightPace.smoothstep((t - next + Self.crossfadeSeconds) / Self.crossfadeSeconds)
+            photo.incomingMotion = motion(shot + 1)
+        }
+        photo.clearBottom = 1 - Self.ramp(t, from: visit.full, seconds: Self.clearSeconds)
+        return photo
     }
 
     func mapDim(at t: Double) -> Double {
@@ -237,10 +318,15 @@ struct PitchPlan: Sendable {
     var high: Double
     var lowDistance = TripFlight.pitchLowDistance
     var highDistance = TripFlight.pitchHighDistance
+    /// Below `TripFlight.steepFrom` the tilt rises on to this by `TripFlight.steepAt` (wow draft 3); nil: it stays.
+    var steep: Double?
 
     func pitch(at distance: Double) -> Double {
         let x = (log(max(distance, 1)) - log(lowDistance)) / (log(highDistance) - log(lowDistance))
-        return low + (high - low) * FlightPace.smoothstep(x)
+        let base = low + (high - low) * FlightPace.smoothstep(x)
+        guard let steep, distance < TripFlight.steepFrom else { return base }
+        let from = log(TripFlight.steepFrom), at = log(TripFlight.steepAt)
+        return base + (steep - base) * FlightPace.smoothstep((from - log(max(distance, 1))) / (from - at))
     }
 }
 
@@ -267,6 +353,8 @@ struct FilmFlight: Sendable {
     var pitch: PitchPlan
     /// The turn off the way as the camera comes down to the stop it lands at (`TripFlight.landingTurn`), if any.
     var turn: HeadingTurn?
+    /// The circle around the stop it lands at, which begins just before the landing (wow draft 3), if any.
+    var orbit: HeadingTurn?
 
     var end: Double { start + duration }
 
@@ -283,7 +371,7 @@ struct FilmFlight: Sendable {
     /// Where the camera looks at `t`: along the way (`baseHeading(at:)`), turned off it as it comes down to the stop
     /// (`turn`).
     func heading(at t: Double) -> Double {
-        FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0))
+        FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0) + (orbit?.angle(at: t) ?? 0))
     }
 
     /// Along the way, the camera turns from the way's direction at the start to the one at the end evenly over the
@@ -317,19 +405,25 @@ struct Drift: Sendable {
     var height: Double
     var distance: Double
     var pitch: Double
-    /// The way's direction at the landing; the camera looks this far turned by `turn`.
+    /// The way's direction at the landing; the camera looks this far turned by `turn` and `orbit`.
     var heading: Double
     /// How fast it comes closer at the start (share of the distance per second).
     var rate: Double
     var turn: HeadingTurn?
+    /// Wow draft 3: the circle around the place, the tilt following the distance (`pitchPlan`), the zoom slowing over
+    /// `settle` seconds.
+    var orbit: HeadingTurn?
+    var pitchPlan: PitchPlan?
+    var settle = Drift.seconds
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
-        let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
-        return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch,
-                                 heading: heading + (turn?.angle(at: t) ?? 0))
+        let closer = rate * settle * (1 - exp(-elapsed / settle))
+        let near = distance * exp(-closer)
+        return TripFlight.camera(looking: target, height: height, distance: near, pitch: pitchPlan?.pitch(at: near) ?? pitch,
+                                 heading: heading + (turn?.angle(at: t) ?? 0) + (orbit?.angle(at: t) ?? 0))
     }
 }
 

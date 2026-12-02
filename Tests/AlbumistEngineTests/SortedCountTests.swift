@@ -64,8 +64,10 @@ struct SortedCountTests {
     ///     these photos only).
     ///   - moroccoOwn: how many Morocco photos the user's own album holds.
     ///   - now: the pipeline's clock (the real time when nil).
+    ///   - countries, towns: "Länder als eigene Alben" and "Städte als eigene Alben" (since
+    ///     E30-23 countries are off and towns on by default).
     func world(empty: Bool = false, access: LibraryAccess = .full, visible: ((AssetID) -> Bool)? = nil,
-               moroccoOwn: Int? = nil, now: Date? = nil) async throws -> World {
+               moroccoOwn: Int? = nil, now: Date? = nil, countries: Bool = false, towns: Bool = true) async throws -> World {
         var lib = LibraryBuilder()
         var groups: [String: [AssetID]] = [:]
         if !empty {
@@ -114,6 +116,8 @@ struct SortedCountTests {
         }
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
+        settings.places.includesCountries = countries
+        settings.places.includesCities = towns
         let store = try AlbumistStore(url: nil)
         let reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums), access: access)
         let answers = [Self.home, Self.parents, Self.salzburg, Self.lisbon] + Self.trips.map(\.spot)
@@ -155,13 +159,17 @@ struct SortedCountTests {
     }
 
     /// The first run on the realistic library: every group as the product intends.
-    func expectIntended(_ r: Ring, _ w: World, sourceLocation: SourceLocation = #_sourceLocation) {
+    /// - Parameter countries: "Länder als eigene Alben" was on for the run.
+    func expectIntended(_ r: Ring, _ w: World, countries: Bool = false, sourceLocation: SourceLocation = #_sourceLocation) {
         for name in ["Island", "Marokko", "Kroatien", "Wien", "Hamburg", "Augsburg"] {
             #expect(r.fully(w.ids(name)), "\(name): \(r.overall(w.ids(name)))", sourceLocation: sourceLocation)
         }
-        // Italy has three trips: the trip albums are parts of Italy, "Italien" is still to make.
+        // Italy has three trips. Without country albums (the standard since E30-23) the own trip
+        // albums sort them; with them, the trip albums are parts of Italy and "Italien" is still
+        // to make.
         for name in ["Rom", "Florenz"] {
-            #expect(r.overall(w.ids(name)) == ["partiallyOrganized"], "\(name): \(r.overall(w.ids(name)))", sourceLocation: sourceLocation)
+            #expect(r.overall(w.ids(name)) == [countries ? "partiallyOrganized" : "fullyOrganized"], "\(name): \(r.overall(w.ids(name)))",
+                    sourceLocation: sourceLocation)
         }
         for name in ["Neapel", "Paris"] {
             #expect(r.overall(w.ids(name)) == ["unorganized"], "\(name): \(r.overall(w.ids(name)))", sourceLocation: sourceLocation)
@@ -184,6 +192,10 @@ struct SortedCountTests {
         let snapshot = try #require(try await w.pipeline.latestProposals())
         // The country of a trip went with the trip, and the trip stands for it.
         #expect(!snapshot.proposals.contains { $0.title == "Island" && $0.kind == .placeCollection(.country) })
+        // Countries are kept back (E30-23); only one seen on several trips, never home or the
+        // country of a single trip, so "Marokko" cannot take the album of the trip there.
+        #expect(!snapshot.proposals.contains { $0.kind == .placeCollection(.country) })
+        #expect(snapshot.withheld.map(\.title) == ["Italien"])
         #expect(snapshot.standIns.contains { $0.area == .places && $0.reason == .partOfTrip })
         // Routine visits have the album of the place visited.
         #expect(snapshot.standIns.contains { $0.area == .trips && $0.reason == .routineVisit })
@@ -192,6 +204,19 @@ struct SortedCountTests {
         #expect(r.reasons.home == w.ids("home").count)
         #expect(r.reasons.noAlbum >= w.ids("Salzburg").count)
         print("sorted count: \(r.progress.fully) of \(r.progress.total), partly \(r.progress.partially), outside \(r.progress.outsideMainAreas); \(r.reasons.line)")
+    }
+
+    /// The settings before E30-23, countries on and towns off: "Italien" is a suggestion, and the
+    /// count is the one from then. (With towns on, the album of the trip to Rome also stands for
+    /// the town, and Rome counts as sorted.)
+    @Test func withCountryAlbumsTheTripAlbumsArePartsOfTheirCountry() async throws {
+        let w = try await world(countries: true, towns: false)
+        _ = try await w.pipeline.run()
+        let r = try await ring(w)
+        expectIntended(r, w, countries: true)
+        let snapshot = try #require(try await w.pipeline.latestProposals())
+        #expect(snapshot.proposals.contains { $0.title == "Italien" && $0.kind == .placeCollection(.country) })
+        #expect(snapshot.withheld.isEmpty)
     }
 
     /// "Analyse neu aufbauen": nothing is counted from the cleared tables, and the count after

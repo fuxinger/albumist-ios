@@ -22,6 +22,10 @@ struct FilmRequest: Identifiable {
     let photos: [[AssetID]]
     /// Photos given instead of the library's (the Mac proof).
     var given: [UIImage?]?
+    /// Wow draft 3 (the Mac proof): each stop's further photos, shown after its first, and the trip's best photo under
+    /// the title at the start.
+    var givenShots: [[UIImage]]?
+    var hero: UIImage?
 
     init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
         tripID = trip.id
@@ -86,7 +90,7 @@ struct TripFlightView: View {
         ZStack {
             FilmStyle.cover.ignoresSafeArea()
             if let player {
-                FilmStage(player: player, onClose: close, onAgain: again)
+                FilmStage(player: player, hero: request.hero != nil, onClose: close, onAgain: again)
             }
             // From the tap on, before the film is worked out: the trip while the map loads under it.
             FilmTitleCard(request: request, player: player)
@@ -123,7 +127,7 @@ struct TripFlightView: View {
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
+        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, givenShots: request.givenShots)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
         #if DEBUG
@@ -165,6 +169,8 @@ struct TripFlightView: View {
 /// cover, then (inside the safe area) the photo's words and the closing titles with their buttons.
 private struct FilmStage: View {
     let player: FilmPlayer
+    /// Wow draft 3: the title card shows the trip's best photo, which dissolves into the map itself (no dark cover).
+    var hero = false
     let onClose: () -> Void
     let onAgain: () -> Void
 
@@ -180,7 +186,7 @@ private struct FilmStage: View {
                 .accessibilityHidden(true)
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
-            FilmStyle.cover.opacity(player.cover)
+            FilmStyle.cover.opacity(hero ? 0 : player.cover)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -228,8 +234,12 @@ private struct FilmPhotoLayer: View {
             if let photo = player.photo {
                 let rect = Self.rect(photo.growth, origin: player.photoOrigin, screen: proxy.size)
                 let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
-                FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption)
+                FilmPhotoContent(image: image(photo.stop, shot: photo.shot), size: rect.size, scale: photo.scale, scrim: photo.caption,
+                                 shot: photo.shot, motion: photo.motion, incoming: photo.incoming.flatMap { image(photo.stop, shot: $0) },
+                                 incomingShot: photo.incoming ?? 0, incomingOpacity: photo.incomingOpacity,
+                                 incomingMotion: photo.incomingMotion)
                     .clipShape(shape)
+                    .mask { FilmClearBottom(clear: photo.clearBottom) }
                     .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
                     .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4, y: 1)
                     .position(x: rect.midX, y: rect.midY)
@@ -245,6 +255,12 @@ private struct FilmPhotoLayer: View {
 
     private func caption(_ stop: Int) -> String {
         player.captions.indices.contains(stop) ? player.captions[stop].spoken : ""
+    }
+
+    /// The stop's photo `shot`: its first, or one of its further photos (wow draft 3).
+    private func image(_ stop: Int, shot: Int) -> UIImage? {
+        if shot > 0, let shots = player.pictures.shots[stop], shots.indices.contains(shot - 1) { return shots[shot - 1] }
+        return player.pictures.large[stop]
     }
 
     /// The photo's frame at `growth`: the round marker's square at `origin`, the whole screen at 1.
@@ -265,17 +281,21 @@ private struct FilmPhotoContent: View {
     /// where it starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check
     /// 2.12.2026, K10).
     let scrim: Double
+    /// Wow draft 3: which of the place's photos it is and how far its slow move has come, and the next one coming over it.
+    var shot = 0
+    var motion = 0.0
+    var incoming: UIImage?
+    var incomingShot = 0
+    var incomingOpacity = 0.0
+    var incomingMotion = 0.0
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .scaleEffect(scale)
-            } else {
-                Rectangle().fill(Color(white: 0.16))
+        ZStack {
+            layer(image, shot: shot, motion: motion)
+            if incomingOpacity > 0, let incoming {
+                layer(incoming, shot: incomingShot, motion: incomingMotion)
+                    .opacity(incomingOpacity)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -288,6 +308,38 @@ private struct FilmPhotoContent: View {
                            startPoint: .top, endPoint: .bottom)
                 .opacity(scrim)
         }
+    }
+
+    /// One photo, moving slowly (wow draft 3): the even ones come closer, the odd ones go back and drift sideways.
+    @ViewBuilder
+    private func layer(_ image: UIImage?, shot: Int, motion: Double) -> some View {
+        if let image {
+            let even = shot.isMultiple(of: 2)
+            let zoom = even ? 1 + 0.09 * motion : 1.09 - 0.07 * motion
+            let drift = (even ? 0.02 : -0.03) * (motion - 0.5)
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size.width, height: size.height)
+                .scaleEffect(CGFloat(scale * zoom))
+                .offset(x: size.width * CGFloat(drift))
+        } else {
+            Rectangle().fill(Color(white: 0.16))
+        }
+    }
+}
+
+/// Wow draft 3: keeps the bottom clear of the photo while it dissolves over the map, so Apple's logo and legal link show
+/// there until the map is covered (`FilmPhoto.clearBottom`).
+private struct FilmClearBottom: View {
+    let clear: Double
+
+    var body: some View {
+        LinearGradient(stops: [Gradient.Stop(color: .black, location: 0),
+                               Gradient.Stop(color: .black, location: 1 - 0.24 * clear),
+                               Gradient.Stop(color: .black.opacity(1 - clear), location: 1 - 0.1 * clear),
+                               Gradient.Stop(color: .black.opacity(1 - clear), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
     }
 }
 

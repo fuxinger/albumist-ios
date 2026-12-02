@@ -18,6 +18,12 @@ import AlbumistMap
 // are done at 8.0 s, the switch into the photo takes 0.35 s after landing, the photo's motion only
 // decays, its crop follows the subject, the line is thinner with faded ends, the calm version for
 // Reduce Motion is new, and Apple's real camera is logged to measure the flight against the plan.
+// Fourth recording: the third one's camera log showed that Apple's map caps the pitch by distance
+// (35° above about 2,620 m, 60° above about 1,290 m, 70° below), so the planned 78° never came, the
+// end looked down on rock without a horizon, and raising the cap made the picture jump. The flight
+// is now the same plan a third of the size (from 6.7 km to 400 m, so the image moves the same), its
+// pitch stays under each cap until the camera is close enough, and four still probes from 1,000 m to
+// 200 m show how far Apple's map lets the camera look up there.
 // Each part starts after a black slate with a ticking counter; the workflow's recording is cut there.
 // Photo: „Seceda 2.518 (Unsplash)“, Wikimedia Commons, CC0
 // (https://commons.wikimedia.org/wiki/File:Seceda_2.518_(Unsplash).jpg), sha256 c6f056d1384a5f99….
@@ -29,8 +35,10 @@ private enum ProofStation {
     static let detail = "2.518 m · 13. Juli, 07:58"
     static let standpoint = CLLocationCoordinate2D(latitude: 46.6008, longitude: 11.7235)
     static let heading = 70.0
-    /// Where the flight starts: 9 km behind the standpoint (bearing 250°), already high over the approach.
-    static let farBehind = CLLocationCoordinate2D(latitude: 46.5731, longitude: 11.6129)
+    /// Where the flight starts: 3 km behind the standpoint (bearing 250°), already high over the approach
+    /// (Fable's plan started 9 km back at 20 km distance; this one is the same plan a third of the size).
+    static let start = CLLocationCoordinate2D(latitude: 46.6008 + (46.5731 - 46.6008) / 3,
+                                              longitude: 11.7235 + (11.6129 - 11.7235) / 3)
     /// The way up from the valley (set for the sample trip).
     static let route = [
         CLLocationCoordinate2D(latitude: 46.5767, longitude: 11.6716),
@@ -46,21 +54,26 @@ private enum ProofStation {
     /// The photo's subject, the Seceda peak, lies in pixel columns 925–1050 of 1,600 (Fable, round 2).
     static let subjectCenter: CGFloat = 987.5 / 1_600
 
-    /// Where the flight starts (the plan's values at 0 s).
+    /// Where the flight starts: 35°, the most Apple's map allows above about 2,620 m.
     static var startCamera: MapCamera {
-        MapCamera(centerCoordinate: farBehind, distance: 20_000, heading: 44, pitch: 50)
+        MapCamera(centerCoordinate: start, distance: 6_667, heading: 44, pitch: 35)
     }
 
-    /// On the standpoint (round 2, correction 1): the eye 1,174 m behind it and 249 m above its ground,
-    /// looking along the photo's heading, so the ridge, the peak and the horizon are in view.
+    /// On the standpoint (round 2, correction 1), 400 m away and looking up to 80° if Apple's map allows
+    /// it that close: the eye 394 m behind the standpoint and 69 m above its ground, along the photo's heading.
     static var endCamera: MapCamera {
-        MapCamera(centerCoordinate: standpoint, distance: 1_200, heading: heading, pitch: 78)
+        MapCamera(centerCoordinate: standpoint, distance: 400, heading: heading, pitch: 80)
+    }
+
+    /// A still camera on the standpoint asking for 85°, to see how far Apple's map lets it look up there.
+    static func probe(_ distance: Double) -> MapCamera {
+        MapCamera(centerCoordinate: standpoint, distance: distance, heading: heading, pitch: 85)
     }
 
     /// A share of the way from the start to the standpoint (round 2, correction 2).
     static func along(_ share: Double) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: farBehind.latitude + share * (standpoint.latitude - farBehind.latitude),
-                               longitude: farBehind.longitude + share * (standpoint.longitude - farBehind.longitude))
+        CLLocationCoordinate2D(latitude: start.latitude + share * (standpoint.latitude - start.latitude),
+                               longitude: start.longitude + share * (standpoint.longitude - start.longitude))
     }
 
     /// Both ends faded, so the line never ends in a hook in front of the camera (round 2).
@@ -113,12 +126,16 @@ private struct ProofRun {
         }
     }
 
-    /// The target camera standing still first (round 2, correction 1: horizon in the upper third,
-    /// ridge and peak in view; it also loads the landing's tiles), Apple's satellite map twice (the
+    /// Four still probes on the standpoint first (how far Apple's map lets the camera look up at 1,000,
+    /// 600, 350 and 200 m; they also load the landing's tiles), Apple's satellite map flying twice (the
     /// first flight loads the tiles of the way), then the calm version.
     static var all: [ProofRun] {
-        [
-            ProofRun(name: "still-target", kind: .still(.imagery(elevation: .realistic), ProofStation.endCamera), seconds: 6),
+        let satellite = MapStyle.imagery(elevation: .realistic)
+        return [
+            ProofRun(name: "probe-1000", kind: .still(satellite, ProofStation.probe(1_000)), seconds: 5),
+            ProofRun(name: "probe-600", kind: .still(satellite, ProofStation.probe(600)), seconds: 5),
+            ProofRun(name: "probe-350", kind: .still(satellite, ProofStation.probe(350)), seconds: 5),
+            ProofRun(name: "probe-200", kind: .still(satellite, ProofStation.probe(200)), seconds: 5),
             ProofRun(name: "apple-warmup", kind: .flight(.imagery(elevation: .realistic)), seconds: 15.5),
             ProofRun(name: "apple", kind: .flight(.imagery(elevation: .realistic)), seconds: 15.5),
             ProofRun(name: "apple-calm", kind: .calm, seconds: 10.5)
@@ -153,9 +170,9 @@ private struct ProofSlate: View {
 private final class CameraLog {
     private var last = 0.0
 
-    func note(_ camera: MapCamera, _ name: String) {
+    func note(_ camera: MapCamera, _ name: String, always: Bool = false) {
         let now = Date().timeIntervalSince1970
-        guard now - last >= 0.1 else { return }
+        guard always || now - last >= 0.1 else { return }
         last = now
         let values = String(format: "lat=%.5f lon=%.5f dist=%.0f pitch=%.1f heading=%.1f", camera.centerCoordinate.latitude,
                             camera.centerCoordinate.longitude, camera.distance, camera.pitch, camera.heading)
@@ -193,11 +210,17 @@ private struct StationProofView: View {
                     routeLine
                 }
                 .mapStyle(.imagery(elevation: .realistic))
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    cameraLog.note(context.camera, run.name, always: true)
+                }
             case .globe:
                 ownGlobe
             case .still(let style, let camera):
                 Map(initialPosition: .camera(camera))
                     .mapStyle(style)
+                    .onMapCameraChange(frequency: .onEnd) { context in
+                        cameraLog.note(context.camera, run.name, always: true)
+                    }
             case .snapshot:
                 ProofStation.cover
                 if let snapshot {
@@ -224,10 +247,13 @@ private struct StationProofView: View {
             .stroke(ProofStation.routeStyle, style: StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
     }
 
-    /// 8.5 s along Fable's numbers (round 2, corrections 1–3), keyframes at 0; 1; 2; 3; 4; 5; 5.5; 6;
-    /// 6.5; 7; 7.5; 8; 8.5 s: the way in step with the distance (the picture grows evenly, then comes
-    /// to rest), the distance shrinking 45 % a second and halving its pace in the landing, the gaze
-    /// lifting from 50° to 78° and the turn from 44° to the photo's 70°, both done at 8.0 s.
+    /// 8.5 s along Fable's numbers (round 2, corrections 2–3) at a third of the size, keyframes at 0; 1;
+    /// 2; 3; 4; 5; 5.5; 6; 6.5; 7; 7.5; 8; 8.5 s: the way in step with the distance (the picture grows
+    /// evenly, then comes to rest), the distance shrinking 36 % a second and halving its pace in the
+    /// landing, the turn from 44° to the photo's 70° done at 8.0 s. The gaze stays at 35° until the
+    /// camera is under about 2,620 m, then lifts along one smooth curve to 80° at 8.0 s, always under
+    /// Apple's cap at that distance (third recording: 60° above about 1,290 m, 70° below), so the cap
+    /// never makes the picture jump; if Apple caps lower near the standpoint, the gaze stops there.
     private func appleMap(_ style: MapStyle) -> some View {
         Map(initialPosition: .camera(ProofStation.startCamera)) {
             routeLine
@@ -252,32 +278,32 @@ private struct StationProofView: View {
                 CubicKeyframe(ProofStation.standpoint, duration: 0.5)
             }
             KeyframeTrack(\MapCamera.distance) {
-                CubicKeyframe(12_743, duration: 1)
-                CubicKeyframe(8_119, duration: 1)
-                CubicKeyframe(5_173, duration: 1)
-                CubicKeyframe(3_296, duration: 1)
-                CubicKeyframe(2_100, duration: 1)
-                CubicKeyframe(1_754, duration: 0.5)
-                CubicKeyframe(1_545, duration: 0.5)
-                CubicKeyframe(1_412, duration: 0.5)
-                CubicKeyframe(1_325, duration: 0.5)
-                CubicKeyframe(1_267, duration: 0.5)
-                CubicKeyframe(1_227, duration: 0.5)
-                CubicKeyframe(1_200, duration: 0.5)
+                CubicKeyframe(4_248, duration: 1)
+                CubicKeyframe(2_706, duration: 1)
+                CubicKeyframe(1_724, duration: 1)
+                CubicKeyframe(1_099, duration: 1)
+                CubicKeyframe(700, duration: 1)
+                CubicKeyframe(585, duration: 0.5)
+                CubicKeyframe(515, duration: 0.5)
+                CubicKeyframe(471, duration: 0.5)
+                CubicKeyframe(442, duration: 0.5)
+                CubicKeyframe(422, duration: 0.5)
+                CubicKeyframe(409, duration: 0.5)
+                CubicKeyframe(400, duration: 0.5)
             }
             KeyframeTrack(\MapCamera.pitch) {
-                CubicKeyframe(50.5, duration: 1)
-                CubicKeyframe(51.8, duration: 1)
-                CubicKeyframe(53.2, duration: 1)
-                CubicKeyframe(54.5, duration: 1)
+                CubicKeyframe(35.0, duration: 1)
+                CubicKeyframe(35.0, duration: 1)
+                CubicKeyframe(37.3, duration: 1)
+                CubicKeyframe(45.3, duration: 1)
                 CubicKeyframe(56.3, duration: 1)
-                CubicKeyframe(59.6, duration: 0.5)
-                CubicKeyframe(64.1, duration: 0.5)
-                CubicKeyframe(68.9, duration: 0.5)
-                CubicKeyframe(73.4, duration: 0.5)
-                CubicKeyframe(76.7, duration: 0.5)
-                CubicKeyframe(78.0, duration: 0.5)
-                CubicKeyframe(78.0, duration: 0.5)
+                CubicKeyframe(62.1, duration: 0.5)
+                CubicKeyframe(67.6, duration: 0.5)
+                CubicKeyframe(72.5, duration: 0.5)
+                CubicKeyframe(76.4, duration: 0.5)
+                CubicKeyframe(79.1, duration: 0.5)
+                CubicKeyframe(80.0, duration: 0.5)
+                CubicKeyframe(80.0, duration: 0.5)
             }
             KeyframeTrack(\MapCamera.heading) {
                 CubicKeyframe(44.0, duration: 1)

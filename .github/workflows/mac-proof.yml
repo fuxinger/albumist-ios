@@ -30,7 +30,7 @@ on:
         description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
         default: ''
       control:
-        description: "mode ui: afterwards erase the simulator and boot it without SIM_QUIET, watched the same minutes (the comparison)"
+        description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
         default: 'false'
 
 permissions:
@@ -136,12 +136,13 @@ jobs:
           grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
 
   ui-proof:
-    # Test machinery that only a UI group runs (A100 lever 2, 2.12.2026: the simulator's own
-    # services left out of the boot, SIM_QUIET): boot as ui.yml does, watch the fresh
+    # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot
+    # as ui.yml does, watch the fresh
     # simulator for a few minutes (SIM_WATCH), then the tests of only_testing as one UI pass with
     # the build products of an earlier run (no build here: a build would load the Mac while it is
-    # watched). With control: the same simulator erased and booted without SIM_QUIET, watched the
-    # same minutes. Never gates a merge, as the proof above.
+    # watched). With control: the same simulator erased, booted again and watched the same minutes
+    # (a second sample: an erased simulator booted faster but granted photo access slower in
+    # proofs 46876102389 and 46883350024). Never gates a merge, as the proof above.
     name: Mac proof (UI machinery)
     if: ${{ inputs.mode == 'ui' }}
     runs-on: xcode-27
@@ -207,13 +208,11 @@ jobs:
           for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
           cat sim-boot.log
           [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
-      - name: Watch the fresh simulator (with SIM_QUIET)
+      - name: Watch the fresh simulator
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          # Its launchd jobs (label and pid) beside the busiest processes: which job keeps it busy;
-          # and simctl's own words on the boot option SIM_QUIET uses (a saved output for the tests).
-          xcrun simctl help boot 2>&1 | sed 's/^/SIMCTL_HELP_BOOT /' | head -20 || true
+          # Its launchd jobs (label and pid) beside the busiest processes: which job keeps it busy.
           xcrun simctl spawn "$UDID" launchctl list > sim-jobs.txt 2>&1 || true
           echo "SIM_JOBS $(grep -c . sim-jobs.txt) lines"
           # pipefail (defaults above): a grep without a match or a head that ends a pipe early is no error here.
@@ -221,7 +220,7 @@ jobs:
             | sed 's/^/SIM_JOB /' | head -80 | tee sim-job-lines.txt || true
           ps -Ao pid=,pcpu=,comm= -r | head -12 | sed -E 's#^ *([0-9]+) +([0-9.]+) +.*/([^/]+)$#SIM_TOP_PID \1 \2 \3#' || true
           ps -Ao pid=,args= | grep -E "log (stream|show)" | grep -v grep | cut -c1-200 | sed 's/^/LOG_CLIENT /' || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label quiet | tee watch-quiet.txt
+          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label first | tee watch-first.txt
       - name: Run the UI tests
         # Also when the watch above failed: the tests are the other half of the proof.
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
@@ -234,8 +233,8 @@ jobs:
           PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
             --only "$ONLY" --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
           exit "${PIPESTATUS[0]}"
-      - name: Comparison (erased, booted without SIM_QUIET, watched)
-        # Not without the build products: then there is no quiet side to compare with.
+      - name: Second sample (erased, booted again, watched)
+        # Not without the build products: the first sample is missing then.
         if: ${{ !cancelled() && inputs.control == 'true' && steps.sim.outputs.udid != '' && steps.products.outcome == 'success' }}
         timeout-minutes: 20
         env:
@@ -243,12 +242,12 @@ jobs:
         run: |
           xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
           xcrun simctl erase "$UDID"
-          # A comparison with a simulator that did not boot would say nothing: the step fails, said in the summary.
-          python3 .github/scripts/ui_tests.py boot --udid "$UDID" --no-quiet-sim --out build/control | tee control-boot.log \
-            || { echo "SIM_CONTROL the simulator did not boot without SIM_QUIET: no comparison" | tee -a control-boot.log; exit 1; }
+          # A sample of a simulator that did not boot would say nothing: the step fails, said in the summary.
+          python3 .github/scripts/ui_tests.py boot --udid "$UDID" --out build/control | tee control-boot.log \
+            || { echo "SIM_CONTROL the erased simulator did not boot: no second sample" | tee -a control-boot.log; exit 1; }
           xcrun simctl spawn "$UDID" launchctl list > sim-jobs-control.txt 2>&1 || true
-          grep -iE "chronod|poster|apsd|shortcut" sim-jobs-control.txt | sed 's/^/SIM_JOB control /' | head -40 | tee -a sim-job-lines.txt || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label control | tee watch-control.txt
+          grep -iE "chronod|poster|apsd|shortcut" sim-jobs-control.txt | sed 's/^/SIM_JOB erased /' | head -40 | tee -a sim-job-lines.txt || true
+          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label erased | tee watch-erased.txt
       - name: Minutes and result
         if: always()
         run: |
@@ -258,8 +257,8 @@ jobs:
             echo "Whole job $(( (END - START) / 60 )) min."
             echo "MAC_PROOF_SECONDS total $((END - START))"
             echo '```'
-            grep -hE "SIM_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT |UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)" \
-              sim-boot.log sim-job-lines.txt watch-quiet.txt build/ui-tests-out.txt control-boot.log watch-control.txt 2>/dev/null \
+            grep -hE "HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)" \
+              sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
               | cut -c1-220 | head -100 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1994,7 +1994,7 @@ class HostLoadTests(unittest.TestCase):
         with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests.time, "sleep"), \
                 mock.patch.object(ui_tests, "BOOT_RETRIES", []), contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(ui_tests.boot("U"))
-        self.assertEqual([c[0] for c in calls], ["help", "boot", "bootstatus", "shutdown", "boot", "bootstatus"])
+        self.assertEqual([c[0] for c in calls], ["boot", "bootstatus", "shutdown", "boot", "bootstatus"])
         self.assertTrue(all(t == ui_tests.BOOTSTATUS_LIMIT_S for name, t in calls if name == "bootstatus"))
         self.assertLess(ui_tests.BOOTSTATUS_LIMIT_S, 900)
 
@@ -2016,7 +2016,7 @@ class HostLoadTests(unittest.TestCase):
     def test_boot_quiets_the_host_first(self):
         order = []
         with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet") or []), \
-                mock.patch.object(ui_tests, "boot", side_effect=lambda udid, quiet=True: order.append("boot") or True), \
+                mock.patch.object(ui_tests, "boot", side_effect=lambda udid: order.append("boot") or True), \
                 mock.patch.object(ui_tests, "prepare"), tempfile.TemporaryDirectory() as out:
             self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out]), 0)
         self.assertEqual(order, ["quiet", "boot"])
@@ -2028,108 +2028,9 @@ class HostLoadTests(unittest.TestCase):
         self.assertIn("HOST_QUIET a: off (x)", out.getvalue())
 
 
-class SimulatorQuietTests(unittest.TestCase):
-    """SIM_QUIET (A100 plan 2.12.2026, lever 2): the simulator's own services that keep a fresh
-    simulator busy for minutes (full UI run 46848285102: 2.7-8.3 min from the boot to the first
-    test) are left out of the boot with `simctl boot --disabledJob`. Switching them off after the
-    boot did not work: in Mac proof 46876102389 `launchctl list` did not answer within 30 s."""
-
-    FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "sim-quiet",
-                           "launchctl-list-46876102389.txt")
-    HELP = ("Boot a device or device pair.\n"
-            "Usage: simctl boot <device> [--arch=<arch>] [--disabledJob=<job>] [--enabledJob=<job>]\n")
-
-    def flags(self, code=0, text=HELP):
-        lines, asked = [], []
-
-        def run(command):
-            asked.append(command)
-            return code, text
-
-        return ui_tests.quiet_boot_flags(run=run, out=lines.append), lines, asked
-
-    def test_the_jobs_are_left_out_of_the_boot_with_simctls_own_option(self):
-        flags, lines, asked = self.flags()
-        self.assertEqual(asked, [["xcrun", "simctl", "help", "boot"]])
-        self.assertEqual(flags, ["--disabledJob=com.apple.chronod", "--disabledJob=com.apple.apsd",
-                                 "--disabledJob=com.apple.PosterBoard"])
-        self.assertEqual(lines, ["SIM_QUIET boot without com.apple.chronod, com.apple.apsd, com.apple.PosterBoard "
-                                 "(simctl boot --disabledJob)"])
-
-    def test_a_simctl_without_the_option_boots_with_every_service(self):
-        for code, text in ((0, "Usage: simctl boot <device> [--arch=<arch>]\n"), (64, ""), (127, "No such file")):
-            with self.subTest(code=code):
-                flags, lines, _ = self.flags(code, text)
-                self.assertEqual(flags, [])
-                self.assertEqual(lines, [f"SIM_QUIET simctl boot has no --disabledJob here (help exit {code}); "
-                                         "the simulator boots with all its services"])
-
-    def test_the_labels_are_jobs_of_the_real_simulator_and_none_the_tests_need(self):
-        # K8 (review 2.12.2026): the labels of the job list Mac proof 46876102389 saved (its lines
-        # of chronod, posters, apsd, shortcuts, widgets, assets, diagnostics, SpringBoard).
-        with open(self.FIXTURE, encoding="utf-8") as f:
-            jobs = {line.split("\t")[2]: line.split("\t")[0] for line in f.read().splitlines()}
-        self.assertEqual(len(jobs), 11)
-        for label in ui_tests.QUIET_SIM_JOBS:
-            self.assertIn(label, jobs)
-            self.assertNotEqual(jobs[label], "-", f"{label} ran after the boot")
-        for kept in ("com.apple.SpringBoard", "com.apple.mobileassetd", "com.apple.amsengagementd",
-                     "com.apple.diagnosticextensionsd", "com.apple.MobileAsset.ManifestStorageService"):
-            self.assertIn(kept, jobs)
-            self.assertNotIn(kept, ui_tests.QUIET_SIM_JOBS)
-
-    def boot_calls(self, quiet, boot_code=0):
-        calls = []
-
-        def fake_sh(command, timeout=300, quiet=False):
-            calls.append(command)
-            if command[2] == "help":
-                return 0, self.HELP
-            return (boot_code, "Unable to boot device in current state: Booted") if command[2] == "boot" else (0, "")
-
-        with mock.patch.object(ui_tests, "sh", side_effect=fake_sh), mock.patch.object(ui_tests, "BOOT_RETRIES", []), \
-                contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertTrue(ui_tests.boot("U", quiet=quiet))
-        return calls, out.getvalue()
-
-    def test_boot_passes_the_flags_and_the_comparison_boots_without_them(self):
-        calls, out = self.boot_calls(True)
-        self.assertEqual(calls[1], ["xcrun", "simctl", "boot", "U", "--disabledJob=com.apple.chronod",
-                                    "--disabledJob=com.apple.apsd", "--disabledJob=com.apple.PosterBoard"])
-        self.assertIn("SIM_QUIET boot without", out)
-        calls, out = self.boot_calls(False)
-        self.assertEqual([c[2] for c in calls], ["boot", "bootstatus"])
-        self.assertEqual(calls[0], ["xcrun", "simctl", "boot", "U"])
-        self.assertNotIn("SIM_QUIET", out)
-
-    def test_a_simctl_boot_that_fails_is_said(self):
-        # bootstatus -b boots a device itself, then without the flags: the line says why.
-        _, out = self.boot_calls(True, boot_code=149)
-        self.assertIn("UI_BOOT simctl boot exit 149: Unable to boot device in current state: Booted", out)
-        _, out = self.boot_calls(True)
-        self.assertNotIn("UI_BOOT simctl boot exit", out)
-
-    def boot_order(self, *extra):
-        order = []
-        with mock.patch.object(ui_tests, "quiet_host", side_effect=lambda: order.append("quiet host") or []), \
-                mock.patch.object(ui_tests, "boot", side_effect=lambda udid, quiet=True: order.append(f"boot quiet={quiet}") or True), \
-                mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
-                tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out, *extra]), 0)
-        return order
-
-    def test_boot_is_quiet_unless_the_comparison_asks(self):
-        self.assertEqual(self.boot_order(), ["quiet host", "boot quiet=True", "prepare"])
-        self.assertEqual(self.boot_order("--no-quiet-sim"), ["quiet host", "boot quiet=False", "prepare"])
-
-    def test_a_reset_boots_the_erased_simulator_quiet_too(self):
-        order = []
-        with mock.patch.object(ui_tests, "sh", return_value=(0, "")), \
-                mock.patch.object(ui_tests, "boot", side_effect=lambda udid, quiet=True: order.append(f"boot quiet={quiet}") or True), \
-                mock.patch.object(ui_tests, "prepare", side_effect=lambda *a, **k: order.append("prepare")), \
-                contextlib.redirect_stdout(io.StringIO()):
-            self.assertTrue(ui_tests.reset("U", False, False))
-        self.assertEqual(order, ["boot quiet=True", "prepare"])
+class SimulatorWatchTests(unittest.TestCase):
+    """`ui_tests.py watch` (A100 plan 2.12.2026, mac-proof.yml mode ui): a fresh simulator watched
+    for fixed minutes, so that two boots compare over the same time."""
 
     def test_watch_looks_for_the_whole_time_and_says_when_it_was_first_calm(self):
         probes = iter([None, 5.0, 1.0, 1.5, 0.9, 3.0, 0.5])
@@ -2157,14 +2058,6 @@ class SimulatorQuietTests(unittest.TestCase):
                        clock=lambda: now[0], step=10, out=lines.append)
         self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY: not calm within 20 s; 3 of 3 probes failed; "
                                     "load(1m) median 400, highest 400, last 400")
-
-    def test_quiet_flags_command_prints_the_flags_alone(self):
-        with mock.patch.object(ui_tests, "sh", return_value=(0, self.HELP)), \
-                contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertEqual(ui_tests.main(["quiet-flags"]), 0)
-        self.assertEqual(out.getvalue(), "--disabledJob=com.apple.chronod --disabledJob=com.apple.apsd "
-                                         "--disabledJob=com.apple.PosterBoard\n")
-        self.assertIn("SIM_QUIET boot without", err.getvalue())
 
 
 class SettleCommandTests(unittest.TestCase):

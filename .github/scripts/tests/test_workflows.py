@@ -2185,10 +2185,10 @@ class Build53GateTests(unittest.TestCase):
 
 
 class MacProofUiTests(unittest.TestCase):
-    """mac-proof.yml, mode ui (A100 lever SIM_QUIET, 2.12.2026): the Mac proof of a UI group's
+    """mac-proof.yml, mode ui (A100 plan, 2.12.2026): the Mac proof of a UI group's
     machinery. From the review of 2.12. (M1, K5-K7): its pipes fail their step, a wrong
     only_testing stops it before the Mac works, inputs reach its scripts through env only, and
-    the tests leave the comparison its minutes."""
+    the tests leave the second sample its minutes."""
 
     def setUp(self):
         self.text = read(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml"))
@@ -2207,11 +2207,11 @@ class MacProofUiTests(unittest.TestCase):
         return done.returncode
 
     def test_its_pipes_fail_their_step(self):
-        # M1: without "shell: bash" GitHub runs "bash -e {0}", no pipefail, and a control boot
-        # that failed in front of tee left the comparison green.
+        # M1: without "shell: bash" GitHub runs "bash -e {0}", no pipefail, and a second boot
+        # that failed in front of tee left its step green.
         self.assertIn("\n    defaults:\n      run:\n        shell: bash\n", self.job)
-        control = self.steps["Comparison (erased, booted without SIM_QUIET, watched)"][1]
-        self.assertRegex(control, r"--no-quiet-sim --out build/control \| tee control-boot.log \\\n"
+        control = self.steps["Second sample (erased, booted again, watched)"][1]
+        self.assertRegex(control, r"boot --udid \"\$UDID\" --out build/control \| tee control-boot.log \\\n"
                                   r"\|\| \{ echo \"SIM_CONTROL [^\n]*; exit 1; \}")
         self.assertIn("SIM_CONTROL", self.steps["Minutes and result"][1])
         self.assertEqual(self.bash("false | tee /dev/null; echo still here"), 1)
@@ -2241,7 +2241,7 @@ class MacProofUiTests(unittest.TestCase):
         for name, (_, run) in self.steps.items():
             self.assertNotIn("${{", run, name)
 
-    def test_the_tests_leave_the_comparison_its_minutes(self):
+    def test_the_tests_leave_the_second_sample_its_minutes(self):
         # K6: boot, quiet-host and 4 min watched once more took up to 13 min after the tests.
         for control, job, spare in (("true", 60, 13), ("false", 45, 0)):
             with self.subTest(control=control):
@@ -2250,10 +2250,10 @@ class MacProofUiTests(unittest.TestCase):
                 self.assertEqual(self.expression(r"\n      CONTROL_MINUTES: (.*)\n", control), spare)
         self.assertIn('--deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))"',
                       self.steps["Run the UI tests"][1])
-        self.assertIn("\n        timeout-minutes: 20\n", self.job.split("Comparison (erased", 1)[1])
+        self.assertIn("\n        timeout-minutes: 20\n", self.job.split("Second sample (erased", 1)[1])
 
-    def test_no_comparison_without_the_quiet_side(self):
-        cond = self.steps["Comparison (erased, booted without SIM_QUIET, watched)"][0]
+    def test_no_second_sample_without_the_first(self):
+        cond = self.steps["Second sample (erased, booted again, watched)"][0]
         self.assertIn("steps.products.outcome == 'success'", cond)
         self.assertIn("\n        id: products\n", self.job)
 

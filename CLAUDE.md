@@ -67,16 +67,24 @@ dem Koordinator (E30-15).
    „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
    Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
+   Reine Sicherungs-Pushes tragen `[skip ci]` im Commit-Text und starten keinen Lauf; der letzte Commit vor „Ready“
+   trägt es nicht, sonst startet der volle Lauf nicht. Den Rauchtest nur, wenn der Strang ihn braucht
+   (Fuchs 2.12.2026, E30-26).
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
    kurzen Mac-Beweis von wenigen Minuten mit gemessener Dauer, bevor er ganz gebaut und zweitgeprüft wird
    (Fuchs 30.11.2026, Befund Z21: S4 und S5 waren nur auf Linux geprüft und scheiterten erst auf dem Mac).
+   Er entfällt, wenn erst der volle Lauf zeigen kann, ob ein Ansatz trägt, zum Beispiel eine neue Aufteilung der
+   Testgruppen; sonst läuft er parallel auf freien Macs (Fuchs 2.12.2026, E30-25).
 9. Lange rote Läufe vermeiden, lange Prüfungen nur, wenn nötig (Fuchs 30.11.2026, E30-9, A71): vor „Ready“ ist
    alles Prüfbare auf Linux oder im kurzen Mac-Lauf grün; Zwischenstände bleiben Entwurf, App-Änderungen werden
    vor main gebündelt. Doku-PRs bekommen ihr Urteil ohne Mac (rund 10 Minuten); Test-PRs lassen nur die betroffenen
-   Gruppen voll laufen. Jede neue Prüf- oder Schutzzeile der
-   Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet, grüner und roter Fall (Befund Z26).
+   Gruppen voll laufen. Reine Doku-PRs (nur Texte, kein App-Code, keine Abläufe) fallen nie unter einen Push-Stopp
+   und ändern keine Datei, die ein offener PR auch ändert, sonst droht dort ein neuer voller Lauf; Regeltexte (diese
+   Datei, `docs/DECISIONS.md`) bringt der Fragen-Strang so ins Repo und mergt selbst (Fuchs 2.12.2026, E30-26).
+   Jede neue Prüf- oder Schutzzeile der Bau-Strecke wird als Skript gegen gespeicherte echte Mac-Ausgaben getestet,
+   grüner und roter Fall (Befund Z26).
    Der UI-Lauf eines Pull Requests startet keinen Mac, wenn App-Regeln oder SwiftLint seines Commits rot sind oder
    seine Linux-Kerntests schon rot fertig sind (`linux_gate.py`); der Mac-Job von CI wartet auf alle drei.
 10. Am Ende berichten: geändert, getestet (mit Lauf), offen, selbst entschieden (umkehrbar). Sofort erfährt Fuchs nur:
@@ -93,7 +101,7 @@ dem Koordinator (E30-15).
 | A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung |
 | A | Datenschutz und Datenspeicher: alles, was Daten aus der App bringt oder dauerhaft ablegt (Netz, Teilen, Sicherung, Diagnose, Zugriffsrechte, Datenschutz-Manifest, Datenbank-Umbau) | wie oben; im selben PR `docs/PRIVACY.md` und die Außentexte abgleichen (`PromiseWordingTests`) |
 | A | Bau-Strecke und Upload-Tor | die eigene Prüfliste unten als Tests; Zweitprüfung bei Änderungen an Toren, Upload, Secrets, Wiederholungen, Fingerabdrücken und Abbrüchen |
-| B | Bildschirme | Entwurf für Fuchs vor dem Bau bei neuen Bildschirmen oder geänderter Anordnung und Bedienung, sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
+| B | Bildschirme | Entwurf für Fuchs vor dem Bau bei neuen Bildschirmen oder geänderter Anordnung und Bedienung (nicht bei Korrekturen bestehender Bildschirme aus Fuchs' eigenen Befunden, E30-26), sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
 | C | Texte, Tests, Doku; in der Bau-Strecke auch Zeitpläne und Anzeigen | schnelle Tests, ein echter Lauf |
 
 Prüfliste der Bau-Strecke (statt Pause, Akku und Co., die dort keinen Sinn ergeben; Koordinator 1.12.2026, A85):
@@ -110,6 +118,13 @@ erst, wenn der Code gebaut ist und die schnellen Tests grün sind. Höchstens zw
 Korrekturen aus Runde 1.
 Kleinigkeiten danach kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der
 Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
+Eine Fable-Prüfung dauert höchstens 30 Minuten je Runde: das Riskanteste zuerst, Befunde laufend in die Berichtsdatei;
+nach 30 Minuten stoppt der Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf
+Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). In der Bau-Strecke gilt (Fuchs 2.12.2026, E30-25): Berührt eine
+Änderung das Merge-Tor nicht, hat ihre Zweitprüfung eine Runde von höchstens 30 Minuten, das Riskanteste zuerst,
+parallel zum Mac-Beweis; eine zweite Runde nur bei schwerem Fund; was ungeprüft blieb, steht im PR. Ändert sie, was vor
+dem Merge grün sein muss, oder die Logik von Abbrüchen, Wiederholungen, Upload, Secrets oder Fingerabdrücken, gilt die
+volle Zweitprüfung. Im Zweifel die volle; die Einordnung steht im PR.
 Auch jede große Änderung bekommt eine Zweitprüfung. Groß ist eine Änderung mit neuem Datenweg, neuer Speicherung,
 neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeilen App-Code (Koordinator 1.12.2026, A85).
 
@@ -131,7 +146,9 @@ Ergebnis oder legt es Fuchs vor (E30-15).
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
 einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
-die Zweitprüfung. Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
+die volle Zweitprüfung; die kurze Zweitprüfung der Bau-Strecke darf parallel laufen. Der Beweis
+entfällt, wenn erst der volle Lauf zeigen kann, ob der Ansatz trägt (Fuchs 2.12.2026, E30-25).
+Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
 ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 
 ## Maßstab: die Besten ihres Fachs (Fuchs 1.12.2026, E30-18)

@@ -631,6 +631,33 @@ class WaitingTests(unittest.TestCase):
         self.assertEqual(mac_queue.bypass([plan]), "no Mac job or not in the queue")
         self.assertEqual(mac_queue.waiting([], when("2026-12-01T23:39:00Z")), "no job listed yet")
 
+    def test_groups_listed_while_their_build_runs(self):
+        # BAU-LISTE B3 (2.12.2026): a run's groups are listed (and ask for Macs) once its UI build has a Mac, not after
+        # it. 46770836406 at 23:37 (UI build and core-macos running) as B3 lists it: its four groups queued beside the
+        # build. The run still waits for Macs, and the estimate wants as many as without B3 (three: four groups, one
+        # of them on the build's Mac), not seven.
+        moment = "2026-12-01T23:37:00Z"
+        jobs = self.jobs(46770836406, moment)
+        groups = [dict(job, status="queued", conclusion=None, started_at=moment, completed_at=None, runner_name=None,
+                       steps=[]) for job in self.jobs(46770836406, "2026-12-01T23:38:30Z") if mac_queue.is_group(job)]
+        self.assertEqual(len(groups), 4)
+        self.assertEqual(mac_queue.waiting(jobs, when(moment)), "UI build running, its groups follow")
+        self.assertEqual(mac_queue.wanted(jobs), 3)
+        self.assertEqual(mac_queue.waiting(jobs + groups, when(moment)), "4 Mac job(s) not started")
+        self.assertEqual(mac_queue.wanted(jobs + groups), 3)
+        # Three got a Mac (with the build and core-macos the five): one still waits, for the build's Mac.
+        three = [dict(job, status="in_progress", runner_name="GitHub Actions 1") if n < 3 else job
+                 for n, job in enumerate(groups)]
+        self.assertEqual(mac_queue.waiting(jobs + three, when(moment)), "1 Mac job(s) not started")
+        self.assertEqual(mac_queue.wanted(jobs + three), 1)
+        # All four with a Mac (a run without core-macos): it has every Mac it asks for, though its build still runs.
+        four = [dict(job, status="in_progress", runner_name="GitHub Actions 1") for job in groups]
+        self.assertEqual(mac_queue.waiting(jobs + four, when(moment)), "")
+        # Its build red after the groups were listed (they stop in their wait, wait_build.py): nothing to wait for.
+        red = [dict(job, status="completed", conclusion="failure", completed_at=moment) if job["name"] == "UI build"
+               else job for job in jobs]
+        self.assertEqual(mac_queue.waiting(red + four, when(moment)), "")
+
 
 class CallsTests(unittest.TestCase):
     def test_calls_of_the_api_per_look(self):

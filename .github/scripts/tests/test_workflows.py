@@ -1482,7 +1482,9 @@ class ReplacementWiringTests(unittest.TestCase):
     hand (but the Mac proof); only groups, one wave; verdict and summary wait; a switch; own artifact names; the
     watcher's rights and time limit. The conditions are evaluated as in LateGroupConditionTests."""
 
-    OLD_UI = "!cancelled() && needs.build.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'"
+    # ui's condition before Z28 (since BAU-LISTE B3 the groups need build-started, green once the build has a Mac).
+    OLD_UI = ("!cancelled() && needs.build-started.result == 'success' && "
+              "fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'")
 
     def setUp(self):
         self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
@@ -1523,7 +1525,8 @@ class ReplacementWiringTests(unittest.TestCase):
     @staticmethod
     def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None):
         github = dict(ctx["github"], run_attempt=attempt, job="ui-watch")
-        needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build}}
+        # build-started (B3) as the build: green once it has a Mac, so here green or not with it.
+        needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build}, "build-started": {"result": build}}
         if watch is not None:
             needs["ui-watch"] = watch
         return dict(ctx, github=github, needs=needs, first_group=first, vars={} if switch is None else {"UI_REPLACE_LOST": switch})

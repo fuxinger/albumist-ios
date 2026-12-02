@@ -312,11 +312,13 @@ def waiting(jobs, now, release=False):
     for job in jobs:
         if not BUILD.match(base(job["name"])):
             continue
+        # Since BAU-LISTE B3 (2.12.2026) the groups are listed once their build has a Mac, beside the running build;
+        # then queued_macs has counted those still waiting. Before that (and in a run from before B3) they follow it.
+        if groups_listed(jobs, family(job["name"])):
+            continue
         if job.get("status") != "completed":
             return f"{job['name']} running, its groups follow"
-        fam = family(job["name"])
-        if (job.get("conclusion") == "success" and ended_ago(job, now) < SETTLE
-                and not any(is_group(other) and family(other["name"]) == fam for other in jobs)):
+        if job.get("conclusion") == "success" and ended_ago(job, now) < SETTLE:
             return f"{job['name']} done, its groups not listed yet"
     for job in jobs:
         if base(job["name"]) not in PLAN_JOBS or job.get("conclusion") != "success" or ended_ago(job, now) >= SETTLE:
@@ -329,6 +331,11 @@ def waiting(jobs, now, release=False):
         if is_group(job) and lost_group(job) and replacement_pending(jobs, job, now):
             return f"{job['name']} got no Mac, its replacement follows ({REPLACE_WATCH})"
     return ""
+
+
+def groups_listed(jobs, fam):
+    """Whether a group of the family `fam` (this workflow, or a called one in TestFlight) is listed."""
+    return any(is_group(other) and family(other["name"]) == fam for other in jobs)
 
 
 def lost_group(job):
@@ -368,7 +375,10 @@ def wanted(jobs, release=False):
     more = len(queued_macs(jobs, release))
     for job in jobs:
         if BUILD.match(base(job["name"])) and job.get("status") != "completed":
-            more += groups_at_once(jobs, family(job["name"]), release) - 1  # its build's Mac goes to a group
+            fam = family(job["name"])
+            # Its build's Mac goes to a group. Its groups not listed yet ask for groups_at_once Macs after it; since
+            # BAU-LISTE B3 they are listed beside the running build, and queued_macs has counted them already.
+            more += (0 if groups_listed(jobs, fam) else groups_at_once(jobs, fam, release)) - 1
     return max(1, more)
 
 

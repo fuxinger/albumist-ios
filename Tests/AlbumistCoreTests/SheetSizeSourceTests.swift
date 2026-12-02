@@ -331,3 +331,15 @@ struct SheetSizeSourceTests {
         return nil
     }
 }
+
+extension SheetSizeSourceTests {
+    /// The map's sheet, pulled up on its list, grows to the top first and only then scrolls (Fuchs' iPhone, 2.12.2026,
+    /// I-06: "lässt sich nicht ziehen"; on the Mac a pull scrolled the list inside the low sheet, which never grew, Mac
+    /// proof 46836403166). The pull itself is `WorldMapUITests.sheetMoves`.
+    @Test func theMapsSheetGrowsBeforeItScrolls() throws {
+        let code = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift")
+        let sheet = try #require(AppSource.body(of: ["struct WorldMapSheet: View"], in: code))
+        #expect(AppSource.calls(of: "presentationContentInteraction(", in: sheet) == [".resizes"])
+        #expect(AppSource.calls(of: "presentationContentInteraction(", in: code) == [".resizes"], "one place only")
+    }
+}

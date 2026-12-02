@@ -37,7 +37,7 @@ struct PreviewPickerTests {
     }
 }
 
-/// Owner's iPhone, build 36: "Häufiger Ort in Zwiesel" showed a photo of a bank card with its
+/// Owner's iPhone, build 36: "Häufiger Ort in Musterstadt" showed a photo of a bank card with its
 /// number among its eight preview photos. Previews, covers and the glow prefer ordinary photos,
 /// take documents and screenshots only for tiles that are left, and never a sensitive document;
 /// the suggestion itself keeps every photo.
@@ -97,7 +97,7 @@ struct PreviewSensitiveDocumentTests {
         let members = Set(facts.map(\.id))
         // A suggestion whose own (stable, per suggestion) cover choice is the card.
         let proposal = try #require((0..<200).lazy.map { i in
-            AlbumProposal(id: .stable("frequent", "zwiesel-\(i)"), kind: .frequentPlace, title: "Häufiger Ort in Zwiesel", assetIDs: members)
+            AlbumProposal(id: .stable("frequent", "musterstadt-\(i)"), kind: .frequentPlace, title: "Häufiger Ort in Musterstadt", assetIDs: members)
         }.first { $0.coverAssetID == "card" })
         let ranks = PreviewRank.ranks(of: facts)
 
@@ -218,8 +218,8 @@ struct PreviewSensitiveDocumentTests {
 
     @Test func plannedAlbumsAndTheSortingShowLeaveSensitiveDocumentsOut() throws {
         let planner = OrganizationPlanner(rootFolderTitle: "Albumist", chunkSize: 5)
-        let zwiesel = AlbumProposal(id: AlbumistID("z"), kind: .frequentPlace, title: "Zwiesel", assetIDs: ["a-0", "a-1", "a-2", "a-3"])
-        let plan = planner.makePlan(from: [ConfirmedProposal(proposal: zwiesel, decision: .createNew(title: nil, folderPath: nil))],
+        let musterstadt = AlbumProposal(id: AlbumistID("z"), kind: .frequentPlace, title: "Musterstadt", assetIDs: ["a-0", "a-1", "a-2", "a-3"])
+        let plan = planner.makePlan(from: [ConfirmedProposal(proposal: musterstadt, decision: .createNew(title: nil, folderPath: nil))],
                                     inventory: CollectionInventory([]))
         let filled = try #require(plan.filledAlbums(inventory: CollectionInventory([])).first)
         let first = try #require(filled.assets.first)
@@ -238,9 +238,9 @@ struct PreviewSensitiveDocumentTests {
 
     @Test func theReceiptsCoverIsNoSensitiveDocument() async throws {
         let lib = InMemoryPhotoLibrary(assets: ["a", "b", "c"])
-        let zwiesel = AlbumProposal(id: AlbumistID("z"), kind: .frequentPlace, title: "Zwiesel", folderPath: [], assetIDs: ["a", "b", "c"])
+        let musterstadt = AlbumProposal(id: AlbumistID("z"), kind: .frequentPlace, title: "Musterstadt", folderPath: [], assetIDs: ["a", "b", "c"])
         var plan = OrganizationPlanner(rootFolderTitle: "Albumist").makePlan(
-            from: [ConfirmedProposal(proposal: zwiesel, decision: .createNew(title: nil, folderPath: nil))],
+            from: [ConfirmedProposal(proposal: musterstadt, decision: .createNew(title: nil, folderPath: nil))],
             inventory: try await lib.currentInventory())
         plan.confirmedAt = Date()
         plan.status = .confirmed
@@ -332,9 +332,9 @@ struct PreviewSecondReviewTests {
     @Test func theCoverOfAFixedSuggestionIsPinned() {
         let members = Set((0..<12).map { AssetID(String(format: "z%02d", $0)) } + ["card", "shot"])
         let ranks: [AssetID: PreviewRank] = ["card": .sensitive, "shot": .document]
-        let id = AlbumistID.stable("frequent", "zwiesel")
-        #expect(PreviewPicker.cover(members, preferred: "card", proposal: id, ranks: ranks) == "z05")
-        #expect(PreviewPicker.cover(members, preferred: "shot", proposal: id, ranks: ranks) == "z05")
+        let id = AlbumistID.stable("frequent", "musterstadt")
+        #expect(PreviewPicker.cover(members, preferred: "card", proposal: id, ranks: ranks) == "z09")
+        #expect(PreviewPicker.cover(members, preferred: "shot", proposal: id, ranks: ranks) == "z09")
         #expect(PreviewPicker.cover(["card", "shot", "receipt"], preferred: "card", proposal: id,
                                     ranks: ["card": .sensitive, "shot": .document, "receipt": .document]) == "receipt")
     }

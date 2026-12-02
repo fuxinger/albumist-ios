@@ -1,0 +1,155 @@
+{
+ "jobs": [
+  {
+   "completed_at": "2026-12-01T23:34:46Z",
+   "conclusion": "success",
+   "created_at": "2026-12-01T23:33:01Z",
+   "id": 143083595981,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "UI plan (which groups run)",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006535",
+   "started_at": "2026-12-01T23:33:03Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-01T23:33:01Z",
+   "conclusion": "skipped",
+   "created_at": "2026-12-01T23:33:01Z",
+   "id": 143083598629,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Dependabot: UI by hand",
+   "run_id": 46770836406,
+   "runner_group_name": null,
+   "runner_name": null,
+   "started_at": "2026-12-01T23:33:01Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-01T23:34:46Z",
+   "id": 143084542441,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "Core and app tests hard (macOS) [core app fad844dcd621 tests 860517493dd1]",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006539",
+   "started_at": "2026-12-01T23:34:48Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": "2026-12-01T23:42:29Z",
+   "conclusion": "success",
+   "created_at": "2026-12-01T23:34:46Z",
+   "id": 143084542513,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "Core tests (Linux)",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006537",
+   "started_at": "2026-12-01T23:34:48Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-01T23:38:04Z",
+   "conclusion": "success",
+   "created_at": "2026-12-01T23:34:46Z",
+   "id": 143084542540,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI build",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006538",
+   "started_at": "2026-12-01T23:34:48Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": "2026-12-01T23:34:46Z",
+   "conclusion": "skipped",
+   "created_at": "2026-12-01T23:34:46Z",
+   "id": 143084544779,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "UI known red (verdict will be red)",
+   "run_id": 46770836406,
+   "runner_group_name": null,
+   "runner_name": null,
+   "started_at": "2026-12-01T23:34:46Z",
+   "status": "completed"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-01T23:38:04Z",
+   "id": 143086343617,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI full flow, video, atlas and library [flow-full app fad844dcd621 tests 10e582ce4502]",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006540",
+   "started_at": "2026-12-01T23:38:07Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-01T23:38:04Z",
+   "id": 143086343656,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI device conditions [device app fad844dcd621 tests c43782e3521f]",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006542",
+   "started_at": "2026-12-01T23:57:17Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-01T23:38:04Z",
+   "id": 143086343686,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI other flows, purchase and search [flow-other app fad844dcd621 tests 5939520b9072]",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006541",
+   "started_at": "2026-12-01T23:51:12Z",
+   "status": "in_progress"
+  },
+  {
+   "completed_at": null,
+   "conclusion": null,
+   "created_at": "2026-12-01T23:38:04Z",
+   "id": 143086343733,
+   "labels": [
+    "xcode-27"
+   ],
+   "name": "UI one accessibility audit of the main screens (small iPhone) [contrast app fad844dcd621 tests 2f8647d04f85]",
+   "run_id": 46770836406,
+   "runner_group_name": "GitHub Actions",
+   "runner_name": "GitHub Actions 1000006543",
+   "started_at": "2026-12-01T23:57:34Z",
+   "status": "in_progress"
+  }
+ ],
+ "total_count": 10
+}

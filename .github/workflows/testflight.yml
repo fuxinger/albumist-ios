@@ -75,9 +75,12 @@ run-name: >-
 #   3b. UI gate (Linux): every UI group of the gate must be green for exactly this app
 #      fingerprint and its own test fingerprint, from this run or an earlier one, and none may be
 #      red for that pair (a red is fixed, never re-run to green; .github/scripts/ui_evidence.py
-#      gate). It names the reused results and their flaky tests.
-#   4. Archive and upload, one Mac job, only when 1, 2, 3 and 3b are green (no click since
-#      19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
+#      gate). It names the reused results and their flaky tests. A red that
+#      .github/ui-report-only.json covers counts as reported (owner's rule of 29.11.2026); after a
+#      red UI flow only such a red may stand (--ui-red: every other job of the flow green, and a
+#      group that ran here counts only with its own job; Build 53, 2.12.2026).
+#   4. Archive and upload, one Mac job, only when 1, 2, 3b are green and 3 is green or red only by
+#      reds that 3b counted as reported (no click since 19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
 #      never re-run to green, earlier_attempts.py). Then it archives
 #      exactly this commit with the pinned Xcode and this run's number as the build number,
 #      checks the app's Info.plist (commit, build number, Xcode build), signs it for the App
@@ -116,6 +119,10 @@ run-name: >-
 #     the middle of a test step (e.g. "Run UI tests"), or a hiccup in "Select pinned Xcode" or
 #     "Generate Xcode project", needs a new run too. The upload job of an allowed re-run lists
 #     every earlier failure as a warning and in its summary, and the tag message names them.
+#     A run with a red that the UI gate counted as reported only is never completed by a re-run
+#     either, whichever job failed after it (the API, a secret, the upload): the upload job reads
+#     that red test step of the earlier attempt and stops. Start a new run then (second review of
+#     Build 53, M1 c).
 #     The UI build products are kept 3 days for this.
 #   - A run that uploaded is never re-run to a second upload: its first job and the start of the
 #     upload job stop when the tag build-<run number> exists ("Not uploaded by this run yet",
@@ -253,12 +260,14 @@ jobs:
     if: ${{ needs.check.outputs.gate != 'fast' }}
     uses: ./.github/workflows/ui.yml
     # actions: read for its "UI plan" (earlier results of the groups); checks: read for its
-    # "UI verdict" job, which is skipped here (release) but must not ask for more than it gets.
-    # quick stays false: the upload needs full results.
+    # "UI verdict" job, which is skipped here (release) but must not ask for more than it gets;
+    # pull-requests: read for the plan's Mac queue (A100: this UI flow takes its turn among the
+    # full runs). quick stays false: the upload needs full results.
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     with:
       release: true
       quick: false
@@ -273,10 +282,12 @@ jobs:
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}
     uses: ./.github/workflows/ui.yml
+    # As the UI flow above (its Mac queue step is skipped here: smoke test only).
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     with:
       release: true
       quick: false
@@ -521,14 +532,24 @@ jobs:
     # groups or a reused earlier result), none red for that pair; see .github/scripts/
     # ui_evidence.py. Big gate: every group; small gate: its two (--groups). Linux, before the Mac
     # job. If the API does not answer it fails; re-run this job then (earlier_attempts.py counts
-    # it as machinery: it decides from the results alone). The stress pass must be green with
-    # either gate.
+    # it as machinery: it decides from the results alone), but after a red reported only in this
+    # run start a new run instead (top of this file). The stress pass must be green with
+    # either gate. A red UI flow (or UI smoke test) does not skip this job: a group job whose every
+    # failure an entry of .github/ui-report-only.json covers stays red, and only this job counts it
+    # as reported (owner's rule of 29.11.2026). Build 53 (run 46803029597, 2.12.2026) skipped this
+    # job and so its upload, although flow-full's only failure was the text Z38 lists; this job
+    # replayed for that run was green. With a red UI flow the gate is stricter (--ui-red, second
+    # review S1): every other job of the flow green or skipped, and a group that ran here is
+    # decided by its own job of this run alone, never by an older green; every other red blocks.
+    # Cancelled or skipped, no gate. A job without a runner makes this gate red; ui-requeue.yml
+    # then restarts it with that job (requeue_no_runner.py counts this job as one that judges).
     name: UI gate (every group of the gate green for this app and its test code)
     needs: [check, tests, ui, ui-fast, stress]
     if: >-
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.tests.result == 'success'
-      && ((needs.check.outputs.gate != 'fast' && needs.ui.result == 'success' && needs.stress.result == 'success')
-      || (needs.check.outputs.gate == 'fast' && needs.ui-fast.result == 'success')) }}
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && needs.stress.result == 'success')
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # actions: read for the runs and jobs, checks: read for the flaky warnings of reused jobs.
@@ -550,31 +571,46 @@ jobs:
           # Empty for the big gate (every group); the small gate's two groups.
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
           GATE: ${{ needs.check.outputs.gate }}
+          # How the UI flow (or the UI smoke test) of this run ended: red means --ui-red below.
+          UI_RESULT: ${{ needs.ui.result }}
+          UI_FAST_RESULT: ${{ needs.ui-fast.result }}
         run: |
           # The stress pass of this run or, since the owner's decision of 20.11.2026, 17:20, the
           # one before the merge for exactly this content (ui-stress.yml skips it then). The fast
           # gate (26.11.2026): the smoke test alone, no group and no stress pass. The big gate (a
           # build for testers or the App Store) also needs an empty .github/ui-report-only.json or
           # the owner's release of every entry (--testers, owner's decision of 1.12.2026, E30-15).
+          # A red UI flow: --ui-red with the name of the job above that ran it ("UI flow", "UI smoke
+          # test (fast gate)"; test_workflows.py checks the names). Then every other job of that flow
+          # must have passed, and a group that ran here counts only with its own job of this run,
+          # green or reported (Build 53, second review S1).
+          red=()
           if [ "$GATE" = fast ]; then
-            python3 .github/scripts/ui_evidence.py gate --smoke-only
-          elif [ -n "$GATE_GROUPS" ]; then
-            python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15
+            if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
+            python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
           else
-            python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers
+            if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
+            if [ -n "$GATE_GROUPS" ]; then
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            else
+              python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
+            fi
           fi
 
   release:
     name: Archive and upload to TestFlight
     needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]
-    # The tests, the UI flow, the stress pass, the Release smoke test, the UI gate and the Thread
-    # Sanitizer pass of this run must all be green, with the big and the small gate; with the
-    # fast gate the UI smoke test stands for the UI flow and there is no stress pass (26.11.2026).
-    # Nothing else skips them.
+    # The tests, the stress pass, the Release smoke test, the UI gate and the Thread Sanitizer pass
+    # of this run must all be green, with the big and the small gate; with the fast gate the UI
+    # smoke test stands for the UI flow and there is no stress pass (26.11.2026). The UI flow (or
+    # the UI smoke test) must have ended, green or red: the UI gate judges its group jobs, counts a
+    # red that .github/ui-report-only.json covers as reported and blocks every other red (Build 53,
+    # 2.12.2026). Nothing else skips them.
     if: >-
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.tests.result == 'success'
-      && ((needs.check.outputs.gate != 'fast' && needs.ui.result == 'success' && needs.stress.result == 'success')
-      || (needs.check.outputs.gate == 'fast' && needs.ui-fast.result == 'success'))
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && needs.stress.result == 'success')
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure')))
       && needs.tsan.result == 'success' && needs.release-smoke.result == 'success' && needs.ui-gate.result == 'success' }}
     # No click since the owner's decision of 19.11.2026 (it replaced decision 5 of 18.11.): the job
     # starts when every gate above is green, in the environment testflight-upload, which only
@@ -610,7 +646,7 @@ jobs:
             ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != ''
             && secrets.APPLE_TEAM_ID != '' }}
         run: |
-          [ "$PRESENT" = true ] || { echo "::error title=App Store Connect secrets::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID must all be secrets of the environment testflight-upload (docs/launch/FREIGABE_EINRICHTEN.md); add the missing ones, then re-run this job"; exit 1; }
+          [ "$PRESENT" = true ] || { echo "::error title=App Store Connect secrets::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID must all be secrets of the environment testflight-upload (docs/launch/FREIGABE_EINRICHTEN.md); add the missing ones, then re-run this job (after a UI red reported only in this run start a new run instead: Earlier attempts holds a re-run, docs/TESTFLIGHT.md)"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Nothing here pushes; no token stays in .git/config next to the build.
@@ -625,8 +661,9 @@ jobs:
         # "Re-run failed jobs" is only for a failure of the machinery (top of this file). This
         # step reads every job and step of the earlier attempts of this run: a failure of the
         # machinery is listed (warning and summary), any other failure (a test, a rule, a build,
-        # the archive) stops the upload: a red test is never re-run to green. If the API does not
-        # answer, this step fails; re-run this job then.
+        # the archive) stops the upload: a red test is never re-run to green, also one that the UI
+        # gate of an earlier attempt counted as reported only (start a new run then). If the API
+        # does not answer, this step fails; re-run this job then.
         id: earlier
         if: github.run_attempt != '1'
         env:
@@ -803,6 +840,12 @@ jobs:
           else
             message="$about: CI, UI flow and stress pass green"
           fi
+          # A red that .github/ui-report-only.json covers was counted as reported only (named above
+          # by the UI gate's text): the message must not say green without it (Build 53, second
+          # review M2).
+          case "$UI_GATE" in
+            *"(red, reported only)"*) message="$message, except the reds reported only above (.github/ui-report-only.json)" ;;
+          esac
           if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
             read -r type existing <<< "$ref"
             # An annotated tag points at a tag object, which points at the commit.

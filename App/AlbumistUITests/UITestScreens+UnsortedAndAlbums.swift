@@ -30,7 +30,7 @@ extension UITestScreens {
         @discardableResult
         static func planNewAlbum(_ app: XCUIApplication, titled title: String, _ what: String) -> Bool {
             func tap(_ element: XCUIElement, _ step: String) -> Bool {
-                guard element.waitForExistence(timeout: 15) else {
+                guard element.waitUntilExists(timeout: 15) else {
                     print("UI_STEP_MISSING \(what): \(step)")
                     return false
                 }
@@ -47,7 +47,7 @@ extension UITestScreens {
             // A photo's name holds its date ("Foto, 12. Oktober 2024"); the first pass over the
             // library comes before the photos (`library.preparing`).
             let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
-            if !photos.firstMatch.waitForExistence(timeout: 7) {
+            if !photos.firstMatch.waitUntilExists(timeout: 7) {
                 show(app, "uncertain", named: "Unsicher", "\(what): uncertain photos")
                 // Not asserted: the count below is.
                 _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
@@ -62,11 +62,11 @@ extension UITestScreens {
                 return false
             }
             var field = app.textFields["Name des neuen Albums"]
-            if !field.waitForExistence(timeout: 5) { field = app.textFields.firstMatch }
+            if !field.waitUntilExists(timeout: 5) { field = app.textFields.firstMatch }
             guard tap(field, "name of the new album") else { return false }
             field.typeText(title)
             guard tap(createAlbum(app), "create \(title)") else { return false }
-            let preview = app.navigationBars["Vorschau"].waitForExistence(timeout: 20)
+            let preview = app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
             print(preview ? "UI_STEP_OK \(what): preview of \(title)" : "UI_STEP_MISSING \(what): preview of \(title)")
             return preview
         }
@@ -77,20 +77,20 @@ extension UITestScreens {
         static func show(_ app: XCUIApplication, _ area: String, named name: String, _ what: String,
                          file: StaticString = #filePath, line: UInt = #line) -> Bool {
             let chip = filter(app, area)
-            if chip.waitForExistence(timeout: 5) {
+            if chip.waitUntilExists(timeout: 5) {
                 chip.tap()
                 print("UI_STEP_OK \(what)")
                 return true
             }
             let menu = app.buttons["library.filter"]
-            guard menu.waitForExistence(timeout: 3) else {
+            guard menu.waitUntilExists(timeout: 3) else {
                 print("UI_STEP_MISSING \(what): neither the chip nor the menu")
                 XCTFail("\(what): no filter \(area) in the tab \"Unsortiert\"", file: file, line: line)
                 return false
             }
             menu.tap()
             let choice = app.buttons[name]
-            guard choice.waitForExistence(timeout: 5) else {
+            guard choice.waitUntilExists(timeout: 5) else {
                 print("UI_STEP_MISSING \(what): no \"\(name)\" in the menu")
                 XCTFail("\(what): no \"\(name)\" in the menu of the tab \"Unsortiert\"", file: file, line: line)
                 return false
@@ -131,9 +131,9 @@ extension UITestScreens {
             while !row.exists && swipes < 6 {
                 app.swipeUp()
                 swipes += 1
-                _ = row.waitForExistence(timeout: 1)
+                _ = row.waitUntilExists(timeout: 1)
             }
-            guard row.waitForExistence(timeout: timeout) else {
+            guard row.waitUntilExists(timeout: timeout) else {
                 print("UI_STEP_MISSING \(what): no albums.history in the tab \"Alben\"")
                 XCTFail("\(what): no \"Verlauf und Rückgängig\" (albums.history) in the tab \"Alben\"", file: file, line: line)
                 return false
@@ -141,7 +141,7 @@ extension UITestScreens {
             Cards.reach(row, in: app)
             row.tap()
             print("UI_STEP_OK \(what)")
-            return app.navigationBars[title].waitForExistence(timeout: timeout)
+            return app.navigationBars[title].waitUntilExists(timeout: timeout)
         }
 
         /// Takes back the newest plans in "Verlauf und Rückgängig" (at most `limit`), so their
@@ -157,7 +157,7 @@ extension UITestScreens {
                 if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
             }
             let albumsTab = app.tabBars.buttons["Alben"]
-            guard albumsTab.waitForExistence(timeout: 15) else {
+            guard albumsTab.waitUntilExists(timeout: 15) else {
                 print("UI_STEP_MISSING albums tab (\(label))")
                 XCTFail("Missing: albums tab (\(label))", file: file, line: line)
                 return 0
@@ -167,7 +167,7 @@ extension UITestScreens {
             let history = app.navigationBars["Verlauf und Rückgängig"]
             guard openHistory(app, "history screen (\(label))", file: file, line: line) else { return 0 }
             // Its rows (not asserted: an empty history has none, and then nothing is taken back).
-            _ = app.buttons.matching(identifier: "history.row").firstMatch.waitForExistence(timeout: 5)
+            _ = app.buttons.matching(identifier: "history.row").firstMatch.waitUntilExists(timeout: 5)
             var undone = 0
             let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             for index in 0..<(limit + 4) where undone < limit {
@@ -194,7 +194,7 @@ extension UITestScreens {
             back()
             UITestWait.disappears(history, "history closed (\(label))", timeout: 10, file: file, line: line)
             let startTab = app.tabBars.buttons["Vorschläge"]
-            if startTab.waitForExistence(timeout: 15) {
+            if startTab.waitUntilExists(timeout: 15) {
                 startTab.tap()
                 print("UI_STEP_OK start page after taking back (\(label))")
             } else {
@@ -215,7 +215,7 @@ extension UITestScreens {
             let end = Date().addingTimeInterval(40)
             while Date() < end && !app.staticTexts["Rückgängig gemacht"].exists {
                 let alert = springboard.alerts.firstMatch
-                if alert.waitForExistence(timeout: 3) {
+                if alert.waitUntilExists(timeout: 3) {
                     let delete = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Delete", "Löschen"])).firstMatch
                     if delete.exists {
                         delete.tap()
@@ -224,7 +224,7 @@ extension UITestScreens {
                     } else { break }
                 }
             }
-            return app.staticTexts["Rückgängig gemacht"].waitForExistence(timeout: 30)
+            return app.staticTexts["Rückgängig gemacht"].waitUntilExists(timeout: 30)
         }
 
         /// The tiles of the album named `title` (`album.tile`, its body says "Title, 2 Fotos") in
@@ -246,12 +246,12 @@ extension UITestScreens {
                 print("UI_FACT album \(title): \(found.count) tile(s), \(place), '\(found.label)'")
                 return found
             }
-            if tile.waitForExistence(timeout: 10) { return found("shelf") }
+            if tile.waitUntilExists(timeout: 10) { return found("shelf") }
             let all = app.buttons["albums.managed"]
             if all.exists {
                 Cards.reach(all, in: app)
                 all.tap()
-                if tile.waitForExistence(timeout: 10) { return found("Alle N") }
+                if tile.waitUntilExists(timeout: 10) { return found("Alle N") }
                 // Not one of Albumist's: back to the tab for "Deine Alben".
                 let bar = app.navigationBars.firstMatch
                 if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
@@ -261,7 +261,7 @@ extension UITestScreens {
             while !tile.exists && swipes < 4 {
                 app.swipeUp()
                 swipes += 1
-                _ = tile.waitForExistence(timeout: 1)
+                _ = tile.waitUntilExists(timeout: 1)
             }
             if tile.exists { return found("Deine Alben") }
             print("UI_FACT album \(title): no tile on the shelf, behind \"Alle N\" or under \"Deine Alben\"")
@@ -281,30 +281,30 @@ extension UITestScreens {
                 return false
             }
             let tab = UITestScreens.tabButton(app, UITestScreens.Tabs.german.albums)
-            guard tab.waitForExistence(timeout: 10) else { return missing("tab Alben") }
+            guard tab.waitUntilExists(timeout: 10) else { return missing("tab Alben") }
             tab.tap()
             let tile = app.descendants(matching: .any).matching(identifier: "album.tile").firstMatch
-            guard tile.waitForExistence(timeout: 10) else { return missing("an album on the shelf") }
+            guard tile.waitUntilExists(timeout: 10) else { return missing("an album on the shelf") }
             let body = tile.descendants(matching: .any).matching(identifier: "photoCard.body").firstMatch
             print("UI_FACT \(what): a photo of the album '\(body.exists ? body.label : "?")'")
             (body.exists ? body : tile).tap()
             let photo = app.descendants(matching: .any).matching(identifier: "album.photo").firstMatch
-            guard photo.waitForExistence(timeout: 10) else { return missing("a photo in the album") }
+            guard photo.waitUntilExists(timeout: 10) else { return missing("a photo in the album") }
             photo.press(forDuration: 1.0)
             // The menu passes its identifiers on (UI_FACT photo menu in the flow runs).
             let add = app.buttons["photoMenu.addToAlbum"]
-            guard add.waitForExistence(timeout: 5) else { return missing("\"Zu Album hinzufügen …\" in the photo's menu") }
+            guard add.waitUntilExists(timeout: 5) else { return missing("\"Zu Album hinzufügen …\" in the photo's menu") }
             add.tap()
             // The sheet's one text field: the new album's name.
             let field = app.textFields.firstMatch
-            guard field.waitForExistence(timeout: 5) else { return missing("name of the new album") }
+            guard field.waitUntilExists(timeout: 5) else { return missing("name of the new album") }
             field.tap()
             field.typeText(title)
             let create = Unsorted.createAlbum(app)
-            guard create.waitForExistence(timeout: 5) else { return missing("create \(title)") }
+            guard create.waitUntilExists(timeout: 5) else { return missing("create \(title)") }
             create.tap()
             // The preview: its own bar with "Jetzt anlegen" (`plan.apply`).
-            let preview = app.buttons["plan.apply"].waitForExistence(timeout: 20)
+            let preview = app.buttons["plan.apply"].waitUntilExists(timeout: 20)
             print(preview ? "UI_STEP_OK \(what): preview of \(title)" : "UI_STEP_MISSING \(what): preview of \(title)")
             return preview
         }

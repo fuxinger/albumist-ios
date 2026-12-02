@@ -30,7 +30,7 @@ extension PhotoGridUITests {
     /// app's record of the pinch says why (`explainPinch`).
     func pinchTheGrid(to wanted: Int, by scale: CGFloat, _ what: String, _ photos: XCUIElementQuery, _ test: String) -> Pinched {
         let page = app.scrollViews.containing(.button, identifier: "library.photo").firstMatch
-        guard page.waitForExistence(timeout: 5) else {
+        guard page.waitUntilExists(timeout: 5) else {
             XCTFail("\(test): no page of photos to pinch (\(what))")
             return Pinched(shown: false, held: nil)
         }

@@ -145,4 +145,23 @@ struct StartPageSourceTests {
         let test6 = try #require(AppSource.body(of: "func test6_AnalysisKeepsGoingThroughBackgroundAndTabs(", in: flow))
         #expect(test6.contains("UITestScreens.TrialYear.shown(app)"))
     }
+
+    /// Fuchs' iPhone finding I-15 (2.12.2026): "Reisen · Alle N" counted the open suggestions
+    /// only, yet read as all trips beside the map's number of trips. A row's title has "Alle
+    /// anzeigen" beside it, without a number, as in Apple's own apps; VoiceOver names the area
+    /// (every row has one), Voice Control also knows the words it shows. What each number means:
+    /// `StartPageTests.theRowCountsOpenTripsTheMapEveryTripFound`.
+    @Test func theHeaderShowsNoNumber() throws {
+        let file = try Self.startSections()
+        let header = AppSource.code(try #require(AppSource.body(of: "struct StartSectionHeader", in: file)), keepStrings: true)
+        #expect(header.contains("Text(\"Alle anzeigen\")"))
+        #expect(!header.contains(".formatted()") && !header.contains(": Int"), "a number beside the title again")
+        #expect(header.contains(".accessibilityLabel(spokenAll)"))
+        #expect(header.contains(".accessibilityInputLabels([Text(\"Alle anzeigen\"), spokenAll])"))
+        #expect(header.contains("Text(\"\\(title), alle anzeigen\")"))
+        let row = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "private func row("], in: file)),
+                                 keepStrings: true)
+        #expect(row.contains("StartSectionHeader(title: Text(row.area.title), showsAll: row.showsAll,"))
+        #expect(!row.contains("openCount"), "the row's number reaches the page again")
+    }
 }

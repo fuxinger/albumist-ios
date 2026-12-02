@@ -16,6 +16,17 @@ extension FrameUITests {
         print("UI_FACT \(what) menu: \(items.map { "\($0.identifier)='\($0.label)'" })")
     }
 
+    /// The photo is lifted as large as the screen leaves room for (I-04): its menu still lies
+    /// whole on the screen, every item in reach, nothing scrolled away. Where the items lie goes
+    /// to the log, to measure how much room the lift leaves (`PhotoMenu.previewHeightShare`).
+    private func expectWholeMenu(_ items: [XCUIElement], _ what: String) {
+        let screen = app.frame
+        print("UI_FACT \(what) menu items at \(items.map { $0.frame.integral }) on a screen of \(screen.integral)")
+        UITestWait.until("\(what): its menu whole on the screen, every item in reach", timeout: 3) {
+            items.allSatisfy { $0.exists && $0.isHittable && screen.contains($0.frame) }
+        }
+    }
+
     /// A finger resting on `element`, longer than the half second after which iOS lifts it.
     private func pressLong(_ element: XCUIElement, _ step: String) {
         element.press(forDuration: 1.2)
@@ -60,9 +71,9 @@ extension FrameUITests {
     /// none left (as in AlbumistFlowUITests.test1b).
     private func unsortedPhotos() -> XCUIElementQuery {
         let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
-        if !photos.firstMatch.waitForExistence(timeout: 10) {
+        if !photos.firstMatch.waitUntilExists(timeout: 10) {
             UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "uncertain photos for the long press")
-            _ = photos.firstMatch.waitForExistence(timeout: 10)
+            _ = photos.firstMatch.waitUntilExists(timeout: 10)
         }
         return photos
     }
@@ -92,8 +103,12 @@ extension FrameUITests {
         guard closeMenu(notNow, pressed: pressed, items: [notNow.frame], "card menu closed by a tap beside it") else { return }
         let same = app.descendants(matching: .any).matching(identifier: identifier)
             .containing(NSPredicate(format: "identifier == %@ AND label == %@", "photoCard.body", name)).firstMatch
-        XCTAssertTrue(same.waitForExistence(timeout: 5), "After closing its menu the card '\(name)' is gone")
-        XCTAssertFalse(app.sheets.firstMatch.exists || app.alerts.firstMatch.exists, "Closing the card's menu left a question or a sheet")
+        XCTAssertTrue(same.waitUntilExists(timeout: 5), "After closing its menu the card '\(name)' is gone")
+        // A sheet or question that the tap beside the menu set off late: watched for a second, as XCTest's own wait
+        // gave it before A100 1c (second review of 1a-1c, M1).
+        UITestWait.never("closing the card's menu leaves no question or sheet", for: 1) {
+            app.sheets.firstMatch.exists || app.alerts.firstMatch.exists
+        }
     }
 
     /// A photo of "Unsortiert": it lifts with its three items, and "Ansehen" opens it large.
@@ -119,6 +134,7 @@ extension FrameUITests {
         XCTAssertTrue(add.exists, "The photo's menu has no \"Zu Album hinzufügen …\"")
         XCTAssertTrue(ignore.exists, "The photo's menu has neither \"Ignorieren\" nor \"Nicht mehr ignorieren\"")
         logMenu("photo", prefix: "photoMenu.")
+        expectWholeMenu([view, add, ignore], "a photo of \(title)")
         shot("longpress-photo")
         guard tap(view, "Ansehen in the photo's menu") else { return }
         let close = app.buttons["viewer.close"]
@@ -200,6 +216,7 @@ extension FrameUITests {
             return
         }
         logMenu("suggestion photo", prefix: "photoMenu.")
+        expectWholeMenu([menuItem("photoMenu.view", "Ansehen"), remove], "a photo of the suggestion")
         shot("longpress-suggestion-photo")
         guard tap(remove, "Aus Vorschlag entfernen in the photo's menu") else { return }
         let confirm = app.buttons["Entfernen"]

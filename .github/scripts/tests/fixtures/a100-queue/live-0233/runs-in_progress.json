@@ -1,0 +1,53 @@
+{
+ "total_count": 2,
+ "workflow_runs": [
+  {
+   "id": 46792965880,
+   "name": "UI flow",
+   "path": ".github/workflows/ui.yml",
+   "event": "workflow_dispatch",
+   "status": "in_progress",
+   "conclusion": null,
+   "created_at": "2026-12-02T02:10:03Z",
+   "run_started_at": "2026-12-02T02:10:03Z",
+   "updated_at": "2026-12-02T02:14:19Z",
+   "run_attempt": 1,
+   "head_branch": "main",
+   "head_sha": "a7d1427265d9754f3f240538213c9c220ddfe859",
+   "actor": {
+    "login": "github-actions[bot]"
+   },
+   "triggering_actor": {
+    "login": "github-actions[bot]"
+   },
+   "head_repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "pull_requests": []
+  },
+  {
+   "id": 46775073142,
+   "name": "Conductor",
+   "path": ".github/workflows/conductor.yml",
+   "event": "push",
+   "status": "in_progress",
+   "conclusion": null,
+   "created_at": "2026-12-02T00:00:46Z",
+   "run_started_at": "2026-12-02T00:00:46Z",
+   "updated_at": "2026-12-02T00:00:50Z",
+   "run_attempt": 1,
+   "head_branch": "main",
+   "head_sha": "cc2496210882f19f4cc50f6593743d4d02a1d9e1",
+   "actor": {
+    "login": "fuxinger"
+   },
+   "triggering_actor": {
+    "login": "fuxinger"
+   },
+   "head_repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "pull_requests": []
+  }
+ ]
+}

@@ -26,8 +26,9 @@ name: Requeue jobs without a Mac
 #     starting a NEW TestFlight run of a commit that was tested; a re-run of the same run is ruled
 #     by its upload job ("Earlier attempts of this run", earlier_attempts.py): a job without a step
 #     is machinery, any other red step of an earlier attempt stops the upload. Only "Repeats and
-#     flaky tests" may be red besides the lost jobs; the UI gate runs only after the UI flow and
-#     the stress pass passed, so a lost job never makes it red.
+#     flaky tests" and the UI gate may be red besides the lost jobs: since Build 53 (2.12.2026) the
+#     gate also runs after a red UI flow, and a group job without a runner makes it red; it only
+#     judges recorded results and runs again with the restarted job (requeue_no_runner.py).
 #   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
 # Left out:

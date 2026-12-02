@@ -5,17 +5,18 @@ import AlbumistCore
 // grid they stand in, the section titles, and what a long press on an album shows.
 
 /// What an album shows as its cover (design rules 7 and 9): the photos that can be a big cover,
-/// newest first as Photos picks an album's cover (`PreviewPicker.coverCandidates`: never a
-/// screenshot, a document or a sensitive document; `CoverPhoto` shows the first one that is
-/// sharp on the device), and whether its preview stays hidden: an album of nothing but sensitive
+/// newest first as Photos picks an album's cover, dark or blurred ones last (I-07)
+/// (`PreviewPicker.coverCandidates`: never a screenshot, a document or a sensitive document;
+/// `CoverPhoto` shows the first one that is sharp on the device), and whether its preview stays hidden: an album of nothing but sensitive
 /// documents shows "Vorschau ausgeblendet", as every preview of them does. Views take it from
 /// `AlbumTabCache`, which works it out once per album.
 struct AlbumCover: Equatable, Sendable {
     var ids: [AssetID]
     var hidden: Bool
 
-    init(_ album: CollectionSnapshot, dates: [AssetID: Date], ranks: [AssetID: PreviewRank], count: Int = 4) {
-        ids = PreviewPicker.coverCandidates(album.assetIDs, cover: nil, dates: dates, ranks: ranks, count: count)
+    init(_ album: CollectionSnapshot, dates: [AssetID: Date], ranks: [AssetID: PreviewRank], count: Int = 4,
+         poorlyRated: (AssetID) -> Bool = { _ in false }) {
+        ids = PreviewPicker.coverCandidates(album.assetIDs, cover: nil, dates: dates, ranks: ranks, count: count, poorlyRated: poorlyRated)
         // `newest` is nil only when every photo is a sensitive document; an album of only
         // screenshots or documents has no candidates either, and shows the calm placeholder.
         hidden = ids.isEmpty && !album.assetIDs.isEmpty

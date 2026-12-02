@@ -149,6 +149,19 @@ extension ResultCoverStackTests {
         #expect(other.cards.first?.candidates.contains("elsewhere") == false)
     }
 
+    /// A photo Vision rates poorly (dark, blurred) is tried after the others, as on the cards and
+    /// in the tab "Alben" (I-07; second check of A101: the stack still tried it first).
+    @Test func aDarkPhotoIsTriedAfterTheOthers() async throws {
+        let kyoto = Self.trip("kyoto", photos: 4)
+        let library = Self.library([kyoto])
+        let (_, made) = try await Self.planAndRun([ConfirmedProposal(proposal: kyoto, decision: Self.new)], in: library)
+        var dates: [AssetID: Date] = [:]
+        for index in 1...4 { dates[AssetID("kyoto-\(index)")] = Date(timeIntervalSince1970: Double(index) * 100) }
+        let stack = ResultCoverStack(plan: made, dates: dates, poorlyRated: { $0 == "kyoto-4" })
+        #expect(stack.cards.first?.candidates == ["kyoto-3", "kyoto-2", "kyoto-1", "kyoto-4"])
+        #expect(ResultCoverStack(plan: made, dates: dates).cards.first?.candidates.first == "kyoto-4")
+    }
+
     /// The same photo never lies on two cards: a country album holds its trips, and each card
     /// tries photos the cards before it do not.
     @Test func aPhotoInTwoAlbumsIsOneCardsCoverOnly() async throws {

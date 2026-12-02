@@ -42,7 +42,7 @@ final class FrameUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -95,7 +95,7 @@ final class FrameUITests: XCTestCase {
             guard UITestWait.appears(bar, "tab bar (\(language))", timeout: 30) else { continue }
             let wanted = [tabs.suggestions, tabs.unsorted, tabs.albums]
             for name in wanted {
-                let shown = bar.buttons[name].waitForExistence(timeout: 5)
+                let shown = bar.buttons[name].waitUntilExists(timeout: 5)
                 print(shown ? "UI_STEP_OK tab \(name)" : "UI_STEP_MISSING tab \(name)")
                 XCTAssertTrue(shown, "The tab bar (\(language)) has no tab \"\(name)\"")
             }
@@ -112,7 +112,7 @@ final class FrameUITests: XCTestCase {
             // the row of tabs (`MainTabs.searchRole`). The search role alone drew a fourth tab in
             // the row on iOS 27.2, 95 x 54 pt, 9 pt into "Alben" (UI run 45567033486).
             let search = UITestScreens.Search.button(app)
-            let searchShown = search.waitForExistence(timeout: 5)
+            let searchShown = search.waitUntilExists(timeout: 5)
             XCTAssertTrue(searchShown, "The tab bar (\(language)) has no search button")
             let albums = bar.buttons[tabs.albums]
             if searchShown, albums.exists {
@@ -146,7 +146,7 @@ final class FrameUITests: XCTestCase {
         let areas = UITestScreens.Unsorted.filters
         let chips = areas.map { UITestScreens.Unsorted.filter(app, $0) }
         for (area, chip) in zip(areas, chips) {
-            let shown = chip.waitForExistence(timeout: 10)
+            let shown = chip.waitUntilExists(timeout: 10)
             print(shown ? "UI_STEP_OK filter \(area)" : "UI_STEP_MISSING filter \(area)")
             XCTAssertTrue(shown, "\"\(title)\" has no filter \(area) (library.filter.\(area))")
         }
@@ -176,7 +176,7 @@ final class FrameUITests: XCTestCase {
         let inList = UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("anlegen"))
         if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
             let onPage = UITestScreens.Cards.cards(app, action: "create")
-            if onPage.firstMatch.waitForExistence(timeout: 10)
+            if onPage.firstMatch.waitUntilExists(timeout: 10)
                 || UITestScreens.Cards.first(app, action: "create", swipes: 4, timeout: 1) != nil {
                 let card = onPage.element(boundBy: skipped)
                 if card.exists { return card }
@@ -184,7 +184,7 @@ final class FrameUITests: XCTestCase {
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen", timeout: 5) else { return nil }
         }
         var swipes = 0
-        while !inList.element(boundBy: skipped).waitForExistence(timeout: 2) && swipes < 6 {
+        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 {
             app.swipeUp()
             swipes += 1
         }
@@ -268,7 +268,7 @@ final class FrameUITests: XCTestCase {
         // Its 44 pt sit on the button's label, where the tap lands (H14): before, the button was
         // only as large as its word, and the space around it took no tap.
         let undo = UITestScreens.QuickCreate.undo(app)
-        if undo.waitForExistence(timeout: 5) {
+        if undo.waitUntilExists(timeout: 5) {
             let size = undo.frame.size
             print("UI_FACT Widerrufen in the banner: \(Int(size.width)) x \(Int(size.height)) pt")
             XCTAssertTrue(size.width >= 43.5 && size.height >= 43.5, "\"Widerrufen\" in the banner is less than 44 x 44 pt to tap: \(size)")
@@ -278,9 +278,14 @@ final class FrameUITests: XCTestCase {
         let asked = UITestScreens.QuickCreate.answerDeleteQuestion(app, timeout: 30) { !banner.exists }
         print("UI_FACT quick create undo asked by iOS: \(asked)")
         guard UITestWait.disappears(banner, "banner gone after Widerrufen", timeout: 60) else { return }
-        XCTAssertFalse(app.alerts.firstMatch.exists, "\"Widerrufen\" left a message: \(app.alerts.firstMatch.label)")
+        // A message of the app comes when Photos has answered, up to a second after the banner went: watched for a
+        // second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1). iOS's question, which
+        // may still fade out then, is let go first; a message of the app stays until it is answered.
+        _ = UITestWait.gone(app.alerts.firstMatch, timeout: 2)
+        let quiet = UITestWait.never("no message after \"Widerrufen\"", for: 1) { app.alerts.firstMatch.exists }
+        if !quiet { print("UI_FACT the message after Widerrufen: \(app.alerts.firstMatch.label)") }
         let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
-        let back = again.waitForExistence(timeout: 30)
+        let back = again.waitUntilExists(timeout: 30)
         print(back ? "UI_STEP_OK the suggestion is open again" : "UI_STEP_MISSING the suggestion is open again")
         XCTAssertTrue(back, "After \"Widerrufen\" the card '\(made.name)' is not back")
         if back {

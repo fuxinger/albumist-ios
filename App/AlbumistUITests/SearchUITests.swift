@@ -45,7 +45,7 @@ final class AlbumistSearchUITests: XCTestCase {
 
     @discardableResult
     private func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -153,7 +153,7 @@ final class AlbumistSearchUITests: XCTestCase {
         var found = true
         for label in expected {
             let chip = search("search.token", containing: label)
-            let ok = chip.waitForExistence(timeout: 15)
+            let ok = chip.waitUntilExists(timeout: 15)
             print(ok ? "UI_STEP_OK search '\(query)' chip \(label)" : "UI_STEP_MISSING search '\(query)' chip \(label)")
             XCTAssertTrue(ok, "Search '\(query)' shows no chip '\(label)' (chips: \(chips()))")
             found = found && ok
@@ -207,7 +207,7 @@ final class AlbumistSearchUITests: XCTestCase {
 
         guard tap(searchTabButton(), "search tab") else { return }
         let field = app.searchFields.firstMatch
-        guard field.waitForExistence(timeout: 10) else {
+        guard field.waitUntilExists(timeout: 10) else {
             XCTFail("No search field")
             return
         }
@@ -224,16 +224,17 @@ final class AlbumistSearchUITests: XCTestCase {
         }
         // Starting points come from the library (or examples before the analysis).
         let start = search("search.example")
-        let started = start.waitForExistence(timeout: 10)
+        let started = start.waitUntilExists(timeout: 10)
         print(started ? "UI_STEP_OK search starting points" : "UI_STEP_MISSING search starting points")
         XCTAssertTrue(started, "The empty search shows no starting points")
         print("UI_FACT search starting points \(app.descendants(matching: .any).matching(identifier: "search.example").allElementsBoundByIndex.map(\.label))")
         // Design wave 3 (DS-13): after the analysis the starting points are photo tiles as in the
-        // tab "Alben": a name with "N Fotos" as its value, two side by side (well over 140 pt
-        // each; the word chips for papers are narrower), at most six, never "Live Photos" or
-        // "HDR". They are worked out after the page opens, so the first ones may be chips.
+        // tab "Alben": a name with "N Fotos" ("N Videos" for nothing but videos, I-12) as its
+        // value, two side by side (well over 140 pt each; the word chips for papers are
+        // narrower), at most six, never "Live Photos" or "HDR". They are worked out after the
+        // page opens, so the first ones may be chips.
         let counted = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value MATCHES %@",
-                                                                             "search.example", "[0-9.]+ Fotos?"))
+                                                                             "search.example", "[0-9.]+ (Fotos?|Videos?)"))
         func tiles() -> [XCUIElement] { counted.allElementsBoundByIndex.filter { $0.frame.width >= 140 } }
         let tiled = UITestWait.until("photo tiles among the search's starting points", timeout: 15) { !tiles().isEmpty }
         let shown = tiles()
@@ -243,15 +244,16 @@ final class AlbumistSearchUITests: XCTestCase {
         XCTAssertFalse(shown.contains { ["Live Photos", "HDR"].contains($0.label) }, "Live Photos or HDR offered as a starting point")
         shot("s0-search-start")
         field.tap()
-        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        _ = app.keyboards.firstMatch.waitUntilExists(timeout: 5)
         print("UI_FACT search field tapped: \(UITestScreens.Search.facts(app))")
 
         // 1. Country and year: the Florence trip of 2022.
         check("Italien 2022", in: field, expect: ["Italien", "2022"], shotName: "s1-italien-2022")
-        let hits = search("search.result").waitForExistence(timeout: 10)
+        let hits = search("search.result").waitUntilExists(timeout: 10)
         print(hits ? "UI_STEP_OK search results Italien 2022" : "UI_STEP_MISSING search results Italien 2022")
         XCTAssertTrue(hits, "Italien 2022 found nothing")
-        XCTAssertTrue(search("search.count").exists, "No hit count for Italien 2022")
+        // The count may follow the hits by a moment (the quick look of A100 1c; second review of 1a-1c, M2).
+        XCTAssertTrue(search("search.count").waitUntilExists(timeout: 3), "No hit count for Italien 2022")
         audit("search chips")
 
         // 2. Country and month ("Portugal April") left the UI test: the chips look as in 1, and
@@ -261,11 +263,11 @@ final class AlbumistSearchUITests: XCTestCase {
         check("Frankriech", in: field, expect: ["Frankreich"], shotName: "s3-typo")
         let corrected = search("search.token", containing: "Frankriech").exists
         print(corrected ? "UI_STEP_OK typo shown as corrected" : "UI_STEP_MISSING typo shown as corrected")
-        XCTAssertTrue(search("search.result").waitForExistence(timeout: 10), "Frankriech found nothing")
+        XCTAssertTrue(search("search.result").waitUntilExists(timeout: 10), "Frankriech found nothing")
 
         // 4. Nothing matches both terms: the year is left out, and the page says so.
         check("Japan 2019", in: field, expect: ["Japan"], shotName: "s4-relaxed")
-        let relaxed = search("search.relaxed").waitForExistence(timeout: 10)
+        let relaxed = search("search.relaxed").waitUntilExists(timeout: 10)
         print(relaxed ? "UI_STEP_OK search relaxed note" : "UI_STEP_MISSING search relaxed note")
         XCTAssertTrue(relaxed, "Japan 2019 does not say that a term was left out")
         XCTAssertTrue(search("search.result").exists, "Japan 2019 shows no photos from Japan")
@@ -273,18 +275,18 @@ final class AlbumistSearchUITests: XCTestCase {
         // 5. Completion from the library: "Ital" offers Italien.
         replaceQuery(in: field, with: "Ital")
         let suggestion = search("search.suggestion", containing: "Italien")
-        if suggestion.waitForExistence(timeout: 10) {
+        if suggestion.waitUntilExists(timeout: 10) {
             print("UI_STEP_OK search suggestion Italien")
             // One answer for the word (P3-13): once the search for "Ital" ran (after a pause of
             // 250 ms), nothing beside the completion says "nicht erkannt".
-            let notice = search("search.empty").waitForExistence(timeout: 3) || search("search.ignored", containing: "Ital").exists
+            let notice = search("search.empty").waitUntilExists(timeout: 3) || search("search.ignored", containing: "Ital").exists
             print(notice ? "UI_STEP_MISSING search no notice beside the suggestion" : "UI_STEP_OK search no notice beside the suggestion")
             XCTAssertFalse(notice, "\"Ital\" is reported as not recognised beside the completion Italien")
             shot("s5-suggestion")
             suggestion.tap()
-            let chip = search("search.token", containing: "Italien").waitForExistence(timeout: 10)
+            let chip = search("search.token", containing: "Italien").waitUntilExists(timeout: 10)
             XCTAssertTrue(chip, "Choosing the suggestion did not search for Italien")
-            XCTAssertTrue(search("search.result").waitForExistence(timeout: 10), "The suggestion Italien found nothing")
+            XCTAssertTrue(search("search.result").waitUntilExists(timeout: 10), "The suggestion Italien found nothing")
         } else {
             print("UI_STEP_MISSING search suggestion Italien")
             XCTFail("Typing 'Ital' offers no completion 'Italien'")
@@ -292,10 +294,10 @@ final class AlbumistSearchUITests: XCTestCase {
 
         // 6. A word nobody can understand: said plainly, never an unexplained empty page.
         replaceQuery(in: field, with: "xyzzy")
-        let ignored = search("search.ignored", containing: "xyzzy").waitForExistence(timeout: 15)
+        let ignored = search("search.ignored", containing: "xyzzy").waitUntilExists(timeout: 15)
         print(ignored ? "UI_STEP_OK search ignored word" : "UI_STEP_MISSING search ignored word")
         XCTAssertTrue(ignored, "The word that was not understood is not shown")
-        let empty = search("search.empty").waitForExistence(timeout: 10)
+        let empty = search("search.empty").waitUntilExists(timeout: 10)
         print(empty ? "UI_STEP_OK search empty state" : "UI_STEP_MISSING search empty state")
         XCTAssertTrue(empty, "No helpful empty state for a query without results")
         shot("s6-not-understood")
@@ -322,12 +324,12 @@ final class AlbumistSearchUITests: XCTestCase {
         // it, review S5 of H14), with the way the search was left.
         if tap(tabButton("Vorschläge"), "start page after the search"), tap(searchTabButton(), "search tab again") {
             let again = app.searchFields.firstMatch
-            let shown = again.waitForExistence(timeout: 10)
+            let shown = again.waitUntilExists(timeout: 10)
             let query = (again.value as? String) ?? ""
             print("UI_FACT search chosen again: field \(shown), text \"\(query)\", left by \(left.ways), \(UITestScreens.Search.facts(app))")
             XCTAssertTrue(shown, "No search field when the search is chosen again")
             XCTAssertEqual(query, "xyzzy", "The search did not keep its query while another tab was looked at")
-            let kept = search("search.ignored", containing: "xyzzy").waitForExistence(timeout: 5)
+            let kept = search("search.ignored", containing: "xyzzy").waitUntilExists(timeout: 5)
             print(kept ? "UI_STEP_OK search kept its answer" : "UI_STEP_MISSING search kept its answer")
             XCTAssertTrue(kept, "The search did not keep its answer while another tab was looked at")
             UITestWait.never("no keyboard when the search is chosen again", for: 2) { app.keyboards.firstMatch.exists }

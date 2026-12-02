@@ -179,7 +179,7 @@ struct SearchView: View {
                         }
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
-                        .accessibilityValue(Text("\(suggestion.count) \(suggestion.count.formatted()) Fotos"))
+                        .accessibilityValue(Self.count(suggestion.count, videos: suggestion.videos))
                         .accessibilityIdentifier("search.example")
                     }
                 }
@@ -211,7 +211,7 @@ struct SearchView: View {
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: suggestion.label))
-                .accessibilityValue(Text("\(suggestion.count) \(suggestion.count.formatted()) Fotos"))
+                .accessibilityValue(Self.count(suggestion.count, videos: suggestion.videos))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("search.suggestion")
             }
@@ -260,6 +260,12 @@ struct SearchView: View {
         // Ignoring is the model's, the same everywhere (`PhotoMenuItems`); a suggestion's own.
         case .ignore, .stopIgnoring, .removeFromSuggestion: break
         }
+    }
+
+    /// "2.425 Fotos", or "2.425 Videos" when everything counted is a video (I-12): the word fits
+    /// what a tile, chip or completion finds.
+    static func count(_ count: Int, videos: Bool) -> Text {
+        videos ? Text("\(count) \(count.formatted()) Videos") : Text("\(count) \(count.formatted()) Fotos")
     }
 
     static func symbol(_ kind: SearchToken.Kind) -> String {
@@ -510,7 +516,7 @@ struct SearchTokenChip: View {
         .background(tint.opacity(0.12), in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
-        .accessibilityValue(token.count.map { Text("\($0) \($0.formatted()) Fotos") } ?? Text(verbatim: ""))
+        .accessibilityValue(token.count.map { SearchView.count($0, videos: token.videos) } ?? Text(verbatim: ""))
         .accessibilityIdentifier(ignored ? "search.ignored" : "search.token")
     }
 }

@@ -1117,8 +1117,10 @@ class GroupTests(unittest.TestCase):
         # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
         # request and contrast at once; four since S5, 29.11., when contrast waited for
         # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
-        # Macs at most).
-        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
+        # Macs at most). Since A100 (2.12.2026) the Mac queue may lower it under the cap: the plan's
+        # max_parallel, 4 at most (test_workflows.py FullRunQueueWiringTests).
+        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| \(needs\.plan\.outputs\.max_parallel && "
+                                          r"fromJSON\(needs\.plan\.outputs\.max_parallel\)\) \|\| 4 \}\}\n")
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
@@ -1683,8 +1685,9 @@ class HostTerminateTests(unittest.TestCase):
         body = body[:body.index("\n    }\n")]
         self.assertEqual(body.count("app.launch()"), 1)
         order = [body.index(s) for s in ("end(app", "UITestStalls.arguments(besides: app.launchArguments)",
+                                         "UITestMotion.arguments(besides: app.launchArguments)",
                                          "UITestLaunchRecord.shared.launching(app.launchArguments)", "app.launch()")]
-        self.assertEqual(order, sorted(order), "end, watch file, record, then launch")
+        self.assertEqual(order, sorted(order), "end, watch file, animations (A100 1b), record, then launch")
         # Every test's launch clock (compared with the app's process start by late_launch,
         # lost_app_at_launch and lost_while_up) is taken after that end, right before the launch
         # (28.11.: AccessibilityUITests had none, contrast job 141071110442), and only there.
@@ -2064,10 +2067,10 @@ class SleepRuleTests(unittest.TestCase):
         "AlbumistFlowUITests.swift": 42,
         "AlbumistLockedUITests.swift": 1,
         "UITestOnboarding.swift": 1,
-        # The poll interval of the condition waits (holds, which until, screenAtRest and never use),
-        # toBackground's own poll, the minimum time in the background, and atLeast: the rest of
-        # an old fixed time after the state was reached (second review of C2). Its callers are
-        # counted in AT_LEAST.
+        # The pause of the one poll (holds, which until, screenAtRest and never use, and the quick
+        # looks of an element's wait, A100 1c), toBackground's own poll, the minimum time in the
+        # background, and atLeast: the rest of an old fixed time after the state was reached
+        # (second review of C2). Its callers are counted in AT_LEAST.
         "UITestWait.swift": 4,
     }
     # UITestWait.atLeast calls per file (a fixed minimum after a wait; second review of C2):
@@ -2079,8 +2082,10 @@ class SleepRuleTests(unittest.TestCase):
     # AlbumistFlowUITests 15 since 25.11.: the welcome's screenshot waits for its entrance (the
     # icon, the headline and the promises come in about 1.2 s after "Los geht's"; UI run
     # 45567033486 showed an empty page above the button).
+    # WorldMapUITests 1 since 2.12. (A100 1c, second review of 1a-1c, K4): five screenshots of the map, which keeps
+    # its animations, a second after their wait began, as XCTest's own wait gave them before 1c.
     AT_LEAST = {"AccessibilityUITests.swift": 1, "DeviceConditionUITests.swift": 1,
-                "AlbumistFlowUITests.swift": 15}
+                "AlbumistFlowUITests.swift": 15, "WorldMapUITests.swift": 1}
     # Long sleeps (3 s or more, or a computed length) without a "// pacing:" note, per file:
     # the ones still standing in for a state. None left since the condition waits of
     # UITestWait.swift; a new one fails test_a_long_sleep_is_pacing_and_says_so.

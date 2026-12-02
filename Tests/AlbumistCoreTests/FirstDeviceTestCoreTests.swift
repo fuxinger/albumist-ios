@@ -41,12 +41,16 @@ struct FirstDeviceTestCoreTests {
         #expect(germany.first?.placeKeys.first == PlaceKey(level: .country, path: "de"))
     }
 
+    /// Two towns of one name stay two suggestions, told apart by their region (I-11, 2.12.2026:
+    /// never one name twice in one area).
     @Test func townsOfTheSameNameStaySeparate() {
         let a = facts(20, from: 0, PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern", locality: "Neustadt"))
         let b = facts(20, from: 100, PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Hessen", locality: "Neustadt"))
         let proposals = engine { $0.enabledAreas = [.places]; $0.places.levels = [.country, .locality] }
             .proposals(for: AnalysisSnapshot(facts: a + b + livingInAustria))
-        #expect(proposals.filter { $0.title == "Neustadt" }.count == 2)
+        let towns = proposals.filter { $0.title.hasPrefix("Neustadt") }
+        #expect(Set(towns.map(\.title)) == ["Neustadt (Bayern)", "Neustadt (Hessen)"])
+        #expect(towns.allSatisfy { $0.assetIDs.count == 20 })
     }
 
     @Test func onlyTheMostVisitedUnnamedPlacesAreOfferedAndNamedByTown() {

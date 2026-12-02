@@ -54,15 +54,14 @@ struct StringCatalogTests {
         "%lld Fotos ignoriert",
         "%lld %@ Fotos ignoriert",
         "Vorschlag mit %lld %@ Fotos",
-        "%lld %@ gemeinsame Fotos",
+        "%lld %@ Fotos kommen dazu",
         "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt, ohne Abo.",
         // "Dein Startpaket" keeps what is left of it for the visit, down to one album.
         "Die %lld besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.",
         // "Dein Zuhause".
-        "%lld Vorschläge passen nicht mehr und sind weggefallen.",
-        "%lld neue Vorschläge.",
-        "%lld ausgewählte Vorschläge bleiben, wie du sie gewählt hast.",
         "%lld Tage mit Fotos",
+        // "Sortiert" › "Mehr erfahren" (I-02).
+        "%lld %@ Fotos sind teilweise sortiert: Sie liegen schon in einem passenden Album, aber noch nicht in allen.",
         // A check that gave photos analysed before their labels ("Themen" or "Dokumente" on).
         "Beim Prüfen %lld %@ Fotos für die neuen Bereiche angesehen.",
         "Beim Prüfen %lld %@ neue Fotos analysiert und %lld %@ weitere für die neuen Bereiche angesehen.",

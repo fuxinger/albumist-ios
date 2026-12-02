@@ -97,10 +97,11 @@ struct SearchStartingPointsSourceTests {
         #expect(tile.contains("CoverPhoto(ids:point.coverIDs,aspectRatio:typeSize.isAccessibilitySize?3:1,cornerRadius:Theme.Radius.photoTile,placeholderSymbol:SearchView.symbol(suggestion.kind))"))
         #expect(!tile.contains("hidesPreview"), "a starting point never needs \"Vorschau ausgeblendet\": its pictures may all be shown")
         #expect(!tile.contains(".overlay"), "no text on the photo")
-        #expect(tile.contains("Text(\"\\(suggestion.count)\\(suggestion.count.formatted())Fotos\").font(.footnote).foregroundStyle(.noteText)"))
+        // "Fotos", or "Videos" for a tile of nothing but videos (I-12, `SearchCountWordTests`).
+        #expect(tile.contains("SearchView.count(suggestion.count,videos:suggestion.videos).font(.footnote).foregroundStyle(.noteText)"))
         #expect(tile.contains("Text(verbatim:suggestion.label).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).compactLineLimit(2)"))
         #expect(tile.contains(".buttonStyle(.plain).accessibilityElement(children:.ignore).accessibilityLabel(Text(verbatim:suggestion.label))"
-                              + ".accessibilityValue(Text(\"\\(suggestion.count)\\(suggestion.count.formatted())Fotos\"))"
+                              + ".accessibilityValue(SearchView.count(suggestion.count,videos:suggestion.videos))"
                               + ".accessibilityAddTraits(.isButton).accessibilityIdentifier(\"search.example\")"))
     }
 

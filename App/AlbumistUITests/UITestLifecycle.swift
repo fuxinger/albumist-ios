@@ -34,14 +34,65 @@ enum UITestLifecycle {
     /// The steps of the app's start the app writes (`MainThreadWatch.noteLoadStep`, `AppModel.load`).
     static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready", "failed"]
 
-    /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>",
-    /// nil for any other: where the app's start spent its time (device test03, UI run 46194213066).
+    /// The demo library's steps the app writes the same way (`DemoLibrary.seed`,
+    /// `AnalysedLibraryCheck.run`): every photo written, the check of the analysed library begun,
+    /// the photos it fetched ("demo-check-fetched-747"), each hundredth photo it read with its file
+    /// name ("demo-check-read-200"), its result ("demo-check-ok", or "demo-check-refused" just before
+    /// the refusal ends the app); in the other launches with the analysed library the photos at the
+    /// table's capture dates ("demo-count-240-of-240", `AnalysedLibraryCheck.count`). BEFUNDE Z44: the
+    /// seed of night run 46722226192 showed "Beispielfotos werden angelegt" for 600 s, and the log did
+    /// not say which of its steps took the time.
+    static let demoSteps: Set<String> = ["demo-written", "demo-check-begin", "demo-check-ok", "demo-check-refused"]
+
+    /// A step of `demoSteps`, "demo-check-fetched-<count>" (0 or more), "demo-check-read-<count>"
+    /// (above 0) or "demo-count-<photos>-of-<entries>" (photos 0 or more, entries above 0).
+    static func isDemoStep(_ step: String) -> Bool {
+        if demoSteps.contains(step) { return true }
+        if step.hasPrefix("demo-count-") {
+            let numbers = step.dropFirst("demo-count-".count).components(separatedBy: "-of-")
+            guard numbers.count == 2, number(numbers[0]) != nil, let entries = number(numbers[1]) else { return false }
+            return entries >= 1
+        }
+        for (prefix, least) in [("demo-check-fetched-", 0), ("demo-check-read-", 1)] where step.hasPrefix(prefix) {
+            guard let count = number(String(step.dropFirst(prefix.count))) else { return false }
+            return count >= least
+        }
+        return false
+    }
+
+    /// Only ASCII digits, as the app writes them.
+    private static func number(_ digits: String) -> Int? {
+        guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber) else { return nil }
+        return Int(digits)
+    }
+
+    /// The result of the check of the demo library (`AnalysedLibraryCheck.run`) in the launch whose
+    /// watch file is `text`: true for a line "~ <seconds since 1970> demo-check-ok", false for one
+    /// with "demo-check-refused" (written just before the refusal ends the app), nil while neither is
+    /// there. Once per run (A100 1a), the test that asks for the check fails without "ok": a check
+    /// that never ran is no check that passed. Second review of 1a-1c, K2: the line "demo-check-end"
+    /// came before a refusal, and the log said OK before the test failed at another step.
+    static func demoCheckResult(_ text: String) -> Bool? {
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            guard parts.count == 3, parts[0] == "~", Double(parts[1]) != nil else { continue }
+            if parts[2] == "demo-check-refused" { return false }
+            if parts[2] == "demo-check-ok" { return true }
+        }
+        return nil
+    }
+
+    /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>" of
+    /// the app's start, `UI_FACT app demo-written at 03:43:07.4 UTC` for one of the demo library,
+    /// nil for any other: where the app's start (device test03, UI run 46194213066) and the demo
+    /// library (BEFUNDE Z44) spent their time.
     static func loadFact(_ line: Substring) -> String? {
         let parts = line.split(separator: " ")
-        guard parts.count == 3, parts[0] == "~", let seconds = Double(parts[1]), loadSteps.contains(String(parts[2])) else {
-            return nil
-        }
-        return "UI_FACT app load \(parts[2]) at \(clock(seconds)) UTC"
+        guard parts.count == 3, parts[0] == "~", let seconds = Double(parts[1]) else { return nil }
+        let step = String(parts[2])
+        if loadSteps.contains(step) { return "UI_FACT app load \(step) at \(clock(seconds)) UTC" }
+        if isDemoStep(step) { return "UI_FACT app \(step) at \(clock(seconds)) UTC" }
+        return nil
     }
 
     /// When the app last entered the background at or after `since` (seconds since 1970), from the

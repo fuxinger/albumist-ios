@@ -48,7 +48,8 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     public var timeZone: TimeZone?
     /// Vision's aesthetics score of the picture (-1…1, higher = better composed, sharper, better
     /// lit; `ContentAnalysis.aestheticsScore`), computed on the iPhone. Only for choosing which
-    /// photos to show first (the map's film, 30.11.2026); `nil`: not known.
+    /// photos to show first: the map's film (30.11.2026), and covers, which show a poorly rated
+    /// one only when nothing better is there (`PreviewPicker.isPoorlyRated`, I-07); `nil`: not known.
     public var aestheticsScore: Double?
 
     public init(

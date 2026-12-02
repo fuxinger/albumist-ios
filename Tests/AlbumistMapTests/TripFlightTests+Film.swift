@@ -126,7 +126,9 @@ extension TripFlightTests {
             let arrival = flight.endCardTime + TripFlight.endCardLead
             let arrived = flight.camera(at: arrival)
             #expect(arrived.heading == 0)
-            #expect(arrived.pitch >= (finale.distance <= 150_000 ? 28 : 7), "\(km) km: flat at the end")
+            // Tilted in 3D as far as Apple's map allows: far out it shows the Earth flat (`FilmLens.tiltShare(at:)`, Mac proof
+            // 2.12.2026); the trip of 3,000 km legs ends 21,800 km away.
+            #expect(arrived.pitch >= (finale.distance <= 150_000 ? 28 : 7) * FilmLens.tiltShare(at: arrived.distance), "\(km) km: flat at the end")
             var points = flight.stops.map(\.coordinate)
             if finale.showsHome, let home = flight.home { points.append(home) }
             var box = (left: Double.infinity, right: -Double.infinity, top: Double.infinity, bottom: -Double.infinity)

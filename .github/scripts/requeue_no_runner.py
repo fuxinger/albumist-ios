@@ -86,13 +86,17 @@ class Watched(NamedTuple):
 
 
 # By path, as the API names a run's workflow. Left out on purpose (ui-requeue.yml says why): "UI known
-# red" (it says the verdict will be red: a restart would only take Macs, A71) and TestFlight's "UI gate"
-# (it runs only after the UI flow and the stress pass passed, so a job without a runner never makes it red).
+# red" (it says the verdict will be red: a restart would only take Macs, A71). TestFlight's UI gate is in
+# since Build 53 (2.12.2026): it also runs after a red UI flow (testflight.yml, --ui-red), so a group job
+# without a runner makes it red; it only judges recorded results (its step is machinery for
+# earlier_attempts.py), and a real red test keeps its own group job red, which blocks a restart here.
+TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
 WATCHED = {
     ".github/workflows/ui.yml": Watched("UI flow", ("UI verdict (full)", "UI verdict (quick)", "UI verdict (smoke)",
                                                     "UI verdict (night)", "UI summary (retries and flaky tests)")),
     ".github/workflows/ci.yml": Watched("CI", ()),
-    ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",), True),
+    ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
+                                                               TESTFLIGHT_UI_GATE), True),
     ".github/workflows/nightly.yml": Watched("Nightly", (), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
 }

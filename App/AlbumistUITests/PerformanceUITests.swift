@@ -22,7 +22,8 @@ final class PerformanceUITests: XCTestCase {
 
     private func launch(_ extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = Self.arguments + extra
+        // The measurements keep the app's animations (`UITestMotion`), as the runs before measured.
+        app.launchArguments = Self.arguments + extra + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app)
     }
 
@@ -71,14 +72,14 @@ final class PerformanceUITests: XCTestCase {
     func test2_LibraryScroll() {
         prepare("perf scroll")
         let library = tabButton(UITestScreens.Tabs.german.unsorted)
-        guard library.waitForExistence(timeout: 15) else {
+        guard library.waitUntilExists(timeout: 15) else {
             print("UI_STEP_MISSING perf scroll library tab")
             XCTFail("No library tab")
             return
         }
         library.tap()
-        let grid = app.collectionViews.firstMatch.waitForExistence(timeout: 10) ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
-        guard grid.waitForExistence(timeout: 10) else {
+        let grid = app.collectionViews.firstMatch.waitUntilExists(timeout: 10) ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        guard grid.waitUntilExists(timeout: 10) else {
             print("UI_STEP_MISSING perf scroll grid")
             XCTFail("No scrolling photo grid in the library")
             return
@@ -112,7 +113,7 @@ final class PerformanceUITests: XCTestCase {
         // of `prepare` (that end can take up to a minute on a busy Mac and is no analysis).
         var began = Date()
         app = XCUIApplication()
-        app.launchArguments = Self.arguments + ["-AlbumistUITestRebuildDatabase"]
+        app.launchArguments = Self.arguments + ["-AlbumistUITestRebuildDatabase"] + UITestMotion.markers(for: name)
         UITestAppEnd.launch(app) { began = Date() }
         // The analysis starts at launch with this switch; until its card shows "Pause" the idle
         // check would see the overview of a moment before it began.

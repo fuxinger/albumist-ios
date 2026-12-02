@@ -1,0 +1,175 @@
+{
+ "total_count": 8,
+ "jobs": [
+  {
+   "id": 143159809775,
+   "run_id": 46792965880,
+   "name": "UI plan (which groups run)",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-02T02:10:05Z",
+   "started_at": "2026-12-02T02:10:07Z",
+   "completed_at": "2026-12-02T02:10:20Z",
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "runner_name": "GitHub Actions 1000006604",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T02:10:07Z",
+     "completed_at": "2026-12-02T02:10:10Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T02:10:10Z",
+     "completed_at": "2026-12-02T02:10:17Z"
+    },
+    {
+     "number": 3,
+     "name": "Documentation only?",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T02:10:17Z",
+     "completed_at": "2026-12-02T02:10:17Z"
+    },
+    {
+     "number": 4,
+     "name": "Plan the UI groups",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T02:10:17Z",
+     "completed_at": "2026-12-02T02:10:19Z"
+    },
+    {
+     "number": 5,
+     "name": "Linux checks of this commit",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-02T02:10:19Z",
+     "completed_at": "2026-12-02T02:10:19Z"
+    },
+    {
+     "number": 10,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T02:10:19Z",
+     "completed_at": "2026-12-02T02:10:19Z"
+    },
+    {
+     "number": 11,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-02T02:10:19Z",
+     "completed_at": "2026-12-02T02:10:19Z"
+    }
+   ]
+  },
+  {
+   "id": 143159811609,
+   "run_id": 46792965880,
+   "name": "Dependabot: UI by hand",
+   "status": "completed",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T02:10:05Z",
+   "started_at": "2026-12-02T02:10:05Z",
+   "completed_at": "2026-12-02T02:10:05Z",
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "runner_name": null
+  },
+  {
+   "id": 143159925921,
+   "run_id": 46792965880,
+   "name": "Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-02T02:10:20Z",
+   "started_at": "2026-12-02T02:10:22Z",
+   "completed_at": "2026-12-02T02:19:02Z",
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "runner_name": "GitHub Actions 1000006605"
+  },
+  {
+   "id": 143159926321,
+   "run_id": 46792965880,
+   "name": "UI build",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-02T02:10:20Z",
+   "started_at": "2026-12-02T02:10:26Z",
+   "completed_at": "2026-12-02T02:14:16Z",
+   "labels": [
+    "xcode-27"
+   ],
+   "runner_name": "GitHub Actions 1000006606"
+  },
+  {
+   "id": 143159928823,
+   "run_id": 46792965880,
+   "name": "Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T02:10:21Z",
+   "started_at": "2026-12-02T02:10:21Z",
+   "completed_at": "2026-12-02T02:10:20Z",
+   "labels": [
+    "xcode-27"
+   ],
+   "runner_name": null
+  },
+  {
+   "id": 143159929188,
+   "run_id": 46792965880,
+   "name": "UI known red (verdict will be red)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T02:10:21Z",
+   "started_at": "2026-12-02T02:10:21Z",
+   "completed_at": "2026-12-02T02:10:20Z",
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "runner_name": null
+  },
+  {
+   "id": 143161634032,
+   "run_id": 46792965880,
+   "name": "UI large library and tap-through sweep (before an upload and at night) [large-library app 9ea256c463da tests c463a1b9cd81]",
+   "status": "in_progress",
+   "conclusion": null,
+   "created_at": "2026-12-02T02:14:16Z",
+   "started_at": "2026-12-02T02:14:18Z",
+   "completed_at": null,
+   "labels": [
+    "xcode-27"
+   ],
+   "runner_name": "GitHub Actions 1000006607"
+  },
+  {
+   "id": 143161636112,
+   "run_id": 46792965880,
+   "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "created_at": "2026-12-02T02:14:16Z",
+   "started_at": "2026-12-02T02:14:16Z",
+   "completed_at": "2026-12-02T02:14:16Z",
+   "labels": [
+    "xcode-27"
+   ],
+   "runner_name": null
+  }
+ ]
+}

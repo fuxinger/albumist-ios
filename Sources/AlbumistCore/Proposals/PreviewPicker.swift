@@ -3,7 +3,7 @@ import Foundation
 /// How well a photo suits being shown for a suggestion or album: its preview photos, its cover
 /// and the glow behind them, the list rows, the sorting show and the atlas share card. Nothing
 /// is ever left out of an album or suggestion because of it; it only decides what is shown for
-/// one (owner's iPhone, build 36: "Häufiger Ort in Zwiesel" showed a bank card with a readable
+/// one (owner's iPhone, build 36: "Häufiger Ort in Musterstadt" showed a bank card with a readable
 /// card number among its eight preview photos).
 /// When in doubt a picture is hidden: privacy wins over a full preview (second review).
 public enum PreviewRank: Int, Comparable, Sendable {

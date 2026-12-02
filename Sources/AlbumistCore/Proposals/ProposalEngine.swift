@@ -548,7 +548,7 @@ public struct ProposalEngine: Sendable {
     // MARK: Frequent places (4.3)
 
     /// A place the user is often at (recurring) and a frequent place can be the same place
-    /// (Fuchs, build 36: "Bayern", 509 photos, and "Häufiger Ort in Zwiesel", 422 photos). They
+    /// (Fuchs, build 36: "Bayern", 509 photos, and "Häufiger Ort in Musterstadt", 422 photos). They
     /// are the same when they share at least half of the larger one's photos (422 of 509 do; a
     /// favourite spot inside a large holiday area does not, and stays a place of its own). Then
     /// the place is suggested once:

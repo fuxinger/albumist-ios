@@ -396,7 +396,7 @@ final class AppModel {
     /// screenshots and documents only when there are too few analysed ordinary photos, sensitive
     /// documents (bank cards, statements, IDs, medical papers, pictures taken for documents that
     /// their text does not explain) never. Ordinary photos are not listed (owner's iPhone, build
-    /// 36: a bank card among the preview photos of "Häufiger Ort in Zwiesel"). Worked out off the
+    /// 36: a bank card among the preview photos of "Häufiger Ort in Musterstadt"). Worked out off the
     /// main thread when the facts are refreshed; computed here only when that did not happen.
     var previewRanks: [AssetID: PreviewRank] {
         access(keyPath: \.facts)

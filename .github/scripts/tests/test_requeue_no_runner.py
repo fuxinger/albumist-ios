@@ -130,6 +130,26 @@ class RealRunTests(unittest.TestCase):
         self.assertEqual(decide(api), requeue_no_runner.Decision(
             True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
 
+    def test_b_with_the_job_that_waits_for_the_build_red_it_is_restarted_too(self):
+        # Derived (BAU-LISTE B3, 2.12.2026): since then the groups need "UI build has a Mac" (wait_build.py started),
+        # which ends red when its build got no runner; it ran its steps. It only waits, so it must not stop the restart
+        # of the build (WATCHED); the restart runs it and the groups after it again.
+        api = Api(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        build = api.job("UI build")
+        api.jobs().append(dict(build, id=build["id"] + 1, name=requeue_no_runner.BUILD_STARTED, conclusion="failure",
+                               runner_id=1000006999, runner_name="GitHub Actions 1000006999", labels=["ubuntu-24.04"],
+                               steps=[{"name": "Set up job", "status": "completed", "conclusion": "success"},
+                                      {"name": "Wait until the UI build has a Mac", "status": "completed",
+                                       "conclusion": "failure"}]))
+        # Its annotation is wait_build.py's error line (the run's own cancel note is on the build, not on it).
+        api.answers[f"check-runs/{build['id'] + 1}/annotations"] = [
+            {"annotation_level": "failure", "title": "UI build", "message": "UI build ended cancelled, no runner: no test "
+             "ran here. The job \"UI build\" of this run says why; a build that got no runner is restarted with this job "
+             "(ui-requeue.yml)."}]
+        self.assertEqual(decide(api), requeue_no_runner.Decision(
+            True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
+
     def test_b_as_read_hours_later_it_is_outdated(self):
         self.assertEqual(decide(Api(B)).reason, "pull request #53 is at 7fa65648 now, this run tested 8ce5c6a8: an outdated "
                                                 "state is never restarted (ui-supersede.yml cancels such runs)")
@@ -621,6 +641,12 @@ class WorkflowTests(unittest.TestCase):
                     names[f"UI verdict ({value})"] = block
             for verdict in watched.verdicts:
                 with self.subTest(workflow=path, job=verdict):
+                    caller, _, inner = verdict.rpartition(" / ")
+                    if caller:  # a job of ui.yml as a called workflow (TestFlight): "<caller> / <job of ui.yml>"
+                        self.assertIn(caller, names)
+                        self.assertIn("uses: ./.github/workflows/ui.yml", names[caller])
+                        self.assertIn(inner, requeue_no_runner.WATCHED[".github/workflows/ui.yml"].verdicts)
+                        continue
                     self.assertIn(verdict, names)
                     self.assertRegex(names[verdict], r"\n    runs-on: ubuntu-")
         ui = requeue_no_runner.WATCHED[".github/workflows/ui.yml"].verdicts

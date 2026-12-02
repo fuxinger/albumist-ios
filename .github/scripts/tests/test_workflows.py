@@ -1339,9 +1339,22 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
                     code = dict(ctx, needs=dict(needs, plan={"result": "success", "outputs": {"docs_only": "false",
                                                                                              "count": "3"}}))
                     self.assertEqual(bool(gh_expr(expr, code)), job == "build" or not draft)
-        for job in ("ui", "ui-late"):
+        # The groups of ui need the Linux job build-started (BAU-LISTE B3: they boot while the build runs), which runs
+        # under the build's own rule and only when ui has a group (first_group): no Mac job for documentation either.
+        for job, needed in (("ui", "build-started"), ("ui-late", "build")):
             with self.subTest(job=job):
-                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+                self.assertIn(needed, job_field(self.ui, job, "needs"))
+                self.assertIn(f"needs.{needed}.result == 'success'", job_field(self.ui, job, "if"))
+        expr = ReadyPullRequestTests.condition(self.ui, "build-started").replace(
+            "fromJSON(needs.plan.outputs.matrix).include[0].group", "first_group")
+        for kind, draft in (("ready", False), ("draft", True)):
+            with self.subTest(job="build-started", kind=kind):
+                self.assertIn("ubuntu", job_field(self.ui, "build-started", "runs-on"))
+                docs = {"plan": {"result": "success", "outputs": {"docs_only": "true", "count": ""}}}
+                self.assertFalse(gh_expr(expr, dict(pr_context(draft=draft), needs=docs, first_group=None)))
+                code = {"plan": {"result": "success", "outputs": {"docs_only": "false", "count": "3"}}}
+                self.assertTrue(gh_expr(expr, dict(pr_context(draft=draft), needs=code, first_group="flow-other")))
+                self.assertFalse(gh_expr(expr, dict(pr_context(draft=draft), needs=code, first_group="none")))
         # Every other job that runs on a Mac is one of these (a new Mac job must say what it does here).
         macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
         self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
@@ -1428,23 +1441,31 @@ class LateGroupConditionTests(unittest.TestCase):
     def test_ui_ui_late_and_summary_by_the_plan(self):
         hand = dispatch_context("refs/heads/claude/x")
         testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
-        # kind: (context, ui's first group, late_count, result of build, ui, ui-late) -> runs ui, ui-late, summary
+        # kind: (context, ui's first group, late_count, result of build, of build-started, ui, ui-late) -> runs ui,
+        # ui-late, summary. Since BAU-LISTE B3 ui needs build-started (green once the build has a Mac): a build red
+        # after it had a Mac still starts the groups, which stop red in their step "Wait for the UI build".
         cases = {
-            "pull request (all four groups in ui)": (pr_context(), "flow-other", "0", "success", "success", "skipped",
-                                                     (True, False, True)),
-            "by hand with large-library": (hand, "large-library", "1", "success", "success", "success", (True, True, True)),
-            "only groups after core-macos": (hand, "none", "1", "success", "skipped", "success", (False, True, True)),
+            "pull request (all four groups in ui)": (pr_context(), "flow-other", "0", "success", "success", "success",
+                                                     "skipped", (True, False, True)),
+            "by hand with large-library": (hand, "large-library", "1", "success", "success", "success", "success",
+                                           (True, True, True)),
+            "only groups after core-macos": (hand, "none", "1", "success", "skipped", "skipped", "success",
+                                             (False, True, True)),
             "every group green already (no build)": (pr_context(), "none", "0", "skipped", "skipped", "skipped",
-                                                     (False, False, False)),
-            "UI build red": (pr_context(), "flow-other", "0", "failure", "skipped", "skipped", (False, False, False)),
-            "documentation only": (pr_context(), None, "", "skipped", "skipped", "skipped", (False, False, False)),
-            "TestFlight (no late groups, no summary)": (testflight, "large-library", "0", "success", "success", "skipped",
-                                                        (True, False, False)),
+                                                     "skipped", (False, False, False)),
+            "UI build red after it had a Mac": (pr_context(), "flow-other", "0", "failure", "success", "failure",
+                                                "skipped", (True, False, True)),
+            "UI build without a Mac": (pr_context(), "flow-other", "0", "failure", "failure", "skipped", "skipped",
+                                       (False, False, False)),
+            "documentation only": (pr_context(), None, "", "skipped", "skipped", "skipped", "skipped",
+                                   (False, False, False)),
+            "TestFlight (no late groups, no summary)": (testflight, "large-library", "0", "success", "success", "success",
+                                                        "skipped", (True, False, False)),
         }
-        for kind, (ctx, first, late, build, ui, ui_late, runs) in cases.items():
+        for kind, (ctx, first, late, build, started, ui, ui_late, runs) in cases.items():
             with self.subTest(kind=kind):
                 needs = {"plan": {"result": "success", "outputs": {"late_count": late}}, "build": {"result": build},
-                         "ui": {"result": ui}, "ui-late": {"result": ui_late}}
+                         "build-started": {"result": started}, "ui": {"result": ui}, "ui-late": {"result": ui_late}}
                 context = dict(ctx, needs=needs, first_group=first)
                 self.assertEqual(tuple(bool(gh_expr(self.condition(job), context)) for job in ("ui", "ui-late", "summary")),
                                  runs)
@@ -1491,9 +1512,12 @@ class LinuxGateWiringTests(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
                 self.assertIn("needs.plan.result == 'success'", job_field(self.ui, job, "if"))
-        for job in ("ui", "ui-late"):
+        # The groups of ui need build-started (BAU-LISTE B3), which needs the plan passed like build; ui-late the build.
+        self.assertIn("plan", job_field(self.ui, "build-started", "needs"))
+        self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "build-started", "if"))
+        for job, needed in (("ui", "build-started"), ("ui-late", "build")):
             with self.subTest(job=job):
-                self.assertIn("needs.build.result == 'success'", job_field(self.ui, job, "if"))
+                self.assertIn(f"needs.{needed}.result == 'success'", job_field(self.ui, job, "if"))
         macs = [job for job in job_blocks(self.ui) if "xcode" in job_field(self.ui, job, "runs-on")]
         self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
 

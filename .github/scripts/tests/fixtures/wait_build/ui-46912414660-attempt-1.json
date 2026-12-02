@@ -1,0 +1,348 @@
+{
+ "what": "PR #81 full run, attempt 1: UI build and core-macos got no Mac (cancelled 15:32 UTC, no step), verdict red",
+ "source": "GET actions/runs/46912414660/attempts/1/jobs, read 2.12.2026 15:37 UTC (cut down)",
+ "answer": {
+  "total_count": 10,
+  "jobs": [
+   {
+    "id": 143571119795,
+    "name": "UI plan (which groups run)",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:15:47Z",
+    "completed_at": "2026-12-02T15:16:58Z",
+    "runner_id": 1000006865,
+    "runner_name": "GitHub Actions 1000006865",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Documentation only?",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Plan the UI groups",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Linux checks of this commit",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Mac queue (earlier full runs first)",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6
+     },
+     {
+      "name": "Linux checks of this commit again (after the Mac queue)",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 14
+     },
+     {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15
+     }
+    ]
+   },
+   {
+    "id": 143571123725,
+    "name": "Dependabot: UI by hand",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:15:45Z",
+    "completed_at": "2026-12-02T15:15:45Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143572010047,
+    "name": "Core tests (Linux)",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:17:01Z",
+    "completed_at": "2026-12-02T15:27:37Z",
+    "runner_id": 1000006867,
+    "runner_name": "GitHub Actions 1000006867",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Initialize containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "Install SQLite headers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4
+     },
+     {
+      "name": "Build the core and its tests",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5
+     },
+     {
+      "name": "Build and test",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6
+     },
+     {
+      "name": "Time limits reported",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13
+     },
+     {
+      "name": "Stop containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 14
+     },
+     {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15
+     }
+    ]
+   },
+   {
+    "id": 143572010108,
+    "name": "Core and app tests hard (macOS) [core app c6f6ade6a6e7 tests b0839ec1ff8f]",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:16:59Z",
+    "completed_at": "2026-12-02T15:31:59Z",
+    "runner_id": 0,
+    "runner_name": "",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143572010120,
+    "name": "UI build",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:16:59Z",
+    "completed_at": "2026-12-02T15:32:00Z",
+    "runner_id": 0,
+    "runner_name": "",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143572012916,
+    "name": "UI known red (verdict will be red)",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:16:59Z",
+    "completed_at": "2026-12-02T15:16:58Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143583064607,
+    "name": "UI verdict (full)",
+    "status": "completed",
+    "conclusion": "failure",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:32:03Z",
+    "completed_at": "2026-12-02T15:32:26Z",
+    "runner_id": 1000006884,
+    "runner_name": "GitHub Actions 1000006884",
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1
+     },
+     {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2
+     },
+     {
+      "name": "Plan ran",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3
+     },
+     {
+      "name": "macOS core tests with hard time limits",
+      "status": "completed",
+      "conclusion": "failure",
+      "number": 4
+     },
+     {
+      "name": "Documentation only (no Mac job)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 5
+     },
+     {
+      "name": "Core tests (Linux) green",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 6
+     },
+     {
+      "name": "Smoke test green (draft)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 7
+     },
+     {
+      "name": "Test output kept by the groups",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 8
+     },
+     {
+      "name": "UI groups green for this app and test code",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 9
+     },
+     {
+      "name": "Merge content same as this commit",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 10
+     },
+     {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 20
+     },
+     {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 21
+     }
+    ]
+   },
+   {
+    "id": 143583066562,
+    "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:32:00Z",
+    "completed_at": "2026-12-02T15:32:00Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143583067386,
+    "name": "UI summary (retries and flaky tests)",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:32:00Z",
+    "completed_at": "2026-12-02T15:32:00Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "ubuntu-24.04"
+    ],
+    "steps": []
+   },
+   {
+    "id": 143583067858,
+    "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+    "status": "completed",
+    "conclusion": "skipped",
+    "run_attempt": 1,
+    "started_at": "2026-12-02T15:32:00Z",
+    "completed_at": "2026-12-02T15:32:00Z",
+    "runner_id": null,
+    "runner_name": null,
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   }
+  ]
+ }
+}

@@ -38,6 +38,18 @@ class FailureTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("::warning title=Re-run after attempt 1::UI flow / UI device conditions"))
         self.assertIn("machinery: re-run allowed", markdown)
 
+    def test_a_group_that_waited_for_a_red_build_may_be_re_run_but_the_build_blocks(self):
+        # BAU-LISTE B3 (2.12.2026): a group boots while the UI build runs and stops red in "Wait for the UI build" when the
+        # build ends red: no test ran there. The build's own red step still blocks the upload.
+        group = job("UI flow / UI device conditions", "failure", ["Wait for the UI build"])
+        waiter = job("UI flow / UI build has a Mac", "success")
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group]})])
+        self.assertEqual([row["machinery"] for row in rows], [True])
+        self.assertFalse(earlier_attempts.report(rows, 2)[2])
+        build = job("UI flow / UI build", "failure", ["Build for testing"])
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group, build]})])
+        self.assertTrue(earlier_attempts.report(rows, 2)[2])
+
     def test_a_red_test_or_build_blocks(self):
         for step in ("Run UI tests", "Stress run", "Build and test app", "Core tests (macOS)", "Build and test",
                      "Load test (20,000 and 100,000 photos, time and memory limits)", "Navigation rule",
@@ -58,7 +70,7 @@ class FailureTests(unittest.TestCase):
                      "Key of this pass and whether it runs", "Stress pass green for this app and test code",
                      "Keep the retry record for the run summary", "Wait before the second try of the retry record",
                      "Keep the retry record for the run summary (second try)",
-                     QUEUE):
+                     QUEUE, "Wait until the UI build has a Mac", "Wait for the UI build"):
             with self.subTest(step=step):
                 self.assertTrue(earlier_attempts.is_machinery(step))
         for step in ("Run UI tests", "Select pinned Xcode", "Generate Xcode project", "Job summary"):

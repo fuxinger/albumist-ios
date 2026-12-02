@@ -72,6 +72,10 @@ MACHINERY_STEPS = {
     # continue-on-error); it tests nothing, so a runner lost or a cancel there leaves no test to
     # hide (second review of A100 step 2, M1: else the upload stayed blocked after a re-run).
     "Mac queue (earlier full runs first)",
+    # ui.yml (BAU-LISTE B3, 2.12.2026): the groups boot while the UI build runs and wait for it
+    # (wait_build.py). Both steps only wait for the build job; a red build is red in its own job
+    # ("Build for testing" is no machinery), and here no test ran.
+    "Wait until the UI build has a Mac", "Wait for the UI build",
 }
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")

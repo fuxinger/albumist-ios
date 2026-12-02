@@ -91,12 +91,18 @@ class Watched(NamedTuple):
 # without a runner makes it red; it only judges recorded results (its step is machinery for
 # earlier_attempts.py), and a real red test keeps its own group job red, which blocks a restart here.
 TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
+# ui.yml's job that only waits until its UI build has a Mac (wait_build.py, BAU-LISTE B3, 2.12.2026): red when
+# that build got no runner (or ended red otherwise, which stays red in the build's own job). Its red must not stop
+# the restart of the build; in TestFlight under the names of the two calls of ui.yml.
+BUILD_STARTED = "UI build has a Mac"
 WATCHED = {
     ".github/workflows/ui.yml": Watched("UI flow", ("UI verdict (full)", "UI verdict (quick)", "UI verdict (smoke)",
-                                                    "UI verdict (night)", "UI summary (retries and flaky tests)")),
+                                                    "UI verdict (night)", "UI summary (retries and flaky tests)",
+                                                    BUILD_STARTED)),
     ".github/workflows/ci.yml": Watched("CI", ()),
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
-                                                               TESTFLIGHT_UI_GATE), True),
+                                                               TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
+                                                               f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
     ".github/workflows/nightly.yml": Watched("Nightly", (), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
 }

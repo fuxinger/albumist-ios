@@ -719,14 +719,49 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  build-started:
+    # The groups boot their simulators while the UI build runs (BAU-LISTE B3, A103 Nr. 6, 2.12.2026):
+    # a group's simulator needs 4.5-5 min before its first test, the build 3.3 min, and the groups
+    # needed the build, so their boot began only after it. They need this job instead: it ends
+    # once the build has a Mac, so no group asks for a Mac before its build has one (four groups
+    # could else hold the free Macs and wait for a build that waits for a Mac). Linux, no Mac. Red
+    # when the build ended otherwise (then no group starts, as before); it only waits, so a build
+    # that got no runner is still restarted (requeue_no_runner.py WATCHED).
+    name: UI build has a Mac
+    needs: [plan]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && needs.plan.outputs.docs_only != 'true' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none' }}
+    runs-on: ubuntu-24.04
+    # The build may wait long for a Mac (wait_build.py LIMITS: 150 min), plus 5 for the runner.
+    timeout-minutes: 155
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Wait until the UI build has a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_build.py started
+
   ui:
     # The group's fingerprints in its name: later runs and the TestFlight gate read them there
     # (.github/scripts/ui_evidence.py, JOB_NAME). Keep the bracket at the end.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
-    needs: [plan, build]
+    # Not the build itself: the group boots while it runs (job build-started, step "Wait for the
+    # UI build").
+    needs: [plan, build-started]
     # Not when every group that runs is in ui-late (the matrix then holds only the placeholder).
-    if: ${{ !cancelled() && needs.build.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none' }}
+    if: ${{ !cancelled() && needs.build-started.result == 'success' && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none' }}
     runs-on: xcode-27
+    # actions: read for the step "Wait for the UI build" (the jobs of this run).
+    permissions:
+      contents: read
+      actions: read
     # A group takes 25-65 min with 5-7 min of simulator setup; a repeat after a simulator
     # failure (erase, boot, the tests that did not pass) can add up to its length again, so the
     # longest group with a full repeat needs about 135 min.
@@ -780,7 +815,7 @@ jobs:
       - name: Boot simulator (in the background)
         id: sim
         # The first boot of a fresh simulator takes 3-7 min on the hosted Macs; it runs while
-        # the build products are downloaded.
+        # the UI build ends and its products are downloaded.
         run: |
           UDID=$(python3 .github/scripts/ui_tests.py pick --device "$DEVICE")
           [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
@@ -788,6 +823,15 @@ jobs:
           flags=()
           [ "$REDUCE_MOTION" = "true" ] && flags+=(--reduce-motion)
           nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" "${flags[@]}" --ready-file sim-ready > sim-boot.log 2>&1 &
+      - name: Wait for the UI build
+        # BAU-LISTE B3: job ui starts once the build has a Mac (job build-started) and waits here;
+        # ui-late needs the build itself, so it reads a green build at once (one read). Red when the
+        # build did not end green: no test ran here (machinery in earlier_attempts.py, no result
+        # for ui_evidence.py). wait_build.py LIMITS: 60 min.
+        timeout-minutes: 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_build.py done
       - name: Download build products
         # v8 is the download action that pairs with upload-artifact v7 (its README).
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -947,6 +991,10 @@ jobs:
     needs: [plan, build, core-macos]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.late_count != '0' && needs.plan.outputs.late_count != '' }}
     runs-on: xcode-27
+    # As ui: the step "Wait for the UI build" reads the jobs of this run (here once, the build is done).
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 150
     strategy:
       fail-fast: false

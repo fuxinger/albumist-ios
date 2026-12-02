@@ -165,7 +165,7 @@ struct FreeAlbumPerAlbumTests {
         ledger.giveBack(plan: AlbumistID("p3"), albums: 1)
         let data = try JSONEncoder().encode(ledger)
         #expect(FreeAlbumLedger.read(data) == .readable(ledger))
-        let text = String(decoding: data, as: UTF8.self)
+        let text = try #require(String(bytes: data, encoding: .utf8))
         #expect(text.contains(#""version":2"#), "\(text)")
         // A later version is kept as it is (Fable B10): no copy, never written over.
         let later = text.replacingOccurrences(of: #""version":2"#, with: #""version":3"#)

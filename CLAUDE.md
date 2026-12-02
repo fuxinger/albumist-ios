@@ -53,6 +53,11 @@ dem Koordinator (E30-15).
   bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
   kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.
 
+Fuchs' ausdrückliches Wort geht vor (Fuchs 2.12.2026, E30-35; um 16:26: „Wenn ich das sage wird es gemacht“): Sagt er
+ausdrücklich, dass etwas ohne vollen Lauf nach `main` soll oder ein Lauf weichen soll, nennt der Strang einmal das Risiko
+und macht es dann. Den Schutz von `main` (Ruleset „main schützen“) schaltet nur Fuchs selbst ab und wieder an. Der Schutz
+der Fotos geht immer vor.
+
 ## Immer
 
 1. Zuerst `docs/CODEMAP.md` lesen, dann gezielt die betroffenen Dateien.
@@ -111,25 +116,29 @@ Doku-PR, Dependabot-PR, PR aus fremdem Konto; fehlendes Secret; Mac-Minuten vorh
 Xcode-Version kommt in einem eigenen PR nur mit `.github/toolchain.json` und vollem Lauf, nie zusammen mit
 App-Änderungen; für Uploads nie eine Beta.
 
-Zweitprüfung: Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert
-(was in welches Album kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den
-geänderten Teil (Fuchs 1.12.2026, E30-19: „nur ganz gezielt“). Texte, Aussehen und Bedienung dort und alles andere
-prüft ein frischer Opus-Agent ohne die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt
-erst, wenn der Code gebaut ist und die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs
-2.12.2026, E30-34): eine Runde; eine zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur.
-Schwer ist ein Fund, durch den Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, die App
-abstürzt oder hängt oder ein Tor ein Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten
-kommen auf die Befunde-Liste. Findet Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt
-es. Der PR nennt Prüfer, Commit und die Zahl der Runden.
+Zweitprüfung nur, wo später nichts mehr prüft (Fuchs 2.12.2026, E30-35): bei der Logik von Analyse, Zählung, Alben
+anlegen/rückgängig, Käufen und Hintergrundarbeit; bei allem, was Daten aus der App bringt oder dauerhaft ablegt; bei den Toren der
+Bau-Strecke (was vor dem Merge grün sein muss, Upload, Abbrüche, Wiederholungen, Secrets, Fingerabdrücke); bei jeder
+großen Änderung, weil dort Abstürze und Hänger stecken können. Groß ist eine Änderung mit neuem Datenweg, neuer
+Speicherung, neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeilen App-Code (Koordinator 1.12.2026, A85).
+Texte, Aussehen und kleinere Bedienungs-Änderungen bekommen keine eigene Zweitprüfung, auch nicht in den Bereichen der
+Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und vor jedem Build für Tester, Fuchs am
+iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
+Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
+kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
+1.12.2026, E30-19: „nur ganz gezielt“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
+die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
+die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
+zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur. Schwer ist ein Fund, durch den
+Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, die App abstürzt oder hängt oder ein Tor ein
+Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten kommen auf die Befunde-Liste. Findet
+Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und
+die Zahl der Runden; braucht eine Änderung keine Zweitprüfung, nennt er den Grund.
 Eine Fable-Prüfung dauert höchstens 30 Minuten je Runde: das Riskanteste zuerst, Befunde laufend in die Berichtsdatei;
 nach 30 Minuten stoppt der Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf
-Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). In der Bau-Strecke gilt (Fuchs 2.12.2026, E30-25): Berührt eine
-Änderung das Merge-Tor nicht, hat ihre Zweitprüfung eine Runde von höchstens 30 Minuten, das Riskanteste zuerst,
-parallel zum Mac-Beweis; eine zweite Runde nur bei schwerem Fund; was ungeprüft blieb, steht im PR. Ändert sie, was vor
-dem Merge grün sein muss, oder die Logik von Abbrüchen, Wiederholungen, Upload, Secrets oder Fingerabdrücken, gilt die
-volle Zweitprüfung. Im Zweifel die volle; die Einordnung steht im PR.
-Auch jede große Änderung bekommt eine Zweitprüfung. Groß ist eine Änderung mit neuem Datenweg, neuer Speicherung,
-neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeilen App-Code (Koordinator 1.12.2026, A85).
+Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
+dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
+im PR.
 
 Denkstufe (Fuchs 30.11.2026, E30-10): fest je Strang, nur Fuchs ändert sie in eigenen Worten, ein
 Strang nie von sich aus.
@@ -149,7 +158,7 @@ Ergebnis oder legt es Fuchs vor (E30-15).
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
 einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
-die volle Zweitprüfung; die kurze Zweitprüfung der Bau-Strecke darf parallel laufen. Der Beweis
+die volle Zweitprüfung. Der Beweis
 entfällt, wenn erst der volle Lauf zeigen kann, ob der Ansatz trägt (Fuchs 2.12.2026, E30-25).
 Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
 ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.

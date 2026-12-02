@@ -47,7 +47,8 @@ dem Koordinator (E30-15).
   wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94) und E30-17 (Albumist als Reise-App,
   die Alben als Zusatz, die nicht vernachlässigt werden: Startseite „Reisen“ mit neuem Willkommenstext A95,
   Store-Seite A96, Album am Filmende A97, jeweils zuerst als Entwurf; das Kaufmodell nur prüfen, ändern nur mit
-  Fuchs, A98). Sonst bleibt der Umfang eingefroren.
+  Fuchs, A98, von ihm geändert mit E30-21 und E30-28; dazu Reisen als eigene Alben, das Land als Ordner und
+  Städte-Alben ab Werk, A102, E30-23). Sonst bleibt der Umfang eingefroren.
 - Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alle Ausnahmen sind fertig,
   bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
   kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.

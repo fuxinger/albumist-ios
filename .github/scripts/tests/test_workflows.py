@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import subprocess
+import tempfile
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -2221,13 +2222,19 @@ class MacProofUiTests(unittest.TestCase):
 
     def test_a_wrong_only_testing_stops_it_before_the_mac_works(self):
         # K5: only_testing's default is a unit test class of mode unit; in mode ui it ran nothing.
-        script = self.steps["Select pinned Xcode"][1].split('echo "START=')[0]
-        for only, code in (("", 1), ("   ", 1), ("AlbumistTests/ScreenImageTests", 1),
-                           ("DeviceConditionUITests/test03_X AlbumistUITests/Y", 1),
-                           ("DeviceConditionUITests/test03_X DeviceConditionUITests/test10_Y", 0)):
-            with self.subTest(only=only):
-                self.assertEqual(self.bash(script, ONLY=only, PRODUCTS_RUN="46848285102"), code)
-        self.assertEqual(self.bash(script, ONLY="DeviceConditionUITests/test10_Y", PRODUCTS_RUN=""), 1)
+        script = self.steps["Select pinned Xcode"][1].split("python3 .github/scripts/toolchain.py")[0]
+        with tempfile.TemporaryDirectory() as folder:
+            env = os.path.join(folder, "env")
+            for only, code in (("", 1), ("   ", 1), ("AlbumistTests/ScreenImageTests", 1),
+                               ("DeviceConditionUITests/test03_X AlbumistUITests/Y", 1),
+                               ("DeviceConditionUITests/test03_X DeviceConditionUITests/test10_Y", 0)):
+                with self.subTest(only=only):
+                    self.assertEqual(self.bash(script, ONLY=only, PRODUCTS_RUN="46848285102", GITHUB_ENV=env), code)
+            self.assertEqual(self.bash(script, ONLY="DeviceConditionUITests/test10_Y", PRODUCTS_RUN="", GITHUB_ENV=env), 1)
+            # Review round 2 (R2-K2): START is written before any check can fail, so "Minutes and
+            # result" counts from it.
+            with open(env, encoding="utf-8") as f:
+                self.assertRegex(f.read(), r"^START=\d+\nUI_JOB_START=\d+\n")
 
     def test_inputs_reach_its_scripts_through_env_only(self):
         # K7: GitHub's hardening rule; an input inside a script is text the shell runs.
@@ -2244,6 +2251,11 @@ class MacProofUiTests(unittest.TestCase):
         self.assertIn('--deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))"',
                       self.steps["Run the UI tests"][1])
         self.assertIn("\n        timeout-minutes: 20\n", self.job.split("Comparison (erased", 1)[1])
+
+    def test_no_comparison_without_the_quiet_side(self):
+        cond = self.steps["Comparison (erased, booted without SIM_QUIET, watched)"][0]
+        self.assertIn("steps.products.outcome == 'success'", cond)
+        self.assertIn("\n        id: products\n", self.job)
 
 
 if __name__ == "__main__":

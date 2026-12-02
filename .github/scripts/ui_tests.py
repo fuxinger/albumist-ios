@@ -1071,121 +1071,31 @@ def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
 # The simulator's own services that keep a freshly booted simulator busy for minutes and that no
 # test needs (A100 plan of 2.12.2026, lever 2). In full UI run 46848285102 the four groups waited
 # 2.7-8.3 min from the boot to their first test, the Mac's load at 300-590 on 3 cores: the Main
-# Thread Checker's launch of Settings alone took 1.6-2 min in two groups, then SIM_SETTLE. SIM_TOP
-# showed widget extensions (Reminders, Shortcuts, Health, Hearing), lock screen posters (Gradient,
-# Pride, Weather, Emoji) with their Metal compiler, apsd and BackgroundShortcutRunner. Every
-# launchd job of the simulator whose label matches is booted out right after the boot, before
-# `prepare` (`quiet_sim`), each best effort and logged as SIM_QUIET, like quiet-host for the Mac.
-# Kept on on purpose: mobileassetd (on-device assets the analysis may load), amsengagementd
-# (StoreKit's sheets), SpringBoard, Settings and everything else the tests use.
-QUIET_SIM = (
-    ("widgets (chronod)", r"^com\.apple\.chronod$"),
-    ("lock screen posters (PosterBoard)", r"PosterBoard"),
-    ("push (apsd)", r"^com\.apple\.apsd$"),
-    ("Shortcuts in the background (BackgroundShortcutRunner)", r"BackgroundShortcutRunner"),
-)
-QUIET_SIM_LIMIT = 60
-# SpringBoard's job: its pid before and after shows whether switching off restarted it.
-SPRINGBOARD = "com.apple.SpringBoard"
+# Thread Checker's launch of Settings alone took 1.6-2 min in two groups, then SIM_SETTLE. They
+# are left out of the boot with simctl's own option (`simctl boot --disabledJob=<label>`), not
+# switched off afterwards: in Mac proof 46876102389 (2.12.2026) `launchctl list` over `simctl
+# spawn` did not answer within 30 s right after the boot, so nothing was switched off, and its
+# SIM_SETTLE probes timed out in the same storm. Its job list gave these labels; in its first
+# minutes chronod's widget extensions (Health, Hearing, Maps with MapKit's snapshot service,
+# Shortcuts) and apsd were among the busiest processes, and the lock screen posters compile
+# Metal shaders. The app has no widgets, no push and no Live Activities. Kept on on purpose:
+# mobileassetd (on-device assets the analysis may load), amsengagementd (StoreKit's sheets),
+# SpringBoard, Settings, diagnosticd (the logs the tests read) and everything else the tests use.
+QUIET_SIM_JOBS = ("com.apple.chronod", "com.apple.apsd", "com.apple.PosterBoard")
 
 
-def sim_jobs(udid: str, run) -> dict[str, str] | None:
-    """The simulator's launchd jobs (`launchctl list` inside it) as label -> pid ("-" when it is
-    not running); None when the list failed."""
-    code, out = run(["xcrun", "simctl", "spawn", udid, "launchctl", "list"])
-    if code != 0:
-        return None
-    jobs = {}
-    for line in out.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) == 3 and parts[2] != "Label":
-            jobs[parts[2].strip()] = parts[0]
-    return jobs
-
-
-def quiet_sim(udid: str, run=None, deadline: float | None = None, clock=time.monotonic) -> list[str]:
-    """Boots out QUIET_SIM inside the simulator `udid`; returns one SIM_QUIET line per job (off
-    by which command, or not), a check of what is still loaded and SpringBoard's pid before and
-    after (a new pid: it restarted). Never fails: the services of a simulator runtime can change
-    with Xcode. With `deadline` (a `clock` time) no command starts after it and none gets more
-    time than is left: quiet_sim_bounded gives up then, and nothing of this may go on inside the
-    tests (review K3, 2.12.2026: each `simctl spawn` may take its 30 s, under the very load this
-    is for)."""
-    def left() -> float:
-        return 30.0 if deadline is None else min(30.0, deadline - clock())
-
-    run = run or (lambda command: sh(command, timeout=max(1.0, left()), quiet=True))
-    launchctl = ["xcrun", "simctl", "spawn", udid, "launchctl"]
-    jobs = sim_jobs(udid, run)
-    if jobs is None:
-        return ["SIM_QUIET nothing switched off: launchctl list in the simulator failed"]
-    lines, matched = [], []
-    late = "SIM_QUIET stopped at its time limit; what is left stays on"
-    for what, pattern in QUIET_SIM:
-        labels = sorted(label for label in jobs if re.search(pattern, label))
-        if not labels:
-            lines.append(f"SIM_QUIET {what}: no such job")
-        for label in labels:
-            matched.append(label)
-            tried = []
-            for command in (launchctl + ["bootout", f"system/{label}"], launchctl + ["remove", label]):
-                if left() <= 0:
-                    return lines + [late]
-                code, out = run(command)
-                if code == 0:
-                    lines.append(f"SIM_QUIET {what}: off ({' '.join(command[5:])})")
-                    break
-                tried.append(f"{' '.join(command[5:])}: exit {code} {' '.join(out.split())[:80]}".rstrip())
-            else:
-                lines.append(f"SIM_QUIET {what}: still on ({'; '.join(tried)})")
-    if not matched:
-        return lines
-    if left() <= 0:
-        return lines + [late]
-    after = sim_jobs(udid, run)
-    if after is None:
-        return lines + ["SIM_QUIET check: launchctl list failed"]
-    # By the patterns, not the labels switched off: a job that came back under a new label (an
-    # app's label holds a new id each launch) is still loaded (review K4).
-    left_on = [f"{label} (pid {pid})" for label, pid in sorted(after.items())
-               if any(re.search(pattern, label) for _, pattern in QUIET_SIM)]
-    lines.append(f"SIM_QUIET check: {len(after)} jobs, still loaded: {', '.join(left_on) or 'none of them'}")
-    board = [jobs.get(SPRINGBOARD), after.get(SPRINGBOARD)]
-    if board[0] is None:
-        lines.append("SIM_QUIET SpringBoard: no such job")
-    elif board[0] == board[1]:
-        lines.append(f"SIM_QUIET SpringBoard: pid {board[0]} before and after")
-    else:
-        lines.append(f"SIM_QUIET SpringBoard: pid {board[0]} before, {board[1] or 'gone'} after (it restarted)")
-    return lines
-
-
-def quiet_sim_bounded(udid: str, limit: float = QUIET_SIM_LIMIT, quiet=None, out=None) -> None:
-    """quiet_sim after a boot: in its own thread, at most `limit` s; nothing it does stops the
-    job (a simulator that does not answer `simctl spawn` within its 30 s, output that is not
-    UTF-8). One SIM_QUIET line says why when it ended early."""
+def quiet_boot_flags(run=None, out=None) -> list[str]:
+    """simctl boot's --disabledJob flags for QUIET_SIM_JOBS, with one SIM_QUIET line; none when
+    this simctl does not know the option (`simctl help boot`): the boot goes on with every service
+    of the simulator."""
+    run = run or (lambda command: sh(command, timeout=60, quiet=True))
     out = out or (lambda line: print(line, flush=True))
-    started = time.monotonic()
-    quiet = quiet or (lambda: quiet_sim(udid, deadline=started + limit))
-    result: dict = {}
-
-    def work() -> None:
-        try:
-            result["lines"] = quiet()
-        except Exception as error:  # noqa: BLE001 - report only, the tests must go on
-            result["error"] = f"{type(error).__name__}: {error}"
-
-    worker = threading.Thread(target=work, daemon=True)
-    worker.start()
-    worker.join(timeout=limit)
-    if worker.is_alive():
-        out(f"SIM_QUIET gave up after {limit:.0f} s; the tests go on")
-    elif "error" in result:
-        out(f"SIM_QUIET failed ({result['error'][:160]}); the tests go on")
-    else:
-        for line in result.get("lines", []):
-            out(line)
-    out(f"UI_BOOT_TIMING simulator services switched off {time.monotonic() - started:.1f} s")
+    code, text = run(["xcrun", "simctl", "help", "boot"])
+    if code != 0 or "--disabledJob" not in text:
+        out(f"SIM_QUIET simctl boot has no --disabledJob here (help exit {code}); the simulator boots with all its services")
+        return []
+    out(f"SIM_QUIET boot without {', '.join(QUIET_SIM_JOBS)} (simctl boot --disabledJob)")
+    return [f"--disabledJob={job}" for job in QUIET_SIM_JOBS]
 
 
 # One boot attempt waits at most this long for `bootstatus` (BEFUNDE Z18, 30.11.2026: a boot
@@ -1201,10 +1111,16 @@ BOOT_ATTEMPTS = 3
 BOOT_WAIT_MIN_S = 90 + BOOT_ATTEMPTS * (BOOTSTATUS_LIMIT_S + BOOT_PAUSE_S + 120) + 120
 
 
-def boot(udid: str) -> bool:
+def boot(udid: str, quiet: bool = True) -> bool:
+    """Boots `udid`, up to BOOT_ATTEMPTS times; `quiet`: without QUIET_SIM_JOBS (SIM_QUIET)."""
+    flags = quiet_boot_flags() if quiet else []
     for attempt in range(1, BOOT_ATTEMPTS + 1):
         started = time.monotonic()
-        sh(["xcrun", "simctl", "boot", udid], timeout=60, quiet=True)
+        code, text = sh(["xcrun", "simctl", "boot", udid, *flags], timeout=60, quiet=True)
+        if code != 0:
+            # Not always an error (a device that is booted already); said, because `bootstatus -b`
+            # boots a device itself, and then without the flags.
+            print(f"UI_BOOT simctl boot exit {code}: {' '.join(text.split())[:200]}", flush=True)
         timing(f"simctl boot (attempt {attempt})", started)
         code, _ = sh(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=BOOTSTATUS_LIMIT_S)
         timing(f"booted (attempt {attempt}, bootstatus {code})", started)
@@ -1256,7 +1172,6 @@ def reset(udid: str, reduce_motion: bool, increase_contrast: bool) -> bool:
     print("UI_SIM_ERASED", flush=True)
     if not boot(udid):
         return False
-    quiet_sim_bounded(udid)
     prepare(udid, reduce_motion, increase_contrast)
     return True
 
@@ -2719,8 +2634,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--deadline", type=float, default=0,
                    help="epoch second by which a pass must end (the job's limit minus a margin); 0: none")
     sub.add_parser("quiet-host")
-    q = sub.add_parser("quiet-sim")
-    q.add_argument("--udid", required=True)
+    sub.add_parser("quiet-flags", help="simctl boot's --disabledJob flags of SIM_QUIET (for steps that boot with simctl)")
     v = sub.add_parser("watch", help="the Mac proof's look at a fresh simulator (mac-proof.yml, mode ui)")
     v.add_argument("--udid", required=True)
     v.add_argument("--seconds", type=float, default=240)
@@ -2750,8 +2664,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "quiet-host":
         quiet_host_bounded()
         return 0
-    if args.command == "quiet-sim":
-        quiet_sim_bounded(args.udid)
+    if args.command == "quiet-flags":
+        print(" ".join(quiet_boot_flags(out=lambda line: print(line, file=sys.stderr, flush=True))))
         return 0
     if args.command == "watch":
         watch(lambda: simulator_probe(args.udid), args.seconds, label=args.label)
@@ -2760,16 +2674,12 @@ def main(argv: list[str] | None = None) -> int:
         # Before the boot, in every job that boots a simulator this way (ui.yml, ui-stress.yml,
         # testflight.yml): the boot is when the Mac is most starved (SIM_SETTLE).
         quiet_host_bounded()
-        ok = boot(args.udid)
+        ok = boot(args.udid, quiet=not args.no_quiet_sim)
         if BOOT_RETRIES:
             os.makedirs(args.out, exist_ok=True)
             with open(os.path.join(args.out, "boot-retries.json"), "w", encoding="utf-8") as f:
                 json.dump(BOOT_RETRIES, f)
         if ok:
-            # Right after the boot, before `prepare`: its photo grant took 60-155 s in the boot
-            # storm (full UI run 46848285102, flow-other and contrast).
-            if not args.no_quiet_sim:
-                quiet_sim_bounded(args.udid)
             prepare(args.udid, reduce_motion=args.reduce_motion)
         else:
             print("simulator did not boot")

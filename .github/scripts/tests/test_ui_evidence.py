@@ -409,9 +409,10 @@ class PrefetchTests(unittest.TestCase):
             self.assertEqual([verifier._have(sha) for sha in self.merges + [gone]], [True] * 4)
             self.assertEqual(calls, [])
 
-    def test_a_remote_that_refuses_everything_costs_no_more_than_one_fetch_each(self):
+    def test_a_remote_that_refuses_everything_is_split_no_further_after_the_limit(self):
         # Review K1 (2.12.2026): halving down to every single commit took 2N-1 calls for N; after
-        # PREFETCH_GONE_LIMIT refused commits the rest is left to _have, one fetch each as before.
+        # PREFETCH_GONE_LIMIT refused commits a batch is tried once more, not split, and what it
+        # holds is left to _have, one fetch each as before.
         self.git(self.clone, "remote", "set-url", "origin", os.path.join(self.root, "nowhere.git"))
         unknown = [f"{n:x}" * 40 for n in range(1, 11)]
         verifier = ui_evidence.Verifier(cwd=self.clone)
@@ -419,13 +420,38 @@ class PrefetchTests(unittest.TestCase):
         with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 3), \
                 mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
             self.assertEqual(verifier.prefetch(unknown), 10)
-            # 10, 5, 2, 1, 1, 3, 1: three commits found alone, then no more splitting.
-            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [10, 5, 2, 1, 1, 3, 1])
-            self.assertEqual(len(verifier.gone), 3)
-            self.assertEqual(verifier.present, set())
+            # 10, 5, 2, 1, 1, 3, 1: three commits found alone; then the 2 and the 5 left once each.
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [10, 5, 2, 1, 1, 3, 1, 2, 5])
+            self.assertEqual((verifier.fetches, len(verifier.gone), verifier.present), (9, 3, set()))
             calls.clear()
             self.assertEqual([verifier.app(sha) for sha in unknown], [None] * 10)
             self.assertEqual(len(self.fetches(calls)), 7)
+
+    def test_after_the_limit_later_batches_still_come_in_one_fetch(self):
+        # Review round 2 (R2-K1): with the limit reached, a later batch without a gone commit is
+        # still fetched whole. Both gone ids sort before every real commit id.
+        gone = ["0" * 40, "0" * 39 + "1"]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 1), \
+                mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + gone), 5)
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [2, 1, 1, 2, 1])
+            self.assertEqual((verifier.gone, verifier.present), (set(gone), set(self.merges)))
+
+    def test_fetch_history_says_what_prefetch_did(self):
+        class Prefetching(FakeVerifier):
+            fetches, gone = 2, {"d" * 40}
+
+            def prefetch(self, shas):
+                return 3
+
+        runs = [run(1, "a" * 40, [job("device")]), run(9, "c" * 40, [job("other")], workflow="testflight.yml")]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
+        self.assertRegex(out.getvalue(), r"^UI_PREFETCH 3 commit\(s\) of earlier runs missing here: 2 git fetch, "
+                                         r"1 no longer on the remote, \d+\.\d s\n$")
 
     def test_a_check_that_fails_leaves_every_commit_to_have(self):
         import subprocess

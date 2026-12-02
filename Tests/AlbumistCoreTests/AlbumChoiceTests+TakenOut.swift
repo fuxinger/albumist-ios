@@ -114,6 +114,102 @@ extension AlbumChoiceTests {
         #expect(AppSource.code(try AppSource.read("Sources/AlbumistEngine/DerivedLibrary.swift")).contains("result.overrides = overrides"))
     }
 
+    /// The album out of reach (Fable K-1): an ignored photo may still be in it, so it is not
+    /// left out as one taken out by hand is. "Toskana" holds 15 of the 16, among them the
+    /// ignored "f14"; one photo is missing, and the card says so instead of a false "Schon in
+    /// deinem Album".
+    @Test func anIgnoredPhotoInTheAlbumIsNoFalseDoneOutOfReach() {
+        let proposal = Card.florence().proposal
+        let album = CollectionSnapshot(id: Self.toskana, title: "Toskana", assetIDs: Set((0..<15).map { AssetID("f\($0)") }))
+        let match = Card.match(proposal, .extendable, best: Card.candidate(Self.toskana, "Toskana", proposal: 16, albumCount: 15, shared: 15))
+        let overrides = OverrideSet([UserOverride(scope: .asset(AssetID("f14")), decision: .ignoreAsset)])
+        let florence = Card.Matched(proposal: proposal, match: match, inventory: CollectionInventory([album]))
+        let outOfReach = Card.Matched(proposal: proposal, match: match, inventory: CollectionInventory())
+        #expect(Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides) == 1)
+        #expect(Self.onTheCard(florence, overrides: overrides) == .addsTo(album: Self.toskana, title: "Toskana", newPhotos: 1))
+        #expect(Self.onTheCard(outOfReach, overrides: overrides) == .addsTo(album: Self.toskana, title: "Toskana", newPhotos: 1))
+    }
+
+    /// The other side of it: an ignored photo that is not in the album counts until the album is
+    /// back, one too many rather than a false "fertig"; with the album at hand the number is the
+    /// plan's again.
+    @Test func anIgnoredPhotoOutOfReachCountsUntilTheAlbumIsBack() {
+        let (florence, _) = Self.takenOut([])
+        let overrides = OverrideSet([UserOverride(scope: .asset(AssetID("f15")), decision: .ignoreAsset)])
+        func added(_ inventory: CollectionInventory) -> Int {
+            AlbumChoice.photosAdded(to: Self.toskana, proposal: florence.proposal, match: florence.match, inventory: inventory,
+                                    removed: [], overrides: overrides)
+        }
+        #expect(Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides) == 1)
+        #expect(added(florence.inventory) == 1)
+        #expect(added(CollectionInventory()) == 2)
+    }
+
+    /// A photo taken out of the suggestion stays out by that decision alone, as the planner
+    /// leaves it out (`OverrideSet.mayAdd(_:toSource:)`), even when the caller passes no
+    /// `removed` (Fable K-4: nothing tested that part).
+    @Test func aPhotoTakenOutOfTheSuggestionIsNoneToAdd() {
+        let (florence, _) = Self.takenOut([])
+        let overrides = OverrideSet([UserOverride(scope: .assetInSource(AssetID("f15"), florence.proposal.id), decision: .neverAdd)])
+        let added = AlbumChoice.photosAdded(to: Self.toskana, proposal: florence.proposal, match: florence.match,
+                                            inventory: florence.inventory, removed: [], overrides: overrides)
+        #expect(added == 1)
+        #expect(added == Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides))
+    }
+
+    /// The photos a decision adds, as the card says them ("N Fotos ergänzen"), 0 for any other outcome.
+    static func added(_ outcome: ProposalOutcome) -> Int {
+        if case .addsTo(_, _, let count) = outcome { return count }
+        return 0
+    }
+
+    /// Card and plan name the same number for any mix of decisions (Fable checked 64,000 random
+    /// cases against the planner; 200 seeded ones stay here, also as the check that counting by
+    /// the decisions, `OverrideSet.countAddable`, counts as `mayAdd` does): "Toskana" holds a
+    /// random part of "Florenz" and other photos; photos are taken out of it by hand (only those
+    /// not in it), out of the suggestion, ignored or left out of the analysis, at random. With
+    /// the album out of reach, the card never names fewer than the plan adds once it is back.
+    @Test func theCardCountsAsThePlanForAnyMix() {
+        var random = SeededRandom(seed: 101)
+        let proposal = Card.florence().proposal
+        let photos = proposal.assetIDs.sorted()
+        let decisions: [ProposalDecision] = [.extendExisting(Self.toskana), .renameExisting(Self.toskana, newTitle: "Toskana neu", extend: true),
+                                             .moveExisting(Self.toskana, folderPath: ["Reisen"], extend: true)]
+        for round in 0..<200 {
+            let held = Set(photos.filter { _ in random.next() % 2 == 0 })
+            var decided: [UserOverride] = []
+            for photo in photos {
+                if !held.contains(photo) && random.next() % 4 == 0 {
+                    decided.append(UserOverride(scope: .assetInAlbum(photo, Self.toskana), decision: .neverAdd))
+                }
+                switch random.next() % 10 {
+                case 0: decided.append(UserOverride(scope: .asset(photo), decision: .ignoreAsset))
+                case 1: decided.append(UserOverride(scope: .asset(photo), decision: .excludeFromAnalysis))
+                case 2: decided.append(UserOverride(scope: .assetInSource(photo, proposal.id), decision: .neverAdd))
+                default: break
+                }
+            }
+            let overrides = OverrideSet(decided)
+            let album = CollectionSnapshot(id: Self.toskana, title: "Toskana", assetIDs: held.union(Card.ids("other", 5)))
+            let match = Card.match(proposal, .extendable,
+                                   best: Card.candidate(Self.toskana, "Toskana", proposal: 16, albumCount: held.count + 5, shared: held.count))
+            let florence = Card.Matched(proposal: proposal, match: match, inventory: CollectionInventory([album]))
+            let outOfReach = Card.Matched(proposal: proposal, match: match, inventory: CollectionInventory())
+            for decision in decisions {
+                let planned = Self.planned(florence, decision, overrides: overrides)
+                let card = ProposalCardText(proposal: proposal, decision: decision, userTitle: nil, match: match,
+                                            inventory: florence.inventory, overrides: overrides).outcome
+                let away = ProposalCardText(proposal: proposal, decision: decision, userTitle: nil, match: match,
+                                            inventory: outOfReach.inventory, overrides: overrides).outcome
+                #expect(Self.added(card) == planned, "round \(round), \(decision)")
+                #expect(Self.added(away) >= planned, "round \(round), \(decision)")
+            }
+            let sheet = AlbumChoice.photosAdded(to: Self.toskana, proposal: proposal, match: match, inventory: florence.inventory,
+                                                removed: [], overrides: overrides)
+            #expect(sheet == Self.planned(florence, .extendExisting(Self.toskana), overrides: overrides), "round \(round)")
+        }
+    }
+
     /// An open suggestion whose album holds it all but two new photos ("Schon in deinem Album",
     /// an equivalent album counts as complete, `AlbumMatcher`): "Anpassen" says "2 Fotos kommen
     /// dazu" under the album with the check mark, and "Fertig" takes that, so the card then

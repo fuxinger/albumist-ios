@@ -68,7 +68,9 @@ public struct ProposalCardText: Equatable, Sendable {
     ///   - removed: photos the user took out of it.
     ///   - overrides: what the user decided about single photos (`OverrideSet`): a photo taken
     ///     out of an album by hand, ignored or left out of the analysis is not counted as one the
-    ///     album gets, as the plan leaves it out (second check of A101, N-1).
+    ///     user's album gets, as the plan leaves it out (second check of A101, N-1); with the
+    ///     album out of reach, only one taken out of it by hand (Fable K-1). A new album still
+    ///     counts every photo of the suggestion (`photoCount`).
     ///   - hidesPreview: every photo is a sensitive document (`AppModel.previewHidden(for:)`).
     ///   - rootFolderTitle: the folder Albumist puts its albums in (`OrganizationSettings`).
     public init(proposal: AlbumProposal, decision: ProposalDecision?, userTitle: String?, match: MatchResult?,
@@ -249,13 +251,20 @@ public enum ProposalOutcome: Equatable, Sendable {
         /// The photos the album does not hold yet and Albumist may add, as the matcher and the
         /// planner count them (`OverrideSet.mayAdd`): one the user took out of the album by hand
         /// stays out, so the card never says "2 Fotos ergänzen" for a plan that adds none (second
-        /// check of A101, N-1). Without the album at hand (limited access, a sync), as the match
-        /// measured it.
+        /// check of A101, N-1).
+        ///
+        /// Without the album at hand (limited access, a sync), as the match measured it: only a
+        /// photo taken out of this album by hand is surely not in it. An ignored one may be in
+        /// it, and leaving it out too would subtract it twice and could say "Schon in deinem
+        /// Album" for an album that lacks a photo (Fable K-1): rather one too many until the
+        /// album is back than a false "fertig".
         func missing(in id: CollectionID) -> Int {
-            let mayAdd = { (asset: AssetID) in overrides.mayAdd(asset, toAlbum: id) && overrides.mayAdd(asset, toSource: source) }
-            if let album = inventory[id] { return members.subtracting(album.assetIDs).filter(mayAdd).count }
+            if let album = inventory[id] {
+                return overrides.countAddable(members.subtracting(album.assetIDs), toAlbum: id, source: source)
+            }
             let candidate = ([match?.best].compactMap { $0 } + (match?.alternatives ?? [])).first { $0.albumID == id }
-            return max(0, members.filter(mayAdd).count - (candidate?.metrics.intersection ?? 0))
+            let takenOut = members.intersection(overrides.takenOut(of: id)).count
+            return max(0, members.count - takenOut - (candidate?.metrics.intersection ?? 0))
         }
 
         func existing(_ id: CollectionID, title: String? = nil, adds: Bool) -> ProposalOutcome {

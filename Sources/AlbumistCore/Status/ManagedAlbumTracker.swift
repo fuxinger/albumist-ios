@@ -243,8 +243,12 @@ extension UserOverride {
 
 /// Fast lookup over all overrides.
 public struct OverrideSet: Sendable {
-    private var neverAddInAlbum: Set<String> = []
-    private var neverAddInSource: Set<String> = []
+    /// Per album, the photos the user took out of it by hand; per suggestion, those taken out of
+    /// it. Kept by album and by suggestion, not as one joined key, so that asking about a photo
+    /// builds no string (second check of A101, Fable M-1: with the joined key, counting a
+    /// suggestion of 20,000 photos took 14 to 21 ms instead of under 1 ms).
+    private var neverAddInAlbum: [CollectionID: Set<AssetID>] = [:]
+    private var neverAddInSource: [AlbumistID: Set<AssetID>] = [:]
     private var ignoredAssets: Set<AssetID> = []
     private var excludedAssets: Set<AssetID> = []
     private var rejectedSources: Set<AlbumistID> = []
@@ -257,8 +261,8 @@ public struct OverrideSet: Sendable {
 
     public mutating func insert(_ o: UserOverride) {
         switch (o.scope, o.decision) {
-        case let (.assetInAlbum(a, c), .neverAdd): neverAddInAlbum.insert(a.rawValue + "|" + c.rawValue)
-        case let (.assetInSource(a, s), .neverAdd): neverAddInSource.insert(a.rawValue + "|" + s.rawValue)
+        case let (.assetInAlbum(a, c), .neverAdd): neverAddInAlbum[c, default: []].insert(a)
+        case let (.assetInSource(a, s), .neverAdd): neverAddInSource[s, default: []].insert(a)
         case let (.asset(a), .ignoreAsset): ignoredAssets.insert(a)
         case let (.asset(a), .excludeFromAnalysis): excludedAssets.insert(a)
         case let (.source(s), .rejectProposal): rejectedSources.insert(s)
@@ -272,14 +276,28 @@ public struct OverrideSet: Sendable {
     }
 
     public func mayAdd(_ asset: AssetID, toAlbum album: CollectionID) -> Bool {
-        !neverAddInAlbum.contains(asset.rawValue + "|" + album.rawValue) && !ignoredAssets.contains(asset) && !excludedAssets.contains(asset)
+        neverAddInAlbum[album]?.contains(asset) != true && !ignoredAssets.contains(asset) && !excludedAssets.contains(asset)
     }
     public func mayAdd(_ asset: AssetID, toSource source: AlbumistID) -> Bool {
-        !neverAddInSource.contains(asset.rawValue + "|" + source.rawValue) && !ignoredAssets.contains(asset) && !excludedAssets.contains(asset)
+        neverAddInSource[source]?.contains(asset) != true && !ignoredAssets.contains(asset) && !excludedAssets.contains(asset)
     }
     /// The user took the photo out of the album by hand (seen by `ManagedAlbumTracker.reconcile`).
     public func tookOut(_ asset: AssetID, of album: CollectionID) -> Bool {
-        neverAddInAlbum.contains(asset.rawValue + "|" + album.rawValue)
+        neverAddInAlbum[album]?.contains(asset) == true
+    }
+    /// Every photo the user took out of `album` by hand.
+    public func takenOut(of album: CollectionID) -> Set<AssetID> { neverAddInAlbum[album] ?? [] }
+
+    /// How many of `assets` may go into `album` for the suggestion `source` (`mayAdd` both
+    /// ways), counted by the decisions rather than photo by photo: each intersection walks the
+    /// smaller side, so a suggestion of 50,000 photos costs about what it did before the
+    /// decisions were counted (second check of A101, Fable M-1).
+    public func countAddable(_ assets: Set<AssetID>, toAlbum album: CollectionID, source: AlbumistID) -> Int {
+        var barred: Set<AssetID> = []
+        for decided in [takenOut(of: album), neverAddInSource[source] ?? [], ignoredAssets, excludedAssets] where !decided.isEmpty {
+            barred.formUnion(assets.intersection(decided))
+        }
+        return assets.count - barred.count
     }
     public func isIgnored(_ asset: AssetID) -> Bool { ignoredAssets.contains(asset) }
     /// Every photo the user ignored.

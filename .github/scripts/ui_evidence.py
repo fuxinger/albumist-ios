@@ -690,6 +690,13 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
                 runs[run["id"]] = run
     if run_id and run_id not in runs:
         runs[run_id] = call(f"actions/runs/{run_id}")
+    # The commits of these runs, fetched together instead of one `git fetch` each (Verifier.prefetch).
+    if hasattr(verifier, "prefetch"):
+        started = time.monotonic()
+        missing = verifier.prefetch(tested_sha(run) for run in runs.values() if run["id"] != run_id)
+        if missing:
+            print(f"UI_PREFETCH {missing} commit(s) of earlier runs missing here: {getattr(verifier, 'fetches', '?')} git fetch, "
+                  f"{len(getattr(verifier, 'gone', ()))} no longer on the remote, {time.monotonic() - started:.1f} s")
     # Must read: the current run, runs whose commit git does not know, and runs whose commit has
     # this app and the test code of one of the groups now (`keys`: their short test fingerprints,
     # full and quick). May read: runs of this app with only older test code (their reds are
@@ -722,16 +729,73 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
 class Verifier:
     """Recomputes the fingerprints of commits from git (fetching a missing one once)."""
 
+    PREFETCH_CHUNK = 200
+    # After this many commits the remote refused alone, prefetch splits no more batches: when
+    # every fetch fails (remote unreachable), halving takes twice the calls of one fetch each
+    # (review K1). A batch that fails then is left to `_have`, one fetch each as before.
+    PREFETCH_GONE_LIMIT = 8
+
     def __init__(self, cwd: str = ui_groups.ROOT):
         self.cwd, self.cache, self.apps, self.trees, self.cores = cwd, {}, {}, {}, {}
+        # What `prefetch` found in git or fetched, and what the remote no longer has: `_have`
+        # asks git about neither again.
+        self.present: set[str] = set()
+        self.gone: set[str] = set()
+        self.fetches = 0
 
     def _have(self, sha: str) -> bool:
         if not (sha and re.fullmatch(r"[0-9a-f]{40}", sha)):
             return False
+        if sha in self.present or sha in self.gone:
+            return True
         if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd,
                           capture_output=True).returncode != 0:
             subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", sha], cwd=self.cwd, capture_output=True)
         return True
+
+    def _missing(self, shas: list[str]) -> list[str]:
+        """Those of `shas` git does not have (one `git cat-file --batch-check` for all)."""
+        out = subprocess.run(["git", "cat-file", "--batch-check"], cwd=self.cwd, capture_output=True, text=True,
+                             input="".join(f"{sha}\n" for sha in shas))
+        if out.returncode != 0:
+            return list(shas)
+        return [line.split()[0] for line in out.stdout.splitlines() if line.endswith(" missing")]
+
+    def prefetch(self, shas) -> int:
+        """Fetches every commit of `shas` that git does not have in as few `git fetch` calls as it
+        can and returns how many were missing. C, 2.12.2026: the verdict of full UI run 46848285102
+        read 433 runs since FINGERPRINTS_SINCE and fetched their merge commits one by one (285
+        fetches, 175 s of its 3 min, more with every day). A batch that fails, as when the remote
+        no longer has one of them, is split in halves until that commit stands alone. After
+        PREFETCH_GONE_LIMIT such commits a batch is tried once more but no longer split; whatever
+        is still missing then is left to `_have`, which tries it alone as before."""
+        wanted = sorted({s for s in shas if s and re.fullmatch(r"[0-9a-f]{40}", s)} - self.present - self.gone)
+        if not wanted:
+            return 0
+        missing = self._missing(wanted)
+        self.present.update(set(wanted) - set(missing))
+        refused = 0
+
+        def fetch(chunk: list[str]) -> None:
+            nonlocal refused
+            self.fetches += 1
+            if subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", *chunk], cwd=self.cwd,
+                              capture_output=True).returncode == 0:
+                return
+            if len(chunk) == 1:
+                self.gone.add(chunk[0])
+                refused += 1
+                return
+            if refused >= self.PREFETCH_GONE_LIMIT:
+                return
+            fetch(chunk[:len(chunk) // 2])
+            fetch(chunk[len(chunk) // 2:])
+
+        for start in range(0, len(missing), self.PREFETCH_CHUNK):
+            fetch(missing[start:start + self.PREFETCH_CHUNK])
+        fetched = [sha for sha in missing if sha not in self.gone]
+        self.present.update(set(fetched) - set(self._missing(fetched) if fetched else []))
+        return len(missing)
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""

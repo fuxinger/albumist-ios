@@ -2028,6 +2028,38 @@ class HostLoadTests(unittest.TestCase):
         self.assertIn("HOST_QUIET a: off (x)", out.getvalue())
 
 
+class SimulatorWatchTests(unittest.TestCase):
+    """`ui_tests.py watch` (A100 plan 2.12.2026, mac-proof.yml mode ui): a fresh simulator watched
+    for fixed minutes, so that two boots compare over the same time."""
+
+    def test_watch_looks_for_the_whole_time_and_says_when_it_was_first_calm(self):
+        probes = iter([None, 5.0, 1.0, 1.5, 0.9, 3.0, 0.5])
+        loads = iter([500.0, 450.0, 300.0, 200.0, 150.0, 140.0, 120.0])
+        now = [0.0]
+        lines = []
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        result = ui_tests.watch(lambda: next(probes), 60, load=lambda: next(loads), top=lambda: ["50.0 Rs  sim apsd"],
+                                sleep=sleep, clock=lambda: now[0], step=10, out=lines.append, label="quiet")
+        self.assertEqual(result["calm_after"], 30)
+        self.assertEqual((result["failed"], result["probes"]), (1, 7))
+        self.assertEqual(lines[0], "SIM_WATCH quiet +0 s: answered in failed, load(1m)=500")
+        self.assertIn("SIM_WATCH quiet top 50.0 Rs  sim apsd", lines)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY quiet: calm after 30 s; 1 of 7 probes failed; "
+                                    "load(1m) median 200, highest 500, last 120")
+        self.assertEqual(sum(line.startswith("SIM_WATCH quiet top") for line in lines), 2)
+
+    def test_watch_says_when_it_never_got_calm(self):
+        now = [0.0]
+        lines = []
+        ui_tests.watch(lambda: None, 20, load=lambda: 400.0, top=lambda: [], sleep=lambda s: now.__setitem__(0, now[0] + s),
+                       clock=lambda: now[0], step=10, out=lines.append)
+        self.assertEqual(lines[-1], "SIM_WATCH_SUMMARY: not calm within 20 s; 3 of 3 probes failed; "
+                                    "load(1m) median 400, highest 400, last 400")
+
+
 class SettleCommandTests(unittest.TestCase):
     """`ui_tests.py settle`: ci.yml's "Fresh simulator" waits like a UI pass (CI 44437759869:
     the load never went under 3.5, so the step always waited its whole 5 min)."""

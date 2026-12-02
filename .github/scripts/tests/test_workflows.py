@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import subprocess
+import tempfile
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -2181,6 +2182,80 @@ class Build53GateTests(unittest.TestCase):
         self.assertEqual(job_field(self.text, "ui-gate", "name"), requeue_no_runner.TESTFLIGHT_UI_GATE)
         self.assertIn(requeue_no_runner.TESTFLIGHT_UI_GATE,
                       requeue_no_runner.WATCHED[".github/workflows/testflight.yml"].verdicts)
+
+
+class MacProofUiTests(unittest.TestCase):
+    """mac-proof.yml, mode ui (A100 plan, 2.12.2026): the Mac proof of a UI group's
+    machinery. From the review of 2.12. (M1, K5-K7): its pipes fail their step, a wrong
+    only_testing stops it before the Mac works, inputs reach its scripts through env only, and
+    the tests leave the second sample its minutes."""
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml"))
+        self.job = "\n" + job_blocks(self.text)["ui-proof"] + "\n"
+        self.steps = {name: (cond, run) for name, cond, run in job_steps(self.text, "ui-proof")}
+
+    def expression(self, pattern, control):
+        value = re.search(pattern, self.job).group(1).strip()
+        self.assertTrue(value.startswith("${{") and value.endswith("}}"), value)
+        return gh_expr(value[3:-2], {"inputs": {"control": control}})
+
+    @staticmethod
+    def bash(script, **env):
+        done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                              env={**os.environ, **env}, capture_output=True, text=True)
+        return done.returncode
+
+    def test_its_pipes_fail_their_step(self):
+        # M1: without "shell: bash" GitHub runs "bash -e {0}", no pipefail, and a second boot
+        # that failed in front of tee left its step green.
+        self.assertIn("\n    defaults:\n      run:\n        shell: bash\n", self.job)
+        control = self.steps["Second sample (erased, booted again, watched)"][1]
+        self.assertRegex(control, r"boot --udid \"\$UDID\" --out build/control \| tee control-boot.log \\\n"
+                                  r"\|\| \{ echo \"SIM_CONTROL [^\n]*; exit 1; \}")
+        self.assertIn("SIM_CONTROL", self.steps["Minutes and result"][1])
+        self.assertEqual(self.bash("false | tee /dev/null; echo still here"), 1)
+
+    def test_the_tests_run_also_when_the_watch_failed(self):
+        self.assertEqual(self.steps["Run the UI tests"][0], "${{ !cancelled() && steps.ready.outcome == 'success' }}")
+        self.assertIn("\n        id: ready\n", self.job)
+
+    def test_a_wrong_only_testing_stops_it_before_the_mac_works(self):
+        # K5: only_testing's default is a unit test class of mode unit; in mode ui it ran nothing.
+        script = self.steps["Select pinned Xcode"][1].split("python3 .github/scripts/toolchain.py")[0]
+        with tempfile.TemporaryDirectory() as folder:
+            env = os.path.join(folder, "env")
+            for only, code in (("", 1), ("   ", 1), ("AlbumistTests/ScreenImageTests", 1),
+                               ("DeviceConditionUITests/test03_X AlbumistUITests/Y", 1),
+                               ("DeviceConditionUITests/test03_X DeviceConditionUITests/test10_Y", 0)):
+                with self.subTest(only=only):
+                    self.assertEqual(self.bash(script, ONLY=only, PRODUCTS_RUN="46848285102", GITHUB_ENV=env), code)
+            self.assertEqual(self.bash(script, ONLY="DeviceConditionUITests/test10_Y", PRODUCTS_RUN="", GITHUB_ENV=env), 1)
+            # Review round 2 (R2-K2): START is written before any check can fail, so "Minutes and
+            # result" counts from it.
+            with open(env, encoding="utf-8") as f:
+                self.assertRegex(f.read(), r"^START=\d+\nUI_JOB_START=\d+\n")
+
+    def test_inputs_reach_its_scripts_through_env_only(self):
+        # K7: GitHub's hardening rule; an input inside a script is text the shell runs.
+        for name, (_, run) in self.steps.items():
+            self.assertNotIn("${{", run, name)
+
+    def test_the_tests_leave_the_second_sample_its_minutes(self):
+        # K6: boot, quiet-host and 4 min watched once more took up to 13 min after the tests.
+        for control, job, spare in (("true", 60, 13), ("false", 45, 0)):
+            with self.subTest(control=control):
+                self.assertEqual(self.expression(r"\n    timeout-minutes: (.*)\n", control), job)
+                self.assertEqual(self.expression(r"\n      JOB_MINUTES: (.*)\n", control), job)
+                self.assertEqual(self.expression(r"\n      CONTROL_MINUTES: (.*)\n", control), spare)
+        self.assertIn('--deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))"',
+                      self.steps["Run the UI tests"][1])
+        self.assertIn("\n        timeout-minutes: 20\n", self.job.split("Second sample (erased", 1)[1])
+
+    def test_no_second_sample_without_the_first(self):
+        cond = self.steps["Second sample (erased, booted again, watched)"][0]
+        self.assertIn("steps.products.outcome == 'success'", cond)
+        self.assertIn("\n        id: products\n", self.job)
 
 
 if __name__ == "__main__":

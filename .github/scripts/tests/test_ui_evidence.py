@@ -295,6 +295,203 @@ class HistoryTests(unittest.TestCase):
             ui_evidence.fetch_history(APP, None, VERIFIER, call=call, now=NOW)
 
 
+class PrefetchTests(unittest.TestCase):
+    """Verifier.prefetch (C, 2.12.2026): the commits of the runs the gate reads come in as few
+    `git fetch` calls as possible; the verdict of full UI run 46848285102 fetched 285 merge
+    commits one by one (175 s of its 3 min)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = folder.name
+        self.origin = os.path.join(self.root, "origin.git")
+        work = os.path.join(self.root, "work")
+        self.git(self.root, "init", "--quiet", "--bare", "-b", "main", self.origin)
+        # Like GitHub: a commit is fetched by its id alone, also one no branch names.
+        self.git(self.origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+        self.git(self.root, "init", "--quiet", "-b", "main", work)
+        self.commit(work, "base")
+        self.git(work, "remote", "add", "origin", self.origin)
+        self.git(work, "push", "--quiet", "origin", "main")
+        # Merge commits of pull request runs: under refs/pull/, which a clone does not fetch.
+        self.merges = []
+        for n in (1, 2, 3):
+            self.commit(work, f"merge {n}")
+            sha = self.git(work, "rev-parse", "HEAD")
+            self.git(work, "push", "--quiet", "origin", f"HEAD:refs/pull/{n}/merge")
+            self.merges.append(sha)
+        self.clone = os.path.join(self.root, "clone")
+        # --no-local: a local clone would copy every object, also those no branch names.
+        self.git(self.root, "clone", "--quiet", "--no-local", "--no-tags", self.origin, self.clone)
+        self.base = self.git(self.clone, "rev-parse", "HEAD")
+
+    @staticmethod
+    def git(cwd, *args):
+        import subprocess
+        out = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd,
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {out.stderr}")
+        return out.stdout.strip()
+
+    def commit(self, work, text):
+        with open(os.path.join(work, "App.swift"), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.git(work, "add", "App.swift")
+        self.git(work, "commit", "--quiet", "-m", text)
+
+    def counting(self):
+        import subprocess
+        real = subprocess.run
+        calls = []
+
+        def run(command, *args, **kwargs):
+            calls.append(list(command))
+            return real(command, *args, **kwargs)
+        return calls, run
+
+    def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [self.base, None, "not a commit"]), 3)
+            fetches = [c for c in calls if c[:2] == ["git", "fetch"]]
+            self.assertEqual(len(fetches), 1)
+            self.assertEqual(sorted(fetches[0][5:]), sorted(self.merges))
+            calls.clear()
+            for sha in self.merges + [self.base]:
+                self.assertTrue(verifier._have(sha))
+            self.assertEqual(calls, [])
+            self.assertEqual(verifier.prefetch(self.merges), 0)
+        for sha in self.merges:
+            self.assertIsNotNone(verifier.app(sha))
+
+    def test_a_commit_the_remote_no_longer_has_is_found_alone_and_never_fetched_again(self):
+        gone = "d" * 40
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [gone]), 4)
+            self.assertEqual(verifier.gone, {gone})
+            self.assertEqual(verifier.present, set(self.merges))
+            calls.clear()
+            self.assertIsNone(verifier.app(gone))
+            self.assertFalse(any(c[:2] == ["git", "fetch"] for c in calls))
+        for sha in self.merges:
+            self.assertIsNotNone(verifier.app(sha))
+
+    def test_the_same_fingerprints_as_one_fetch_each(self):
+        alone = ui_evidence.Verifier(cwd=self.clone)
+        expected = {sha: alone.app(sha) for sha in self.merges}
+        fresh = os.path.join(self.root, "fresh")
+        self.git(self.root, "clone", "--quiet", "--no-local", "--no-tags", self.origin, fresh)
+        batched = ui_evidence.Verifier(cwd=fresh)
+        batched.prefetch(self.merges)
+        self.assertEqual({sha: batched.app(sha) for sha in self.merges}, expected)
+        self.assertTrue(all(expected.values()))
+
+    def fetches(self, calls):
+        return [c for c in calls if c[:2] == ["git", "fetch"]]
+
+    def test_several_batches_and_a_gone_commit_in_one_of_them(self):
+        gone = "d" * 40
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + [gone]), 4)
+            fetches = self.fetches(calls)
+            # Two batches of two (sorted); the one with the gone commit fails and is split in two.
+            first = sorted(self.merges + [gone]).index(gone) < 2
+            self.assertEqual([len(f) - 5 for f in fetches], [2, 1, 1, 2] if first else [2, 2, 1, 1])
+            self.assertEqual((verifier.gone, verifier.present), ({gone}, set(self.merges)))
+            calls.clear()
+            self.assertEqual([verifier._have(sha) for sha in self.merges + [gone]], [True] * 4)
+            self.assertEqual(calls, [])
+
+    def test_a_remote_that_refuses_everything_is_split_no_further_after_the_limit(self):
+        # Review K1 (2.12.2026): halving down to every single commit took 2N-1 calls for N; after
+        # PREFETCH_GONE_LIMIT refused commits a batch is tried once more, not split, and what it
+        # holds is left to _have, one fetch each as before.
+        self.git(self.clone, "remote", "set-url", "origin", os.path.join(self.root, "nowhere.git"))
+        unknown = [f"{n:x}" * 40 for n in range(1, 11)]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 3), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(unknown), 10)
+            # 10, 5, 2, 1, 1, 3, 1: three commits found alone; then the 2 and the 5 left once each.
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [10, 5, 2, 1, 1, 3, 1, 2, 5])
+            self.assertEqual((verifier.fetches, len(verifier.gone), verifier.present), (9, 3, set()))
+            calls.clear()
+            self.assertEqual([verifier.app(sha) for sha in unknown], [None] * 10)
+            self.assertEqual(len(self.fetches(calls)), 7)
+
+    def test_after_the_limit_later_batches_still_come_in_one_fetch(self):
+        # Review round 2 (R2-K1): with the limit reached, a later batch without a gone commit is
+        # still fetched whole. Both gone ids sort before every real commit id.
+        gone = ["0" * 40, "0" * 39 + "1"]
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        calls, run = self.counting()
+        with mock.patch.object(ui_evidence.Verifier, "PREFETCH_GONE_LIMIT", 1), \
+                mock.patch.object(ui_evidence.Verifier, "PREFETCH_CHUNK", 2), \
+                mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            self.assertEqual(verifier.prefetch(self.merges + gone), 5)
+            self.assertEqual([len(f) - 5 for f in self.fetches(calls)], [2, 1, 1, 2, 1])
+            self.assertEqual((verifier.gone, verifier.present), (set(gone), set(self.merges)))
+
+    def test_fetch_history_says_what_prefetch_did(self):
+        class Prefetching(FakeVerifier):
+            fetches, gone = 2, {"d" * 40}
+
+            def prefetch(self, shas):
+                return 3
+
+        runs = [run(1, "a" * 40, [job("device")]), run(9, "c" * 40, [job("other")], workflow="testflight.yml")]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
+        self.assertRegex(out.getvalue(), r"^UI_PREFETCH 3 commit\(s\) of earlier runs missing here: 2 git fetch, "
+                                         r"1 no longer on the remote, \d+\.\d s\n$")
+
+    def test_a_check_that_fails_leaves_every_commit_to_have(self):
+        import subprocess
+        real = subprocess.run
+        calls = []
+
+        def run(command, *args, **kwargs):
+            calls.append(list(command))
+            if "--batch-check" in command:
+                return subprocess.CompletedProcess(command, 128, "", "fatal: broken")
+            return real(command, *args, **kwargs)
+
+        verifier = ui_evidence.Verifier(cwd=self.clone)
+        with mock.patch.object(ui_evidence.subprocess, "run", side_effect=run):
+            # Every commit counts as missing, the one fetch brings them all; none counts as present.
+            self.assertEqual(verifier.prefetch(self.merges + [self.base]), 4)
+            self.assertEqual(len(self.fetches(calls)), 1)
+            self.assertEqual(verifier.present, set())
+            calls.clear()
+            got = {sha: verifier.app(sha) for sha in self.merges}
+            self.assertEqual(self.fetches(calls), [])
+        self.assertEqual(got, {sha: ui_evidence.Verifier(cwd=self.clone).app(sha) for sha in self.merges})
+        self.assertTrue(all(got.values()))
+
+    def test_fetch_history_prefetches_the_tested_commits_of_the_runs_it_lists(self):
+        asked = []
+
+        class Prefetching(FakeVerifier):
+            def prefetch(self, shas):
+                asked.append(sorted(s for s in shas if s))
+                return 0
+
+        runs = [run(1, "a" * 40, [job("device")]),
+                run(4, "e" * 40, [job("small")], event="pull_request", merge="b" * 40),
+                run(6, "e" * 40, [job("small")], event="pull_request", merge=""),
+                run(9, "c" * 40, [job("other")], workflow="testflight.yml")]
+        ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
+        self.assertEqual(asked, [["a" * 40, "b" * 40]])
+
+
 class RedFromTheLogTests(unittest.TestCase):
     """A job stopped in "Run UI tests" is red only when its log shows a test result."""
 

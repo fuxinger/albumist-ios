@@ -65,7 +65,8 @@ class TimingReportTests(unittest.TestCase):
             nightly = f.read()
         mac = nightly.split("\n  macos:\n", 1)[1]
         self.assertIn("runs-on: xcode-27", mac.split("\n    steps:", 1)[0])
-        self.assertIn('ALBUMIST_LOAD_TEST=1 swift test --skip-build --filter "LoadTests|JournalLoadTests"', mac)
+        self.assertIn('ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \\\n'
+                      '            swift test --skip-build --filter "LoadTests|JournalLoadTests"', mac)
         with open(os.path.join(root, ".github", "workflows", "ci.yml")) as f:
             ci = f.read()
         linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]

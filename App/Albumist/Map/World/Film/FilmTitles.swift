@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AlbumistMap
 
 // The trip film's titles (`TripFlightView`): the title card at the start and the closing titles at the end, with the
@@ -23,7 +24,9 @@ struct FilmTitleCard: View {
         if shown > 0 {
             let parts = FilmTitleText.parts(title: request.title, when: request.when)
             let still = reduceMotion || numbersAtOnce
-            let lines = FilmTitleLines(name: parts.name, when: parts.when)
+            // Wow draft 3: on the trip's best photo, the name large at the bottom, the numbers at the end only.
+            let hero = request.hero
+            let lines = FilmTitleLines(name: parts.name, when: parts.when, large: hero != nil)
             let loading = FilmLoadingLine(share: player?.loaded ?? 0)
                 .opacity(player?.waitsForMap == true ? 1 : 0)
                 .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
@@ -32,8 +35,10 @@ struct FilmTitleCard: View {
             ViewThatFits(in: .vertical) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                     lines
-                    FilmFactsRow(facts: request.facts, counted: counted || still)
-                        .opacity(numbersShown || still ? 1 : 0)
+                    if hero == nil {
+                        FilmFactsRow(facts: request.facts, counted: counted || still)
+                            .opacity(numbersShown || still ? 1 : 0)
+                    }
                     loading
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
@@ -51,9 +56,16 @@ struct FilmTitleCard: View {
             .accessibilityIdentifier("worldmap.film.title")
             // In the middle of the screen, as far from its bottom as the film's buttons reach down from its top: never
             // under them, however large the text.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hero == nil ? .leading : .bottomLeading)
             .padding(.horizontal, Theme.Spacing.xl)
             .padding(.vertical, FilmStyle.controlsClearance)
+            .background {
+                if let hero {
+                    FilmHero(image: hero, still: still)
+                        .ignoresSafeArea()
+                        .accessibilityHidden(true)
+                }
+            }
             .opacity(shown)
             .allowsHitTesting(false)
             .onChange(of: player?.isWarm == true, initial: true) { _, warm in
@@ -66,9 +78,40 @@ struct FilmTitleCard: View {
 }
 
 /// The trip's time above its name, as on the title card and the closing titles.
+/// Wow draft 3: the trip's best photo under the title card, slowly coming closer, darker at the bottom under the words.
+private struct FilmHero: View {
+    let image: UIImage
+    let still: Bool
+    @State private var closer = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .scaleEffect(closer ? 1.1 : 1)
+                .clipped()
+                .overlay {
+                    LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0.45),
+                                           Gradient.Stop(color: .black.opacity(0.5), location: 0.78),
+                                           Gradient.Stop(color: .black.opacity(0.7), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+        }
+        .onAppear {
+            guard !still else { return }
+            withAnimation(.linear(duration: 9)) { closer = true }
+        }
+    }
+}
+
 private struct FilmTitleLines: View {
     let name: String
     let when: String?
+    /// Wow draft 3: the name as large as a poster's, over the photo.
+    var large = false
+    @ScaledMetric(relativeTo: .largeTitle) private var posterSize: CGFloat = 50
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -81,7 +124,7 @@ private struct FilmTitleLines: View {
                     .lineLimit(2)
             }
             Text(verbatim: name)
-                .font(.largeTitle.weight(.bold))
+                .font(large ? Font.system(size: posterSize, weight: .heavy) : Font.largeTitle.weight(.bold))
                 .foregroundStyle(FilmStyle.warmWhite)
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
@@ -95,6 +138,8 @@ private struct FilmFactsRow: View {
     let facts: FilmFacts
     /// The numbers stand at their value; else at 0, and they count up when this changes in an animation.
     let counted: Bool
+    /// Wow draft 3: how far the numbers have counted at the end, with the light over the route.
+    var share = 1.0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -122,7 +167,7 @@ private struct FilmFactsRow: View {
         let value = facts.value(kind)
         return VStack(alignment: .leading, spacing: 2) {
             EmptyView()
-                .modifier(FilmCountUp(kind: kind, value: counted ? Double(value) : 0))
+                .modifier(FilmCountUp(kind: kind, value: counted ? Double(value) * share : 0))
                 // A size smaller at the accessibility sizes: two numbers still stand side by side.
                 .font((typeSize.isAccessibilitySize ? Font.title3 : Font.title).weight(.semibold))
                 .monospacedDigit()
@@ -179,7 +224,8 @@ struct FilmClosingTitles: View {
 
     var body: some View {
         if player.endCard > 0 {
-            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, onClose: onClose,
+            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, count: player.endCount,
+                        onClose: onClose,
                         onAgain: onAgain)
                 .opacity(player.endCard)
         }
@@ -198,6 +244,8 @@ struct FilmEndCard: View {
     let when: String
     let facts: FilmFacts
     let buttons: Double
+    /// Wow draft 3: how far the numbers have counted (0 ... 1).
+    var count = 1.0
     let onClose: () -> Void
     let onAgain: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -214,7 +262,7 @@ struct FilmEndCard: View {
         let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120
         let words = VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             FilmTitleLines(name: parts.name, when: parts.when)
-            FilmFactsRow(facts: facts, counted: true)
+            FilmFactsRow(facts: facts, counted: true, share: count)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)

@@ -95,6 +95,14 @@ public struct FilmRoute: Hashable, Sendable {
         return Leg(from: from, to: to, points: points, drawnShares: shares)
     }
 
+    /// Metres along the great circle from `a` to `b`.
+    static func meters(_ a: GeoCoordinate, _ b: GeoCoordinate) -> Double {
+        let radians = Double.pi / 180
+        let dLatitude = (b.latitude - a.latitude) * radians, dLongitude = (b.longitude - a.longitude) * radians
+        let h = pow(sin(dLatitude / 2), 2) + cos(a.latitude * radians) * cos(b.latitude * radians) * pow(sin(dLongitude / 2), 2)
+        return 2 * 6_371_000 * asin(min(sqrt(h), 1))
+    }
+
     /// The point on the flat map MapKit draws on (Mercator, in units of the world's width).
     static func mercator(_ point: GeoCoordinate) -> (x: Double, y: Double) {
         let latitude = min(max(point.latitude, -85), 85) * .pi / 180

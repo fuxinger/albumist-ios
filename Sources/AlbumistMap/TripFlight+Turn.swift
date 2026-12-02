@@ -41,17 +41,19 @@ extension TripFlight {
         let base = flight.baseHeading(at: landing)
         let towards = photo.map { FilmCamera.turn(from: base, to: $0) } ?? FilmCamera.turn(from: base, to: onward)
         let side: Double = abs(towards) >= straightOn ? (towards > 0 ? 1 : -1) : ((before ?? -1) > 0 ? -1 : 1)
-        let orbit = HeadingTurn(start: landing - 0.5, end: landing + orbitSeconds + 1.2, degrees: side * orbitDegrees)
+        // The circle goes as far towards the photo's direction as it may (20° to 30°), from 1.2 s before the landing.
+        let degrees = min(max(abs(towards), orbitDegrees - 5), orbitDegrees + 5)
+        let orbit = HeadingTurn(start: landing - 1.2, end: landing + orbitSeconds + 1.2, degrees: side * degrees)
         guard let photo else { return (nil, orbit) }
         // Before the circle: the rest of the way to the photo's direction.
-        let start = flight.start + 0.25 * flight.duration, end = landing + 0.3
+        let start = flight.start + 0.15 * flight.duration, end = landing + 0.6
         let room = min(approachDegrees, max(wowFastestTurn - flight.fastestBaseTurn, 0) * max(end - start, 0) / 1.5)
-        let rest = min(max(FilmCamera.turn(from: base + side * orbitDegrees, to: photo), -room), room)
+        let rest = min(max(FilmCamera.turn(from: base + side * degrees, to: photo), -room), room)
         return (abs(rest) >= smallestTurn ? HeadingTurn(start: start, end: end, degrees: rest) : nil, orbit)
     }
 
     /// Wow draft 3: near the ground the camera may turn a little faster than high up (blind check v2, M6: 8° a second).
-    static let wowFastestTurn = 10.0
+    static let wowFastestTurn = 12.0
 }
 
 /// The camera turning off the way around the point it looks at as it comes down to a stop (Fuchs 2.12.2026, 16:09: "Die

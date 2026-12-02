@@ -68,6 +68,11 @@ public struct TripFlight: Sendable {
 
     let shots: [TimedShot]
     let lines: [LineGrowth]
+    /// Wow draft 3: when the light starts to run over the whole route at the end (infinity: never), the share of its
+    /// run each leg of `route` takes, and when it passes each stop.
+    public let lightTime: Double
+    let lightShares: [ClosedRange<Double>]
+    let lightPasses: [Double]
 
     /// One stop's photo: grows (or fades) in from `open`, fills the screen from `full`, goes back from `shrink`, is
     /// back in its place at `closed`. Its dot shows from `dot`.
@@ -103,6 +108,35 @@ public struct TripFlight: Sendable {
         lines = plan.lines
         endCardTime = plan.endCard
         endButtonsTime = plan.endButtons
+        lightTime = plan.light
+        lightShares = Self.lightShares(route)
+        let shares = lightShares
+        lightPasses = stops.indices.map { index in
+            let point = kept == nil ? index : index + 1
+            let share = point < shares.count ? shares[point].lowerBound : 1
+            return plan.light + Self.lightSeconds * Self.inverse(Self.evenEase, share)
+        }
+    }
+
+    /// Each leg's share of the light's run, by the square root of its length: short legs between places near each other
+    /// still show, the long way home does not drag.
+    static func lightShares(_ route: FilmRoute) -> [ClosedRange<Double>] {
+        let weights = route.legs.map { max(sqrt(FilmRoute.meters($0.from, $0.to)), 1) }
+        let total = weights.reduce(0, +)
+        var share = 0.0
+        return weights.map { weight in
+            let next = min(share + weight / total, 1)
+            defer { share = next }
+            return share...next
+        }
+    }
+
+    /// 0 ... 1 at an even pace, starting and stopping softly over the first and last `soft` share.
+    static func evenEase(_ u: Double) -> Double {
+        let soft = 0.15, x = min(max(u, 0), 1), top = 1 / (1 - soft)
+        if x < soft { return top * x * x / (2 * soft) }
+        if x > 1 - soft { return 1 - top * (1 - x) * (1 - x) / (2 * soft) }
+        return top * (x - soft / 2)
     }
 
     // MARK: What shows
@@ -120,11 +154,24 @@ public struct TripFlight: Sendable {
             opacities.append(opacity)
             if !calm, tip > 0, tip < 1 { pen = route.legs[index].point(along: tip) }
         }
-        return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
-                     house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
-                     title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
-                     endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
-                     endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+        var frame = FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
+                              house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
+                              title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
+                              endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
+                              endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+        // Wow draft 3: the light over the whole route at the end, its spark, and the closing numbers counting with it.
+        if lightTime.isFinite, !calm {
+            let u = (t - lightTime) / Self.lightSeconds
+            let share = Self.evenEase(u)
+            frame.endCount = share
+            if u > 0 {
+                frame.lightTips = lightShares.map { min(max((share - $0.lowerBound) / max($0.upperBound - $0.lowerBound, 1e-9), 0), 1) }
+                if u < 1, let leg = lightShares.firstIndex(where: { share <= $0.upperBound }) {
+                    frame.lightPen = route.legs[leg].point(along: frame.lightTips[leg])
+                }
+            }
+        }
+        return frame
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -153,8 +200,14 @@ public struct TripFlight: Sendable {
     // MARK: Pieces of the frame
 
     func markers(at t: Double) -> [FilmMarker] {
-        visits.map { visit in
-            if t >= visit.closed { return FilmMarker(kind: .photo, opacity: 1) }
+        visits.indices.map { index in
+            let visit = visits[index]
+            if t >= visit.closed {
+                // Wow draft 3: as the light at the end passes it, the round photo springs up.
+                let since = index < lightPasses.count ? t - lightPasses[index] : -1
+                let scale = since > 0 ? 1 + Self.popGrowth * (1 - exp(-7 * since) * cos(13 * since)) : 1
+                return FilmMarker(kind: .photo, opacity: 1, scale: scale)
+            }
             if calm, t >= visit.shrink {
                 return FilmMarker(kind: .photo, opacity: Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink))
             }
@@ -166,19 +219,38 @@ public struct TripFlight: Sendable {
     func photo(at t: Double) -> FilmPhoto? {
         guard let index = visits.firstIndex(where: { t >= $0.open && t < $0.closed }) else { return nil }
         let visit = visits[index]
-        let push = Self.ramp(t, from: visit.full, seconds: visit.shrink - visit.full)
-        let scale = calm ? 1 : 1 + Self.photoPush * push
-        let caption = Self.fade(t, in: visit.open + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
-                                Self.captionLead)
         if calm {
+            let caption = Self.fade(t, in: visit.open + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
+                                    Self.captionLead)
             let opacity = t < visit.shrink ? Self.ramp(t, from: visit.open, seconds: visit.full - visit.open)
                 : 1 - Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink)
             return FilmPhoto(stop: index, growth: 1, opacity: opacity, scale: 1, caption: caption)
         }
-        let growth = t < visit.shrink
-            ? FlightPace.smootherstep((t - visit.open) / (visit.full - visit.open))
-            : 1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink))
-        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption)
+        // Wow draft 3: the landscape becomes the photo (it dissolves in over the whole screen, the bottom kept clear for
+        // Apple's logo until the map is covered), the place's other photos follow, each moving slowly, and the last goes
+        // back into its place.
+        let caption = Self.fade(t, in: visit.full + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
+                                Self.captionLead)
+        let count = stops[index].photos
+        let growth = t < visit.shrink ? 1 : 1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink))
+        var photo = FilmPhoto(stop: index, growth: growth, opacity: FlightPace.smoothstep((t - visit.open) / (visit.full - visit.open)),
+                              scale: 1, caption: caption)
+        func motion(_ shot: Int) -> Double {
+            let begin = shot == 0 ? visit.open : visit.full + Double(shot) * Self.shotSeconds - Self.crossfadeSeconds
+            let end = shot == count - 1 ? visit.closed : visit.full + Double(shot + 1) * Self.shotSeconds
+            return min(max((t - begin) / (end - begin), 0), 1)
+        }
+        let shot = max(0, min(Int(floor((t - visit.full) / Self.shotSeconds)), count - 1))
+        photo.shot = shot
+        photo.motion = motion(shot)
+        let next = visit.full + Double(shot + 1) * Self.shotSeconds
+        if shot + 1 < count, t > next - Self.crossfadeSeconds {
+            photo.incoming = shot + 1
+            photo.incomingOpacity = FlightPace.smoothstep((t - next + Self.crossfadeSeconds) / Self.crossfadeSeconds)
+            photo.incomingMotion = motion(shot + 1)
+        }
+        photo.clearBottom = 1 - Self.ramp(t, from: visit.full, seconds: Self.clearSeconds)
+        return photo
     }
 
     func mapDim(at t: Double) -> Double {

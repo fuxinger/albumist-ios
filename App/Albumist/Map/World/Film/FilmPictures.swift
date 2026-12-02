@@ -20,6 +20,8 @@ final class FilmPictures {
     private(set) var round: [Int: UIImage] = [:]
     /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
     private(set) var missing: Set<Int> = []
+    /// Wow draft 3: each stop's further photos (after its first), cut as `large`.
+    private(set) var shots: [Int: [UIImage]] = [:]
 
     /// Each stop's best photos, best first: when Photos no longer has one on the iPhone (deleted since the analysis, or
     /// not among the photos shared with the app), the next (second check 2.12.2026, K1: a grey surface instead).
@@ -30,6 +32,8 @@ final class FilmPictures {
     @ObservationIgnored private var choice: [Int: Int] = [:]
     /// Photos given instead of the library's (the Mac proof and previews), by stop.
     @ObservationIgnored let given: [UIImage?]?
+    /// Wow draft 3 (the Mac proof): each stop's further photos.
+    @ObservationIgnored let givenShots: [[UIImage]]?
     /// The screen in pixels.
     @ObservationIgnored let pixels: CGSize
     /// A round photo came: its stop's marker on the map shows it (`FilmMap.photoArrived`).
@@ -44,10 +48,11 @@ final class FilmPictures {
     /// The round photo's side on the map, in points.
     nonisolated static let roundSide: CGFloat = 34
 
-    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil) {
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, givenShots: [[UIImage]]? = nil) {
         self.ids = ids
         self.pixels = pixels
         self.given = given
+        self.givenShots = givenShots
     }
 
     /// Loads the large photos of `stops` that are not there yet; lets go of every other one.
@@ -55,6 +60,7 @@ final class FilmPictures {
         let wanted = Set(stops.filter { ids.indices.contains($0) })
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
         for stop in soft.keys where !wanted.contains(stop) { soft[stop] = nil }
+        for stop in shots.keys where !wanted.contains(stop) { shots[stop] = nil }
         for (stop, load) in loads where !wanted.contains(stop) {
             load.cancel()
             loads[stop] = nil
@@ -74,7 +80,10 @@ final class FilmPictures {
                 missing.insert(stop)
                 return
             }
-            loads[stop] = Task { [weak self] in await self?.cut(image, stop: stop, sharp: true) }
+            loads[stop] = Task { [weak self] in
+                await self?.cut(image, stop: stop, sharp: true)
+                await self?.cutShots(stop)
+            }
             return
         }
         let index = choice[stop] ?? 0
@@ -100,6 +109,19 @@ final class FilmPictures {
             }
             await self.cut(image, stop: stop, sharp: ThumbnailRequest.isSharp(image, for: pixels))
         }
+    }
+
+    /// Wow draft 3: cuts the stop's further given photos like its first.
+    private func cutShots(_ stop: Int) async {
+        guard let givenShots, givenShots.indices.contains(stop), !givenShots[stop].isEmpty else { return }
+        let pixels = pixels
+        var cuts: [UIImage] = []
+        for image in givenShots[stop] {
+            let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels) }.value
+            cuts.append(cut.large)
+        }
+        guard !Task.isCancelled else { return }
+        shots[stop] = cuts
     }
 
     private func cut(_ image: UIImage, stop: Int, sharp isSharp: Bool) async {

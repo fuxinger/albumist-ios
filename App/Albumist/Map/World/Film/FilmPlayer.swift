@@ -44,6 +44,8 @@ final class FilmPlayer {
     private(set) var titleShown = 1.0
     private(set) var endCard = 0.0
     private(set) var endButtons = 0.0
+    /// Wow draft 3: how far the closing titles' numbers have counted, with the light over the route (0 ... 1).
+    private(set) var endCount = 1.0
     private(set) var mapDim = 0.0
     private(set) var isRunning = true
     private(set) var isFinished = false
@@ -293,6 +295,7 @@ final class FilmPlayer {
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }
         if endButtons != frame.endButtons { endButtons = frame.endButtons }
+        if endCount != frame.endCount { endCount = frame.endCount }
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.

@@ -33,16 +33,17 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_' }}
-  GERMAN: ${{ inputs.german || 'true' }}
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistUITests/TempoProofUITests' }}
+  MARKER: ${{ inputs.marker || 'TEMPO_|UI_TIMING|UI_STEP_MISSING' }}
+  GERMAN: ${{ inputs.german || 'false' }}
 
 jobs:
   proof:
     name: Mac proof (one test class)
     runs-on: xcode-27
-    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 25
+    # The app build of CI's iOS job took 6-12 min; A100's proof seeds and checks the demo library
+    # (up to 7 min in the UI runs of 1./2.12.) and launches the app eleven times.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,6 +62,15 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Boot simulator
+        # As a UI group job of ui.yml without reduce motion (flow-other, device, flow-full): booted,
+        # photo access granted, status bar set, settled before the first launch (as the proof
+        # A70-K10, 177b7443).
+        timeout-minutes: 25
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          python3 .github/scripts/ui_tests.py boot --udid "$UDID"
+          python3 .github/scripts/ui_tests.py settle --udid "$UDID"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Build and run the proof
         run: |
@@ -68,7 +78,7 @@ jobs:
           cd App
           xcodebuild test \
             -project Albumist.xcodeproj \
-            -scheme Albumist \
+            -scheme AlbumistUI \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -only-testing:"$ONLY_TESTING" \
             COMPILER_INDEX_STORE_ENABLE=NO \

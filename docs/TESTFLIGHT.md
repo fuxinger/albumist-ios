@@ -1365,6 +1365,11 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
   oder Reisen ändern oder nach dem Löschen fragen (`UnlockButton`, `PlanReviewView`,
   `PlanReceiptView`, `OverviewView`, `DeleteQuestionNote`, `ManagedAlbumsView`,
   `TripWorkshopView`, `SettingsView`), und die Texte der Zugriffsfragen (`InfoPlist.xcstrings`).
+- **Schalter auf Fuchs' Wort** (Fuchs 2.12.2026, 19:03: „Bau sofort einen Schalter ein“; E30-35 (3)): Stehen Fuchs'
+  eigene Worte mit Datum in der Eingabe **owner_word** (mindestens 20 Zeichen), wendet „Upload setup“ die Pfadprüfung
+  von `fast_gate.py` nicht an und sagt das als Warnung und in der Zusammenfassung. Alles unter „Läuft“ läuft trotzdem,
+  ein rotes CI oder UI-Tor sperrt den Upload weiter, und der Build bleibt nur intern
+  (`test_workflows.py`, `test_fast_gate_owner_switch_only_with_his_words`).
 - **Erkennbar an**: Laufname „TestFlight fast build (fast gate, internal only)“, Nachricht des
   Tags, letzte Zeile von „Was testen“ („Schnell-Build, nur intern“). Geht nie an externe Tester
   oder in den App Store; dafür bleibt das große Tor. Das hält App Store Connect selbst fest: der

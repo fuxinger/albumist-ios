@@ -67,6 +67,7 @@ public enum SearchStartingPoints {
         let favorites = Set(facts.lazy.filter(\.asset.isFavorite).map(\.id))
         // A black or blurred photo is no tile's picture while a better one is there (I-07).
         let poor = Set(facts.lazy.filter { PreviewPicker.isPoorlyRated($0) }.map(\.id))
+        let videoIDs = Set(facts.lazy.filter { $0.asset.kind == .video }.map(\.id))
         // Each candidate costs a search: a few more than there is room for, never all of them.
         for candidate in candidates(index: index, facts: facts).prefix(limit * 3) where chosen.count < limit {
             let words = english ? candidate.english : candidate.german
@@ -80,8 +81,10 @@ public enum SearchStartingPoints {
             }
             // Every photo it tries is its own (review G1): `CoverPhoto` may show any of them.
             shown.formUnion(pictures)
+            // The count word fits what the tile finds (I-12): "2.425 Videos" for nothing but videos.
+            let videos = found.ids.allSatisfy(videoIDs.contains)
             chosen.append(SearchStartingPoint(
-                suggestion: SearchSuggestion(completion: words, label: words, kind: candidate.kind, count: found.ids.count),
+                suggestion: SearchSuggestion(completion: words, label: words, kind: candidate.kind, count: found.ids.count, videos: videos),
                 coverIDs: pictures))
         }
         // Places first, then the trip, the year, topics and kinds; in the order chosen within each.

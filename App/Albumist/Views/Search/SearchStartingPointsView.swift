@@ -30,8 +30,9 @@ struct SearchStartingPointGrid: View {
 }
 
 /// One starting point: its photo with the round corners of an album tile, the name below it and
-/// the number of photos the search finds in the note grey. For assistive technologies one
-/// button: the name, the count as its value ("Rom", "15 Fotos").
+/// the number of photos the search finds in the note grey, "Videos" when it finds nothing else
+/// (I-12). For assistive technologies one button: the name, the count as its value ("Rom",
+/// "15 Fotos").
 struct SearchStartingPointTile: View {
     let point: SearchStartingPoint
     let action: @MainActor () -> Void
@@ -54,7 +55,7 @@ struct SearchStartingPointTile: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .compactLineLimit(2)
-                    Text("\(suggestion.count) \(suggestion.count.formatted()) Fotos")
+                    SearchView.count(suggestion.count, videos: suggestion.videos)
                         .font(.footnote)
                         .foregroundStyle(.noteText)
                         .monospacedDigit()
@@ -69,7 +70,7 @@ struct SearchStartingPointTile: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: suggestion.label))
-        .accessibilityValue(Text("\(suggestion.count) \(suggestion.count.formatted()) Fotos"))
+        .accessibilityValue(SearchView.count(suggestion.count, videos: suggestion.videos))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("search.example")
     }

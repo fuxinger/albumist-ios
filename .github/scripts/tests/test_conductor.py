@@ -266,6 +266,28 @@ class ClockTests(unittest.TestCase):
         self.assertEqual(conductor.iso(checked), "2026-12-02T05:59:00Z")
         self.assertIn("nightly.yml", [w for w, _, _ in github.started])
 
+    def test_a_window_that_closes_while_the_runs_are_unreadable_is_reported_once(self):
+        # B-R4-05 (2.12.2026): the daily build's window (until 09:30) closes while the run list cannot be read; before,
+        # since moved past it and its gap was never reported. Now once, as soon as the list answers again (09:45).
+        runs = self.night_done("2026-12-01")
+        del runs["daily-build.yml"]
+        readable = FakeGitHub(FakeClock("2026-12-01T09:20:00Z"), runs).reader
+
+        def reader(created_after):
+            if created_after + dt.timedelta(days=2) < t("2026-12-01T09:45:00Z"):
+                def runs_of(workflow):
+                    raise conductor.ApiError("GET runs: HTTP Error 502")
+                return runs_of
+            return readable(created_after)
+        checked, problems, github, _, said = hop("2026-12-01T09:20:00Z", since="2026-12-01T09:19:00Z", runs=runs,
+                                                 reader=reader, hop_minutes=60)
+        text = "\n".join(said)
+        self.assertIn("CONDUCTOR_UNKNOWN daily-build.yml", text)
+        self.assertEqual(text.count("::error::CONDUCTOR_MISSED daily-build.yml slot=2026-12-01T03:30:00Z"), 1)
+        self.assertEqual(problems, 1)
+        self.assertEqual(github.started, [])
+        self.assertEqual(conductor.iso(checked), "2026-12-01T10:20:00Z")
+
     @staticmethod
     def night_done(day, but=()):
         """Runs for every slot of the night before `day` (by the clock, on time)."""

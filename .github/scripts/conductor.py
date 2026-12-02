@@ -258,7 +258,8 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
         try:
             runs_of = reader(now - dt.timedelta(days=2))
             late_started = False
-            for action, slot, moment, detail in decide(now, since, runs_of):
+            actions = decide(now, since, runs_of)
+            for action, slot, moment, detail in actions:
                 key = (slot.workflow, moment)
                 if action == "start" and key in started:
                     continue
@@ -290,7 +291,10 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                     say(f"::warning::CONDUCTOR_UNKNOWN {slot.workflow} slot={iso(moment)}: {detail}")
                 else:
                     say(f"CONDUCTOR_DONE {slot.workflow} slot={iso(moment)}: {detail}")
-            since = now
+            # B-R4-05 (2.12.2026): a window that closed while its runs could not be read ("unknown") is looked at again;
+            # since never moves past its end, so its gap is still reported, once, when the run list answers.
+            since = min([now] + [moment + dt.timedelta(minutes=slot.late, seconds=-1)
+                                 for action, slot, moment, _ in actions if action == "unknown"])
             warn_only = False
         except Exception as error:  # noqa: BLE001 - the clock must never end early (R1 (2))
             problems += 1

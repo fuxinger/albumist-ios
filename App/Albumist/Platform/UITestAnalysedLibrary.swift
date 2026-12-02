@@ -141,7 +141,8 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 
 /// The library on this simulator against the table (`DemoAnalysis.Table.coverage`), once the demo
 /// library is there in a launch with the argument: every photo with a demo file name is an entry
-/// and every entry is in Photos once, so a seed that drifted from the table ends the app (red).
+/// and every entry is in Photos, so a seed that drifted from the table ends the app (red). A photo
+/// that is there twice it does not see (second review of A100 1a-1c, round 2, N2; `count` does).
 /// Only the photos whose capture date is one of the table's are read with their file names.
 ///
 /// Its steps go into the UI test's watch file (`UITestLifecycle.demoSteps`): begun, the photos
@@ -185,9 +186,11 @@ enum AnalysedLibraryCheck {
     /// The photos at the table's capture dates, in every launch with the analysed library that does
     /// not run the whole check (`run`, once per run): "demo-count-<photos>-of-<entries>" in the watch
     /// file. A seed that a test's end broke off is written again from its start by the next launch,
-    /// and its photos are then in Photos twice; since A100 1a only the whole check saw that (second
-    /// review of 1a-1c, K5). Fast: no file names are read. Reported only, until a full run shows that
-    /// both numbers match in every group (docs/TEST_PLAN.md, "Einmal je Lauf").
+    /// and its photos are then in Photos twice. The whole check never saw that (its entries are a
+    /// set); this count is the first that does: 240 of 240 as written, more with a batch twice
+    /// (second review of 1a-1c, K5, and its round 2, N2). Fast: no file names are read. Started
+    /// without waiting for it (N1). Reported only, until a full run shows that both numbers match
+    /// in every group (docs/TEST_PLAN.md, "Einmal je Lauf").
     static func count(_ table: DemoAnalysis.Table) async {
         let found = await Task.detached(priority: .utility) { () -> Int in
             let seconds = Set(table.entries.map { Int($0.date.timeIntervalSince1970.rounded()) })

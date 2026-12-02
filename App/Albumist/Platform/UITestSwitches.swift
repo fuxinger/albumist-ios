@@ -283,9 +283,10 @@ extension UITestSupport {
         if checksDemoLibrary, !emptyLibrary, seededBefore {
             await AnalysedLibraryCheck.run(DemoLibrary.analysisTable())
         }
-        // The other launches with the analysed library count the photos only (K5 of its second review).
+        // The other launches with the analysed library count the photos only (K5 of its second review),
+        // without waiting for the count (it only reports; second review of 1a-1c, round 2, N1).
         if analysedLibrary, !checksDemoLibrary, !emptyLibrary, seededBefore {
-            await AnalysedLibraryCheck.count(DemoLibrary.analysisTable())
+            Task { await AnalysedLibraryCheck.count(DemoLibrary.analysisTable()) }
         }
         if largeLibrary > 0, createsOnly {
             let added = await LargeLibrary.createIfNeeded(count: largeLibrary, marker: createMarker)

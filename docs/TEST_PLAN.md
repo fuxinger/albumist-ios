@@ -580,7 +580,7 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   Kontextmenü, Willkommen ohne Zugriff, leere Mediathek, Menü der Karte). Werte, die direkt nach dem Warten gelesen
   werden (Zahl der Reisen, Trefferzahl der Suche), bekommen ihre eigene kurze Frist (M2). Die festen Pausen
   bleiben: 53 mit fester Länge (93,5 s, wenn jede einmal läuft), eine berechnete (höchstens 5 s), 18
-  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 36 s; eine davon vor fünf Bildschirmfotos der Karte, die
+  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 37 s; eine davon vor fünf Bildschirmfotos der Karte, die
   ihre Animationen behält: eine Sekunde nach dem Beginn des Wartens, K4), 12 Takte von Abfragen. Jede nennt ihren
   Grund („pacing:“), und keine steht für einen Zustand, den ein Element zeigt (Ein- und Ausblenden, Kacheln der
   Karte, Bilder, Zeit nach dem Ende des Prozesses, die Zeit, die ein Tipp hat, um irgendwohin zu führen, der Takt
@@ -648,8 +648,11 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   die Ablehnung sie beendet (K2), sofort ohne Wachdatei (sie fehlt, wenn `demoLibraryCreated` an seiner Zeitgrenze
   berichtet hat; K6), sonst nach 900 s. Die übrigen Starts mit der analysierten Mediathek zählen nur die Fotos an
   den Aufnahmedaten der Tabelle, ohne Dateinamen (`AnalysedLibraryCheck.count`, `demo-count-N-of-240`): Ein Anlegen,
-  das ein Testende abbrach, schreibt der nächste Start von vorn, und die Fotos stehen doppelt in Fotos (K5). Nur
-  gemeldet; Ziel: hart (die App endet), sobald ein voller Lauf in jeder Gruppe dieselben Zahlen zeigt.
+  das ein Testende abbrach, schreibt der nächste Start von vorn, und die Fotos stehen doppelt in Fotos (K5). Die
+  ganze Prüfung sieht das nicht (ihre gefundenen Einträge sind eine Menge), die Zählung schon: 240 von 240 bei
+  richtiger Mediathek, mehr mit einem doppelten Stapel (Runde 2, N2). Sie startet nach dem Start der Analyse,
+  ohne dass das Anlegen auf sie wartet (N1: ihre Dauer unter Last ist ungemessen). Nur gemeldet; Ziel: hart
+  (die App endet), sobald ein voller Lauf in jeder Gruppe dieselben Zahlen zeigt.
   Was sie vergleicht (Code des Anlegens, Tabelle, PhotoKit der festen Laufzeit), ist auf jedem
   Simulator eines Laufs gleich; Stempel und `Table.required` bleiben in jedem Start. Vorher lief sie in
   jedem Start mit Schalter: im UI-Lauf 46775196128 442 s des Anlegens in contrast (Job 143107516717),
@@ -690,7 +693,8 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   unanalysiert: kein späterer Start holt die Analyse nach (UI-Läufe starten keine Analyse von selbst, Startregel
   `AnalysisRunEndTests.theAppStartsByThisRule`), und die nächste Vorbereitung wartet umsonst (Nachtlauf 46722226192:
   test11 900 s). Davor schützen nur die 900 s; ob sie nachts reichen, ist nicht belegt. Seit A100 1a betrifft das nur
-  noch den ersten Start der Gruppe contrast: sonst folgt die Analyse dem Anlegen ohne Prüfung dazwischen.
+  noch den ersten Start der Gruppe contrast: sonst folgt die Analyse dem Anlegen ohne Prüfung dazwischen (die
+  Zählung startet erst danach und wird nicht abgewartet, Zweitprüfung 1a–1c, Runde 2, N1).
 
 ## S5: Bildtests statt Barrierefreiheits-Rundgang (29.11.2026)
 

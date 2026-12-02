@@ -135,9 +135,24 @@ struct AnalysedLibrarySourceTests {
         // ... and every count of the photos at the table's dates asks for the other side of it.
         let counts = try Self.conditionedCalls(of: "AnalysedLibraryCheck.count(")
         let others = ["App/Albumist/Platform/DemoLibrary.swift: if UITestSupport.analysedLibrary, !UITestSupport.checksDemoLibrary "
-                      + "{ await AnalysedLibraryCheck.count(Self.analysisTable()) }",
+                      + "{ Task { await AnalysedLibraryCheck.count(Self.analysisTable()) } }",
                       "App/Albumist/Platform/UITestSwitches.swift: if analysedLibrary, !checksDemoLibrary, !emptyLibrary, seededBefore {"]
         #expect(counts == others, "\(counts)")
+        // The count only reports: nothing waits for it, and after a seed it starts once the analysis runs, so
+        // nothing stands between the seed and the analysis (BEFUNDE Z44; second review of 1a-1c, round 2, N1).
+        var awaited: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist") {
+            let code = AppSource.code(try AppSource.read(file))
+            let bare = code.components(separatedBy: "await AnalysedLibraryCheck.count(").count
+                - code.components(separatedBy: "Task { await AnalysedLibraryCheck.count(").count
+            if bare != 0 { awaited.append(file + " (\(bare) awaited)") }
+        }
+        #expect(awaited.isEmpty, "\(awaited)")
+        let seed = AppSource.code(try #require(AppSource.body(of: "func seed(then model:",
+                                                              in: try AppSource.read("App/Albumist/Platform/DemoLibrary.swift"))))
+        let start = try #require(seed.range(of: "model.startAnalysis(cause: .tap)"))
+        let count = try #require(seed.range(of: "AnalysedLibraryCheck.count("))
+        #expect(start.upperBound < count.lowerBound, "the count after a seed starts before the analysis")
     }
 
     /// Each line of the app that calls `call`, with the condition it stands under: the line itself when it

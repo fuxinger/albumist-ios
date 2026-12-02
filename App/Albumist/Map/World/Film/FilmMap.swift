@@ -134,19 +134,13 @@ final class FilmMap: NSObject {
     }
 
     /// The part of the map where `leg`'s line changes as its end moves from `from` to `to` (shares of the way), with room
-    /// for the line's width and round end seen from `distance` metres; nil where that is not one piece of the flat map
-    /// (across the date line), and the whole line is drawn again.
+    /// for the line's width and round end seen from `distance` metres. Worked out from the same points as the line, with
+    /// their longitudes beyond 180° across the date line (`FilmRoute.Leg.stretch`): it lies where the line lies. Nil
+    /// where that would span half the flat map: the whole line is drawn again.
     static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
-        let start = min(from, to), end = max(from, to)
-        let count = leg.points.count
-        var points = [leg.point(along: start), leg.point(along: end)]
-        for index in 0..<count {
-            let share = Double(index) / Double(count - 1)
-            if share > start, share < end { points.append(leg.points[index]) }
-        }
+        let points = leg.stretch(from: from, to: to)
         var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
         for point in points {
-            guard abs(point.longitude) <= 180 else { return nil }
             let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
             low = (min(low.x, mapPoint.x), min(low.y, mapPoint.y))
             high = (max(high.x, mapPoint.x), max(high.y, mapPoint.y))

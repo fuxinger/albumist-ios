@@ -15,9 +15,11 @@ import AlbumistCore
 /// Worked out ahead, as a pure function of the film's time (`frame(at:)`), so it can be tested on Linux and paused,
 /// and the app only draws what it says, frame by frame:
 /// - The camera flies each leg along the path of van Wijk and Nuij (`FlightPath`), looking along the leg, high enough
-///   that both ends are in view at the top (blind check 6, S1). It never turns while the map shows: turns happen under
-///   the full-screen photos. A flight that gets farther than Apple's globe border looks north all the way
-///   (`FilmLens.headingLimit`): Apple turns the picture there at once.
+///   that both ends are in view at the top (blind check 6, S1). The big turns happen under the full-screen photos;
+///   while the map shows, it turns only a little and slowly as it comes down to a stop, towards where the trip goes on
+///   (`landingTurn`, Fuchs 2.12.2026: "bei einem stop etwas schräg Richtung Wegstrecke blicken"). A flight that gets
+///   farther than Apple's globe border looks north all the way (`FilmLens.headingLimit`): Apple turns the picture there
+///   at once.
 /// - The line's end is the point the camera looks at while it rises, and runs on to the next stop only near the top,
 ///   where that stop is in view (Fuchs 2.12.2026: "Der Orange Strich sollte nie schneller als die Kammera sein").
 /// - While the cover or a photo hides the map, the app takes the hidden map through the next flight's views

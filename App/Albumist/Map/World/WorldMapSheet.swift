@@ -11,6 +11,8 @@ import AlbumistMap
 struct WorldMapSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     let data: WorldMapData
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
@@ -24,6 +26,8 @@ struct WorldMapSheet: View {
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
     @State private var viewing: PhotoViewer.Start?
     @State private var countryPhotos: CountryCode?
+    /// Whether the sheet stands at its full height: pulled up there (it starts low).
+    @State private var isUp = false
 
     struct CountryCode: Identifiable { let id: String }
 
@@ -51,11 +55,11 @@ struct WorldMapSheet: View {
         // The map's own heights (`SheetSizeSourceTests.mapsOwn`): it stays up at 42 % like Apple
         // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view. At the
         // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
-        .presentationDetents([lowHeight, .large])
+        .presentationDetents([lowHeight, .large], selection: height)
         .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
-        // Pulled up anywhere, the sheet grows to the top first and only then scrolls, as Apple Maps' sheet (Fuchs'
-        // iPhone, 2.12.2026, I-06: "lässt sich nicht ziehen"; on the Mac a pull on the sheet scrolled the list in the
-        // low sheet and never grew it, Mac proof 46836403166; `WorldMapUITests.sheetMoves`).
+        // Apple's way for a sheet that grows before its list scrolls (Fuchs' iPhone, 2.12.2026, I-06: "lässt sich
+        // nicht ziehen"). On its own it did not do it here: on the Mac (proofs 46836403166 and 46935504623) and on
+        // Fuchs' iPhone a pull on the list scrolled it in the low sheet; the low list does not scroll (`sheetContent`).
         .presentationContentInteraction(.resizes)
         // Solid, not iOS 26's see-through glass: on glass the sheet took the blue of the sea, and
         // "11 Länder, 12 Reisen", "Alle Länder als Liste" and "Oktober 2024 · 16 Fotos" fell below
@@ -75,6 +79,9 @@ struct WorldMapSheet: View {
     /// list, outside it: pulled there, the sheet grows and goes back down as by its grabber (Fuchs' iPhone, 2.12.2026,
     /// 18:15: "nur wenn ich ganz genau den kleinen Schieber erwische"). Before, all of it was one list, and a pull
     /// anywhere on it went to the list, also with `.resizes` (I-06): only the grabber above the list moved the sheet.
+    /// While the sheet is low its list does not scroll either, so a pull on a trip moves the sheet too, as in Apple Maps;
+    /// at its full height the list scrolls (Mac proof 46935504623: in the low sheet a pull on a trip scrolled the list and
+    /// left the sheet low). With VoiceOver or Switch Control it always scrolls: they move through the list by scrolling.
     /// At the accessibility text sizes the head can be taller than the sheet's low height (S-38): there it scrolls with
     /// the list as before, and the grabber moves the sheet.
     @ViewBuilder private var sheetContent: some View {
@@ -100,6 +107,7 @@ struct WorldMapSheet: View {
                         .padding(.bottom, Theme.Spacing.xl)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollDisabled(!isUp && !voiceOver && !switchControl)
             }
         }
     }
@@ -358,6 +366,11 @@ extension WorldMapSheet {
 private extension WorldMapSheet {
     /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
     var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
+
+    /// The sheet's height as the system moves it: low or full (`isUp`), the low one as the text size has it now.
+    var height: Binding<PresentationDetent> {
+        Binding(get: { isUp ? .large : lowHeight }, set: { isUp = $0 == .large })
+    }
 
     /// The one main button of a part of the sheet.
     func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {

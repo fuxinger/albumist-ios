@@ -96,9 +96,10 @@ extension TripFlightTests {
             return camera
         }
 
-        /// Points under the middle at which the map draws `point` on its ground through `camera`.
-        func below(_ point: GeoCoordinate, camera: FilmCamera) -> Double? {
-            flight.lens.project(point, height: ground(point), camera: camera).map { $0.y - flight.lens.height / 2 }
+        /// Points under the middle at which the map draws `point` on its ground through `camera` (`atSea`: a marker it
+        /// has not lifted onto its ground yet).
+        func below(_ point: GeoCoordinate, camera: FilmCamera, atSea: Bool = false) -> Double? {
+            flight.lens.project(point, height: atSea ? 0 : ground(point), camera: camera).map { $0.y - flight.lens.height / 2 }
         }
     }
 
@@ -121,8 +122,10 @@ extension TripFlightTests {
     /// Plays `flight` against `apple` at 60 frames a second, the map drawing each new picture in `seconds`
     /// (`FilmPlaybackTests.SlowMap`), as `FilmPlayer` does: under the cover the app measures the stop's marker
     /// (`FilmPlayback.measureAim`), and with `follows`, while the map shows the film's camera, the point it looks at
-    /// (`FilmPlayback.measureFocus`), each through the camera the map took for the frame before.
-    static func playFlying(_ flight: TripFlight, apple: FlyingMap, follows: Bool = true, seconds: Double = 0.4) -> Flown {
+    /// (`FilmPlayback.measureFocus`), each through the camera the map took for the frame before; `atSea` says when (film
+    /// time) the map draws the point the camera looks at still at sea level.
+    static func playFlying(_ flight: TripFlight, apple: FlyingMap, follows: Bool = true, seconds: Double = 0.4,
+                           atSea: (Double) -> Bool = { _ in false }) -> Flown {
         let lens = flight.lens, descending = flights(flight).filter { $0.role != .rise }
         var flown = Flown(playback: FilmPlayback(flight))
         var map = FilmPlaybackTests.SlowMap(seconds: seconds)
@@ -137,7 +140,8 @@ extension TripFlightTests {
                flown.playback.measureAim(stop: stop, below: below, height: lens.height, at: now) {
                 drawn = false
             }
-            if follows, flyingSince != nil, let below = apple.below(film.center, camera: taken), abs(below) <= lens.height / 2 {
+            if follows, flyingSince != nil, let below = apple.below(film.center, camera: taken, atSea: atSea(flown.playback.time)),
+               abs(below) <= lens.height / 2 {
                 flown.playback.measureFocus(below: below, height: lens.height)
             }
             let before = flown.playback.time, extra = flown.playback.follow.extra, wasFollowing = flown.playback.follow.isFollowing
@@ -201,8 +205,9 @@ extension TripFlightTests {
                 let worst = flown.descents.max { abs($0.below) < abs($1.below) }
                 #expect(off.isSudden || flown.descents.count > 100 && worst.map { abs($0.below) < 0.06 * lens.height } ?? false,
                         "\(label): \(Int(worst?.below ?? 0)) points off at \(worst?.t ?? 0) s")
-                // Never faster than a quarter of the screen a second, never a jump, never beyond Apple's tilt.
-                #expect(flown.steepest <= FilmFollow.fastestSlide * lens.height / 60 + 1e-6, "\(label): \(flown.steepest) points in a frame")
+                // Never faster than a quarter of the screen a second (second check 2.12.2026, K2: not the constant against
+                // itself), never a jump, never beyond Apple's tilt.
+                #expect(flown.steepest <= 0.25 * lens.height / 60, "\(label): \(flown.steepest) points in a frame")
                 #expect(flown.jumps.isEmpty, "\(label): the picture jumps at \(flown.jumps.prefix(3)) s")
             }
             // Without the correction the same map leaves the stops far off (the test gap of the seventh proof).
@@ -223,7 +228,7 @@ extension TripFlightTests {
                 let apple = FlyingMap(flight: flight, off: off, smoothing: 0)
                 let flown = Self.playFlying(flight, apple: apple), plain = Self.playFlying(flight, apple: apple, follows: false)
                 #expect(flown.playback.isFinished && flown.jumps.isEmpty && flown.corrected > 0, "\(off)")
-                #expect(flown.steepest <= FilmFollow.fastestSlide * flight.lens.height / 60 + 1e-6, "\(off)")
+                #expect(flown.steepest <= 0.25 * flight.lens.height / 60, "\(off)")
                 for (index, spot) in flown.landings {
                     let before = plain.landings[index].map { abs($0.y - flight.lens.height / 2) } ?? 0
                     #expect(abs(spot.y - flight.lens.height / 2) <= before + 0.5, "\(off): stop \(index) \(spot.y), without \(before)")
@@ -238,6 +243,35 @@ extension TripFlightTests {
         follow.measured(below: -200, height: 810)
         for frame in 0...600 { _ = follow.advance(to: Double(frame) / 60, camera: camera, height: 810) }
         #expect(follow.readings == 1 && abs(follow.extra + FilmFollow.largestExtra) < 1)
+    }
+
+    /// The map may draw a marker at sea level before it lifts it onto its ground (`FilmAim`, N2). The point the camera
+    /// looks at, read then, gives Apple's height plus the ground's (second check 2.12.2026, M1: such a marker in the last
+    /// 1.5 s before a landing put a stop at 2,500 m 473 to 661 points off the middle). Test gap: no test drew it low. Low
+    /// for a third of a second in the middle of each flight and the last 1.5 s before each landing.
+    @Test("A marker drawn at sea level for a moment moves nothing: each stop of the Mac proof's trip still lands in the middle",
+          arguments: [30.0, 300])
+    func aMarkerAtSeaLevelIsNotTaken(km: Double) {
+        let flight = TripFlight(stops: Self.proofPlaces(km), home: km <= 300 ? Self.home : nil)
+        let low = Self.flights(flight).flatMap { leg in
+            let middle = leg.start + 0.5 * leg.duration
+            return [middle...(middle + 0.3), (leg.end - 1.5)...leg.end]
+        }
+        for off in [Off.steady(-1_000), .steady(300), .growing(-1_200)] {
+            let apple = FlyingMap(flight: flight, off: off, still: [0, 160, -353])
+            let flown = Self.playFlying(flight, apple: apple) { time in low.contains { $0.contains(time) } }
+            #expect(flown.playback.isFinished && flown.landings.count == flight.visits.count, "\(km) km, \(off)")
+            // While the marker is low the correction holds its last reading: within 2 % of the screen also when Apple's
+            // height still grows then (taken, the low marker put each stop 280 to 590 points off).
+            for (index, spot) in flown.landings.sorted(by: { $0.key < $1.key }) {
+                #expect(abs(spot.y - flight.lens.height / 2) < 0.02 * flight.lens.height, "\(km) km, \(off): stop \(index) at \(Int(spot.y))")
+            }
+        }
+        // A reading a stop's height above the last one is not taken; Apple's own change, or one on low ground, is.
+        #expect(FilmFollow.atSea(1_400, after: -1_000, ground: 2_500))
+        #expect(!FilmFollow.atSea(-740, after: -1_000, ground: 2_500))
+        #expect(!FilmFollow.atSea(1_400, after: nil, ground: 2_500))
+        #expect(!FilmFollow.atSea(-700, after: -1_000, ground: 300))
     }
 
     @Test("Without readings, and in the calm version, the map gets the camera as before; a map that aims right gets almost none")

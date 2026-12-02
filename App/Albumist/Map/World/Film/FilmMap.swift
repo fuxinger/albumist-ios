@@ -137,12 +137,12 @@ final class FilmMap: NSObject {
     /// for the line's width and round end seen from `distance` metres; nil where that is not one piece of the flat map
     /// (across the date line), and the whole line is drawn again.
     static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
-        let low = min(from, to), high = max(from, to)
+        let start = min(from, to), end = max(from, to)
         let count = leg.points.count
-        var points = [leg.point(along: low), leg.point(along: high)]
+        var points = [leg.point(along: start), leg.point(along: end)]
         for index in 0..<count {
             let share = Double(index) / Double(count - 1)
-            if share > low, share < high { points.append(leg.points[index]) }
+            if share > start, share < end { points.append(leg.points[index]) }
         }
         var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
         for point in points {

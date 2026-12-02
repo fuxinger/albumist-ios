@@ -135,12 +135,18 @@ struct LaunchTextsTests {
     @Test func websiteNamesTheMapImages() throws {
         let de = try Self.flat("website/pages/de/datenschutz.html")
         #expect(de.contains("<h3>2.4 Karte „Deine Welt“ (abschaltbar)</h3>"))
-        #expect(de.contains("Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt."))
+        #expect(de.contains("Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."))
         #expect(de.contains("Die Karte folgt demselben Schalter wie die Ortsnamen"))
         let en = try Self.flat("website/pages/en/privacy.html")
         #expect(en.contains("<h3>2.4 The “Your World” map (can be turned off)</h3>"))
-        #expect(en.contains("The “Your World” map loads its map images from Apple, only for the area it’s showing."))
+        #expect(en.contains("The “Your World” map loads its map images from Apple, only for the areas it shows."))
         #expect(en.contains("The map follows the same setting as place names"))
-        #expect(try Self.flat("docs/PRIVACY.md").contains("Die Karte lädt ihre Kartenbilder von Apple"))
+        let privacy = try Self.flat("docs/PRIVACY.md")
+        #expect(privacy.contains("Die Karte lädt ihre Kartenbilder von Apple"))
+        // The film loads the next flight's areas early, under the title card too (second check 2.12.2026, K7: the website
+        // said "the area it's showing" and named only the photo).
+        #expect(de.contains("die Ausschnitte des nächsten Flugs lädt er schon verdeckt, unter dem Vorspann und während ein Foto"))
+        #expect(en.contains("it loads the areas of the next flight ahead of time, hidden under the title card and while a photo"))
+        #expect(privacy.contains("unter dem Vorspann") && !privacy.contains("den sie gerade zeigt"))
     }
 }

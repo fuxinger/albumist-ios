@@ -11,8 +11,12 @@ import AlbumistTestSupport
 struct WorldMapPhotosSourceTests {
     @Test func theFilmAndTheListShowTheBestPhotos() throws {
         let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
-        #expect(film.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: 1).first }"))
+        // The best first; the next when Photos no longer has one on the iPhone (second check 2.12.2026, K1).
+        #expect(film.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
         #expect(!film.contains("photos(ofPlaces:"))
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
+        let load = try #require(AppSource.body(of: "private func load", in: pictures))
+        #expect(load.contains("self.choice[stop] = index + 1") && load.contains("self.unanswered.insert(stop)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
         #expect(sheet.contains("data.photos(trip).preview.first"))
@@ -39,13 +43,20 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains("let now = link.targetTimestamp"))
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
         // Linux against a slow map), given whether Apple's map has drawn the camera it was given last.
-        #expect(tick.contains("let frame = playback.frame(at: now, drawn: map.isDrawnForView)"))
+        #expect(tick.contains("var drawn = map.isDrawnForView"))
+        #expect(tick.contains("let frame = playback.frame(at: now, drawn: drawn)"))
+        // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
+        // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
+        #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
+        #expect(tick.contains("if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {"))
+        #expect(tick.contains("drawn = false") && tick.contains("map.aim = playback.aim"))
         #expect(tick.contains("show(frame, screenTime: now)"))
         // The report counts the frames from the film's start on, not while building the map holds the screen.
         #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))
+        #expect(map.contains("let camera = aim.apple(film)"), "the map gets the film's camera as Apple aims")
         #expect(map.contains("isDrawn = fullyRendered"))
         #expect(map.contains("renderer.strokeEnd = CGFloat(share)"))
         #expect(map.contains("view.isUserInteractionEnabled = false"))
@@ -62,6 +73,88 @@ struct WorldMapFilmSourceTests {
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))
+    }
+
+    /// Second check, 2.12.2026 (K11): "Nochmal" for a trip that is gone or no film any more (a new analysis meanwhile)
+    /// goes back to the map instead of leaving the film's last picture standing still.
+    @Test func againWithoutTheTripGoesBackToTheMap() throws {
+        let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
+        #expect(world.contains("if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }"))
+    }
+
+    /// Acceptance list point 14: Anhalten and Schließen are there from the tap on. In the fourth recording the pause
+    /// button came only once the film was worked out; paused before, the film starts paused (`FilmTimeline`, tested on
+    /// Linux: the pause does not count toward the title card).
+    @Test func theFilmCanBePausedFromTheTapOn() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)"))
+        let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
+        #expect(controls.contains("pause(running: !pausedEarly, action: onEarlyPause)"))
+        #expect(controls.contains("pause(running: player.isRunning)"))
+        let prepare = try #require(AppSource.body(of: "private func prepare", in: view))
+        #expect(prepare.contains("titleSince: titleSince + pausedEarlyFor"))
+        #expect(prepare.contains("made.pause(at: pausedEarly)"))
+        let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
+        #expect(player.contains("playback.pause(at: now)") && player.contains("playback.resume(at: CACurrentMediaTime())"))
+    }
+
+    /// Second check, 2.12.2026 (M4, K3, K10): the titles stop growing where they still fit the screen (drawn in each size
+    /// by `ScreenImageTests.filmTitlesFitTheScreen` on the Mac), their band and the wash under a photo's name darken with
+    /// Increase Contrast, and the paused film says "Fortsetzen" ("Resume"), not the "Weiter" ("Continue") of a step.
+    @Test func theFilmsWordsStayReadable() throws {
+        let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
+        let card = try #require(AppSource.body(of: ["struct FilmTitleCard", "var body"], in: titles))
+        #expect(card.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
+        let end = try #require(AppSource.body(of: ["struct FilmEndCard", "var body"], in: titles))
+        #expect(end.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
+        #expect(end.contains("let band = contrast == .increased ? 0.85 : 0.7"))
+        #expect(end.contains(".padding(.top, typeSize.isAccessibilitySize ? 48 : 120)"))
+        let facts = try #require(AppSource.body(of: ["struct FilmFactsRow", "private func item"], in: titles))
+        #expect(facts.contains("typeSize.isAccessibilitySize ? Font.title3 : Font.title"))
+        #expect(facts.contains("FilmStyle.warmWhite.opacity(contrast == .increased ? 1 : 0.75)"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        let photo = try #require(AppSource.body(of: ["struct FilmPhotoContent", "var body"], in: view))
+        #expect(photo.contains("increased ? 0.6 : 0.45") && photo.contains("increased ? 0.8 : 0.7"))
+        let words = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"), keepStrings: true)
+        let controls = try #require(AppSource.body(of: ["struct FilmControls", "private func pause"], in: words))
+        #expect(controls.contains("Text(\"Fortsetzen\")") && !controls.contains("Text(\"Weiter\")"))
+    }
+
+    /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when
+    /// "Nochmal" and "Fertig" come it moves to the closing titles, before the pause button goes.
+    @Test func theFilmSpeaksEachPlaceAndItsEnd() throws {
+        let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
+        let caption = try #require(AppSource.body(of: ["struct Caption", "var spoken"], in: player))
+        #expect(caption.contains("detail.isEmpty ? place :"))
+        let announce = try #require(AppSource.body(of: "private func announce", in: player))
+        #expect(announce.contains("captions[photo.stop].spoken"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        let layer = try #require(AppSource.body(of: ["struct FilmPhotoLayer", "private func caption"], in: view))
+        #expect(layer.contains("player.captions[stop].spoken"))
+        let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
+        let end = try #require(AppSource.body(of: ["struct FilmEndCard", "var body"], in: titles))
+        #expect(end.contains(".accessibilityFocused($titlesFocused)"))
+        #expect(end.contains(".onChange(of: buttons >= 0.5)") && end.contains("if shown { titlesFocused = true }"))
+    }
+
+    /// Second check, 2.12.2026 (K9): what the Mac proof notes (where the camera looks, to five decimals), the map's
+    /// helpers for it and the proof's own film are only in the test build; the app built for the iPhone has none of it.
+    @Test func theProofsNotesAreOnlyInTheTestBuild() throws {
+        let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged"],
+                     "TripFlightView": ["var log", "made.log", "init(title:"],
+                     "FilmMap": ["groundPoint(", "logoFrames("]]
+        var found = 0
+        for (file, words) in words {
+            let source = try AppSource.read("App/Albumist/Map/World/Film/\(file).swift")
+            let debug = ReleaseBuildDiagnosticCallsTests.debugOnlyLines(source)
+            for (index, line) in AppSource.code(source, keepStrings: true).components(separatedBy: "\n").enumerated() {
+                for word in words where line.contains(word) {
+                    found += 1
+                    #expect(debug.contains(index + 1), "\(file):\(index + 1): \(word) outside #if DEBUG")
+                }
+            }
+        }
+        #expect(found >= 20)
     }
 
     @Test func thePhotosComeOnlyFromTheIPhone() throws {
@@ -86,6 +179,18 @@ struct WorldMapSheetReadableSourceTests {
         #expect(sheet.contains(".fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42)"))
         let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
         #expect(row.contains("WorldMapText.rowDetail(trip)"), "the trip's time once, not in its name and again under it")
+    }
+
+    /// Second check, 2.12.2026 (M3): the list said "Kyoto, Oktober 2024" once (I-14), but a tap on it opened the trip
+    /// with "Oktober 2024 · 312 Fotos" under the same name; a place without a name of its own is called by the trip's.
+    @Test func theTripAndItsPlacesSayTheTimeOnce() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
+        let trip = try #require(AppSource.body(of: "private func tripView", in: sheet))
+        #expect(trip.contains("header(trip.title, WorldMapText.rowDetail(trip), closable: true)"))
+        let place = try #require(AppSource.body(of: "private func placeView", in: sheet))
+        #expect(place.contains("let name = WorldMapText.placeName(trip, index)"))
+        #expect(place.contains("WorldMapText.rowDetail(title: name,") && place.contains("header(name, subtitle, closable: true)"))
+        #expect(!sheet.contains("[WorldMapText.when(trip.geometry)"), "the time joined to the photos without a look at the name")
     }
 
     @Test func thePinsStopGrowingLikeTheMapsOwnNames() throws {

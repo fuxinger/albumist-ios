@@ -266,8 +266,9 @@ final class WorldMapUITests: XCTestCase {
             UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 30)
             shot("w3-film")
             // On the way to the next station: the photo went back into its place (5.9 s after it began to grow, and
-            // up to 3 s longer while the map draws the next view), the camera flies on and the line grows behind it.
-            _ = UITestWait.holds(timeout: 9, interval: 0.5) { false }
+            // up to 4 s longer while the map draws the next view, `FilmTimeline.longestWait`), the camera flies on and
+            // the line grows behind it.
+            _ = UITestWait.holds(timeout: 10, interval: 0.5) { false }
             shot("w3b-film-way")
             // One tap beside the xmark closes the film (I-05): the trip's sheet is back within 15 s, or the test fails.
             tapOffTheSymbol(page("worldmap.film.close"), "close film")

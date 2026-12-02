@@ -10,7 +10,8 @@ public struct FilmPreload: Hashable, Sendable {
     public var start: Double
     /// ... until it shows again (one of `TripFlight.reveals`).
     public var reveal: Double
-    /// In the order the map visits them: the flight's end, its top, the views between, last the view at `reveal`.
+    /// In the order the map visits them: the flight's start, its end, then along the flight, last the start again, the
+    /// view at `reveal`.
     public var views: [FilmCamera]
 
     public init(start: Double, reveal: Double, views: [FilmCamera]) {
@@ -73,14 +74,14 @@ public struct FilmPreloader: Sendable {
             since = now
         } else {
             if let last = lastNow, now - last > Self.standstill { since += now - last }
-            move(now: now, drawn: mapDrawn, left: left)
+            move(now: now, drawn: mapDrawn, left: left, views: views)
         }
         return views[order[step]]
     }
 
     /// On to the next view when the map has drawn this one or it had `longestView`, or to the last one at once when
     /// the film has `lastViewTime` left.
-    private mutating func move(now: Double, drawn mapDrawn: Bool, left: Double?) {
+    private mutating func move(now: Double, drawn mapDrawn: Bool, left: Double?, views: [FilmCamera]) {
         let last = order.count - 1
         guard step < last else { return }
         let shown = now - since
@@ -93,8 +94,10 @@ public struct FilmPreloader: Sendable {
                 drawn += 1
             } else {
                 timedOut += 1
-                // Once more before the last view, if this was its first visit.
-                if order.firstIndex(of: order[step]) == step { order.insert(order[step], at: last) }
+                // Once more before the last view, if this was its first visit and it is not the last view itself.
+                if order.firstIndex(of: order[step]) == step, views[order[step]] != views[order[last]] {
+                    order.insert(order[step], at: last)
+                }
             }
             step += 1
             since = now
@@ -146,9 +149,9 @@ extension TripFlight {
     /// measured on an iPhone), and a photo fills the screen 4.5 s; a flight across a continent needs about ten.
     static let preloadMostViews = 10
 
-    /// The views the hidden map visits before `flight` shows (`FilmPreload`), in that order: its end, its top, the views
-    /// between them from the end back, about `preloadStep` times nearer or farther each (or `preloadAlong` of a view
-    /// along), each exactly the flight's camera there; last its start, the picture at the reveal.
+    /// The views the hidden map visits before `flight` shows (`FilmPreload`), in that order: its start, its end, then
+    /// along the flight about `preloadStep` times nearer or farther each (or `preloadAlong` of a view along) and its
+    /// top, each exactly the flight's camera there; last its start again, the picture at the reveal.
     static func preloadViews(_ flight: FilmFlight) -> [FilmCamera] {
         let samples = max(Int((flight.duration * 30).rounded(.up)), 2)
         let cameras = (0...samples).map { flight.camera(at: flight.start + flight.duration * Double($0) / Double(samples)) }
@@ -184,12 +187,13 @@ extension TripFlight {
             chosen.sort()
         }
         guard chosen.count > 1 else { return [first] }
-        // In the order to visit them: the end, the top, the others from the end back, the start last.
-        let middle = chosen.dropFirst().dropLast().filter { $0 != top }
-        var order = [end]
-        if top != end && top != 0 { order.append(top) }
-        order += middle.reversed()
-        order.append(0)
-        return order.map { cameras[$0] }
+        // In the order to visit them: first the start, the picture the map shows already (while Apple's map is still
+        // being built, the first view it is given stays undrawn longest); then the end, where the camera lands (the
+        // most detailed picture, and where the app fine-tunes the aim at the stop: `FilmAim`); then along the flight
+        // from the start; last the start again, the picture at the reveal. Short of time, the hidden map leaves out
+        // the views it has not reached: those of the way down, which the map has the most time to load on the way.
+        // (The fourth recording: in the order from the end back it left out the climb from home, whose edges showed
+        // blurred for 0.2 s.)
+        return ([0, end] + chosen.dropFirst().dropLast() + [0]).map { cameras[$0] }
     }
 }

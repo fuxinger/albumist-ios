@@ -111,19 +111,31 @@ struct FilmTimelineTests {
         #expect(abs(timeline.time - paused - 1.0 / 60) < 1e-9)
     }
 
-    @Test("Paused while it waits for the map, the wait starts again when it goes on")
-    func pauseWhileWaiting() {
+    /// Second check, 2.12.2026 (M1): a pause while waiting threw the time waited away; it was in no report, and after
+    /// "Fortsetzen" a full 4 s began again.
+    @Test("Paused while it waits for the map, the wait goes on where it stood, the pause not counted")
+    func pauseWhileWaiting() throws {
         var timeline = FilmTimeline(start: 0, end: 30, reveals: [1])
-        _ = Self.run(&timeline, from: 0, seconds: 2) { _ in false }
+        let shown = Self.run(&timeline, from: 0, seconds: 2.5) { _ in false }
         #expect(timeline.isWaiting && timeline.time == 1)
-        timeline.pause()
-        timeline.resume()
-        #expect(!timeline.isWaiting)
-        _ = Self.run(&timeline, from: 10, seconds: 1) { _ in false }
-        #expect(timeline.isWaiting && timeline.time == 1)
-        _ = Self.run(&timeline, from: 11.1, seconds: 0.1) { _ in true }
+        let since = try #require(shown.first { $0.time == 1 }?.now)
+        let paused = try #require(shown.last?.now)
+        timeline.pause(at: paused)
+        timeline.resume(at: 60)
+        #expect(timeline.isWaiting && abs(timeline.waited(at: 60) - (paused - since)) < 1e-9)
+        // The map never draws: the wait ends 4 s after it began, the minute's pause not counted.
+        _ = Self.run(&timeline, from: 60, seconds: FilmTimeline.longestWait) { _ in false }
+        let wait = try #require(timeline.waits.first)
+        #expect(timeline.waits.count == 1 && !wait.mapDrawn && abs(wait.seconds - FilmTimeline.longestWait) < 0.02)
         #expect(!timeline.isWaiting && timeline.time > 1)
-        #expect(timeline.waits.count == 1)
+        // Drawn during the pause: the wait ends at the first frame after it, with the time waited before.
+        var drawn = FilmTimeline(start: 0, end: 30, reveals: [1])
+        _ = Self.run(&drawn, from: 0, seconds: 2.5) { _ in false }
+        drawn.pause(at: 2.5)
+        drawn.resume(at: 60)
+        _ = drawn.advance(to: 60, mapDrawn: true)
+        let first = try #require(drawn.waits.first)
+        #expect(first.mapDrawn && first.seconds < 2 && !drawn.isWaiting)
     }
 
     @Test("The title card stays until the map is drawn, at most ten seconds in all from when it appeared, pauses not counted")
@@ -152,6 +164,38 @@ struct FilmTimelineTests {
         _ = Self.run(&quick, from: 0, seconds: 4) { _ in true }
         #expect(quick.waits.isEmpty && !quick.isUnderTitle)
         #expect(abs(quick.titleSeconds - (2.6 + Self.warm)) < 0.02)
+    }
+
+    /// Acceptance list point 14 ("Anhalten und Schließen sind jederzeit da"): in the fourth recording the pause button
+    /// came only once the film was worked out, a second after the tap. Now it is there from the tap on; a pause before
+    /// the film's first frame must not use up the title card's ten seconds.
+    @Test("Paused before its first frame, the pause does not count toward the title card's ten seconds")
+    func pausedBeforeTheFirstFrame() throws {
+        // The title card appeared at -3; paused at -2, before the film was worked out; going on a minute later.
+        var timeline = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8], titleSince: -3)
+        timeline.pause(at: -2)
+        #expect(!timeline.isRunning && timeline.titleSeconds == 1)
+        _ = Self.run(&timeline, from: 0, seconds: 30) { _ in false }
+        #expect(timeline.time == -2.6 && !timeline.isWarm && timeline.titleSeconds == 1)
+        timeline.resume(at: 60)
+        _ = Self.run(&timeline, from: 60.5, seconds: 5) { _ in false }
+        // 1 s before the pause, 0.5 s until the first frame after it, then 5 s of frames.
+        let left = try #require(timeline.waitLeft(at: 65.5))
+        #expect(abs(left - (FilmTimeline.longestTitle - 6.5)) < 0.02)
+        // The map never draws: the film shows it 10 s of title card in all after the card appeared, the minute not counted.
+        let shown = Self.run(&timeline, from: 65.5 + 1.0 / 60, seconds: 5) { _ in false }
+        let revealed = try #require(shown.first { $0.time > 0 })
+        #expect(abs(revealed.now - 69) < 0.05)
+        #expect(timeline.waits.count == 1 && !timeline.isUnderTitle)
+
+        // Paused and going on again before the first frame: only the time it stood still is left out.
+        var twice = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8], titleSince: 0)
+        twice.pause(at: 1)
+        twice.resume(at: 10)
+        twice.pause(at: 12)
+        twice.resume(at: 20)
+        _ = twice.advance(to: 21, mapDrawn: false)
+        #expect(abs(twice.titleSeconds - 4) < 1e-9)
     }
 
     @Test("At a photo's reveal the film says how long it still waits at most: 4 s, less each frame")
@@ -191,9 +235,11 @@ struct FilmTimelineTests {
         #expect(measured.frames == 601 && measured.slowFrames == 2 && measured.hitches == 1 && measured.longestFrame == 120)
         #expect(measured.lines == [
             "map film last: stops 3, calm no, length 48.5 s, played 10.1 s, to the end",
-            "map film frames 601, 59 a second, slow 2, hitches 1, longest 120 ms",
-            "map film title card 0.0 s (warm-up 0 ms); waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1; "
-                + "hidden map views drawn 0, undrawn 0, skipped 0",
+            "map film app frames 601 (the screen's ticks the app got, not the map's own drawing), 59 a second of 60 allowed, "
+                + "late 2, hitches 1, longest 120 ms",
+            "map film iPhone at the start: low power -, warmth -; at the end: low power -, warmth -",
+            "map film title card 0.0 s (warm-up 0 ms); waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1, "
+                + "no answer -; hidden map views drawn 0, undrawn 0, skipped 0",
             "map film parts: intro -; flight -; photo -; ending -",
         ])
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
@@ -214,11 +260,44 @@ struct FilmTimelineTests {
         measured.preloadSkipped = 1
         measured.warmUp = 2_216
         measured.titleCard = 6.44
-        #expect(measured.lines[2].hasPrefix("map film title card 6.4 s (warm-up 2216 ms); "))
-        #expect(measured.lines[2].hasSuffix("hidden map views drawn 14, undrawn 2, skipped 1"))
-        #expect(measured.lines[3] == "map film parts: intro 60 a second, hitches 0, longest 17 ms; flight 60 a second, hitches 0, longest 17 ms; "
+        #expect(measured.lines[3].hasPrefix("map film title card 6.4 s (warm-up 2216 ms); "))
+        #expect(measured.lines[3].hasSuffix("hidden map views drawn 14, undrawn 2, skipped 1"))
+        #expect(measured.lines[4] == "map film parts: intro 60 a second, hitches 0, longest 17 ms; flight 60 a second, hitches 0, longest 17 ms; "
             + "photo 56 a second, hitches 1, longest 90 ms; ending 60 a second, hitches 0, longest 17 ms")
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
         #expect(decoded?.lines == measured.lines)
+    }
+
+    /// Second check, 2.12.2026 (M1): "slow" meant later than 25 ms, so at the 30 frames a second of Low Power Mode or a
+    /// hot iPhone every frame was slow ("frames 2097, 30 a second, slow 2096"), and nothing in the report told that
+    /// iPhone from a stuttering film; a film closed before its first frame wrote nothing, and the report quietly named
+    /// the film before it; a photo Photos did not give in time counted nowhere.
+    @Test("At the 30 frames a second of Low Power Mode no frame is late, and the report names the iPhone's state")
+    func measurementInLowPowerMode() throws {
+        var measured = FilmMeasurement(stops: 2, calm: false, length: 30)
+        measured.lowPowerAtStart = true
+        measured.warmthAtStart = "fair"
+        var now = 0.0
+        for index in 0..<300 {
+            measured.frame(at: now, part: .flight, period: 1.0 / 30)
+            now += index == 100 ? 0.08 : index == 200 ? 0.15 : 1.0 / 30
+        }
+        measured.lowPowerAtEnd = false
+        measured.warmthAtEnd = "serious"
+        measured.photosNoAnswer = 1
+        #expect(measured.slowFrames == 2 && measured.hitches == 1 && measured.allowedRate == 30)
+        #expect(measured.lines[1].hasSuffix("30 a second of 30 allowed, late 2, hitches 1, longest 150 ms"))
+        #expect(measured.lines[2] == "map film iPhone at the start: low power yes, warmth fair; at the end: low power no, warmth serious")
+        #expect(measured.lines[3].contains("missing 0, no answer 1; "))
+        #expect(measured.lines[0].hasSuffix("closed before the end"))
+        // Closed before the first frame: said so.
+        #expect(FilmMeasurement(stops: 2).lines[0].hasSuffix("played 0.0 s, closed before it started"))
+        // A report kept from before 2.12.2026 still reads.
+        let new = try JSONEncoder().encode(measured)
+        var old = try #require(try JSONSerialization.jsonObject(with: new) as? [String: Any])
+        for key in ["allowedRate", "lowPowerAtStart", "lowPowerAtEnd", "warmthAtStart", "warmthAtEnd", "photosNoAnswer"] { old[key] = nil }
+        let decoded = try JSONDecoder().decode(FilmMeasurement.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(decoded.lines[2] == "map film iPhone at the start: low power -, warmth -; at the end: low power -, warmth -")
+        #expect(decoded.lines[1].contains("30 a second, late 2"))
     }
 }

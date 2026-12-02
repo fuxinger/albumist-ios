@@ -15,10 +15,16 @@ final class FilmPictures {
     private(set) var large: [Int: UIImage] = [:]
     /// The middle square of each large photo, small: the stop's round photo after its visit.
     private(set) var round: [Int: UIImage] = [:]
-    /// Stops whose photo is not on the iPhone (or that have none): they show without one.
+    /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
     private(set) var missing: Set<Int> = []
 
-    @ObservationIgnored let ids: [AssetID?]
+    /// Each stop's best photos, best first: when Photos no longer has one on the iPhone (deleted since the analysis, or
+    /// not among the photos shared with the app), the next (second check 2.12.2026, K1: a grey surface instead).
+    @ObservationIgnored let ids: [[AssetID]]
+    /// How many photos a stop offers.
+    nonisolated static let choices = 3
+    /// Per stop, which of its photos is asked for.
+    @ObservationIgnored private var choice: [Int: Int] = [:]
     /// Photos given instead of the library's (the Mac proof and previews), by stop.
     @ObservationIgnored let given: [UIImage?]?
     /// The screen in pixels.
@@ -28,11 +34,14 @@ final class FilmPictures {
     @ObservationIgnored private var loads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private(set) var asked = 0
     @ObservationIgnored private(set) var sharp = 0
+    /// Stops whose photo Photos did not give in time (`CoverFetch.noAnswer`): asked once more, then shown without it
+    /// (second check 2.12.2026, M1: counted nowhere before, and never asked again for the stop playing).
+    @ObservationIgnored private(set) var unanswered: Set<Int> = []
 
     /// The round photo's side on the map, in points.
     nonisolated static let roundSide: CGFloat = 34
 
-    init(ids: [AssetID?], pixels: CGSize, given: [UIImage?]? = nil) {
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil) {
         self.ids = ids
         self.pixels = pixels
         self.given = given
@@ -64,16 +73,25 @@ final class FilmPictures {
             loads[stop] = Task { [weak self] in await self?.cut(image, stop: stop, sharp: true) }
             return
         }
-        guard let id = ids[stop] else {
+        let index = choice[stop] ?? 0
+        guard ids.indices.contains(stop), ids[stop].indices.contains(index) else {
             missing.insert(stop)
             return
         }
+        let id = ids[stop][index]
         loads[stop] = Task { [weak self] in
             let fetch = await ThumbnailCache.shared.cover(for: id, pixels: pixels)
             guard !Task.isCancelled, let self else { return }
             guard case .image(let image, _) = fetch else {
                 self.loads[stop] = nil
-                if case .missing = fetch { self.missing.insert(stop) }
+                if case .noAnswer = fetch, !self.unanswered.contains(stop) {
+                    // Photos was busy: asked once more.
+                    self.unanswered.insert(stop)
+                } else {
+                    // Not on the iPhone, or no answer twice: the stop's next best photo.
+                    self.choice[stop] = index + 1
+                }
+                self.load(stop)
                 return
             }
             await self.cut(image, stop: stop, sharp: ThumbnailRequest.isSharp(image, for: pixels))

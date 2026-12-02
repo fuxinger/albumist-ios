@@ -100,6 +100,23 @@ extension TripFlight {
     static let finaleNearDistance = 150_000.0
     static let finaleFarDistance = 2_000_000.0
     static let smallestFinaleDistance = 20_000.0
+    /// The last picture is never farther than this: the whole Earth fits in its band (a trip across the globe).
+    static let farthestFinaleDistance = 60_000_000.0
+    /// The trip counts as in the middle of the band's height within this share of the screen's height (`framing`) ...
+    static let centredBy = 0.01
+    /// ... and the search for the middle stops within this many points.
+    static let centredWithin = 0.5
+    /// To put the trip in the middle of the band the last picture looks at most this far back from the trip's middle:
+    /// half the picture's height, and never more than 40° of the globe (farther the globe squeezes the trip at its top;
+    /// a trip across a continent and more then sits lower in the band).
+    static func longestMove(at distance: Double) -> Double {
+        min(0.5 * distance * FilmLens.extentPerDistance, GeoMath.earthRadiusMeters * 40 * .pi / 180)
+    }
+    /// A place in the last picture is seen at least this many degrees above the horizon, never on the globe's rim
+    /// (`Framing.look`).
+    static let aboveHorizon = 5.0
+    /// Across nearly half the globe all places are at least this share of the screen from its edges (`globeView`).
+    static let globeMargin = 0.05
     /// The camera reaches the last picture still moving away this fast (d ln(distance) per second), and glides on.
     static let endGlideRate = 0.025
     /// The glide under the closing titles lasts this long and turns this far (never hard to a stop).
@@ -113,7 +130,9 @@ extension TripFlight {
 
     // MARK: Calm version
 
-    static let calmCover = 1.0
+    /// The title card stands as long as in the film: its numbers stand still, and 1.0 s was hardly enough to read them
+    /// (second check 2.12.2026, K8).
+    static let calmCover = coverSeconds
     static let calmPhotoFade = 0.6
     static let calmPhotoSeconds = 4.0
     static let calmLegFade = 0.6
@@ -288,7 +307,7 @@ struct FilmPlanner {
         let time = seconds(path)
         let flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.firstFlightStart,
                                 duration: time, fromHeight: 0, toHeight: first.height, heading: heading, pitch: pitch)
-        plan.lines.append(Film.legGrowth(flight, leg: route.legs[0], lens: lens))
+        plan.lines.append(Film.legGrowth(flight))
         return flight
     }
 
@@ -335,7 +354,7 @@ struct FilmPlanner {
         let time = seconds(path)
         let flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
                                 fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: legPitch)
-        plan.lines.append(Film.legGrowth(flight, leg: route.legs[plan.lines.count], lens: lens))
+        plan.lines.append(Film.legGrowth(flight))
         return flight
     }
 

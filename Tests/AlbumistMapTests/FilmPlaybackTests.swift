@@ -139,6 +139,41 @@ struct FilmPlaybackTests {
         #expect(measured.titleCard >= 1.5 + 2.25 + 2.6 - 0.02 && measured.titleCard <= FilmTimeline.longestTitle + 0.02)
     }
 
+    /// The fourth recording (Mac, 2.12.2026): under the title card the map was still being built and the first view the
+    /// hidden map visited stayed undrawn for 2.5 s; the title card's ten seconds ran short, and the hidden map left out
+    /// the views it had not reached yet: the climb from home, whose edges then showed blurred for 0.2 s right after the
+    /// map appeared (acceptance list point 6).
+    @Test("Short of time under the title card, the hidden map leaves out views of the way down, never the climb shown first")
+    func climbFirstWhenShortOfTime() throws {
+        let flight = TripFlightTests.film(300)
+        let first = try #require(TripFlightTests.flights(flight).first)
+        // As in the fourth recording: the film starts 2.7 s after the title card appeared; the map draws nothing in its
+        // first 2.6 s, then each new picture in 0.45 s.
+        var playback = FilmPlayback(flight, titleSince: -2.65)
+        var map = SlowMap(seconds: 0.45)
+        map.show(flight.camera(at: flight.start), at: 0)
+        var drawnViews: [FilmCamera] = []
+        var now = 0.0
+        while playback.time <= 0 && now < 30 {
+            let drawn = now >= 2.6 && map.drawn(at: now)
+            if drawn, let shown = map.camera, !drawnViews.contains(shown) { drawnViews.append(shown) }
+            let frame = playback.frame(at: now, drawn: drawn)
+            map.show(frame.camera, at: now)
+            now += 1.0 / 60
+        }
+        #expect(playback.preloader.skipped > 0, "the title card had time enough: the test shows nothing")
+        // When the film passes each view: the views are the flight's own cameras, sampled as `preloadViews` does.
+        let samples = max(Int((first.duration * 30).rounded(.up)), 2)
+        let times = (0...samples).map { first.start + first.duration * Double($0) / Double(samples) }
+        let top = TripFlightTests.topTime(first)
+        for view in flight.preloads[0].views {
+            let t = try #require(times.first { first.camera(at: $0) == view })
+            if t > first.start, t <= top {
+                #expect(drawnViews.contains(view), "the climb's view at \(Int(view.distance / 1_000)) km (\(t) s) left undrawn")
+            }
+        }
+    }
+
     @Test("The calm version waits under the title card for its one picture")
     func calm() {
         let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, calm: true)

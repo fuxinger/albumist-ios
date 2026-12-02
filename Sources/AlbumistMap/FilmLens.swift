@@ -6,18 +6,23 @@ import AlbumistCore
 /// (`MKMapCamera(lookingAtCenter:fromDistance:pitch:heading:)`).
 public struct FilmCamera: Hashable, Sendable {
     public var center: GeoCoordinate
-    /// Metres from the eye to `center`.
+    /// Metres from the eye to the point it looks at.
     public var distance: Double
     /// Degrees from looking straight down (0) towards the horizon (90).
     public var pitch: Double
     /// Degrees clockwise from north, 0 ..< 360.
     public var heading: Double
+    /// Metres above sea level of the point it looks at. Apple's 3D map puts that point on the ground under `center`
+    /// (measured on the Mac, 2.12.2026); this is the film's estimate of that ground from its stops' heights, for its own
+    /// view of the picture (`FilmLens`). Apple's map is given only the centre and finds the ground itself.
+    public var aim: Double
 
-    public init(center: GeoCoordinate, distance: Double, pitch: Double, heading: Double) {
+    public init(center: GeoCoordinate, distance: Double, pitch: Double, heading: Double, aim: Double = 0) {
         self.center = center
         self.distance = distance
         self.pitch = pitch
         self.heading = FilmCamera.normalized(heading)
+        self.aim = aim
     }
 
     /// `degrees` in 0 ..< 360.
@@ -110,7 +115,7 @@ struct CameraFrame {
     var up: Vector3
 
     init(_ camera: FilmCamera) {
-        let center = Vector3.onEarth(camera.center, height: 0)
+        let center = Vector3.onEarth(camera.center, height: camera.aim)
         let normal = center.normalized
         let latitude = camera.center.latitude * .pi / 180, longitude = camera.center.longitude * .pi / 180
         let east = Vector3(x: -sin(longitude), y: cos(longitude), z: 0)

@@ -256,7 +256,7 @@ struct WorldMapSheet: View {
                 .overlay(Circle().stroke(Color.orange.opacity(0.3), lineWidth: 6))
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: WorldMapText.placeName(trip, station.mainPlaceIndex)).font(.body)
-                if let others = TripFilmOverlay.others(trip, station) {
+                if let others = FilmTexts.others(trip, station) {
                     Text(verbatim: others).font(.footnote).foregroundStyle(.noteText)
                 }
             }

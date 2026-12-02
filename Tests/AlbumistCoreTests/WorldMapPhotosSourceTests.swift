@@ -10,8 +10,8 @@ import AlbumistTestSupport
 @Suite("World map photos")
 struct WorldMapPhotosSourceTests {
     @Test func theFilmAndTheListShowTheBestPhotos() throws {
-        let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
-        #expect(film.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
+        let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        #expect(film.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: 1).first }"))
         #expect(!film.contains("photos(ofPlaces:"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
@@ -26,42 +26,46 @@ struct WorldMapPhotosSourceTests {
     }
 }
 
-/// The film after Fuchs' iPhone test (30.11.2026, draft variant B and "Ja, alles für 1.0"): the
-/// camera travels with it, the route stays drawn when one station cannot be placed, and each
-/// station shows its best photo large and slowly zooming. Read as source; `TripFilmCameraTests`
-/// test the camera's moves.
+/// The film "Durch deine Augen" in the app (Fuchs 2.12.2026: "Am besten dann gleich in die App"; "es ruckelt noch
+/// etwas und 3D baut sich nicht schnell genug auf"). What it shows when is `TripFlight` and its clock `FilmTimeline`
+/// (tested frame by frame on Linux); this checks, in the source, that the app plays exactly that: frame by frame with
+/// the screen, waiting for Apple's map at each reveal, the line drawn by the map up to the film's share, the photos
+/// only from the iPhone, the calm version with Reduce Motion, a pause in the background.
 @Suite("World map film")
 struct WorldMapFilmSourceTests {
-    @Test func theCameraTravelsWithTheFilm() throws {
-        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
-        #expect(view.contains(".task(id: playing.id) { await driveCamera(playing) }"))
-        let drive = try #require(AppSource.body(of: "private func driveCamera", in: view))
-        #expect(drive.contains("guard !reduceMotion else { return }"))
-        // What to do at each tick is `TripFilmCamera.step` (tested on Linux); the app only does it.
-        #expect(drive.contains("camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied)"))
-        #expect(drive.contains("withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }"))
-        #expect(drive.contains("case .finished:"))
-        // Back from the background after the end: the camera still lands on the whole route.
-        #expect(drive.contains("position = .region(filmRegion(camera.camera(at: camera.end)))"))
-        // The film's clock stops after the camera's last move, so the end shows the whole route.
-        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
-        #expect(overlay.contains("clock.time(at: .now) >= max(film.duration, playing.camera.end)"))
+    @Test func theFilmPlaysFrameByFrameAndWaitsForTheMap() throws {
+        let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
+        let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
+        #expect(tick.contains("let now = link.targetTimestamp"))
+        #expect(tick.contains("let time = timeline.advance(to: now, mapDrawn: map.isDrawn)"))
+        #expect(tick.contains("let frame = flight.frame(at: time)"))
+        #expect(tick.contains("show(frame, screenTime: now)"))
+        #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))
+        #expect(map.contains("isDrawn = fullyRendered"))
+        #expect(map.contains("renderer.strokeEnd = CGFloat(share)"))
+        #expect(map.contains("view.isUserInteractionEnabled = false"))
+        // The camera is set only when it moves, or the map never says it has drawn everything.
+        #expect(map.contains("if let shown = shownCamera, Self.same(shown, camera) { return }"))
     }
 
-    @Test func theRouteStaysWhenAStationCannotBePlaced() throws {
-        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
-        #expect(!overlay.contains("allSatisfy"))
-        #expect(overlay.contains("guard let a = screen[i - 1], let b = screen[i] else { continue }"))
+    @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)"))
+        #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
+        #expect(view.contains("if scenePhase != .active { player?.pause() }"))
+        #expect(view.contains(".onDisappear { player?.stop() }"))
+        let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
+        #expect(world.contains("if playing == nil { map } else { Color.black }"))
+        #expect(world.contains("TripFlightView(request: playing) {"))
     }
 
-    @Test func eachStationShowsItsBestPhotoLargeAndSlowlyZooming() throws {
-        let overlay = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripFilmOverlay.swift"))
-        let card = try #require(AppSource.body(of: "private func stationCard", in: overlay))
-        #expect(card.contains("let zoom = reduceMotion ? 1 : 1 + Self.photoZoom"))
-        #expect(card.contains(".scaleEffect(zoom)"))
-        #expect(card.contains("let shown = playing.cards[index]"))
-        #expect(card.contains("screenHeight * TripFilmCamera.largestPhotoShare"))
-        #expect(overlay.contains("photos.best(ofPlaces: station.placeIndices, limit: 3)"))
+    @Test func thePhotosComeOnlyFromTheIPhone() throws {
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
+        #expect(pictures.contains("await ThumbnailCache.shared.cover(for: id, pixels: pixels)"))
+        #expect(!pictures.contains("isNetworkAccessAllowed"))
+        #expect(pictures.contains("GenerateAttentionBasedSaliencyImageRequest()"))
     }
 }
 

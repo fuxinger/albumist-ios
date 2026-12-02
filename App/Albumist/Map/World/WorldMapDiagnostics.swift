@@ -15,10 +15,16 @@ import AlbumistMap
 enum WorldMapDiagnostics {
     private static let resultsKey = "mapPrototype.results"
     private static let summaryKey = "mapPrototype.summaryLines"
+    private static let filmKey = "map.film.last"
 
-    /// The lines for `AppModel.diagnosticReport`.
+    /// The lines for `AppModel.diagnosticReport`: the summary, then how the last trip film played (`FilmMeasurement`).
     static func lines() -> [String] {
-        load([String].self, summaryKey) ?? []
+        (load([String].self, summaryKey) ?? []) + (load(FilmMeasurement.self, filmKey)?.lines ?? [])
+    }
+
+    /// How the trip film played this time (frames, waits for the map, photos), for the next report.
+    static func store(film: FilmMeasurement) {
+        save(film, filmKey)
     }
 
     /// The summary of the user's own trips as the report has it (`MapDiagnostics`: counts and

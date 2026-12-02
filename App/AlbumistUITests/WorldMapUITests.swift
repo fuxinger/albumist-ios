@@ -221,7 +221,7 @@ final class WorldMapUITests: XCTestCase {
                 shot("w7-trip-\(look)")
                 // The film's station card dark and at the largest text (second review 30.11.2026).
                 if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)"),
-                   UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 15) {
+                   UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 30) {
                     shot("w8-film-\(look)")
                     tap(page("worldmap.film.close"), "close film \(look)")
                 }
@@ -262,10 +262,11 @@ final class WorldMapUITests: XCTestCase {
         let playedAFilm = page("worldmap.play").exists
         if playedAFilm {
             tap(page("worldmap.play"), "play trip")
-            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 15)
+            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 30)
             shot("w3-film")
-            // On the way to the next station: the camera travels and the route stays drawn.
-            _ = UITestWait.holds(timeout: 4.5, interval: 0.5) { false }
+            // On the way to the next station: the photo went back into its place (5.9 s after it began to grow, and
+            // up to 3 s longer while the map draws the next view), the camera flies on and the line grows behind it.
+            _ = UITestWait.holds(timeout: 9, interval: 0.5) { false }
             shot("w3b-film-way")
             tap(page("worldmap.film.close"), "close film")
         } else if page("worldmap.story").exists {
@@ -284,7 +285,7 @@ final class WorldMapUITests: XCTestCase {
         if page("worldmap.trip.play").waitForExistence(timeout: 5) {
             shot("w2b-trip-list-play")
             tap(page("worldmap.trip.play"), "play from the trip list")
-            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 15)
+            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 30)
             tap(page("worldmap.film.close"), "close film from the trip list")
             UITestWait.appears(page("worldmap.trip"), "trip list after the film", timeout: 15)
         } else if playedAFilm {

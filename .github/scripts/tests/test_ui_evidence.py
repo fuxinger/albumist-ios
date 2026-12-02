@@ -1830,6 +1830,82 @@ class Build53Tests(unittest.TestCase):
                 self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "red")
                 self.assertEqual(self.decisions(found)["flow-full"]["state"], "red")
 
+    def flow_full(self, log):
+        found = self.found([self.ENTRY], log)
+        result = next(e["result"] for e in found if e["group"] == "flow-full")
+        self.assertEqual(self.decisions(found)["flow-full"]["state"], "green" if result == "reported" else "red")
+        return result
+
+    def test_a_red_that_no_failed_test_shows_stays_red_beside_the_listed_failure(self):
+        # A103, reviewer A, Ü1 (2.12.2026): ui_tests.py makes a group red without a failed test for a new finding of the
+        # Main Thread Checker or a hang (quality gate, hang-gate.json mode "fail"), for a SwiftUI navigation error, and
+        # its report may be cut. Beside the listed Z38 failure each of these counted as reported (small gate green).
+        # The lines as ui_tests.py prints them; "::error::" shows as "##[error]" in GitHub's job log.
+        before = "2026-12-02T05:00:18.3834840Z UI_RESULT flow-full fail"
+        self.assertIn(before, self.log)
+        mtc = ("2026-12-02T05:00:12.0000000Z UI_MTC flow-full 1x (new) -[UIView setNeedsLayout] @ Albumist AppModel.apply()\n"
+               "2026-12-02T05:00:12.0000001Z ##[error]1 report(s) of UI work off the main thread (UI_MTC lines)\n"
+               "2026-12-02T05:00:12.0000002Z UI_QUALITY_GATE flow-full red (hangs 0, Main Thread Checker 1)\n")
+        for extra in (mtc, "UI_QUALITY_GATE flow-full red (hangs 1, Main Thread Checker 0)\n",
+                      "2026-12-02T05:00:12.0000000Z ##[error]SwiftUI navigation warning in the UI run (a link leads nowhere)\n",
+                      "::error::SwiftUI navigation warning in the UI run (a link leads nowhere)\n",
+                      "2026-12-02T05:00:11.0500000Z UI_REPORT_CUT first: more than 15000 lines\n"):
+            with self.subTest(extra=extra[:60]):
+                self.assertEqual(self.flow_full(self.log.replace(before, extra + before)), "red")
+        # A workflow's script that only names such a line (GitHub shows it in the job log, in colour) changes nothing,
+        # and nor does a quality gate that stayed green.
+        for extra in ("2026-12-02T05:00:12.0000000Z \x1b[36;1mgrep -E 'UI_QUALITY_GATE \\S+ red|UI_REPORT_CUT' out.txt\x1b[0m\n",
+                      "UI_MTC_STATE flow-full launches with the checker 6, without 0, probe seen\n",
+                      "UI_MTC flow-full 2x (known: Apple's own MapKit) -[UIView layoutIfNeeded] @ MapKit\n"):
+            with self.subTest(extra=extra[:60]):
+                self.assertEqual(self.flow_full(self.log.replace(before, extra + before)), "reported")
+
+    def test_every_reason_of_the_red_pass_must_come_from_the_listed_failure(self):
+        # The verdict line of the real pass: four reasons of the failed test lines and the result bundle's text of the
+        # listed failure. Any other reason (a failure that only the result bundle shows, an unreadable bundle, a failed
+        # test without a message, XCTest losing the app, a crash report) or another red pass keeps the job red.
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        self.assertTrue(verdict.endswith("; result bundle: " + self.ENTRY["failure"] + ")"))
+        for reason in ("result bundle: XCTAssertEqual failed: (\"19\") is not equal to (\"20\")",
+                       "result bundle not readable (xcresulttool: no such file)",
+                       "result bundle: test5_InterruptedPlanCanBeLeftAndRetried() Failure without a message",
+                       "the app was lost at launch (XCTest lost the app)", "crash report Albumist-2026-12-02.ips"):
+            with self.subTest(reason=reason):
+                self.assertEqual(self.flow_full(self.log.replace(verdict, verdict[:-1] + "; " + reason + ")")), "red")
+        issue = self.log.replace(verdict, verdict.replace("failures counted", "failures counted; an issue was recorded"))
+        self.assertEqual(self.flow_full(issue), "red")
+        cut = self.log.replace(verdict, verdict[:verdict.index(" (")])  # a red verdict without reasons
+        self.assertEqual(self.flow_full(cut), "red")
+        later = "2026-12-02T05:00:12.0000000Z UI_VERDICT flow-full retry: infra (XCTest lost the app)\n"
+        self.assertEqual(self.flow_full(self.log.replace(verdict, verdict + "\n" + later.rstrip())), "red")
+        # A green pass beside it, the bundle text with XCTest's prefix, and a failure text with "; " in it pass.
+        green = "2026-12-02T05:00:12.0000000Z UI_VERDICT flow-full contrast: pass"
+        self.assertEqual(self.flow_full(self.log.replace(verdict, verdict + "\n" + green)), "reported")
+        prefixed = self.log.replace(verdict, verdict.replace("result bundle: ", "result bundle: failed - "))
+        self.assertEqual(self.flow_full(prefixed), "reported")
+        semicolon = "Failed to swipe left Target Application 'app.albumist.ios'; Timed out while evaluating UI query."
+        with_semicolon = self.log.replace(self.ENTRY["failure"], semicolon)
+        found = self.found([dict(self.ENTRY, failure=semicolon)], with_semicolon)
+        self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "reported")
+
+    def test_a_long_failure_is_matched_by_the_part_the_result_bundle_keeps(self):
+        # ui_tests.bundle_findings keeps REPORT_ONLY_BUNDLE_CUT characters of a message: the cut text of the listed
+        # failure passes, a cut text that differs from it does not.
+        import ui_tests
+        long = self.ENTRY["failure"] + " The query was: " + "Descendants matching type Cell, " * 8
+        self.assertGreater(len(long), ui_evidence.REPORT_ONLY_BUNDLE_CUT)
+        tree = {"testNodes": [{"nodeType": "Test Case", "name": "test1b_AtlasLibrarySearch()", "result": "Failed",
+                               "children": [{"nodeType": "Failure Message", "name": long}]}]}
+        self.assertEqual(ui_tests.bundle_findings(tree), ["result bundle: " + long[:ui_evidence.REPORT_ONLY_BUNDLE_CUT]])
+        verdict = next(line for line in self.log.splitlines() if " UI_VERDICT " in line)
+        log = self.log.replace(verdict, verdict.replace(self.ENTRY["failure"], long[:ui_evidence.REPORT_ONLY_BUNDLE_CUT]))
+        log = log.replace(self.ENTRY["failure"] + "\n", long + "\n")
+        self.assertEqual(log.count(long + "\n"), 2)  # the live line and the line of the pass
+        found = self.found([dict(self.ENTRY, failure=long)], log)
+        self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "reported")
+        other = long[:ui_evidence.REPORT_ONLY_BUNDLE_CUT - 5] + "Other"
+        found = self.found([dict(self.ENTRY, failure=long)], log.replace(long[:ui_evidence.REPORT_ONLY_BUNDLE_CUT] + ")", other + ")"))
+        self.assertEqual(next(e["result"] for e in found if e["group"] == "flow-full"), "red")
 
     def test_its_ui_flow_had_no_other_red_job_and_ran_both_groups_of_the_small_gate(self):
         # gate --ui-red (second review round 1, S1) reads the jobs of the run's UI flow: in Build 53 every job besides

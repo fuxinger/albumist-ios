@@ -380,6 +380,10 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 #   - any line that ui_tests.py does not count as real (ui_tests.REAL), and is no crash report,
 #     no XCTest restart and no hang.
 # Every failed test needs at least one listed error line, and no test may start and never end.
+# A red that no failed test shows stays red too (A103, reviewer A, Ü1, 2.12.2026: a new finding of the Main Thread
+# Checker beside a listed failure counted as reported): a line of ui_tests.py that marks one (REPORT_ONLY_RED_MARK:
+# a red quality gate, a cut report, a SwiftUI navigation error), and a pass whose verdict line gives any reason but
+# the ones the checked lines explain (REPORT_ONLY_REASONS) and the result bundle's text of a listed failure.
 # Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds REPORT_ONLY_DAYS calendar days
 # counting its date (`since`, which starts with YYYY-MM-DD; none before it); then its test is hard again, unless the
 # owner extended it (`extended_until` YYYY-MM-DD, with `extended_by`: his words and their date). An
@@ -394,6 +398,16 @@ REPORT_ONLY_DATE = re.compile(r"^(\d{4})-(\d\d)-(\d\d)\b")
 REPORT_ONLY_TEST = re.compile(r"^\w+/\w+$")
 REPORT_ONLY_PREFIX = re.compile(r"^(?:failed - |Failed to launch <[^<>]*> )?")
 REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_HANG\b(?!_)")
+# At the start of a line of ui_tests.py (GitHub's job log shows its "::error::" as "##[error]"; a workflow's script,
+# which the job log also shows, never starts a line with these).
+REPORT_ONLY_RED_MARK = re.compile(r"^(?:UI_QUALITY_GATE \S+ red\b|UI_REPORT_CUT\b|(?:::error::|##\[error\])SwiftUI navigation warning)")
+# "UI_VERDICT <group> <pass>: <verdict> (<reasons>)" (ui_tests.py main), the reasons joined by "; ".
+VERDICT_LINE = re.compile(r"^UI_VERDICT \S+ [\w-]+: (\w+)(?: \((.*)\))?$")
+# The reasons of a red pass that the lines checked one by one explain (labels of ui_tests.REAL).
+REPORT_ONLY_REASONS = frozenset({"an error was recorded", "a test failed", "a test suite failed", "failures counted",
+                                 "accessibility finding"})
+# ui_tests.bundle_findings keeps this many characters of a failure message ("result bundle: <text>").
+REPORT_ONLY_BUNDLE_CUT = 200
 REPORT_ONLY_SUMMARY = re.compile(r"^Test Suite '[^']*' failed\b|^\s*Executed \d+ tests?, with [1-9]\d* failures? \(")
 GITHUB_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
 CASE_LINE = re.compile(r"^Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)\b")
@@ -498,12 +512,15 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
     failed: set[str] = set()
     explained: set[str] = set()
     a11y_lines: list[str] = []
+    verdicts: list[tuple[str, str | None]] = []
     for raw in log.splitlines():
         line = GITHUB_STAMP.sub("", raw).strip()
         if line.startswith("UI_LIVE "):
             line = line[len("UI_LIVE "):].strip()
-        if REPORT_ONLY_ALWAYS_RED.search(line):
+        if REPORT_ONLY_ALWAYS_RED.search(line) or REPORT_ONLY_RED_MARK.match(line):
             return []
+        if verdict := VERDICT_LINE.match(line):
+            verdicts.append((verdict.group(1), verdict.group(2)))  # checked below, once the listed failures are known
         if case := CASE_LINE.match(line):
             module, test, state = case.group(1), f"{case.group(2)}/{case.group(3)}", case.group(4)
             if module != ui_tests.TARGET:
@@ -539,7 +556,32 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
     allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
     if running or not failed or failed != explained or any(a not in allowed for a in a11y_lines):
         return []
+    failures = [e["failure"].strip() for e in used]
+    if any(state != "pass" and not verdict_explained(reasons, failures) for state, reasons in verdicts):
+        return []
     return used
+
+
+def verdict_explained(reasons: str | None, failures: list[str]) -> bool:
+    """Whether every reason of a pass's red verdict line (`reasons`, joined by "; " as ui_tests.py prints them) is one
+    that the lines reported_only checks one by one explain (REPORT_ONLY_REASONS) or the result bundle's text of one of
+    `failures` (the listed failures of the log), after nothing or one of XCTest's prefixes, or its first
+    REPORT_ONLY_BUNDLE_CUT characters. No reasons, any other reason, an unreadable bundle or a bundle failure without a
+    message: False (the job stays red)."""
+    if not reasons:
+        return False
+    parts = re.split(r"; (?=result bundle\b)", reasons)
+    general = [] if parts[0].startswith("result bundle") else parts.pop(0).split("; ")
+    if any(reason not in REPORT_ONLY_REASONS for reason in general):
+        return False
+    for part in parts:
+        if not part.startswith("result bundle: "):
+            return False  # "result bundle not readable (...)"
+        text = part[len("result bundle: "):]
+        core = REPORT_ONLY_PREFIX.sub("", text, count=1)
+        if not core or not any(core == f or (len(text) >= REPORT_ONLY_BUNDLE_CUT and f.startswith(core)) for f in failures):
+            return False
+    return True
 
 
 def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:

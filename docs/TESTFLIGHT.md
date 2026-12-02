@@ -674,8 +674,14 @@ Hängt oder scheitert ein UI-Test zum zweiten Mal an derselben Stelle ohne beleg
 binnen einer Stunde auf „nur melden, gezählt“: ein Eintrag in `.github/ui-report-only.json` (Felder im Kopf der Datei)
 und eine Zeile in den Befunden. Ein roter Job, dessen jeder Fehler genau ein Eintrag erklärt, zählt dann im Tor als
 „green, REPORTED ONLY“, mit Warnung; jeder andere Fehlertext, ein Absturz oder ein Hänger bleibt rot
-(`ui_evidence.py`, `reported_only`). Seit der Entscheidung vom 1.12.2026 (E30-15, Punkt 13; `ui_evidence.py`,
-`report_only_split`, `report_only_notes`):
+(`ui_evidence.py`, `reported_only`). Rot bleibt auch, was kein Testfall zeigt (Gegenprüfung A103, Prüfer A, Ü1,
+2.12.2026: ein neuer Fund des Main-Thread-Prüfers neben einem gelisteten Fehler zählte als gemeldet): eine Zeile
+`UI_QUALITY_GATE <Gruppe> red` (neue Hänger oder Funde des Main-Thread-Prüfers), `UI_REPORT_CUT` (der Bericht ist
+gekürzt, Fehlerzeilen können fehlen) oder der SwiftUI-Navigationsfehler, und jede `UI_VERDICT`-Zeile eines roten
+Durchgangs, die einen anderen Grund nennt als die der geprüften Testzeilen („an error was recorded“, „a test failed“,
+„a test suite failed“, „failures counted“, „accessibility finding“) und den Text eines gelisteten Fehlers im
+Ergebnisbündel (`result bundle: …`, auch dessen erste 200 Zeichen). Seit der Entscheidung vom 1.12.2026 (E30-15,
+Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):
 
 - **Höchstens 7 Tage.** `since` beginnt mit dem Datum des Eintrags (JJJJ-MM-TT). Der Eintrag gilt 7 Kalendertage, sein
   Datum mitgezählt (seit 1.12. bis 7.12.); danach erklärt er keinen Fehler mehr, und derselbe Fehler ist wieder rot.

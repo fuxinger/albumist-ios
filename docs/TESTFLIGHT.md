@@ -661,7 +661,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73) | bis 2 Neustarts je Lauf, `ui-requeue.yml` | Anmerkung, Zusammenfassung | per API („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
@@ -884,6 +884,80 @@ done
 Erst auf main zu sehen: ob GitHub den Wächter auch nach einem Lauf startet, den das Token eines Workflows begonnen oder
 neu gestartet hat (so startet der Tagesbuild TestFlight, so startet der Wächter Versuch 2). Fehlt er nach Versuch 2,
 bleibt es bei einem Neustart je Lauf; fehlt er nach dem Tagesbuild, hilft dort weiter nur die Hand.
+
+### Ersatz im selben Lauf (Fuchs 2.12.2026, 15:26: „Ja, kleine Lösung bauen“, E30-30)
+
+Bis 2.12. kam eine Testgruppe ohne Mac erst nach dem Ende des ganzen Laufs wieder dran: PR #74 (46866312711),
+flow-full, contrast und flow-other ohne Mac von 11:02:47 bis 11:17:48 UTC, Neustart durch `ui-requeue.yml` um 11:48:20.
+Seither ersetzt der volle Lauf eines Pull Requests eine solche Gruppe sofort, einmal und gezählt. Die Regeln stehen in
+`.github/scripts/ui_replace.py`, die Prüfung in `tests/test_ui_replace.py` (gegen die gespeicherten echten Joblisten
+von #74, #75 und #79, Minute für Minute nachgespielt).
+
+- **Wo**: nur im vollen Lauf eines fertigen Pull Requests aus diesem Repository, nur in Versuch 1. Der Job heißt
+  „UI groups without a Mac (replace once, Z28)“ (`ui-watch`, Linux). Nie in TestFlight (auch nicht im Tagesbuild), in
+  CI, im Nachtlauf, in einem Entwurf, einem Fork, bei Dependabot oder in einem Lauf von Hand (außer dem Mac-Beweis
+  unten).
+- **Was**: nur die Testgruppen des Jobs `ui`. Der UI-Build und core-macos bleiben beim Neustart nach dem Lauf. Ohne
+  UI-Build läuft keine Gruppe, also wird auch nichts ersetzt (#75, 46848285102).
+- **Woran erkannt**: Der Wächter liest etwa einmal je Minute die Jobs seines Versuchs. Eine Gruppe ist verloren, wenn
+  GitHub ihren Job ohne Runner und ohne begonnenen Schritt beendet hat und an ihm „The job was not acquired by Runner
+  …“ steht, wie für `ui-requeue.yml`. Steht dort „The run was canceled by …“ (Abbruch von Hand oder durch
+  `ui-supersede.yml` nach einem neuen Push), ist das kein Verlust: kein Ersatz.
+- **Eine Welle**: Ab dem ersten Verlust wartet der Wächter, bis keine Gruppe mehr auf einen Mac wartet, höchstens
+  60 Sekunden. Dann gibt er alle bis dahin verlorenen Gruppen auf einmal an den Job `ui-replace` und endet. Eine Gruppe,
+  die erst danach verloren geht, und ein Ersatz, der selbst keinen Mac bekommt, gehen den alten Weg (Neustart nach dem
+  Lauf).
+- **Genau der Plan**: `ui-replace` bekommt den Eintrag der Gruppe aus der Matrix des Plans Byte für Byte, also dieselben
+  Tests unter denselben Fingerabdrücken. Er läuft mit demselben Namen, denselben Umgebungsvariablen und denselben
+  Schritten wie `ui` (YAML-Anker, wie `ui-late`). Urteil und Zusammenfassung warten auf ihn (`needs`). Ein grüner Ersatz
+  zählt wie jede Gruppe, ein roter hält das Urteil rot, auch gegen ein älteres Grün.
+- **Eigene Artefakte**: `ui-out-<Gruppe>-replacement-attempt-<n>`, `ui-results-<Gruppe>-replacement` und
+  `ui-flaky-<Gruppe>-replacement-attempt-<n>`. Urteil und Zusammenfassung lesen sie mit (`ui_evidence.kept_log`).
+- **Mac-Reihe**: Zwischen GitHubs Abbruch und dem Ersatz wartet der Lauf für `mac_queue.py` weiter auf Macs. So nimmt
+  kein späterer voller Lauf den Mac, den der Ersatz braucht. Der Ersatz braucht höchstens die Macs, die die verlorenen
+  Gruppen bekommen hätten (höchstens vier Gruppen zugleich, ohne Deckel, E30-32).
+- **Neustart danach** (`requeue_no_runner.py`): Ein Job ohne Mac, dessen Gruppe im selben Lauf einen Ersatz mit
+  begonnenem Schritt hat, ist erledigt. Sind alle erledigt, gibt es keinen Neustart (`NO_REQUEUE … replaced in this
+  run`). Ein Ersatz zählt als einer der zwei automatischen Starts: Nach einem Ersatz wird nur noch Versuch 1 neu
+  gestartet. Der Wächter selbst sperrt keinen Neustart; er liest nur, und sein Schritt gilt für `earlier_attempts.py`
+  als Technik.
+- **Grenzen**: Der Wächter schaut höchstens 72 Minuten (GitHubs längste gesehene Wartezeit bis „not acquired“: 70,6
+  Minuten, 46724749468). Er liest höchstens 100-mal (rund einmal je Minute, dazu die Anmerkungen verlorener Gruppen)
+  und hört auf, wenn weniger als 500 Abfragen der Stunde übrig sind; die Pläne und Urteile anderer Läufe behalten ihre.
+  Nach drei Fehlern hintereinander, am Zeitlimit oder bei einer Matrix, die er nicht Byte für Byte wiederfindet: kein
+  Ersatz und eine Warnung `UI_REPLACE_UNCHECKED`. Der Wächter wird nie selbst rot.
+- **Schalter**: Die Repository-Variable `UI_REPLACE_LOST` mit dem Wert `off` (Settings > Secrets and variables >
+  Actions > Variables) schaltet den Ersatz ab; dann gilt nur der alte Weg. Gedacht für den Fall, dass der erste echte
+  Ersatz danebengeht.
+- **Preis**: Der Lauf zeigt rot (der Job ohne Mac bleibt „cancelled“), auch wenn „UI verdict (full)“ grün ist; das
+  Merge-Tor ist allein das Urteil. „Re-run failed jobs“ von Hand lässt die ersetzte Gruppe ein zweites Mal laufen (es
+  nimmt jeden abgebrochenen Job); besser einzelne Jobs neu starten. Dasselbe tut ein Neustart durch `ui-requeue.yml`
+  wegen eines anderen Jobs ohne Mac (etwa core-macos); seine Zeile nennt diese Gruppen („also again …“).
+- **Ab wann**: Die Jobs in `ui.yml` wirken im Lauf jedes Pull Requests, dessen Merge-Stand sie enthält. Die neue
+  Neustart-Regel wirkt erst ab main (wie oben).
+
+**Gezählt und sichtbar**: Der Wächter schreibt genau eine Zeile ins Log und in seine Zusammenfassung:
+`UI_LOST_REPLACED <Gruppen> run <id> attempt <n>: …` (ersetzt; dazu eine Warnung), `UI_LOST_NONE …` (keine Gruppe
+verloren), `UI_REPLACE_UNCHECKED …` (nicht zu Ende geprüft, kein Ersatz; Warnung) oder `UI_REPLACE_PROOF …`
+(Mac-Beweis; Warnung). Zählen (im Klon; eine Zeile je Lauf mit Ersatz seit dem Datum):
+
+```sh
+gh api "repos/{owner}/{repo}/actions/workflows/ui.yml/runs?event=pull_request&created=>=2026-12-02&per_page=100" \
+  --paginate --jq '.workflow_runs[].id' | while read -r run; do
+  gh api "repos/{owner}/{repo}/actions/runs/$run/jobs?filter=all&per_page=100" \
+    --jq '.jobs[] | select(.name == "UI groups without a Mac (replace once, Z28)") | .id' | while read -r job; do
+    gh api "repos/{owner}/{repo}/check-runs/$job/annotations" --jq '.[].message | select(startswith("UI_LOST_REPLACED"))'
+  done
+done
+```
+
+**Mac-Beweis** (`CLAUDE.md` Regel 8): ein Lauf von Hand auf dem Zweig des Pull Requests,
+`gh workflow run ui.yml --ref <Zweig> -f groups=contrast -f quick=true -f replace_proof=contrast`. Dann startet der Job
+`ui` nicht, und der Wächter gibt contrast an `ui-replace`, als hätte GitHub der Gruppe keinen Mac gegeben (nach je einer
+Abfrage der Jobs und einer Anmerkung, damit auch die Rechte gezeigt sind). Das zählt nie als echter Verlust
+(`UI_REPLACE_PROOF`). Kosten: UI-Build und contrast, rund 29 Mac-Minuten; core-macos läuft im schnellen Lauf nicht.
+„UI verdict (quick)“ bleibt rot, weil die anderen Gruppen nicht liefen; seine Tabelle zeigt contrast grün „here“ aus dem
+Ersatz. Ohne die Eingabe `replace_proof` ändert sich an keinem Lauf etwas.
 
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 

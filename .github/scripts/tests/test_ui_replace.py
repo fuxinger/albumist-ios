@@ -650,6 +650,24 @@ class ConstantsTests(unittest.TestCase):
         self.assertLessEqual(ui_replace.MAX_CALLS, 100)
         self.assertLessEqual(ui_replace.SETTLE, 2 * ui_replace.POLL)
 
+    def test_the_replacement_is_documented(self):
+        # CLAUDE.md: a new automatic repeat needs a dated decision and its row in "Erlaubte Wiederholungen"
+        # (docs/TESTFLIGHT.md); the section names the lines to count and the code's numbers.
+        with open(os.path.join(ROOT, "docs", "TESTFLIGHT.md"), encoding="utf-8") as f:
+            docs = f.read()
+        rows = [line for line in docs.splitlines() if line.startswith("| Kein Mac zugeteilt ")]
+        self.assertEqual(len(rows), 1)
+        for word in ("E30-30", ui_replace.REPLACE_JOB, ui_replace.COUNTED, "ui-requeue.yml", requeue_no_runner.COUNTED):
+            with self.subTest(row=word):
+                self.assertIn(word, rows[0])
+        section = docs.split("\n## Jobs ohne Mac (Z28, 30.11.2026)\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("\n### Ersatz im selben Lauf (Fuchs 2.12.2026, 15:26", section)
+        for word in (ui_replace.WATCH_JOB, ui_replace.COUNTED, ui_replace.NONE, ui_replace.UNCHECKED, ui_replace.PROOF,
+                     f"`{ui_replace.SWITCH}`", "`replace_proof`", f"{ui_replace.LIMIT // 60} Minuten",
+                     f"{ui_replace.MAX_CALLS}-mal", f"{ui_replace.RESERVE} Abfragen", f"{ui_replace.SETTLE} Sekunden"):
+            with self.subTest(section=word):
+                self.assertIn(word, section)
+
 
 if __name__ == "__main__":
     unittest.main()

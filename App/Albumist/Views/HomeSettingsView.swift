@@ -635,8 +635,8 @@ struct HomeChangeCard: View {
                 .accessibilityAddTraits(.isHeader)
             Group {
                 switch notice.line {
-                case .adjusted: Text("Die Vorschläge wurden angepasst, deine Alben nicht.")
-                case .adjustedKeepingTheChoice: Text("Die Vorschläge wurden angepasst, deine Auswahl und deine Alben nicht.")
+                case .adjusted: Text("Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind.")
+                case .adjustedKeepingTheChoice: Text("Die Vorschläge wurden angepasst. Deine Auswahl und deine Alben bleiben.")
                 case .choiceKept: Text("Deine Auswahl und deine Alben bleiben, wie sie sind.")
                 }
             }

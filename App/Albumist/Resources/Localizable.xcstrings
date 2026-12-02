@@ -5011,6 +5011,16 @@
         }
       }
     },
+    "Name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
     "Name des neuen Albums" : {
       "localizations" : {
         "en" : {
@@ -8261,12 +8271,12 @@
         }
       }
     },
-    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch sie schaltest du unter „Orte online genauer bestimmen“ aus." : {
+    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The “Your World” map loads its map images from Apple, only for the area it’s showing. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. You turn it off under “Refine places online” too."
+            "value" : "The “Your World” map loads its map images from Apple, only for the area it’s showing. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. You turn the map off under “Refine places online” too."
           }
         }
       }
@@ -16811,7 +16821,7 @@
         }
       }
     },
-    "Die Vorschläge wurden angepasst, deine Alben nicht." : {
+    "Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16821,7 +16831,7 @@
         }
       }
     },
-    "Die Vorschläge wurden angepasst, deine Auswahl und deine Alben nicht." : {
+    "Die Vorschläge wurden angepasst. Deine Auswahl und deine Alben bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {

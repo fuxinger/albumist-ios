@@ -598,7 +598,7 @@ struct PrivacyView: View {
                 Text("""
                     Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. \
                     Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
-                    Stecknadel. Auch sie schaltest du unter „Orte online genauer bestimmen“ aus.
+                    Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
                     """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
                 Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")

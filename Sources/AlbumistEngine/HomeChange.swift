@@ -133,7 +133,7 @@ public struct HomeChangeNotice: Hashable, Sendable, Codable {
     /// 2.12.2026: the counts and the names of the suggestions that went were "unverständlich und
     /// zu lang"). Always that the albums in Photos stay as they are (no silent change).
     public enum Line: Hashable, Sendable {
-        /// Suggestions went or came: "Die Vorschläge wurden angepasst, deine Alben nicht."
+        /// Suggestions went or came: "Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind."
         case adjusted
         /// They went or came, and suggestions the user had chosen stay as chosen.
         case adjustedKeepingTheChoice

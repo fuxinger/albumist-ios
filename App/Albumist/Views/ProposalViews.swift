@@ -1684,11 +1684,14 @@ struct AdjustProposalView: View {
                 option(.newAlbum, Text("In ein neues Album"), detail: Text("\(count) \(count.formatted()) Fotos"),
                        identifier: "adjust.newAlbum")
                 // Its name right under it, in sight where the tap was: below the albums, it was out
-                // of sight on the smallest iPhone (second check of A101, K2).
+                // of sight on the smallest iPhone (second check of A101, K2). Labelled, so a name
+                // already in it still reads as a field to type in (round 2, K2).
                 if choice == .newAlbum {
-                    TextField("Name des neuen Albums", text: $title)
-                        .textInputAutocapitalization(proposal.requiresUserName ? .words : nil)
-                        .accessibilityIdentifier("adjust.titleField")
+                    LabeledContent("Name") {
+                        TextField("Name des neuen Albums", text: $title)
+                            .textInputAutocapitalization(proposal.requiresUserName ? .words : nil)
+                            .accessibilityIdentifier("adjust.titleField")
+                    }
                 }
                 ForEach(albums, id: \.self) { id in
                     option(.existing(id), Text("In dein Album „\(albumTitle(id))“"), detail: added(to: id), identifier: "adjust.album")
@@ -1760,7 +1763,8 @@ struct AdjustProposalView: View {
     }
 
     private func photosAdded(to album: CollectionID) -> Int {
-        AlbumChoice.photosAdded(to: album, proposal: proposal, match: match, inventory: model.inventory, removed: removed)
+        AlbumChoice.photosAdded(to: album, proposal: proposal, match: match, inventory: model.inventory, removed: removed,
+                                overrides: model.userOverrides)
     }
 
     /// What the chosen album of the user's gets; nothing for a new album.

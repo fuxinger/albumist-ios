@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 import AlbumistCore
+import AlbumistEngine
 @testable import Albumist
 
 /// The sheets of Fuchs' iPhone findings, drawn as the other screens are (`ScreenImageTests`,

@@ -148,11 +148,12 @@ struct SkySearchTests {
     }
 
     /// Every cover weighs Vision's rating, so one photo is the cover wherever it shows (second
-    /// check of A101: the row of "Alle Vorschläge", the history, the receipt, the preview before a
-    /// run, the result's stack and the sorting show still put the dark photo first while the card
-    /// and the tab "Alben" did not). Test gap: the rating was tested at the card and the tab only,
-    /// and a call that leaves it out quietly takes no rating. Every call in the app's and the
-    /// core's code passes it (the tests may leave it out: none of their photos is rated poorly).
+    /// check of A101: the row under "Vorschläge für dieses Foto", the history, the receipt, the
+    /// preview before a run, the result's stack and the sorting show still put the dark photo
+    /// first while the card and the tab "Alben" did not). Test gap: the rating was tested at the
+    /// card and the tab only, and a call that leaves it out quietly takes no rating. Every call in
+    /// the app's and the core's code passes it (the tests may leave it out: none of their photos
+    /// is rated poorly).
     @Test func everyCoverOfTheAppWeighsTheRating() throws {
         let pickers = ["coverCandidates(", "PlanCovers.cover(", "PlanCovers.albums(", "PlanCovers.mosaic(",
                        "ResultCoverStack(", "SortingShowAlbum.cast(", "AlbumCover("]
@@ -178,7 +179,8 @@ struct SkySearchTests {
         let plans = try AppSource.read("Sources/AlbumistCore/Planning/PlanCovers.swift")
         #expect(AppSource.calls(of: "cover(", in: plans).count == 1)
         #expect(AppSource.calls(of: "cover(", in: plans).allSatisfy { $0.contains("poorlyRated:") })
-        // The row of "Alle Vorschläge" shows its card's cover, no longer the suggestion's own.
+        // The row under "Vorschläge für dieses Foto" (a photo's info) shows its card's cover, no
+        // longer the suggestion's own.
         let rows = try AppSource.read("App/Albumist/Views/ProposalViews.swift")
         let row = try #require(AppSource.body(of: ["struct ProposalRow", "var body"], in: rows))
         #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal)"))

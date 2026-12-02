@@ -232,9 +232,10 @@ struct AdjustSheetSourceTests {
         #expect(body.contains("option(.existing(id),Text(\"IndeinAlbum„\\(albumTitle(id))“\"),detail:added(to:id)"))
         #expect(body.contains("label:{Text(\"IneinanderesAlbum\")}"))
         // The name only while the new album is chosen, right under it and above the albums: below
-        // them it was out of sight on the smallest iPhone (second check of A101, K2).
+        // them it was out of sight on the smallest iPhone (second check of A101, K2). Labelled
+        // "Name", so a name already in it still reads as a field (round 2, K2).
         let newAlbum = try #require(body.range(of: "option(.newAlbum,"))
-        let field = try #require(body.range(of: "ifchoice==.newAlbum{TextField(\"NamedesneuenAlbums\",text:$title)"))
+        let field = try #require(body.range(of: "ifchoice==.newAlbum{LabeledContent(\"Name\"){TextField(\"NamedesneuenAlbums\",text:$title)"))
         let albums = try #require(body.range(of: "ForEach(albums,"))
         #expect(newAlbum.upperBound <= field.lowerBound && field.upperBound <= albums.lowerBound)
         #expect(!body.contains("header:{Text(\"NamedesneuenAlbums\")}"), "the name in a section of its own below the albums again")

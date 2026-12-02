@@ -39,11 +39,15 @@ public enum AlbumChoice: Hashable, Sendable {
 
     /// The photos the user's album `album` gets once it is chosen, under its name in the sheet:
     /// the number the suggestion's button then says ("N Fotos ergänzen", `ProposalOutcome`), so
-    /// both show the same; 0 when the album holds them all. `removed`: photos the user took out.
+    /// both show the same; 0 when the album holds them all. `removed`: photos the user took out
+    /// of the suggestion; `overrides`: photos the plan leaves out of the album, such as one the
+    /// user took out of it by hand (second check of A101, N-1: the sheet said "2 Fotos kommen
+    /// dazu", and "Fertig" stored them, for a plan that adds none).
     public static func photosAdded(to album: CollectionID, proposal: AlbumProposal, match: MatchResult?,
-                                   inventory: CollectionInventory, removed: Set<AssetID>) -> Int {
+                                   inventory: CollectionInventory, removed: Set<AssetID> = [],
+                                   overrides: OverrideSet = OverrideSet()) -> Int {
         let outcome = ProposalOutcome(proposal: proposal, decision: .extendExisting(album), userTitle: nil, match: match,
-                                      inventory: inventory, removed: removed)
+                                      inventory: inventory, removed: removed, overrides: overrides)
         if case .addsTo(_, _, let count) = outcome { return count }
         return 0
     }

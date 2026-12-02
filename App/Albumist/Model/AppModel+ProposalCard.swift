@@ -13,12 +13,12 @@ extension AppModel {
     }
 
     /// The card of `proposal` as it stands: the user's decision and name for it, the photos taken
-    /// out of it, the folder for new albums. `typedTitle`: a name typed in the open suggestion
+    /// out of it or kept out of an album (`userOverrides`), the folder for new albums. `typedTitle`: a name typed in the open suggestion
     /// that is not stored yet (blank is no name).
     func proposalCard(for proposal: AlbumProposal, typedTitle: String? = nil) -> ProposalCardText {
         ProposalCardText(proposal: proposal, decision: shownDecision(for: proposal, typedTitle: typedTitle),
                          userTitle: typedTitle ?? userTitles[proposal.id], match: match(for: proposal),
-                         inventory: inventory, removed: removedFromProposals[proposal.id] ?? [],
+                         inventory: inventory, removed: removedFromProposals[proposal.id] ?? [], overrides: userOverrides,
                          hidesPreview: previewHidden(for: proposal),
                          rootFolderTitle: settings.rootFolderTitle, words: proposalWords)
     }

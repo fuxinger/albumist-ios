@@ -158,7 +158,7 @@ struct LaunchTextsTests {
         // key is the joined text (`check_strings.py` finds every text of the app there).
         let catalog = try Self.flat("App/Albumist/Resources/Localizable.xcstrings")
         #expect(catalog.contains(Self.mapImagesDE + " Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto,"
-                                 + " einen Namen oder eine Stecknadel. Auch sie schaltest du unter „Orte online genauer bestimmen“ aus."))
+                                 + " einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus."))
         #expect(catalog.components(separatedBy: Self.mapImagesEN).count - 1 == 2, "the English of both")
     }
 }

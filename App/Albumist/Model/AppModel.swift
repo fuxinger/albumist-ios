@@ -453,6 +453,10 @@ final class AppModel {
 
     /// Photos the user took out of a suggestion ("Aus Vorschlag entfernen").
     var removedFromProposals: [AlbumistID: Set<AssetID>] = [:]
+    /// The user's decisions about single photos, as the last refresh read them
+    /// (`DerivedLibrary.overrides`): a card and "Anpassen" count only the photos the plan adds,
+    /// never one the user took out of an album by hand (second check of A101, N-1).
+    var userOverrides = OverrideSet()
 
     /// The photos of a suggestion as the user sees them: without removed ones, oldest first.
     func members(of proposal: AlbumProposal) -> [AssetID] {
@@ -2225,6 +2229,7 @@ final class AppModel {
             history = refreshed.history
             undonePlans = refreshed.undone
             removedFromProposals = derived.removed
+            userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
         } catch {

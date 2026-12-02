@@ -1376,7 +1376,21 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
   Export setzt beim Schnell-Tor `testFlightInternalTestingOnly`, so lässt sich der Build keiner
   externen Gruppe zuweisen und nicht zur Prüfung einreichen.
 
-- Beide Tore laufen in `testflight.yml` (Eingabe **gate**), damit Build-Nummern, Tags und „ein
+### Viertes Tor: Direkt-Upload auf Fuchs' Wort (Fuchs 2.12.2026, 19:10: „Ich wollte ihn sofort!!!! Die Prüfungen waren schon grün!!!“; 19:11: „Nein; sofort!“)
+
+TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte mit Datum in **owner_word** (mindestens
+20 Zeichen, sonst bricht „Upload setup“ ab).
+
+- **Läuft**: kein neuer Test in diesem Lauf. Nur „UI gate“ (`ui_evidence.py gate --groups flow-full --stress
+  10000-15`): Genau diese App (ihr Fingerabdruck) mit ihrem Testcode muss den vollen Ablauf (flow-full) und den
+  Härtetest mit 10.000 Fotos in einem früheren Lauf grün bestanden haben, und keiner davon war für dieses Paar rot;
+  sonst kein Upload. Dann „Archive and upload to TestFlight“.
+- **Läuft nicht**: CI, Thread Sanitizer, Release-Kurztest, UI-Rauchtest und alle übrigen UI-Gruppen.
+- **Erkennbar an**: Laufname „TestFlight owner build (no new test, internal only)“, eine Warnung mit Fuchs' Worten,
+  „Was testen“ sagt „no new test in this run“. Nur intern wie der Schnell-Build (`testFlightInternalTestingOnly`).
+- Tests: `test_workflows.py` (`test_owner_build_only_on_earlier_greens`), `test_fast_gate.py`.
+
+- Alle Tore laufen in `testflight.yml` (Eingabe **gate**), damit Build-Nummern, Tags und „ein
   TestFlight-Lauf zur Zeit“ bleiben, wie sie sind. `daily-build.yml` (Linux, eine Minute, ohne
   Secrets) startet nur den Lauf; `.github/scripts/daily_build.py` entscheidet, ob.
 - **Der tägliche Build startet nicht** (die Zusammenfassung von Actions > Daily build sagt,

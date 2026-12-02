@@ -40,6 +40,10 @@ WAITING = ("queued", "waiting", "pending", "requested")
 LIMITS = {"started": 150 * 60, "done": 60 * 60}
 # started: every second counts (the groups start after it); done: the boot takes longer than the build anyway.
 POLLS = {"started": 10, "done": 30}
+# After 10 min (the build waits for a Mac that other runs hold, or gets none, Z28) every 30 s: the token of a run
+# shares 1,000 API calls an hour with every run of this repository (mac_queue.py, ui_evidence.py), so a wait of an
+# hour reads about 160 times instead of 360.
+SLOW_AFTER, SLOW_POLL = 10 * 60, 30
 READ_TIMEOUT = 20
 PAGES = 3
 
@@ -93,7 +97,7 @@ def wait(mode, read, limit, poll, sleep=time.sleep, clock=time.monotonic):
             return 1, [f"UI_BUILD_WAIT {mode} red: still {last} after {limit} s; {counted}",
                        f"::error title=UI build::no green \"{BUILD}\" within {limit // 60} min ({last}): no test ran "
                        "here."]
-        sleep(min(poll, limit - waited))
+        sleep(min(poll if waited < SLOW_AFTER else max(poll, SLOW_POLL), limit - waited))
 
 
 def attempt_jobs(timeout=READ_TIMEOUT, pages=PAGES):

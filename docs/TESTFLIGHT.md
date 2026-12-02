@@ -842,7 +842,7 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   CodeQL und Thread Sanitizer für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`. Die einmalige
   Simulator-Probe (`sim-snapshot-probe.yml`, Messung vom 28.11.: rund 80 s je Gruppe, nicht gebaut) ist seit A84 entfernt.
 - **Nur wenn alles stimmt**, sonst kein Neustart: Ein Job des letzten Versuchs lief keinen Schritt und trägt GitHubs
-  Satz; jeder andere rote Job urteilt oder sammelt nur (etwa „UI verdict (full)“); der Lauf kommt aus diesem
+  Satz; jeder andere rote Job urteilt, sammelt oder wartet nur (etwa „UI verdict (full)“, „UI build has a Mac“); der Lauf kommt aus diesem
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
   Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
@@ -1072,6 +1072,23 @@ Mac, während der frühere 46748528487 auch noch wartete.
   aber nicht mehr geteilt, der Rest kommt einzeln wie früher. Ein verschwundener Commit ergibt wie vorher kein
   App-Ergebnis. Die Zeile `UI_PREFETCH` nennt fehlende Commits, Abrufe, verschwundene und Sekunden. Gemessen im vollen
   Lauf 46889634897: „Plan the UI groups“ 72 → 25 s, Urteil 188 → 26 s, zusammen rund 3,5 Minuten je vollem Lauf.
+- **Simulator hochfahren, während der UI-Build läuft** (BAU-LISTE B3, A103 Nr. 6; Fuchs 2.12.2026 „Kürzen zum
+  Schluss?“; `wait_build.py`). Gemessen in den vollen Läufen 46889634897, 46866312711 und 46848285102: Eine Gruppe
+  braucht 4,5 bis 5 Minuten, bis ihr Simulator bereit ist (Start 150–165 s, Fotozugriff 40–65 s, Statusleiste rund
+  60 s), und sie bekam ihren Mac erst nach dem UI-Build (3,3 Minuten). Jetzt brauchen die Gruppen statt des Builds den
+  Linux-Job „UI build has a Mac“: Er wird grün, sobald der Build einen Mac hat (oder schon grün fertig ist). Dann holt
+  sich jede Gruppe ihren Mac, fährt den Simulator hoch und wartet im Schritt „Wait for the UI build“, bis der Build grün
+  fertig ist; erst danach lädt sie seine Produkte. Nicht früher, sonst könnten vier Gruppen die freien Macs belegen
+  und auf einen Build warten, der selbst auf einen Mac wartet. Erwartet: rund 3 Minuten weniger je vollem Lauf; eine
+  Gruppe gewinnt nichts, solange Build, macOS-Job und vier Gruppen zusammen sechs Macs wären (die Messung vorher und
+  nachher steht im PR).
+  Endet der Build nicht grün (kein Mac, Fehler, Abbruch), wird „UI build has a Mac“ rot und keine Gruppe startet, wie
+  bisher; in einer schon gestarteten Gruppe wird „Wait for the UI build“ rot (kein Test lief, der Build-Job sagt warum).
+  Beide Schritte zählen als Technik (`earlier_attempts.py`), und ein Rot von „UI build has a Mac“ verhindert den
+  Neustart eines Builds ohne Mac nicht (`requeue_no_runner.py`). Fehlt der Build-Job, gibt es zwei, oder antwortet die
+  API bis zur Grenze nicht (150 bzw. 60 Minuten), ist das Warten rot. Gelesen wird alle 10 s (nach 10 Minuten alle
+  30 s, die API-Abfragen des Tokens teilen sich alle Läufe) bzw. alle 30 s; die Zeile `UI_BUILD_WAIT` nennt die
+  Wartezeit und die Zahl der Abfragen. In `ui-late` (braucht den Build selbst) endet der Schritt nach einer Abfrage.
 - **Mac-Beweis für die UI-Maschinerie** (`mac-proof.yml`, Modus `ui`; `ui_tests.py watch`): ein Mac, nur eine
   UI-Testklasse, keine Tore. Der Beweis schaut dem frisch gestarteten Simulator feste Minuten zu (`SIM_WATCH`-Zeilen mit
   den fleißigsten Prozessen), lässt die Tests laufen und kann danach (Eingabe `control`) den Simulator löschen, neu

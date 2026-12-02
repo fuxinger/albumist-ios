@@ -175,6 +175,13 @@ class WaitTests(unittest.TestCase):
         self.assertIn("still UI build queued after 25 s", lines[0])
         self.assertTrue(lines[1].startswith("::error title=UI build::no green \"UI build\" within 0 min"), lines)
 
+    def test_a_long_wait_reads_every_30_s_after_10_min(self):
+        # The token's 1,000 calls an hour are shared by every run of the repository (a build waiting an hour for a Mac).
+        status, lines, clock = run("started", [jobs("ui-46912414660-attempt-2-queued")], limit=700, poll=10)
+        self.assertEqual(status, 1)
+        self.assertEqual(clock.slept, [10] * 60 + [30, 30, 30, 10])
+        self.assertIn("still UI build queued after 700 s; waited 700 s, 65 reads", lines[0])
+
     def test_unreadable_until_the_limit_fails_closed(self):
         status, lines, _ = run("done", [OSError("HTTP 403 rate limit")], limit=60, poll=30)
         self.assertEqual(status, 1)
@@ -185,6 +192,7 @@ class MainTests(unittest.TestCase):
     def test_limits_and_polls_by_mode(self):
         self.assertEqual(wait_build.LIMITS, {"started": 9000, "done": 3600})
         self.assertEqual(wait_build.POLLS, {"started": 10, "done": 30})
+        self.assertEqual((wait_build.SLOW_AFTER, wait_build.SLOW_POLL), (600, 30))
 
     def test_main_reads_this_attempt_and_writes_the_summary(self):
         seen = {}

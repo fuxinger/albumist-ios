@@ -443,28 +443,512 @@ private struct StationProofView: View {
     }
 }
 
+// MARK: - The whole film (Fuchs 2.12. 03:26 „Ich brauche da mal ein ganzes Video“, 03:28 „Mach es so schnell es
+// geht“, 03:30 „Mit Start und Ende“): the sample trip of the drafts as one film, in the app version (Apple's map).
+// Start high over the home city with the date, a high flight over the Alps with „München → Gröden“, three places
+// each ending in its photo with place and time, and at the end the camera rises until the whole line from home to
+// home is seen, with the trip in numbers and the two buttons (only shown, not working).
+// „Gipfel als Brücke“ (blind check 2.12. 03:15): each flight ends 800 m from the place, where Apple's map is still
+// sharp, with the place in the middle of the screen, and the photo takes over there and brings the sky. Every pitch
+// stays under Apple's caps of the fourth recording (35° above about 2,620 m, 60° above about 1,290 m, 70° below),
+// also when the camera rises at the end. Between two places the camera moves under the photo to the next approach,
+// which then starts already in motion as the photo fades.
+// A quick preview: no flat hop between the places, no pane in the landscape, no calm version yet.
+// Photos (Wikimedia Commons, CC0, from the store photos of task A83):
+//   pragser-wildsee.jpg „Pragser Wildsee, Italy (Unsplash PjpuXmX7DAA)“, Paul Gilmore,
+//     https://commons.wikimedia.org/wiki/File:Pragser_Wildsee,_Italy_(Unsplash_PjpuXmX7DAA).jpg, sha256 3f703c73…
+//   drei-zinnen.jpg „Tre Cime di Lavaredo, Italy (Unsplash)“, marco forno,
+//     https://commons.wikimedia.org/wiki/File:Tre_Cime_di_Lavaredo,_Italy_(Unsplash).jpg, sha256 a8c037d7…
+// Places, times and headings are set for the sample trip, not read from the photos.
+
+private struct FilmPlace {
+    let name: String
+    let detail: String
+    /// What the camera looks at when it lands: the subject of the photo.
+    let aim: CLLocationCoordinate2D
+    /// The photo's direction of view.
+    let heading: Double
+    let photo: String
+    /// The subject's column in the photo, as a share of its width.
+    let subjectCenter: CGFloat
+}
+
+/// One camera position of a flight; `duration` is the time to reach it from the one before.
+private struct FilmKey {
+    let center: CLLocationCoordinate2D
+    let distance: Double
+    let pitch: Double
+    let heading: Double
+    let duration: Double
+}
+
+/// One flight: always 18 keys (the keyframe tracks below have 18 places; shorter flights repeat their last key).
+private struct FilmLeg {
+    let keys: [FilmKey]
+    /// The speed the flight already has as it starts (per second).
+    let centerVelocity: CLLocationCoordinate2D
+    let distanceVelocity: Double
+}
+
+private enum Film {
+    static let home = CLLocationCoordinate2D(latitude: 48.1374, longitude: 11.5755)
+    static let places = [
+        FilmPlace(name: "Seceda", detail: "2.518 m · 07:58", aim: CLLocationCoordinate2D(latitude: 46.6008, longitude: 11.7235),
+                  heading: 70, photo: "seceda-2518", subjectCenter: 987.5 / 1_600),
+        FilmPlace(name: "Pragser Wildsee", detail: "06:12 · dein frühester Morgen",
+                  aim: CLLocationCoordinate2D(latitude: 46.6930, longitude: 12.0856), heading: 175, photo: "pragser-wildsee",
+                  subjectCenter: 0.46),
+        FilmPlace(name: "Drei Zinnen", detail: "2.999 m · 18:40", aim: CLLocationCoordinate2D(latitude: 46.6187, longitude: 12.3046),
+                  heading: 52, photo: "drei-zinnen", subjectCenter: 0.375)
+    ]
+    static let date = "Sa, 12. Juli · 07:40"
+    static let caption = "München → Gröden · 235 km"
+    static let numbers = "7 Tage · 3 Orte · 560 km"
+    /// Each approach starts 6 km before its place, along the photo's direction of view.
+    static let back = 6_000.0
+    /// How long one run of the film is on screen, with the 2.5 s under the cover.
+    static let seconds = 48.5
+
+    /// High over the home city, looking south to the Alps.
+    static var homeCamera: MapCamera {
+        MapCamera(centerCoordinate: home, distance: 70_000, heading: 180, pitch: 15)
+    }
+
+    static func offset(_ from: CLLocationCoordinate2D, _ meters: Double, bearing: Double) -> CLLocationCoordinate2D {
+        let angle = bearing * .pi / 180
+        return CLLocationCoordinate2D(latitude: from.latitude + meters * cos(angle) / 111_320,
+                                      longitude: from.longitude + meters * sin(angle) / (111_320 * cos(from.latitude * .pi / 180)))
+    }
+
+    static func start(_ place: FilmPlace) -> CLLocationCoordinate2D {
+        offset(place.aim, back, bearing: place.heading + 180)
+    }
+
+    static func along(_ place: FilmPlace, _ share: Double) -> CLLocationCoordinate2D {
+        let from = start(place)
+        return CLLocationCoordinate2D(latitude: from.latitude + share * (place.aim.latitude - from.latitude),
+                                      longitude: from.longitude + share * (place.aim.longitude - from.longitude))
+    }
+
+    // The approach of the fourth recording at two thirds of Fable's size (13.3 km to 800 m), keys at 1; 2; 3; 4; 5;
+    // 5.5; …; 8.5 s: the way in step with the distance, the turn into the photo's direction done at 8.0 s.
+    static let shares = [0.39, 0.64, 0.80, 0.90, 0.96, 0.98, 0.989, 0.994, 0.997, 0.998, 0.999, 1.0]
+    static let distances: [Double] = [8_495, 5_413, 3_449, 2_197, 1_400, 1_169, 1_030, 941, 883, 845, 818, 800]
+    static let pitches = [35, 35, 35, 35.5, 42.2, 47.5, 53.2, 58.8, 63.5, 66.8, 68.0, 68.0]
+    static let turns = [26, 26, 25.7, 23, 16.8, 13, 9.2, 5.6, 2.7, 0.7, 0, 0]
+    static let durations: [Double] = [1, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+
+    static func approach(_ place: FilmPlace, from first: Int, turning sign: Double) -> [FilmKey] {
+        (first..<shares.count).map { i in
+            FilmKey(center: along(place, shares[i]), distance: distances[i], pitch: pitches[i],
+                    heading: place.heading + sign * turns[i], duration: durations[i])
+        }
+    }
+
+    /// Where the second and third approach start: at its second key (5.4 km), moving.
+    static func entryCamera(_ place: FilmPlace) -> MapCamera {
+        MapCamera(centerCoordinate: along(place, shares[1]), distance: distances[1], heading: place.heading - turns[1],
+                  pitch: pitches[1])
+    }
+
+    /// The whole trip from above, the line in the upper part of the screen.
+    static var overview: MapCamera {
+        MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 46.95, longitude: 11.94), distance: 320_000, heading: 0,
+                  pitch: 15)
+    }
+
+    static func padded(_ keys: [FilmKey]) -> [FilmKey] {
+        guard let last = keys.last else { return keys }
+        let hold = FilmKey(center: last.center, distance: last.distance, pitch: last.pitch, heading: last.heading, duration: 0.01)
+        return keys + Array(repeating: hold, count: max(0, 18 - keys.count))
+    }
+
+    static func leg(_ index: Int) -> FilmLeg {
+        switch index {
+        case 0:
+            // From home over the Alps (6.4 s, worked out in the Karte container so that the way, the height and the
+            // turn flow into the approach without a jolt), then the approach to the Seceda.
+            let seceda = places[0]
+            let intro = [
+                FilmKey(center: CLLocationCoordinate2D(latitude: 47.85513, longitude: 11.57565), distance: 78_000, pitch: 17,
+                        heading: 177, duration: 1),
+                FilmKey(center: CLLocationCoordinate2D(latitude: 47.53514, longitude: 11.57733), distance: 84_000, pitch: 20,
+                        heading: 166, duration: 1),
+                FilmKey(center: CLLocationCoordinate2D(latitude: 47.21306, longitude: 11.58240), distance: 74_000, pitch: 24,
+                        heading: 150, duration: 1),
+                FilmKey(center: CLLocationCoordinate2D(latitude: 46.92455, longitude: 11.59269), distance: 52_000, pitch: 29,
+                        heading: 130, duration: 1),
+                FilmKey(center: CLLocationCoordinate2D(latitude: 46.70525, longitude: 11.61006), distance: 30_000, pitch: 33.5,
+                        heading: 110, duration: 1),
+                FilmKey(center: start(seceda), distance: 13_333, pitch: 35, heading: seceda.heading + turns[0], duration: 1.4)
+            ]
+            return FilmLeg(keys: padded(intro + approach(seceda, from: 0, turning: 1)),
+                           centerVelocity: CLLocationCoordinate2D(latitude: -0.2515, longitude: 0), distanceVelocity: 0)
+        case 1, 2:
+            let place = places[index]
+            let before = along(place, shares[0])
+            let after = along(place, shares[2])
+            return FilmLeg(keys: padded(approach(place, from: 2, turning: -1)),
+                           centerVelocity: CLLocationCoordinate2D(latitude: (after.latitude - before.latitude) / 2,
+                                                                  longitude: (after.longitude - before.longitude) / 2),
+                           distanceVelocity: (distances[2] - distances[0]) / 2)
+        default:
+            // The end (7.5 s): from the last place up until the whole trip is seen, the pitch lowered before each cap,
+            // slowing down at the top.
+            let place = places[2]
+            let target = overview
+            let steps: [(Double, Double, Double)] = [
+                (900, 64, 52), (1_100, 57, 51), (1_550, 47, 48), (2_300, 33.5, 43), (3_700, 29, 37), (6_800, 26.5, 30),
+                (13_500, 24.5, 23), (28_000, 22.5, 16), (57_000, 20.5, 10), (108_000, 18.5, 5), (180_000, 16.5, 2),
+                (240_000, 15.6, 0.6), (285_000, 15.2, 0.2), (310_000, 15.05, 0), (320_000, 15, 0)
+            ]
+            let keys = steps.map { step in
+                let (distance, pitch, heading) = step
+                let share = (distance - 800) / (target.distance - 800)
+                let center = CLLocationCoordinate2D(
+                    latitude: place.aim.latitude + share * (target.centerCoordinate.latitude - place.aim.latitude),
+                    longitude: place.aim.longitude + share * (target.centerCoordinate.longitude - place.aim.longitude))
+                return FilmKey(center: center, distance: distance, pitch: pitch, heading: heading, duration: 0.5)
+            }
+            return FilmLeg(keys: padded(keys), centerVelocity: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+                           distanceVelocity: 0)
+        }
+    }
+
+    /// The line so far: home, then each place reached, and at the end back home.
+    static func line(upTo leg: Int) -> [CLLocationCoordinate2D] {
+        var points = [home]
+        for place in places.prefix(min(leg, 2) + 1) {
+            points += [start(place), place.aim]
+        }
+        if leg >= 3 { points.append(home) }
+        return points
+    }
+
+    /// The photo filling the screen with its subject in the middle, never showing an edge of the photo.
+    static func photoFrame(_ photo: CGSize, in screen: CGSize, subject: CGFloat) -> CGRect {
+        guard photo.width > 0, photo.height > 0 else { return CGRect(origin: .zero, size: screen) }
+        let fill = max(screen.width / photo.width, screen.height / photo.height)
+        let width = photo.width * fill
+        let height = photo.height * fill
+        let x = min(0, max(screen.width - width, screen.width / 2 - subject * width))
+        return CGRect(x: x, y: (screen.height - height) / 2, width: width, height: height)
+    }
+}
+
+private struct FilmProofView: View {
+    let name: String
+    let photos: [UIImage]
+
+    @State private var position = MapCameraPosition.camera(Film.homeCamera)
+    @State private var leg = 0
+    @State private var flight = 0
+    @State private var coverOpacity = 1.0
+    @State private var showsDate = false
+    @State private var showsCaption = false
+    @State private var shown = [false, false, false]
+    @State private var pushed = [false, false, false]
+    @State private var titled = [false, false, false]
+    @State private var showsEnd = false
+    @State private var cameraLog = CameraLog()
+
+    var body: some View {
+        ZStack {
+            map
+            textLayer(Film.date, size: 17, visible: showsDate)
+            textLayer(Film.caption, size: 15, visible: showsCaption)
+            photoLayer(0)
+            photoLayer(1)
+            photoLayer(2)
+            endLayer
+            ProofStation.cover
+                .opacity(coverOpacity)
+        }
+        .ignoresSafeArea()
+        .background(Color.black)
+        .task { await play() }
+    }
+
+    private var map: some View {
+        let plan = Film.leg(leg)
+        let k = plan.keys
+        let line = Film.line(upTo: leg)
+        return Map(position: $position, interactionModes: []) {
+            if leg >= 3 {
+                MapPolyline(coordinates: line)
+                    .stroke(ProofStation.warm.opacity(0.35), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+            }
+            MapPolyline(coordinates: line)
+                .stroke(ProofStation.warm, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        }
+        .mapStyle(.imagery(elevation: .realistic))
+        .mapControlVisibility(.hidden)
+        .onMapCameraChange(frequency: .continuous) { context in
+            cameraLog.note(context.camera, name)
+        }
+        .mapCameraKeyframeAnimator(trigger: flight) { _ in
+            KeyframeTrack(\MapCamera.centerCoordinate) {
+                CubicKeyframe(k[0].center, duration: k[0].duration, startVelocity: plan.centerVelocity)
+                CubicKeyframe(k[1].center, duration: k[1].duration)
+                CubicKeyframe(k[2].center, duration: k[2].duration)
+                CubicKeyframe(k[3].center, duration: k[3].duration)
+                CubicKeyframe(k[4].center, duration: k[4].duration)
+                CubicKeyframe(k[5].center, duration: k[5].duration)
+                CubicKeyframe(k[6].center, duration: k[6].duration)
+                CubicKeyframe(k[7].center, duration: k[7].duration)
+                CubicKeyframe(k[8].center, duration: k[8].duration)
+                CubicKeyframe(k[9].center, duration: k[9].duration)
+                CubicKeyframe(k[10].center, duration: k[10].duration)
+                CubicKeyframe(k[11].center, duration: k[11].duration)
+                CubicKeyframe(k[12].center, duration: k[12].duration)
+                CubicKeyframe(k[13].center, duration: k[13].duration)
+                CubicKeyframe(k[14].center, duration: k[14].duration)
+                CubicKeyframe(k[15].center, duration: k[15].duration)
+                CubicKeyframe(k[16].center, duration: k[16].duration)
+                CubicKeyframe(k[17].center, duration: k[17].duration)
+            }
+            KeyframeTrack(\MapCamera.distance) {
+                CubicKeyframe(k[0].distance, duration: k[0].duration, startVelocity: plan.distanceVelocity)
+                CubicKeyframe(k[1].distance, duration: k[1].duration)
+                CubicKeyframe(k[2].distance, duration: k[2].duration)
+                CubicKeyframe(k[3].distance, duration: k[3].duration)
+                CubicKeyframe(k[4].distance, duration: k[4].duration)
+                CubicKeyframe(k[5].distance, duration: k[5].duration)
+                CubicKeyframe(k[6].distance, duration: k[6].duration)
+                CubicKeyframe(k[7].distance, duration: k[7].duration)
+                CubicKeyframe(k[8].distance, duration: k[8].duration)
+                CubicKeyframe(k[9].distance, duration: k[9].duration)
+                CubicKeyframe(k[10].distance, duration: k[10].duration)
+                CubicKeyframe(k[11].distance, duration: k[11].duration)
+                CubicKeyframe(k[12].distance, duration: k[12].duration)
+                CubicKeyframe(k[13].distance, duration: k[13].duration)
+                CubicKeyframe(k[14].distance, duration: k[14].duration)
+                CubicKeyframe(k[15].distance, duration: k[15].duration)
+                CubicKeyframe(k[16].distance, duration: k[16].duration)
+                CubicKeyframe(k[17].distance, duration: k[17].duration)
+            }
+            KeyframeTrack(\MapCamera.pitch) {
+                CubicKeyframe(k[0].pitch, duration: k[0].duration)
+                CubicKeyframe(k[1].pitch, duration: k[1].duration)
+                CubicKeyframe(k[2].pitch, duration: k[2].duration)
+                CubicKeyframe(k[3].pitch, duration: k[3].duration)
+                CubicKeyframe(k[4].pitch, duration: k[4].duration)
+                CubicKeyframe(k[5].pitch, duration: k[5].duration)
+                CubicKeyframe(k[6].pitch, duration: k[6].duration)
+                CubicKeyframe(k[7].pitch, duration: k[7].duration)
+                CubicKeyframe(k[8].pitch, duration: k[8].duration)
+                CubicKeyframe(k[9].pitch, duration: k[9].duration)
+                CubicKeyframe(k[10].pitch, duration: k[10].duration)
+                CubicKeyframe(k[11].pitch, duration: k[11].duration)
+                CubicKeyframe(k[12].pitch, duration: k[12].duration)
+                CubicKeyframe(k[13].pitch, duration: k[13].duration)
+                CubicKeyframe(k[14].pitch, duration: k[14].duration)
+                CubicKeyframe(k[15].pitch, duration: k[15].duration)
+                CubicKeyframe(k[16].pitch, duration: k[16].duration)
+                CubicKeyframe(k[17].pitch, duration: k[17].duration)
+            }
+            KeyframeTrack(\MapCamera.heading) {
+                CubicKeyframe(k[0].heading, duration: k[0].duration)
+                CubicKeyframe(k[1].heading, duration: k[1].duration)
+                CubicKeyframe(k[2].heading, duration: k[2].duration)
+                CubicKeyframe(k[3].heading, duration: k[3].duration)
+                CubicKeyframe(k[4].heading, duration: k[4].duration)
+                CubicKeyframe(k[5].heading, duration: k[5].duration)
+                CubicKeyframe(k[6].heading, duration: k[6].duration)
+                CubicKeyframe(k[7].heading, duration: k[7].duration)
+                CubicKeyframe(k[8].heading, duration: k[8].duration)
+                CubicKeyframe(k[9].heading, duration: k[9].duration)
+                CubicKeyframe(k[10].heading, duration: k[10].duration)
+                CubicKeyframe(k[11].heading, duration: k[11].duration)
+                CubicKeyframe(k[12].heading, duration: k[12].duration)
+                CubicKeyframe(k[13].heading, duration: k[13].duration)
+                CubicKeyframe(k[14].heading, duration: k[14].duration)
+                CubicKeyframe(k[15].heading, duration: k[15].duration)
+                CubicKeyframe(k[16].heading, duration: k[16].duration)
+                CubicKeyframe(k[17].heading, duration: k[17].duration)
+            }
+        }
+    }
+
+    /// Small type high on the map, never near Apple's logo or its legal link at the bottom.
+    private func textLayer(_ text: String, size: CGFloat, visible: Bool) -> some View {
+        VStack {
+            HStack {
+                Text(text)
+                    .font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(ProofStation.warmWhite)
+                    .shadow(color: .black.opacity(0.55), radius: 8, y: 1)
+                Spacer()
+            }
+            Spacer()
+        }
+        .padding(.top, 64)
+        .padding(.leading, 24)
+        .opacity(visible ? 1 : 0)
+    }
+
+    /// The photo keeps the screen's size and is clipped there, its subject in the middle; it only ever moves forward.
+    /// Place and time are on the photo only.
+    private func photoLayer(_ index: Int) -> some View {
+        let place = Film.places[index]
+        let photo = photos[index]
+        return ZStack(alignment: .bottomLeading) {
+            GeometryReader { proxy in
+                let frame = Film.photoFrame(photo.size, in: proxy.size, subject: place.subjectCenter)
+                Image(uiImage: photo)
+                    .resizable()
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+            }
+            .scaleEffect(pushed[index] ? 1.04 : 1.0)
+            .clipped()
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [.clear, .black.opacity(0.42)], startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(place.name)
+                        .font(.system(size: 34, weight: .semibold))
+                    Text(place.detail)
+                        .font(.system(size: 17))
+                }
+                .foregroundStyle(ProofStation.warmWhite)
+                .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
+                .padding(.leading, 24)
+                .padding(.bottom, 72)
+            }
+            .opacity(titled[index] ? 1 : 0)
+        }
+        .opacity(shown[index] ? 1 : 0)
+    }
+
+    /// The end on Apple's map: the trip in numbers and the two buttons, above Apple's logo and legal link.
+    private var endLayer: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Text(Film.numbers)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(ProofStation.warmWhite)
+                .shadow(color: .black.opacity(0.6), radius: 10, y: 1)
+            HStack(spacing: 12) {
+                Text("Als Album anlegen")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.black.opacity(0.85))
+                    .padding(.horizontal, 22)
+                    .frame(height: 50)
+                    .background(ProofStation.warm, in: Capsule())
+                Text("Nochmal")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(ProofStation.warmWhite)
+                    .padding(.horizontal, 22)
+                    .frame(height: 50)
+                    .background(Color.black.opacity(0.35), in: Capsule())
+                    .overlay(Capsule().stroke(ProofStation.warmWhite.opacity(0.6), lineWidth: 1))
+            }
+        }
+        .padding(.bottom, 100)
+        .frame(maxWidth: .infinity)
+        .opacity(showsEnd ? 1 : 0)
+    }
+
+    private func fly(_ index: Int) {
+        StationProofTests.mark("flight leg=\(index)", name)
+        flight += 1
+    }
+
+    private func dive(_ index: Int) {
+        StationProofTests.mark("dive leg=\(index)", name)
+        withAnimation(.easeInOut(duration: 0.35)) { shown[index] = true }
+        withAnimation(.timingCurve(0.12, 0.49, 0.35, 1.0, duration: 3.2)) { pushed[index] = true }
+    }
+
+    /// Under the photo, the camera moves to the next approach and the line grows to the next place.
+    private func moveOn(to index: Int) {
+        leg = index
+        position = .camera(Film.entryCamera(Film.places[index]))
+    }
+
+    /// Fades the photo of `index` out while the next flight is already moving.
+    private func leave(_ index: Int) {
+        withAnimation(.easeIn(duration: 0.3)) { titled[index] = false }
+        withAnimation(.easeInOut(duration: 0.5)) { shown[index] = false }
+    }
+
+    private func play() async {
+        // The tiles load under the cover (a fixed 2.5 s here, see the station above).
+        try? await Task.sleep(for: .seconds(2.5))
+        let zero = ContinuousClock.now
+        func at(_ seconds: Double) async {
+            try? await Task.sleep(until: zero.advanced(by: .seconds(seconds)), clock: .continuous)
+        }
+        fly(0)
+        withAnimation(.easeOut(duration: 0.35)) { coverOpacity = 0 }
+        await at(0.2)
+        withAnimation(.easeOut(duration: 0.5)) { showsDate = true }
+        await at(2.7)
+        withAnimation(.easeIn(duration: 0.4)) { showsDate = false }
+        await at(3.0)
+        withAnimation(.easeOut(duration: 0.5)) { showsCaption = true }
+        await at(5.9)
+        withAnimation(.easeIn(duration: 0.4)) { showsCaption = false }
+        // Seceda: the intro's 6.4 s and 8.0 s of approach.
+        await at(14.4)
+        dive(0)
+        await at(15.0)
+        moveOn(to: 1)
+        await at(15.6)
+        withAnimation(.easeOut(duration: 0.8)) { titled[0] = true }
+        // Pragser Wildsee: 6.0 s of approach.
+        await at(17.4)
+        fly(1)
+        leave(0)
+        await at(23.4)
+        dive(1)
+        await at(24.0)
+        moveOn(to: 2)
+        await at(24.6)
+        withAnimation(.easeOut(duration: 0.8)) { titled[1] = true }
+        // Drei Zinnen.
+        await at(26.4)
+        fly(2)
+        leave(1)
+        await at(32.4)
+        dive(2)
+        await at(33.6)
+        withAnimation(.easeOut(duration: 0.8)) { titled[2] = true }
+        // The end: up until the whole trip is seen, then the numbers and the buttons.
+        await at(35.3)
+        leg = 3
+        await at(35.4)
+        fly(3)
+        withAnimation(.easeOut(duration: 0.3)) { titled[2] = false }
+        withAnimation(.easeInOut(duration: 0.6)) { shown[2] = false }
+        await at(40.9)
+        withAnimation(.easeOut(duration: 0.8)) { showsEnd = true }
+        StationProofTests.mark("end card", name)
+    }
+}
+
 @MainActor
 final class StationProofTests: XCTestCase {
-    /// Every part after a black slate; the workflow records the simulator's screen and cuts at the slates.
-    func testOneStationInBothVersions() async throws {
-        let photo = try XCTUnwrap(Self.photo(), "The photo next to this file could not be read")
+    /// The whole film twice (the first run loads the map's tiles along the way), each after a black slate; the
+    /// workflow records the simulator's screen and cuts at the slates. (The station alone: `StationProofView`.)
+    func testWholeFilm() async throws {
+        let photos = try Film.places.map { place in
+            try XCTUnwrap(Self.photo(named: place.photo), "The photo \(place.photo).jpg next to this file could not be read")
+        }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.overrideUserInterfaceStyle = .dark
         window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "start")))
         window.makeKeyAndVisible()
-        for (index, run) in ProofRun.all.enumerated() {
-            window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "\(index) \(run.name)")))
-            Self.mark("slate run=\(index)", run.name)
+        for (index, name) in ["film-warmup", "film"].enumerated() {
+            window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "\(index) \(name)")))
+            Self.mark("slate run=\(index)", name)
             try await Task.sleep(for: .seconds(1.5))
-            let europe = GlobeCamera(center: GeoCoordinate(latitude: 44.2, longitude: 3.5), widthMeters: 7_000_000)
-            let view = StationProofView(run: run, photo: photo, controller: GlobeController(camera: europe),
-                                        metrics: PrototypeMetrics())
-            window.rootViewController = ProofHost(rootView: AnyView(view))
-            Self.mark("start run=\(index)", run.name)
-            try await Task.sleep(for: .seconds(run.seconds))
-            Self.mark("end run=\(index)", run.name)
+            window.rootViewController = ProofHost(rootView: AnyView(FilmProofView(name: name, photos: photos)))
+            Self.mark("start run=\(index)", name)
+            try await Task.sleep(for: .seconds(Film.seconds))
+            Self.mark("end run=\(index)", name)
         }
         window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "end")))
         Self.mark("slate final", "end")
@@ -477,10 +961,10 @@ final class StationProofTests: XCTestCase {
         print("STATION_PROOF \(what) name=\(name) unix_ms=\(milliseconds)")
     }
 
-    private static func photo() -> UIImage? {
+    private static func photo(named name: String) -> UIImage? {
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        if let image = UIImage(contentsOfFile: here.appendingPathComponent("seceda-2518.jpg").path) { return image }
-        let bundled = Bundle(for: StationProofTests.self).url(forResource: "seceda-2518", withExtension: "jpg")
+        if let image = UIImage(contentsOfFile: here.appendingPathComponent("\(name).jpg").path) { return image }
+        let bundled = Bundle(for: StationProofTests.self).url(forResource: name, withExtension: "jpg")
         return bundled.flatMap { UIImage(contentsOfFile: $0.path) }
     }
 }

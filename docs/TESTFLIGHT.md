@@ -732,6 +732,55 @@ Punkt 13; `ui_evidence.py`, `report_only_split`, `report_only_notes`):
 - Eine Datei mit einem unklaren Eintrag (kein Datum vorn, Verlängerung ohne Fuchs' Worte oder nicht nach `since`,
   `testers_ok` ohne Worte) lehnt `ui_evidence.py` ab; der Linux-Test „CI scripts (unit tests)“ prüft die Liste im Repo.
 
+### Härtung von Urteil und Läufer (BAU-LISTE Punkt 6, 2.12.2026)
+
+Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac-Ausgaben getestet, grüner und roter Fall
+(Z26). Sie macht das Urteil strenger, mit einer Ausnahme (Ü3), die aus einem Rot nur „kein Ergebnis“ macht, nie ein Grün.
+
+- **Exit 0 nur mit passendem Log (A103 Nr. 15, B-R1-13):** Endet xcodebuild mit 0, gilt der Durchgang nur dann als
+  grün, wenn sein Log keinen gescheiterten Test, keine gescheiterte Testgruppe, kein „TEST FAILED“, keine gezählten
+  Fehler und keinen unbeendeten Test zeigt (`ui_tests.zero_exit_red`); sonst ist er rot und wird nicht wiederholt.
+  Erwartete Fehler (XCTExpectFailure) zählen nicht. Eine echte Mac-Ausgabe, in der XCTExpectFailure griff, fehlt noch
+  (in 137 UI-Job-Logs vom 1. und 2.12. griff keins sichtbar). Ein gezählter Fehler bei Exit 0 kann es aber nicht geben:
+  Dann wäre die Testgruppe gescheitert, und xcodebuild endete mit 65.
+- **Letzter Blick (Ü5):** Nach dem Ende des Durchgangs liest die Rechte-Wache das Log ein letztes Mal, damit auch Fehler
+  der letzten Sekunden als `UI_LIVE` im Job-Log stehen.
+- **Bildtest-Zeilen (Z45):** Der englische App-Test-Schritt von core-macos (`ci.yml`, `ui.yml`) zeigt die
+  `SCREEN_`-Zeilen der Bildtests (bis zu 500) nach dem großen Auszug; sein Exit-Status bleibt der von xcodebuild.
+- **Kein klebendes Rot nach einem Abbruch in einer erlaubten Wiederholung (Ü3):** Hat `ui_tests.py` einen Durchgang als
+  Technik beurteilt (`UI_VERDICT <Gruppe> <Durchgang>: retry`), läuft er noch einmal; die Fehlerzeilen, die er davor
+  spiegelte, sind kein Ergebnis. Wird der Lauf in der Wiederholung abgebrochen, zählen vor der letzten solchen Zeile nur
+  fail-Urteile, danach jede Fehlerzeile (`ui_evidence.red_in_log`). Abnahme an fünf echten Logs (`fixtures/ue3`):
+  142475965033 und 142051210038 kein Ergebnis; 143161634032, 142024654336 und 141964601547 rot.
+- **Leeres Log ist rot (A103 Nr. 05):** Ein leeres Log (nur Leerzeichen oder BOM) zählt wie ein fehlendes, also rot
+  („log gone“), auch wenn die gesicherte Ausgabe leer ist. Ein abgebrochenes Log ohne Fehlerzeile bleibt „kein
+  Ergebnis“.
+- **Listen nur vollständig:** Lauf- und Job-Listen gelten nur als gelesen, wenn die erste Seite eine ganzzahlige
+  `total_count` nennt und am Ende mindestens so viele verschiedene Kennungen da sind. Sonst gilt die Liste wie bei einem
+  API-Fehler als nicht lesbar: Der Plan lässt alle Gruppen laufen, das Urteil ist rot. Doppelte Einträge (ein Lauf, der
+  beim Blättern dazukam) werden entfernt, ohne Abbruch.
+- **Frühere Versuche nur mit ganzer Job-Liste (B-R3-01):** `earlier_attempts.py` nimmt eine Job-Liste nur, wenn sie
+  vollständig zu diesem Lauf und Versuch passt und jeder rote Job seine Schritte zeigt (ohne Schritte nur ohne Runner,
+  `runner_id` 0 oder leer). Sonst ist sie nicht lesbar und das Ergebnis rot (`valid_answer`).
+- **Nur-melden-Einträge mit Beleg:** Ein Eintrag in `ui-report-only.json` deckt ein Rot nur, wenn die Logs beider
+  genannten Jobs genau diesen Test als gescheitert zeigen. Ist das nicht lesbar, deckt der Eintrag nichts, und es kommt
+  die Warnung „UI report only not proven“. Das kostet rund 1 bis 2 s je Beleg-Log und nur dann, wenn ein Eintrag ein Rot
+  abdecken würde.
+- **TestFlight-Tor nur bei rotem Testschritt (Z76):** Im TestFlight-Tor zählt ein Job dieses Laufs nur als „nur
+  gemeldet“, wenn außer „Run UI tests“ kein Schritt rot ist; sonst hält das Tor und nennt den Schritt. Nicht mit zählen
+  die Schritte, die laut `ui.yml` scheitern dürfen (`continue-on-error`: „Upload video of the sorting show“, „Upload
+  test output“, erster Versuch von „Keep the retry record for the run summary“, Liste `MAY_FAIL_STEPS`); ein Test
+  gleicht diese Liste mit `ui.yml` ab.
+- **Einstellungen nach dem Vorlauf beendet (Z106):** Der Vorlauf des Main-Thread-Prüfers (`ui_tests.mtc_preflight`)
+  startet die Einstellungen-App. Hing danach `simctl terminate` (3 von 23 Läufen), blieb sie vorn, und die App startete
+  mit dem Rücksprung „◀ Settings“ in der Statusleiste. Jetzt prüft der Vorlauf, ob der Prozess noch läuft, und beendet
+  ihn dann hart (`UI_MTC_PREFLIGHT ... still ran after simctl terminate: killed`). Ob das den einmaligen Fund „Element
+  has no description“ ohne Element auf der Startseite erklärt (Tagesbuild 46916890340), ist offen: Im Mac-Beweis
+  46948729946 kam er in 24 Prüfungen der Startseite nicht wieder, auch nicht mit dem Rücksprung.
+- **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
+  `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
+  Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
+
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
 **1. „UI verdict (full)“ auf jedem Pull Request.** Bis S7 hatten `ci.yml`, `ui.yml` und
@@ -848,6 +897,11 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
   Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+- **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
+  nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
+  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
+  startet `ui-requeue.yml` nicht neu, denn das Tor wäre danach wieder rot. GitHub zeigt höchstens 10 Fehler je Schritt;
+  steht der andere Grund weiter hinten, kann ein unnötiger Neustart passieren (nur Mac-Zeit, nie ein falscher Upload).
 - **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
   einer aus einem früheren Versuch, gelesen wie vor dem Upload (`earlier_attempts.py`): Ist dort ein Job (außer Urteil
   und Zusammenfassung) in einem Schritt außerhalb der Technik rot gewesen, gibt es keinen Neustart, auch wenn jemand

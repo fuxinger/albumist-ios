@@ -1,0 +1,485 @@
+{
+ "what": "UI run 46472044986 (PR #55, 30.11.2026), attempt 1, cancelled by hand: three groups and core-macos without a Mac (runner_id 0), flow-other cancelled in Run UI tests, two jobs never asked for a runner (runner_id null).",
+ "source": "GET actions/runs/46472044986/attempts/1/jobs?per_page=100, read 2.12.2026 about 19:35 UTC; cut as in testflight-44202320389.json.",
+ "answers": {
+  "actions/runs/46472044986/attempts/1/jobs": {
+   "total_count": 13,
+   "jobs": [
+    {
+     "id": 142036209647,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI plan (which groups run)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-30T17:19:40Z",
+     "completed_at": "2026-11-30T17:21:16Z",
+     "runner_id": 1000005726,
+     "runner_name": "GitHub Actions 1000005726",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:19:40Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:19:41Z"
+      },
+      {
+       "name": "Plan the UI groups",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:19:44Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:14Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:14Z"
+      }
+     ]
+    },
+    {
+     "id": 142036212160,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "Dependabot: UI by hand",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-30T17:19:38Z",
+     "completed_at": "2026-11-30T17:19:38Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 142037310657,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "Core and app tests hard (macOS)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T17:21:16Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_id": 0,
+     "runner_name": "",
+     "steps": []
+    },
+    {
+     "id": 142037310785,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-30T17:39:57Z",
+     "completed_at": "2026-11-30T17:42:25Z",
+     "runner_id": 1000005735,
+     "runner_name": "GitHub Actions 1000005735",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:39:57Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:39:58Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:40:03Z"
+      },
+      {
+       "name": "Install XcodeGen",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:40:07Z"
+      },
+      {
+       "name": "Build for testing",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:40:08Z"
+      },
+      {
+       "name": "Upload build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:42:20Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:42:21Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:42:22Z"
+      }
+     ]
+    },
+    {
+     "id": 142037310819,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-30T17:21:18Z",
+     "completed_at": "2026-11-30T17:28:33Z",
+     "runner_id": 1000005728,
+     "runner_name": "GitHub Actions 1000005728",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:19Z"
+      },
+      {
+       "name": "Initialize containers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:21Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:46Z"
+      },
+      {
+       "name": "Install SQLite headers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:51Z"
+      },
+      {
+       "name": "Build the core and its tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:21:57Z"
+      },
+      {
+       "name": "Build and test",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:26:08Z"
+      },
+      {
+       "name": "Time limits reported",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:28:28Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:28:28Z"
+      },
+      {
+       "name": "Stop containers",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:28:29Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:28:29Z"
+      }
+     ]
+    },
+    {
+     "id": 142037314396,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI known red (verdict will be red)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-11-30T17:21:16Z",
+     "completed_at": "2026-11-30T17:21:16Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 142051209904,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI accessibility (small iPhone) [accessibility app 4179327b8b90 tests 06f73678da8f]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_id": 0,
+     "runner_name": "",
+     "steps": []
+    },
+    {
+     "id": 142051209975,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI device conditions [device app 4179327b8b90 tests 672f5ad2763e]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_id": 0,
+     "runner_name": "",
+     "steps": []
+    },
+    {
+     "id": 142051210038,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI other flows, purchase and search [flow-other app 4179327b8b90 tests e1900ebc1682]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T17:56:50Z",
+     "completed_at": "2026-11-30T18:16:36Z",
+     "runner_id": 1000005742,
+     "runner_name": "GitHub Actions 1000005742",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:56:50Z"
+      },
+      {
+       "name": "Note when the job started",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:56:52Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:56:52Z"
+      },
+      {
+       "name": "Select pinned Xcode",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:56:55Z"
+      },
+      {
+       "name": "Boot simulator (in the background)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:57:01Z"
+      },
+      {
+       "name": "Download build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:57:01Z"
+      },
+      {
+       "name": "Unpack build products",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:57:02Z"
+      },
+      {
+       "name": "Wait for the simulator",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:57:03Z"
+      },
+      {
+       "name": "Built tests present",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T17:59:12Z"
+      },
+      {
+       "name": "Run UI tests",
+       "status": "completed",
+       "conclusion": "cancelled",
+       "started_at": "2026-11-30T17:59:16Z"
+      },
+      {
+       "name": "No test result (simulator or XCTest failed in every pass)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:11Z"
+      },
+      {
+       "name": "Job summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:11Z"
+      },
+      {
+       "name": "Upload video of the sorting show",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:12Z"
+      },
+      {
+       "name": "Upload results",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:12Z"
+      },
+      {
+       "name": "Upload test output",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:12Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:14Z"
+      },
+      {
+       "name": "Wait before the second try of the retry record",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:15Z"
+      },
+      {
+       "name": "Keep the retry record for the run summary (second try)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-11-30T18:16:15Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:15Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:16Z"
+      }
+     ]
+    },
+    {
+     "id": 142051210047,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI full flow, video, atlas and library [flow-full app 4179327b8b90 tests 6e4f13e3d497]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T17:42:26Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_id": 0,
+     "runner_name": "",
+     "steps": []
+    },
+    {
+     "id": 142072858224,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T18:15:59Z",
+     "completed_at": "2026-11-30T18:15:59Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    },
+    {
+     "id": 142073252629,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI summary (retries and flaky tests)",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-11-30T18:16:39Z",
+     "completed_at": "2026-11-30T18:17:57Z",
+     "runner_id": 1000005744,
+     "runner_name": "GitHub Actions 1000005744",
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:39Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:41Z"
+      },
+      {
+       "name": "Download retry records",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:46Z"
+      },
+      {
+       "name": "Count repeats and flaky tests",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:47Z"
+      },
+      {
+       "name": "UI history of the last 7 days",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:16:47Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:17:53Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-11-30T18:17:53Z"
+      }
+     ]
+    },
+    {
+     "id": 142073256497,
+     "run_id": 46472044986,
+     "run_attempt": 1,
+     "name": "UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick)) && 'quick') || ((((github.event_name == 'schedule') && 'night') || 'full'))))) }})",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-11-30T18:16:36Z",
+     "completed_at": "2026-11-30T18:16:36Z",
+     "runner_id": null,
+     "runner_name": null,
+     "steps": []
+    }
+   ]
+  }
+ }
+}

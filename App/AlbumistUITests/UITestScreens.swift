@@ -113,12 +113,12 @@ enum UITestScreens {
         /// once it comes near. Up to `swipes` swipes up.
         static func first(_ app: XCUIApplication, action: String? = nil, swipes: Int = 6, timeout: TimeInterval = 10) -> XCUIElement? {
             let card = cards(app, action: action).firstMatch
-            if card.waitForExistence(timeout: timeout) { return card }
+            if card.waitUntilExists(timeout: timeout) { return card }
             var tries = 0
             while !card.exists && tries < swipes {
                 app.swipeUp()
                 tries += 1
-                _ = card.waitForExistence(timeout: 1)
+                _ = card.waitUntilExists(timeout: 1)
             }
             return card.exists ? card : nil
         }
@@ -166,7 +166,7 @@ enum UITestScreens {
         static func tapAction(of card: XCUIElement, in app: XCUIApplication, _ what: String,
                               file: StaticString = #filePath, line: UInt = #line) -> Bool {
             let button = action(of: card)
-            guard card.exists, button.waitForExistence(timeout: 3) else {
+            guard card.exists, button.waitUntilExists(timeout: 3) else {
                 print("UI_STEP_MISSING \(what): \(card.exists ? "the card has no action button" : "no card")")
                 XCTFail("\(what): \(card.exists ? "the card '\(card.identifier)' has no button besides photoCard.body" : "no card")",
                         file: file, line: line)

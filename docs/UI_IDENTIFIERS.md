@@ -75,6 +75,15 @@ or "Class" for all of its tests) and put `UITestMotion.markers(for: name)` into 
 launch arguments. `UITestMotionSourceTests` (Linux) checks that each listed test exists and that
 every launch of its class carries the marker.
 
+## Waiting for an element
+
+Wait for an element with `waitUntilExists(timeout:)`, or with `UITestWait.appears` and
+`UITestWait.disappears` for a step that prints its time and fails when it runs out; never with
+XCTest's `waitForExistence(timeout:)` or an `XCTNSPredicateExpectation` (A100 1c). XCTest's own
+wait looks first about a second after it begins, also when the element is there at once; these
+look at once and four times a second for the first three seconds, then XCTest's wait takes over.
+`UITestPollingSourceTests` (Linux) keeps XCTest's waits in `UITestWait+Elements.swift`.
+
 ## Preparing a test: the analysed demo library
 
 A test that needs the analysed demo library but does not test the analysis passes

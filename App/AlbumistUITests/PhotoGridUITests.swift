@@ -63,7 +63,7 @@ final class PhotoGridUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-").replacingOccurrences(of: ":", with: ""))
             XCTFail("Missing: \(step)")
@@ -109,7 +109,7 @@ final class PhotoGridUITests: XCTestCase {
         let preparing = app.descendants(matching: .any).matching(identifier: "library.preparing").firstMatch
         UITestWait.disappears(preparing, "\(test): the days of \(title) made", timeout: 60)
         let photos = app.buttons.matching(identifier: "library.photo")
-        if !photos.firstMatch.waitForExistence(timeout: 10) {
+        if !photos.firstMatch.waitUntilExists(timeout: 10) {
             print("UI_FACT \(test): nothing in the filter \(title): the uncertain photos instead")
             UITestScreens.Unsorted.show(app, "uncertain", named: "Unsicher", "\(test): uncertain photos")
             UITestWait.disappears(preparing, "\(test): the days of Unsicher made", timeout: 60)

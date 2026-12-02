@@ -79,7 +79,7 @@ struct FirstAnalysisMomentUIRunSourceTests {
         let seen = "end.celebrated = end.celebrated || finished.exists"
         let wait = try #require(watch.range(of: "UITestWait.holds(timeout: 20) {"), "\(watch)")
         let during = try #require(watch.range(of: seen), "the wait forgets what it saw: \(watch)")
-        let moment = try #require(watch.range(of: "end.moment = moment.waitForExistence(timeout: 5)"), "\(watch)")
+        let moment = try #require(watch.range(of: "end.moment = moment.waitUntilExists(timeout: 5)"), "\(watch)")
         #expect(wait.upperBound < during.lowerBound && during.upperBound < moment.lowerBound, "\(watch)")
         let after = try #require(watch.range(of: seen, options: .backwards), "\(watch)")
         #expect(moment.upperBound < after.lowerBound, "the end forgets what the wait saw: \(watch)")

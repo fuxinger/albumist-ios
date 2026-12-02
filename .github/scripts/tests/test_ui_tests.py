@@ -2065,10 +2065,10 @@ class SleepRuleTests(unittest.TestCase):
         "AlbumistFlowUITests.swift": 42,
         "AlbumistLockedUITests.swift": 1,
         "UITestOnboarding.swift": 1,
-        # The poll interval of the condition waits (holds, which until, screenAtRest and never use),
-        # toBackground's own poll, the minimum time in the background, and atLeast: the rest of
-        # an old fixed time after the state was reached (second review of C2). Its callers are
-        # counted in AT_LEAST.
+        # The pause of the one poll (holds, which until, screenAtRest and never use, and the quick
+        # looks of an element's wait, A100 1c), toBackground's own poll, the minimum time in the
+        # background, and atLeast: the rest of an old fixed time after the state was reached
+        # (second review of C2). Its callers are counted in AT_LEAST.
         "UITestWait.swift": 4,
     }
     # UITestWait.atLeast calls per file (a fixed minimum after a wait; second review of C2):

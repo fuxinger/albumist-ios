@@ -561,6 +561,26 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   Zehntelsekunden; je vollem Lauf frühestens 0, wahrscheinlich 1–3, spätestens 5 Mac-Minuten, auf dem längsten
   Weg (flow-other) höchstens 1–2 Minuten. Ob SwiftUI Navigation und Blätter ohne Animation zeigt und XCTest
   danach weniger wartet, belegt erst der Mac-Kurzbeweis.
+- **1c, schneller auf Bildschirmelemente warten:** XCTests eigenes Warten auf ein Element (`waitForExistence`,
+  ebenso ein `XCTNSPredicateExpectation`) schaut erst rund eine Sekunde nach seinem Beginn nach, dann etwa einmal
+  je Sekunde. In den 16 Jobs der vier Läufe dauerten alle 228 solchen Wartezeiten, die `UITestWait` misst,
+  mindestens 1,0 s, 208 davon 1,0–1,6 s, auch wo das Element schon da war („back on the start page“, 24-mal
+  1,2 s); das Warten, das sofort nachschaut (`UITestWait.until`), war in 90 von 203 Fällen nach höchstens 0,4 s
+  fertig. Jedes Warten der UI-Tests auf ein Element (`waitUntilExists` an 209 Stellen, `UITestWait.appears`,
+  `disappears`, `exists`, `gone`) schaut jetzt sofort und in den ersten drei Sekunden viermal je Sekunde nach,
+  danach wartet XCTest wie bisher (`UITestPolling`, `UITestWait+Elements.swift`). Die Pause nach einem Nachsehen
+  ist nie kürzer, als es dauerte: Die Blicke belegen den Hauptthread der App höchstens zur Hälfte. Die festen
+  Pausen bleiben: 53 mit fester Länge (93,5 s, wenn jede einmal läuft), eine berechnete (höchstens 5 s), 17
+  Mindestzeiten nach einem Zustand (`atLeast`, höchstens 36 s), 12 Takte von Abfragen. Jede nennt ihren Grund
+  („pacing:“), und keine steht für einen Zustand, den ein Element oder ein Rahmen zeigt (Ein- und Ausblenden,
+  Kacheln der Karte, Bilder, Zeit nach dem Ende des Prozesses, die Zeit, die ein Tipp hat, um irgendwohin zu
+  führen, der Takt von „mehrmals hintereinander“); Kandidaten nach dem Mac-Kurzbeweis von 1b sind die Pausen
+  vor Bildschirmfotos für Einblendungen in Tests ohne Animation (rund 7 s je Lauf). Prüfung (Linux):
+  `UITestPollingTests`, `UITestPollingSourceTests`. Erwartet (Schätzung): je Warten auf ein Element, das schon da
+  ist, rund 0,9 s weniger; je vollem Lauf frühestens 3, wahrscheinlich 5–8, spätestens 12 Mac-Minuten, auf dem
+  längsten Weg (flow-other) frühestens 1,3, wahrscheinlich 2–3, spätestens 4,5 Minuten. Gezählt sind nur die
+  Tipps mit Uhrzeit (184 je Lauf) und die gemessenen Wartezeiten (57 je Lauf); wie oft die übrigen Stellen
+  warten, steht in keinem Protokoll.
 
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 

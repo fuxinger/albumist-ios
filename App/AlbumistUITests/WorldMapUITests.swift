@@ -57,7 +57,7 @@ final class WorldMapUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -175,7 +175,7 @@ final class WorldMapUITests: XCTestCase {
     private func mapLegalLink() {
         let legal = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS[c] 'Rechtliches' OR label CONTAINS[c] 'Legal'")).firstMatch
-        let found = legal.waitForExistence(timeout: 5)
+        let found = legal.waitUntilExists(timeout: 5)
         let tappable = found && legal.isHittable
         print(tappable ? "UI_STEP_OK map legal link tappable" : "UI_STEP_MISSING map legal link tappable (R-08, found \(found))")
         // Read from a snapshot: `frame` of a link that went away in between would fail the test,
@@ -211,7 +211,7 @@ final class WorldMapUITests: XCTestCase {
             launch(looks: arguments)
             if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
             let card = page("startPage.atlas")
-            guard card.waitForExistence(timeout: 60) else { XCTFail("No card Deine Welt (\(look))"); continue }
+            guard card.waitUntilExists(timeout: 60) else { XCTFail("No card Deine Welt (\(look))"); continue }
             UITestScreens.Cards.reach(card, in: app)
             shot("w5-card-\(look)")
             guard tap(card, "open Deine Welt \(look)"), UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { continue }
@@ -247,7 +247,7 @@ final class WorldMapUITests: XCTestCase {
         shot("w1-map")
         for kind in ["region", "country", "trip", "place", "group"] {
             let pin = page("worldmap.pin.\(kind)")
-            if pin.waitForExistence(timeout: kind == "region" ? 5 : 1) && pin.isHittable {
+            if pin.waitUntilExists(timeout: kind == "region" ? 5 : 1) && pin.isHittable {
                 pin.tap()
                 print("UI_STEP_OK map pin \(kind) tapped")
                 _ = UITestWait.holds(timeout: 2, interval: 0.5) { self.page("worldmap.sheet.close").exists }
@@ -282,7 +282,7 @@ final class WorldMapUITests: XCTestCase {
         UITestWait.appears(page("worldmap.trip"), "trip list", timeout: 10)
         // "Abspielen" in a trip's row plays it at once (A69), and the list comes back after. A
         // library whose trip played above has a film, so its row must have the button.
-        if page("worldmap.trip.play").waitForExistence(timeout: 5) {
+        if page("worldmap.trip.play").waitUntilExists(timeout: 5) {
             shot("w2b-trip-list-play")
             tap(page("worldmap.trip.play"), "play from the trip list")
             UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 15)
@@ -301,7 +301,7 @@ final class WorldMapUITests: XCTestCase {
         atlasTile("atlas.tile.trips", "trips") { UITestWait.appears(self.page("worldmap.trip"), "trip list from the atlas tile", timeout: 30) }
         atlasTile("atlas.tile.longest", "longest trip") {
             UITestWait.appears(self.page("worldmap.sheet.close"), "longest trip's sheet", timeout: 30)
-                && (self.page("worldmap.play").waitForExistence(timeout: 5) || self.page("worldmap.story").exists)
+                && (self.page("worldmap.play").waitUntilExists(timeout: 5) || self.page("worldmap.story").exists)
         }
     }
 

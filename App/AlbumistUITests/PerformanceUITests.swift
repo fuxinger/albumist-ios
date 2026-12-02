@@ -72,14 +72,14 @@ final class PerformanceUITests: XCTestCase {
     func test2_LibraryScroll() {
         prepare("perf scroll")
         let library = tabButton(UITestScreens.Tabs.german.unsorted)
-        guard library.waitForExistence(timeout: 15) else {
+        guard library.waitUntilExists(timeout: 15) else {
             print("UI_STEP_MISSING perf scroll library tab")
             XCTFail("No library tab")
             return
         }
         library.tap()
-        let grid = app.collectionViews.firstMatch.waitForExistence(timeout: 10) ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
-        guard grid.waitForExistence(timeout: 10) else {
+        let grid = app.collectionViews.firstMatch.waitUntilExists(timeout: 10) ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        guard grid.waitUntilExists(timeout: 10) else {
             print("UI_STEP_MISSING perf scroll grid")
             XCTFail("No scrolling photo grid in the library")
             return

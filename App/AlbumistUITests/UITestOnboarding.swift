@@ -148,7 +148,7 @@ enum UITestOnboarding {
             XCTFail("\(test): the onboarding did not reach the tabs after the access page")
             return true
         }
-        if demo.waitForExistence(timeout: 30) {
+        if demo.waitUntilExists(timeout: 30) {
             demo.tap()
             XCTAssertTrue(demoLibraryCreated(app), "\(test): demo library not created")
         }
@@ -165,7 +165,7 @@ enum UITestOnboarding {
     /// not shown (the "Kein Zugriff" screen after the onboarding asks nothing about places).
     static func choosePlaceNames(_ app: XCUIApplication) {
         let online = app.buttons["access.places.online"]
-        if online.waitForExistence(timeout: 2) && !online.isSelected { online.tap() }
+        if online.waitUntilExists(timeout: 2) && !online.isSelected { online.tap() }
     }
 
     /// The access page after "Los geht’s" (H5, design wave 1): "Analyse starten"
@@ -189,8 +189,8 @@ enum UITestOnboarding {
         }
         // With access the app goes on by itself; "Analyse starten" stays only where the photos
         // could be read before the question (or iOS gave limited access).
-        if !tabs.exists && start.waitForExistence(timeout: 3) { start.tap() }
-        return tabs.waitForExistence(timeout: 30)
+        if !tabs.exists && start.waitUntilExists(timeout: 3) { start.tap() }
+        return tabs.waitUntilExists(timeout: 30)
     }
 
     /// The counts of the start page and the sheet "Analyse" when not every photo counts as

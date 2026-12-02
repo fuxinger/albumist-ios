@@ -72,7 +72,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
 
     @discardableResult
     func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval = 15) -> Bool {
-        guard element.waitForExistence(timeout: timeout) else {
+        guard element.waitUntilExists(timeout: timeout) else {
             print("UI_STEP_MISSING \(step)")
             shot("x-missing-" + step.replacingOccurrences(of: " ", with: "-"))
             XCTFail("Missing: \(step)")
@@ -178,7 +178,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
                 end.celebrated = end.celebrated || finished.exists
                 return end.celebrated || moment.exists
             }
-            end.moment = moment.waitForExistence(timeout: 5)
+            end.moment = moment.waitUntilExists(timeout: 5)
         }
         end.celebrated = end.celebrated || finished.exists
         print("UI_TIMING \(what) \(end.seconds) s (its Pause seen: \(ran))")

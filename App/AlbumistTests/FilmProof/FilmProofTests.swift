@@ -18,11 +18,18 @@ import AlbumistMap
 @MainActor
 final class FilmProofTests: XCTestCase {
     static let home = GeoCoordinate(latitude: 47.7606, longitude: 11.5577)
+    // Wow draft 3 (Fuchs 2.12.2026, 19:56: „irgendwie fehlt das wow“): three photos a stop, and the direction each
+    // stop's first photo looks in, as set in the sample trip of the drafts (wow-konzepte-3, reise.json; not read from
+    // the photos).
     static let stops = [
-        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6008, longitude: 11.7235), height: 2_518),
-        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6930, longitude: 12.0856), height: 1_494),
-        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6187, longitude: 12.3046), height: 2_400),
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6008, longitude: 11.7235), height: 2_518, heading: 70, photos: 3),
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6930, longitude: 12.0856), height: 1_494, heading: 190, photos: 3),
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6187, longitude: 12.3046), height: 2_400, heading: 200, photos: 3),
     ]
+    /// Each stop's further photos (Wikimedia Commons, CC0, licences in the drafts' licenses.json): Seceda (09 „Cottage
+    /// in the Mountains“, 11 „Seceda mountains at dusk“), Pragser Wildsee (15 „Lago di Braies“, 19 „Lago di Braies,
+    /// Italy“), Drei Zinnen (08 „Wanderweg Drei Zinnen“, 03 „Croda dei Toni“).
+    static let shots = [["dolomiten-09", "dolomiten-11"], ["dolomiten-15", "dolomiten-19"], ["dolomiten-08", "dolomiten-03"]]
     static let captions = [
         FilmPlayer.Caption(place: "Seceda", detail: "Tag 2 · 13. Juli"),
         FilmPlayer.Caption(place: "Pragser Wildsee", detail: "Tag 4 · 15. Juli"),
@@ -35,8 +42,12 @@ final class FilmProofTests: XCTestCase {
         // Fifth recording (2.12.2026): as the fourth, now with the camera fine-tuned onto each stop under the cover
         // (`FilmAim`) and the fixes of the second check, round 1; in German, as Fuchs sees it.
         let facts = FilmFacts(days: 6, places: 3, photos: 184, highest: 2_518)
-        let request = FilmRequest(title: "Dolomiten", when: "Juli 2025", facts: facts, stops: Self.stops, home: Self.home,
+        var request = FilmRequest(title: "Dolomiten", when: "Juli 2025", facts: facts, stops: Self.stops, home: Self.home,
                                   captions: Self.captions, given: photos)
+        request.givenShots = Self.shots.map { $0.compactMap { Self.photo(named: $0) } }
+        XCTAssertEqual(request.givenShots?.flatMap { $0 }.count, 6, "The further photos next to this file could not be read")
+        // The trip's best photo opens the film (here the Drei Zinnen's, „Tre Cime di Lavaredo“, CC0).
+        request.hero = photos[2]
         try await play(request, label: "dolomites")
     }
 

@@ -26,6 +26,7 @@ struct FilmTitleCard: View {
             let still = reduceMotion || numbersAtOnce
             // Wow draft 3: on the trip's best photo, the name large at the bottom, the numbers at the end only.
             let hero = request.hero
+            let alignment: Alignment = hero == nil ? .leading : .bottomLeading
             let lines = FilmTitleLines(name: parts.name, when: parts.when, large: hero != nil)
             let loading = FilmLoadingLine(share: player?.loaded ?? 0)
                 .opacity(player?.waitsForMap == true ? 1 : 0)
@@ -56,7 +57,7 @@ struct FilmTitleCard: View {
             .accessibilityIdentifier("worldmap.film.title")
             // In the middle of the screen, as far from its bottom as the film's buttons reach down from its top: never
             // under them, however large the text.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hero == nil ? .leading : .bottomLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
             .padding(.horizontal, Theme.Spacing.xl)
             .padding(.vertical, FilmStyle.controlsClearance)
             .background {

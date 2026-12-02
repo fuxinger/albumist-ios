@@ -1162,10 +1162,10 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     /// What XCTest keeps of a finding without an element (start page of the daily build,
-    /// 2.12.2026, Z106): which element it was, where and in which process (`UITestAuditIssueDump`).
+    /// 2.12.2026, Z106): which element it was, where and in which process (`UITestFindingDump`).
     private func printInternals(of issue: XCUIAccessibilityAuditIssue, screen: String) {
         guard issue.element == nil else { return }
-        print("A11Y_NOELEMENT \(screen) | \(Self.name(of: issue.auditType)) | \(UITestAuditIssueDump.describe(issue))")
+        print("A11Y_NOELEMENT \(screen) | \(Self.name(of: issue.auditType)) | \(UITestFindingDump.describe(issue))")
     }
 
     /// Why a finding without an element is only a warning, if it is.

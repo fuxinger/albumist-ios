@@ -8,13 +8,13 @@ import ObjectiveC
 /// belong to XCTest or Accessibility, are read here (never written) and printed on one line, so the
 /// next finding without an element says what it was (`A11Y_NOELEMENT`, AccessibilityUITests).
 @MainActor
-final class UITestAuditIssueDump {
+final class UITestFindingDump {
     private var parts: [String] = []
     private var seen = Set<ObjectIdentifier>()
 
     /// The finding as one line of at most `limit` characters.
     static func describe(_ issue: XCUIAccessibilityAuditIssue, limit: Int = 1600) -> String {
-        let dump = UITestAuditIssueDump()
+        let dump = UITestFindingDump()
         dump.parts.append("class \(NSStringFromClass(Swift.type(of: issue)))")
         dump.collect(issue, depth: 0, prefix: "")
         let line = dump.parts.joined(separator: "; ").replacingOccurrences(of: "\n", with: " ")

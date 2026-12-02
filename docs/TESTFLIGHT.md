@@ -752,6 +752,25 @@ Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac
   spiegelte, sind kein Ergebnis. Wird der Lauf in der Wiederholung abgebrochen, zählen vor der letzten solchen Zeile nur
   fail-Urteile, danach jede Fehlerzeile (`ui_evidence.red_in_log`). Abnahme an fünf echten Logs (`fixtures/ue3`):
   142475965033 und 142051210038 kein Ergebnis; 143161634032, 142024654336 und 141964601547 rot.
+- **Leeres Log ist rot (A103 Nr. 05):** Ein leeres Log (nur Leerzeichen oder BOM) zählt wie ein fehlendes, also rot
+  („log gone“), auch wenn die gesicherte Ausgabe leer ist. Ein abgebrochenes Log ohne Fehlerzeile bleibt „kein
+  Ergebnis“.
+- **Listen nur vollständig:** Lauf- und Job-Listen gelten nur als gelesen, wenn die erste Seite eine ganzzahlige
+  `total_count` nennt und am Ende mindestens so viele verschiedene Kennungen da sind. Sonst gilt die Liste wie bei einem
+  API-Fehler als nicht lesbar: Der Plan lässt alle Gruppen laufen, das Urteil ist rot. Doppelte Einträge (ein Lauf, der
+  beim Blättern dazukam) werden entfernt, ohne Abbruch.
+- **Frühere Versuche nur mit ganzer Job-Liste (B-R3-01):** `earlier_attempts.py` nimmt eine Job-Liste nur, wenn sie
+  vollständig zu diesem Lauf und Versuch passt und jeder rote Job seine Schritte zeigt (ohne Schritte nur ohne Runner,
+  `runner_id` 0 oder leer). Sonst ist sie nicht lesbar und das Ergebnis rot (`valid_answer`).
+- **Nur-melden-Einträge mit Beleg:** Ein Eintrag in `ui-report-only.json` deckt ein Rot nur, wenn die Logs beider
+  genannten Jobs genau diesen Test als gescheitert zeigen. Ist das nicht lesbar, deckt der Eintrag nichts, und es kommt
+  die Warnung „UI report only not proven“. Das kostet rund 1 bis 2 s je Beleg-Log und nur dann, wenn ein Eintrag ein Rot
+  abdecken würde.
+- **TestFlight-Tor nur bei rotem Testschritt (Z76):** Im TestFlight-Tor zählt ein Job dieses Laufs nur als „nur
+  gemeldet“, wenn außer „Run UI tests“ kein Schritt rot ist; sonst hält das Tor und nennt den Schritt. Nicht mit zählen
+  die Schritte, die laut `ui.yml` scheitern dürfen (`continue-on-error`: „Upload video of the sorting show“, „Upload
+  test output“, erster Versuch von „Keep the retry record for the run summary“, Liste `MAY_FAIL_STEPS`); ein Test
+  gleicht diese Liste mit `ui.yml` ab.
 - **Einstellungen nach dem Vorlauf beendet (Z106):** Der Vorlauf des Main-Thread-Prüfers (`ui_tests.mtc_preflight`)
   startet die Einstellungen-App. Hing danach `simctl terminate` (3 von 23 Läufen), blieb sie vorn, und die App startete
   mit dem Rücksprung „◀ Settings“ in der Statusleiste. Jetzt prüft der Vorlauf, ob der Prozess noch läuft, und beendet
@@ -878,6 +897,11 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
   Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+- **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
+  nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
+  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
+  startet `ui-requeue.yml` nicht neu, denn das Tor wäre danach wieder rot. GitHub zeigt höchstens 10 Fehler je Schritt;
+  steht der andere Grund weiter hinten, kann ein unnötiger Neustart passieren (nur Mac-Zeit, nie ein falscher Upload).
 - **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
   einer aus einem früheren Versuch, gelesen wie vor dem Upload (`earlier_attempts.py`): Ist dort ein Job (außer Urteil
   und Zusammenfassung) in einem Schritt außerhalb der Technik rot gewesen, gibt es keinen Neustart, auch wenn jemand

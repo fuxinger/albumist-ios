@@ -1371,12 +1371,12 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt." : {
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the area it’s showing."
+            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the areas it shows."
           }
         }
       }
@@ -2037,16 +2037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo Was Interrupted"
-          }
-        }
-      }
-    },
-    "Das war %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That was %@"
           }
         }
       }
@@ -4871,6 +4861,16 @@
         }
       }
     },
+    "höchster Punkt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest point"
+          }
+        }
+      }
+    },
     "Länder" : {
       "localizations" : {
         "en" : {
@@ -5681,6 +5681,16 @@
         }
       }
     },
+    "Orte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places"
+          }
+        }
+      }
+    },
     "Orte online genauer bestimmen" : {
       "localizations" : {
         "en" : {
@@ -6147,6 +6157,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search for places, years, topics or text in screenshots."
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days"
           }
         }
       }
@@ -8271,12 +8301,12 @@
         }
       }
     },
-    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus." : {
+    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The “Your World” map loads its map images from Apple, only for the area it’s showing. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. You turn the map off under “Refine places online” too."
+            "value" : "The “Your World” map loads its map images from Apple, only for the areas it shows. Apple sees those areas and your device’s IP address, never a photo, a name, or a pin. You turn the map off under “Refine places online” too."
           }
         }
       }

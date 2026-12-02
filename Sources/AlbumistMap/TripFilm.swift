@@ -13,9 +13,9 @@ import AlbumistCore
 ///   iPhone 30.11.2026: "Wirklich viel lässt sich dann aber nicht abspielen").
 /// - The film plays for trips with at least `minimumFilmStations` different stations (stations
 ///   that lie at least the radius from every earlier one). One station: a photo story.
-/// - The camera travels with the trip (`TripFilmCamera`, Fuchs 30.11.2026 "Ja, alles für 1.0":
-///   it flies to each station, zooms out on long legs, ends on the whole route); with Reduce
-///   Motion it stays on the overview, at least `minimumViewMeters` wide.
+/// - The film itself is `TripFlight` ("Durch deine Augen", 2.12.2026): it flies from station to
+///   station on Apple's 3D map. `timeline` and `frame(at:)` are the first film's plan, kept for the
+///   sheet's numbers and the tests until the clean-up after 1.0.
 public struct TripFilm: Hashable, Sendable {
     /// The largest station radius: places this far apart are always two stations.
     public static let stationRadiusMeters = 25_000.0

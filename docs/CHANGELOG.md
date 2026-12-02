@@ -2,6 +2,28 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 2.12. Reise-Film „Durch deine Augen“ in der App (Fuchs 1.12. gewählt, 2.12.: „Am besten dann gleich in die App“): Apples
+  3D-Satellitenkarte fliegt von Ort zu Ort, der Strich wächst hinter der Kamera her und bleibt im Bild, auf langen
+  Strecken höher. Jedes Foto wächst aus seinem Punkt auf der Karte, auf das Wichtige im Bild zugeschnitten (Apples
+  Bildanalyse auf dem iPhone). Der Film läuft Bild für Bild mit dem Bildschirm und wartet an jedem Ort, bis die Karte
+  gezeichnet ist; der Diagnosebericht nennt, wie der letzte Film lief. Mit „Bewegung reduzieren“ die ruhige Fassung.
+  Nach Fuchs' erster Aufnahme (2.12.: „am Anfang ist noch nicht alles fertig geladen“, „Da fehlt ein richtig schönes
+  Ende“): ein Vorspann mit Name, Zeit und hochzählenden Reisezahlen (Tage, Orte, Fotos, bei Bergreisen der höchste
+  Punkt), unter dem die Karte verdeckt die Ansichten des ersten Flugs lädt (der Vorspann steht höchstens 10 s ab dem
+  Tipp); die Zahlen zählen erst, wenn der Bildschirm nach dem Aufbau der Karte im Takt läuft; der Film beginnt schräg
+  über der Gegend um das Zuhause (etwa 15 km, Zuhause bleibt auf 10 km gerundet) und steigt dann auf; unter jedem Foto
+  lädt die Karte die Ansichten des nächsten Flugs (höchstens 4 s Warten), ein nicht fertig gezeichneter Ausschnitt
+  kommt einmal wieder; am Ende ein Abspann mit Name, Zeit und denselben Zahlen über der ganzen Reise, „Nochmal“ und
+  „Fertig“ im warmen Weiß des Films.
+  Dazu das Kartenblatt mit festem Hintergrund (Kontrast, S-37) und bei größter Schrift höher, die Stecknadeln wachsen
+  nur bis zur größten normalen Größe (S-38). Aus Fuchs' iPhone-Test (2.12.): das X der Karte und „Deine Welt“ nehmen
+  den Tipp auf der ganzen Form an, nicht nur auf dem Symbol (I-05); das Blatt „Deine Reisen“ wächst beim Hochziehen
+  erst nach oben, dann rollt die Liste (I-06); die Reiseliste nennt den Monat nur einmal (I-14). Weit draußen hält
+  sich die Kamera an Apples auf dem Mac gemessene Grenzen (keine Neigung, höchstens 36.000 km), damit das Bild nicht
+  springt und nicht stehen bleibt; das Schlussbild zeigt immer mindestens ein Ende der Reise. Liegt ein Ort beim
+  Ankommen neben der Bildmitte, weil Apples Karte die Berge noch lädt, wächst sein Foto aus der Mitte; der
+  Diagnosebericht nennt, wie lange die sichtbare Karte noch lud oder zeichnete, wie viele Ankünfte neben der Mitte
+  lagen und wie weit das Foto in einem Bild höchstens sprang.
 - 1.12. Diagnosebericht: Bei Abstürzen steht ihre Art dabei (Ausnahmetyp und Signal aus den Leistungsberichten von
   iOS), damit ein Absturz bei einem Tester zu deuten ist (A58, Befund Z14). Ältere Berichte ohne Art zählen als
   „unknown“. Datenschutzerklärung (Webseite) nennt jetzt auch Akkuverbrauch und Leistungszahlen der Diagnose.

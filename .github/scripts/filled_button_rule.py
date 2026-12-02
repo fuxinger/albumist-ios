@@ -104,14 +104,6 @@ TAKE_TURNS = {
          ("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*notNowButton\(card, beside: false\)"
                                                     r"\s*\} else if")],
     )],
-    "WorldMapView": [(
-        {"TripFilmOverlay.endCard"},
-        "the map lays the film over itself twice, the route under the pins and the controls above; "
-        "only the controls layer draws the end card with \"Fertig\", once, after the film ended "
-        "(merged from main with the map, 27.11.)",
-        [("App/Albumist/Map/World/TripFilmOverlay.swift", r"case \.controls:\s*VStack"),
-         ("App/Albumist/Map/World/TripFilmOverlay.swift", r"case \.finished:\s*endCard")],
-    )],
     "TripWorkshopView": [(
         {"TripWorkshopView.splitBar", "TripWorkshopView.finished"},
         "the bar with \"Reise aufteilen\" stands only while nothing is done; \"Zu den Reisen\" only once a "

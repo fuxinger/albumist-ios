@@ -6,7 +6,7 @@ import AlbumistMap
 /// The map for laypeople (Fuchs, 26.11.2026: "Das müssen Laien bedienen können"; approved with
 /// the clickable draft "Karte für alle"): Apple's map, calm and muted, with the user's countries,
 /// trips and places as pins that all answer a tap (`MapTapAction`), a sheet below with one main
-/// button, and "Reise abspielen" as a calm film over the region (`TripFilm`).
+/// button, and "Reise abspielen" as the film "Durch deine Augen" over the whole screen (`TripFlightView`).
 ///
 /// Opened from the start page's card "Deine Welt" in every build (A43, U-05; Fuchs approved the
 /// draft on 29.11.2026). The country list stays one tap away: "Alle Länder als Liste" in the sheet.
@@ -29,39 +29,16 @@ struct WorldMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var groups: [MapPinGroup] = []
     @State private var selection: WorldMapSelection = .home
-    @State private var playing: PlayingFilm?
-    @State private var size: CGSize = .zero
-
     /// The film being played, with a new identity for each start.
-    struct PlayingFilm: Identifiable {
-        let id = UUID()
-        let trip: MapTrip
-        let film: TripFilm
-        /// The camera's moves, from the map as the sheet showed the trip.
-        let camera: TripFilmCamera
-        /// Each station's card, worked out once (`TripFilmOverlay.Card`).
-        let cards: [TripFilmOverlay.Card]
-        let clock = FilmClock()
-
-        init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
-            self.trip = trip
-            self.film = film
-            camera = TripFilmCamera(film: film, startCoveredShare: WorldMapCamera.coveredShare)
-            cards = TripFilmOverlay.Card.cards(trip, film, photos)
-        }
-    }
+    @State private var playing: FilmRequest?
+    @State private var size: CGSize = .zero
 
     var body: some View {
         GeometryReader { proxy in
-            MapReader { reader in
-                map
-                    .overlay {
-                        if let playing {
-                            TripFilmOverlay(layer: .route, playing: playing, photos: data.photos(playing.trip), reader: reader)
-                                .id(playing.id)
-                                .task(id: playing.id) { await driveCamera(playing) }
-                        }
-                    }
+            // While the film plays it has Apple's 3D map of its own over the whole screen: this one goes, so the
+            // iPhone draws only one map (it comes back where it was).
+            Group {
+                if playing == nil { map } else { Color.black }
             }
             .onAppear { size = proxy.size }
             .onChange(of: proxy.size) { size = proxy.size }
@@ -69,10 +46,12 @@ struct WorldMapView: View {
         .ignoresSafeArea()
         .overlay {
             if let playing {
-                TripFilmOverlay(layer: .controls, playing: playing, photos: data.photos(playing.trip)) {
+                TripFlightView(request: playing) {
                     stopFilm()
                 } onAgain: {
-                    play(playing.trip)
+                    // Gone or no film any more (a new analysis meanwhile): back to the map, never the film's last picture
+                    // standing still (second check 2.12.2026, K11).
+                    if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }
                 }
                 .id(playing.id)
             }
@@ -115,27 +94,23 @@ struct WorldMapView: View {
     // MARK: The map
 
     private var map: some View {
-        // During the film the camera travels with it (`driveCamera`): the route is drawn on the
-        // screen over the map, nobody else moves it.
-        Map(position: $position, interactionModes: playing == nil ? .all : []) {
-            if playing == nil {
-                ForEach(groups) { group in
-                    Annotation(WorldMapPinText.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
-                        WorldMapPin(group: group, data: data) { perform(MapTapAction.action(for: group, pins: data.pinsByID)) }
-                    }
-                    .annotationTitles(.hidden)
+        Map(position: $position, interactionModes: .all) {
+            ForEach(groups) { group in
+                Annotation(WorldMapPinText.name(of: group.pin), coordinate: group.pin.coordinate.clCoordinate, anchor: .center) {
+                    WorldMapPin(group: group, data: data) { perform(MapTapAction.action(for: group, pins: data.pinsByID)) }
                 }
-                if let home = data.summary?.home {
-                    Annotation("Zuhause", coordinate: home.coordinate.clCoordinate, anchor: .center) {
-                        Image(systemName: "house.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-                            .padding(8)
-                            .background(.regularMaterial, in: Circle())
-                            .accessibilityLabel(Text("Zuhause"))
-                    }
-                    .annotationTitles(.hidden)
+                .annotationTitles(.hidden)
+            }
+            if let home = data.summary?.home {
+                Annotation("Zuhause", coordinate: home.coordinate.clCoordinate, anchor: .center) {
+                    Image(systemName: "house.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(8)
+                        .background(.regularMaterial, in: Circle())
+                        .accessibilityLabel(Text("Zuhause"))
                 }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -205,48 +180,7 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
-        playing = PlayingFilm(trip: trip, film: film, photos: data.photos(trip))
-        // With Reduce Motion the camera stays on the whole trip; otherwise it travels with the
-        // film (`driveCamera`), from where the map is now.
-        if reduceMotion {
-            // The whole trip above the photo card.
-            position = .region(filmRegion(TripFilmCamera(film: film).stillOverview))
-        }
-    }
-
-    private func filmRegion(_ view: TripFilmCamera.View) -> MKCoordinateRegion {
-        WorldMapCamera.region(center: view.center, widthMeters: view.widthMeters, size: size, covered: view.coveredShare)
-    }
-
-    /// Moves the map with the film (`TripFilmCamera`, Fuchs 30.11.2026): each move is handed to
-    /// the map as one animation when its time comes; a pause stops the camera where it is (as
-    /// `camera(at:)` says), and going on starts the running move again for the time it has left.
-    /// Ends after the last move, or when the film closes or plays again (a new `PlayingFilm`).
-    private func driveCamera(_ playing: PlayingFilm) async {
-        guard !reduceMotion else { return }
-        let camera = playing.camera
-        var applied: Int?
-        var wasRunning = true
-        while !Task.isCancelled {
-            let running = playing.clock.isRunning
-            switch camera.step(at: playing.clock.time(at: .now), running: running, wasRunning: wasRunning, applied: applied) {
-            case .keep:
-                break
-            case .animate(let index, let view, let seconds):
-                withAnimation(.easeInOut(duration: seconds)) { position = .region(filmRegion(view)) }
-                applied = index
-            case .hold(let view):
-                position = .region(filmRegion(view))
-                applied = nil
-            case .finished:
-                // Lands on the whole route even if the last zoom was cut short in the background (second review, round 2).
-                position = .region(filmRegion(camera.camera(at: camera.end)))
-                return
-            }
-            wasRunning = running
-            // Paused: a slower look at the clock is enough.
-            try? await Task.sleep(for: .milliseconds(running ? 40 : 200))
-        }
+        playing = FilmRequest(trip: trip, film: film, photos: data.photos(trip))
     }
 
     private func stopFilm() {
@@ -272,9 +206,22 @@ struct WorldMapPin: View {
     var body: some View {
         Button(action: action) { label }
             .buttonStyle(.plain)
+            // Like the names on Apple's maps, a pin stops growing at the largest normal text size, and a long press
+            // shows its name in the large content viewer (S-38: at the accessibility sizes the names ran over the
+            // screen's edge, "2 world region…", "…rthern Europe").
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: shownName) }
             .accessibilityLabel(Text(verbatim: WorldMapPinText.label(for: group.pin, groupSize: group.memberIDs.count)))
             .accessibilityHint(Text(group.memberIDs.count > 1 ? "Zoomt hinein" : "Öffnet die Fotos"))
             .accessibilityIdentifier("worldmap.pin.\(levelName)")
+    }
+
+    /// The name the pin shows: "3 Länder" for a group of countries or regions, else the pin's name.
+    private var shownName: String {
+        switch group.pin.level {
+        case .worldRegion, .country: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: group.pin)
+        case .trip, .place: WorldMapPinText.name(of: group.pin)
+        }
     }
 
     private var levelName: String {
@@ -293,7 +240,7 @@ struct WorldMapPin: View {
         case .worldRegion, .country:
             HStack(spacing: 8) {
                 cover(side: 34)
-                Text(verbatim: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: pin))
+                Text(verbatim: shownName)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
@@ -355,8 +302,12 @@ private struct WorldMapTopBar: View {
 
     var body: some View {
         HStack {
+            // The whole circle takes the tap, not only the xmark: a plain button reacts only where its label draws, and
+            // the circle is put on outside it (Fuchs' iPhone, 2.12.2026, I-05: "das X muss einige Male geklickt
+            // werden, bis es schließt"; `ButtonHitAreaSourceTests`).
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .background(.regularMaterial, in: Circle())
@@ -368,6 +319,7 @@ private struct WorldMapTopBar: View {
                 Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .padding(.horizontal, 14).frame(minHeight: 44)
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .background(.regularMaterial, in: Capsule())

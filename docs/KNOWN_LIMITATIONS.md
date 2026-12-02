@@ -151,6 +151,45 @@
   solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
   (Teilen/Zusammenführen) korrigiert beides.
 
+## Reisefilm
+
+- Weit draußen gibt Apples 3D-Karte keine Neigung und geht nicht beliebig weit hinaus (gemessen auf dem
+  Mac 2.12.2026: auf einer Karte von 390 × 844 Punkten Neigung bis 14.000 km, ab 15.000 km keine mehr, auf
+  einer halb so großen schon bei 9.000 km keine; beide nie weiter als 38.953 km). Die Grenze rückt also mit
+  kleinerem Bildschirm näher. Der Film nimmt die Neigung deshalb zwischen 1.800 und 7.500 km Höhe sanft zurück
+  und bleibt unter 36.000 km (Test `farOutWithinApplesLimits`). Weite Reisen enden darum flach von oben,
+  nicht schräg. Das gilt schon für Reisen wie New York–Los Angeles: Der hochkant gehaltene Bildschirm ist
+  schmal, für eine Strecke von West nach Ost steigt die Kamera hoch.
+- Weite Reisen von West nach Ost: Aus der größten Höhe zeigt der hochkant gehaltene Bildschirm etwa
+  8.500 km von West nach Ost. Ab etwa 7.300 km (etwa München–Bangkok, New York–Tokio) passt die ganze
+  Reise nicht mehr über den Abspann; von Nord nach Süd passen auch weitere (etwa München–Kapstadt). Das
+  Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise, beide Enden im Bild,
+  eines kann hinter dem Abspann liegen. Ist die Reise breiter als der Bildschirm oder liegen die Orte fast
+  gegenüber (etwa München–Auckland), dreht das Bild von der Mitte zum letzten Ort, bis er zu sehen ist; das
+  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`).
+- Etappen von West nach Ost über etwa 8.000 km und fast gegenüberliegende Orte: Am höchsten Punkt des
+  Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
+  Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht
+  über den Abspann; Reisen wie Oslo–Spitzbergen oder Ushuaia–Antarktis passen.
+- Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
+  Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
+  ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt
+  für die ganze Karte und braucht einen Entwurf (Befunde-Liste).
+- Feinabgleich der Kamera: Liegt ein Ort unter etwa 900 m und zielt Apples Karte dort etwas zu
+  hoch, sieht die Messung genauso aus wie ein Ortspunkt, den die Karte noch auf Meereshöhe zeichnet.
+  Dann bleibt der Ort, wo er ohne Feinabgleich wäre, im Test etwa 33 pt unter der Mitte, außer der
+  Punkt stieg sichtbar auf (Zweitprüfung 2.12.2026, N2; Tests `readingsThatCouldBeAtSeaLevel`,
+  `markerAtSeaLevelFirst`). Ob und wie lange Apples Karte Punkte so zeichnet, schreibt die
+  Mac-Aufnahme mit (`FILM_MARK`).
+- Ankunft neben der Mitte: Zeichnet Apples Karte beim Anflug die Berge noch grob, kann ein Ort beim
+  Ankommen neben der Bildmitte liegen (Mac-Aufnahme 2.12.2026: bis an den oberen Bildrand, die Linie
+  läuft im Abstieg mit). Sein Foto wächst dann aus der Bildmitte statt aus dem Ort (Test
+  `photoGrowsOutOfTheMiddle`), der Diagnosebericht zählt solche Ankünfte. Ziel: Die Kamera hält Ort
+  und Linie beim Anflug in der Mitte (blinde Prüfung 2.12.2026, S2; Fuchs: „Sollte schon immer mittig sein“).
+- Lädt keines der drei besten Fotos einer Station (etwa nur „Ausgewählte Fotos“ freigegeben oder
+  alle seit der Analyse gelöscht), wächst an ihrer Stelle eine dunkle Fläche mit dem Ortsnamen
+  (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
+
 ## Häufige Orte
 
 - Ein häufiger Ort behält seine Kennung (und damit Name, „Nicht jetzt“, Entscheidung und Album)

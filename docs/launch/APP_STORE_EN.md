@@ -86,7 +86,7 @@ You also get albums for:
 
 PRIVATE BY DESIGN
 All analysis happens on your iPhone. No photo is ever uploaded, and there’s no account, no tracking, and no ads. For place names, iOS sends single photo locations (only coordinates and the language for place names) to Apple’s map service; you can turn this off in Settings.
-Map images come from Apple, only for the area you’re viewing. You can turn that off, too.
+Map images come from Apple, only for the areas the map and trip movies show. You can turn that off, too.
 
 KEEPS WORKING IN THE BACKGROUND
 Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.

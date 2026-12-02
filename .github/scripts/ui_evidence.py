@@ -1128,9 +1128,40 @@ def known_red(decisions: list[dict]) -> tuple[list[str], str]:
     return [d["group"] for d in red], " ".join(text.splitlines())[:900]
 
 
+def ui_flow_check(run_id: int | None, prefix: str, call) -> tuple[list[str], dict[str, str]]:
+    """For `gate --ui-red`: (why this run's UI flow blocks, {group: how its job ended} for the group
+    jobs of the flow). The flow's jobs are the jobs named "<prefix> / ..." (how GitHub names the
+    jobs of a called workflow), each in its latest attempt. A group job (JOB_NAME) is judged by its
+    own result in gate(), also when it was skipped (it was planned here and did not run); every
+    other job of the flow (UI plan, UI build, ...) must have passed or been skipped. No such job
+    listed blocks too (fails closed)."""
+    if not run_id:
+        return [f"{prefix}: no run id (GITHUB_RUN_ID) to read this run's jobs"], {}
+    latest = {}
+    for job in job_list(call, {"id": run_id}):
+        name = job.get("name") or ""
+        if name.startswith(prefix + " / "):
+            mark = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
+            if name not in latest or mark > latest[name][0]:
+                latest[name] = (mark, job)
+    mine = [job for _, job in latest.values()]
+    reds, here = [], {}
+    for job in mine:
+        ended = job.get("conclusion") or job.get("status") or "unknown"
+        match = JOB_NAME.search(job["name"])
+        if match:
+            here[match.group(1)] = ended
+        elif ended not in ("success", "skipped"):
+            reds.append(f"{job['name']}: {ended} in this run")
+    if not mine:
+        reds.append(f"{prefix}: none of its jobs listed for run {run_id}")
+    return reds, here
+
+
 def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = False,
          now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False,
-         smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False) -> int:
+         smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False,
+         ui_red: str = "") -> int:
     """`stress` ("<photos>-<minutes>", e.g. 10000-15): the stress pass of that size must be green
     for this app and its stress test fingerprint too (the owner's decision of 20.11.2026, 17:20:
     TestFlight takes the pass before the merge by content); `stress_only`: no UI group checked
@@ -1140,7 +1171,14 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     empty .github/ui-report-only.json or the owner's release of every entry (1.12.2026, E30-15);
     `core`: core-macos belongs to this run (ui.yml's full verdict, A75): green when its job in this
     run is green in every attempt (it ran here), or, when the plan reused it, a green for exactly
-    this key exists and no red at all."""
+    this key exists and no red at all.
+    `ui_red`: the UI flow of this TestFlight run ended red; its caller job's name ("UI flow", or "UI
+    smoke test (fast gate)"). Only a red that .github/ui-report-only.json covers may stand then
+    (Build 53, 2.12.2026; second review, S1: else a red without an entry, a simulator that did not
+    boot or a red UI build, let an older green of the same group upload): every other job of that
+    flow must have passed or been skipped (ui_flow_check), and a group whose job ran in it is
+    decided by this run's job alone (green or reported), never by a green of another run; a red
+    of its key anywhere still blocks."""
     tree, groups, app = current(tree)
     names = groups.names()
     chosen = only.split()
@@ -1183,10 +1221,25 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
             f"earlier results not readable completely ({error}); re-run this job when the API answers"
         print(earlier_attempts.command("error", "UI gate", text))
         return 1
+    flow_reds, judged, planned = [], entries, {}
+    if ui_red:
+        try:
+            flow_reds, planned = ui_flow_check(run_id, ui_red, call)
+        except (ApiError, KeyError) as error:
+            print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
+            print(earlier_attempts.command("error", "UI gate", unreadable(error) if isinstance(error, ApiError) else
+                                           f"the jobs of this run are not readable ({error}); re-run this job"))
+            return 1
+        expected = set(checked) | ({ui_groups.SMOKE_GROUP} if smoke_only else set())
+        flow_reds += [f"{ui_red}: the job of group {g}, which this gate does not check, ended {planned[g]} in this run"
+                      for g in sorted(set(planned) - expected) if planned[g] not in ("success", "skipped")]
+        # A group whose job was planned here: a green of another run no longer stands for it (S1).
+        judged = [e for e in entries if not (e["group"] in planned and e["result"] in ("green", "reported")
+                                             and e["run_id"] != run_id)]
     print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
-    decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in checked]
+    decisions = [decide_mode(n, app, groups, judged, verifier, quick) for n in checked]
     if smoke_only:
-        decisions.append(decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), entries, verifier))
+        decisions.append(decide(ui_groups.SMOKE_GROUP, app, groups.smoke_fingerprint(), judged, verifier))
     elif not stress_only:
         decisions += smoke_red(app, groups, entries, verifier)
     if size:
@@ -1200,7 +1253,11 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
     expired, unreleased = report_only_notes(now, testers)
-    parts, blocked = [], bool(unreleased)
+    parts, blocked = [], bool(unreleased) or bool(flow_reds)
+    for note in flow_reds:
+        parts.append(note)
+        print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "
+                                       ".github/ui-report-only.json covers may stand (Build 53, second review S1)."))
     for note in expired:
         print(earlier_attempts.command("warning", "UI report only expired", note))
     for note in unreleased:
@@ -1230,7 +1287,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                    + (f" Of these, {', '.join(e['url'] for e in gone)}: GitHub has no log of it (deleted or never stored) "
                       "and the job kept no output, so whether a test failed there cannot be checked any more; it counts "
                       "as red until the app or the test changes." if gone else "")
-                   if d["state"] == "red" else f"no green {mode} result for this app and this test code")
+                   if d["state"] == "red" else
+                   f"its job in this run ended {planned[d['group']]} without a green result; with a red UI flow a green "
+                   "of another run does not stand in for it (Build 53, second review S1)" if d["group"] in planned else
+                   f"no green {mode} result for this app and this test code")
             parts.append(f"{d['group']} {d['state']}")
             print(earlier_attempts.command("error", label, why))
     for note in flaky:
@@ -1386,6 +1446,9 @@ def main(argv: list[str] | None = None) -> int:
                         "every entry released by the owner (testers_ok)")
     g.add_argument("--core", action="store_true",
                    help="core-macos belongs to this run (ui.yml's full verdict): green here, or reused for exactly its key")
+    g.add_argument("--ui-red", default="",
+                   help="TestFlight: this run's UI flow ended red; the name of its caller job (\"UI flow\" or \"UI smoke test "
+                        "(fast gate)\"): only a red the report-only list covers may stand, groups that ran here count only here")
     sp = sub.add_parser("stress-plan")
     sp.add_argument("--photos", required=True)
     sp.add_argument("--minutes", required=True)
@@ -1414,8 +1477,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.core and (args.smoke_only or args.stress_only or args.quick):
         print("::error title=UI gate::--core is for a full run with core-macos: not with --smoke-only, --stress-only or --quick")
         return 1
+    if args.ui_red and (args.pr or args.quick or args.core or args.stress_only):
+        print("::error title=UI gate::--ui-red is for TestFlight's gate only: not with --pr, --quick, --core or --stress-only")
+        return 1
     return gate(run_id, quick=args.quick, only=args.groups, stress=args.stress.strip(), stress_only=args.stress_only,
-                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core)
+                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core, ui_red=args.ui_red.strip())
 
 
 if __name__ == "__main__":

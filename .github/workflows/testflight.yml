@@ -528,9 +528,13 @@ jobs:
     # it as machinery: it decides from the results alone). The stress pass must be green with
     # either gate. A red UI flow (or UI smoke test) does not skip this job: a group job whose every
     # failure an entry of .github/ui-report-only.json covers stays red, and only this job counts it
-    # as reported (owner's rule of 29.11.2026); every other red blocks here. Build 53 (run
-    # 46803029597, 2.12.2026) skipped this job and so its upload, although flow-full's only failure
-    # was the text Z38 lists; this job replayed for that run was green. Cancelled or skipped, no gate.
+    # as reported (owner's rule of 29.11.2026). Build 53 (run 46803029597, 2.12.2026) skipped this
+    # job and so its upload, although flow-full's only failure was the text Z38 lists; this job
+    # replayed for that run was green. With a red UI flow the gate is stricter (--ui-red, second
+    # review S1): every other job of the flow green or skipped, and a group that ran here is
+    # decided by its own job of this run alone, never by an older green; every other red blocks.
+    # Cancelled or skipped, no gate. A job without a runner makes this gate red; ui-requeue.yml
+    # then restarts it with that job (requeue_no_runner.py counts this job as one that judges).
     name: UI gate (every group of the gate green for this app and its test code)
     needs: [check, tests, ui, ui-fast, stress]
     if: >-
@@ -559,18 +563,30 @@ jobs:
           # Empty for the big gate (every group); the small gate's two groups.
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
           GATE: ${{ needs.check.outputs.gate }}
+          # How the UI flow (or the UI smoke test) of this run ended: red means --ui-red below.
+          UI_RESULT: ${{ needs.ui.result }}
+          UI_FAST_RESULT: ${{ needs.ui-fast.result }}
         run: |
           # The stress pass of this run or, since the owner's decision of 20.11.2026, 17:20, the
           # one before the merge for exactly this content (ui-stress.yml skips it then). The fast
           # gate (26.11.2026): the smoke test alone, no group and no stress pass. The big gate (a
           # build for testers or the App Store) also needs an empty .github/ui-report-only.json or
           # the owner's release of every entry (--testers, owner's decision of 1.12.2026, E30-15).
+          # A red UI flow: --ui-red with the name of the job above that ran it ("UI flow", "UI smoke
+          # test (fast gate)"; test_workflows.py checks the names). Then every other job of that flow
+          # must have passed, and a group that ran here counts only with its own job of this run,
+          # green or reported (Build 53, second review S1).
+          red=()
           if [ "$GATE" = fast ]; then
-            python3 .github/scripts/ui_evidence.py gate --smoke-only
-          elif [ -n "$GATE_GROUPS" ]; then
-            python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15
+            if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
+            python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
           else
-            python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers
+            if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
+            if [ -n "$GATE_GROUPS" ]; then
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            else
+              python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
+            fi
           fi
 
   release:

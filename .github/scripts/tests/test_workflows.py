@@ -483,8 +483,9 @@ class TestFlightWiringTests(unittest.TestCase):
         testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20). The big gate
         # builds for testers and the App Store, so report-only entries need the owner's release (E30-15).
-        self.assertIn("python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers\n", testflight)
-        self.assertIn('python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15\n', testflight)
+        self.assertIn('python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"\n', testflight)
+        self.assertIn('python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"\n',
+                      testflight)
         self.assertIn("      release: true\n      quick: false\n", testflight)
 
     def test_pull_request_runs_name_their_merge_commit(self):
@@ -2055,7 +2056,10 @@ class Build53GateTests(unittest.TestCase):
 
     def result(self, name):
         """A job's result as `needs` gives it: a called workflow's (its jobs are "<name> / ...") is failure when one of
-        its jobs failed, cancelled when one was cancelled, else success; skipped when none ran."""
+        its jobs failed, cancelled when one was cancelled, else success; skipped when none ran. Not shown by a real
+        run (second review round 1, K2): which of the two GitHub gives for a called workflow with a job that got no
+        runner. Both are safe: cancelled skips the gate and the upload; failure lets the gate judge strictly
+        (--ui-red: that group has no green of this run, test_ui_evidence.py, UiRedGateTests, "no runner")."""
         jobs = [j for j in self.jobs if j["name"] == name or j["name"].startswith(name + " / ")]
         conclusions = {j["conclusion"] for j in jobs}
         for result in ("failure", "cancelled"):
@@ -2091,6 +2095,45 @@ class Build53GateTests(unittest.TestCase):
             with self.subTest(**override):
                 self.assertFalse(self.runs("ui-gate", self.needs(**override)))
                 self.assertFalse(self.runs("release", self.needs(**override)))
+
+    def gate_command(self, **env):
+        """The gate step's own shell lines, run with `env`; python3 is a stand-in that prints its arguments."""
+        import textwrap
+        step = self.text.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        lines = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        out = subprocess.run(["bash", "-eo", "pipefail", "-c", "python3() { printf '%s|' \"$@\"; echo; }\n" + lines],
+                             env=dict({"GATE": "", "GATE_GROUPS": "", "UI_RESULT": "", "UI_FAST_RESULT": "",
+                                       "PATH": os.environ["PATH"]}, **env),
+                             capture_output=True, text=True, check=True).stdout
+        return out.strip()
+
+    def test_the_gate_is_strict_after_a_red_ui_flow(self):
+        """Second review round 1, S1: after a red UI flow the gate gets --ui-red with the name of the job that ran the
+        flow (its jobs are "<name> / ...", ui_evidence.ui_flow_check reads them); after a green one it does not."""
+        gate = ".github/scripts/ui_evidence.py|gate|"
+        small = {"GATE": "small", "GATE_GROUPS": "flow-full contrast"}
+        for env, command in (
+                (dict(small, UI_RESULT="failure"), gate + "--groups|flow-full contrast|--stress|10000-15|--ui-red|UI flow|"),
+                (dict(small, UI_RESULT="success"), gate + "--groups|flow-full contrast|--stress|10000-15|"),
+                ({"GATE": "big", "UI_RESULT": "failure"}, gate + "--stress|10000-15|--testers|--ui-red|UI flow|"),
+                ({"GATE": "big", "UI_RESULT": "success"}, gate + "--stress|10000-15|--testers|"),
+                ({"GATE": "fast", "UI_FAST_RESULT": "failure", "UI_RESULT": "skipped"},
+                 gate + "--smoke-only|--ui-red|UI smoke test (fast gate)|"),
+                ({"GATE": "fast", "UI_FAST_RESULT": "success", "UI_RESULT": "failure"}, gate + "--smoke-only|")):
+            with self.subTest(**env):
+                self.assertEqual(self.gate_command(**env), command)
+        # The names are those of the jobs that call ui.yml, and the step reads their results.
+        self.assertEqual(job_field(self.text, "ui", "name"), "UI flow")
+        self.assertEqual(job_field(self.text, "ui-fast", "name"), "UI smoke test (fast gate)")
+        self.assertIn("          UI_RESULT: ${{ needs.ui.result }}\n          UI_FAST_RESULT: ${{ needs.ui-fast.result }}\n",
+                      self.text)
+        # A job without a runner makes this gate red now; ui-requeue.yml restarts the run with it, as the gate is a
+        # job that only judges (second review round 1, M1 a; test_requeue_no_runner.py).
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import requeue_no_runner
+        self.assertEqual(job_field(self.text, "ui-gate", "name"), requeue_no_runner.TESTFLIGHT_UI_GATE)
+        self.assertIn(requeue_no_runner.TESTFLIGHT_UI_GATE,
+                      requeue_no_runner.WATCHED[".github/workflows/testflight.yml"].verdicts)
 
 
 if __name__ == "__main__":

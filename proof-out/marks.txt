@@ -1,0 +1,45 @@
+STATION_BUILD status=0 seconds=112
+STATION_INSTALL status=0
+STATION_GRANT attempt=1 status=0
+STATION_REC_START unix_ms=1796171310498
+STATION_PROOF slate run=0 name=apple-warmup unix_ms=1796171355301
+STATION_PROOF start run=0 name=apple-warmup unix_ms=1796171356809
+STATION_PROOF flight name=apple-warmup unix_ms=1796171360262
+STATION_PROOF dive name=apple-warmup unix_ms=1796171366902
+STATION_PROOF end run=0 name=apple-warmup unix_ms=1796171372314
+STATION_PROOF slate run=1 name=apple unix_ms=1796171372328
+STATION_PROOF start run=1 name=apple unix_ms=1796171373838
+STATION_PROOF flight name=apple unix_ms=1796171375966
+STATION_PROOF dive name=apple unix_ms=1796171382583
+STATION_PROOF end run=1 name=apple unix_ms=1796171389349
+STATION_PROOF slate run=2 name=own unix_ms=1796171389366
+STATION_PROOF start run=2 name=own unix_ms=1796171390880
+STATION_PROOF flight name=own unix_ms=1796171392967
+STATION_PROOF dive name=own unix_ms=1796171399582
+STATION_PROOF end run=2 name=own unix_ms=1796171406403
+STATION_PROOF slate run=3 name=standard-warmup unix_ms=1796171406415
+STATION_PROOF start run=3 name=standard-warmup unix_ms=1796171407918
+STATION_PROOF flight name=standard-warmup unix_ms=1796171410062
+STATION_PROOF dive name=standard-warmup unix_ms=1796171416677
+STATION_PROOF end run=3 name=standard-warmup unix_ms=1796171423427
+STATION_PROOF slate run=4 name=apple-standard unix_ms=1796171423445
+STATION_PROOF start run=4 name=apple-standard unix_ms=1796171424956
+STATION_PROOF flight name=apple-standard unix_ms=1796171427061
+STATION_PROOF dive name=apple-standard unix_ms=1796171433665
+STATION_PROOF end run=4 name=apple-standard unix_ms=1796171440514
+STATION_PROOF slate run=5 name=still-imagery-flat unix_ms=1796171440538
+STATION_PROOF start run=5 name=still-imagery-flat unix_ms=1796171442056
+STATION_PROOF end run=5 name=still-imagery-flat unix_ms=1796171449135
+STATION_PROOF slate run=6 name=still-hybrid-realistic unix_ms=1796171449146
+STATION_PROOF start run=6 name=still-hybrid-realistic unix_ms=1796171450659
+STATION_PROOF end run=6 name=still-hybrid-realistic unix_ms=1796171457697
+STATION_PROOF slate run=7 name=snapshot-imagery-realistic unix_ms=1796171457715
+STATION_PROOF start run=7 name=snapshot-imagery-realistic unix_ms=1796171459220
+STATION_PROOF snapshot made seconds=0.9 name=snapshot-imagery-realistic unix_ms=1796171460136
+STATION_PROOF end run=7 name=snapshot-imagery-realistic unix_ms=1796171468292
+STATION_PROOF slate final name=end unix_ms=1796171468309
+STATION_REC_STOP unix_ms=1796171472306
+STATION_REC_LOG Note: No display specified. Defaulting to display: 9650A45C-7B74-4FAD-ADC6-0F752F5D37B5 (screenID: 1, name: LCD) Recording started Recording completed. Writing to disk.  Wrote video to: /Users/runner/work/albumist-ios/albumist-ios/App/../station.mov 
+STATION_REC_FILE bytes=328062558
+STATION_MOV stream|avg_frame_rate=78000/3139|start_time=0.000000|nb_frames=4030
+STATION_MOV format|start_time=0.000000|duration=162.181667

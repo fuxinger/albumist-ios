@@ -377,3 +377,52 @@ extension WorldMapUITests {
         XCTAssertTrue(back, "Pulled down by its title, the sheet did not go back down")
     }
 }
+
+/// Mac proof only (claude/mac-proof-karte-film, 2.12.2026, never merged): I-06 and I-05 alone, without the whole flow
+/// of the map, so their cause shows in a few minutes.
+extension WorldMapUITests {
+    func testSheetProof() {
+        continueAfterFailure = true
+        prepareLibrary()
+        if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+        guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
+        guard UITestWait.appears(page("worldmap.all"), "map", timeout: 30) else { return }
+        shot("p1-map")
+        let title = page("worldmap.sheet.title")
+        if let snapshot = try? app.snapshot() {
+            print("SHEET_TREE \(snapshot.children.count) windows; title \(String(describing: (try? title.snapshot())?.frame))")
+        }
+        // 1. By the title, as the full flow does.
+        sheetMoves()
+        // 2. By the first trip row, as a thumb on the list does.
+        let height = app.windows.firstMatch.frame.height
+        let row = page("worldmap.trip")
+        if row.waitForExistence(timeout: 10) {
+            let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            print("SHEET_ROW start y \(Int(row.frame.minY)) title y \(Int(title.frame.minY)) of \(Int(height))")
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -height * 0.45)))
+            _ = UITestWait.holds(timeout: 2) { false }
+            print("SHEET_ROW up title y \(Int(title.frame.minY)) hittable \(title.isHittable) row y \(Int(row.frame.minY))")
+            shot("p2-row-up")
+            let back = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            back.press(forDuration: 0.1, thenDragTo: back.withOffset(CGVector(dx: 0, dy: height * 0.45)))
+            _ = UITestWait.holds(timeout: 2) { false }
+            print("SHEET_ROW down title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
+        }
+        // 3. A quick flick up on the title, as people do.
+        let flick = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        flick.press(forDuration: 0.05, thenDragTo: flick.withOffset(CGVector(dx: 0, dy: -160)), withVelocity: .fast,
+                    thenHoldForDuration: 0)
+        _ = UITestWait.holds(timeout: 2) { false }
+        print("SHEET_FLICK up title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
+        shot("p3-flick-up")
+        let down = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        down.press(forDuration: 0.05, thenDragTo: down.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .fast, thenHoldForDuration: 0)
+        _ = UITestWait.holds(timeout: 2) { false }
+        print("SHEET_FLICK down title y \(Int(title.frame.minY)) hittable \(title.isHittable)")
+        // 4. I-05: one tap beside the map's xmark closes the map.
+        tapOffTheSymbol(page("worldmap.close"), "close the map")
+        let closed = UITestWait.disappears(page("worldmap.all"), "map closed by one tap beside the xmark", timeout: 15)
+        print("SHEET_CLOSE closed \(closed)")
+    }
+}

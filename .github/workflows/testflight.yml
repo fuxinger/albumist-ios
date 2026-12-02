@@ -253,12 +253,14 @@ jobs:
     if: ${{ needs.check.outputs.gate != 'fast' }}
     uses: ./.github/workflows/ui.yml
     # actions: read for its "UI plan" (earlier results of the groups); checks: read for its
-    # "UI verdict" job, which is skipped here (release) but must not ask for more than it gets.
-    # quick stays false: the upload needs full results.
+    # "UI verdict" job, which is skipped here (release) but must not ask for more than it gets;
+    # pull-requests: read for the plan's Mac queue (A100: this UI flow takes its turn among the
+    # full runs). quick stays false: the upload needs full results.
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     with:
       release: true
       quick: false
@@ -273,10 +275,12 @@ jobs:
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}
     uses: ./.github/workflows/ui.yml
+    # As the UI flow above (its Mac queue step is skipped here: smoke test only).
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     with:
       release: true
       quick: false

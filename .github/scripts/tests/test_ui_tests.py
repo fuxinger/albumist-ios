@@ -1117,8 +1117,10 @@ class GroupTests(unittest.TestCase):
         # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
         # request and contrast at once; four since S5, 29.11., when contrast waited for
         # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
-        # Macs at most).
-        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
+        # Macs at most). Since A100 (2.12.2026) the Mac queue may lower it under the cap: the plan's
+        # max_parallel, 4 at most (test_workflows.py FullRunQueueWiringTests).
+        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| \(needs\.plan\.outputs\.max_parallel && "
+                                          r"fromJSON\(needs\.plan\.outputs\.max_parallel\)\) \|\| 4 \}\}\n")
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]

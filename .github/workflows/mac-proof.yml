@@ -35,10 +35,10 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  # Sixth recording (2.12.2026): the far trips with the camera kept within Apple's measured limits (runs 46886846399,
-  # 46894411639), each given to -only-testing on its own (space-separated). The Dolomites film is the same frame for
-  # frame as in run 46894411639, so it is not recorded again.
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests/testFarTripFilm AlbumistTests/FilmProofTests/testWideTripFilm' }}
+  # Seventh recording (2.12.2026): the Dolomites film with the photo growing out of the middle when the map draws the
+  # stop far from it, and the report's new line on the map and the landings (FILM_PHOTO origin=, FILM_REPORT). It also
+  # builds the app's new film code before the pull request's full run. The far trips passed in run 46905364786.
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests/testFilmInTheApp' }}
   # Fifth recording, second try: the screen images passed in the first try (run 46879681186, 12 of 12 in German) on the
   # same app code, so they are not drawn again.
   SCREENS: ''

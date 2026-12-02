@@ -35,14 +35,12 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  # Eighth recording (2.12.2026): the Dolomites film with the camera following the point it looks at (FILM_FOLLOW: where
-  # the map draws it, the lift given beyond FilmAim), turning towards the way on at each landing, the soft backdrop
-  # under a growing photo and the line redrawn only where it grew (Fuchs 16:09). It also builds the app's new film code
-  # before the pull request's full run. Seventh recording: run 46913002680.
+  # Ninth recording (2.12.2026): the eighth (run 46932359688) showed the line thick behind the pen and thin at it while
+  # the camera came down, and the soft backdrop black under a meadow photo. Now the lines are drawn whole once the camera
+  # was 15 % nearer and farther (FilmLineRedraw), and the backdrop is darker by a share of its light. Eighth: FILM_FOLLOW.
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests/testFilmInTheApp' }}
-  # Fifth recording, second try: the screen images passed in the first try (run 46879681186, 12 of 12 in German) on the
-  # same app code, so they are not drawn again.
-  SCREENS: ''
+  # Not recorded, after the film: the soft backdrop drawn by Core Image from a dark, a grey and a night photo.
+  SCREENS: 'AlbumistTests/FilmPictureCutTests'
   MARKER: ${{ inputs.marker || 'STATION_|SCREEN_(OK|FAIL|TREE) film|PREVIEW_JPEG screen-film' }}
   # Fourth proof (2.12.2026): the map's sheet and X from Fuchs' iPhone test (I-05, I-06), a UI test.
   SCHEME: Albumist

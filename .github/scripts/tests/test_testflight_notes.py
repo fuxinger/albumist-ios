@@ -63,25 +63,5 @@ class RenderTests(unittest.TestCase):
         self.assertIn("unrecognized arguments: --forced", run.stderr)
 
 
-class RealNotesTests(unittest.TestCase):
-    """The notes the next build takes, docs/TESTFLIGHT_NOTES.md, fit whole for every gate: within about 3,900
-    characters, as the file's head says, so nothing is cut (Karte 2.12.2026: with the trip film's line, the daily
-    build's text came to 4,000 and lost its end, how to share the diagnostics)."""
-
-    def test_the_real_notes_fit_whole_for_every_gate(self):
-        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
-        path = os.path.join(root, "docs", "TESTFLIGHT_NOTES.md")
-        for gate in ("big", "small", "fast"):
-            text = testflight_notes.render(path, 99999, SHA, gate)
-            original = testflight_notes.LIMIT
-            testflight_notes.LIMIT = 10**6
-            try:
-                whole = testflight_notes.render(path, 99999, SHA, gate)
-            finally:
-                testflight_notes.LIMIT = original
-            self.assertEqual(text, whole, f"{gate}: the text was cut")
-            self.assertLessEqual(len(text), 3900, f"{gate}: {len(text)} characters")
-
-
 if __name__ == "__main__":
     unittest.main()

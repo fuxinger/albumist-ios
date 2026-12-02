@@ -12,7 +12,7 @@ import UIKit
 /// work. Screenshots are printed as `PREVIEW_JPEG ui-w…` chunks.
 @MainActor
 final class WorldMapUITests: XCTestCase {
-    private var app = XCUIApplication()
+    private(set) var app = XCUIApplication()
     private var stallsReportedAtEnd = false
     /// The fast start (onboarding done, the demo library created and analysed, with the fixed
     /// results of the analysed library: this test does not test the analysis).
@@ -246,6 +246,7 @@ final class WorldMapUITests: XCTestCase {
             }
         }
         if page("worldmap.all").exists { page("worldmap.all").tap() }
+        sheetMoves()
         guard tap(page("worldmap.trip"), "map trip row", timeout: 15) else { return }
         let sheet = Date()
         guard UITestWait.appears(page("worldmap.sheet.close"), "trip sheet", timeout: 10) else { return }
@@ -254,12 +255,15 @@ final class WorldMapUITests: XCTestCase {
         if playedAFilm {
             tap(page("worldmap.play"), "play trip")
             let film = Date()
-            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 15)
+            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 30)
             shot("w3-film", since: film)
-            // On the way to the next station: the camera travels and the route stays drawn.
-            _ = UITestWait.holds(timeout: 4.5, interval: 0.5) { false }
+            // On the way to the next station: the photo went back into its place (5.9 s after it began to grow, and
+            // up to 4 s longer while the map draws the next view, `FilmTimeline.longestWait`), the camera flies on and
+            // the line grows behind it.
+            _ = UITestWait.holds(timeout: 10, interval: 0.5) { false }
             shot("w3b-film-way")
-            tap(page("worldmap.film.close"), "close film")
+            // One tap beside the xmark closes the film (I-05): the trip's sheet is back within 15 s, or the test fails.
+            tapOffTheSymbol(page("worldmap.film.close"), "close film")
         } else if page("worldmap.story").exists {
             tap(page("worldmap.story"), "photo story")
             UITestWait.appears(page("worldmap.story.close"), "photo story open", timeout: 10)
@@ -276,7 +280,7 @@ final class WorldMapUITests: XCTestCase {
         if page("worldmap.trip.play").waitUntilExists(timeout: 5) {
             shot("w2b-trip-list-play")
             tap(page("worldmap.trip.play"), "play from the trip list")
-            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 15)
+            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 30)
             tap(page("worldmap.film.close"), "close film from the trip list")
             UITestWait.appears(page("worldmap.trip"), "trip list after the film", timeout: 15)
         } else if playedAFilm {
@@ -311,7 +315,8 @@ final class WorldMapUITests: XCTestCase {
     private func atlasTile(_ identifier: String, _ name: String, opened: () -> Bool) {
         guard tap(page(identifier), "atlas tile \(name)", timeout: 10) else { return }
         XCTAssertTrue(opened(), "The atlas tile \(name) did not open the map where it should")
-        tap(page("worldmap.close"), "close the map from the atlas tile \(name)")
+        // One tap beside the xmark closes the map (I-05): the atlas is back within 15 s, or the test fails.
+        tapOffTheSymbol(page("worldmap.close"), "close the map from the atlas tile \(name)")
         UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas again after \(name)", timeout: 15)
     }
 }
@@ -343,7 +348,7 @@ extension WorldMapUITests {
         // The film's station card dark and at the largest text (second review 30.11.2026).
         if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)") {
             let film = Date()
-            if UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 15) {
+            if UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 30) {
                 shot("w8-film-\(look)", since: film)
                 tap(page("worldmap.film.close"), "close film \(look)")
             }

@@ -1,0 +1,185 @@
+import CoreGraphics
+import ImageIO
+import SwiftUI
+import UIKit
+import Vision
+import AlbumistCore
+
+/// The photos of the trip film (`FilmPlayer`): each stop's best photo as large as the screen, cut to the screen's
+/// shape around what the eye goes to first (Vision's attention, on the iPhone), and a small round one for its place on
+/// the map. Only from what is on the iPhone (`ThumbnailCache.cover`, no download), only the current and the next
+/// stop's large photo in memory (Fuchs 2.12.2026: "Natürlich auch hochauflösend").
+@MainActor @Observable
+final class FilmPictures {
+    /// Large photos by stop, cut to the screen's shape.
+    private(set) var large: [Int: UIImage] = [:]
+    /// The middle square of each large photo, small: the stop's round photo after its visit.
+    private(set) var round: [Int: UIImage] = [:]
+    /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
+    private(set) var missing: Set<Int> = []
+
+    /// Each stop's best photos, best first: when Photos no longer has one on the iPhone (deleted since the analysis, or
+    /// not among the photos shared with the app), the next (second check 2.12.2026, K1: a grey surface instead).
+    @ObservationIgnored let ids: [[AssetID]]
+    /// How many photos a stop offers.
+    nonisolated static let choices = 3
+    /// Per stop, which of its photos is asked for.
+    @ObservationIgnored private var choice: [Int: Int] = [:]
+    /// Photos given instead of the library's (the Mac proof and previews), by stop.
+    @ObservationIgnored let given: [UIImage?]?
+    /// The screen in pixels.
+    @ObservationIgnored let pixels: CGSize
+    /// A round photo came: its stop's marker on the map shows it (`FilmMap.photoArrived`).
+    @ObservationIgnored var arrived: @MainActor (Int) -> Void = { _ in }
+    @ObservationIgnored private var loads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private(set) var asked = 0
+    @ObservationIgnored private(set) var sharp = 0
+    /// Stops whose photo Photos did not give in time (`CoverFetch.noAnswer`): asked once more, then the stop's next best
+    /// photo (second check 2.12.2026, M1: counted nowhere before, and never asked again for the stop playing).
+    @ObservationIgnored private(set) var unanswered: Set<Int> = []
+
+    /// The round photo's side on the map, in points.
+    nonisolated static let roundSide: CGFloat = 34
+
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil) {
+        self.ids = ids
+        self.pixels = pixels
+        self.given = given
+    }
+
+    /// Loads the large photos of `stops` that are not there yet; lets go of every other one.
+    func keep(_ stops: [Int]) {
+        let wanted = Set(stops.filter { ids.indices.contains($0) })
+        for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
+        for (stop, load) in loads where !wanted.contains(stop) {
+            load.cancel()
+            loads[stop] = nil
+        }
+        for stop in wanted.sorted() where large[stop] == nil && loads[stop] == nil && !missing.contains(stop) { load(stop) }
+    }
+
+    func stopAll() {
+        for load in loads.values { load.cancel() }
+        loads.removeAll()
+    }
+
+    private func load(_ stop: Int) {
+        let pixels = pixels
+        if let given {
+            guard given.indices.contains(stop), let image = given[stop] else {
+                missing.insert(stop)
+                return
+            }
+            loads[stop] = Task { [weak self] in await self?.cut(image, stop: stop, sharp: true) }
+            return
+        }
+        let index = choice[stop] ?? 0
+        guard ids.indices.contains(stop), ids[stop].indices.contains(index) else {
+            missing.insert(stop)
+            return
+        }
+        let id = ids[stop][index]
+        loads[stop] = Task { [weak self] in
+            let fetch = await ThumbnailCache.shared.cover(for: id, pixels: pixels)
+            guard !Task.isCancelled, let self else { return }
+            guard case .image(let image, _) = fetch else {
+                self.loads[stop] = nil
+                if case .noAnswer = fetch, !self.unanswered.contains(stop) {
+                    // Photos was busy: asked once more.
+                    self.unanswered.insert(stop)
+                } else {
+                    // Not on the iPhone, or no answer twice: the stop's next best photo.
+                    self.choice[stop] = index + 1
+                }
+                self.load(stop)
+                return
+            }
+            await self.cut(image, stop: stop, sharp: ThumbnailRequest.isSharp(image, for: pixels))
+        }
+    }
+
+    private func cut(_ image: UIImage, stop: Int, sharp isSharp: Bool) async {
+        asked += 1
+        if isSharp { sharp += 1 }
+        let pixels = pixels
+        let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels) }.value
+        loads[stop] = nil
+        guard !Task.isCancelled else { return }
+        large[stop] = cut.large
+        if round[stop] == nil {
+            round[stop] = cut.round
+            arrived(stop)
+        }
+    }
+}
+
+/// Cuts a photo to the screen's shape around what the eye goes to first (Apple's attention-based saliency, on the
+/// iPhone): a portrait screen shows only the middle third of a landscape photo, and the castle or the face must be in
+/// it (the second film's Seceda photo was moved by hand for that, Fable's round 2).
+enum FilmPictureCut {
+    struct Cut: @unchecked Sendable {
+        let large: UIImage
+        let round: UIImage
+    }
+
+    nonisolated static func make(_ image: UIImage, screen: CGSize) async -> Cut {
+        let size = image.size
+        guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else { return Cut(large: image, round: image) }
+        let focus = await attention(image) ?? CGPoint(x: 0.5, y: 0.45)
+        let crop = window(image: size, screen: screen, focus: focus)
+        // At most the screen's pixels (an image smaller than the screen keeps its own).
+        let factor = min(screen.width / crop.width, screen.height / crop.height, image.scale)
+        let target = CGSize(width: max(1, (crop.width * factor).rounded()), height: max(1, (crop.height * factor).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let large = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            image.draw(in: CGRect(x: -crop.minX * factor, y: -crop.minY * factor, width: size.width * factor, height: size.height * factor))
+        }
+        let side = Double(FilmPictures.roundSide) * 3
+        let square = min(target.width, target.height)
+        let roundFactor = side / square
+        let round = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            large.draw(in: CGRect(x: -(target.width - square) / 2 * roundFactor, y: -(target.height - square) / 2 * roundFactor,
+                                  width: target.width * roundFactor, height: target.height * roundFactor))
+        }
+        return Cut(large: large.preparingForDisplay() ?? large, round: round)
+    }
+
+    /// The part of an image of `size` (points of the image, as drawn) with the screen's shape, as large as it fits,
+    /// its middle as near to `focus` (a share of the width and the height from the top left) as the edges allow.
+    nonisolated static func window(image size: CGSize, screen: CGSize, focus: CGPoint) -> CGRect {
+        let aspect = screen.width / screen.height
+        var width = size.width, height = size.height
+        if width / height > aspect { width = height * aspect } else { height = width / aspect }
+        let x = min(max(focus.x * size.width - width / 2, 0), size.width - width)
+        let y = min(max(focus.y * size.height - height / 2, 0), size.height - height)
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// Where the eye goes first, as a share of the width and the height from the top left: the middle of Vision's
+    /// most salient areas, weighted by how sure it is. Nil when Vision finds nothing.
+    nonisolated static func attention(_ image: UIImage) async -> CGPoint? {
+        // Vision looks at a small copy, drawn upright (the photo's orientation applied).
+        let longest: CGFloat = 512
+        let scale = min(longest / max(image.size.width, image.size.height), 1)
+        let small = CGSize(width: max(1, (image.size.width * scale).rounded()), height: max(1, (image.size.height * scale).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let upright = UIGraphicsImageRenderer(size: small, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: small)) }
+        guard let cgImage = upright.cgImage,
+              let observation = try? await GenerateAttentionBasedSaliencyImageRequest().perform(on: cgImage, orientation: .up)
+        else { return nil }
+        var x = 0.0, y = 0.0, weight = 0.0
+        for object in observation.salientObjects {
+            let box = object.boundingBox.cgRect
+            let w = Double(max(object.confidence, 0.05)) * Double(box.width * box.height)
+            x += Double(box.midX) * w
+            // Vision counts from the bottom.
+            y += Double(1 - box.midY) * w
+            weight += w
+        }
+        guard weight > 0 else { return nil }
+        return CGPoint(x: x / weight, y: y / weight)
+    }
+}

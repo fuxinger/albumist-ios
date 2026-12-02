@@ -551,9 +551,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und vor „Ready“ ist alles Prüfbare auf Linux oder im Mac-Kurzbeweis grün (`CLAUDE.md`, Punkt 9).
 - **Zeitgrenzen hart vor dem Merge** (Regel 26.11., Koordinator für Fuchs): Auf einem Pull
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
-  volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, Lasttest, seit
+  volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, seit
   27.11. auch App-Bau und App-Unit-Tests). „UI verdict (full)“ ist nur grün, wenn „Core and app tests hard (macOS)“
   grün ist. Nur diese fehlenden Teile, keine zweite App-Build oder UI-Gruppe.
+  Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
+  „Nur den Lasttest weglassen“): Er kostete 5,7 der 41,5 Minuten dieses Jobs, der nach A100 1a–1c der längste des
+  Laufs ist, und seine 3 Rots nur auf dem Mac seit 20.11. waren Zeitgrenzen unter Last. Er läuft in jedem CI-Lauf auf
+  Linux (auf einem Pull Request melden seine Zeitgrenzen nur, seine Speichergrenzen sind immer hart), hart im
+  TestFlight-Lauf (Linux) und jede Nacht auf Linux und dem Mac (`nightly.yml`).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
   eingerichtet, P5-09): `main` lässt sich nicht löschen und nicht per Force-Push ändern, Änderungen kommen nur über
   einen Pull Request (ohne Pflicht-Freigabe), und dessen letzter Commit braucht diese Pflicht-Prüfungen: „UI verdict

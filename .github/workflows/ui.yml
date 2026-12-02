@@ -30,7 +30,7 @@ run-name: >-
 #      core-macos and the UI build), so a ready push asks for these five and no sixth. Before, six groups and CI's job asked for seven and two waited 10-30
 #      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). The small
 #      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
-#      core-macos (core, load and app tests, about 30 min) has ended, on the Mac that job frees,
+#      core-macos (core and app tests, about 36 min) has ended, on the Mac that job frees,
 #      only in a run with more groups than fit beside core-macos (by hand with large-library;
 #      ui_evidence.MAC_GROUPS): the run never asks for more than five Macs at once (27.11.
 #      evening; for some hours that day it was a second phase of accessibility on an erased
@@ -466,7 +466,13 @@ jobs:
       ALBUMIST_TIMING: hard
     # Was 25 (core and load test, 15 min in run 46048374332). Now also CI's app build and app
     # tests: in CI 2.7 + 7 + 3 min (runs 46048374480, 46035970115, 45989750902), job limit 50
-    # there with the strings export (6 min) this job leaves out; the load test is here instead.
+    # there with the strings export (6 min) this job leaves out.
+    # No load test here since A100 1e (Fuchs 2.12.2026, card "Nur den Lasttest weglassen"): it took
+    # 5.7 min of this job, which after A100 1a-1c is the longest of a full run (41.5 min median of 8
+    # runs, 1.-2.12.). It runs on macOS every night (nightly.yml, hard limits) and on Linux in every
+    # CI run (ci.yml core-linux: time limits only reported on a pull request, hard in TestFlight's
+    # run and at night; its memory limits always hard). Its 3 macOS-only reds since 20.11. were time
+    # limits under load.
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -531,22 +537,9 @@ jobs:
         run: |
           mkdir -p build
           python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --skip-build --parallel
-      - name: Load test, hard limits
-        # Here, not in core-linux: that job is skipped when every group's green is reused, and
-        # this job runs in every full run (second review 26.11.). Limits as in the nightly run,
-        # which runs the same load test on macOS.
-        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
-        timeout-minutes: 9
-        run: |
-          set +e
-          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 7 --quiet --log build/load.log -- \
-            swift test --skip-build --filter LoadTests
-          status=$?
-          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
-          exit $status
       - name: Time limits reported
         if: ${{ always() }}
-        run: python3 .github/scripts/timing_report.py build/core-macos.log build/load.log >> "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/timing_report.py build/core-macos.log >> "$GITHUB_STEP_SUMMARY"
       - name: Fresh simulator (erased and booted)
         # As in CI's macOS job (ci.yml, the reasons there): erased, booted after the core tests,
         # settled, StoreKit log recorded live.

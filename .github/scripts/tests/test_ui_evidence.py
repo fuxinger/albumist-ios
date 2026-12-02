@@ -1301,13 +1301,20 @@ CORE_VERIFIER = FakeVerifier({"a" * 40: (APP, {**FPS, "core": CORE}), "b" * 40: 
                               "o" * 40: (APP, {**FPS, "core": CORE_OTHER}), "c" * 40: ("f" * 64, {})})
 
 
+# The step core-macos ran until A100 1e (2.12.2026); jobs of older runs still have it.
+OLD_LOAD_STEP = "Load test, hard limits"
+
+
 def core_job(conclusion="success", tests=None, app=APP, job_id=None, end="2026-11-19T12:00:00Z", failed=None,
-             skipped=None, attempt=1):
+             skipped=None, attempt=1, old_load_test=False):
     """A job of core-macos; `failed`: the step that failed (the job then failed), `skipped`: a test
-    step skipped by its condition."""
+    step skipped by its condition, `old_load_test`: a job from before A100 1e, with the load test step."""
     steps = [{"name": "Set up job", "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"},
              {"name": "Fresh simulator (erased and booted)", "conclusion": "success", "started_at": "2026-11-19T11:20:00Z"}]
-    steps += [{"name": n, "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"} for n in ui_evidence.CORE_TEST_STEPS]
+    names = list(ui_evidence.CORE_TEST_STEPS)
+    if old_load_test:
+        names.insert(names.index("Core tests (macOS), hard limits") + 1, OLD_LOAD_STEP)
+    steps += [{"name": n, "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"} for n in names]
     for step in steps:
         if step["name"] == failed:
             step["conclusion"] = "failure"
@@ -1341,6 +1348,12 @@ class CoreReuseTests(CommandTests):
 
     def test_classify(self):
         self.assertEqual(ui_evidence.classify_core(core_job()), "green")
+        # A100 1e (2.12.2026): core-macos runs no load test any more. A green of an older job that ran it
+        # still counts, and a red there stays red (it is a test, no machinery).
+        self.assertNotIn(OLD_LOAD_STEP, ui_evidence.CORE_TEST_STEPS)
+        self.assertEqual(ui_evidence.classify_core(core_job(old_load_test=True)), "green")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True)), "red")
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=OLD_LOAD_STEP)), "none")  # no such step
         # A test step its condition skipped tested nothing (no simulator, say): no green.
         self.assertEqual(ui_evidence.classify_core(core_job(skipped="Build and test app")), "none")
         self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Core tests (macOS), hard limits")), "red")
@@ -1363,7 +1376,9 @@ class CoreReuseTests(CommandTests):
         hung["steps"][-1]["conclusion"] = "cancelled"
         self.assertEqual(ui_evidence.classify_core(hung), "red")
         # A step failed before a cancel: the job is red (its tests failed).
-        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Load test, hard limits",
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed=OLD_LOAD_STEP, old_load_test=True,
+                                                            end="2026-11-19T11:10:00Z")), "red")
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Core tests (macOS), hard limits",
                                                             end="2026-11-19T11:10:00Z")), "red")
 
     def test_results_name_the_core_job_and_read_no_log(self):
@@ -1402,7 +1417,7 @@ class CoreReuseTests(CommandTests):
         self.assertIn(f"{ui_groups.CORE_JOB} [core app {APP[:12]} tests {CORE[:12]}]: reuse", self.read(self.summary))
 
     def test_plan_runs_it_otherwise(self):
-        red = core_job("failure", failed="Load test, hard limits", end="2026-11-19T10:00:00Z")
+        red = core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T10:00:00Z")
         cases = {
             "no result yet": [run(1, "a" * 40, self.GROUPS_GREEN)],
             "red for this key, also before a green": [run(1, "a" * 40, [red]), run(2, "b" * 40, [core_job()])],
@@ -1477,7 +1492,7 @@ class CoreReuseTests(CommandTests):
         self.assertIn(f"::notice title={ui_groups.CORE_JOB} reused::green for this app and test code", log)
         self.assertIn("core reused from run 2", self.outputs()["text"])
         # A red for the key since the plan reused it, or no green at all: not green.
-        red = run(3, "a" * 40, [core_job("failure", failed="Load test, hard limits", end="2026-11-19T13:00:00Z")])
+        red = run(3, "a" * 40, [core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T13:00:00Z")])
         for why, runs in {"red since": [groups, run(2, "a" * 40, [core_job()]), red, run(9, "b" * 40, [])],
                           "no green": [groups, run(9, "b" * 40, [])]}.items():
             with self.subTest(why=why):

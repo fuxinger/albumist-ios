@@ -732,8 +732,9 @@ class HangLimitTests(unittest.TestCase):
                     # The watchdog reports (and gives the backtrace a minute) before GitHub kills.
                     self.assertLessEqual(minutes + 2, int(limit.group(1)))
                     watched += 1
-        # ci: core, load, macOS core; ui: core, load (merge gate), macOS core (merge gate).
-        self.assertEqual(watched, 6)
+        # ci: core and load (Linux), macOS core; ui: core (Linux), macOS core (merge gate). The macOS load
+        # test left core-macos with A100 1e (2.12.2026); it runs at night (nightly.yml) and in CI on Linux.
+        self.assertEqual(watched, 5)
         # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
         # watchdog times the tests alone and a slow build never stops tests that passed.
         for text in (ci, ui):

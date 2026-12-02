@@ -148,9 +148,11 @@ STRESS_PASSES = (("10000", "15"), ("50000", "45"))
 JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]$")
 # The test steps of ui.yml's job core-macos: its green counts only when each of them passed (a
 # step skipped by its condition, e.g. without a simulator, tested nothing). test_workflows.py
-# checks the names against ui.yml.
+# checks the names against ui.yml. "Load test, hard limits" left the job with A100 1e (2.12.2026):
+# a green of an older job that ran it still counts (it has every step here), and a red there
+# stays red (no machinery step, classify_core).
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
-                   "Core tests (macOS), hard limits", "Load test, hard limits", "Build and test app", "Screen images in German")
+                   "Core tests (macOS), hard limits", "Build and test app", "Screen images in German")
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
 CORE_TIMEOUT_MINUTES = 50
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.

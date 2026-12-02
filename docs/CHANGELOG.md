@@ -20,7 +20,7 @@
   den Tipp auf der ganzen Form an, nicht nur auf dem Symbol (I-05); das Blatt „Deine Reisen“ wächst beim Hochziehen
   erst nach oben, dann rollt die Liste (I-06); die Reiseliste nennt den Monat nur einmal (I-14). Weit draußen hält
   sich die Kamera an Apples auf dem Mac gemessene Grenzen (keine Neigung, höchstens 36.000 km), damit das Bild nicht
-  springt und nicht stehen bleibt; das Schlussbild zeigt immer mindestens ein Ende der Reise. Liegt ein Ort beim
+  springt und nicht stehen bleibt; das Schlussbild zeigt zu Beginn immer mindestens ein Ende der Reise. Liegt ein Ort beim
   Ankommen neben der Bildmitte, weil Apples Karte die Berge noch lädt, wächst sein Foto aus der Mitte; der
   Diagnosebericht nennt, wie lange die sichtbare Karte noch lud oder zeichnete, wie viele Ankünfte neben der Mitte
   lagen und wie weit das Foto in einem Bild höchstens sprang.

@@ -166,7 +166,9 @@
   Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise, beide Enden im Bild,
   eines kann hinter dem Abspann liegen. Ist die Reise breiter als der Bildschirm oder liegen die Orte fast
   gegenüber (etwa München–Auckland), dreht das Bild von der Mitte zum letzten Ort, bis er zu sehen ist; das
-  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`).
+  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`). Gleitet die
+  Kamera danach unter dem Abspann näher, liegen bei fast gegenüberliegenden Orten nach etwa 1,5 s beide Enden
+  hinter dem Erdrand, die Linie bleibt zu sehen (Zweitprüfung 2.12.2026, Runde 3; Befunde-Liste).
 - Etappen von West nach Ost über etwa 8.000 km und fast gegenüberliegende Orte: Am höchsten Punkt des
   Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
   Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht

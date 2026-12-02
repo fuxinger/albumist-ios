@@ -54,6 +54,23 @@ struct UITestLifecycleTests {
         #expect(UITestLifecycle.loadFact("~ soon demo-written") == nil)
     }
 
+    /// A100 1a: the check of the demo library runs once per run, in the contrast group's first
+    /// launch, and that test fails without its end in the watch file. Its begin, its steps, the
+    /// end of another launch's text or a broken line are no end.
+    @Test func theDemoCheckHasEndedOnlyWithItsEndLine() {
+        let begun = "~ 1795232587.4 demo-written\n~ 1795232587.5 demo-check-begin\n~ 1795232588.0 demo-check-fetched-246\n"
+            + "~ 1795232589.1 demo-check-read-100\n~ 1795232590.0 demo-check-read-200\n1795232590.200 2300\n"
+        #expect(!UITestLifecycle.demoCheckEnded(""))
+        #expect(!UITestLifecycle.demoCheckEnded(begun))
+        #expect(UITestLifecycle.demoCheckEnded(begun + "~ 1795232590.4 demo-check-end\n"))
+        // The last line of a file the app is still writing has no line break yet.
+        #expect(UITestLifecycle.demoCheckEnded(begun + "~ 1795232590.4 demo-check-end"))
+        for line in ["^ 1795232590.4 demo-check-end", "~ soon demo-check-end", "~ 1795232590.4 demo-check-end-2",
+                     "~ 1795232590.4 demo-check-ended", "~ 1795232590.4", "demo-check-end", "~ 1795232590.4 demo-check-end x"] {
+            #expect(!UITestLifecycle.demoCheckEnded(begun + line + "\n"), "\(line)")
+        }
+    }
+
     @Test func otherLinesOfTheFileAreNotLifecycleLines() {
         // A stall, the process line, a stack, the marked work, an unknown event, a broken time.
         for line in ["1795232587.400 2200", "@ 27835 1795232544.5 1795232551.4", "# after 2.0 s of the stall: a | b",

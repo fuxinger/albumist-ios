@@ -98,7 +98,8 @@ final class DemoLibrary {
         // Before `isDone`, so the seed shows as running until the analysis starts (BEFUNDE Z20:
         // after it the UI tests found the seed done and the analysis of the 6 photos before it
         // at rest, and went on while the check ran and the demo library was not analysed yet).
-        if UITestSupport.analysedLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
+        // Once per run, in the launches that ask for it (A100 1a, `UITestSupport.checksDemoLibrary`).
+        if UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }
         #endif
         isDone = true
         model.startAnalysis(cause: .tap)

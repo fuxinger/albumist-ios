@@ -54,6 +54,16 @@ enum UITestLifecycle {
         return false
     }
 
+    /// The check of the demo library (`AnalysedLibraryCheck`) ended in the launch whose watch file
+    /// is `text`: a line "~ <seconds since 1970> demo-check-end". Once per run (A100 1a), the test
+    /// that asks for the check fails without it: a check that never ran is no check that passed.
+    static func demoCheckEnded(_ text: String) -> Bool {
+        text.split(separator: "\n").contains { line in
+            let parts = line.split(separator: " ")
+            return parts.count == 3 && parts[0] == "~" && Double(parts[1]) != nil && parts[2] == "demo-check-end"
+        }
+    }
+
     /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>" of
     /// the app's start, `UI_FACT app demo-written at 03:43:07.4 UTC` for one of the demo library,
     /// nil for any other: where the app's start (device test03, UI run 46194213066) and the demo

@@ -285,6 +285,9 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 2.12. UI-Tests schneller (A100, nur Test-Builds im Simulator): Die Beispiel-Mediathek wird einmal je Lauf gegen die
+  Tabelle der festen Analyse-Ergebnisse geprüft, im ersten Start der Gruppe contrast, statt in jedem Start mit
+  analysierter Mediathek (die Prüfung hielt die erste Vorbereitung einer Gruppe bis über 7 Minuten auf).
 - 1.12. Außentexte nach den Fragen-Prüfungen (A82, Texte): Webseite und `PRIVACY.md` nennen alle Wege des Teilens und
   den Kurzbefehl „Offene Vorschläge“ (V-05) und die Kartenbilder von Apple (R-04); Support, Store, Presse und Prüfnotiz
   versprechen nicht mehr „alles wieder wie vorher“ (V-09, V-10); Pressemappe mit Backup und iCloud (V-03); Prüfnotiz

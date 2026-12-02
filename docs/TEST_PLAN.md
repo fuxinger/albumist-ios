@@ -578,11 +578,26 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
   nimmt ihn weg (`StampClearingAnalyzer`).
 - **Kein stiller Rückfall auf Vision (Zweitprüfung Runde 1):** Ein Foto mit Demo-Dateinamen
   (`IMG_1` und drei Ziffern, `.JPG`/`.PNG`), das zu keinem Eintrag passt, beendet die App
-  (`Table.required`). Nach dem Anlegen und in jedem späteren Start mit Schalter wird die Mediathek
-  in Fotos gegen die Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto
-  ein Eintrag, jeder der 240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos
-  analysiert“ der UI-Tests heißt das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes
-  Bildschritts steht `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+  (`Table.required`). Einmal je Lauf (A100 1a, unten) wird die Mediathek in Fotos gegen die
+  Tabelle geprüft (`AnalysedLibraryCheck`, `Table.coverage`): jedes Demo-Foto ein Eintrag, jeder der
+  240 Einträge genau einmal da, sonst rot. Zusammen mit „Alle Fotos analysiert“ der UI-Tests heißt
+  das: jeder Eintrag bekam sein festes Ergebnis. Am Ende jedes Bildschritts steht
+  `UITEST_ANALYSED_LIBRARY fixed N of 240` im Protokoll.
+- **Einmal je Lauf (A100 1a, 2.12.2026):** Die Prüfung gegen die Tabelle läuft nur in einem Start mit
+  dem zweiten Schalter `-AlbumistUITestCheckDemoLibrary` (`UITestOnboarding.checkDemoLibrary`,
+  `UITestSupport.checksDemoLibrary`, nur zusammen mit der analysierten Mediathek), nach dem Anlegen
+  oder in einem Start in eine schon angelegte Mediathek. Ihn setzt nur der erste Start von
+  `AccessibilityUITests/test6` (Gruppe contrast: jeder volle Lauf, beide TestFlight-Tore, nachts); der
+  Test ist rot, wenn die Prüfung nicht in der Wachdatei endet (`expectDemoLibraryChecked`, bis 900 s).
+  Was sie vergleicht (Code des Anlegens, Tabelle, PhotoKit der festen Laufzeit), ist auf jedem
+  Simulator eines Laufs gleich; Stempel und `Table.required` bleiben in jedem Start. Vorher lief sie in
+  jedem Start mit Schalter: im UI-Lauf 46775196128 442 s des Anlegens in contrast (Job 143107516717),
+  223 s in einem Start von flow-full (Job 143107517143, neben test1b), 3 s in flow-other, dessen erste
+  Vorbereitung dann 112 s dauerte (in drei Läufen davor 318–787 s; device 494–553 s, dort ohne Schritte im
+  Protokoll). Prüfung: `AnalysedLibrarySourceTests.theLibraryIsCheckedOncePerRun`,
+  `UITestLifecycleTests.theDemoCheckHasEndedOnlyWithItsEndLine` (Linux). Erwartet je Lauf: flow-other
+  und device in der ersten Vorbereitung je bis 7–11 Min. schneller, flow-full bis 3–4 Min., contrast
+  unverändert; erst ein Mac-Lauf belegt es (`UI_TIMING prepare`).
 - **Tabelle gegen das, was angelegt wird (Linux):** Der Plan der Demo-Mediathek
   (`App/Albumist/Platform/DemoLibraryPlan.swift`, Namen, Daten, Orte, Texte) ist die Datei, aus der
   `DemoLibrary.seed` schreibt, und wird auf Linux mitgebaut (Ziel `AlbumistDemoPlan`).
@@ -606,7 +621,8 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
 - **Offen (BEFUNDE Z44):** Endet ein Test, während die Prüfung läuft, bleibt die Beispiel-Mediathek geschrieben, aber
   unanalysiert: kein späterer Start holt die Analyse nach (UI-Läufe starten keine Analyse von selbst, Startregel
   `AnalysisRunEndTests.theAppStartsByThisRule`), und die nächste Vorbereitung wartet umsonst (Nachtlauf 46722226192:
-  test11 900 s). Davor schützen nur die 900 s; ob sie nachts reichen, ist nicht belegt.
+  test11 900 s). Davor schützen nur die 900 s; ob sie nachts reichen, ist nicht belegt. Seit A100 1a betrifft das nur
+  noch den ersten Start der Gruppe contrast: sonst folgt die Analyse dem Anlegen ohne Prüfung dazwischen.
 
 ## S5: Bildtests statt Barrierefreiheits-Rundgang (29.11.2026)
 

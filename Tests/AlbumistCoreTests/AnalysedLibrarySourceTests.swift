@@ -78,14 +78,15 @@ struct AnalysedLibrarySourceTests {
         }
     }
 
-    /// The fixed results are checked after a seed and in every later launch, and Vision's result clears the stamp.
-    @Test func theLibraryIsCheckedInEveryLaunch() throws {
+    /// The library is checked after a seed or in a later launch (only where a UI test asks for it,
+    /// `theLibraryIsCheckedOncePerRun`), and Vision's result clears the stamp.
+    @Test func theLibraryIsCheckedAfterASeedOrInALaterLaunch() throws {
         var wrong: [String] = []
         let switchesSource = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
         let switchCode = AppSource.code(switchesSource)
         #expect(switchCode.contains("?? stampClearing(real)"))
         #expect(switchCode.contains("if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }"))
-        // The library is checked against the table after a seed and in every later launch.
+        // The library is checked against the table after a seed or in a later launch.
         let demo = try AppSource.read("App/Albumist/Platform/DemoLibrary.swift")
         let seed = try #require(AppSource.body(of: "func seed(then model:", in: demo))
         #expect(seed.contains("AnalysedLibraryCheck.run(Self.analysisTable())"))
@@ -110,6 +111,70 @@ struct AnalysedLibrarySourceTests {
         #expect(!planUses.isEmpty && planUses.allSatisfy { $0 == ["targetEnvironment(simulator) || !os(iOS)", "DEBUG"] }, "\(planUses)")
         #expect(Self.conditions(around: "enum DemoLibraryPlan {", in: plan) == [["targetEnvironment(simulator) || !os(iOS)"]])
         #expect(wrong.isEmpty, "\(wrong)")
+    }
+
+    /// A100 1a (2.12.2026): the library is checked against the table once per run. The check runs
+    /// only in a launch that passes `-AlbumistUITestCheckDemoLibrary` beside the analysed library,
+    /// and only AccessibilityUITests test6 passes it (group contrast: every full run, both TestFlight
+    /// gates, the night), in its first launch, and fails when the check did not end. Until then
+    /// every launch with the analysed library ran it: 442 s of the contrast group's seed and 223 s in
+    /// a launch of flow-full in UI run 46775196128, where flow-other's took 3 s.
+    @Test func theLibraryIsCheckedOncePerRun() throws {
+        // The switch: the analysed library and the argument (both only in a debug build's UI run).
+        let switches = try AppSource.read("App/Albumist/Platform/UITestSwitches.swift")
+        #expect(AppSource.code(switches, keepStrings: true)
+            .contains("static let checksDemoLibrary = analysedLibrary && flag(\"-AlbumistUITestCheckDemoLibrary\")"))
+        // Every call of the check in the app asks for the switch first.
+        var calls: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist") {
+            let lines = AppSource.code(try AppSource.read(file)).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains("AnalysedLibraryCheck.run(") {
+                let condition = line.contains("if ") || index == 0 ? line : lines[index - 1]
+                calls.append(file + ": " + condition.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        let guarded = ["App/Albumist/Platform/DemoLibrary.swift: "
+                       + "if UITestSupport.checksDemoLibrary { await AnalysedLibraryCheck.run(Self.analysisTable()) }",
+                       "App/Albumist/Platform/UITestSwitches.swift: if checksDemoLibrary, !emptyLibrary, seededBefore {"]
+        #expect(calls == guarded, "\(calls)")
+
+        // The UI tests: one file passes the argument, the accessibility test of the group contrast.
+        let onboarding = try AppSource.read("App/AlbumistUITests/UITestOnboarding.swift")
+        #expect(AppSource.code(onboarding, keepStrings: true).contains("static let checkDemoLibrary = \"-AlbumistUITestCheckDemoLibrary\""))
+        var passing: [String] = []
+        for file in AppSource.swiftFiles(under: "App/AlbumistUITests") where file != "App/AlbumistUITests/UITestOnboarding.swift" {
+            let code = AppSource.code(try AppSource.read(file), keepStrings: true)
+            if code.contains("checkDemoLibrary") || code.contains("-AlbumistUITestCheckDemoLibrary") { passing.append(file) }
+        }
+        #expect(passing == ["App/AlbumistUITests/AccessibilityUITests.swift"], "\(passing)")
+        let accessibility = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
+        // With the analysed library, only when asked.
+        let launch = AppSource.code(try #require(AppSource.body(of: "private func launch(english:", in: accessibility)))
+        let analysed = try #require(launch.range(of: "UITestOnboarding.analysedLibrary"))
+        let asked = try #require(launch.range(of: "if checkingDemoLibrary { arguments.append(UITestOnboarding.checkDemoLibrary) }"))
+        #expect(analysed.upperBound < asked.lowerBound)
+        #expect(AppSource.callSites(of: "launch(", in: accessibility).filter { $0.arguments.contains("checkingDemoLibrary") }.map(\.arguments)
+                    == ["checkingDemoLibrary: true"])
+        // test6: its first launch asks, and the test waits for the check's end after the seed and
+        // its analysis, before the second launch writes the watch file anew.
+        let test = AppSource.code(try #require(AppSource.body(of: "func test6_MainScreensAuditedOnce(", in: accessibility)), keepStrings: true)
+        var order: [Range<String.Index>] = []
+        for needle in ["launch(checkingDemoLibrary: true)", "onboardAndSeed(checking: false)",
+                       "UITestOnboarding.expectDemoLibraryChecked(in: \"audit\")", "launch(english: true"] {
+            order.append(try #require(test.range(of: needle), "\(needle) in \(test)"))
+        }
+        #expect(zip(order, order.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound }, "\(test)")
+        // ... and that test runs in the group contrast, in every full run of a pull request.
+        let groups = try AppSource.read(".github/ui-groups.json")
+        #expect(groups.contains("\"group\": \"contrast\""))
+        #expect(groups.contains("\"only\": \"AccessibilityUITests/test6_MainScreensAuditedOnce\""))
+
+        // The wait: the app's own line in the watch file, as long as the seed's wait, red without it.
+        let expect = AppSource.code(try #require(AppSource.body(of: "static func expectDemoLibraryChecked(", in: onboarding)))
+        #expect(AppSource.code(onboarding).contains("static func expectDemoLibraryChecked(in test: String, timeout: TimeInterval = 900) {"))
+        for needle in ["UITestLifecycle.demoCheckEnded(", "UITestStalls.path", "XCTAssertTrue(ended,"] {
+            #expect(expect.contains(needle), "\(needle)")
+        }
     }
 
     /// BEFUNDE Z44: since the check of the analysed library (S4) the first preparation of a group

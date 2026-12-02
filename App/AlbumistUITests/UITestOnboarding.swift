@@ -49,6 +49,30 @@ enum UITestOnboarding {
     /// measurement), which keep Vision. `AnalysedLibrarySourceTests` (Linux) checks both sides.
     static let analysedLibrary = "-AlbumistUITestAnalysedLibrary"
 
+    /// With `analysedLibrary`: the app checks the demo library in Photos against the table of the
+    /// fixed results (`AnalysedLibraryCheck`, `UITestSupport.checksDemoLibrary`). Once per run (A100
+    /// 1a, 2.12.2026): only AccessibilityUITests test6 passes it (group contrast, the group with the
+    /// most time to spare; it runs in every full run and in both TestFlight gates) and asserts that
+    /// the check ended (`expectDemoLibraryChecked`). In every other group the check held up the
+    /// first preparation by minutes (442 s in contrast, 217 s in flow-full, 3 s in flow-other: UI run
+    /// 46775196128), and what it compares is the same on every simulator of a run.
+    static let checkDemoLibrary = "-AlbumistUITestCheckDemoLibrary"
+
+    /// The check of `checkDemoLibrary` ended in the app's current launch (its watch file, the
+    /// default `UITestStalls.path`), within `timeout`: after a seed in this launch it ended before
+    /// the seed did; in a launch into a library seeded before it runs beside the test. Red when it
+    /// did not end; a refusal of the check ends the app, which fails the test as well.
+    static func expectDemoLibraryChecked(in test: String, timeout: TimeInterval = 900) {
+        let started = Date()
+        let ended = UITestWait.holds(timeout: timeout, interval: 2) {
+            UITestLifecycle.demoCheckEnded((try? String(contentsOfFile: UITestStalls.path, encoding: .utf8)) ?? "")
+        }
+        print(ended ? "UI_STEP_OK \(test) demo library checked against the table (once per run)"
+                    : "UI_STEP_MISSING \(test) demo library checked against the table (once per run)")
+        print("UI_TIMING demo library check seen after \(Int(Date().timeIntervalSince(started))) s")
+        XCTAssertTrue(ended, "\(test): the check of the demo library against the table (once per run, A100) did not end")
+    }
+
     /// AlbumistFlowUITests.test1_FullFlow.
     static let fullFlow = Markers("full-flow")
     /// AccessibilityUITests.test1_OnboardingAtLargestTextInDarkMode (run 43823834271: a UI

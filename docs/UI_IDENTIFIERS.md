@@ -72,5 +72,8 @@ A test that needs the analysed demo library but does not test the analysis passe
 it (rebuild stage S4). The demo library's photos then get fixed results instead of Vision's and
 the rest of the analysis runs as always, so the preparation takes seconds. Never pass it in
 `AlbumistFlowUITests.test1_FullFlow`, in the stress test or in a launch whose analysis the test
-watches; `AnalysedLibrarySourceTests` (Linux) checks both. Details: `docs/TEST_PLAN.md`, section
-"Analysierte Demo-Mediathek".
+watches; `AnalysedLibrarySourceTests` (Linux) checks both. The check of the demo library in Photos
+against the table runs once per run (A100 1a): only the first launch of
+`AccessibilityUITests/test6` passes `UITestOnboarding.checkDemoLibrary` beside it and waits for the
+check's end (`UITestOnboarding.expectDemoLibraryChecked`); no other test passes it. Details:
+`docs/TEST_PLAN.md`, section "Analysierte Demo-Mediathek".

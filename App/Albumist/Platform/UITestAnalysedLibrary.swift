@@ -148,7 +148,10 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 /// fetched, every hundredth one read with its file name, ended (BEFUNDE Z44). Since this check came
 /// (S4, 30.11.2026) a group's first preparation took 279 to 678 s (180 to 309 s before; 279 s and
 /// 678 s within one run, so the Mac's load counts much), and in night run 46722226192 the seed of
-/// test3 had not ended after 600 s; the log did not say which call took the time.
+/// test3 had not ended after 600 s. The steps then showed where (UI run 46775196128): between the
+/// fetch and the hundredth photo read, 437 s in contrast and 217 s in flow-full, then 1 to 5 s for
+/// the rest; 3 s in flow-other. So it runs once per run (A100 1a, `UITestSupport.checksDemoLibrary`):
+/// what it compares is the same on every simulator of a run.
 enum AnalysedLibraryCheck {
     static func run(_ table: DemoAnalysis.Table) async {
         let watch = MainThreadWatch.shared

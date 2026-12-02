@@ -175,7 +175,9 @@ final class AccessibilityUITests: XCTestCase {
     /// image tests (`ScreenImageTests`), with the checks of our own listed above.
     func test6_MainScreensAuditedOnce() {
         continueAfterFailure = true
-        launch()
+        // The check of the demo library against the table of the fixed results, once per run
+        // (A100 1a): in this group's first launch only (`UITestOnboarding.checkDemoLibrary`).
+        launch(checkingDemoLibrary: true)
         // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
         if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 20) {
             check("audit onboarding welcome")
@@ -183,6 +185,7 @@ final class AccessibilityUITests: XCTestCase {
             print("UI_FACT audit onboarding welcome not shown: the app was past it (a repeat), not audited here")
         }
         onboardAndSeed(checking: false)
+        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         walk("audit", .german, short: true)
         auditSearch("audit")
         launch(english: true, textSize: Self.largestText, dark: true)
@@ -1532,7 +1535,7 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Helpers (copied from AlbumistFlowUITests, which another change owns)
 
-    private func launch(english: Bool = false, textSize: String? = nil, dark: Bool = false) {
+    private func launch(english: Bool = false, textSize: String? = nil, dark: Bool = false, checkingDemoLibrary: Bool = false) {
         // The app's stalls and stacks of each launch (UITestStalls; the contrast run's long
         // stalls before "close settings" had no stack, UI run 44012530107).
         // The app of the last launch is ended in UITestAppEnd.launch (its process id stays known
@@ -1546,6 +1549,7 @@ final class AccessibilityUITests: XCTestCase {
         // The analysed library (rebuild stage S4) in every launch: no accessibility test tests the
         // analysis; test1 and test5 audit the screens around it, which the fixed results leave alike.
         var arguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary] + UITestStalls.arguments(besides: [])
+        if checkingDemoLibrary { arguments.append(UITestOnboarding.checkDemoLibrary) }
         arguments += english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if let textSize { arguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         accessibilitySize = textSize?.contains("Accessibility") ?? false

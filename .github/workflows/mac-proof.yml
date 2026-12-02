@@ -40,8 +40,8 @@ env:
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistUITests/WorldMapUITests/testSheetProof' }}
   SCREENS: ''
   MARKER: ${{ inputs.marker || 'STATION_|SHEET_|UI_STEP|UI_TIMING|XCTAssert|failed' }}
-  # Fourth proof (2.12.2026): the map's sheet and X from Fuchs' iPhone test (I-05, I-06), a UI test.
-  SCHEME: Albumist
+  # A UI test: the scheme with the UI tests (the first try ran the app's scheme, run 46934945202).
+  SCHEME: AlbumistUI
   GERMAN: ${{ inputs.german || 'false' }}
 
 jobs:

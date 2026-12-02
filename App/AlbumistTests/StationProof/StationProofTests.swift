@@ -15,6 +15,10 @@ import AlbumistMap
 // Second recording: in the first one Apple's satellite map stayed grey on this Mac's simulator, so
 // a flight on Apple's standard 3D map and three still pictures follow, to see which styles it draws.
 // Each part starts after a black slate with a ticking counter; the workflow's recording is cut there.
+// The flight follows the concept (KONZEPTE.md, „Durch deine Augen“): no zoom from space, already in
+// motion high over the approach, down from behind the standpoint, slowing, turning to the photo's
+// heading and lifting the gaze to the horizon, then the landscape dissolves into the photo while the
+// motion goes on forward (the photo pushes in, never back). Place and time only on the photo.
 // Photo: „Seceda 2.518 (Unsplash)“, Wikimedia Commons, CC0
 // (https://commons.wikimedia.org/wiki/File:Seceda_2.518_(Unsplash).jpg), sha256 c6f056d1384a5f99….
 // Standpoint, time and heading are set for the sample trip of the drafts, not read from the photo.
@@ -22,12 +26,15 @@ import AlbumistMap
 
 private enum ProofStation {
     static let name = "Seceda"
-    static let detail = "13. Juli · 07:58 · 2.518 m"
+    static let detail = "2.518 m · 13. Juli, 07:58"
     static let standpoint = CLLocationCoordinate2D(latitude: 46.6008, longitude: 11.7235)
-    /// About 1.1 km ahead of the standpoint along the heading: a camera 1,200 m from it at a pitch
-    /// of 72° stands roughly where the photo was taken.
-    static let lookAt = CLLocationCoordinate2D(latitude: 46.6043, longitude: 11.7375)
+    /// About 1.2 km ahead of the standpoint along the heading: a camera 1,200 m from it at a pitch
+    /// of 78° stands about 250 m above where the photo was taken (eye level is not possible in MapKit).
+    static let lookAt = CLLocationCoordinate2D(latitude: 46.6044, longitude: 11.7379)
     static let heading = 70.0
+    /// The approach from behind the standpoint (bearing 250°): 9 km and 2.5 km back.
+    static let farBehind = CLLocationCoordinate2D(latitude: 46.5731, longitude: 11.6129)
+    static let nearBehind = CLLocationCoordinate2D(latitude: 46.5931, longitude: 11.6928)
     /// The way up from the valley (set for the sample trip).
     static let route = [
         CLLocationCoordinate2D(latitude: 46.5767, longitude: 11.6716),
@@ -35,12 +42,19 @@ private enum ProofStation {
         CLLocationCoordinate2D(latitude: 46.5955, longitude: 11.7140),
         standpoint
     ]
-    /// A warm tone for line and type (the build takes it from the photos).
+    /// A warm tone for line and dot, a warm white for type (the build takes them from the photos).
     static let warm = Color(red: 1.0, green: 0.80, blue: 0.52)
+    static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)
+    /// Under the map while it loads, before the flight (in the film: the previous photo).
+    static let cover = Color(white: 0.07)
 
-    /// Where the flight ends: at the standpoint, looking along the heading.
+    /// Where the flight starts, already high over the approach, and where it ends.
+    static var startCamera: MapCamera {
+        MapCamera(centerCoordinate: farBehind, distance: 20_000, heading: 58, pitch: 48)
+    }
+
     static var endCamera: MapCamera {
-        MapCamera(centerCoordinate: lookAt, distance: 1_200, heading: heading, pitch: 72)
+        MapCamera(centerCoordinate: lookAt, distance: 1_200, heading: heading, pitch: 78)
     }
 }
 
@@ -69,13 +83,14 @@ private struct ProofRun {
     }
 
     /// Apple's satellite map twice (the first flight loads the tiles), our own globe, Apple's standard
-    /// 3D map, then the still pictures.
+    /// 3D map twice, then the still pictures.
     static var all: [ProofRun] {
         [
-            ProofRun(name: "apple-warmup", kind: .flight(.imagery(elevation: .realistic)), seconds: 17),
-            ProofRun(name: "apple", kind: .flight(.imagery(elevation: .realistic)), seconds: 17),
-            ProofRun(name: "own", kind: .globe, seconds: 16),
-            ProofRun(name: "apple-standard", kind: .flight(.standard(elevation: .realistic)), seconds: 17),
+            ProofRun(name: "apple-warmup", kind: .flight(.imagery(elevation: .realistic)), seconds: 15.5),
+            ProofRun(name: "apple", kind: .flight(.imagery(elevation: .realistic)), seconds: 15.5),
+            ProofRun(name: "own", kind: .globe, seconds: 15.5),
+            ProofRun(name: "standard-warmup", kind: .flight(.standard(elevation: .realistic)), seconds: 15.5),
+            ProofRun(name: "apple-standard", kind: .flight(.standard(elevation: .realistic)), seconds: 15.5),
             ProofRun(name: "still-imagery-flat", kind: .still(.imagery(elevation: .flat),
                      MapCamera(centerCoordinate: ProofStation.standpoint, distance: 12_000, heading: 0, pitch: 0)), seconds: 7),
             ProofRun(name: "still-hybrid-realistic", kind: .still(.hybrid(elevation: .realistic), ProofStation.endCamera),
@@ -115,10 +130,11 @@ private struct StationProofView: View {
     let metrics: PrototypeMetrics
 
     @State private var flight = 0
-    @State private var showsTitle = false
+    @State private var coverOpacity = 1.0
     @State private var showsDot = false
     @State private var dives = false
     @State private var pushesIn = false
+    @State private var showsTitle = false
     @State private var snapshot: UIImage?
 
     private var isGlobe: Bool {
@@ -137,6 +153,7 @@ private struct StationProofView: View {
                 Map(initialPosition: .camera(camera))
                     .mapStyle(style)
             case .snapshot:
+                ProofStation.cover
                 if let snapshot {
                     Image(uiImage: snapshot)
                         .resizable()
@@ -146,7 +163,9 @@ private struct StationProofView: View {
             if run.showsStation {
                 dot
                 photoLayer
-                title
+                titleLayer
+                ProofStation.cover
+                    .opacity(coverOpacity)
             }
         }
         .ignoresSafeArea()
@@ -154,35 +173,34 @@ private struct StationProofView: View {
         .task { await play() }
     }
 
+    /// 7.5 s: high over the approach, down from behind, slower and slower (each step of distance
+    /// shrinks less and lasts longer), turning to the photo's heading, the gaze lifting to the horizon.
     private func appleMap(_ style: MapStyle) -> some View {
-        Map(initialPosition: .camera(MapCamera(centerCoordinate: ProofStation.standpoint, distance: 2_400_000,
-                                               heading: 0, pitch: 0))) {
+        Map(initialPosition: .camera(ProofStation.startCamera)) {
             MapPolyline(coordinates: ProofStation.route)
-                .stroke(ProofStation.warm, lineWidth: 5)
+                .stroke(ProofStation.warm, lineWidth: 4)
         }
         .mapStyle(style)
         .mapCameraKeyframeAnimator(trigger: flight) { _ in
             KeyframeTrack(\MapCamera.centerCoordinate) {
-                CubicKeyframe(ProofStation.standpoint, duration: 5.5)
-                CubicKeyframe(ProofStation.lookAt, duration: 3.0)
+                CubicKeyframe(ProofStation.nearBehind, duration: 3.6)
+                CubicKeyframe(ProofStation.lookAt, duration: 3.9)
             }
-            // Equal steps of zoom: every 1.4 s about a quarter of the distance.
             KeyframeTrack(\MapCamera.distance) {
-                CubicKeyframe(700_000, duration: 1.4)
-                CubicKeyframe(180_000, duration: 1.4)
-                CubicKeyframe(45_000, duration: 1.4)
-                CubicKeyframe(12_000, duration: 1.4)
-                CubicKeyframe(3_500, duration: 1.5)
-                CubicKeyframe(1_200, duration: 1.4)
+                CubicKeyframe(11_000, duration: 1.4)
+                CubicKeyframe(5_800, duration: 1.5)
+                CubicKeyframe(3_000, duration: 1.5)
+                CubicKeyframe(1_700, duration: 1.5)
+                CubicKeyframe(1_200, duration: 1.6)
             }
             KeyframeTrack(\MapCamera.pitch) {
-                CubicKeyframe(0, duration: 3.5)
-                CubicKeyframe(35, duration: 2.5)
-                CubicKeyframe(72, duration: 2.5)
+                CubicKeyframe(56, duration: 2.5)
+                CubicKeyframe(66, duration: 2.5)
+                CubicKeyframe(78, duration: 2.5)
             }
             KeyframeTrack(\MapCamera.heading) {
-                CubicKeyframe(0, duration: 3.5)
-                CubicKeyframe(ProofStation.heading, duration: 5.0)
+                CubicKeyframe(66, duration: 3.5)
+                CubicKeyframe(ProofStation.heading, duration: 4.0)
             }
         }
     }
@@ -196,36 +214,43 @@ private struct StationProofView: View {
     private var dot: some View {
         Circle()
             .fill(ProofStation.warm)
-            .frame(width: 14, height: 14)
-            .shadow(color: ProofStation.warm.opacity(0.9), radius: 12)
+            .frame(width: 12, height: 12)
+            .shadow(color: ProofStation.warm.opacity(0.9), radius: 14)
             .opacity(showsDot && !dives ? 1 : 0)
     }
 
+    /// The photo only ever moves forward: it starts at its own size and pushes in slowly from the
+    /// moment it appears, carrying on the camera's motion. A: the landscape dissolves into it.
+    /// B: it opens from the warm dot with a soft edge.
     @ViewBuilder private var photoLayer: some View {
         let picture = Image(uiImage: photo)
             .resizable()
             .scaledToFill()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .scaleEffect(pushesIn ? 1.06 : (dives ? 1.0 : (isGlobe ? 1.3 : 1.08)))
+            .scaleEffect(pushesIn ? 1.08 : 1.0)
             .clipped()
         if isGlobe {
-            picture.mask { Circle().scale(dives ? 2.4 : 0.001) }
+            picture.mask { Circle().scale(dives ? 2.6 : 0.02).blur(radius: 28) }
         } else {
             picture.opacity(dives ? 1 : 0)
         }
     }
 
-    private var title: some View {
-        VStack(spacing: 6) {
-            Text(ProofStation.name)
-                .font(.system(size: 44, weight: .bold))
-            Text(ProofStation.detail)
-                .font(.headline)
+    /// Place and time on the photo only (never over Apple's map, its logo or its legal link).
+    private var titleLayer: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: [.clear, .black.opacity(0.42)], startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ProofStation.name)
+                    .font(.system(size: 34, weight: .semibold))
+                Text(ProofStation.detail)
+                    .font(.system(size: 17))
+            }
+            .foregroundStyle(ProofStation.warmWhite)
+            .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
+            .padding(.leading, 24)
+            .padding(.bottom, 72)
         }
-        .foregroundStyle(ProofStation.warm)
-        .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .padding(.top, 96)
         .opacity(showsTitle ? 1 : 0)
     }
 
@@ -237,32 +262,33 @@ private struct StationProofView: View {
             snapshot = await Self.makeSnapshot(run)
             return
         case .flight:
+            // 2 s for the tiles under the cover, then the flight is already moving as the cover lifts.
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(.easeOut(duration: 0.8)) { showsTitle = true }
             StationProofTests.mark("flight", run.name)
             flight += 1
-            try? await Task.sleep(for: .seconds(8.7))
-            StationProofTests.mark("dive", run.name)
-            withAnimation(.easeInOut(duration: 1.4)) { dives = true }
+            withAnimation(.easeOut(duration: 0.9)) { coverOpacity = 0 }
+            try? await Task.sleep(for: .seconds(6.6))
         case .globe:
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(.easeOut(duration: 0.8)) { showsTitle = true }
             StationProofTests.mark("flight", run.name)
             controller.fly(to: GlobeCamera(center: GeoCoordinate(latitude: 46.6008, longitude: 11.7235),
-                                           widthMeters: 3_200_000), duration: 6.5)
-            try? await Task.sleep(for: .seconds(6.6))
+                                           widthMeters: 3_200_000), duration: 7.2)
+            withAnimation(.easeOut(duration: 0.9)) { coverOpacity = 0 }
+            try? await Task.sleep(for: .seconds(5.6))
             withAnimation(.easeOut(duration: 0.6)) { showsDot = true }
-            try? await Task.sleep(for: .seconds(0.9))
-            StationProofTests.mark("dive", run.name)
-            withAnimation(.easeInOut(duration: 1.6)) { dives = true }
+            try? await Task.sleep(for: .seconds(1.0))
         }
-        try? await Task.sleep(for: .seconds(1.6))
-        withAnimation(.linear(duration: 4)) { pushesIn = true }
+        // Into the photo while the camera still moves (A: 0.9 s before the flight ends, B: 0.6 s).
+        StationProofTests.mark("dive", run.name)
+        withAnimation(.easeInOut(duration: 1.6)) { dives = true }
+        withAnimation(.easeOut(duration: 6.0)) { pushesIn = true }
+        try? await Task.sleep(for: .seconds(1.7))
+        withAnimation(.easeOut(duration: 0.8)) { showsTitle = true }
     }
 
     private static func makeSnapshot(_ run: ProofRun) async -> UIImage? {
         let options = MKMapSnapshotter.Options()
-        options.camera = MKMapCamera(lookingAtCenter: ProofStation.lookAt, fromDistance: 1_200, pitch: 72,
+        options.camera = MKMapCamera(lookingAtCenter: ProofStation.lookAt, fromDistance: 1_200, pitch: 78,
                                      heading: ProofStation.heading)
         options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
         options.size = CGSize(width: 393, height: 852)
@@ -294,7 +320,8 @@ final class StationProofTests: XCTestCase {
             window.rootViewController = ProofHost(rootView: AnyView(ProofSlate(label: "\(index) \(run.name)")))
             Self.mark("slate run=\(index)", run.name)
             try await Task.sleep(for: .seconds(1.5))
-            let view = StationProofView(run: run, photo: photo, controller: GlobeController(camera: .wholeEarth),
+            let europe = GlobeCamera(center: GeoCoordinate(latitude: 44.2, longitude: 3.5), widthMeters: 7_000_000)
+            let view = StationProofView(run: run, photo: photo, controller: GlobeController(camera: europe),
                                         metrics: PrototypeMetrics())
             window.rootViewController = ProofHost(rootView: AnyView(view))
             Self.mark("start run=\(index)", run.name)

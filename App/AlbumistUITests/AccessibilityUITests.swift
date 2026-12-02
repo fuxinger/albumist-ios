@@ -1271,8 +1271,11 @@ final class AccessibilityUITests: XCTestCase {
                 if english {
                     // Folder paths ("Albumist › Reisen › 2024") are names of folders that exist in
                     // the library, made in the German first run: data, not interface text.
-                    // So are the top folders standing alone as a value ("Folder, Länder").
-                    let interface = label.components(separatedBy: ", ")
+                    // So are the top folders standing alone as a value ("Folder, Länder"), and
+                    // names in quotes: the plan's new folders since A102 ("New folders, “Reisen”
+                    // with “Japan”, “Spanien”, and 7 more inside", UI run 46956724676).
+                    let unquoted = label.replacingOccurrences(of: "“[^”]*”", with: " ", options: .regularExpression)
+                    let interface = unquoted.components(separatedBy: ", ")
                         .filter { !$0.contains("›") && !Self.germanFolderNames.contains($0) }.joined(separator: " ")
                     let words = interface.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
                     if let word = words.first(where: { Self.germanWords.contains($0) }) {

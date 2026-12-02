@@ -33,7 +33,10 @@ run-name: >-
 #     TestFlight build: analysis, counting, albums, purchases, stored data and the pipeline
 #     always take the small or the big gate. The run name, the tag message and "Was testen"
 #     say "fast build, internal only"; such a build never goes to external testers or the App
-#     Store.
+#     Store. The owner's switch (his decision of 2.12.2026, 19:03: "Bau sofort einen Schalter
+#     ein"): with his own words and their date in the input owner_word, the fast gate goes ahead
+#     although such paths changed. Its tests still run (CI with data safety, undo and purchases,
+#     the Release smoke test, the UI smoke test and its gate); the build stays internal.
 #   The stress pass belongs to the big and the small gate: the owner's rule 17.11. and his decision 4 want it
 #   before every upload, and the daily build uploads too (an internal build for the owner).
 #   Since the owner's decision of 20.11.2026, 17:20 it runs once before the merge (by hand on the
@@ -155,6 +158,10 @@ on:
         type: choice
         options: [auto, all]
         default: auto
+      owner_word:
+        description: 'Only with the gate fast: the owner''s own words with their date (at least 20 characters). The fast build then goes ahead although analysis, albums, purchases, data or the pipeline changed since the last TestFlight build (his decision of 2.12.2026); its tests still run'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -236,9 +243,19 @@ jobs:
           echo "### Gate: $GATE (UI groups: ${groups:-the smoke test only})" >> "$GITHUB_STEP_SUMMARY"
       - name: Fast gate allowed for these changes
         # Fails closed: only views, map, texts, tests and documents may have changed since the
-        # last TestFlight build (fast_gate.py), else the small or the big gate applies.
+        # last TestFlight build (fast_gate.py), else the small or the big gate applies. Unless the
+        # owner gave his words (input owner_word, his decision of 2.12.2026): then the path check
+        # is not applied, the run says so, and the fast build goes ahead with all of its tests.
         if: ${{ steps.gate.outputs.gate == 'fast' }}
-        run: python3 .github/scripts/fast_gate.py check
+        env:
+          OWNER_WORD: ${{ inputs.owner_word }}
+        run: |
+          if [ "${#OWNER_WORD}" -ge 20 ]; then
+            echo "::warning title=Fast gate by the owner's word::path check not applied: $OWNER_WORD"
+            echo "### Fast gate by the owner's word (path check not applied): $OWNER_WORD" >> "$GITHUB_STEP_SUMMARY"
+          else
+            python3 .github/scripts/fast_gate.py check
+          fi
 
   tests:
     name: Tests

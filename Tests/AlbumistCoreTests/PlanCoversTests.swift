@@ -99,6 +99,23 @@ struct PlanCoversTests {
         #expect(cover?.ids == PreviewPicker.coverCandidates(rome, cover: nil, dates: dates, ranks: [:], count: 4))
     }
 
+    /// The history, the receipt and the preview before a run show an album as the tab "Alben"
+    /// does: a photo Vision rates poorly (dark, blurred) only after the others (I-07; second check
+    /// of A101: they showed the dark one while the tab did not).
+    @Test func aDarkPhotoComesLastAsInTheAlbumsTab() {
+        let rome = Self.photos("rom", 3)
+        let dates = Self.dates(rome)
+        let plan = Self.plan(Self.newAlbum("rom", rome))
+        let dark: (AssetID) -> Bool = { $0 == "rom-3" }
+        let expected: [AssetID] = ["rom-2", "rom-1", "rom-3"]
+        #expect(PlanCovers.cover(of: rome, dates: dates, ranks: [:], poorlyRated: dark).ids == expected)
+        #expect(PlanCovers.albums(of: plan, dates: dates, ranks: [:], poorlyRated: dark)["planned:rom"]?.ids == expected)
+        #expect(PlanCovers.albums(of: plan, applied: false, dates: dates, ranks: [:], poorlyRated: dark)["planned:rom"]?.ids == expected)
+        #expect(PlanCovers.mosaic(of: plan, dates: dates, ranks: [:], poorlyRated: dark).tiles == [expected])
+        // Without the rating the newest photo leads: the dark one.
+        #expect(PlanCovers.cover(of: rome, dates: dates, ranks: [:]).ids.first == "rom-3")
+    }
+
     /// Only what the library confirmed counts, as in the receipt's numbers: a step whose outcome is
     /// unclear or that failed shows nothing. A plan cut off on its way (`applied: false`) shows
     /// what it sets out to add, so its row in the history is recognised before it is complete.

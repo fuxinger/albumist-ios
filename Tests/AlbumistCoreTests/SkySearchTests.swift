@@ -147,6 +147,43 @@ struct SkySearchTests {
         #expect(PreviewPicker.coverCandidates(ids, cover: nil, dates: dates, ranks: ranks, count: 4) == ["dark", "good", "older", "new"])
     }
 
+    /// Every cover weighs Vision's rating, so one photo is the cover wherever it shows (second
+    /// check of A101: the row of "Alle Vorschläge", the history, the receipt, the preview before a
+    /// run, the result's stack and the sorting show still put the dark photo first while the card
+    /// and the tab "Alben" did not). Test gap: the rating was tested at the card and the tab only,
+    /// and a call that leaves it out quietly takes no rating. Every call in the app's and the
+    /// core's code passes it (the tests may leave it out: none of their photos is rated poorly).
+    @Test func everyCoverOfTheAppWeighsTheRating() throws {
+        let pickers = ["coverCandidates(", "PlanCovers.cover(", "PlanCovers.albums(", "PlanCovers.mosaic(",
+                       "ResultCoverStack(", "SortingShowAlbum.cast(", "AlbumCover("]
+        let files = (AppSource.swiftFiles(under: "Sources") + AppSource.swiftFiles(under: "App/Albumist"))
+            .filter { !$0.hasPrefix("Sources/AlbumistTestSupport/") }
+        var callers = Set<String>()
+        for file in files {
+            let source = try AppSource.read(file)
+            for picker in pickers {
+                for call in AppSource.calls(of: picker, in: source) {
+                    callers.insert(file)
+                    #expect(call.contains("poorlyRated:"), "\(file): \(picker)\(call)) takes no rating")
+                }
+            }
+        }
+        #expect(callers.isSuperset(of: ["Sources/AlbumistCore/Planning/PlanCovers.swift", "Sources/AlbumistCore/Planning/ResultCoverStack.swift",
+                                        "Sources/AlbumistCore/Design/SortingShowStage.swift",
+                                        "Sources/AlbumistCore/Search/SearchStartingPoints.swift",
+                                        "App/Albumist/Model/AppModel+ProposalCard.swift", "App/Albumist/Model/AppModel+History.swift",
+                                        "App/Albumist/Model/AppModel+Moments.swift", "App/Albumist/Model/AppModel+SortingShow.swift",
+                                        "App/Albumist/Views/Albums/AlbumTabCache.swift", "App/Albumist/Views/Albums/AlbumTiles.swift"]))
+        // The receipt's albums go through `PlanCovers.cover(of:)` itself.
+        let plans = try AppSource.read("Sources/AlbumistCore/Planning/PlanCovers.swift")
+        #expect(AppSource.calls(of: "cover(", in: plans).count == 1)
+        #expect(AppSource.calls(of: "cover(", in: plans).allSatisfy { $0.contains("poorlyRated:") })
+        // The row of "Alle Vorschläge" shows its card's cover, no longer the suggestion's own.
+        let rows = try AppSource.read("App/Albumist/Views/ProposalViews.swift")
+        let row = try #require(AppSource.body(of: ["struct ProposalRow", "var body"], in: rows))
+        #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal)"))
+    }
+
     @Test func poorlyRatedMeansBelowTheMiddle() {
         func facts(_ score: Double?) -> AssetFacts {
             var f = AssetFacts(asset: AssetSnapshot(id: "x"))

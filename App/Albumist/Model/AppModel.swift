@@ -459,17 +459,10 @@ final class AppModel {
         PreviewPicker.chronological(proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? []), dates: creationDates)
     }
 
-    /// Preview photos spread over the suggestion's time span, with its cover: ordinary photos
-    /// first, never a sensitive document, so a suggestion with too few other photos shows fewer
-    /// than `count` (its photo count, `members(of:)`, stays the same).
-    func previewIDs(for proposal: AlbumProposal, count: Int = 8) -> [AssetID] {
-        let members = proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? [])
-        return PreviewPicker.pick(members, dates: creationDates, cover: coverID(for: proposal), count: count, ranks: previewRanks)
-    }
-
-    /// The photo a suggestion shows in the lists and whose colours glow behind its photos: its
-    /// own cover unless that is a document or screenshot while it has ordinary photos, never a
-    /// sensitive document (`PreviewPicker.cover`). `nil` when it has no photo to show.
+    /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
+    /// after the others when Vision rates it poorly, I-07): its own cover unless that is a
+    /// document or screenshot while it has ordinary photos, never a sensitive document
+    /// (`PreviewPicker.cover`). `nil` when it has no photo to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
         let removed = removedFromProposals[proposal.id] ?? []
         let ranks = previewRanks

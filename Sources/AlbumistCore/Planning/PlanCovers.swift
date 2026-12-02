@@ -12,9 +12,10 @@ import Foundation
 ///   Never the user's own photos of an album the change extended.
 /// - An album shows them as the tab "Alben" shows an album (`AlbumCover` in the app): newest
 ///   first, a photo only (`PreviewPicker.coverCandidates`: never a screenshot, a document or a
-///   sensitive document; photos the analysis has not looked at yet only after the analysed
-///   ones), "Vorschau ausgeblendet" when every photo is a sensitive document, the calm ground with
-///   its symbol when there is no photo to try (an album of screenshots).
+///   sensitive document; those Vision rates poorly, dark or blurred, after the others, I-07;
+///   photos the analysis has not looked at yet only after the analysed ones), "Vorschau
+///   ausgeblendet" when every photo is a sensitive document, the calm ground with its symbol when
+///   there is no photo to try (an album of screenshots).
 /// - A change shows up to `tiles` of its albums in the order of the plan, as a folder's tile shows
 ///   its albums; a photo is tried by one of them only (a country album holds its trip's photos),
 ///   and an album with no photo left to show makes room for the next, so no place stays empty.
@@ -73,11 +74,12 @@ public enum PlanCovers {
     }
 
     /// The cover of an album of `photos`, as the tab "Alben" shows an album: newest first, photos
-    /// only; hidden when every one is a sensitive document. Also what the preview before a run can
-    /// show for an album it adds `photos` to.
+    /// only, those Vision rates poorly (`poorlyRated`) last; hidden when every one is a sensitive
+    /// document. Also what the preview before a run can show for an album it adds `photos` to.
     public static func cover(of photos: some Collection<AssetID>, dates: [AssetID: Date],
-                             ranks: [AssetID: PreviewRank]) -> Cover {
-        let ids = PreviewPicker.coverCandidates(photos, cover: nil, dates: dates, ranks: ranks, count: candidates)
+                             ranks: [AssetID: PreviewRank], poorlyRated: (AssetID) -> Bool = { _ in false }) -> Cover {
+        let ids = PreviewPicker.coverCandidates(photos, cover: nil, dates: dates, ranks: ranks, count: candidates,
+                                                poorlyRated: poorlyRated)
         let hidden = ids.isEmpty && !photos.isEmpty && photos.allSatisfy { ranks[$0] == .sensitive }
         return Cover(ids: ids, hidden: hidden)
     }
@@ -86,17 +88,17 @@ public enum PlanCovers {
     /// photos to (`applied: false`: the preview's rows before the run), named as the receipt names
     /// its albums (`key(of:)`). Albums without photos (taken out, removed) have none.
     public static func albums(of plan: ChangePlan, applied: Bool = true, dates: [AssetID: Date],
-                              ranks: [AssetID: PreviewRank]) -> [String: Cover] {
+                              ranks: [AssetID: PreviewRank], poorlyRated: (AssetID) -> Bool = { _ in false }) -> [String: Cover] {
         var covers: [String: Cover] = [:]
         for album in photos(of: plan, applied: applied) {
-            covers[album.album] = cover(of: album.photos, dates: dates, ranks: ranks)
+            covers[album.album] = cover(of: album.photos, dates: dates, ranks: ranks, poorlyRated: poorlyRated)
         }
         return covers
     }
 
     /// The cover of the change `plan` (its row in the history).
     public static func mosaic(of plan: ChangePlan, applied: Bool = true, dates: [AssetID: Date],
-                              ranks: [AssetID: PreviewRank]) -> Mosaic {
+                              ranks: [AssetID: PreviewRank], poorlyRated: (AssetID) -> Bool = { _ in false }) -> Mosaic {
         var made: [[AssetID]] = []
         var tried = Set<AssetID>()
         var anyPhoto = false
@@ -105,7 +107,7 @@ public enum PlanCovers {
             anyPhoto = true
             if onlySensitive { onlySensitive = album.photos.allSatisfy { ranks[$0] == .sensitive } }
             let ids = PreviewPicker.coverCandidates(album.photos.subtracting(tried), cover: nil, dates: dates, ranks: ranks,
-                                                    count: candidates)
+                                                    count: candidates, poorlyRated: poorlyRated)
             guard !ids.isEmpty else { continue }
             tried.formUnion(ids)
             made.append(ids)

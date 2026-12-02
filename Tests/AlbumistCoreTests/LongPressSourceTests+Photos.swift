@@ -142,6 +142,9 @@ extension LongPressSourceTests {
         #expect(sharpen.hasPrefix("{guardsharp==nil,letfirst=fromMemoryelse{return}"), "\(sharpen)")
         #expect(sharpen.contains("letpixels=CGSize(width:first.size.width*displayScale,height:first.size.height*displayScale)"),
                 "\(sharpen)")
+        // Not asked for when the image in memory has the pixels already (second check of A101).
+        #expect(sharpen.contains("letkept=Self.pixels(of:first.image)"
+                                 + "guardkept.width<Double(pixels.width)||kept.height<Double(pixels.height)else{return}"), "\(sharpen)")
         #expect(sharpen.contains("guardletloaded=awaitThumbnailCache.shared.largeImage(for:id,pixels:pixels),!Task.isCancelledelse{return}"),
                 "\(sharpen)")
         #expect(sharpen.contains("guardPhotoGridZoom.sharpestKept([Self.pixels(of:first.image),Self.pixels(of:loaded)])==1else{return}"),
@@ -164,9 +167,12 @@ extension LongPressSourceTests {
         #expect(large == "{guardletasset=awaitphotoAsset(for:id)else{returnnil}"
                 + "returnawaitThumbnailRequest.load(asset,size:pixels,manager:manager,contentMode:.aspectFit)}", "\(large)")
         #expect(thumbnails.contains("options.isNetworkAccessAllowed = false"))
-        // The screen: the active window scene's, the smallest iPhone's while none is known.
+        // The window of the active window scene (an iPhone app on a Mac is smaller than its
+        // screen, second check of A101), its screen without one, the smallest iPhone's while none
+        // is known.
         let screen = Self.squeezed(try Self.body(["struct PhotoPreview", "static func screenSize()"], in: Self.photoMenu))
-        #expect(screen.contains("returnscene?.screen.bounds.size??CGSize(width:375,height:667)"), "\(screen)")
+        #expect(screen.contains("letwindow=scene?.keyWindow??scene?.windows.first"
+                                + "returnwindow?.bounds.size??scene?.screen.bounds.size??CGSize(width:375,height:667)"), "\(screen)")
     }
 
     /// A photo without a menu now (the grid selects, the photo cannot open) gets no context menu

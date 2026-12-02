@@ -200,12 +200,15 @@ struct PhotoPreview: View {
     }
 
     /// The photo at the lift's pixels from the iPhone (`largeImage`: nothing downloaded, not
-    /// kept), in place of the enlarged first image when it has more pixels, at its size. Once:
-    /// the task ends with the menu. It reads the first image again rather than taking it along
-    /// (an image is not handed into a task).
+    /// kept), in place of the enlarged first image when it has more pixels, at its size; not
+    /// asked for when the first image has the lift's pixels already (a panorama at three in a
+    /// row). Once: the task ends with the menu. It reads the first image again rather than
+    /// taking it along (an image is not handed into a task).
     private func sharpen() async {
         guard sharp == nil, let first = fromMemory else { return }
         let pixels = CGSize(width: first.size.width * displayScale, height: first.size.height * displayScale)
+        let kept = Self.pixels(of: first.image)
+        guard kept.width < Double(pixels.width) || kept.height < Double(pixels.height) else { return }
         guard let loaded = await ThumbnailCache.shared.largeImage(for: id, pixels: pixels), !Task.isCancelled else { return }
         guard PhotoGridZoom.sharpestKept([Self.pixels(of: first.image), Self.pixels(of: loaded)]) == 1 else { return }
         sharp = Lift(image: loaded, size: first.size)
@@ -228,11 +231,13 @@ struct PhotoPreview: View {
         (width: Double(image.size.width * image.scale), height: Double(image.size.height * image.scale))
     }
 
-    /// The size of the screen the app shows on, in points (upright, its only way): the active
-    /// window scene's; the smallest iPhone's (375 × 667) while none is known.
+    /// The size the app shows on, in points (upright, its only way): the window of the active
+    /// window scene, which is the screen on an iPhone and smaller as an iPhone app on a Mac; its
+    /// screen's while it has no window; the smallest iPhone's (375 × 667) while none is known.
     static func screenSize() -> CGSize {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        return scene?.screen.bounds.size ?? CGSize(width: 375, height: 667)
+        let window = scene?.keyWindow ?? scene?.windows.first
+        return window?.bounds.size ?? scene?.screen.bounds.size ?? CGSize(width: 375, height: 667)
     }
 }

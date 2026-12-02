@@ -17,8 +17,7 @@ public enum AlbumChoice: Hashable, Sendable {
     /// name the new album has now (typed in the suggestion or stored).
     public static func current(for proposal: AlbumProposal, decision: ProposalDecision, match: MatchResult?,
                                name: String?) -> AlbumChoice? {
-        let shown = decision.isAccepted ? decision : ProposalDecision.recommended(for: proposal, match: match, userTitle: name)
-        switch shown {
+        switch shown(for: proposal, decision: decision, match: match, name: name) {
         case .createNew, .merge(target: nil, _, _, _):
             return .newAlbum
         case .keepExisting(let id), .extendExisting(let id), .renameExisting(let id, _, _), .moveExisting(let id, _, _),
@@ -29,6 +28,13 @@ public enum AlbumChoice: Hashable, Sendable {
             guard proposal.requiresUserName, !undecided.contains(match?.status ?? .newAlbumRequired) else { return nil }
             return .newAlbum
         }
+    }
+
+    /// What the sheet shows as happening now: the user's own decision, else what the suggestion's
+    /// button does (`ProposalDecision.recommended`). "Fertig" goes on from it (`change`).
+    public static func shown(for proposal: AlbumProposal, decision: ProposalDecision, match: MatchResult?,
+                             name: String?) -> ProposalDecision {
+        decision.isAccepted ? decision : ProposalDecision.recommended(for: proposal, match: match, userTitle: name)
     }
 
     /// The photos the user's album `album` gets once it is chosen, under its name in the sheet:
@@ -48,6 +54,27 @@ public enum AlbumChoice: Hashable, Sendable {
         return choice != .newAlbum || UserTitle.stored(name) != nil
     }
 
+    /// What the sheet opened on: the choice with the check mark, the new album's name in the
+    /// field, and what it showed as happening (`shown(for:…)`). "Fertig" compares with it (`change`).
+    public struct Opened: Equatable, Sendable {
+        public var choice: AlbumChoice?
+        public var name: String
+        public var shown: ProposalDecision
+
+        public init(choice: AlbumChoice?, name: String, shown: ProposalDecision) {
+            self.choice = choice
+            self.name = name
+            self.shown = shown
+        }
+
+        /// The sheet of `proposal` as it opens (`current`, `shown`), with `name` in the field;
+        /// `given`: the name the new album has now (typed in the suggestion or stored).
+        public init(for proposal: AlbumProposal, decision: ProposalDecision, match: MatchResult?, given: String?, name: String) {
+            self.init(choice: AlbumChoice.current(for: proposal, decision: decision, match: match, name: given), name: name,
+                      shown: AlbumChoice.shown(for: proposal, decision: decision, match: match, name: given))
+        }
+    }
+
     /// What "Fertig" stores (`AppModel.setDecision`, and `setUserTitle` with a new album's name).
     public struct Change: Equatable, Sendable {
         public var decision: ProposalDecision
@@ -55,19 +82,42 @@ public enum AlbumChoice: Hashable, Sendable {
         public var title: String?
     }
 
-    /// What "Fertig" stores for `choice` with `name` in the field, after the sheet opened on
-    /// `opened` with `openedName`: nil when nothing changed (the same choice, the same name), so
-    /// a look at the sheet decides nothing, and nil for a new album without a name.
-    public static func change(from opened: AlbumChoice?, name openedName: String, to choice: AlbumChoice,
-                              name: String) -> Change? {
+    /// What "Fertig" stores for `choice` with `name` in the field, after the sheet opened as
+    /// `opened` says: nil when nothing changed (the same choice, the same name), so a look at the
+    /// sheet decides nothing, and nil for a new album without a name. `photosAdded`: what the
+    /// chosen album of the user's gets (`photosAdded(to:…)`), the number under it in the sheet.
+    ///
+    /// The one change without a tap: the sheet opened on an album of the user's whose decision
+    /// leaves out the suggestion's new photos ("Behalten", or a new name or folder for it alone),
+    /// and the sheet says "N Fotos kommen dazu" under it. "Fertig" then takes what the sheet says:
+    /// the same decision with the photos, a new name or folder kept. Before, "Fertig" stored
+    /// nothing, the card still said "Schon in deinem Album", and the photos never came in (second
+    /// check of A101, M-4).
+    public static func change(from opened: Opened, to choice: AlbumChoice, name: String, photosAdded: Int) -> Change? {
         switch choice {
         case .newAlbum:
             guard let title = UserTitle.stored(name) else { return nil }
-            if opened == .newAlbum && title == UserTitle.stored(openedName) { return nil }
+            if opened.choice == .newAlbum && title == UserTitle.stored(opened.name) { return nil }
             return Change(decision: .createNew(title: title, folderPath: nil), title: title)
         case .existing(let id):
-            if opened == choice { return nil }
-            return Change(decision: .extendExisting(id), title: nil)
+            guard opened.choice == choice else { return Change(decision: .extendExisting(id), title: nil) }
+            guard photosAdded > 0, let adding = withPhotos(opened.shown, album: id) else { return nil }
+            return Change(decision: adding, title: nil)
+        }
+    }
+
+    /// `decision` for the user's album `album` with the suggestion's photos added, when it leaves
+    /// them out; nil when it adds them already or is about another album.
+    static func withPhotos(_ decision: ProposalDecision, album: CollectionID) -> ProposalDecision? {
+        switch decision {
+        case .keepExisting(album):
+            return .extendExisting(album)
+        case .renameExisting(album, newTitle: let title, extend: false):
+            return .renameExisting(album, newTitle: title, extend: true)
+        case .moveExisting(album, folderPath: let folderPath, extend: false):
+            return .moveExisting(album, folderPath: folderPath, extend: true)
+        default:
+            return nil
         }
     }
 }

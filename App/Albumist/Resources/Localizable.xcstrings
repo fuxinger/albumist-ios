@@ -1371,12 +1371,12 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto." : {
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo."
+            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the area it’s showing."
           }
         }
       }
@@ -5511,6 +5511,16 @@
         }
       }
     },
+    "Keine weiteren Alben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other albums"
+          }
+        }
+      }
+    },
     "Noch keine Vorschläge" : {
       "localizations" : {
         "en" : {
@@ -8251,6 +8261,16 @@
         }
       }
     },
+    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt. Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch sie schaltest du unter „Orte online genauer bestimmen“ aus." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The “Your World” map loads its map images from Apple, only for the area it’s showing. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. You turn it off under “Refine places online” too."
+          }
+        }
+      }
+    },
     "Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten." : {
       "localizations" : {
         "en" : {
@@ -10641,6 +10661,16 @@
         }
       }
     },
+    "Kein Foto wird hochgeladen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo is ever uploaded."
+          }
+        }
+      }
+    },
     "Öffne Albumist, um die Vorschläge zu prüfen." : {
       "localizations" : {
         "en" : {
@@ -11247,16 +11277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Already has all the photos"
-          }
-        }
-      }
-    },
-    "Name" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name"
           }
         }
       }
@@ -16791,22 +16811,22 @@
         }
       }
     },
-    "Die Vorschläge sind angepasst. Deine Alben bleiben, wie sie sind." : {
+    "Die Vorschläge wurden angepasst, deine Alben nicht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suggestions have been updated. Your albums stay as they are."
+            "value" : "Suggestions have been updated. Your albums are unchanged."
           }
         }
       }
     },
-    "Die Vorschläge sind angepasst, deine Auswahl bleibt. Deine Alben bleiben, wie sie sind." : {
+    "Die Vorschläge wurden angepasst, deine Auswahl und deine Alben nicht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suggestions have been updated; your selection stays. Your albums stay as they are."
+            "value" : "Suggestions have been updated. Your selection and albums are unchanged."
           }
         }
       }

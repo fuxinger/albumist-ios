@@ -129,11 +129,11 @@ public struct HomeChangeNotice: Hashable, Sendable, Codable {
     /// Nothing to say: no suggestion went, came or was held.
     public var isEmpty: Bool { removed == 0 && added == 0 && held == 0 }
 
-    /// What the card "Dein Zuhause wurde geändert" says, one short line (I-10, Fuchs' iPhone
+    /// What the card "Dein Zuhause wurde geändert" says, one short sentence (I-10, Fuchs' iPhone
     /// 2.12.2026: the counts and the names of the suggestions that went were "unverständlich und
     /// zu lang"). Always that the albums in Photos stay as they are (no silent change).
     public enum Line: Hashable, Sendable {
-        /// Suggestions went or came: "Die Vorschläge sind angepasst."
+        /// Suggestions went or came: "Die Vorschläge wurden angepasst, deine Alben nicht."
         case adjusted
         /// They went or came, and suggestions the user had chosen stay as chosen.
         case adjustedKeepingTheChoice

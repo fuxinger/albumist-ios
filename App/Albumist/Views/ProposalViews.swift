@@ -424,8 +424,10 @@ struct ProposalRow: View {
     var body: some View {
         let card = model.proposalCard(for: proposal)
         HStack(spacing: Theme.Spacing.m) {
-            // Never a sensitive document (a bank card, owner's iPhone build 36): `coverID`.
-            CoverThumbnail(id: model.coverID(for: proposal), side: 56)
+            // The card's cover (`proposalCoverIDs`): never a sensitive document (a bank card, owner's
+            // iPhone build 36), a dark or blurred photo only when no better one is there (I-07); a
+            // suggestion of only screenshots or documents shows one of them (`coverID`).
+            CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal), side: 56)
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
@@ -1628,9 +1630,9 @@ private struct BarWordHeights: Equatable {
 
 /// "Anpassen": where the suggestion's photos go (I-03, Fuchs' iPhone 2.12.2026: "Neues Album
 /// wählen" did nothing he could see, and the sheet was "unverständlich"). One choice with a check
-/// mark at its end, as Settings shows a choice (`AlbumChoice`): a new album, an album of the
-/// user's that fits, another album of the user's; below, while the new album is chosen, its name.
-/// The sheet opens on what happens now; a tap moves the check mark, "Fertig" takes the choice,
+/// mark at its end, as Settings shows a choice (`AlbumChoice`): a new album, its name right under
+/// it while it is chosen, an album of the user's that fits, another album of the user's. The
+/// sheet opens on what happens now; a tap moves the check mark, "Fertig" takes the choice,
 /// "Abbrechen" leaves everything as it was, and a look without a change decides nothing. Nothing
 /// is created here (design review W3): the suggestion's own button makes the album ("Album
 /// anlegen", decision 7B) or opens the preview of an album of the user's (Punkt 5), and says
@@ -1640,23 +1642,21 @@ struct AdjustProposalView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var proposal: AlbumProposal
-    /// For a place or group only the user can name: the suggestion's own name field. The name
-    /// here is the same text, so a name typed there is here, and a name changed here is there
-    /// after closing, also with "Abbrechen" (owner's device test 18.11.: "Dahoam" typed in the
-    /// suggestion, the name here was empty). Nothing is stored before "Fertig".
+    /// For a place or group only the user can name: the suggestion's own name field. The sheet
+    /// starts with its text (owner's device test 18.11.: "Dahoam" typed in the suggestion, the
+    /// name here was empty), and "Fertig" writes a new album's name back. "Abbrechen", or the
+    /// sheet swiped away, leaves the field as it was (second check of A101, K3: it kept what was
+    /// typed here). Nothing is stored before "Fertig".
     var name: Binding<String>?
-    @State private var ownTitle = ""
-    /// The choice with the check mark, and the choice and name the sheet opened on.
+    /// The new album's name while the sheet is open.
+    @State private var title = ""
+    /// The choice with the check mark, and what the sheet opened on.
     @State private var choice: AlbumChoice?
-    @State private var opened: AlbumChoice?
-    @State private var openedName = ""
+    @State private var opened = AlbumChoice.Opened(choice: nil, name: "", shown: .undecided)
     /// An album picked under "In ein anderes Album": listed with the others, checked.
     @State private var other: CollectionID?
     /// Coming back from the list of all albums is no new start.
     @State private var started = false
-
-    /// The new album's name.
-    private var title: Binding<String> { name ?? $ownTitle }
 
     private var match: MatchResult? { model.match(for: proposal) }
 
@@ -1669,7 +1669,7 @@ struct AdjustProposalView: View {
     /// from all albums when it is not one of them, so the check mark always shows.
     private var albums: [CollectionID] {
         var ids = candidates.map(\.albumID)
-        if case .existing(let id)? = opened, !ids.contains(id) { ids.append(id) }
+        if case .existing(let id)? = opened.choice, !ids.contains(id) { ids.append(id) }
         if let other, !ids.contains(other) { ids.append(other) }
         return ids
     }
@@ -1683,6 +1683,13 @@ struct AdjustProposalView: View {
                 let count = proposal.assetIDs.subtracting(removed).count
                 option(.newAlbum, Text("In ein neues Album"), detail: Text("\(count) \(count.formatted()) Fotos"),
                        identifier: "adjust.newAlbum")
+                // Its name right under it, in sight where the tap was: below the albums, it was out
+                // of sight on the smallest iPhone (second check of A101, K2).
+                if choice == .newAlbum {
+                    TextField("Name des neuen Albums", text: $title)
+                        .textInputAutocapitalization(proposal.requiresUserName ? .words : nil)
+                        .accessibilityIdentifier("adjust.titleField")
+                }
                 ForEach(albums, id: \.self) { id in
                     option(.existing(id), Text("In dein Album „\(albumTitle(id))“"), detail: added(to: id), identifier: "adjust.album")
                 }
@@ -1698,16 +1705,6 @@ struct AdjustProposalView: View {
             } header: {
                 Text("Wohin sollen die Fotos?")
             }
-            if choice == .newAlbum {
-                Section {
-                    TextField("Name", text: title)
-                        .textInputAutocapitalization(proposal.requiresUserName ? .words : nil)
-                        .accessibilityLabel(Text("Name des neuen Albums"))
-                        .accessibilityIdentifier("adjust.titleField")
-                } header: {
-                    Text("Name des neuen Albums")
-                }
-            }
         }
         .navigationTitle("Anpassen")
         .navigationBarTitleDisplayMode(.inline)
@@ -1718,7 +1715,7 @@ struct AdjustProposalView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Fertig", action: finish)
-                    .disabled(!AlbumChoice.canFinish(choice, name: title.wrappedValue))
+                    .disabled(!AlbumChoice.canFinish(choice, name: title))
                     .accessibilityIdentifier("adjust.done")
             }
         }
@@ -1758,26 +1755,39 @@ struct AdjustProposalView: View {
 
     /// What the album gets, the number its button then says ("12 Fotos ergänzen").
     private func added(to album: CollectionID) -> Text {
-        let count = AlbumChoice.photosAdded(to: album, proposal: proposal, match: match, inventory: model.inventory, removed: removed)
+        let count = photosAdded(to: album)
         return count > 0 ? Text("\(count) \(count.formatted()) Fotos kommen dazu") : Text("Alle Fotos sind schon darin")
+    }
+
+    private func photosAdded(to album: CollectionID) -> Int {
+        AlbumChoice.photosAdded(to: album, proposal: proposal, match: match, inventory: model.inventory, removed: removed)
+    }
+
+    /// What the chosen album of the user's gets; nothing for a new album.
+    private func photosAdded(with choice: AlbumChoice) -> Int {
+        guard case .existing(let album) = choice else { return 0 }
+        return photosAdded(to: album)
     }
 
     /// The choice and name the sheet opens on: what happens now (`AlbumChoice.current`).
     private func start() {
         guard !started else { return }
         started = true
-        // With the suggestion's name field, the name is already what was typed there.
-        if name == nil { ownTitle = model.userTitles[proposal.id] ?? (proposal.requiresUserName ? "" : proposal.title) }
-        opened = AlbumChoice.current(for: proposal, decision: model.decision(for: proposal), match: match,
-                                     name: name?.wrappedValue ?? model.userTitles[proposal.id])
-        choice = opened
-        openedName = title.wrappedValue
+        // With the suggestion's name field, the name is what was typed there.
+        let given = name?.wrappedValue ?? model.userTitles[proposal.id]
+        title = given ?? (proposal.requiresUserName ? "" : proposal.title)
+        opened = AlbumChoice.Opened(for: proposal, decision: model.decision(for: proposal), match: match, given: given, name: title)
+        choice = opened.choice
     }
 
-    /// "Fertig": the choice, when it changed (`AlbumChoice.change`); a new album with its name.
+    /// "Fertig": the choice, when it changed (`AlbumChoice.change`); a new album with its name,
+    /// also in the suggestion's name field.
     private func finish() {
-        if let choice, let change = AlbumChoice.change(from: opened, name: openedName, to: choice, name: title.wrappedValue) {
-            if let title = change.title { model.setUserTitle(title, for: proposal) }
+        if let choice, let change = AlbumChoice.change(from: opened, to: choice, name: title, photosAdded: photosAdded(with: choice)) {
+            if let title = change.title {
+                name?.wrappedValue = title
+                model.setUserTitle(title, for: proposal)
+            }
             model.setDecision(change.decision, for: proposal)
         }
         dismiss()
@@ -1804,8 +1814,11 @@ struct AlbumPickerView: View {
             // The system's empty search state (design review N12).
             if albums.isEmpty && !query.isEmpty {
                 ContentUnavailableView.search(text: query)
-            } else if albums.isEmpty {
+            } else if albums.isEmpty && excluded.isEmpty {
                 Text("Noch keine Alben").foregroundStyle(.secondary)
+            } else if albums.isEmpty {
+                // All of them stand in "Anpassen" already (second check of A101, K1).
+                Text("Keine weiteren Alben").foregroundStyle(.secondary)
             }
             ForEach(albums) { album in
                 Button {

@@ -329,11 +329,7 @@ struct OverviewView: View {
 
     /// "Was heißt sortiert?" at the ring (decision 8A): two lines, the rest behind "Mehr erfahren".
     private var whatSortedMeans: WhatSorted {
-        let travel = SortedCountCard.subject(settings: model.settings, scope: model.analysisScope).isTravel
-        return WhatSorted(
-            short: travel ? Text("Sortiert heißt: in einem Album für Reise oder Land.")
-                : Text("Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt."),
-            full: Text("Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit."))
+        WhatSorted.meaning(travel: SortedCountCard.subject(settings: model.settings, scope: model.analysisScope).isTravel)
     }
 
     private var primaryAreasText: String {
@@ -797,6 +793,15 @@ struct LimitedAccessCard: View {
 struct WhatSorted {
     var short: Text
     var full: Text
+
+    /// In an album for a trip or a country when only travel photos count, else in a matching
+    /// album for every area that counts. Also the screen images' (`ScreenImageTests`, "sorted").
+    static func meaning(travel: Bool) -> WhatSorted {
+        WhatSorted(
+            short: travel ? Text("Sortiert heißt: in einem Album für Reise oder Land.")
+                : Text("Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt."),
+            full: Text("Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit."))
+    }
 }
 
 /// The ring's row (draft B): the ring with its percent and a small "i" that says what
@@ -897,7 +902,7 @@ private struct SortedRingRow: View {
 /// means with the rest behind "Mehr erfahren" (the photos sorted in part, the areas that count,
 /// every photo the ring leaves out, P3-03; I-02, Fuchs' iPhone 2.12.: "unverständlich und zu
 /// viel"), the note on a count made anew, and the way to change what counts.
-private struct SortedSheet: View {
+struct SortedSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 84

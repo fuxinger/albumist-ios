@@ -24,6 +24,19 @@ public struct Labels: Sendable {
         }
     }
 
+    /// The word for a place album's level, to tell it from one of the same name at another level:
+    /// a region and its capital, "Salzburg (Region)" and "Salzburg (Stadt)" (I-11). Nil for a level
+    /// without one.
+    public func placeLevel(_ level: PlaceLevel) -> String? {
+        switch level {
+        case .country: return t("Land", "Country")
+        case .administrativeArea: return t("Region", "Region")
+        case .locality: return t("Stadt", "City")
+        case .subLocality: return t("Stadtteil", "Neighborhood")
+        default: return nil
+        }
+    }
+
     public func name(_ c: MediaTypeCategory) -> String {
         switch c {
         case .photos: t("Fotos", "Photos")

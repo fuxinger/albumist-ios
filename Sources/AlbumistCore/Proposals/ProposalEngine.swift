@@ -94,7 +94,7 @@ public struct ProposalEngine: Sendable {
         // its country, which would otherwise come back as the same photos under another name.
         // One name in one area, one album (I-11): what curation left under one name is told
         // apart by where its photos were taken (looked up only then).
-        let kept = Self.distinctTitles(curated(result, home: home, standIns: &standIns, users: users.union(named)),
+        let kept = Self.distinctTitles(curated(result, home: home, standIns: &standIns, users: users.union(named)), labels: labels,
                                        placeOf: Self.lazyPlaces(of: usable))
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }

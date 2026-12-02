@@ -622,9 +622,9 @@ struct PersonalPlaceEditor: View {
 }
 
 /// On the overview after a change in "Dein Zuhause": that the suggestions follow it, until OK.
-/// One short line, no counts and no names (I-10, Fuchs' iPhone 2.12.2026: "Zuhause geändert"
-/// is no German, the text under it "unverständlich und zu lang"); like the card after
-/// re-checked suggestions: nothing in Photos changed (`HomeChangeNotice.line`).
+/// One short sentence, at most two lines, no counts and no names (I-10, Fuchs' iPhone 2.12.2026:
+/// "Zuhause geändert" is no German, the text under it "unverständlich und zu lang"); like the
+/// card after re-checked suggestions: nothing in Photos changed (`HomeChangeNotice.line`).
 struct HomeChangeCard: View {
     @Environment(AppModel.self) private var model
     var notice: HomeChangeNotice
@@ -635,8 +635,8 @@ struct HomeChangeCard: View {
                 .accessibilityAddTraits(.isHeader)
             Group {
                 switch notice.line {
-                case .adjusted: Text("Die Vorschläge sind angepasst. Deine Alben bleiben, wie sie sind.")
-                case .adjustedKeepingTheChoice: Text("Die Vorschläge sind angepasst, deine Auswahl bleibt. Deine Alben bleiben, wie sie sind.")
+                case .adjusted: Text("Die Vorschläge wurden angepasst, deine Alben nicht.")
+                case .adjustedKeepingTheChoice: Text("Die Vorschläge wurden angepasst, deine Auswahl und deine Alben nicht.")
                 case .choiceKept: Text("Deine Auswahl und deine Alben bleiben, wie sie sind.")
                 }
             }

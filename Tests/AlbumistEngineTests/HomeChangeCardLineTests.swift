@@ -7,9 +7,9 @@ import AlbumistTestSupport
 /// Fuchs' iPhone, 2.12.2026 (I-10): the card after a change of the home said "Zuhause geändert",
 /// then counts and the names of the suggestions that went ("10 Vorschläge passen nicht mehr und
 /// sind weggefallen. …"): "kein Deutsch", "unverständlich und zu lang".
-/// Now "Dein Zuhause wurde geändert" and one short line (`HomeChangeNotice.line`), always with
-/// the albums in Photos staying as they are. Test gap: no test looked at what the card says.
-@Suite("The card after a change of the home says one short line (I-10)")
+/// Now "Dein Zuhause wurde geändert" and one short sentence (`HomeChangeNotice.line`), always
+/// with the albums in Photos staying as they are. Test gap: no test looked at what the card says.
+@Suite("The card after a change of the home says one short sentence (I-10)")
 struct HomeChangeCardLineTests {
     static func notice(removed: Int, added: Int, held: Int) -> HomeChangeNotice {
         var notice = HomeChangeNotice(shownBefore: [:], knownBefore: [],
@@ -33,18 +33,34 @@ struct HomeChangeCardLineTests {
         #expect(notice.line == line)
     }
 
+    /// Two lines of the card on the smallest iPhone at the standard text size: about 311 pt at
+    /// 15 pt, some 7.2 pt a character. The first sentences were three lines there (second check
+    /// of A101, K7).
+    static let twoCardLines = 80
+
     /// The card's words, read from the app's source (Linux does not build the app): the title in
-    /// Fuchs' words, one line for each case, no count and no name of a suggestion.
-    @Test func theCardSaysItInOneLine() throws {
+    /// Fuchs' words, one short sentence for each case, no count and no name of a suggestion.
+    @Test func theCardSaysItInOneShortSentence() throws {
         let code = AppSource.code(try AppSource.read("App/Albumist/Views/HomeSettingsView.swift"), keepStrings: true)
         let body = try #require(AppSource.body(of: ["struct HomeChangeCard", "var body"], in: code))
         #expect(body.contains("Label(\"Dein Zuhause wurde geändert\", systemImage: \"house\")"))
         #expect(!body.contains("\"Zuhause geändert\""))
         #expect(body.contains("switch notice.line {"))
-        #expect(body.contains("case .adjusted: Text(\"Die Vorschläge sind angepasst. Deine Alben bleiben, wie sie sind.\")"))
-        #expect(body.contains("case .adjustedKeepingTheChoice: Text(\"Die Vorschläge sind angepasst, deine Auswahl bleibt."
-                              + " Deine Alben bleiben, wie sie sind.\")"))
-        #expect(body.contains("case .choiceKept: Text(\"Deine Auswahl und deine Alben bleiben, wie sie sind.\")"))
+        let lines = [
+            "case .adjusted: Text(\"Die Vorschläge wurden angepasst, deine Alben nicht.\")",
+            "case .adjustedKeepingTheChoice: Text(\"Die Vorschläge wurden angepasst, deine Auswahl und deine Alben nicht.\")",
+            "case .choiceKept: Text(\"Deine Auswahl und deine Alben bleiben, wie sie sind.\")",
+        ]
+        for line in lines {
+            #expect(body.contains(line), "\(line)")
+        }
+        // Every sentence of the card as the app has it, not as this test says it.
+        let switchBody = try #require(AppSource.body(of: "switch notice.line", in: body))
+        let sentences = switchBody.components(separatedBy: "Text(\"").dropFirst().compactMap { $0.components(separatedBy: "\")").first }
+        #expect(sentences.count == 3)
+        for sentence in sentences {
+            #expect(sentence.count <= Self.twoCardLines, "\(sentence.count) characters, more than two lines: \(sentence)")
+        }
         for counted in ["notice.removed", "notice.added", "notice.held", "removedTitles"] {
             #expect(!body.contains(counted), "the card names \(counted) again")
         }

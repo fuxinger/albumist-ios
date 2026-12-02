@@ -86,6 +86,53 @@ extension ProposalCurationRuleTests {
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
     }
 
+    /// Two trips to a city and one elsewhere in its region of the same name, with countries,
+    /// regions and cities as albums: the region's album and the city's are told apart by their
+    /// level, as the albums in Photos are then named (second check of A101, M-1: the city was
+    /// "Salzburg 2"). A city that is its whole region (Wien) stays one album of its name (rule 3).
+    @Test func aRegionAndItsCapitalAreToldApartByTheirLevel() {
+        let city = GeoCoordinate(latitude: 47.8095, longitude: 13.0550)
+        let valley = GeoCoordinate(latitude: 47.3910, longitude: 12.6370)
+        let vienna = GeoCoordinate(latitude: 48.2082, longitude: 16.3738)
+        let stays = [("2025-03-08", "2025-03-11"), ("2025-05-10", "2025-05-14"), ("2025-08-02", "2025-08-06"),
+                     ("2025-09-06", "2025-09-09"), ("2025-10-04", "2025-10-08")]
+        var lib = everydayLibrary(away: stays)
+        for (spot, stay) in zip([city, city, valley, vienna, vienna], stays) { _ = trip(&lib, spot, from: stay.0, to: stay.1, perDay: 8) }
+        let a = analysis(lib, places: places + [(city, place("AT", "Österreich", "Salzburg", "Salzburg")),
+                                                (valley, place("AT", "Österreich", "Salzburg", "Saalbach-Hinterglemm")),
+                                                (vienna, place("AT", "Österreich", "Wien", "Wien"))])
+        let suggestions = germanEngine { $0.places.levels = PlaceSettings.Preset.countriesRegionsCities.levels }.suggestions(for: a)
+        #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
+        let places = suggestions.open.filter { $0.folderPath.first == "Länder" }
+        #expect(places.filter { $0.title.hasPrefix("Salzburg") }.map(\.title).sorted() == ["Salzburg (Region)", "Salzburg (Stadt)"],
+                "\(places.map { "\($0.title) \($0.kind) \($0.assetIDs.count)" })")
+        #expect(places.filter { $0.title.hasPrefix("Wien") }.map(\.title) == ["Wien"], "\(places.map(\.title))")
+    }
+
+    /// The album of the trips to a city (in "Reisen") beside its region's album of the same name:
+    /// different places, so rule 3 weighs their photos alone. Most of the visits (280 of 300) are
+    /// in the region's album, a small part of its 1,000: measured at the less telling one, the
+    /// visits give way and one "Salzburg" stays (second check of A101, M-3: measured at the
+    /// larger one, both stayed, and no test noticed). Under another name both stay, as before.
+    @Test func theSmallerOfOneNameGivesWayWhenMostOfItIsInTheOther() {
+        let shared = (0..<280).map { AssetID("s\($0)") }
+        let region = AlbumProposal(id: AlbumistID("region"), kind: .placeCollection(.administrativeArea), title: "Salzburg",
+                                   folderPath: ["Länder", "Österreich"], assetIDs: Set(shared + (0..<720).map { AssetID("r\($0)") }),
+                                   placeKeys: [PlaceKey(level: .administrativeArea, path: "at/salzburg")])
+        let visits = AlbumProposal(id: AlbumistID("visits"), kind: .placeCollection(.locality), title: "Salzburg",
+                                   folderPath: ["Reisen"], assetIDs: Set(shared + (0..<20).map { AssetID("v\($0)") }),
+                                   placeKeys: [PlaceKey(level: .locality, path: "at/salzburg/salzburg")])
+        var standIns: [StandIn] = []
+        let kept = germanEngine().curated([visits, region], home: HomeContext(), standIns: &standIns)
+        #expect(kept.map(\.id) == [region.id])
+        #expect(standIns.contains { $0.dropped == visits.id && $0.suggestion == region.id && $0.reason == .samePhotos })
+        var renamed = visits
+        renamed.title = "Salzburg-Stadt"
+        var none: [StandIn] = []
+        #expect(Set(germanEngine().curated([renamed, region], home: HomeContext(), standIns: &none).map(\.id)) == [region.id, visits.id])
+        #expect(none.isEmpty)
+    }
+
     /// Two towns of one name are two places (their keys differ): both stay, told apart by their
     /// region, so neither the list nor the folder in Photos has the name twice.
     @Test func twoTownsOfOneNameAreToldApartByTheirRegion() {
@@ -109,6 +156,8 @@ extension ProposalCurationRuleTests {
 /// The names of one area are told apart where nothing else does (`ProposalEngine.distinctTitles`).
 @Suite("One name per album")
 struct DistinctTitleTests {
+    static let german = Labels(.german)
+
     func proposal(_ id: String, _ title: String, _ assets: [String], kind: ProposalKind = .frequentPlace) -> AlbumProposal {
         AlbumProposal(id: AlbumistID(id), kind: kind, title: title, folderPath: ["Häufige Orte"], assetIDs: Set(assets.map { AssetID($0) }),
                       reliability: .certain, reasons: [])
@@ -121,8 +170,8 @@ struct DistinctTitleTests {
     /// Two places the user is often at in one town: told apart by their quarter.
     @Test func placesInOneTownAreToldApartByTheirQuarter() {
         let places: [AssetID: PlaceComponents] = ["a1": at("Schwabing"), "a2": at("Schwabing"), "b1": at("Giesing"), "b2": at("Giesing")]
-        let titles = ProposalEngine.distinctTitles([proposal("a", "München", ["a1", "a2"]), proposal("b", "München", ["b1", "b2"])]) { places[$0] }
-            .map(\.title)
+        let list = [proposal("a", "München", ["a1", "a2"]), proposal("b", "München", ["b1", "b2"])]
+        let titles = ProposalEngine.distinctTitles(list, labels: Self.german) { places[$0] }.map(\.title)
         #expect(titles == ["München (Schwabing)", "München (Giesing)"])
     }
 
@@ -131,7 +180,7 @@ struct DistinctTitleTests {
     @Test func otherwiseTheyAreNumbered() {
         let places: [AssetID: PlaceComponents] = ["a1": at(nil), "b1": at(nil), "b2": at(nil)]
         let list = [proposal("a", "München", ["a1"]), proposal("b", "München", ["b1", "b2"]), proposal("c", "München 2", ["c1"])]
-        let titles = ProposalEngine.distinctTitles(list) { places[$0] }.map(\.title)
+        let titles = ProposalEngine.distinctTitles(list, labels: Self.german) { places[$0] }.map(\.title)
         #expect(titles == ["München 3", "München", "München 2"])
     }
 
@@ -140,20 +189,58 @@ struct DistinctTitleTests {
     @Test func whatTheUserChoseBeforeKeepsItsName() {
         var suggestions = Suggestions(open: [proposal("new", "München", ["n1", "n2", "n3"]), proposal("held", "München", ["h1"])],
                                       dismissed: [proposal("aside", "München", ["s1"])])
-        suggestions.distinguishTitles(keeping: [AlbumistID("held")]) { _ in nil }
+        suggestions.distinguishTitles(keeping: [AlbumistID("held")], labels: Self.german) { _ in nil }
         #expect(suggestions.open.map(\.title) == ["München 2", "München"])
         #expect(suggestions.dismissed.map(\.title) == ["München 3"])
         // A second pass changes nothing.
         let again = suggestions
-        suggestions.distinguishTitles(keeping: [AlbumistID("held")]) { _ in nil }
+        suggestions.distinguishTitles(keeping: [AlbumistID("held")], labels: Self.german) { _ in nil }
         #expect(suggestions.open == again.open && suggestions.dismissed == again.dismissed)
+    }
+
+    /// A region and its capital of one name, or a country and its capital: told apart by their
+    /// level, in the language of the titles (second check of A101, M-1: the city was "Salzburg
+    /// 2", also as its album's name in Photos). What the user chose keeps its name; two cities
+    /// of one name are no different levels and go on as before.
+    @Test func aRegionAndItsCapitalAreToldApartByTheirLevel() {
+        let region = proposal("region", "Salzburg", ["r1", "r2", "c1"], kind: .placeCollection(.administrativeArea))
+        let city = proposal("city", "Salzburg", ["c1"], kind: .placeCollection(.locality))
+        #expect(ProposalEngine.distinctTitles([region, city], labels: Self.german) { _ in nil }.map(\.title)
+                == ["Salzburg (Region)", "Salzburg (Stadt)"])
+        #expect(ProposalEngine.distinctTitles([region, city], labels: Labels(.english)) { _ in nil }.map(\.title)
+                == ["Salzburg (Region)", "Salzburg (City)"])
+        let country = proposal("country", "Luxemburg", ["l1", "l2"], kind: .placeCollection(.country))
+        let capital = proposal("capital", "Luxemburg", ["l1"], kind: .placeCollection(.locality))
+        #expect(ProposalEngine.distinctTitles([country, capital], labels: Self.german) { _ in nil }.map(\.title)
+                == ["Luxemburg (Land)", "Luxemburg (Stadt)"])
+        var suggestions = Suggestions(open: [region, city], dismissed: [])
+        suggestions.distinguishTitles(keeping: [region.id], labels: Self.german) { _ in nil }
+        #expect(suggestions.open.map(\.title) == ["Salzburg", "Salzburg (Stadt)"])
+        let other = proposal("other", "Salzburg", ["o1"], kind: .placeCollection(.locality))
+        #expect(ProposalEngine.distinctTitles([city, other], labels: Self.german) { _ in nil }.map(\.title) == ["Salzburg", "Salzburg 2"])
+        // A second pass changes nothing.
+        let once = ProposalEngine.distinctTitles([region, city], labels: Self.german) { _ in nil }
+        #expect(ProposalEngine.distinctTitles(once, labels: Self.german) { _ in nil } == once)
+    }
+
+    /// The analysis tells the names apart once what the user chose before is back in the set
+    /// (held after a change in "Dein Zuhause", decided in an early set), and those keep their
+    /// names (second check of A101, M-3: the keeping was tested here only, not its wiring).
+    @Test func theAnalysisKeepsTheNamesOfWhatTheUserChose() throws {
+        let code = AppSource.code(try AppSource.read("Sources/AlbumistEngine/AnalysisPipeline.swift")).filter { !$0.isWhitespace }
+        let held = try #require(code.range(of: "held=HeldSuggestions.apply(held,"), "no held suggestions")
+        let early = try #require(code.range(of: "keptEarly.insert(p.id)"), "no early suggestions kept")
+        let distinct = try #require(code.range(of: "suggestions.distinguishTitles(keeping:Set(held.map(\\.id)).union(keptEarly),"
+                                                + "labels:Labels(settings.titleLanguage),"), "names not told apart with what the user chose")
+        #expect(held.upperBound < distinct.lowerBound && early.upperBound < distinct.lowerBound, "told apart before they are back")
+        #expect(code.components(separatedBy: "distinguishTitles(").count == 2, "told apart twice")
     }
 
     /// Other areas, other names, and the ids: untouched.
     @Test func onlyTheSameNameInOneAreaChanges() {
         let list = [proposal("a", "Hunde", ["a1"], kind: .imageCategory("animal.dog")), proposal("b", "Hunde", ["b1"], kind: .documentCategory("dogs")),
                     proposal("c", "Rom", ["c1"])]
-        let result = ProposalEngine.distinctTitles(list) { _ in nil }
+        let result = ProposalEngine.distinctTitles(list, labels: Self.german) { _ in nil }
         #expect(result == list)
     }
 }

@@ -130,17 +130,35 @@ struct LaunchTextsTests {
         #expect(!(try Self.flat("website/pages/en/index.html")).contains("changed or copied"))
     }
 
+    /// The sentence on the map images, as the website and the app say it.
+    static let mapImagesDE = "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt."
+    static let mapImagesEN = "The “Your World” map loads its map images from Apple, only for the area it’s showing."
+
     /// R-04: the website's privacy policy names the map images from Apple, as PRIVACY.md does,
     /// and that the map follows the place-name switch.
     @Test func websiteNamesTheMapImages() throws {
         let de = try Self.flat("website/pages/de/datenschutz.html")
         #expect(de.contains("<h3>2.4 Karte „Deine Welt“ (abschaltbar)</h3>"))
-        #expect(de.contains("Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, jeweils für den Ausschnitt, den sie gerade zeigt."))
+        #expect(de.contains(Self.mapImagesDE))
         #expect(de.contains("Die Karte folgt demselben Schalter wie die Ortsnamen"))
         let en = try Self.flat("website/pages/en/privacy.html")
         #expect(en.contains("<h3>2.4 The “Your World” map (can be turned off)</h3>"))
-        #expect(en.contains("The “Your World” map loads its map images from Apple, only for the area it’s showing."))
+        #expect(en.contains(Self.mapImagesEN))
         #expect(en.contains("The map follows the same setting as place names"))
         #expect(try Self.flat("docs/PRIVACY.md").contains("Die Karte lädt ihre Kartenbilder von Apple"))
+    }
+
+    /// R-04, the app (Z47): the settings name the map images too, behind "Mehr erfahren" under the
+    /// switch they follow and in "Was dein Gerät verlässt", with what Apple sees and how to turn
+    /// them off; in both languages.
+    @Test func theAppNamesTheMapImages() throws {
+        let settings = try Self.flat("App/Albumist/Views/SettingsView.swift")
+        #expect(settings.components(separatedBy: Self.mapImagesDE).count - 1 == 2, "the footer's sentence and the privacy page")
+        // The privacy page's text over three lines of code (SwiftLint's line_length): the catalog's
+        // key is the joined text (`check_strings.py` finds every text of the app there).
+        let catalog = try Self.flat("App/Albumist/Resources/Localizable.xcstrings")
+        #expect(catalog.contains(Self.mapImagesDE + " Apple sieht dabei den Ausschnitt und die IP-Adresse deines Geräts, nie ein Foto,"
+                                 + " einen Namen oder eine Stecknadel. Auch sie schaltest du unter „Orte online genauer bestimmen“ aus."))
+        #expect(catalog.components(separatedBy: Self.mapImagesEN).count - 1 == 2, "the English of both")
     }
 }

@@ -270,15 +270,18 @@ extension ProposalEngine {
 
     /// Never two suggestions of one area under one name (Fuchs' iPhone 2.12.2026, I-11). Rule 3
     /// of `curated` takes the same photos under one name for one album; what is left are
-    /// different photos under one name: two towns called "Neustadt", two places the user is
-    /// often at in one town. They are told apart by the first of `distinguishingLevels` where
-    /// each has a name of its own ("Neustadt (Hessen)", "München (Schwabing)"); where none
-    /// does, the one with most photos keeps the name and the others are numbered, as unnamed
-    /// places are ("Häufiger Ort in München 2"). Order and ids stay, so the user's decisions
-    /// stay with their suggestions; a second pass changes nothing.
+    /// different photos under one name: a region and its capital, two towns called "Neustadt",
+    /// two places the user is often at in one town. Place albums of different levels are told
+    /// apart by their level ("Salzburg (Region)", "Salzburg (Stadt)", `Labels.placeLevel`; second
+    /// check of A101, M-1: the city was "Salzburg 2", also as its album's name in Photos), others
+    /// by the first of `distinguishingLevels` where each has a name of its own ("Neustadt
+    /// (Hessen)", "München (Schwabing)"); where none does, the one with most photos keeps the name
+    /// and the others are numbered, as unnamed places are ("Häufiger Ort in München 2"). Order and
+    /// ids stay, so the user's decisions stay with their suggestions; a second pass changes
+    /// nothing.
     /// - Parameter keeping: suggestions whose name stays (chosen by the user before a change in
-    ///   "Dein Zuhause", `HeldSuggestions`): the others of their name are numbered.
-    public static func distinctTitles(_ proposals: [AlbumProposal], keeping: Set<AlbumistID> = [],
+    ///   "Dein Zuhause", `HeldSuggestions`): the others of their name get their level or a number.
+    public static func distinctTitles(_ proposals: [AlbumProposal], keeping: Set<AlbumistID> = [], labels: Labels,
                                       placeOf: (AssetID) -> PlaceComponents?) -> [AlbumProposal] {
         func key(_ title: String, _ area: OrganizationArea) -> String { "\(area.rawValue)|\(AlbumTitle.normalized(title))" }
         let groups = Dictionary(grouping: proposals.indices) { key(proposals[$0].title, proposals[$0].kind.area) }.values
@@ -288,6 +291,16 @@ extension ProposalEngine {
         var taken = Set(proposals.map { key($0.title, $0.kind.area) })
         for indices in groups {
             let title = proposals[indices[0]].title, area = proposals[indices[0]].kind.area
+            if let words = levelWords(indices.map { proposals[$0] }, labels: labels) {
+                // The ones the user chose keep their names; the others say their level.
+                let renamed = indices.indices.filter { !keeping.contains(proposals[indices[$0]].id) }
+                    .map { (index: indices[$0], title: "\(title) (\(words[$0]))") }
+                if renamed.allSatisfy({ !taken.contains(key($0.title, area)) }) {
+                    for name in renamed { result[name.index].title = name.title }
+                    taken.formUnion(renamed.map { key($0.title, area) })
+                    continue
+                }
+            }
             if !indices.contains(where: { keeping.contains(proposals[$0].id) }),
                let names = distinguishingNames(indices.map { proposals[$0] }, title: title, placeOf: placeOf) {
                 let renamed = names.map { "\(title) (\($0))" }
@@ -297,22 +310,37 @@ extension ProposalEngine {
                     continue
                 }
             }
-            // The user's own first, then the one with most photos: they keep the name.
-            let ranked = indices.sorted { a, b in
-                let (pa, pb) = (proposals[a], proposals[b])
-                let (ka, kb) = (keeping.contains(pa.id), keeping.contains(pb.id))
-                if ka != kb { return ka }
-                if pa.assetIDs.count != pb.assetIDs.count { return pa.assetIDs.count > pb.assetIDs.count }
-                return pa.id.rawValue < pb.id.rawValue
-            }
             var number = 2
-            for index in ranked.dropFirst() where !keeping.contains(proposals[index].id) {
+            for index in keepingTheName(indices, of: proposals, keeping: keeping).dropFirst() where !keeping.contains(proposals[index].id) {
                 while taken.contains(key("\(title) \(number)", area)) { number += 1 }
                 result[index].title = "\(title) \(number)"
                 taken.insert(key(result[index].title, area))
             }
         }
         return result
+    }
+
+    /// `indices` of one name, the one that keeps it first: the user's own, then the one with most
+    /// photos, then by id.
+    static func keepingTheName(_ indices: [Int], of proposals: [AlbumProposal], keeping: Set<AlbumistID>) -> [Int] {
+        indices.sorted { a, b in
+            let (pa, pb) = (proposals[a], proposals[b])
+            let (ka, kb) = (keeping.contains(pa.id), keeping.contains(pb.id))
+            if ka != kb { return ka }
+            if pa.assetIDs.count != pb.assetIDs.count { return pa.assetIDs.count > pb.assetIDs.count }
+            return pa.id.rawValue < pb.id.rawValue
+        }
+    }
+
+    /// For place albums of one name at different levels, each one's level word
+    /// (`Labels.placeLevel`); nil unless every one is a place album with a word of its own.
+    static func levelWords(_ proposals: [AlbumProposal], labels: Labels) -> [String]? {
+        let words = proposals.compactMap { p -> String? in
+            guard case .placeCollection(let level) = p.kind else { return nil }
+            return labels.placeLevel(level)
+        }
+        guard words.count == proposals.count, Set(words.map(AlbumTitle.normalized)).count == words.count else { return nil }
+        return words
     }
 
     /// For each suggestion, the name its photos have most at the first level where every one
@@ -338,8 +366,8 @@ extension ProposalEngine {
 
 extension Suggestions {
     /// `ProposalEngine.distinctTitles` over the shown and the set-aside suggestions together.
-    public mutating func distinguishTitles(keeping: Set<AlbumistID> = [], placeOf: (AssetID) -> PlaceComponents?) {
-        let all = ProposalEngine.distinctTitles(open + dismissed, keeping: keeping, placeOf: placeOf)
+    public mutating func distinguishTitles(keeping: Set<AlbumistID> = [], labels: Labels, placeOf: (AssetID) -> PlaceComponents?) {
+        let all = ProposalEngine.distinctTitles(open + dismissed, keeping: keeping, labels: labels, placeOf: placeOf)
         open = Array(all.prefix(open.count))
         dismissed = Array(all.dropFirst(open.count))
     }

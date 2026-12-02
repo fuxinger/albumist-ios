@@ -1501,10 +1501,13 @@ final class AlbumistFlowUITests: XCTestCase {
     /// Album" comes back with the album picked and checked. It ends with "Abbrechen", which
     /// leaves the trip as it was, so the tests after it meet the same suggestions; that "Fertig"
     /// stores what changed is checked on Linux (AlbumChoiceTests, AdjustSheetSourceTests).
-    /// Test gap closed: no UI test opened "Anpassen".
+    /// Test gap closed: no UI test opened "Anpassen". It makes its own album of the user first
+    /// (`ensureAlbum`), so the pick of an album is always checked, never skipped quietly (second
+    /// check of A101: without an album it ended green before the pick).
     func test1e_AdjustShowsWhereThePhotosGo() {
         continueAfterFailure = true
         prepare()
+        ensureAlbum(for: "Anpassen")
         guard UITestScreens.StartPage.openList(app, area: "trips", "open trips for Anpassen", timeout: 10) else {
             XCTFail("Missing: open trips for Anpassen (\"Alle N\" of the trips on the start page)")
             return
@@ -1534,14 +1537,21 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         guard tap(app.buttons["adjust.otherAlbum"], "Anpassen: another album", timeout: 5) else { return }
         let picked = app.buttons["albumPicker.album"]
-        guard picked.waitForExistence(timeout: 5) else {
-            print("UI_FACT Anpassen: no album of the user to pick")
+        if picked.waitForExistence(timeout: 5) {
+            picked.tap()
+        } else {
+            // Every album of the user is on the sheet already ("Keine weiteren Alben"): back, and
+            // pick one there. The test made an album, so one of the two lists has it.
+            print("UI_FACT Anpassen: no other album in the list, \(albums.count) on the sheet")
             // text: the list's bar has no identifier of ours; SwiftUI names it by its title
             let bar = app.navigationBars["Album wählen"]
             if bar.exists { bar.buttons.element(boundBy: 0).tap() }
-            return
+            guard UITestWait.holds(timeout: 5, { albums.firstMatch.exists }) else {
+                XCTFail("Anpassen offers no album of the user, in the list or on the sheet, though the test made one")
+                return
+            }
+            albums.firstMatch.tap()
         }
-        picked.tap()
         // Back on the sheet: the album picked has the check mark, the new album's name is gone.
         UITestWait.until("back on Anpassen with the album picked checked and no name field", timeout: 5) {
             newAlbum.exists && !newAlbum.isSelected && albums.allElementsBoundByIndex.contains(where: \.isSelected) && !field.exists

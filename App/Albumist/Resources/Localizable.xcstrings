@@ -15921,12 +15921,22 @@
         }
       }
     },
-    "Alle %@" : {
+    "%@, alle anzeigen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All %@"
+            "value" : "%@, See All"
+          }
+        }
+      }
+    },
+    "Alle anzeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See All"
           }
         }
       }

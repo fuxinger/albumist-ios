@@ -7,7 +7,9 @@ import AlbumistMap
 
 // Mac proof of the Karte strand (2.12.2026, Fuchs: „Am besten dann gleich in die App“, „Früher geht nicht?“): the
 // app's own film (`TripFlightView`, `FilmPlayer`, `FilmMap`) plays a sample trip of three stops in the Dolomites
-// from a demo home (Munich), with three free photos next to this file, while the workflow records the simulator's
+// from a demo home (Bad Tölz, at the foot of the Alps; the third recording started in flat Munich, which from the
+// height home allows, about 15 km across, cannot look 3D), with three free photos next to this file, while the
+// workflow records the simulator's
 // screen. It checks what only a Mac shows: Apple's 3D map draws the line up to the film's share (strokeEnd), the
 // photo starts where the map draws its stop, Apple's camera does what the plan says, the map reports when it has
 // drawn, and nothing covers Apple's logo. A proof only, on a proof branch: never merged.
@@ -15,7 +17,7 @@ import AlbumistMap
 // claude/mac-proof-karte-station (free licences, logged there).
 @MainActor
 final class FilmProofTests: XCTestCase {
-    static let home = GeoCoordinate(latitude: 48.1374, longitude: 11.5755)
+    static let home = GeoCoordinate(latitude: 47.7606, longitude: 11.5577)
     static let stops = [
         TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6008, longitude: 11.7235), height: 2_518),
         TripFlight.Stop(coordinate: GeoCoordinate(latitude: 46.6930, longitude: 12.0856), height: 1_494),
@@ -39,8 +41,9 @@ final class FilmProofTests: XCTestCase {
         try await Task.sleep(for: .seconds(1.5))
         var closed = false
         var finished: Date?
-        // Third recording (2.12.2026): the title card with the trip's numbers, the start low over home, the hidden map
-        // loading each flight under the photos, the closing titles; in German, as Fuchs sees it.
+        // Fourth recording (2.12.2026): as the third (title card, start over home, hidden map, closing titles), now with
+        // the numbers counting once the screen runs, the title card at most 10 s, a second visit for views left
+        // undrawn and the closing buttons in warm white; in German, as Fuchs sees it.
         let facts = FilmFacts(days: 6, places: 3, photos: 184, highest: 2_518)
         let request = FilmRequest(title: "Dolomiten", when: "Juli 2025", facts: facts, stops: Self.stops, home: Self.home,
                                   captions: Self.captions, given: photos)

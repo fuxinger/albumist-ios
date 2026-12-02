@@ -4,13 +4,16 @@ import AlbumistMap
 // The trip film's titles (`TripFlightView`): the title card at the start and the closing titles at the end, with the
 // trip's numbers (`FilmFacts`).
 
-/// The title card (Fuchs 2.12.2026: "Evtl mit ein paar coolen Start Infos"): the trip's time, its name and its
-/// numbers counting up, from the tap on, on the dark cover while the hidden map loads the first flight under it. When
-/// that takes longer than the card, a thin line shows how far the map is. It fades as the map shows (`FilmFrame.title`).
+/// The title card (Fuchs 2.12.2026: "Evtl mit ein paar coolen Start Infos"): the trip's time and its name from the
+/// tap on, on the dark cover while the hidden map loads the first flight under it; the trip's numbers fade in and count
+/// up once the screen runs smoothly (`FilmPlayer.isWarm`: on the Mac they stood at 0 while the map was built, then
+/// jumped). When the map takes longer than the card, a thin line shows how far it is. It fades as the map shows
+/// (`FilmFrame.title`).
 struct FilmTitleCard: View {
     let request: FilmRequest
     let player: FilmPlayer?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var numbersShown = false
     @State private var counted = false
 
     var body: some View {
@@ -20,6 +23,7 @@ struct FilmTitleCard: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 FilmTitleLines(name: parts.name, when: parts.when)
                 FilmFactsRow(facts: request.facts, counted: counted || reduceMotion)
+                    .opacity(numbersShown || reduceMotion ? 1 : 0)
                 FilmLoadingLine(share: player?.loaded ?? 0)
                     .opacity(player?.waitsForMap == true ? 1 : 0)
                     .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
@@ -32,9 +36,10 @@ struct FilmTitleCard: View {
             .accessibilityValue(player?.waitsForMap == true ? Text("Karte wird geladen") : Text(verbatim: ""))
             .accessibilityIdentifier("worldmap.film.title")
             .allowsHitTesting(false)
-            .onAppear {
-                guard !reduceMotion, !counted else { return }
-                withAnimation(.easeOut(duration: 1.4).delay(0.35)) { counted = true }
+            .onChange(of: player?.isWarm == true, initial: true) { _, warm in
+                guard warm, !reduceMotion, !counted else { return }
+                withAnimation(.easeOut(duration: 0.35)) { numbersShown = true }
+                withAnimation(.easeOut(duration: 1.4).delay(0.1)) { counted = true }
             }
         }
     }
@@ -195,15 +200,23 @@ struct FilmClosingTitles: View {
         }
     }
 
+    // In the film's warm white, each as wide as half the row: in the Mac proof's recording the app's teal read poorly
+    // on the dark band ("Nochmal" about 2.8:1, the white "Fertig" on teal about 2.1:1) and did not belong to the film.
     private var again: some View {
-        Button("Nochmal", action: onAgain)
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
-            .accessibilityIdentifier("worldmap.film.again")
+        Button(action: onAgain) {
+            Text("Nochmal").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        .tint(FilmStyle.warmWhite)
+        .accessibilityIdentifier("worldmap.film.again")
     }
 
     private var done: some View {
-        Button("Fertig", action: onClose)
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity)
-            .accessibilityIdentifier("worldmap.film.done")
+        Button(action: onClose) {
+            Text("Fertig").foregroundStyle(.black).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+        .tint(FilmStyle.warmWhite)
+        .accessibilityIdentifier("worldmap.film.done")
     }
 }

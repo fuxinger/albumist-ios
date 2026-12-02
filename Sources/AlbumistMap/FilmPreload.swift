@@ -21,9 +21,11 @@ public struct FilmPreload: Hashable, Sendable {
 }
 
 /// Takes the hidden map through each window's views (`TripFlight.preloads`) in the app: on to the next one as soon as
-/// Apple's map says it has drawn everything of the one it shows, or after `longestView`. The last view, the one the
-/// map shows at the reveal, stays. If the film reaches the reveal first, it waits there (`FilmTimeline`) and the hidden
-/// map visits on for `hold(_:)`, then goes to the last view at once (`skipped`), which then has `lastViewTime` to draw.
+/// Apple's map says it has drawn everything of the one it shows, or after `longestView`. A view left undrawn comes once
+/// more before the last one (on the Mac, 2.12.2026, the flight's top was not drawn in time under the title card and
+/// showed grey at the edge on the way up). The last view, the one the map shows at the reveal, stays. When the film
+/// has at most `lastViewTime` left to wait for the map (`FilmTimeline.waitLeft`), the hidden map goes to the last view
+/// at once (`skipped`), so the picture at the reveal has that long to draw.
 public struct FilmPreloader: Sendable {
     /// A view shows at least this long: right after the camera moved, the map may still report the last picture.
     public static let shortestView = 0.12
@@ -31,25 +33,34 @@ public struct FilmPreloader: Sendable {
     public static let longestView = 2.5
     /// What the last view, the picture at the reveal, has at least before the film's clock stops waiting.
     public static let lastViewTime = 2.5
+    /// A frame later than this after the one before: the screen stood still, and that time does not count as a view's
+    /// (the Mac proof, 2.12.2026: building the map held the screen 2.2 s, and the first view was left undrawn).
+    public static let standstill = 0.25
 
     public let windows: [FilmPreload]
-    /// Views the map had drawn, and views it left because the film reached its reveal first.
+    /// Views the map had drawn when the hidden map moved on, views it left undrawn after `longestView`, and views it
+    /// left because the film had to go on (`FilmMeasurement`).
     public private(set) var drawn = 0
+    public private(set) var timedOut = 0
     public private(set) var skipped = 0
 
     private var window: Int?
-    private var index = 0
+    /// The current window's views in the order to visit them (indices into its `views`; the last one is the view at
+    /// the reveal), and how far the hidden map is in it.
+    private var order: [Int] = []
+    private var step = 0
     private var since = 0.0
-    /// When the film reached the current window's reveal (the screen's clock).
-    private var reachedReveal: Double?
+    private var lastNow: Double?
 
     public init(_ windows: [FilmPreload]) {
         self.windows = windows.filter { !$0.views.isEmpty }
     }
 
     /// The camera the hidden map shows at the film's `time` and the screen's `now` instead of the film's own, or nil
-    /// outside the windows. `drawn`: the map has drawn everything since the camera last moved.
-    public mutating func camera(at time: Double, now: Double, drawn mapDrawn: Bool) -> FilmCamera? {
+    /// outside the windows. `drawn`: the map has drawn everything since the camera last moved. `left`: the most the
+    /// film still waits for the map (`FilmTimeline.waitLeft`), nil while it does not wait yet.
+    public mutating func camera(at time: Double, now: Double, drawn mapDrawn: Bool, left: Double? = nil) -> FilmCamera? {
+        defer { lastNow = now }
         guard let current = windows.firstIndex(where: { time >= $0.start && time <= $0.reveal }) else {
             window = nil
             return nil
@@ -57,50 +68,62 @@ public struct FilmPreloader: Sendable {
         let views = windows[current].views
         if current != window {
             window = current
-            index = 0
+            order = Array(views.indices)
+            step = 0
             since = now
-            reachedReveal = nil
-            return views[0]
+        } else {
+            if let last = lastNow, now - last > Self.standstill { since += now - last }
+            move(now: now, drawn: mapDrawn, left: left)
         }
-        if time >= windows[current].reveal, reachedReveal == nil { reachedReveal = now }
-        let last = views.count - 1
-        if index < last {
-            let shown = now - since
-            if let reached = reachedReveal, now - reached >= Self.hold(windows[current]) {
-                skipped += last - index
-                index = last
-                since = now
-            } else if (mapDrawn && shown >= Self.shortestView) || shown >= Self.longestView {
-                if mapDrawn { drawn += 1 }
-                index += 1
-                since = now
-            }
-        }
-        return views[index]
+        return views[order[step]]
     }
 
-    /// How long the hidden map visits on while the film waits at `window`'s reveal: until `lastViewTime` before the
-    /// film's clock stops waiting (4 s at a photo, 10 s under the title card).
-    public static func hold(_ window: FilmPreload) -> Double {
-        let longest = window.reveal <= 0 ? FilmTimeline.longestIntroWait : FilmTimeline.longestWait
-        return max(longest - lastViewTime, 0)
+    /// On to the next view when the map has drawn this one or it had `longestView`, or to the last one at once when
+    /// the film has `lastViewTime` left.
+    private mutating func move(now: Double, drawn mapDrawn: Bool, left: Double?) {
+        let last = order.count - 1
+        guard step < last else { return }
+        let shown = now - since
+        if let left, left <= Self.lastViewTime {
+            skipped += last - step
+            step = last
+            since = now
+        } else if (mapDrawn && shown >= Self.shortestView) || shown >= Self.longestView {
+            if mapDrawn {
+                drawn += 1
+            } else {
+                timedOut += 1
+                // Once more before the last view, if this was its first visit.
+                if order.firstIndex(of: order[step]) == step { order.insert(order[step], at: last) }
+            }
+            step += 1
+            since = now
+        }
     }
 
     /// Whether the hidden map still has views to visit before the one it shows at the reveal.
-    public var isBusy: Bool {
-        guard let window else { return false }
-        return index < windows[window].views.count - 1
-    }
+    public var isBusy: Bool { window != nil && step < order.count - 1 }
 
     /// How far the current window is (0 ... 1): the views left behind, of all; the last one counts once the film goes
     /// on (`FilmPlayback.loaded`). The title card's line grows with it.
     public var progress: Double {
-        guard let window else { return 0 }
-        return Double(index) / Double(windows[window].views.count)
+        guard window != nil, !order.isEmpty else { return 0 }
+        return Double(step) / Double(order.count)
     }
 
-    /// Where the hidden map is: the window and its view (the Mac proof notes each step).
-    public var position: (window: Int, view: Int)? { window.map { ($0, index) } }
+    /// Where the hidden map is (the Mac proof notes each step).
+    public var position: Position? {
+        window.map { Position(window: $0, view: order[step], visit: step, visits: order.count) }
+    }
+
+    public struct Position: Hashable, Sendable {
+        public var window: Int
+        /// An index into the window's `views`.
+        public var view: Int
+        /// The visit (from 0) of all the window has now: a view left undrawn comes once more.
+        public var visit: Int
+        public var visits: Int
+    }
 }
 
 /// The parts of the film, each measured on its own (`FilmMeasurement`): where it stutters, if it does.

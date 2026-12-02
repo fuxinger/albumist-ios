@@ -45,7 +45,8 @@ extension TripFlight {
     // MARK: Opening
 
     /// The title card with the trip's numbers shows at least this long before the map (Fuchs 2.12.2026: "Evtl mit ein
-    /// paar coolen Start Infos"); longer while the hidden map loads the first flight (`FilmTimeline.longestIntroWait`).
+    /// paar coolen Start Infos"), from the film's start (`FilmTimeline.isWarm`); longer while the hidden map loads the
+    /// first flight, at most `FilmTimeline.longestTitle` in all.
     static let coverSeconds = 2.6
     static let coverFade = 0.8
     /// The title card goes a little faster than the cover under it.

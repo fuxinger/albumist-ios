@@ -43,6 +43,9 @@ final class FilmPlayer {
     private(set) var mapDim = 0.0
     private(set) var isRunning = true
     private(set) var isFinished = false
+    /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
+    /// from then on, not while building the map holds the screen.
+    private(set) var isWarm = false
     /// The film waits under the title card for the map longer than the card was planned: its thin line shows how far
     /// the hidden map is (`loaded`, in steps of 5 %).
     private(set) var waitsForMap = false
@@ -59,7 +62,9 @@ final class FilmPlayer {
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
 
-    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize) {
+    /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
+    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize,
+         titleSince: Double) {
         self.title = title
         self.when = when
         self.facts = facts
@@ -67,7 +72,7 @@ final class FilmPlayer {
         self.captions = captions
         self.pictures = pictures
         map = FilmMap(flight: flight, pictures: pictures, size: size)
-        playback = FilmPlayback(flight)
+        playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
         pictures.arrived = { [weak map = self.map] stop in map?.photoArrived(stop) }
         show(flight.frame(at: flight.start), screenTime: nil)
@@ -112,7 +117,13 @@ final class FilmPlayer {
     fileprivate func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
         let frame = playback.frame(at: now, drawn: map.isDrawnForView)
-        measurement.frame(at: now, part: flight.part(at: playback.time))
+        if playback.isWarm {
+            if !isWarm {
+                isWarm = true
+                log?(String(format: "FILM_WARM warmUp=%.2f title=%.2f", playback.timeline.warmUp, playback.timeline.titleSeconds))
+            }
+            measurement.frame(at: now, part: flight.part(at: playback.time))
+        }
         show(frame, screenTime: now)
         if let log { note(frame, time: playback.time, log: log) }
         if playback.isFinished { finish() }
@@ -135,12 +146,13 @@ final class FilmPlayer {
             log(String(format: "FILM_WAIT t=%@ seconds=%.2f drawn=%d", t, wait.seconds, wait.mapDrawn ? 1 : 0))
         }
         // Each step of the hidden map: which view of which window, and whether the map had drawn the one before.
-        if let position = playback.preloader.position, position.window != logged.window || position.view != logged.view {
+        let preloader = playback.preloader
+        if let position = preloader.position, position.window != logged.window || position.visit != logged.view {
             logged.window = position.window
-            logged.view = position.view
+            logged.view = position.visit
             let views = flight.preloads[position.window].views.count
-            log("FILM_PRELOAD t=\(t) window=\(position.window) view=\(position.view + 1)/\(views) mapDrawn=\(map.isDrawn ? 1 : 0) "
-                + "drawn=\(playback.preloader.drawn) skipped=\(playback.preloader.skipped)")
+            log("FILM_PRELOAD t=\(t) window=\(position.window) view=\(position.view + 1)/\(views) visit=\(position.visit + 1)/\(position.visits) "
+                + "mapDrawn=\(map.isDrawn ? 1 : 0) drawn=\(preloader.drawn) undrawn=\(preloader.timedOut) skipped=\(preloader.skipped)")
         }
         if let photo = frame.photo, photo.stop != logged.photo {
             logged.photo = photo.stop
@@ -165,9 +177,7 @@ final class FilmPlayer {
     private func record() {
         guard !recorded, measurement.frames > 0 else { return }
         recorded = true
-        measurement.take(playback.timeline.waits)
-        measurement.preloadDrawn = playback.preloader.drawn
-        measurement.preloadSkipped = playback.preloader.skipped
+        measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
         measurement.photosMissing = pictures.missing.count

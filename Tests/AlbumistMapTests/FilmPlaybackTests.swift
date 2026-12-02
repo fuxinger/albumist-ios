@@ -88,8 +88,8 @@ struct FilmPlaybackTests {
         let waits = run.playback.timeline.waits
         #expect(waits.count == flight.reveals.count)
         #expect(waits.allSatisfy { !$0.mapDrawn })
-        // 10 s under the title card, 4 s at each photo, and not a frame more.
-        #expect(abs(waits[0].seconds - FilmTimeline.longestIntroWait) < 0.05)
+        // 10 s of title card in all, 4 s at each photo, and not a frame more.
+        #expect(abs(run.playback.timeline.titleSeconds - FilmTimeline.longestTitle) < 0.05)
         for wait in waits.dropFirst() { #expect(abs(wait.seconds - FilmTimeline.longestWait) < 0.05) }
         #expect(run.seconds < flight.duration - flight.start + waits.reduce(0) { $0 + $1.seconds } + 1)
     }
@@ -113,6 +113,30 @@ struct FilmPlaybackTests {
         for (window, since) in lastViewSince {
             #expect((left[window] ?? 0) - since >= FilmPreloader.lastViewTime - 0.05, "window \(window): last view too short")
         }
+    }
+
+    @Test("Building the map holds the screen 2.2 s at the start (the Mac proof): the film and the hidden map wait for the screen")
+    func stallAtTheStart() {
+        let flight = TripFlightTests.film(300)
+        var playback = FilmPlayback(flight, titleSince: -1.5)
+        // A map that draws a new picture in 0.4 s of its own time, and draws nothing while the screen stands still.
+        var map = SlowMap(seconds: 0.4)
+        var now = 0.0, frames = 0
+        while !playback.isFinished && now < 600 {
+            let mapTime = now < 2.2 ? now : now - 2.2
+            let frame = playback.frame(at: now, drawn: map.drawn(at: mapTime))
+            map.show(frame.camera, at: mapTime)
+            frames += 1
+            now = frames == 1 ? 2.2 : now + 1.0 / 60
+        }
+        #expect(playback.isFinished)
+        #expect(abs(playback.timeline.warmUp - (2.2 + Double(FilmTimeline.warmFrames) / 60)) < 1e-6)
+        #expect(playback.preloader.timedOut == 0 && playback.preloader.skipped == 0)
+        var measured = FilmMeasurement(stops: flight.stops.count)
+        measured.take(playback)
+        #expect(measured.warmUp == 2_250 && measured.preloadUndrawn == 0 && measured.waitsTimedOut == 0)
+        // 1.5 s before the first frame, the 2.25 s until the screen ran, the cover's 2.6 s, the wait: at most 10 s.
+        #expect(measured.titleCard >= 1.5 + 2.25 + 2.6 - 0.02 && measured.titleCard <= FilmTimeline.longestTitle + 0.02)
     }
 
     @Test("The calm version waits under the title card for its one picture")

@@ -21,12 +21,16 @@ struct FilmTimelineTests {
         return shown
     }
 
+    /// The film starts after `FilmTimeline.warmFrames` frames at the screen's pace: at 60 a second, this much later.
+    static let warm = Double(FilmTimeline.warmFrames) / 60
+
     @Test("It runs with the screen's clock from the start under the cover to the end, and stops there")
     func runsToTheEnd() {
         var timeline = FilmTimeline(start: -2, end: 10, reveals: [0, 5])
         let shown = Self.run(&timeline, from: 100, seconds: 13)
         #expect(shown.first?.time == -2)
-        #expect(abs((shown.first { $0.now >= 107 - 1e-9 }?.time ?? 0) - 5) < 0.02)
+        #expect(timeline.isWarm && abs(timeline.warmUp - Self.warm) < 1e-9)
+        #expect(abs((shown.first { $0.now >= 107 - 1e-9 }?.time ?? 0) - (5 - Self.warm)) < 0.02)
         #expect(timeline.isFinished && timeline.time == 10)
         #expect(timeline.waits.isEmpty)
         for (a, b) in zip(shown, shown.dropFirst()) { #expect(b.time >= a.time) }
@@ -43,7 +47,7 @@ struct FilmTimelineTests {
         #expect(atEight.count > 235 && atEight.count < 245)
         #expect(timeline.waits.count == 2)
         let first = try #require(timeline.waits.first), second = try #require(timeline.waits.last)
-        #expect(first.mapDrawn && abs(first.seconds - 1.5) < 0.05)
+        #expect(first.mapDrawn && abs(first.seconds - (1.5 - Self.warm)) < 0.02)
         #expect(!second.mapDrawn && abs(second.seconds - FilmTimeline.longestWait) < 0.05)
         for (a, b) in zip(shown, shown.dropFirst()) { #expect(b.time - a.time < 1.0 / 60 + 1e-9) }
     }
@@ -51,11 +55,45 @@ struct FilmTimelineTests {
     @Test("A late frame never makes the film jump: it moves on by at most a fifteenth of a second")
     func lateFrameDoesNotJump() {
         var timeline = FilmTimeline(start: 0, end: 30, reveals: [])
-        _ = timeline.advance(to: 10, mapDrawn: true)
-        _ = timeline.advance(to: 10.5, mapDrawn: true)
+        for frame in 0...FilmTimeline.warmFrames { _ = timeline.advance(to: 10 + Double(frame) / 60, mapDrawn: true) }
+        #expect(timeline.isWarm && timeline.time == 0)
+        let now = 10 + Self.warm
+        _ = timeline.advance(to: now + 0.5, mapDrawn: true)
         #expect(abs(timeline.time - FilmTimeline.longestStep) < 1e-9)
-        _ = timeline.advance(to: 10.5 + 1.0 / 60, mapDrawn: true)
+        _ = timeline.advance(to: now + 0.5 + 1.0 / 60, mapDrawn: true)
         #expect(abs(timeline.time - FilmTimeline.longestStep - 1.0 / 60) < 1e-9)
+    }
+
+    @Test("It starts once the screen runs smoothly: building the map held the screen 2.2 s on the Mac (numbers stood at 0)")
+    func startsWhenTheScreenRuns() {
+        var timeline = FilmTimeline(start: -2.6, end: 30, reveals: [0])
+        _ = timeline.advance(to: 50, mapDrawn: true)
+        // No frame for 2.2 s, then the screen's pace again.
+        _ = timeline.advance(to: 52.2, mapDrawn: true)
+        for frame in 1...FilmTimeline.warmFrames {
+            #expect(!timeline.isWarm && timeline.time == -2.6)
+            _ = timeline.advance(to: 52.2 + Double(frame) / 60, mapDrawn: true)
+        }
+        #expect(timeline.isWarm && timeline.time == -2.6)
+        #expect(abs(timeline.warmUp - (2.2 + Self.warm)) < 1e-9)
+        _ = timeline.advance(to: 52.2 + Self.warm + 1.0 / 60, mapDrawn: true)
+        #expect(abs(timeline.time - (-2.6 + 1.0 / 60)) < 1e-9)
+
+        // A screen that never runs smoothly (a frame each 0.125 s): it starts after 4 s all the same.
+        var slow = FilmTimeline(start: -2.6, end: 30, reveals: [0])
+        var frame = 0
+        while !slow.isWarm && frame < 100 {
+            _ = slow.advance(to: Double(frame) * 0.125, mapDrawn: true)
+            frame += 1
+        }
+        #expect(slow.warmUp == FilmTimeline.longestWarmUp && frame == 33)
+        // A pause while it warms up does not count.
+        var paused = FilmTimeline(start: -2.6, end: 30, reveals: [0])
+        _ = paused.advance(to: 0, mapDrawn: true)
+        paused.pause()
+        paused.resume()
+        _ = paused.advance(to: 60, mapDrawn: true)
+        #expect(!paused.isWarm && paused.warmUp == 0)
     }
 
     @Test("Paused it stands still, also for a long while; going on carries on from the same moment")
@@ -88,13 +126,43 @@ struct FilmTimelineTests {
         #expect(timeline.waits.count == 1)
     }
 
-    @Test("Under the title card it waits for the map up to ten seconds (Fuchs: am Anfang noch nicht alles geladen)")
-    func waitsLongerUnderTheTitleCard() throws {
-        var timeline = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8])
-        _ = Self.run(&timeline, from: 0, seconds: 20) { _ in false }
+    @Test("The title card stays until the map is drawn, at most ten seconds in all from when it appeared, pauses not counted")
+    func titleCardAtMostTenSeconds() throws {
+        #expect(FilmTimeline.longestTitle == 10 && FilmTimeline.longestWait == 4)
+        // The title card appeared 1.5 s before the film's first frame (the film was worked out and its map built).
+        var timeline = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8], titleSince: -1.5)
+        #expect(timeline.isUnderTitle && timeline.waitLeft(at: -1.5) == FilmTimeline.longestTitle)
+        _ = Self.run(&timeline, from: 0, seconds: 5) { _ in false }
+        // Under the title card the film waits ...
+        #expect(timeline.isWaiting && timeline.time == 0)
+        let left = try #require(timeline.waitLeft(at: 5))
+        #expect(abs(left - (FilmTimeline.longestTitle - 6.5)) < 0.02)
+        // ... a pause of a minute does not count ...
+        timeline.pause()
+        timeline.resume()
+        _ = Self.run(&timeline, from: 70, seconds: 10) { _ in false }
         let first = try #require(timeline.waits.first)
-        #expect(!first.mapDrawn && abs(first.seconds - FilmTimeline.longestIntroWait) < 0.05)
-        #expect(FilmTimeline.longestIntroWait == 10 && FilmTimeline.longestWait == 4)
+        #expect(!first.mapDrawn && !timeline.isUnderTitle)
+        // ... and it shows the map 10 s after the title card appeared, the minute not counted.
+        #expect(abs(timeline.titleSeconds - FilmTimeline.longestTitle) < 0.02)
+        #expect(timeline.waitLeft(at: 80) == nil)
+
+        // A map drawn in time: the title card goes after its 2.6 s and the screen's first frames.
+        var quick = FilmTimeline(start: -2.6, end: 30, reveals: [0, 8])
+        _ = Self.run(&quick, from: 0, seconds: 4) { _ in true }
+        #expect(quick.waits.isEmpty && !quick.isUnderTitle)
+        #expect(abs(quick.titleSeconds - (2.6 + Self.warm)) < 0.02)
+    }
+
+    @Test("At a photo's reveal the film says how long it still waits at most: 4 s, less each frame")
+    func waitLeftAtAPhoto() {
+        var timeline = FilmTimeline(start: 0, end: 30, reveals: [2])
+        _ = Self.run(&timeline, from: 0, seconds: 1) { _ in false }
+        #expect(!timeline.isUnderTitle && timeline.waitLeft(at: 1) == nil)
+        let shown = Self.run(&timeline, from: 1 + 1.0 / 60, seconds: 2) { _ in false }
+        let since = shown.first { $0.time == 2 }?.now ?? 0
+        #expect(timeline.isWaiting)
+        #expect(abs((timeline.waitLeft(at: since + 1.5) ?? 0) - 2.5) < 1e-9)
     }
 
     @Test("The real film waits once under the cover and once after each photo")
@@ -124,7 +192,8 @@ struct FilmTimelineTests {
         #expect(measured.lines == [
             "map film last: stops 3, calm no, length 48.5 s, played 10.1 s, to the end",
             "map film frames 601, 59 a second, slow 2, hitches 1, longest 120 ms",
-            "map film waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1; hidden map views drawn 0, skipped 0",
+            "map film title card 0.0 s (warm-up 0 ms); waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1; "
+                + "hidden map views drawn 0, undrawn 0, skipped 0",
             "map film parts: intro -; flight -; photo -; ending -",
         ])
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
@@ -141,8 +210,12 @@ struct FilmTimelineTests {
             now += index == 150 ? 0.09 : 1.0 / 60
         }
         measured.preloadDrawn = 14
+        measured.preloadUndrawn = 2
         measured.preloadSkipped = 1
-        #expect(measured.lines[2].hasSuffix("hidden map views drawn 14, skipped 1"))
+        measured.warmUp = 2_216
+        measured.titleCard = 6.44
+        #expect(measured.lines[2].hasPrefix("map film title card 6.4 s (warm-up 2216 ms); "))
+        #expect(measured.lines[2].hasSuffix("hidden map views drawn 14, undrawn 2, skipped 1"))
         #expect(measured.lines[3] == "map film parts: intro 60 a second, hitches 0, longest 17 ms; flight 60 a second, hitches 0, longest 17 ms; "
             + "photo 56 a second, hitches 1, longest 90 ms; ending 60 a second, hitches 0, longest 17 ms")
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))

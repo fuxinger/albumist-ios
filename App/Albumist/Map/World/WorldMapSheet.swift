@@ -88,6 +88,7 @@ struct WorldMapSheet: View {
                 // Wraps, never cut (S-38: Apple's audit called the title clipped at the largest text).
                 Text(verbatim: title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("worldmap.sheet.title")
                     .accessibilityAction(named: Text("Karte schließen")) { onCloseMap() }
                 if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.noteText).fixedSize(horizontal: false, vertical: true) }
             }

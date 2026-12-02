@@ -295,7 +295,7 @@ kurzer Beschreibung; jeder Fund bekommt einen Test.
 
 - **Unklar, zuerst klären** (Prüfung 18.11.): Lässt sich „… aus Vorschlag entfernen“ antippen,
   seit die Tab-Leiste beim Auswählen ausgeblendet ist (Design-Befund D3, G3-04, P3-01)? Speichert ein schneller Wechsel „dieses
-  Jahr“/„alle“ den alten Umfang (F4, G4-04)? Haben „Bayern“ und „Häufiger Ort in Zwiesel“ dieselben
+  Jahr“/„alle“ den alten Umfang (F4, G4-04)? Haben „Bayern“ und „Häufiger Ort in Musterstadt“ dieselben
   Fotos (G1)?
 - **Gerät:** echte Wärme bei einer langen Analyse am Ladekabel (A1, P5); iPhone während der Analyse
   sperren und später öffnen, sie geht ohne Tippen weiter (A6, P2); Fortschritt und Ende auf dem

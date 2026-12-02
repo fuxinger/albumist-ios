@@ -1543,7 +1543,7 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         guard tap(app.buttons["adjust.otherAlbum"], "Anpassen: another album", timeout: 5) else { return }
         let picked = app.buttons["albumPicker.album"]
-        if picked.waitForExistence(timeout: 5) {
+        if picked.waitUntilExists(timeout: 5) {
             picked.tap()
         } else {
             // Every album of the user is on the sheet already ("Keine weiteren Alben"): back, and

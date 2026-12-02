@@ -150,6 +150,8 @@
   Hause an einem Reisetag ohne eigene Fotos (auch nur eines, dritte Prüfung) oder vor einem
   solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
   (Teilen/Zusammenführen) korrigiert beides.
+- Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
+  Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 
 ## Reisefilm
 
@@ -166,7 +168,14 @@
   Schlussbild und die ruhige Fassung zeigen dann die Erdkugel mit der Mitte der Reise, beide Enden im Bild,
   eines kann hinter dem Abspann liegen. Ist die Reise breiter als der Bildschirm oder liegen die Orte fast
   gegenüber (etwa München–Auckland), dreht das Bild von der Mitte zum letzten Ort, bis er zu sehen ist; das
-  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`).
+  andere Ende liegt dann außerhalb (Zweitprüfung 2.12.2026, S1 und N4; Test `farTripsEndOnTheTrip`). Je nach
+  Flugrichtung gleitet die Kamera danach unter dem Abspann näher (etwa München–Auckland, nicht Auckland–München);
+  dann liegen gleich nach der Ankunft im Schlussbild beide Enden hinter dem Erdrand, die Linie bleibt zu sehen
+  (Zweitprüfung 2.12.2026, Runde 3; Befunde-Liste Z90).
+- Viele Orte in einer Gegend und ein ferner letzter Ort (etwa fünf Orte in Europa, dann Sydney): Der Aufstieg zum
+  Schlussbild steht bis 2,8 s an der Grenze von 36.000 km und zoomt dann wieder hinein, ein Knick in der Bewegung
+  (Befunde-Liste Z91). Bei mehr als sechs Orten mit langen Etappen wird das Bild weit draußen mit bis zu 32° pro
+  Sekunde flach statt mit höchstens 25° (Befunde-Liste Z92). Beides kommt mit dem nächsten Karten-Schritt.
 - Etappen von West nach Ost über etwa 8.000 km und fast gegenüberliegende Orte: Am höchsten Punkt des
   Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
   Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht
@@ -189,6 +198,8 @@
 - Lädt keines der drei besten Fotos einer Station (etwa nur „Ausgewählte Fotos“ freigegeben oder
   alle seit der Analyse gelöscht), wächst an ihrer Stelle eine dunkle Fläche mit dem Ortsnamen
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
+- Beim schnellen Herabfliegen kann die Linie hinter dem Stift kurz breit und eckig aussehen, solange
+  Apples Karte noch Kacheln lädt (auf dem Cloud-Mac gesehen, Befunde-Liste Z105); am iPhone zu prüfen.
 
 ## Häufige Orte
 
@@ -384,6 +395,29 @@ unbekannt.
 ## Nicht unterstützte Sammlungen
 Smart-Alben, geteilte Alben, iCloud-Shared-Library-Besonderheiten, Alben aus anderen Apps
 mit eingeschränkten Rechten: nur lesend.
+
+## Kostenlose Filme und Alben (Kauf, E30-21)
+
+Gilt, sobald die App die neue Zählung nutzt (App-PR zu E30-21); bis dahin zählt sie je Plan wie bisher.
+
+- Ein freier Film bleibt verbraucht, auch wenn die Fotos der Reise später gelöscht werden (Plätze werden nie frei,
+  Fable B3). Fehlt eine Reise nur zeitweise (Auswahl, eingeschränkter Zugriff, abgebrochene Analyse), ist sie bei
+  ihrer Rückkehr wieder frei.
+- Sieht Albumist von einer frei gespielten Reise weder einen ihrer bis zu 8 Anker noch ihr erstes Foto (eingeschränkter
+  Zugriff, iCloud offline), gilt der sichtbare Teil als eigene Reise und kann einen zweiten freien Film nehmen
+  (Fable-Zweitprüfung 2.12.2026, Testlücke 10).
+- Ein Album, das in Fotos eine neue Kennung bekommt, zählt beim nächsten Füllen als neues Album: etwa nach
+  „Album entfernen“ und dessen Rückgängig (Fotos legt es neu an) oder auf einem neuen iPhone, falls die Kennungen dort
+  abweichen (am Gerät ungeprüft; Fable K8).
+- „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten
+  Lauf: Das Album bleibt mit den Fotos der Wiederholung stehen und zählt nicht mehr (zugunsten des Nutzers; das
+  Rückgängig der Wiederholung entfernt es; Fable N1, Test `anUndoOfAFirstRunThatOnlyMadeTheAlbumLeavesItUncounted`).
+- Nach einer Rückerstattung ist kein neues Album mehr frei, aber jedes schon gezählte Album lässt sich weiter füllen,
+  auch eines, das mit dem Kauf entstand (gewollt, zugunsten des Nutzers; vom Kauf-Strang am 2.12.2026 entschieden,
+  vor dem Start umkehrbar; Fable K9, Test `afterARefundCountedAlbumsCanStillBeFilled`).
+- Ein älterer Tester-Build liest die neue Alben-Zählung und schreibt sie ohne den Teil je Album zurück: Die Zählung sinkt
+  um diese Alben (zugunsten des Nutzers, nur Tester). Eine Kopie, die sie behielt (Schlüsselbund oder UserDefaults),
+  bringt sie beim Zusammenführen zurück.
 
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in

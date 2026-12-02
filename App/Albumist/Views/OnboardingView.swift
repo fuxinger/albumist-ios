@@ -5,9 +5,10 @@ import AlbumistEngine
 /// First start (decision 1A of 17.11.2026, review P3-04; design DS-09, draft `E5-willkommen`):
 /// the welcome with the app's own icon and the four promises, then the photo access, and with
 /// the access the first analysis starts at once with the settings as they are (decision 2A:
-/// the areas as today, cities off, the whole library). The areas, "Städte als eigene Alben"
-/// and "nur ein Jahr" are in the settings only. iOS asks about notifications when the user
-/// taps "Bescheid sagen, wenn fertig" on the analysis card (decision 3B), never here.
+/// the areas as today, the whole library; since E30-23 towns of several visits on, countries
+/// as albums off). The areas, the two switches for place albums and "nur ein Jahr" are in the
+/// settings only. iOS asks about notifications when the user taps "Bescheid sagen, wenn
+/// fertig" on the analysis card (decision 3B), never here.
 ///
 /// The access page also asks "Wie genau sollen deine Orte sein?" with nothing chosen (decision
 /// Fuchs 1.12.2026, E30-20); its button waits for the choice, which `finishOnboarding` stores.

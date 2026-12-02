@@ -190,6 +190,7 @@ Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 | Entscheidungen von Fuchs | `docs/DECISIONS.md` |
 | Testplan und Tore | `docs/TEST_PLAN.md`, `docs/TEST_COVERAGE_MAP.txt` |
 | Bau-Strecke, TestFlight, erlaubte Wiederholungen, Kandidaten-Stopp | `docs/TESTFLIGHT.md`, `.github/workflows/`, `.github/scripts/` |
+| Texte-Export (XLIFF) für Übersetzungen: Texte-Stränge holen ihn aus dem Tagesbuild, nicht mehr aus `main` oder PRs (E30-33) | `docs/TESTFLIGHT.md`, „Texte-Export“ |
 | Feste Kennungen für Bedienungstests | `docs/UI_IDENTIFIERS.md` |
 | Bekannte Grenzen | `docs/KNOWN_LIMITATIONS.md` |
 | Start-Checkliste | `docs/launch/LAUNCH_CHECKLIST.md` |

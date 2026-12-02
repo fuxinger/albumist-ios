@@ -161,8 +161,8 @@ struct TripFlightView: View {
     }
 }
 
-/// The map and the layers over it: the map darkened under a photo, the photo, the cover, then (inside the safe
-/// area) the photo's words and the closing titles with their buttons.
+/// The map and the layers over it: the map hidden under a photo by a soft wash of the photo's colours, the photo, the
+/// cover, then (inside the safe area) the photo's words and the closing titles with their buttons.
 private struct FilmStage: View {
     let player: FilmPlayer
     let onClose: () -> Void
@@ -173,7 +173,8 @@ private struct FilmStage: View {
             FilmMapView(map: player.map)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
-            Color.black.opacity(player.mapDim)
+            FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
+                .opacity(player.mapDim)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -195,6 +196,27 @@ private struct FilmMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView { map.view }
 
     func updateUIView(_ view: MKMapView, context: Context) {}
+}
+
+/// What hides the map while a photo fills the screen, faded in before the photo reaches Apple's logo and out after it
+/// left it (`FilmFrame.mapDim`, blind check 6, M5): the photo's own colours, soft (`FilmPictures.soft`), so the photo
+/// seems to flow out over the map; black only while its photo has not come. The fifth recording (M3): black, the map
+/// went dark around the growing photo like a flash, five times a film.
+private struct FilmBackdrop: View {
+    let image: UIImage?
+
+    var body: some View {
+        Color.black
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                }
+            }
+            .clipped()
+    }
 }
 
 /// The stop's photo, from its round marker on the map to the whole screen and back (`FilmPhoto.growth`).

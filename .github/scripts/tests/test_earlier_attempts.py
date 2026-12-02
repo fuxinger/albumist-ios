@@ -23,8 +23,25 @@ def job(name, conclusion, failed=(), cancelled=(), skipped=(), start="2026-11-17
 
 
 GREEN = job("Tests / App rules and strings", "success")
-# ui.yml, plan job (A100)
-QUEUE = "Mac queue (earlier full runs first, at most 3 Macs while something else important waits)"
+# ui.yml, plan job (A100; a re-run keeps its run's workflow and scripts, so the name before E30-32 needs no entry)
+QUEUE = "Mac queue (earlier full runs first)"
+# The run whose earlier attempts MainTests reads (GITHUB_RUN_ID there).
+RUN = 46803029597
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+
+def answer(*jobs, attempt=1):
+    """`jobs` as GitHub lists them for one attempt of RUN (valid_answer): with ids, run, attempt, status and runner (a
+    job without steps had none)."""
+    listed = [dict({"id": attempt * 100 + number, "run_id": RUN, "run_attempt": attempt, "status": "completed",
+                    "runner_id": 1000006600 + number if j.get("steps") else 0}, **j) for number, j in enumerate(jobs)]
+    return {"total_count": len(listed), "jobs": listed}
+
+
+def real(name, run, attempt):
+    """A real answer of GitHub (fixtures/earlier, fixtures/z28): the jobs of `attempt` of `run`."""
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
+        return json.load(f)["answers"][f"actions/runs/{run}/attempts/{attempt}/jobs"]
 
 
 class FailureTests(unittest.TestCase):
@@ -37,6 +54,18 @@ class FailureTests(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertTrue(lines[0].startswith("::warning title=Re-run after attempt 1::UI flow / UI device conditions"))
         self.assertIn("machinery: re-run allowed", markdown)
+
+    def test_a_group_that_waited_for_a_red_build_may_be_re_run_but_the_build_blocks(self):
+        # BAU-LISTE B3 (2.12.2026): a group boots while the UI build runs and stops red in "Wait for the UI build" when the
+        # build ends red: no test ran there. The build's own red step still blocks the upload.
+        group = job("UI flow / UI device conditions", "failure", ["Wait for the UI build"])
+        waiter = job("UI flow / UI build has a Mac", "success")
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group]})])
+        self.assertEqual([row["machinery"] for row in rows], [True])
+        self.assertFalse(earlier_attempts.report(rows, 2)[2])
+        build = job("UI flow / UI build", "failure", ["Build for testing"])
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [GREEN, waiter, group, build]})])
+        self.assertTrue(earlier_attempts.report(rows, 2)[2])
 
     def test_a_red_test_or_build_blocks(self):
         for step in ("Run UI tests", "Stress run", "Build and test app", "Core tests (macOS)", "Build and test",
@@ -58,7 +87,7 @@ class FailureTests(unittest.TestCase):
                      "Key of this pass and whether it runs", "Stress pass green for this app and test code",
                      "Keep the retry record for the run summary", "Wait before the second try of the retry record",
                      "Keep the retry record for the run summary (second try)",
-                     QUEUE):
+                     QUEUE, "Wait until the UI build has a Mac", "Wait for the UI build"):
             with self.subTest(step=step):
                 self.assertTrue(earlier_attempts.is_machinery(step))
         for step in ("Run UI tests", "Select pinned Xcode", "Generate Xcode project", "Job summary"):
@@ -165,6 +194,8 @@ class FailureTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
+    run_id = RUN
+
     def run_main(self, answers, attempt, *extra):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -175,8 +206,8 @@ class MainTests(unittest.TestCase):
                 f.write(answer if isinstance(answer, str) else json.dumps(answer))
             paths.append(path)
         summary, output = os.path.join(folder.name, "summary.md"), os.path.join(folder.name, "output.txt")
-        saved = {k: os.environ.get(k) for k in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT")}
-        os.environ.update(GITHUB_STEP_SUMMARY=summary, GITHUB_OUTPUT=output)
+        saved = {k: os.environ.get(k) for k in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_RUN_ID")}
+        os.environ.update(GITHUB_STEP_SUMMARY=summary, GITHUB_OUTPUT=output, GITHUB_RUN_ID=str(self.run_id))
         try:
             with contextlib.redirect_stdout(io.StringIO()) as log:
                 code = earlier_attempts.main(["--attempt", str(attempt), *extra, *paths])
@@ -197,7 +228,7 @@ class MainTests(unittest.TestCase):
 
     def test_blocks_on_a_red_test_and_writes_the_tag_line(self):
         code, log, summary, output = self.run_main(
-            [{"jobs": [job("Tests / iOS build and tests (macOS)", "failure", ["Build and test app"])]}], 2)
+            [answer(job("Tests / iOS build and tests (macOS)", "failure", ["Build and test app"]))], 2)
         self.assertEqual(code, 1)
         self.assertIn("::error title=Red in attempt 1::", log)
         self.assertIn("| Tests / iOS build and tests (macOS) | 1 | failure | Build and test app |", summary)
@@ -205,7 +236,7 @@ class MainTests(unittest.TestCase):
 
     def test_passes_after_machinery_only(self):
         code, log, summary, output = self.run_main(
-            [{"jobs": [job("Archive and upload to TestFlight", "failure", ["Upload to TestFlight"])]}], 2)
+            [answer(job("Archive and upload to TestFlight", "failure", ["Upload to TestFlight"]))], 2)
         self.assertEqual(code, 0)
         self.assertIn("::warning title=Re-run after attempt 1::", log)
 
@@ -213,34 +244,124 @@ class MainTests(unittest.TestCase):
         # ui.yml's verdict (27.11.): a red app test in core-macos blocks, a red UI group of an
         # earlier attempt does not (ui_evidence.py keeps that record by fingerprint).
         name = "Core and app tests hard (macOS)"
-        red_core = [{"jobs": [job(name, "failure", ["Build and test app"]),
-                              job("UI device", "failure", ["Run UI tests"])]}]
+        red_core = [answer(job(name, "failure", ["Build and test app"]), job("UI device", "failure", ["Run UI tests"]))]
         self.assertEqual(self.run_main(red_core, 2, "--job", name)[0], 1)
-        red_group = [{"jobs": [job(name, "success"), job("UI device", "failure", ["Run UI tests"])]}]
+        red_group = [answer(job(name, "success"), job("UI device", "failure", ["Run UI tests"]))]
         code, log, _, _ = self.run_main(red_group, 2, "--job", name)
         self.assertEqual(code, 0)
         self.assertNotIn("UI device", log)
-        machinery = [{"jobs": [job(name, "failure", ["Fresh simulator (erased and booted)"])]}]
+        machinery = [answer(job(name, "failure", ["Fresh simulator (erased and booted)"]))]
         self.assertEqual(self.run_main(machinery, 2, "--job", name)[0], 0)
         # A partial answer still fails closed, before the filter.
-        partial = [{"total_count": 120, "jobs": [job(name, "success")]}]
+        partial = [dict(answer(job(name, "success")), total_count=120)]
         self.assertEqual(self.run_main(partial, 2, "--job", name)[0], 1)
 
     def test_there_is_no_forced_mode(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
-            self.run_main([{"jobs": [job("Tests / iOS build and tests (macOS)", "failure", ["Build and test app"])]}],
+            self.run_main([answer(job("Tests / iOS build and tests (macOS)", "failure", ["Build and test app"]))],
                           2, "--forced")
         self.assertEqual(stop.exception.code, 2)
 
     def test_fails_closed_when_an_attempt_is_missing_or_unreadable(self):
-        self.assertEqual(self.run_main([{"jobs": []}], 3)[0], 1)
-        for answer in ("not json", {"message": "Not Found"}, [], {"total_count": 120, "jobs": [GREEN]}):
-            with self.subTest(answer=answer):
-                code, log, _, output = self.run_main([answer], 2)
+        self.assertEqual(self.run_main([answer()], 3)[0], 1)
+        for listed in ("not json", {"message": "Not Found"}, [], dict(answer(GREEN), total_count=120)):
+            with self.subTest(answer=listed):
+                code, log, _, output = self.run_main([listed], 2)
                 self.assertEqual(code, 1)
                 self.assertIn("the jobs of attempt 1 are not readable", log)
                 self.assertEqual(output, "")
-        self.assertEqual(self.run_main([{"total_count": 1, "jobs": [GREEN]}], 2)[0], 0)
+        self.assertEqual(self.run_main([answer(GREEN)], 2)[0], 0)
+
+
+class ValidAnswerTests(unittest.TestCase):
+    """valid_answer (A103, reviewer A, B-R3-01, 2.12.2026): an answer that is not the whole job list of its attempt is not
+    readable, so the upload stops (fails closed). Rule Z26: GitHub's real answers pass and give what they gave before
+    (fixtures/earlier: the only TestFlight run with re-runs, Build 53, a UI run cancelled by hand; fixtures/z28: groups
+    and the UI build without a Mac); the same answers cut short or changed are not readable."""
+
+    REAL = (("earlier/testflight-44202320389.json", 44202320389, (1, 2, 3)),
+            ("earlier/testflight-46803029597.json", 46803029597, (1,)),
+            ("earlier/ui-46472044986.json", 46472044986, (1,)),
+            ("z28/pr74-three-groups-no-mac-46866312711-1.json", 46866312711, (1,)),
+            ("z28/pr75-build-no-mac-46848285102-1.json", 46848285102, (1,)),
+            ("z28/pr79-healthy-46889634897-1.json", 46889634897, (1,)))
+
+    def test_real_answers_are_whole(self):
+        for name, run, attempts in self.REAL:
+            for attempt in attempts:
+                with self.subTest(run=run, attempt=attempt):
+                    self.assertEqual(earlier_attempts.valid_answer(real(name, run, attempt), attempt, run), "")
+
+    run_main, read = MainTests.run_main, staticmethod(MainTests.read)
+
+    def main_of(self, run, answers, attempt, *extra):
+        self.run_id = run
+        return self.run_main(answers, attempt, *extra)
+
+    def test_real_answers_give_what_they_gave(self):
+        tf = [real("earlier/testflight-44202320389.json", 44202320389, n) for n in (1, 2, 3)]
+        # Attempt 2 broke off in its upload to App Store Connect: machinery, so attempts 3 and 4 may upload.
+        for attempt in (3, 4):
+            code, log, _, _ = self.main_of(44202320389, tf[:attempt - 1], attempt)
+            self.assertEqual(code, 0, log)
+            self.assertIn("::warning title=Re-run after attempt 2::Upload to TestFlight: failure in Upload to TestFlight", log)
+        # Build 53 as an earlier attempt: its red UI test blocks a re-run (also one reported only, docs/TESTFLIGHT.md).
+        code, log, _, _ = self.main_of(46803029597, [real("earlier/testflight-46803029597.json", 46803029597, 1)], 2)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Red in attempt 1::UI flow / UI full flow, video, atlas and library [flow-full app "
+                      "9ea256c463da tests 6a4d04085ab1]: failure in Run UI tests.", log)
+        # Groups or the UI build without a Mac (runner_id 0, no steps), and the verdict red because of them: machinery,
+        # also for ui.yml's check of core-macos alone.
+        for name, run, _ in self.REAL[3:5]:
+            listed = real(name, run, 1)
+            core = next(j["name"] for j in listed["jobs"] if j["name"].startswith("Core and app tests hard (macOS)"))
+            for extra in ((), ("--job", core)):
+                with self.subTest(run=run, extra=extra):
+                    self.assertEqual(self.main_of(run, [listed], 2, *extra)[0], 0)
+        # Cancelled by hand: a test step cut off did not pass; the jobs without a runner (0 or null) are machinery.
+        cancelled = real("earlier/ui-46472044986.json", 46472044986, 1)
+        code, log, _, _ = self.main_of(46472044986, [cancelled], 2)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Red in attempt 1::UI other flows, purchase and search", log)
+        self.assertEqual(log.count("::warning title=Re-run after attempt 1::"), 6)
+
+    def test_an_answer_cut_short_or_changed_is_not_readable(self):
+        listed = real("earlier/testflight-46803029597.json", 46803029597, 1)
+        jobs = listed["jobs"]
+        red = next(i for i, j in enumerate(jobs) if j["conclusion"] == "failure")
+        no_mac = dict(jobs[red], steps=[], runner_id=0, runner_name="")
+
+        def changed(index, **fields):
+            return dict(listed, jobs=[dict(j, **fields) if i == index else j for i, j in enumerate(jobs)])
+        cases = {
+            "no total_count": {"jobs": jobs},
+            "total_count as text": dict(listed, total_count=str(len(jobs))),
+            "total_count true for one job": {"total_count": True, "jobs": jobs[:1]},
+            "a job left out": dict(listed, jobs=jobs[:-1]),
+            "a job id twice": dict(listed, jobs=jobs[:-1] + [dict(jobs[-1], id=jobs[0]["id"])]),
+            "a job without its id": changed(0, id=None),
+            "a job still running": changed(0, status="in_progress"),
+            "a job of another attempt": changed(0, run_attempt=2),
+            "a job of another run": changed(0, run_id=46803029598),
+            "a red job without its step list": dict(listed, jobs=[{k: v for k, v in j.items() if k != "steps"}
+                                                                   if i == red else j for i, j in enumerate(jobs)]),
+            "a red job with a runner and no steps": changed(red, steps=[]),
+            "a red job without steps, its runner not given": dict(listed, jobs=[{k: v for k, v in no_mac.items()
+                                                                                 if k != "runner_id"} if i == red else j
+                                                                                for i, j in enumerate(jobs)]),
+        }
+        self.assertEqual(earlier_attempts.valid_answer(changed(red, steps=[], runner_id=0), 1, 46803029597), "")
+        self.assertEqual(earlier_attempts.valid_answer(changed(red, steps=[], runner_id=None), 1, 46803029597), "")
+        for case, wrong in cases.items():
+            with self.subTest(case):
+                self.assertNotEqual(earlier_attempts.valid_answer(wrong, 1, 46803029597), "")
+                code, log, _, output = self.main_of(46803029597, [wrong], 2)
+                self.assertEqual(code, 1)
+                self.assertIn("the jobs of attempt 1 are not readable", log)
+                self.assertEqual(output, "")
+        # Without GITHUB_RUN_ID (by hand) the run is not checked, the rest is.
+        self.assertEqual(earlier_attempts.valid_answer(cases["a job of another run"], 1), "")
+        self.assertNotEqual(earlier_attempts.valid_answer(cases["a job of another attempt"], 1), "")
 
 
 if __name__ == "__main__":

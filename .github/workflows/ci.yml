@@ -228,8 +228,8 @@ jobs:
     # this job as well a ready push asked for six Macs, one more than the account has, and the
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The
-    # strings export below is no test; main's CI uploads it after a merge when this job runs, and
-    # every TestFlight run (daily build) does. Not on main either when the merged pull request's
+    # strings export below is no test and runs only in a TestFlight run (the daily build) or a
+    # run by hand (E30-33 (3), 2.12.2026). Not on main either when the merged pull request's
     # full UI run passed for exactly this tree (A75, 1.12.2026, changes.py): the same content
     # again would test nothing new. When main moved before the merge, the trees differ and it runs.
     needs: [changes, lint, swiftlint, core-linux]
@@ -420,6 +420,9 @@ jobs:
           # "[SKTestSession] Error saving configuration file: ... SKInternalErrorDomain" names no
           # "error:" and stayed in the artifact, where it cannot be read when the download fails.
           grep -E "error:|warning: .*Albumist|test host signed ad hoc|STOREKIT|SKTestSession|SKInternalErrorDomain|StoreKitServiceError|Test Suite|Test case|Executed|TAXONOMY|VISION_IDENTIFIERS|PREVIEW_JPEG|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -3000
+          # Z45 (2.12.2026): the picture tests' own lines on a budget of their own (SCREEN_FAIL names the text that is cut
+          # and where). The grep above has none of them; the build log is an artifact the container cannot load.
+          grep -E "SCREEN_" ../build-log.txt | grep -v "/SourcePackages/" | tail -500
           # Z10: a refund the test session did not record is called once more, counted, never silent.
           n=$(grep -c "STOREKIT_REFUND_REISSUED" ../build-log.txt || true)
           if [ "${n:-0}" -gt 0 ]; then
@@ -488,14 +491,18 @@ jobs:
             done
           fi
       - name: Export strings for translation
-        if: success() && steps.sim.outputs.udid != ''
+        # Only in a TestFlight run (the daily build: the Texte strands take the export from there) or a run by
+        # hand (E30-33 (3), Fuchs 2.12.2026). No test and no script reads it; in every other run of this job it
+        # cost about 5.6 Mac minutes (18 exports from 30.11. to 2.12., 100 Mac minutes). docs/TESTFLIGHT.md,
+        # "Texte-Export".
+        if: success() && steps.sim.outputs.udid != '' && (inputs.release || github.event_name == 'workflow_dispatch')
         run: |
           set -o pipefail
           cd App
           xcodebuild -exportLocalizations -project Albumist.xcodeproj -localizationPath ../build/loc -exportLanguage en CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -3
           find ../build/loc -name "*.xliff" -exec sh -c 'base64 -i "$1" | tr -d "\n" | fold -w 4000 | sed "s/^/XLIFF /"' _ {} \;
       - name: Upload strings
-        if: success() && steps.sim.outputs.udid != ''
+        if: success() && steps.sim.outputs.udid != '' && (inputs.release || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: localizations

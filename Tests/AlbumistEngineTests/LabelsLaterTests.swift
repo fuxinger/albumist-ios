@@ -714,12 +714,14 @@ struct LabelsLaterTests {
         var hidden = off
         hidden.privacy.includeHiddenAssets = !off.privacy.includeHiddenAssets
         #expect(AnalysisPipeline.settingsChangeNeedsRun(from: off, to: hidden) == hidden.privacy.includeHiddenAssets)
-        // Finer places: towns wanted where only countries were.
+        // Finer places: towns wanted where only countries were (without trips, whose towns are
+        // known anyway).
         var countries = off
         countries.enabledAreas.remove(.trips)
-        countries.places.levels = [.country]
+        countries.places.includesCountries = true
+        countries.places.includesCities = false
         var towns = countries
-        towns.places.levels = [.country, .locality]
+        towns.places.includesCities = true
         #expect(AnalysisPipeline.settingsChangeNeedsRun(from: countries, to: towns))
         #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: towns, to: countries))
     }

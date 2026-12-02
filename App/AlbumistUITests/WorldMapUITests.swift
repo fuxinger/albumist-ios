@@ -255,7 +255,11 @@ final class WorldMapUITests: XCTestCase {
         if playedAFilm {
             tap(page("worldmap.play"), "play trip")
             let film = Date()
-            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 30)
+            // The first photo comes after the title card (2.6 s, up to 10 s while the map loads, `FilmTimeline.longestTitle`),
+            // a warm-up of up to 4 s and the first flight (up to 13 s); on the cloud Mac the map draws fewer frames and the
+            // film moves on by at most 1/15 s a frame (`FilmTimeline.longestStep`). Run 46940175140 (PR #84, main with the
+            // film): open, no photo after 32.9 s; Mac proof 46934943632 (short first flight, one test): 17.6 s.
+            UITestWait.appears(page("worldmap.film.station"), "film shows a station", timeout: 60)
             shot("w3-film", since: film)
             // On the way to the next station: the photo went back into its place (5.9 s after it began to grow, and
             // up to 4 s longer while the map draws the next view, `FilmTimeline.longestWait`), the camera flies on and
@@ -280,7 +284,8 @@ final class WorldMapUITests: XCTestCase {
         if page("worldmap.trip.play").waitUntilExists(timeout: 5) {
             shot("w2b-trip-list-play")
             tap(page("worldmap.trip.play"), "play from the trip list")
-            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 30)
+            // As long as from the trip's sheet (above).
+            UITestWait.appears(page("worldmap.film.station"), "film from the trip list", timeout: 60)
             tap(page("worldmap.film.close"), "close film from the trip list")
             UITestWait.appears(page("worldmap.trip"), "trip list after the film", timeout: 15)
         } else if playedAFilm {
@@ -348,7 +353,8 @@ extension WorldMapUITests {
         // The film's station card dark and at the largest text (second review 30.11.2026).
         if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)") {
             let film = Date()
-            if UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 30) {
+            // As long as in `worldMap()`: the first photo comes after the title card and the first flight.
+            if UITestWait.appears(page("worldmap.film.station"), "film station \(look)", timeout: 60) {
                 shot("w8-film-\(look)", since: film)
                 tap(page("worldmap.film.close"), "close film \(look)")
             }

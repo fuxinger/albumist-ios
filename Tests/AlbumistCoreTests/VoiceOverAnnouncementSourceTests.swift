@@ -64,11 +64,11 @@ struct VoiceOverAnnouncementSourceTests {
         #expect(escape == "{ifselection==.home{onCloseMap()}else{selection=.home}}")
         let header = AppSource.code(try #require(AppSource.body(of: ["struct WorldMapSheet", "private func header("], in: sheet)), keepStrings: true)
         #expect(header.contains(".accessibilityAction(named: Text(\"Karte schließen\")) { onCloseMap() }"))
-        // Each part of the sheet starts with that heading.
+        // Each part of the sheet starts with that heading (the parts: an extension of the sheet, for its length).
         let code = AppSource.code(sheet)
         for part in ["@ViewBuilder private var home", "@ViewBuilder private func country(", "@ViewBuilder private func tripView(",
                      "@ViewBuilder private func placeView("] {
-            #expect(try #require(AppSource.body(of: ["struct WorldMapSheet", part], in: code)).contains("header("), "\(part)")
+            #expect(try #require(AppSource.body(of: ["extension WorldMapSheet", part], in: code)).contains("header("), "\(part)")
         }
     }
 

@@ -64,6 +64,19 @@ extension TripFlightTests {
         WideTrip(name: "Sydney–Melbourne from München", stops: [GeoCoordinate(latitude: -33.8688, longitude: 151.2093),
                                                                 GeoCoordinate(latitude: -37.8136, longitude: 144.9631)], home: home),
     ]
+    /// Second check 2.12.2026, round 3 (Z91): many places in one region, then one far away last. The rise from it to
+    /// the whole trip asked for up to 48,212 km and stood at the film's 36,000 km for up to 2.8 s; the trips here had
+    /// two or three places, the last one near the trip's middle.
+    static let farLastTrips: [WideTrip] = [
+        WideTrip(name: "Europa, dann Sydney", stops: europe + [GeoCoordinate(latitude: -33.8688, longitude: 151.2093)], home: nil),
+        WideTrip(name: "Europa, dann Auckland", stops: europe + [GeoCoordinate(latitude: -36.8485, longitude: 174.7633)], home: nil),
+        WideTrip(name: "Europa, dann Honolulu", stops: europe + [GeoCoordinate(latitude: 21.3069, longitude: -157.8583)], home: nil),
+    ]
+    /// München, Paris, Rom, Wien, Berlin.
+    static let europe = [GeoCoordinate(latitude: 48.137, longitude: 11.575), GeoCoordinate(latitude: 48.8566, longitude: 2.3522),
+                         GeoCoordinate(latitude: 41.9028, longitude: 12.4964), GeoCoordinate(latitude: 48.2082, longitude: 16.3738),
+                         GeoCoordinate(latitude: 52.52, longitude: 13.405)]
+
     struct WideTrip {
         let name: String
         let stops: [GeoCoordinate]
@@ -80,7 +93,7 @@ extension TripFlightTests {
     @Test("Far out the film asks Apple's map for no tilt it drops and no distance it refuses, and turns flat smoothly")
     func farOutWithinApplesLimits() {
         #expect(FilmLens.tiltGoneAt <= 8_000_000 && FilmLens.farthestDistance <= 38_953_233 * 0.95)
-        let trips = Self.farTrips.map { WideTrip(name: $0.name, stops: [$0.from, $0.to], home: nil) } + Self.wideTrips
+        let trips = Self.farTrips.map { WideTrip(name: $0.name, stops: [$0.from, $0.to], home: nil) } + Self.wideTrips + Self.farLastTrips
         for trip in trips {
             let stops = trip.stops.map { TripFlight.Stop(coordinate: $0) }
             for flight in [TripFlight(stops: stops, home: trip.home), TripFlight(stops: stops, home: trip.home, calm: true)] {
@@ -124,7 +137,10 @@ extension TripFlightTests {
         #expect(finale.distance <= TripFlight.farthestFinaleDistance, "\(trip.name): \(Int(finale.distance / 1_000)) km away")
         let film = TripFlight(stops: stops, home: nil)
         let calm = TripFlight(stops: stops, home: nil, calm: true)
-        let cameras = [("film", film.camera(at: film.endCardTime + TripFlight.endCardLead)), ("calm", calm.camera(at: calm.start))]
+        // From the last picture to the end of the glide under the closing titles (round 3, Z90: München–Auckland showed
+        // no end from a second after the last picture on; only its first moment was asked).
+        let glide = stride(from: film.endCardTime + TripFlight.endCardLead, through: film.duration, by: 0.25)
+        let cameras = glide.map { ("film at \($0) s", film.camera(at: $0)) } + [("calm", calm.camera(at: calm.start))]
         if GeoMath.distance(trip.from, trip.to) < Self.alwaysFits { #expect(finale.fits, "\(trip.name)") }
         if finale.fits {
             for (version, camera) in cameras {

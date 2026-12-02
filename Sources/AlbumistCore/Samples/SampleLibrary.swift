@@ -276,6 +276,33 @@ public enum SampleLibrary {
         return abs(created.timeIntervalSince(date)) < 1
     }
 
+    /// Whether a trip is one of the sample trips, which never use a free film (E30-21; Fable B5,
+    /// 2.12.2026): every photo of it is a sample photo by its name and date (`isSample`), whatever
+    /// the written-down list says (deleting and installing Albumist again loses the list, the
+    /// photos stay in Photos). One photo of the user's makes it the user's trip; no photos, no
+    /// sample trip.
+    public static func isSampleTrip(_ photos: [Seen]) -> Bool {
+        !photos.isEmpty && photos.allSatisfy(isSample)
+    }
+
+    /// The quick first test, without a file name (reading it takes a call to Photos per photo):
+    /// a photo whose date is no sample photo's date, to the second, is surely not a sample
+    /// photo. The app reads the names of a trip's photos only when all of them pass this.
+    public static func mayBeSample(created: Date?) -> Bool {
+        guard let created else { return false }
+        let time = created.timeIntervalSinceReferenceDate
+        // The first sample date not before `time - 1`; a hit lies within one second.
+        var low = 0, high = sortedTimes.count
+        while low < high {
+            let middle = (low + high) / 2
+            if sortedTimes[middle] <= time - 1 { low = middle + 1 } else { high = middle }
+        }
+        return low < sortedTimes.count && sortedTimes[low] < time + 1
+    }
+
+    /// The dates of all sample photos, sorted (for `mayBeSample`).
+    static let sortedTimes: [TimeInterval] = dates.values.map(\.timeIntervalSinceReferenceDate).sorted()
+
     /// What the deletion of sample photos deletes, decided inside the change from Photos as it
     /// is right then. The written-down ids alone are never enough to delete a photo.
     public struct CheckedDeletion: Hashable, Sendable {

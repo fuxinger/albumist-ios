@@ -52,12 +52,28 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
 }
 
 public struct PlaceSettings: Hashable, Sendable, Codable {
-    /// Levels that get albums. Presets map to prompt §4.1 options 1–6. Countries only by
-    /// default; cities are a switch in Settings (usability test 14.11.2026: too many albums).
-    public var levels: [PlaceLevel] = [.country]
+    /// "Städte als eigene Alben" (Settings): a town with enough photos (`cityMinPhotos`) gets an
+    /// album in its country's folder under "Reisen" ("Reisen › Italien › Rom"); never the home
+    /// town (curation rule 1), and a town seen on one trip only is that trip's album (rule 2).
+    /// On by default (decision Fuchs 2.12.2026, E30-23). Settings stored before take it on too:
+    /// the switch was off by default then, so off was nobody's choice.
+    public var includesCities = true
+    /// "Länder als eigene Alben" (Settings): one album with all photos of a country, in the
+    /// country's folder under "Reisen" next to its trips. Off by default (E30-23: two trips to one
+    /// country are two albums in the country's folder, not one album). Off, the countries are
+    /// still worked out, so that an album the user or Albumist already has for a country keeps
+    /// counting as sorted (`Suggestions.withheld`).
+    public var includesCountries = false
+    /// Further levels with albums of their own (regions, districts, places): only the presets set
+    /// them, no screen offers them. Countries and towns listed here are left to the two switches
+    /// above (settings stored before 2.12.2026 listed them here).
+    public var levels: [PlaceLevel] = []
     /// Nest lower levels inside folders of higher levels.
     public var hierarchical = true
     public var minPhotos = 10
+    /// Photos a town needs for an album of its own, or 1 in 1,000 photos of the library when that
+    /// is more (`ProposalEngine.cityMinimum`; E30-23: "nur für Städte mit genug Fotos").
+    public var cityMinPhotos = 20
 
     public enum Preset: String, CaseIterable, Sendable, Codable {
         case countries, countriesAndCities, countriesRegionsCities, withDistricts, withPlaceGroups
@@ -72,11 +88,24 @@ public struct PlaceSettings: Hashable, Sendable, Codable {
         }
     }
 
-    /// The switch "Städte als eigene Alben" (onboarding and Settings): countries alone, or
-    /// countries with a folder of city albums inside.
-    public var includesCities: Bool {
-        get { levels.contains(.locality) }
-        set { levels = newValue ? Preset.countriesAndCities.levels : Preset.countries.levels }
+    /// The levels that get albums: the two switches and the presets' further levels.
+    public var albumLevels: [PlaceLevel] {
+        var result = Set(levels.filter { $0 != .country && $0 != .locality })
+        if includesCountries { result.insert(.country) }
+        if includesCities { result.insert(.locality) }
+        return result.sorted()
+    }
+
+    /// Exactly the levels of `preset`, the two switches set to match.
+    public mutating func apply(_ preset: Preset) {
+        set(levels: preset.levels)
+    }
+
+    /// Exactly `levels`, the two switches set to match.
+    public mutating func set(levels: [PlaceLevel]) {
+        self.levels = levels
+        includesCountries = levels.contains(.country)
+        includesCities = levels.contains(.locality)
     }
 
     public init() {}
@@ -85,8 +114,6 @@ public struct PlaceSettings: Hashable, Sendable, Codable {
 public struct TripSettings: Hashable, Sendable, Codable {
     public var template = NamingTemplate.tripDefault
     public var minPhotos = 10
-    /// Put trips into one folder per year.
-    public var folderPerYear = true
     public var includeDayTrips = true
     /// Add a permanent place album ("Rom") next to the individual trips (Scenario B).
     public var placeCollectionForRepeatedTrips = true

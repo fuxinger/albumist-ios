@@ -30,8 +30,8 @@ Regeln für jeden Satz:
   auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
   legen Produktseite, Pressetexte und Datenschutzerklärung nebeneinander.
 - **Wortlaut-Prüfung im Code:** `Tests/AlbumistCoreTests/PromiseWordingTests.swift` vergleicht den
-  Satz zu Ortsnamen, „Kein Foto wird hochgeladen“ und die Überschrift „LÄNDER, AUF WUNSCH AUCH
-  STÄDTE“ Wort für Wort mit der App und verbietet einige falsche Wörter (Liste im Test). Diese
+  Satz zu Ortsnamen, „Kein Foto wird hochgeladen“ und die Überschrift „EIN ORDNER FÜR JEDES
+  LAND“ Wort für Wort mit der App und verbietet einige falsche Wörter (Liste im Test). Diese
   Stellen nur zusammen mit dem Test ändern. Reine `.md`-Änderungen starten keine Tests, ein Fehler
   fiele erst beim nächsten App-Lauf auf.
 - **Geplanter Wechsel:** Mit dem Design-Paket sagt die App genauer „einzelne Aufnahmeorte, etwa
@@ -84,7 +84,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.017 Zeichen):
+**Beschreibung** (max. 4.000; diese Fassung 3.104 Zeichen mit Zeilenumbrüchen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -104,8 +104,8 @@ Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und O
 AUS SUCHTREFFERN WERDEN ALBEN
 Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
 
-LÄNDER, AUF WUNSCH AUCH STÄDTE
-Albumist legt außerdem Alben für Länder an, auf Wunsch auch für Städte, und schlägt Orte vor, an denen du oft bist. Die Namen vergibst du selbst.
+EIN ORDNER FÜR JEDES LAND
+In Fotos liegen deine Reisen im Ordner ihres Landes. Städte, in denen du mehrmals warst, bekommen ein eigenes Album, auf Wunsch auch ganze Länder. Dazu schlägt Albumist Orte vor, an denen du oft bist. Die Namen vergibst du selbst.
 
 MEHR ALS REISEN
 Dazu kommen Alben für:
@@ -191,6 +191,15 @@ Nach dem Abgleich mit der App in `main` (29.11.):
   Die alte Ersatzzeile versprach „Flagge und Fotozahl für jedes Land“; der Atlas zeigt heute Flagge
   und Jahr des ersten Besuchs (`Atlas.swift`, `countryRow`), darum ohne diese Angabe.
 
+Nach den neuen Standards für Reisen und Länder (Fuchs 2.12.2026, E30-23, A102):
+- Ab Werk liegt jede Reise als eigenes Album im Ordner ihres Landes („Reisen › Portugal“). Städte,
+  in denen man mehrmals war, bekommen ein eigenes Album, nie das Zuhause; ein Album mit allen Fotos
+  eines Landes gibt es nur mit dem Schalter „Länder als eigene Alben“ (`PlaceSettings`). „LÄNDER,
+  AUF WUNSCH AUCH STÄDTE“ versprach das Gegenteil, darum „EIN ORDNER FÜR JEDES LAND“, auf der
+  Webseite ebenso. `PromiseWordingTests` prüft die Texte zusammen mit den Standards der App.
+- Die Zeichenzahl war seit einigen Änderungen nicht mehr nachgezählt; jetzt mit Zeilenumbrüchen
+  gezählt, wie App Store Connect zählt.
+
 Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Erster Absatz (sichtbar vor „mehr“) mit dem eingereichten Build gegenlesen.
 - [ ] „Sprachsteuerung“ erst in die Zeile „Albumist unterstützt …“, wenn der Test aus
@@ -207,6 +216,8 @@ Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
 - [ ] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
       (englisch “Play Trip”) am fertigen Build prüfen.
+- [ ] Mit der Demo-Mediathek am fertigen Build: Reisen liegen in Fotos im Ordner ihres Landes,
+      eine Stadt mit mehreren Besuchen hat ein eigenes Album.
 
 **Neuerungen:** Für die erste Version gibt es dieses Feld in App Store Connect nicht („This
 property isn’t available for the first version of the app“, App Store Connect Hilfe, Platform

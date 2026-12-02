@@ -15,8 +15,8 @@ and the language for place names to Apple if the user chooses it at first launch
 images from Apple, and with iCloud Photos the photos are in iCloud anyway.
 
 Wording check in the code: `Tests/AlbumistCoreTests/PromiseWordingTests.swift` compares the
-place-name sentence, "No photo is ever uploaded", and the heading "CITIES IF YOU LIKE" word for
-word with the app, and rejects a few wrong words (listed in the test). Change these only together
+place-name sentence, "No photo is ever uploaded", and the heading "A FOLDER FOR EVERY COUNTRY" word
+for word with the app, and rejects a few wrong words (listed in the test). Change these only together
 with the test: `.md`-only changes start no tests, so a mismatch would only show up in the next app
 run. With the design package the app says "a sample of photo locations, roughly one per area" (both
 reviewers: "single photo locations" reads as every photo's location). This page, the website, and
@@ -54,7 +54,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,792 characters):
+**Description** (max 4,000; this version 2,887 characters, line breaks included):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -74,8 +74,8 @@ A map of everywhere you’ve taken photos, with countries, trips, and places as 
 SEARCHES BECOME ALBUMS
 Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “barbecue at Grandma’s last summer.” Turn any search into an album.
 
-COUNTRIES, AND CITIES IF YOU LIKE
-Albumist also creates albums for countries, and for cities if you like. It suggests places you visit often, too, and you choose their names.
+A FOLDER FOR EVERY COUNTRY
+In Photos, your trips sit in their country’s folder. Cities you’ve visited more than once get their own album, and whole countries can too, if you like. Albumist also suggests places you visit often, and you choose their names.
 
 MORE THAN TRIPS
 You also get albums for:
@@ -160,6 +160,14 @@ no-map lines or markers anymore. The Travel Atlas is now one sentence under YOUR
 from “All Countries as a List” on the map, and it is the one that can be shared as an image. The
 old no-map line promised “a flag and photo count for each” country; the atlas now shows the flag
 and the year of the first visit (`Atlas.swift`, `countryRow`), so that detail is gone.
+
+New defaults for trips and countries (Fuchs, 2 Dec 2026, E30-23, A102): every trip is its own
+album in its country’s folder (“Trips › Portugal”). Cities visited more than once get their own
+album, never the home town; an album with all photos of a country only comes with the switch
+“Countries as Separate Albums” (`PlaceSettings`). “COUNTRIES, AND CITIES IF YOU LIKE” promised the
+opposite, so the heading is now “A FOLDER FOR EVERY COUNTRY”, and the website says the same.
+`PromiseWordingTests` checks the texts against the app’s defaults. The character count had not been
+updated for a few changes; it now counts line breaks, as App Store Connect does.
 
 **What's New:** Not available for the first version ("This property isn’t available for the
 first version of the app", App Store Connect Help, Platform version information). Template for

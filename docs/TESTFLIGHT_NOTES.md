@@ -23,24 +23,23 @@ Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große F
 
 - Startseite „Vorschläge“: Deine Vorschläge sind jetzt Fotokarten. „Anlegen“ legt das Album sofort an, der Hinweis unten bietet „Widerrufen“. Fliegt das Titelbild dabei zum Tab „Alben“?
 - Ein offener Vorschlag zeigt ein großes Titelbild und darunter seine Fotos nach Tagen.
-- Langes Drücken auf eine Karte oder ein Foto zeigt eine Vorschau mit Menü, wie in Fotos.
+- Langes Drücken auf eine Karte oder ein Foto zeigt eine Vorschau mit Menü, wie in Fotos. Passt das Menü ganz auf den Bildschirm?
 - Foto-Ansicht: Tag und Ort stehen oben. Videos spielen von selbst ohne Ton, Live Photos bewegen sich kurz. „Teilen“ gibt ein Foto über iOS weiter.
 - „Unsortiert“ ist nach Tagen geordnet wie in Fotos. Mit zwei Fingern zoomst du das Raster, durch Ziehen wählst du mehrere Fotos aus. Fühlt sich das an wie in Fotos?
 - Alben: Titelbilder, Ordner und „Verlauf und Rückgängig“, auch dort mit Titelbildern.
+- Reisen als Alben: Jede Reise ist ein eigenes Album im Ordner ihres Landes unter „Reisen“, Länder-Alben gibt es nur noch mit dem Schalter unter Einstellungen › „Länder und Orte“. Bleiben deine alten Alben, wo sie waren?
 - Suche: Der runde Knopf am Ende der Tab-Leiste öffnet sie. Ohne Eingabe zeigt sie Vorschläge mit Fotos. Wechselst du den Tab und kommst zurück, steht deine Suche noch da. Die Tastatur kommt erst, wenn du ins Feld tippst.
 - Reise-Werkstatt: eine Zeitleiste mit Bildern für jeden Tag.
 - Sortier-Show nach „Jetzt anlegen“: größere Fotos, und jedes Album kommt mit seinem Titelbild.
-- Einmal: Wird die erste Analyse fertig, während Albumist offen ist, zeigt die Karte kurz 100 %.
 - Neues App-Symbol im Stil von iOS 26. Wie sieht es auf deinem Home-Bildschirm aus, hell, dunkel und getönt?
 - Foto-Ansicht: Wischen geht durch alle Fotos der Liste, auch in großen Mediatheken, nicht nur durch die ersten 3.000. Reagiert es beim ersten Wischen?
 - Zuhause: Deine Wohnung wird nicht mehr als „Häufiger Ort in …“ vorgeschlagen. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
 - Karte „Deine Welt“: Sie steht jetzt auf der Startseite unter den Reisen, ein Tipp öffnet sie. Heißen deine Reisen dort wie ihre Alben? „Alle Länder als Liste“ führt zum Reise-Atlas.
-- „Reise abspielen“ ist jetzt der Film „Durch deine Augen“: Zuerst ein Vorspann mit Name, Zeit und den Zahlen deiner Reise, dann beginnt die Karte schräg über der Gegend um dein Zuhause und steigt auf. Die Kamera fliegt über die 3D-Satellitenkarte von Ort zu Ort, der Strich wächst hinter ihr her, und an jedem Ort wächst dein Foto aus seinem Punkt auf der Karte. Läuft es flüssig, ohne Ruckeln? Ist die Karte immer fertig geladen, ohne graue Flächen? Sitzt das Wichtige im Foto im Bild? Am Ende ein Abspann mit denselben Zahlen über der ganzen Reise, dann „Nochmal“ und „Fertig“.
-- Karte: Schließt das X oben links mit einem Tipp, auch wenn du nicht genau das Kreuz triffst? Lässt sich das Blatt „Deine Reisen“ hoch- und wieder herunterziehen?
+- „Reise abspielen“ ist jetzt der Film „Durch deine Augen“: Vorspann mit den Zahlen deiner Reise, Start über deinem Zuhause, Flug über die 3D-Karte, an jedem Ort dein Foto, am Ende ein Abspann. Läuft er flüssig? Ist die Karte fertig geladen? Liegt jeder Ort beim Ankommen in der Mitte, dreht die Kamera kurz davor leicht in Reiserichtung? Hat ein Foto beim Aufgehen schwarze Ränder? Danach bitte „Diagnose teilen“.
+- Karte: Schließt das X oben links mit einem Tipp, auch wenn du nicht genau das Kreuz triffst? Lässt sich das Blatt „Deine Reisen“ überall hoch- und herunterziehen, nicht nur am Griff?
 - Abspielen direkt aus der Liste: Neben jeder Reise, die sich abspielen lässt, steht „Abspielen“. Im Reise-Atlas öffnen „Reisen“, „längste Reise“ und „unterwegs seit“ die Karte. Führt jede Kachel dorthin, wo du sie erwartest?
-- Kürzere Hinweise: Datenschutz in den Einstellungen, das Blatt „Sortiert“ und die Karte „Dein Zuhause wurde geändert“ sagen nur noch das Wichtigste, der Rest steht hinter „Mehr erfahren“. Verstehst du sie auf Anhieb?
+- Kürzere Hinweise (Datenschutz, „Sortiert“, „Dein Zuhause wurde geändert“), der Rest steht hinter „Mehr erfahren“. Verstehst du sie auf Anhieb?
 - „Anpassen“ bei einem Vorschlag: Deine Wahl hat ein Häkchen, „Fertig“ übernimmt sie, „Abbrechen“ lässt alles. Stimmt die Zahl unter deinem Album mit dem Knopf danach überein?
-- Langes Drücken auf ein Foto zeigt es größer. Passt das Menü daneben noch ganz auf den Bildschirm?
 - Suche „Himmel“ zeigt Fotos mit dem Himmel als Motiv, „Videos“ zählt Videos, und kein Vorschlag heißt zweimal gleich. Neben „Reisen“ auf der Startseite steht jetzt „Alle anzeigen“ ohne Zahl.
 - Größte Schrift und VoiceOver: Ist alles lesbar und jeder Knopf erreichbar?
 

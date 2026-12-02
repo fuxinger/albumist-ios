@@ -23,7 +23,8 @@ machinery failure and an error for every other one, writes a table to $GITHUB_ST
 failed outside the machinery; nothing switches that off (the emergency "force" that uploaded
 without tests was removed, the owner's decision 17.11.). A job that a re-run carried over
 unchanged appears again in every later attempt with the same start and end time; it is counted once, and each job is one row. It fails closed: a missing,
-unreadable or partial answer (more jobs than one page of 100) also exits 1.
+unreadable or partial answer (more jobs than one page of 100) also exits 1, and so does any answer that is not the whole
+job list of its attempt as GitHub gives it (valid_answer).
 """
 from __future__ import annotations
 
@@ -71,7 +72,14 @@ MACHINERY_STEPS = {
     # ui.yml, plan job (A100): waits up to 90 min for the run's turn on the Macs (mac_queue.py,
     # continue-on-error); it tests nothing, so a runner lost or a cancel there leaves no test to
     # hide (second review of A100 step 2, M1: else the upload stayed blocked after a re-run).
-    "Mac queue (earlier full runs first, at most 3 Macs while something else important waits)",
+    "Mac queue (earlier full runs first)",
+    # ui.yml (BAU-LISTE B3, 2.12.2026): the groups boot while the UI build runs and wait for it
+    # (wait_build.py). Both steps only wait for the build job; a red build is red in its own job
+    # ("Build for testing" is no machinery), and here no test ran.
+    "Wait until the UI build has a Mac", "Wait for the UI build",
+    # ui.yml, job ui-watch (Z28, 2.12.2026; ui_replace.py): reads the run's jobs and hands a group GitHub gave no Mac
+    # to ui-replace; it tests nothing and never ends red by itself (continue-on-error), so a re-run hides no test.
+    "Replace groups without a Mac (once, counted)",
 }
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")
@@ -98,6 +106,30 @@ def failed_steps(job: dict) -> list[str]:
     ran are "skipped" or not listed, and a job that never started has no steps (CI 43763857204)."""
     return [s.get("name", "?") for s in job.get("steps") or []
             if s.get("conclusion") not in PASSED_STEP and (s.get("conclusion") or s.get("started_at"))]
+
+
+def valid_answer(answer, attempt: int, run_id: int | None = None) -> str:
+    """Why `answer` is not the whole job list of `attempt` (of run `run_id`) as GitHub gives it; '' when it is (A103,
+    reviewer A, B-R3-01, 2.12.2026). Every real answer holds each rule (fixtures/earlier, fixtures/z28): total_count a
+    whole number equal to the jobs listed (more than a page of 100 is a part), each job id once, every job completed (an
+    earlier attempt has ended) and of this run and attempt, a red job with its step list, and one without steps only
+    without a runner (runner_id 0: none came; null: none was asked for, fixtures/requeue). Else failed_steps would find no
+    step in a red job, and it would count as machinery."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("jobs"), list):
+        return "no job list"
+    jobs, total = answer["jobs"], answer.get("total_count")
+    if type(total) is not int or total != len(jobs):
+        return f"{len(jobs)} jobs listed, total_count {total!r}"
+    if not all(isinstance(j, dict) and type(j.get("id")) is int for j in jobs) or len({j["id"] for j in jobs}) < len(jobs):
+        return "a job id missing or listed twice"
+    for job in jobs:
+        if job.get("status") != "completed" or job.get("run_attempt") != attempt or (run_id and job.get("run_id") != run_id):
+            return f"job {job['id']}: {job.get('status')}, run {job.get('run_id')} attempt {job.get('run_attempt')}"
+        steps = job.get("steps")
+        if job.get("conclusion") in NOT_PASSED and (not isinstance(steps, list)
+                                                    or not steps and job.get("runner_id", -1) not in (0, None)):
+            return f"job {job['id']}: {job['conclusion']} without its steps"
+    return ""
 
 
 def earlier_failures(attempts: list[tuple[int, dict]]) -> list[dict]:
@@ -177,15 +209,16 @@ def main(argv: list[str] | None = None) -> int:
               f"got {len(args.answers)}")
         return 1
     attempts = []
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
     for number, path in enumerate(args.answers, start=1):
         try:
             with open(path, encoding="utf-8") as f:
                 answer = json.load(f)
-            # Fails closed: an answer without its job list, or with only part of it, is no answer.
-            if not isinstance(answer, dict) or not isinstance(answer.get("jobs"), list):
-                raise ValueError("no job list")
-            if answer.get("total_count", 0) > len(answer["jobs"]):
-                raise ValueError(f"{len(answer['jobs'])} of {answer['total_count']} jobs")
+            # Fails closed: an answer without its job list, with only part of it or not of this run and attempt is no
+            # answer (valid_answer; testflight.yml and ui.yml read actions/runs/$GITHUB_RUN_ID/attempts/<n>/jobs).
+            why = valid_answer(answer, number, int(run_id) if run_id.isdigit() else None)
+            if why:
+                raise ValueError(why)
             if args.job:
                 answer = dict(answer, jobs=[j for j in answer["jobs"] if j.get("name") in args.job])
             attempts.append((number, answer))

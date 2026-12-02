@@ -1157,6 +1157,9 @@ final class AlbumistFlowUITests: XCTestCase {
                 UITestWait.atLeast(2, since: sortedAt)
                 shot("14b-library-sorted")
             }
+            // Nothing left in "Offen" and "Unsicher" (A102): the photos of a country, as a user
+            // gets them back (not asserted: the tap on one below is).
+            if !photo.exists { _ = unsortedPhotosOfACountry(photo) }
             // Design review W11/W12: a tap opens the photo large, its details behind "i",
             // and a pull down closes it, as in Photos.
             if tap(photo, "open photo") {
@@ -1579,6 +1582,47 @@ final class AlbumistFlowUITests: XCTestCase {
             }
         }
         backToStartPage()
+    }
+
+    /// Photos to open in "Unsortiert" once everything is sorted. Since A102 (Fuchs, E30-23) a
+    /// country is a folder and its album only on request, so after the full flow made every trip
+    /// neither "Offen" nor "Unsicher" has a photo left (UI runs 46951376078 and 46956724676:
+    /// "Missing: open photo"). On main the open suggestion "Italien" (31 photos) kept them there;
+    /// "Unsicher" was empty on both (Linux, the demo library through the pipeline). The user's
+    /// way back is the switch "Länder als eigene Alben": "Italien" comes back as a suggestion,
+    /// without a run, and its photos to "Offen". The switch stays on for the tests after this one,
+    /// as it was the default before A102. True once a photo shows in "Offen".
+    private func unsortedPhotosOfACountry(_ photo: XCUIElement) -> Bool {
+        guard backToStartPage(), tap(app.buttons["Einstellungen"], "settings for country albums") else { return false }
+        let list = app.collectionViews.firstMatch
+        // The settings list is there before it is scrolled (not asserted: the switch below is).
+        _ = UITestWait.holds(timeout: 10) { app.navigationBars["Einstellungen"].exists && list.exists }
+        let countries = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Länder als eigene Alben")).firstMatch
+        var swipes = 0
+        while !(countries.exists && countries.isHittable) && swipes < 8 {
+            (list.exists ? list : app).swipeUp()
+            swipes += 1
+        }
+        let isOn = { (countries.value as? String) == "1" }
+        if countries.exists && !isOn() {
+            // The switch itself: a tap on the middle of a SwiftUI toggle's row lands on its words,
+            // which do not turn it. Its end, where a finger turns it, only if that did nothing.
+            let knob = countries.switches.firstMatch
+            let end = countries.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))
+            if knob.exists { knob.tap() } else { end.tap() }
+            if !UITestWait.holds(timeout: 10, isOn) { end.tap() }
+        }
+        let on = UITestWait.holds(timeout: 10, isOn)
+        print(on ? "UI_STEP_OK country albums switched on" : "UI_STEP_MISSING country albums switched on")
+        XCTAssertTrue(on, "The switch \"Länder als eigene Alben\" did not turn on")
+        tap(button("Fertig"), "close settings after country albums")
+        guard on, tap(tabButton("Unsortiert"), "library tab with country albums"),
+              UITestScreens.Unsorted.show(app, "unorganized", named: "Offen", "photos of a country in Offen") else { return false }
+        let askedAt = Date()
+        let shown = photo.waitUntilExists(timeout: 60)
+        print("UI_TIMING country photos in Offen \(Int(Date().timeIntervalSince(askedAt) * 1000)) ms, shown \(shown)")
+        if shown { shot("14c-library-country") }
+        return shown
     }
 
     /// Design review D4 (15.11.): "Ignorieren" can be taken back, right after the action

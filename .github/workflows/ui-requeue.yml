@@ -16,9 +16,11 @@ name: Requeue jobs without a Mac
 # upload or the morning's look at the night waits for. In each, restarting a job that ran no step
 # hides no test result:
 #   UI flow (ui.yml): pull requests, main, the nightly UI run. Besides the lost groups only the
-#     verdict and the summary may be red: they judge results by app and test code, and the
-#     verdict counts a core-macos job without a step as machinery (earlier_attempts.py). A red
-#     "UI known red" blocks: its verdict is red anyway, a restart would only take Macs (A71).
+#     verdict, the summary, "UI build has a Mac" (B3: red when its build got no runner) and
+#     ui-watch (Z28: it only reads) may be red: verdict and summary judge results by app and test
+#     code, and the verdict counts a core-macos job without a step as machinery
+#     (earlier_attempts.py). A group replaced in the same run (Z28, ui-replace) is not restarted.
+#     A red "UI known red" blocks: its verdict is red anyway, a restart would only take Macs (A71).
 #   CI (ci.yml): its Mac job "iOS build and tests (macOS)"; no other red job is allowed.
 #   TestFlight (testflight.yml), the daily build's run too: its CI, UI flow and stress pass run
 #     inside it (workflow_call), so their lost jobs are TestFlight's. The daily build's "no re-run
@@ -28,7 +30,10 @@ name: Requeue jobs without a Mac
 #     is machinery, any other red step of an earlier attempt stops the upload. Only "Repeats and
 #     flaky tests" and the UI gate may be red besides the lost jobs: since Build 53 (2.12.2026) the
 #     gate also runs after a red UI flow, and a group job without a runner makes it red; it only
-#     judges recorded results and runs again with the restarted job (requeue_no_runner.py).
+#     judges recorded results and runs again with the restarted job (requeue_no_runner.py). The
+#     gate only while each of its errors names just what the jobs without a runner left without a
+#     result (Z77, 2.12.2026): red for another reason (an older red, an entry of
+#     .github/ui-report-only.json before a build for testers) it would be red again, no restart.
 #   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
 # Left out:

@@ -20,7 +20,9 @@ what happened. They are an excerpt: each answer keeps only the fields the guard 
     everything else (title, body, user, labels, ...).
   - the newest runs of the workflow (per_page=20, on the run's branch or on all): total_count;
     per run id, run_number, status, head_sha, created_at. Missing: everything else.
-A derived case changes an answer on purpose; its test says what and why.
+A derived case changes an answer on purpose; its test says what and why. The fixtures of
+fixtures/z28 (2.12.2026, PR #74 and #75; ReplacementRequeueTests) are cut the same way, with the
+times, runner and steps of every job (test_ui_replace.py).
 
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
@@ -45,6 +47,9 @@ import requeue_no_runner  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 from test_workflows import dispatch_context, gh_expr, job_blocks, job_field, pr_context, strip_comment  # noqa: E402
+from test_ui_replace import GREEN_79, LOST_74, PR74, PR75, PR79, Z28, job_by_id, replacement, watcher  # noqa: E402
+from test_ui_replace import load as load_doc  # noqa: E402
+import ui_replace  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "requeue")
@@ -61,6 +66,11 @@ E_BY_HAND = "e-ui-cancelled-by-hand-46472044986-1"
 F = "f-ui-green-46375923230-1"
 CONTRAST = "UI one accessibility audit of the main screens (small iPhone) [contrast app 45e4be1c4b1f tests 9570b617dd1b]"
 REQUEUED = "GitHub gave these jobs no runner"
+# PR #74's jobs (fixtures/z28): the three groups GitHub gave no Mac, and core-macos.
+FF = "UI full flow, video, atlas and library [flow-full app c6f6ade6a6e7 tests d6d3c955aeb5]"
+C74 = "UI one accessibility audit of the main screens (small iPhone) [contrast app c6f6ade6a6e7 tests 9facedcd6cb3]"
+FO = "UI other flows, purchase and search [flow-other app c6f6ade6a6e7 tests ff45243fad37]"
+CORE74 = "Core and app tests hard (macOS) [core app c6f6ade6a6e7 tests 3bc09ce4faa5]"
 
 
 def read(path):
@@ -68,8 +78,8 @@ def read(path):
         return f.read()
 
 
-def fixture(name):
-    with open(os.path.join(FIXTURES, name + ".json"), encoding="utf-8") as f:
+def fixture(name, folder=FIXTURES):
+    with open(os.path.join(folder, name + ".json"), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -79,8 +89,8 @@ class Api:
     listing holds what GitHub listed when the run ended, when the guard runs: runs created later
     are left out, unless as_read (the listing as it was read, hours later)."""
 
-    def __init__(self, name, as_read=False):
-        self.answers = fixture(name)["answers"]
+    def __init__(self, name, as_read=False, folder=FIXTURES):
+        self.answers = fixture(name, folder)["answers"]
         self.run = next(v for k, v in self.answers.items() if re.fullmatch(r"actions/runs/\d+", k))
         self.as_read = as_read
         self.calls = []
@@ -129,6 +139,47 @@ class RealRunTests(unittest.TestCase):
         api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
         self.assertEqual(decide(api), requeue_no_runner.Decision(
             True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
+
+    def test_b_with_the_job_that_waits_for_the_build_red_it_is_restarted_too(self):
+        # Derived (BAU-LISTE B3, 2.12.2026): since then the groups need "UI build has a Mac" (wait_build.py started),
+        # which ends red when its build got no runner; it ran its steps. It only waits, so it must not stop the restart
+        # of the build (WATCHED); the restart runs it and the groups after it again.
+        api = Api(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        build = api.job("UI build")
+        api.jobs().append(dict(build, id=build["id"] + 1, name=requeue_no_runner.BUILD_STARTED, conclusion="failure",
+                               runner_id=1000006999, runner_name="GitHub Actions 1000006999", labels=["ubuntu-24.04"],
+                               steps=[{"name": "Set up job", "status": "completed", "conclusion": "success"},
+                                      {"name": "Wait until the UI build has a Mac", "status": "completed",
+                                       "conclusion": "failure"}]))
+        # Its annotation is wait_build.py's error line (the run's own cancel note is on the build, not on it).
+        api.answers[f"check-runs/{build['id'] + 1}/annotations"] = [
+            {"annotation_level": "failure", "title": "UI build", "message": "UI build ended cancelled, no runner: no test "
+             "ran here. The job \"UI build\" of this run says why; a build that got no runner is restarted with this job "
+             "(ui-requeue.yml)."}]
+        self.assertEqual(decide(api), requeue_no_runner.Decision(
+            True, "UI flow", REQUEUED, ("UI build", "Core and app tests hard (macOS)")))
+
+    def test_b_a_group_red_while_waiting_for_its_build_stops_the_restart(self):
+        # Derived (second review B3, M1, a documented limit): after "Re-run failed jobs" by hand, "UI build has a Mac" is
+        # carried over and the groups start beside their build; when that build then gets no runner, they end red in
+        # their step "Wait for the UI build" (wait_build.py done) after their first steps ran. The guard does not tell
+        # that step from a test: no automatic restart, a person re-runs (docs/TESTFLIGHT.md, B3). Rare: a build red with
+        # a Mac, a re-run by hand, and then no runner for the build.
+        api = Api(B)
+        api.answers["pulls/53"]["head"]["sha"] = api.run["head_sha"]
+        build = api.job("UI build")
+        at = "2026-11-30T15:08:00Z"
+        steps = [{"name": name, "status": "completed", "conclusion": "success", "started_at": at}
+                 for name in ("Set up job", "Note when the job started", "Select pinned Xcode",
+                              "Boot simulator (in the background)")]
+        steps += [{"name": "Wait for the UI build", "status": "completed", "conclusion": "failure", "started_at": at}]
+        api.jobs().append(dict(build, id=build["id"] + 2, conclusion="failure", runner_id=1000007001,
+                               name="UI device conditions [device app c6f6ade6a6e7 tests 6f058671700b]",
+                               runner_name="GitHub Actions 1000007001", labels=["xcode-27"], steps=steps))
+        found = decide(api)
+        self.assertFalse(found.requeue)
+        self.assertIn("after its steps had started", found.reason)
 
     def test_b_as_read_hours_later_it_is_outdated(self):
         self.assertEqual(decide(Api(B)).reason, "pull request #53 is at 7fa65648 now, this run tested 8ce5c6a8: an outdated "
@@ -190,6 +241,102 @@ class RealRunTests(unittest.TestCase):
         decision = decide(api)
         self.assertFalse(decision.requeue)
         self.assertIn(other["name"], decision.reason)
+
+    # Z77: the real error annotations of TestFlight's UI gate in run 46916890340 (Build 55, job 143655135341, read on
+    # 2.12.2026): GitHub's own note on the failed step, and contrast red for this app and its test code.
+    GATE_55 = [{"annotation_level": "failure", "title": "", "message": "Process completed with exit code 1."},
+               {"annotation_level": "failure", "title": "UI contrast", "message": "red for this app and this test code in "
+                "https://github.com/fuxinger/albumist-ios/actions/runs/46916890340/job/143646550677. A red test is never "
+                "re-run to green: fix it (the test or the app changes) and start a new run."}]
+    LOST_C = "UI flow / UI accessibility (small iPhone) [accessibility app 57820ccb7359 tests 06f73678da8f]"
+    S1 = ". With a red UI flow only a red that .github/ui-report-only.json covers may stand (Build 53, second review S1)."
+
+    @staticmethod
+    def gate_red(api, *errors):
+        """Derived from run C: its UI gate ran (since Build 53 also after a red UI flow) and is red with GitHub's note
+        and these errors (title, message) as ui_evidence.gate writes them."""
+        gate = api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)
+        gate.update(conclusion="failure", steps=[
+            {"name": "Set up job", "status": "completed", "conclusion": "success", "started_at": "2026-11-30T16:36:00Z"},
+            {"name": "UI groups green for this app and test code", "status": "completed", "conclusion": "failure",
+             "started_at": "2026-11-30T16:36:10Z"}])
+        api.answers[f"check-runs/{gate['id']}/annotations"] = RealRunTests.GATE_55[:1] + [
+            {"annotation_level": "failure", "title": title, "message": message} for title, message in errors]
+        return api
+
+    def test_c_z77_a_gate_red_only_for_the_jobs_without_a_mac_is_restarted(self):
+        # Run C as GitHub answered (accessibility without a runner), the smoke test green: the gate names only that group.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        self.gate_red(api, ("UI accessibility", "its job in this run ended cancelled without a green result; with a red UI "
+                            "flow a green of another run does not stand in for it (Build 53, second review S1)"))
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "TestFlight", REQUEUED, (self.LOST_C,)))
+        # Derived: the UI build got no runner instead, its groups were skipped, "UI build has a Mac" is red. The gate
+        # names the build, the job that waits for it and the groups without any result: all left so by the build.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        build = api.job("UI flow / UI build")
+        build.update(conclusion="cancelled", runner_id=0, steps=[])
+        api.answers[f"check-runs/{build['id']}/annotations"] = api.answers["check-runs/141948654836/annotations"]
+        for job in api.jobs():
+            if ui_evidence.JOB_NAME.search(job["name"]) and job["name"].startswith("UI flow / "):
+                job.update(conclusion="skipped", steps=[])
+        waits = f"UI flow / {requeue_no_runner.BUILD_STARTED}"
+        api.jobs().append({"id": build["id"] + 1, "name": waits, "status": "completed", "conclusion": "failure",
+                           "runner_id": 1000006999, "steps": [{"name": "Wait until the UI build has a Mac", "status": "completed",
+                                                               "conclusion": "failure", "started_at": "2026-11-30T15:00:00Z"}]})
+        api.answers[f"check-runs/{build['id'] + 1}/annotations"] = [
+            {"annotation_level": "failure", "title": "UI build", "message": "UI build ended cancelled, no runner"}]
+        self.gate_red(api, ("UI flow red", f"UI flow / UI build: cancelled in this run{self.S1}"),
+                      ("UI flow red", f"{waits}: failure in this run{self.S1}"),
+                      ("UI accessibility", "no green full result for this app and this test code"))
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "TestFlight", REQUEUED, ("UI flow / UI build",)))
+
+    def test_c_z77_a_gate_red_for_another_reason_is_not_restarted(self):
+        why = f"job {requeue_no_runner.TESTFLIGHT_UI_GATE} is red for more than the jobs without a runner ("
+        # Run C (accessibility without a runner) with the gate's real errors of Build 55, as if that red of contrast
+        # were older: after a restart the gate would be red again.
+        api = Api(C)
+        api.job("Release build smoke test (UI)")["conclusion"] = "success"
+        self.gate_red(api)
+        api.answers[f"check-runs/{api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)['id']}/annotations"] = self.GATE_55
+        decision = decide(api)
+        self.assertFalse(decision.requeue)
+        self.assertTrue(decision.reason.startswith(why + "UI contrast: red for this app and this test code in https://"),
+                        decision.reason)
+        # N2 (second review of Build 53, round 2): the big gate red for entries without the owner's release (its own
+        # text); the Release smoke test got no runner, accessibility green. Until Z77 this took a Mac for 25-30 min.
+        entry = {"test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch", "finding": "Z38", "since": "2026-12-02"}
+        with mock.patch.object(ui_evidence, "report_only_entries", return_value=[entry]):
+            unreleased = ui_evidence.report_only_notes(testers=True)[1]
+        self.assertEqual(len(unreleased), 1)
+        api = Api(C)
+        api.job(self.LOST_C)["conclusion"] = "success"
+        smoke = api.job("Release build smoke test (UI)")
+        smoke.update(steps=[], runner_id=0)
+        api.answers[f"check-runs/{smoke['id']}/annotations"] = api.answers["check-runs/141948654836/annotations"]
+        self.gate_red(api, ("UI report only before a build for testers", unreleased[0]))
+        decision = decide(api)
+        self.assertFalse(decision.requeue)
+        self.assertTrue(decision.reason.startswith(why + "UI report only before a build for testers: "), decision.reason)
+        # No error of its own (it stopped before it judged), or an error that names no job without a runner: unclear.
+        for errors in ((), (("UI flow red", f"UI flow: none of its jobs listed for run 46436899782{self.S1}"),),
+                       (("UI contrast", "its job in this run ended cancelled without a green result"),)):
+            with self.subTest(errors=errors):
+                api = Api(C)
+                api.job("Release build smoke test (UI)")["conclusion"] = "success"
+                self.assertFalse(decide(self.gate_red(api, *errors)).requeue)
+
+    def test_z77_the_gate_writes_the_errors_the_guard_reads(self):
+        # check_gate reads ui_evidence.gate's texts and the names testflight.yml gives the flows: a change there must
+        # change the guard too.
+        source, testflight = read(".github/scripts/ui_evidence.py"), read(".github/workflows/testflight.yml")
+        for text in (f'"error", "{requeue_no_runner.GATE_FLOW_RED}"', "{job['name']}: {ended} in this run",
+                     "{ui_red}: the job of group {g}, which this gate", f"{requeue_no_runner.GATE_NO_RESULT}{{planned[",
+                     f"{requeue_no_runner.GATE_NONE}{{mode}} result", "f\"UI {d['group']}\""):
+            self.assertIn(text, source)
+        for flow in requeue_no_runner.GATE_FLOWS:
+            self.assertIn(f'red=(--ui-red "{flow[:-len(" / ")]}")', testflight)
 
     def test_d_a_red_contrast_test_is_never_restarted(self):
         # PR #53 at 87828a0b: contrast red in "Run UI tests" (Z27). Nothing after the job list is read.
@@ -475,6 +622,146 @@ class RuleTests(unittest.TestCase):
             decide(api)
 
 
+class ReplacementRequeueTests(unittest.TestCase):
+    """Z28 (E30-30; ui_replace.py, ui.yml's jobs ui-watch and ui-replace): the restart after a replacement in the same
+    run. PR #74 as GitHub answered (no replacement then; ui-requeue.yml restarted it at 11:48:20), and derived: as it
+    would have ended with the replacement ui_replace.py hands on for exactly this job list (test_ui_replace.py).
+    ERGEBNIS-Z28.md 4.1 and 4.3: a job without a Mac whose group has a replacement with a started step in the same
+    attempt is done; a replacement counts as one of the two automatic starts; a replacement without a Mac goes the
+    old way; a red replacement keeps the run red."""
+
+    JOBS = "actions/runs/46866312711/attempts/{}/jobs"
+    START = "2026-12-02T11:18:40Z"  # ui-watch ended 11:18:20 (test_ui_replace.py); the Macs came at once (assumed)
+    WATCH = 143411900000
+
+    def with_replacement(self, results=None, lost=(), core_lost=False):
+        """Derived from PR #74: ui-watch (11:02:55-11:18:20) and a replacement for flow-full, contrast and flow-other
+        each, which ran like the same group's green job of the healthy run #79, or like contrast's red job of
+        46456160253 (results: group -> "failure"), or got no Mac itself (lost: ended 15 min later with GitHub's note).
+        core_lost: core-macos got no Mac either (10:58:34-11:13:34). The verdict ended after them: green when every
+        group is green, else red as read."""
+        api = Api(PR74, folder=Z28)
+        answer = api.answers[self.JOBS.format(1)]
+        jobs = answer["jobs"]
+        note = api.answers[f"check-runs/{LOST_74['contrast']}/annotations"]
+        for n, (group, job_id) in enumerate(LOST_74.items()):
+            own = next(job for job in jobs if job["id"] == job_id)
+            new_id = 143420000001 + n
+            if group in lost:
+                job = dict(copy.deepcopy(own), id=new_id, created_at="2026-12-02T11:18:21Z",
+                           started_at="2026-12-02T11:18:21Z", completed_at="2026-12-02T11:33:22Z")
+                api.answers[f"check-runs/{new_id}/annotations"] = copy.deepcopy(note)
+            elif (results or {}).get(group) == "failure":
+                job = replacement(own, job_by_id(fixture(D), 142040329736), self.START, new_id)
+            else:
+                job = replacement(own, job_by_id(load_doc(Z28, PR79), GREEN_79[group]), self.START, new_id)
+            jobs.append(job)
+        jobs.append(watcher(46866312711, "2026-12-02T11:02:55Z", "2026-12-02T11:18:20Z", job_id=self.WATCH))
+        if core_lost:
+            core = next(job for job in jobs if job["name"].startswith("Core and app tests hard (macOS)"))
+            core.update(conclusion="cancelled", runner_id=0, runner_name="", started_at=core["created_at"],
+                        completed_at="2026-12-02T11:13:34Z", steps=[])
+            api.answers[f"check-runs/{core['id']}/annotations"] = copy.deepcopy(note)
+        if not (lost or results or core_lost):
+            next(job for job in jobs if job["name"] == "UI verdict (full)")["conclusion"] = "success"
+        answer["total_count"] = len(jobs)
+        return api
+
+    def test_pr74_as_github_answered_restarts_the_three_groups(self):
+        self.assertEqual(decide(Api(PR74, folder=Z28)), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (FF, C74, FO)))
+
+    def test_every_group_replaced_is_no_restart(self):
+        api = self.with_replacement()
+        self.assertEqual(decide(api), requeue_no_runner.Decision(
+            False, "UI flow", f"every job without a runner was replaced in this run ({FF}; {C74}; {FO}): "
+                              "UI_LOST_REPLACED (ui.yml, ui-replace)"))
+        # Decided before the pull request and the newer runs are read.
+        self.assertEqual(api.paths(), ["actions/runs/46866312711", self.JOBS.format(1)]
+                         + [f"check-runs/{job_id}/annotations" for job_id in LOST_74.values()])
+
+    def test_a_replacement_without_a_mac_goes_the_old_way(self):
+        # Its group is restarted with "Re-run failed jobs": in attempt 2 the group's own job in ui runs (ui-replace
+        # runs in attempt 1 only). The restart also runs the replaced groups' own jobs again (it takes every cancelled
+        # job): Decision.replaced names them for the counted line.
+        api = self.with_replacement(lost=("contrast",))
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (C74,), (FF, FO)))
+
+    def test_a_red_replacement_blocks(self):
+        api = self.with_replacement(results={"contrast": "failure"})
+        self.assertEqual(decide(api), requeue_no_runner.Decision(
+            False, "UI flow", f"job {C74} is failure after its steps had started: a red test or build is never re-run "
+                              "until green"))
+
+    def test_core_macos_without_a_mac_is_restarted_after_a_replacement(self):
+        api = self.with_replacement(core_lost=True)
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CORE74,), (FF, C74, FO)))
+
+    def test_a_red_watcher_does_not_block(self):
+        # Derived: ui-watch ended red (its checkout did not arrive), so nothing was replaced. It only reads the run
+        # (WATCHED, MACHINERY_STEPS): the three groups are restarted as before.
+        api = Api(PR74, folder=Z28)
+        answer = api.answers[self.JOBS.format(1)]
+        watch = watcher(46866312711, "2026-12-02T11:02:55Z", "2026-12-02T11:03:30Z", "skipped", self.WATCH)
+        watch["conclusion"] = "failure"
+        watch["steps"][1]["conclusion"] = "failure"
+        answer["jobs"].append(watch)
+        answer["total_count"] += 1
+        api.answers[f"check-runs/{self.WATCH}/annotations"] = [
+            {"annotation_level": "failure", "title": "", "message": "Process completed with exit code 1."}]
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (FF, C74, FO)))
+        self.assertTrue(earlier_attempts.is_machinery(ui_replace.WATCH_STEP))
+
+    def test_after_a_replacement_only_attempt_1_is_restarted(self):
+        # Derived: attempt 1 as in test_a_replacement_without_a_mac_goes_the_old_way, restarted; in attempt 2 the
+        # replaced groups' own jobs ran green, ui-replace was skipped (attempt 2), and GitHub gave contrast's own job
+        # no Mac again. With the replacement that would be a third start: refused.
+        api = self.with_replacement(lost=("contrast",))
+        second = copy.deepcopy(api.answers[self.JOBS.format(1)])
+        note = api.answers[f"check-runs/{LOST_74['contrast']}/annotations"]
+        healthy = load_doc(Z28, PR79)
+        for n, job in enumerate(second["jobs"]):
+            if job["id"] in (LOST_74["flow-full"], LOST_74["flow-other"]):
+                group = "flow-full" if job["id"] == LOST_74["flow-full"] else "flow-other"
+                second["jobs"][n] = replacement(job, job_by_id(healthy, GREEN_79[group]), "2026-12-02T11:49:00Z",
+                                                143440000000 + n, attempt=2)
+            elif job["id"] == LOST_74["contrast"]:
+                job.update(id=143440000000 + n, run_attempt=2, created_at="2026-12-02T11:48:40Z",
+                           started_at="2026-12-02T11:48:40Z", completed_at="2026-12-02T12:03:41Z")
+                api.answers[f"check-runs/{job['id']}/annotations"] = copy.deepcopy(note)
+            elif job["id"] == 143420000002:  # contrast's replacement: skipped in attempt 2, listed unexpanded
+                second["jobs"][n] = dict(job, id=143440000000 + n, run_attempt=2, status="completed", conclusion="skipped",
+                                         name="UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests "
+                                              "${{ matrix.tests }}]", runner_id=None, runner_name=None, steps=[])
+            elif job["name"] == "UI verdict (full)":
+                job.update(id=143440000000 + n, run_attempt=2)
+                api.answers[f"check-runs/{job['id']}/annotations"] = copy.deepcopy(
+                    api.answers["check-runs/143436087982/annotations"])
+        api.answers[self.JOBS.format(2)] = second
+        api.run["run_attempt"] = 2
+        self.assertEqual(decide(api, 2), requeue_no_runner.Decision(
+            False, "UI flow", "attempt 2 after a replacement in attempt 1 (ui-replace): at most 2 automatic starts per "
+                              "run, a replacement counts as one"))
+
+    def test_pr75_the_build_without_a_mac_is_restarted_as_before(self):
+        # The UI build is never replaced (ui-watch needs it green): ui-requeue.yml restarted the run at 09:57:15.
+        self.assertEqual(decide(Api(PR75, folder=Z28)), requeue_no_runner.Decision(True, "UI flow", REQUEUED, ("UI build",)))
+        # As read hours later, newer runs of its branch replace it: an outdated state is never restarted.
+        self.assertEqual(decide(Api(PR75, as_read=True, folder=Z28)).reason,
+                         "run 46889634897 of this workflow is newer and replaces this one; a restart would join the "
+                         "concurrency group again and could push it out")
+
+    def test_the_counted_line_names_the_groups_run_again(self):
+        status, lines, summary, sent = MainTests.main(self, self.with_replacement(lost=("contrast",)))
+        self.assertEqual(status, 0)
+        self.assertEqual(lines[0], f"RUNNER_NOT_ACQUIRED_REQUEUE UI flow run 46866312711 attempt 1: {C74} (also again, as "
+                                   f"Re-run failed jobs takes every cancelled job: {FF}; {FO}, replaced in this run)")
+        self.assertEqual(sent, ["actions/runs/46866312711/rerun-failed-jobs"])
+        status, lines, _, sent = MainTests.main(self, self.with_replacement())
+        self.assertTrue(lines[0].startswith("NO_REQUEUE UI flow run 46866312711 attempt 1: every job without a runner was "
+                                            "replaced in this run"), lines[0])
+        self.assertEqual((status, sent), (0, []))
+
+
 class MainTests(unittest.TestCase):
     """The lines that count, the summary and the one POST."""
 
@@ -621,6 +908,12 @@ class WorkflowTests(unittest.TestCase):
                     names[f"UI verdict ({value})"] = block
             for verdict in watched.verdicts:
                 with self.subTest(workflow=path, job=verdict):
+                    caller, _, inner = verdict.rpartition(" / ")
+                    if caller:  # a job of ui.yml as a called workflow (TestFlight): "<caller> / <job of ui.yml>"
+                        self.assertIn(caller, names)
+                        self.assertIn("uses: ./.github/workflows/ui.yml", names[caller])
+                        self.assertIn(inner, requeue_no_runner.WATCHED[".github/workflows/ui.yml"].verdicts)
+                        continue
                     self.assertIn(verdict, names)
                     self.assertRegex(names[verdict], r"\n    runs-on: ubuntu-")
         ui = requeue_no_runner.WATCHED[".github/workflows/ui.yml"].verdicts

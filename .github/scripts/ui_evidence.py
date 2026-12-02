@@ -1,11 +1,13 @@
 """Which UI groups have to run, and whether every group is green for exactly this app and its own
 test code (the owner's rule of 17.11.).
 
-  python3 .github/scripts/ui_evidence.py plan --groups auto|all|"device contrast" [--quick]
+  python3 .github/scripts/ui_evidence.py plan --groups auto|all|"device contrast"|"auto flow-full contrast" [--quick]
       For ui.yml: writes the job matrix of the groups that run (`matrix`, `count`) to
       $GITHUB_OUTPUT and a table to the job summary. "auto" runs every group that has no usable
       green result for this app fingerprint and its test fingerprint (ui_groups.py); "all" runs
-      every group; names run those groups (also when they have a result).
+      every group; names run those groups (also when they have a result); "auto" with names
+      runs those of the named groups that "auto" would run (E30-33 (1), P1: the small gate of
+      the daily build takes over a green of exactly this state instead of a second sample).
   python3 .github/scripts/ui_evidence.py gate [--quick] [--groups "flow-full contrast"]
       For testflight.yml before the upload (always full) and the "UI verdict" job of ui.yml:
       exits 1 unless every group's evidence holds (below). Writes `text=<one line>` (for the tag
@@ -63,9 +65,10 @@ GitHub's run list would need a token that can write from the test runs; not done
     before a cancel) or a failing UI_VERDICT; or the job was cancelled after its full time
     limit. A log GitHub no longer has is red: it deletes logs (HTTP 404, 410) with the run or
     earlier, and such a red then stays until the app or the test changes; the gate names it
-    ("log gone"). A log read that fails otherwise (the API did not answer three times) is no
-    verdict, like an unreadable run list: `plan` runs every group and `gate` fails with "re-run
-    this job", never a red that no test showed (review P5-08 d).
+    ("log gone"). So is an empty log (blanks only, A103 B-R1-06, 2.12.2026). A log read that
+    fails otherwise (the API did not answer three times) is no verdict, like an unreadable run
+    list: `plan` runs every group and `gate` fails with "re-run this job", never a red that no
+    test showed (review P5-08 d).
   - no result: the step never started (a simulator that did not boot, a download, the
     toolchain, a run cancelled before it); a job still running; a cancel or a lost runner while
     the tests ran with nothing failed in the log (ui-supersede.yml cancels the waiting or
@@ -134,6 +137,10 @@ MAX_CALLS = 300
 # groups with "after_core" in ui-late after core-macos (A74, 30.11.2026; plan below).
 MAC_GROUPS = 4
 TEST_STEP = "Run UI tests"
+# The steps of a group job (ui.yml: ui, ui-late, ui-replace) that may fail without failing it: continue-on-error, and the
+# retry record has its second try (test_ui_evidence.py compares them with ui.yml). Z76 does not count them (other_failed).
+MAY_FAIL_STEPS = frozenset({"Upload video of the sorting show", "Upload test output",
+                            "Keep the retry record for the run summary"})
 # The stress pass (ui-stress.yml; the owner's decision of 20.11.2026, 17:20: it runs once before
 # the merge and TestFlight takes its green by content). Its job carries the evidence key like a
 # group job, as the pseudo group "stress-<photos>-<minutes>": the app fingerprint and a stress
@@ -160,6 +167,8 @@ MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
 # timeout-minutes of ui.yml's group jobs (test_workflows.py checks it): a job that did not
 # succeed after running this long was stopped by its time limit, which is red (a hang), log or not.
 GROUP_TIMEOUT_MINUTES = 150
+# The artifacts of ui.yml's job ui-replace carry this after the group's name (Z28; ui_replace.ARTIFACT_SUFFIX).
+REPLACEMENT_SUFFIX = "-replacement"
 # Of the calls, this many are kept for the logs of reds and the annotations of reused greens:
 # runs that only hold older test code of this app are read only while more are left.
 RESERVED_CALLS = 60
@@ -171,11 +180,12 @@ RESERVED_CALLS = 60
 # cancel or a lost runner in the middle of the tests with nothing failed yet: no result (since
 # ui-supersede.yml a newer push to a pull request cancels the UI runs of its older commits, also
 # running ones; the result of an outdated commit is then simply missing). A log GitHub no longer
-# has (HTTP 404, 410) counts as red, so such a red stays until the app or the test changes; a log
-# the API did not answer for is no verdict (log_reader).
+# has (HTTP 404, 410) or an empty one (present) counts as red, so such a red stays until the app or the test changes;
+# a log the API did not answer for is no verdict (log_reader).
 RESULT_LINE = re.compile(r"^(?:\ufeff)?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?UI_RESULT (\S+) (pass|fail|infra)\s*$", re.M)
 RED_IN_LOG = re.compile(r"Test Case '-\[[^\]]+\]' failed|UI_LIVE .*: error: -\[|UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red"
                         r"|has exceeded the maximum execution time")
+FAILED_PASS = re.compile(r"UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red")
 
 
 class ApiError(Exception):
@@ -303,6 +313,13 @@ def red_in_log(log: str | None, group: str) -> bool:
     verdicts = [v for g, v in RESULT_LINE.findall(log) if g == group]
     if verdicts:
         return verdicts[-1] == "fail"
+    # A pass ui_tests.py judged machinery ("UI_VERDICT <group> <pass>: retry") runs once more; the
+    # failures it echoed are no result. Only its fail verdicts count before the last such line
+    # (job 142475965033: cancelled in the repeat after a late launch, "no test found a problem").
+    retries = [m.end() for m in re.finditer(rf"^(?:\ufeff)?(?:\d{{4}}-\d\d-\d\dT[\d:.]+Z )?UI_VERDICT "
+                                            rf"{re.escape(group)} \S+: retry\b.*$", log, re.M)]
+    if retries:
+        return bool(FAILED_PASS.search(log[:retries[-1]]) or RED_IN_LOG.search(log[retries[-1]:]))
     return bool(RED_IN_LOG.search(log))
 
 
@@ -339,15 +356,22 @@ def ended_lately(job: dict, now: datetime | None = None, minutes: int = LOG_LATE
     return (now or datetime.now(timezone.utc)) - end < timedelta(minutes=minutes)
 
 
+def present(text: str | None) -> str | None:
+    """`text`, or None when it holds nothing but blanks and byte order marks: an empty log shows no test result, so it
+    counts as one GitHub no longer has (red, "gone"), also as the output a job kept (A103, reviewer A, B-R1-06,
+    2.12.2026; before, it was no result and the red left the history)."""
+    return text if text is not None and text.replace("\ufeff", "").strip() else None
+
+
 def late_log(logs, job: dict):
-    """The log of `job`, asked for again while it ended lately and GitHub has none yet."""
-    text = logs(job.get("id"))
+    """The log of `job`, asked for again while it ended lately and GitHub has none yet (or an empty one)."""
+    text = present(logs(job.get("id")))
     while text is None and late_tries_left[0] > 0 and ended_lately(job):
         late_tries_left[0] -= 1
         print(f"UI_EVIDENCE log of job {job.get('id')} not there yet (ended {job.get('completed_at')}), "
               f"asking again in {LOG_LATE_WAIT} s ({late_tries_left[0]} tries left)", flush=True)
         time.sleep(LOG_LATE_WAIT)
-        text = logs(job.get("id"))
+        text = present(logs(job.get("id")))
     return text
 
 
@@ -370,7 +394,7 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 # at the same place without a proven app fault is switched within an hour to "report only,
 # counted" by the strand itself, with a line in the findings, and investigated on; after the fix
 # the entry goes and the test is hard again. Real app faults always block. An entry names one test,
-# its exact failure text (at least REPORT_ONLY_MIN characters) and the two jobs it failed in.
+# its exact failure text (at least REPORT_ONLY_MIN characters) and the two jobs it failed in (both checked, REPORT_ONLY_PROOF).
 # Simplified after the second review (round 2 found a false green): every line of the log is
 # allowed only when it is one of these, otherwise the job stays red:
 #   - a line of a listed test: started, passed, failed, skipped, or its error line whose text is
@@ -380,6 +404,15 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 #   - any line that ui_tests.py does not count as real (ui_tests.REAL), and is no crash report,
 #     no XCTest restart and no hang.
 # Every failed test needs at least one listed error line, and no test may start and never end.
+# A red that no failed test shows stays red too (A103, reviewer A, Ü1, 2.12.2026: a new finding of the Main Thread
+# Checker beside a listed failure counted as reported): a line of ui_tests.py that marks one (REPORT_ONLY_RED_MARK:
+# a red quality gate, a cut report, a SwiftUI navigation error, a pass stopped at the job's deadline), and the verdict
+# line of any pass but a green one or a "retry" that its allowed repeat replaced (REPEAT_OF) whose reasons are not all
+# explained (verdict_explained): only the reasons of the lines checked one by one (REPORT_ONLY_REASONS) and the result
+# bundle's text of a failure that the log shows on a listed entry's error line. So a verdict without reasons, an
+# unreadable result bundle and reasons over several lines stay red. A job without a line UI_RESULT of its group (a
+# cancel, a runner lost, ui_tests.py stopped) gives no result after listed failures only, not "reported"; without
+# an entry it stays red (results; second review of Ü1: S1, M1-M4, K2; round 2: N4).
 # Owner's decision of 1.12.2026 (E30-15, point 13): an entry holds REPORT_ONLY_DAYS calendar days
 # counting its date (`since`, which starts with YYYY-MM-DD; none before it); then its test is hard again, unless the
 # owner extended it (`extended_until` YYYY-MM-DD, with `extended_by`: his words and their date). An
@@ -394,10 +427,33 @@ REPORT_ONLY_DATE = re.compile(r"^(\d{4})-(\d\d)-(\d\d)\b")
 REPORT_ONLY_TEST = re.compile(r"^\w+/\w+$")
 REPORT_ONLY_PREFIX = re.compile(r"^(?:failed - |Failed to launch <[^<>]*> )?")
 REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_HANG\b(?!_)")
+# At the start of a line of ui_tests.py (GitHub's job log shows its "::error ...::" as "##[error]", without the title;
+# a workflow's script, which the job log also shows, never starts a line with these). The deadline line (run_pass)
+# marks a pass stopped before all its tests ran (second review of Ü1, M1).
+REPORT_ONLY_RED_MARK = re.compile(r"^(?:UI_QUALITY_GATE \S+ red\b|UI_REPORT_CUT\b|(?:::error::|##\[error\])SwiftUI navigation warning"
+                                  r"|(?:::error title=UI [^:]*::|##\[error\])The \S+ pass did not end before the job's deadline)")
+# "UI_VERDICT <group> <pass>: <verdict> (<reasons>)" (ui_tests.py run_phase, contrast_phase), the reasons joined by
+# "; ". A line that starts so (VERDICT_START) but does not end its reasons on the same line (a message over several
+# lines) is not read (M2). Not verdicts: "UI_VERDICT retry skipped: ...", "UI_VERDICT retry impossible: ...".
+VERDICT_START = re.compile(r"^UI_VERDICT \S+ (first|retry|contrast|contrast-retry): (\w+)")
+VERDICT_LINE = re.compile(r"^UI_VERDICT \S+ (first|retry|contrast|contrast-retry): (\w+)(?: \((.*)\))?$")
+# The repeat of a pass whose verdict was "retry" (ui_tests.run_phase): its verdict replaces that one (M3).
+REPEAT_OF = {"first": "retry", "contrast": "contrast-retry"}
+# The reasons of a red pass that the lines checked one by one explain (labels of ui_tests.REAL).
+REPORT_ONLY_REASONS = frozenset({"an error was recorded", "a test failed", "a test suite failed", "failures counted",
+                                 "accessibility finding"})
+# ui_tests.bundle_findings keeps this many characters of a failure message ("result bundle: <text>").
+REPORT_ONLY_BUNDLE_CUT = 200
 REPORT_ONLY_SUMMARY = re.compile(r"^Test Suite '[^']*' failed\b|^\s*Executed \d+ tests?, with [1-9]\d* failures? \(")
 GITHUB_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
 CASE_LINE = re.compile(r"^Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)\b")
 ERROR_LINE = re.compile(r"^\S*:\d*:? error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$")
+# A103, reviewer A, B-R3-05 2 (2.12.2026): an entry covers only while each job it names (`jobs`) failed in exactly its
+# test, as XCTest's line for it in the job's log shows ("Test Case '-[AlbumistUITests.<Class> <test>]' failed", also as
+# UI_LIVE). Each log is read once per call of results() (proven); one that is gone, empty or not readable proves nothing:
+# the entry covers nothing and its test is hard. Not the text: a new text at the same place is covered once listed (the
+# owner's rule of 29.11.); the 7 days and the release for testers bound it.
+REPORT_ONLY_PROOF = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' failed\b")
 
 
 def report_only_date(text) -> date | None:
@@ -498,12 +554,21 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
     failed: set[str] = set()
     explained: set[str] = set()
     a11y_lines: list[str] = []
+    verdicts: list[tuple[str, str, str | None]] = []
     for raw in log.splitlines():
-        line = GITHUB_STAMP.sub("", raw).strip()
-        if line.startswith("UI_LIVE "):
+        body = GITHUB_STAMP.sub("", raw)
+        line = body.strip()
+        live = line.startswith("UI_LIVE ")
+        if live:
             line = line[len("UI_LIVE "):].strip()
-        if REPORT_ONLY_ALWAYS_RED.search(line):
+        if REPORT_ONLY_ALWAYS_RED.search(line) or REPORT_ONLY_RED_MARK.match(line):
             return []
+        if start := VERDICT_START.match(line):
+            verdict = VERDICT_LINE.match(line)
+            if verdict:  # checked below, once the listed failures are known
+                verdicts.append((verdict.group(1), verdict.group(2), verdict.group(3)))
+            elif start.group(2) != "pass":
+                return []  # its reasons go on over more lines (M2)
         if case := CASE_LINE.match(line):
             module, test, state = case.group(1), f"{case.group(2)}/{case.group(3)}", case.group(4)
             if module != ui_tests.TARGET:
@@ -523,6 +588,9 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
             module, test, message = error.group(1), f"{error.group(2)}/{error.group(3)}", error.group(4).rstrip()
             rest = REPORT_ONLY_PREFIX.sub("", message, count=1)
             hit = next((e for e in entries if e["test"] == test and rest == e["failure"].strip()), None)
+            if (hit is None and live and module == ui_tests.TARGET and len(body.strip("\r\n")) >= len("UI_LIVE ") + ui_tests.LIVE_CUT
+                    and len(rest) >= REPORT_ONLY_MIN and any(e["test"] == test and e["failure"].strip().startswith(rest) for e in entries)):
+                continue  # its copy at once, cut after ui_tests.LIVE_CUT characters; the pass's whole line decides (M4)
             if module != ui_tests.TARGET or hit is None:
                 return []
             explained.add(test)
@@ -539,7 +607,41 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
     allowed = {str(a).strip() for e in used for a in e.get("a11y_fail", [])}
     if running or not failed or failed != explained or any(a not in allowed for a in a11y_lines):
         return []
+    failures = [e["failure"].strip() for e in used]
+    for index, (label, state, reasons) in enumerate(verdicts):
+        if state == "pass" or (state == "retry" and any(later == REPEAT_OF.get(label) for later, _, _ in verdicts[index + 1:])):
+            continue  # green, or the allowed repeat ran and its verdict decides (docs/TESTFLIGHT.md, "Erlaubte Wiederholungen")
+        if not verdict_explained(reasons, failures):
+            return []
     return used
+
+
+def failed_tests(log: str) -> set[str]:
+    """The tests (Class/test of the UI test target) whose failure a job log shows (REPORT_ONLY_PROOF)."""
+    import ui_tests
+    return {f"{cls}/{test}" for module, cls, test in REPORT_ONLY_PROOF.findall(log) if module == ui_tests.TARGET}
+
+
+def verdict_explained(reasons: str | None, failures: list[str]) -> bool:
+    """Whether every reason of a pass's red verdict line (`reasons`, joined by "; " as ui_tests.py prints them) is one
+    that the lines reported_only checks one by one explain (REPORT_ONLY_REASONS) or the result bundle's text of one of
+    `failures` (the listed failures of the log), after nothing or one of XCTest's prefixes, or its first
+    REPORT_ONLY_BUNDLE_CUT characters; blanks at either end do not count (K2). No reasons, any other reason, an
+    unreadable bundle or a bundle failure without a message: False (the job stays red)."""
+    if not reasons:
+        return False
+    parts = re.split(r"; (?=result bundle\b)", reasons)
+    general = [] if parts[0].startswith("result bundle") else parts.pop(0).split("; ")
+    if any(reason not in REPORT_ONLY_REASONS for reason in general):
+        return False
+    for part in parts:
+        if not part.startswith("result bundle: "):
+            return False  # "result bundle not readable (...)"
+        text = part[len("result bundle: "):]
+        core = REPORT_ONLY_PREFIX.sub("", text.strip(), count=1)
+        if not core or not any(core == f or (len(text) >= REPORT_ONLY_BUNDLE_CUT and f.startswith(core)) for f in failures):
+            return False
+    return True
 
 
 def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | None = None) -> str | None:
@@ -547,15 +649,23 @@ def kept_log(job: dict, group: str, folder: str | None = None, run_id: str | Non
     (ui.yml, step "Upload test output"), downloaded by this run's verdict into `folder`
     (UI_KEPT_LOGS). Only for a job of this run (GITHUB_RUN_ID): GitHub stored no job log for
     accessibility job 141173061519 although the job kept its records (Z13, 29.11.). None when
-    there is no such file."""
+    there is no such file, or it is empty (present)."""
     folder = os.environ.get("UI_KEPT_LOGS", "") if folder is None else folder
     run_id = os.environ.get("GITHUB_RUN_ID", "") if run_id is None else run_id
     if not folder or not run_id or str(job.get("run_id")) != str(run_id):
         return None
-    path = os.path.join(folder, f"ui-out-{group}-attempt-{job.get('run_attempt') or 1}", "ui-tests-out.txt")
+    # The job ui-replace (Z28, ui_replace.py) keeps its output as ui-out-<group>-replacement-attempt-<n>: a group it
+    # replaced has no other job that ran in that attempt. Both there: whose is whose cannot be told, none is read
+    # (a red stays red).
+    attempt = job.get("run_attempt") or 1
+    paths = [os.path.join(folder, f"ui-out-{group}{suffix}-attempt-{attempt}", "ui-tests-out.txt")
+             for suffix in ("", REPLACEMENT_SUFFIX)]
+    found = [path for path in paths if os.path.isfile(path)]
+    if len(found) != 1:
+        return None
     try:
-        with open(path, encoding="utf-8", errors="replace") as file:
-            return file.read()
+        with open(found[0], encoding="utf-8", errors="replace") as file:
+            return present(file.read())
     except OSError:
         return None
 
@@ -567,12 +677,37 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
     entry still holds on `now`'s day (report_only_split)."""
     found, seen = [], set()
     holding: list[dict] | None = None  # the entries that hold on now's day, read at the first red
+    failed_in: dict = {}  # job id -> the tests its log shows failed (none when not readable), read once (proven)
 
-    def covering(text: str) -> list[dict]:
+    def proven(entry: dict) -> bool:
+        """Whether each job `entry` names failed in exactly its test (REPORT_ONLY_PROOF)."""
+        for job_id in entry["jobs"]:
+            if type(job_id) is int and job_id not in failed_in:
+                try:
+                    text = present(logs(job_id))
+                except CoverageError:
+                    raise
+                except ApiError:
+                    text = None
+                failed_in[job_id] = failed_tests(text) if text else set()
+            if entry["test"] not in failed_in.get(job_id, ()):
+                print(earlier_attempts.command("warning", "UI report only not proven", f"{entry['test']} ({entry['finding']}): "
+                                               f"the log of job {job_id} does not show this test failed, or is not readable; "
+                                               "the entry covers nothing, its test is hard (.github/ui-report-only.json)"))
+                return False
+        return True
+
+    def covering(text: str, job_id) -> list[dict]:
         nonlocal holding
         if holding is None:
             holding = report_only_split(report_only_entries(), now)[0]
-        return reported_only(text, holding)
+        covered = reported_only(text, holding)
+        if covered:
+            failed_in.setdefault(job_id, failed_tests(text))  # the job's own log, when an entry names it
+        while unproven := [e for e in covered if not proven(e)]:  # they cover nothing; may the others cover all?
+            holding = [e for e in holding if e not in unproven]
+            covered = reported_only(text, holding)
+        return covered
 
     for run, jobs in runs_and_jobs:
         for job in jobs:
@@ -597,9 +732,15 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
                 elif not red_in_log(text, "stress" if stress else match.group(1)):
                     result = "none"  # stopped during the tests without a test result (a cancel)
-                elif not stress and (covered := covering(text)):
-                    result = "reported"
-                    log_state = "reported only: " + "; ".join(f"{e['test']} ({e['finding']})" for e in covered)
+                elif not stress and (covered := covering(text, job.get("id"))):
+                    if any(g == match.group(1) for g, _ in RESULT_LINE.findall(text)):
+                        result = "reported"
+                        log_state = "reported only: " + "; ".join(f"{e['test']} ({e['finding']})" for e in covered)
+                    else:
+                        # Stopped after listed failures, before its own verdict (a cancel, a runner lost, ui_tests.py
+                        # stopped): the tests after them never ran. No result instead of "reported"; without the
+                        # entry it is red (second review of Ü1, S1 and N4; red here would hold the key for good).
+                        result, log_state = "none", "stopped before its verdict, after listed failures only"
             found.append({
                 "group": match.group(1), "app": match.group(2), "tests": match.group(3),
                 "result": result, "conclusion": job.get("conclusion"), "log": log_state,
@@ -607,6 +748,7 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
                 "url": job.get("html_url", ""), "run_id": run.get("id"), "run_number": run.get("run_number"),
                 "attempt": job.get("run_attempt", 1), "workflow": run.get("path", "").rsplit("/", 1)[-1],
                 "event": run.get("event", ""), "sha": tested_sha(run) or run.get("head_sha", ""),
+                "failed_steps": earlier_attempts.failed_steps(job),  # gate --ui-red, Z76
             })
     return found
 
@@ -637,12 +779,32 @@ def _stamp(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def listed_count(answer: dict, what: str) -> int:
+    """The total_count of a list's first page (AP1-NEU-01, A103 reviewer A, 2.12.2026): a whole number, else the list is
+    not readable (ApiError, as when the API does not answer: `plan` runs every group, `gate` fails); before, a missing
+    one counted as 0 and the list as complete. complete() checks the pages against it."""
+    total = answer.get("total_count")
+    if type(total) is not int or total < 0:
+        raise ApiError(f"{what}: no total_count ({total!r})")
+    return total
+
+
+def complete(found: dict, total: int, what: str) -> list:
+    """The items of `found` (by id, so an item a page repeats counts once) when there are at least `total`, the count of
+    the first page. A run or job added while the pages are read moves the later pages: an item comes twice, none is
+    left out, and the count grows; neither stops the reading (in `plan` that would run every group, about 187 Mac
+    minutes). Fewer means one was missed (deleted while reading): not readable (AP1-NEU-01, A103 reviewer A)."""
+    if len(found) < total:
+        raise ApiError(f"{what}: {len(found)} of {total} listed")
+    return list(found.values())
+
+
 def list_runs(call, workflow: str, start: datetime, end: datetime) -> list[dict]:
     """Every run of `workflow` created in [start, end]; a range that holds more than the API
     lists for one filter is split in two (C: never a lock-out by volume)."""
     created = f"{_stamp(start)}..{_stamp(end)}"
     answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=1, created=created)
-    total = answer.get("total_count", 0)
+    total = listed_count(answer, f"runs of {workflow} created {created}")
     if total > MAX_LISTED:
         if end - start < timedelta(seconds=2):
             raise CoverageError(f"{total} runs of {workflow} created within one second")
@@ -655,20 +817,20 @@ def list_runs(call, workflow: str, start: datetime, end: datetime) -> list[dict]
         page += 1
         answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=page, created=created)
         found.update({r["id"]: r for r in answer.get("workflow_runs", [])})
-    return list(found.values())
+    return complete(found, total, f"runs of {workflow} created {created}")
 
 
 def job_list(call, run: dict) -> list[dict]:
-    """The jobs of every attempt of a run. Each run is read once per invocation (runs are kept by
+    """The jobs of every attempt of a run, each once (complete). Each run is read once per invocation (runs are kept by
     id), and only when its commit may have this app: that is what keeps the calls in budget."""
-    jobs, page = [], 1
-    while True:
-        answer = call(f"actions/runs/{run['id']}/jobs", filter="all", per_page=100, page=page)
-        jobs += answer.get("jobs", [])
-        if len(jobs) >= answer.get("total_count", 0) or not answer.get("jobs"):
-            break
+    what = f"jobs of run {run['id']}"
+    answer = call(f"actions/runs/{run['id']}/jobs", filter="all", per_page=100, page=1)
+    total, found, page = listed_count(answer, what), {j.get("id"): j for j in answer.get("jobs", [])}, 1
+    while len(found) < total and answer.get("jobs"):
         page += 1
-    return jobs
+        answer = call(f"actions/runs/{run['id']}/jobs", filter="all", per_page=100, page=page)
+        found.update({j.get("id"): j for j in answer.get("jobs", [])})
+    return complete(found, total, what)
 
 
 def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
@@ -1045,12 +1207,16 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     fps = groups.fingerprints(quick)
     words = choice.split()
     unknown = [w for w in words if w not in names + ["auto", "all"]]
-    if unknown or (len(words) > 1 and set(words) & {"auto", "all"}):
-        print(f"::error title=UI groups::unknown choice {choice!r}; use auto, all or some of: {' '.join(names)}")
+    # "auto" may come first, followed by names (E30-33 (1), P1, Fuchs 2.12.2026: of the small gate's groups only those
+    # without a usable green for exactly this app and test code); "all" only alone.
+    if unknown or words.count("auto") + words.count("all") > 1 or "auto" in words[1:] or ("all" in words and len(words) > 1):
+        print(f"::error title=UI groups::unknown choice {choice!r}; use auto, all, some of: {' '.join(names)}, "
+              "or auto followed by some of them")
         return 1
+    only = words[1:] if words[:1] == ["auto"] else []
     decisions, note = None, ""
     mode = "quick" if quick else "full"
-    if words in ([], ["auto"]):
+    if words[:1] in ([], ["auto"]):
         verifier = verifier or Verifier()
         call = counted(call or api)
         try:
@@ -1063,12 +1229,12 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                       "(call budget); their reds are not listed")
             if core_tests:
                 core = decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
-            decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names]
+            decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names if not only or n in only]
             run = [d["group"] for d in decisions if d["state"] != "green"]
             decisions += smoke_red(app, groups, entries, verifier)
         except (ApiError, KeyError) as error:
-            run, core = names, None
-            note = f"Earlier results not readable completely ({error}): every group runs."
+            run, core = [n for n in names if not only or n in only], None
+            note = f"Earlier results not readable completely ({error}): every {'named ' if only else ''}group runs."
             if isinstance(error, CoverageError):
                 note += f" More runs of this app and test code than one call budget reads (MAX_CALLS {MAX_CALLS}): the gate will fail the same way."
             print(f"::warning title=UI groups::{note}")
@@ -1123,7 +1289,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     if later:
         md += ["", f"After CI's macOS job, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
                "at once)."]
-    left = [n for n in names if n not in run and n not in not_here]
+    left = [n for n in names if n not in run and n not in not_here and (not only or n in only)]
     if not_here:
         md += ["", f"Not in a pull request's run: {', '.join(not_here)} (runs before every upload, at night on "
                "main and by hand)."]
@@ -1132,6 +1298,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                "of a TestFlight run checks that again)."]
     elif left:
         md += ["", f"Not chosen: {', '.join(left)}."]
+    if only and len(set(only)) < len(names):
+        md += ["", f"Not chosen: {', '.join(n for n in names if n not in only)}."]
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     red, red_text = known_red(decisions or [])
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}\ncount={len(run)}\n"
@@ -1232,6 +1400,12 @@ def ui_flow_check(run_id: int | None, prefix: str, call) -> tuple[list[str], dic
     return reds, here
 
 
+def other_failed(entry: dict) -> list[str]:
+    """Z76: the steps of a group job besides its test step that did not pass, but for those that may fail without
+    failing it (MAY_FAIL_STEPS: continue-on-error in ui.yml)."""
+    return [s for s in entry["failed_steps"] if s != TEST_STEP and s not in MAY_FAIL_STEPS]
+
+
 def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = False,
          now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False,
          smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False,
@@ -1310,6 +1484,12 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         # A group whose job was planned here: a green of another run no longer stands for it (S1).
         judged = [e for e in entries if not (e["group"] in planned and e["result"] in ("green", "reported")
                                              and e["run_id"] != run_id)]
+        # Z76 (2.12.2026; second review of Build 53, round 2, N1): reported only when "Run UI tests" is the only step of
+        # that job that did not pass; another (the retry record's second try, "Upload results") holds the gate, as with
+        # green tests.
+        flow_reds += [f"{ui_red}: the job of group {e['group']} in this run, reported only, did not pass "
+                      f"{', '.join(other_failed(e))} either" for e in judged
+                      if e["result"] == "reported" and e["run_id"] == run_id and other_failed(e)]
     print(f"UI_API_CALLS {call.count} (budget {MAX_CALLS})")
     decisions = [decide_mode(n, app, groups, judged, verifier, quick) for n in checked]
     if smoke_only:

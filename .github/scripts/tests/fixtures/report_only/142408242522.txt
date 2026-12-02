@@ -1,0 +1,4 @@
+2026-12-01T05:46:03.2970730Z UI_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AlbumistFlowUITests.swift:1039: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [2]
+2026-12-01T05:50:03.2812600Z UI_LIVE Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (463.934 seconds).
+2026-12-01T05:59:00.5982350Z /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/AlbumistFlowUITests.swift:1039: error: -[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch] : XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [2]
+2026-12-01T05:59:02.2682950Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1b_AtlasLibrarySearch]' failed (463.934 seconds).

@@ -22,7 +22,11 @@ failing closed (in doubt, no restart):
      hand after it (second review of A73, M1: the last attempt alone would not show it, and the
      red test would run a third time); a step stopped by a cancel counts as failed. So do an
      earlier job list that is missing or incomplete and a red job there whose steps are not
-     listed.
+     listed. Z77 (2.12.2026, second review of Build 53, round 2, N2): TestFlight's UI gate only
+     judges as long as each of its errors names only what the jobs without a runner left without a
+     result (check_gate). Red for another reason (an older red of a group, an entry of
+     .github/ui-report-only.json before a build for testers) it is red again after a restart,
+     which would only take a Mac (A71): no restart.
   3. The run comes from this repository (head repository = repository).
   4. A pull request run: every pull request the run lists is open and its head is still the run's
      commit (an outdated state is never restarted; ui-supersede.yml cancels such runs). Also, for
@@ -33,9 +37,20 @@ failing closed (in doubt, no restart):
      cancel a running one.
   5. The run was not cancelled as a whole: its conclusion is failure (a run cancelled by hand, by
      concurrency or by ui-supersede.yml ends "cancelled"), and no red job notes WHOLE_RUN_CANCELLED.
-  6. At most two automatic restarts per run: only attempts 1 and 2 (run_attempt < 3).
+  6. At most two automatic restarts per run: only attempts 1 and 2 (run_attempt < 3). A replacement in the same
+     run (Z28, below) counts as one of them: after one, only attempt 1 is restarted.
   7. The restart is POST actions/runs/{id}/rerun-failed-jobs: the red jobs and the jobs after them,
      so by 1 and 2 the jobs without a runner and the verdict and summary jobs.
+  Z28 (2.12.2026, E30-30; ui_replace.py): in the full run of a pull request, ui.yml's job ui-watch hands a group that
+  GitHub gave no Mac to the job ui-replace, which runs it once in the same attempt under the same name. A job without
+  a runner whose group has such a second job of the same attempt with a started step is done: it is not restarted, and
+  when every job without a runner is done, the run is not restarted at all ("NO_REQUEUE ... replaced in this run"). A
+  red replacement blocks like any red job that ran a step (rule 2). A replacement that got no Mac itself is a job
+  without a runner like the other: the run is restarted as before, and in attempt 2 only the group's own job runs again
+  (ui-replace runs in attempt 1 only). When a job without a runner that was not replaced (the UI build, core-macos, a
+  group lost after the replacement) restarts the run, "Re-run failed jobs" also runs the replaced groups' own jobs
+  again (it takes every cancelled job); the line names them. The watch job only collects (WATCHED); its step is
+  machinery for earlier_attempts.py.
   8. A restart prints "RUNNER_NOT_ACQUIRED_REQUEUE <workflow> run <id> attempt <n>: <jobs>" (n is
      the attempt that lost its runner) to the log, the job summary and a ::warning, whose message
      begins with that line (counted: docs/TESTFLIGHT.md). Every run it does not restart gets
@@ -58,6 +73,7 @@ GITHUB_API_URL, RUN_ID and RUN_ATTEMPT (the workflow_run event's), GITHUB_STEP_S
 from __future__ import annotations
 
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -66,6 +82,7 @@ from typing import NamedTuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import ui_evidence  # noqa: E402
+import ui_replace  # noqa: E402
 
 NOT_ACQUIRED = "was not acquired by Runner"
 # How GitHub notes a cancel of the whole run on the jobs it stopped (by hand or by a token, and
@@ -89,14 +106,31 @@ class Watched(NamedTuple):
 # red" (it says the verdict will be red: a restart would only take Macs, A71). TestFlight's UI gate is in
 # since Build 53 (2.12.2026): it also runs after a red UI flow (testflight.yml, --ui-red), so a group job
 # without a runner makes it red; it only judges recorded results (its step is machinery for
-# earlier_attempts.py), and a real red test keeps its own group job red, which blocks a restart here.
+# earlier_attempts.py), and a real red test keeps its own group job red, which blocks a restart here. Z77: only while
+# each of its errors names only what the jobs without a runner left without a result (check_gate).
 TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
+# Z77 (2.12.2026): the errors of that gate (ui_evidence.gate, --ui-red) that name only what jobs without a runner left
+# without a result; every other error (a red of a group for this app and test code, an entry of
+# .github/ui-report-only.json before a build for testers, the API) stays after a restart.
+GATE_FLOW_RED = "UI flow red"  # "<job>: <how it ended> in this run. ..." or "<flow>: the job of group <g>, which ..."
+GATE_NO_RESULT = "its job in this run ended "  # "UI <group>": its job of this run ended without a green result
+GATE_NONE = "no green "  # "UI <group>": no job of this run and no green elsewhere
+GATE_FLOWS = ("UI flow / ", "UI smoke test (fast gate) / ")  # the jobs of the flows the gate judges (--ui-red)
+GITHUB_EXIT = re.compile(r"Process completed with exit code \d+\.")  # GitHub's own note on the failed step
+# ui.yml's job that only waits until its UI build has a Mac (wait_build.py, BAU-LISTE B3, 2.12.2026): red when
+# that build got no runner (or ended red otherwise, which stays red in the build's own job). Its red must not stop
+# the restart of the build; in TestFlight under the names of the two calls of ui.yml.
+BUILD_STARTED = "UI build has a Mac"
 WATCHED = {
     ".github/workflows/ui.yml": Watched("UI flow", ("UI verdict (full)", "UI verdict (quick)", "UI verdict (smoke)",
-                                                    "UI verdict (night)", "UI summary (retries and flaky tests)")),
+                                                    "UI verdict (night)", "UI summary (retries and flaky tests)",
+                                                    BUILD_STARTED,
+                                                    # Z28: it only reads the run's jobs and hands on plan entries.
+                                                    ui_replace.WATCH_JOB)),
     ".github/workflows/ci.yml": Watched("CI", ()),
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
-                                                               TESTFLIGHT_UI_GATE), True),
+                                                               TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
+                                                               f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
     ".github/workflows/nightly.yml": Watched("Nightly", (), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
 }
@@ -107,6 +141,7 @@ class Decision(NamedTuple):
     workflow: str
     reason: str
     jobs: tuple[str, ...] = ()
+    replaced: tuple[str, ...] = ()  # Z28: groups replaced in this attempt whose own job a restart runs again too
 
 
 def ran_a_step(job: dict) -> bool | None:
@@ -204,6 +239,38 @@ def lost_jobs(watched: Watched, jobs: list[dict], notes: dict) -> tuple[tuple[st
     return tuple(lost), None
 
 
+def check_gate(watched: Watched, jobs: list[dict], lost: tuple[str, ...], notes: dict) -> str | None:
+    """Z77: why TestFlight's red UI gate stops the restart, or None (not red, or red only for the jobs without a
+    runner). Each of its errors, GitHub's own note aside, must be "UI flow red" naming a job without a runner, a job
+    that only waits for one (WATCHED: "UI build has a Mac") or the group of one; or "UI <group>" without a result for a
+    group whose job got no runner, or, when a job of its flow got none (the UI build), for a group that did not run
+    ("no green ...", "... ended skipped"). A red gate without an error of its own is unclear: no restart."""
+    gate = next((job for job in red(jobs) if job.get("name") == TESTFLIGHT_UI_GATE), None)
+    if gate is None:
+        return None
+    groups = {m.group(1) for m in map(ui_evidence.JOB_NAME.search, lost) if m}
+    flow = any(name.startswith(GATE_FLOWS) for name in lost)
+    named = tuple(f"{name}: " for name in (*lost, *watched.verdicts))
+    said = notes.get(gate.get("id"))
+    errors = [(a.get("title") or "", a.get("message") or "") for a in said if isinstance(a, dict)
+              and a.get("annotation_level") == "failure"] if isinstance(said, list) else []
+    errors = [(title, message) for title, message in errors if title or not GITHUB_EXIT.fullmatch(message)]
+    if not errors:
+        return f"job {TESTFLIGHT_UI_GATE} is red without an error of its own: unclear (Z77)"
+    for title, message in errors:
+        if title == GATE_FLOW_RED:
+            if message.startswith(named) or any(f": the job of group {g}, which" in message for g in groups):
+                continue
+        elif title.startswith("UI "):
+            if message.startswith(GATE_NO_RESULT) and title[len("UI "):] in groups:
+                continue
+            if flow and message.startswith((GATE_NONE, f"{GATE_NO_RESULT}skipped ")):
+                continue
+        return (f"job {TESTFLIGHT_UI_GATE} is red for more than the jobs without a runner ({title}: "
+                f"{' '.join(message.split())[:200]}): it would be red again after a restart (Z77)")
+    return None
+
+
 def check_pulls(run: dict, pulls: list[dict]) -> str | None:
     """Rule 4 for a pull request run: every pull request it lists open, its head still the run's commit."""
     if not pulls:
@@ -263,14 +330,27 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     jobs = job_list(call(f"actions/runs/{run_id}/attempts/{attempt}/jobs", per_page=100))
     if jobs is None:
         return no("the job list of this attempt is missing or incomplete")
-    why = check_jobs(watched, jobs) or check_earlier(
-        watched, [(n, call(f"actions/runs/{run_id}/attempts/{n}/jobs", per_page=100)) for n in range(1, attempt)])
+    why, earlier = check_jobs(watched, jobs), []
+    if not why:
+        earlier = [(n, call(f"actions/runs/{run_id}/attempts/{n}/jobs", per_page=100)) for n in range(1, attempt)]
+        why = check_earlier(watched, earlier)
     if why:
         return no(why)
     notes = {job["id"]: call(f"check-runs/{job['id']}/annotations", per_page=100) for job in red(jobs)}
     lost, why = lost_jobs(watched, jobs, notes)
-    if why:
+    if why or (why := check_gate(watched, jobs, lost, notes)):
         return no(why)
+    # Z28: a group replaced in this run is done; a replacement counts as one of the two automatic starts. ui-replace
+    # runs in attempt 1 only (ui.yml), so attempt 1's jobs show whether there was one.
+    done = ui_replace.replaced(jobs, lost)
+    lost = tuple(name for name in dict.fromkeys(lost) if name not in done)
+    if not lost:
+        return no(f"every job without a runner was replaced in this run ({'; '.join(done)}): "
+                  f"{ui_replace.COUNTED} (ui.yml, ui-replace)")
+    first = jobs if attempt == 1 else job_list(earlier[0][1]) or []
+    if attempt + int(ui_replace.wave(first)) > LAST_ATTEMPT:
+        return no(f"attempt {attempt} after a replacement in attempt 1 (ui-replace): at most {LAST_ATTEMPT} automatic "
+                  "starts per run, a replacement counts as one")
     if run.get("event") == "pull_request":
         numbers = [p.get("number") if isinstance(p, dict) else None for p in run.get("pull_requests") or []]
         if not all(isinstance(number, int) for number in numbers):
@@ -285,7 +365,7 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     why = check_newer(run, listed)
     if why:
         return no(why)
-    return Decision(True, workflow, "GitHub gave these jobs no runner", lost)
+    return Decision(True, workflow, "GitHub gave these jobs no runner", lost, done)
 
 
 def post(path: str) -> None:
@@ -326,7 +406,9 @@ def main(env=os.environ, call=ui_evidence.api, send=post) -> int:
                     f"{line}. Unless attempt {attempt + 1} of the run is there, press \"Re-run failed jobs\" by hand."))
                 status = 1
             else:
-                line = f"{COUNTED} {decision.workflow} run {run_id} attempt {attempt}: {jobs}"
+                again = (f" (also again, as Re-run failed jobs takes every cancelled job: {'; '.join(decision.replaced)}, "
+                         "replaced in this run)") if decision.replaced else ""
+                line = f"{COUNTED} {decision.workflow} run {run_id} attempt {attempt}: {jobs}{again}"
                 commands.append(earlier_attempts.command(
                     "warning", "Jobs without a Mac restarted",
                     f"{line} (GitHub gave them no runner; attempt {attempt + 1} runs them and the jobs after them)"))

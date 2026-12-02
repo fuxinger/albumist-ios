@@ -1,0 +1,13 @@
+2026-12-01T08:13:33.3807770Z UI_PASS smoke first: -only-testing:AlbumistUITests/AlbumistFlowUITests/test1_FullFlow -only-testing:AlbumistUITests/AlbumistFlowUITests/test1c_UndoFromHistory
+2026-12-01T08:30:31.6985200Z UI_LIVE <unknown>:0: error: -[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory] : Failed to launch <XCUIApplicationImpl: 0x10a5d9800 app.albumist.ios at /Users/runner/work/albumist-ios/albumist-ios/products/Debug-iphonesimulator/Albumist.app> via Xcode: Timed out while launching application via Xcode.
+2026-12-01T08:30:31.7034920Z UI_LIVE Test Case '-[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory]' failed (339.425 seconds).
+2026-12-01T08:31:47.1626230Z UI_PASS_TIME smoke first 1093 s (exit 65)
+2026-12-01T08:31:47.1777200Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' started.
+2026-12-01T08:31:52.2409650Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1_FullFlow]' passed (580.714 seconds).
+2026-12-01T08:31:52.2410720Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory]' started.
+2026-12-01T08:31:52.2504280Z Test Case '-[AlbumistUITests.AlbumistFlowUITests test1c_UndoFromHistory]' failed (339.425 seconds).
+2026-12-01T08:31:52.2505890Z ** TEST EXECUTE FAILED **
+2026-12-01T08:31:54.9971820Z UI_VERDICT smoke first: retry (launch timed out: the simulator started the app process 74 s after the launch request, no crash report (simulator side, repeated once))
+2026-12-01T08:31:55.0368570Z ##[warning]The simulator failed (launch timed out: the simulator started the app process 74 s after the launch request, no crash report (simulator side, repeated once)); no test found a problem. The tests that did not pass run once more on an erased simulator.
+2026-12-01T08:32:01.9550280Z UI_SIM_ERASED
+2026-12-01T08:38:44.9851440Z ##[error]The operation was canceled.

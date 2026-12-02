@@ -85,8 +85,10 @@ run-name: >-
 #      gate runs the UI flow with groups "auto" (input ui_groups): only the groups that have no
 #      green result yet for exactly this app and their own test code (the owner's rule 17.11.: a
 #      test-only change reruns only the groups it touches, any app change everything; ui.yml "UI
-#      plan"); the small gate runs its two groups. "Repeats and flaky tests" then counts the
-#      simulator repeats and the flaky tests of all three in one table.
+#      plan"); the small gate plans "auto flow-full contrast" (E30-33 (1), P1): of its two groups
+#      only those without a green for exactly this app and test code run, the gate checks both.
+#      "Repeats and flaky tests" then counts the simulator repeats and the flaky tests of all
+#      three in one table.
 #   3b. UI gate (Linux): every UI group of the gate must be green for exactly this app
 #      fingerprint and its own test fingerprint, from this run or an earlier one, and none may be
 #      red for that pair (a red is fixed, never re-run to green; .github/scripts/ui_evidence.py
@@ -257,12 +259,15 @@ jobs:
           OWNER_WORD: ${{ inputs.owner_word }}
           # The small gate's UI groups (docs/TESTFLIGHT.md, "Zwei Tore"): the full flow with video
           # and the small iPhone (contrast: Apple's audit once; since S5, 29.11., the accessibility
-          # walk is image tests in CI's macOS job).
+          # walk is image tests in CI's macOS job). The UI flow runs only those of them without a
+          # green for exactly this app and test code ("auto" with their names, E30-33 (1), P1,
+          # Fuchs 2.12.2026; before, both ran again in every daily build, about 60 Mac minutes);
+          # the gate checks both, from this run or an earlier one.
           SMALL_GATE_GROUPS: flow-full contrast
         run: |
           case "$GATE" in
             big) groups="$UI_GROUPS"; checked="" ;;
-            small) groups="$SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
+            small) groups="auto $SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
             fast) groups=""; checked="" ;;
             owner)
               [ "${#OWNER_WORD}" -ge 20 ] || { echo "::error title=Gate::the gate owner needs the owner's words in owner_word (at least 20 characters)"; exit 1; }
@@ -332,7 +337,7 @@ jobs:
     with:
       release: true
       quick: false
-      # Big gate: auto or all (input ui_groups); small gate: its two groups (job check).
+      # Big gate: auto or all (input ui_groups); small gate: "auto flow-full contrast" (job check, P1).
       groups: ${{ needs.check.outputs.ui_groups }}
 
   ui-fast:

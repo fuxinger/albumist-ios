@@ -178,6 +178,42 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         return newAlbums + extended.subtracting(albumsFromRetriedPlan ?? []).count
     }
 
+    /// The albums this plan uses from the free allowance, per album, as `FreeAlbumLedger` counts
+    /// them since 2.12.2026 (Fable B7): its new albums and the existing albums it adds photos to.
+    /// Folders never count (E30-23: a country becomes a folder of trip albums), nor do renaming
+    /// or moving. `applied`: what really happened, each album made by its id in Photos (written
+    /// down when Photos made it, also when the check after failed); otherwise what is planned,
+    /// new albums without an id yet. A retry never holds the albums the retried plan made or
+    /// filled (they count with that run): the undo of the first run takes the retry's photos
+    /// with it, as the same change, and deletes an album it made (second review Fable K1, K2).
+    public func freeAlbums(applied: Bool) -> FreeAlbumUse {
+        var use = FreeAlbumUse()
+        var unknown = 0
+        for step in steps {
+            switch step.operation {
+            case .createAlbum(let key, _, _):
+                guard applied else {
+                    use.new += 1
+                    continue
+                }
+                if let made = resolvedKeys[key] {
+                    use.albums.insert(made.rawValue)
+                } else if case .succeeded(let made, _) = step.state {
+                    // Without an id (never seen) the album still counts, under a number of its own:
+                    // never its key, which holds its title and folders (K3, Schutz der Fotos).
+                    use.albums.insert(made?.rawValue ?? "\(id.rawValue)/made/\(unknown)")
+                    if made == nil { unknown += 1 }
+                }
+            case .addAssets(.existing(let album), let assets):
+                if !(applied ? confirmedMedia(of: step) : assets).isEmpty { use.albums.insert(album.rawValue) }
+            default:
+                break
+            }
+        }
+        use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue))
+        return use
+    }
+
     /// Existing albums this plan verifiably added media to (the ones `freeAlbumUse(applied:
     /// true)` counts as extended).
     public var extendedAlbums: Set<CollectionID> {
@@ -504,6 +540,41 @@ public struct PlanSummary: Hashable, Sendable {
         }
         extendedAlbums = extended.count
         distinctAssets = distinct.count
+    }
+}
+
+/// New folders as "Neue Ordner" names them in the preview and on the receipt (draft A102,
+/// 2.12.2026: „„Reisen“ und darin „Thailand““): a new folder whose parent is not new, with the
+/// new folders below it.
+public struct NewFolderGroup: Hashable, Sendable {
+    public var title: String
+    /// The new folders below `title`, at any depth, in plan order.
+    public var inside: [String]
+
+    public init(title: String, inside: [String] = []) {
+        self.title = title
+        self.inside = inside
+    }
+}
+
+extension ChangePlan {
+    /// The folders the plan creates, grouped under the topmost new one, in plan order (a folder's
+    /// step always comes after its parent's). `made`: only the folders with these keys, the
+    /// ones a receipt counts (nil: every folder of the plan, as the preview shows them).
+    public func newFolderGroups(made: Set<String>? = nil) -> [NewFolderGroup] {
+        var groups: [NewFolderGroup] = []
+        var groupOf: [String: Int] = [:]
+        for step in steps {
+            guard case let .createFolder(key, title, parent) = step.operation, made?.contains(key) ?? true else { continue }
+            if case .planned(let above) = parent, let index = groupOf[above] {
+                groups[index].inside.append(title)
+                groupOf[key] = index
+            } else {
+                groupOf[key] = groups.count
+                groups.append(NewFolderGroup(title: title))
+            }
+        }
+        return groups
     }
 }
 

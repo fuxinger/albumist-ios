@@ -48,8 +48,8 @@ public struct FilmTimeline: Sendable {
         public var mapDrawn: Bool
     }
 
-    /// The screen's time the title card appeared, if before the first frame.
-    private let titleSince: Double?
+    /// The screen's time the title card appeared, if before the first frame (paused before it: when it went on).
+    private var titleSince: Double?
     private var hasStarted = false
     /// Frames in a row so far within `FilmMeasurement.hitch` of the one before, until the film is warm.
     private var smoothFrames = 0
@@ -59,6 +59,8 @@ public struct FilmTimeline: Sendable {
     private var nextReveal = 0
     /// When the film began to wait at `reveals[nextReveal]`, in the screen's time.
     private var waitingSince: Double?
+    /// Paused while waiting: how long it had waited by then.
+    private var waitedBeforePause: Double?
 
     /// `titleSince`: the screen's time the title card appeared, before the film's first frame (the film was worked
     /// out and its map built meanwhile).
@@ -135,15 +137,26 @@ public struct FilmTimeline: Sendable {
         if smoothFrames >= Self.warmFrames || warmUp >= Self.longestWarmUp { isWarm = true }
     }
 
-    public mutating func pause() {
+    /// Stands still. Paused before the first frame (at `now`, the screen's time), the title card's time so far counts
+    /// and the pause does not (the pause button shows from the tap on, before the film is worked out).
+    public mutating func pause(at now: Double? = nil) {
+        if !hasStarted, isRunning, let now, let since = titleSince {
+            titleSeconds += max(now - since, 0)
+            titleSince = nil
+        }
+        if isRunning, let since = waitingSince, let moment = now ?? lastNow { waitedBeforePause = max(moment - since, 0) }
         isRunning = false
         lastNow = nil
     }
 
-    /// Goes on; a wait at a reveal starts again (the map may have drawn meanwhile).
-    public mutating func resume() {
+    /// Goes on at `now`. A wait at a reveal goes on where it stood, the pause not counted (second check 2.12.2026, M1:
+    /// it started again with 4 s, and the time waited before was in no report); if the map drew meanwhile it ends at
+    /// the next frame. Before the first frame the title card's time counts on from `now`.
+    public mutating func resume(at now: Double? = nil) {
         guard !isRunning else { return }
         isRunning = true
-        if waitingSince != nil { waitingSince = nil }
+        if !hasStarted, let now { titleSince = now }
+        if waitingSince != nil { waitingSince = now.flatMap { now in waitedBeforePause.map { now - $0 } } }
+        waitedBeforePause = nil
     }
 }

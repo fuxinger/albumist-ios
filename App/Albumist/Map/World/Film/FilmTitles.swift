@@ -12,6 +12,8 @@ import AlbumistMap
 struct FilmTitleCard: View {
     let request: FilmRequest
     let player: FilmPlayer?
+    /// The numbers stand at their values from the start, as with Reduce Motion (the screen images).
+    var numbersAtOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var numbersShown = false
     @State private var counted = false
@@ -20,16 +22,20 @@ struct FilmTitleCard: View {
         let shown = player?.titleShown ?? 1
         if shown > 0 {
             let parts = FilmTitleText.parts(title: request.title, when: request.when)
+            let still = reduceMotion || numbersAtOnce
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 FilmTitleLines(name: parts.name, when: parts.when)
-                FilmFactsRow(facts: request.facts, counted: counted || reduceMotion)
-                    .opacity(numbersShown || reduceMotion ? 1 : 0)
+                FilmFactsRow(facts: request.facts, counted: counted || still)
+                    .opacity(numbersShown || still ? 1 : 0)
                 FilmLoadingLine(share: player?.loaded ?? 0)
                     .opacity(player?.waitsForMap == true ? 1 : 0)
                     .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.xl)
+            // The largest sizes make the card taller than the screen (second check 2.12.2026, M4); its words are read
+            // whole by VoiceOver, and the film's own buttons grow on their own (`FilmControls`).
+            .dynamicTypeSize(...FilmStyle.largestType)
             .opacity(shown)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)))
@@ -75,6 +81,8 @@ private struct FilmFactsRow: View {
     let facts: FilmFacts
     /// The numbers stand at their value; else at 0, and they count up when this changes in an animation.
     let counted: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let kinds = facts.shown
@@ -101,14 +109,15 @@ private struct FilmFactsRow: View {
         return VStack(alignment: .leading, spacing: 2) {
             EmptyView()
                 .modifier(FilmCountUp(kind: kind, value: counted ? Double(value) : 0))
-                .font(.title.weight(.semibold))
+                // A size smaller at the accessibility sizes: two numbers still stand side by side.
+                .font((typeSize.isAccessibilitySize ? Font.title3 : Font.title).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(FilmStyle.warmWhite)
             Text(verbatim: FilmTexts.factWord(kind, value))
                 .font(.caption.weight(.semibold))
                 .textCase(.uppercase)
                 .tracking(0.8)
-                .foregroundStyle(FilmStyle.warmWhite.opacity(0.75))
+                .foregroundStyle(FilmStyle.warmWhite.opacity(contrast == .increased ? 1 : 0.75))
         }
         .fixedSize()
     }
@@ -148,8 +157,7 @@ private struct FilmLoadingLine: View {
 }
 
 /// The closing titles (Fuchs 2.12.2026: "Da fehlt ein richtig schönes Ende"): under the whole trip, while the camera
-/// glides on, the trip's time, name and numbers again, then "Nochmal" and "Fertig". A dark band behind them keeps the
-/// text readable over snow and sand, and fades out above Apple's logo and legal link, which nothing covers.
+/// glides on, the trip's time, name and numbers again, then "Nochmal" and "Fertig" (`FilmEndCard`).
 struct FilmClosingTitles: View {
     let player: FilmPlayer
     let onClose: () -> Void
@@ -157,46 +165,76 @@ struct FilmClosingTitles: View {
 
     var body: some View {
         if player.endCard > 0 {
-            let parts = FilmTitleText.parts(title: player.title, when: player.when)
+            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, onClose: onClose,
+                        onAgain: onAgain)
+                .opacity(player.endCard)
+        }
+    }
+}
+
+/// The closing titles as they stand, the buttons faded in by `buttons` (0 ... 1). A dark band behind them keeps the text
+/// readable over snow and sand, darker with Increase Contrast, and fades out above Apple's logo and legal link, which
+/// nothing covers. At the accessibility sizes the text stops growing at `FilmStyle.largestType` and the band starts
+/// lower, so the card fits under the film's buttons on the smallest iPhone (second check 2.12.2026, M4: about
+/// 1,000 pt tall at the largest size, the time and name above the screen).
+struct FilmEndCard: View {
+    let title: String
+    let when: String
+    let facts: FilmFacts
+    let buttons: Double
+    let onClose: () -> Void
+    let onAgain: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorSchemeContrast) private var contrast
+    /// VoiceOver moves to the closing titles when "Nochmal" and "Fertig" come, before the pause button goes: it reads the
+    /// trip again, and the next swipe reaches the buttons (second check 2.12.2026, K2).
+    @AccessibilityFocusState private var titlesFocused: Bool
+
+    var body: some View {
+        let parts = FilmTitleText.parts(title: title, when: when)
+        let band = contrast == .increased ? 0.85 : 0.7
+        VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                    FilmTitleLines(name: parts.name, when: parts.when)
-                    FilmFactsRow(facts: player.facts, counted: true)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: player.facts)))
-                .accessibilityIdentifier("worldmap.film.end")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Spacing.s) {
-                        again
-                        done
-                    }
-                    VStack(spacing: Theme.Spacing.s) {
-                        again
-                        done
-                    }
-                }
-                .padding(.top, Theme.Spacing.s)
-                .opacity(player.endButtons)
-                .allowsHitTesting(player.endButtons > 0.5)
-                .accessibilityHidden(player.endButtons < 0.5)
+                FilmTitleLines(name: parts.name, when: parts.when)
+                FilmFactsRow(facts: facts, counted: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.Spacing.xl)
-            .padding(.top, 120)
-            .background {
-                LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0),
-                                       Gradient.Stop(color: .black.opacity(0.7), location: 0.4),
-                                       Gradient.Stop(color: .black.opacity(0.7), location: 0.8),
-                                       Gradient.Stop(color: .clear, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .horizontal)
-                    .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: facts)))
+            .accessibilityIdentifier("worldmap.film.end")
+            .accessibilityFocused($titlesFocused)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.s) {
+                    again
+                    done
+                }
+                VStack(spacing: Theme.Spacing.s) {
+                    again
+                    done
+                }
             }
-            // Above Apple's logo and legal link, which the map keeps at its bottom.
-            .padding(.bottom, 44)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .opacity(player.endCard)
+            .padding(.top, Theme.Spacing.s)
+            .opacity(buttons)
+            .allowsHitTesting(buttons > 0.5)
+            .accessibilityHidden(buttons < 0.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Spacing.xl)
+        .padding(.top, typeSize.isAccessibilitySize ? 48 : 120)
+        .background {
+            LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0),
+                                   Gradient.Stop(color: .black.opacity(band), location: 0.4),
+                                   Gradient.Stop(color: .black.opacity(band), location: 0.8),
+                                   Gradient.Stop(color: .clear, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .horizontal)
+                .allowsHitTesting(false)
+        }
+        // Above Apple's logo and legal link, which the map keeps at its bottom.
+        .padding(.bottom, 44)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .dynamicTypeSize(...FilmStyle.largestType)
+        .onChange(of: buttons >= 0.5) { _, shown in
+            if shown { titlesFocused = true }
         }
     }
 

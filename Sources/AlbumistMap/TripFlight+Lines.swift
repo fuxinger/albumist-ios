@@ -2,29 +2,21 @@ import Foundation
 import AlbumistCore
 
 extension TripFlight {
-    /// How a leg's line grows during its flight: its end is the point the camera looks at, and near the top, where the
-    /// next stop is in view, it runs on to it. Never out of view (Fuchs 2.12.2026).
-    static func legGrowth(_ flight: FilmFlight, leg: FilmRoute.Leg, lens: FilmLens) -> LineGrowth {
-        let step = 1.0 / 120
-        let count = Int((flight.duration / step).rounded(.up))
-        let apexTime = flight.path.apexShare.map { flight.start + flight.pace.time(atShare: $0) * flight.duration }
+    /// How a leg's line grows during its flight: its end is the point the camera looks at, never ahead of it (Fuchs
+    /// 2.12.2026: "Der Orange Strich sollte nie schneller als die Kamera sein"; in the fourth recording it ran on to the
+    /// next stop from the top of each flight, ahead of the camera), so it reaches the next stop as the camera lands.
+    static func legGrowth(_ flight: FilmFlight) -> LineGrowth {
+        // About 120 a second, the last exactly at the landing, where the line ends at the stop.
+        let count = max(Int((flight.duration * 120).rounded(.up)), 1)
+        let step = max(flight.duration / Double(count), 1e-9)
         var tips: [Double] = []
         tips.reserveCapacity(count + 1)
         var tip = 0.0
-        for index in 0...count {
-            let t = flight.start + Double(index) * step
-            let spot = flight.spot(at: t)
-            var wanted = spot.along
-            if let apexTime {
-                let completion = FlightPace.smootherstep((t - apexTime + 0.3) / 1.5)
-                wanted = spot.along + (1 - spot.along) * completion
-            }
-            if wanted > spot.along + 1e-6 {
-                wanted = farthestShown(from: spot.along, to: wanted, leg: leg, camera: flight.camera(for: spot, at: t), lens: lens)
-            }
-            tip = min(1, max(tip, wanted))
+        for index in 0..<count {
+            tip = min(1, max(tip, flight.spot(at: flight.start + Double(index) * step).along))
             tips.append(tip)
         }
+        tips.append(1)
         return .table(start: flight.start, step: step, tips: tips)
     }
 

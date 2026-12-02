@@ -9,12 +9,15 @@ extension TripFlight {
         var heading: Double
     }
 
-    /// The last picture of the film (`finaleView`): where it looks, from how far, how tilted, and whether home is in it.
+    /// The last picture of the film (`finaleView`): where it looks, from how far, how tilted, whether home is in it,
+    /// and whether the whole trip sits above the closing titles.
     struct Finale: Sendable {
         var target: GeoCoordinate
         var distance: Double
         var pitch: Double
         var showsHome: Bool
+        /// False across nearly half the globe, where no picture has the whole trip above the titles (`globeView`).
+        var fits = true
     }
 
     /// The whole trip north up in the upper part of the screen, tilted in 3D, big: home only when the trip with home is
@@ -25,25 +28,42 @@ extension TripFlight {
         if let home {
             var withHome = finaleFraming(points + [home], lens: lens)
             withHome.showsHome = true
-            if withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
+            if withHome.fits, withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
         }
         return trip
     }
 
-    /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`).
+    /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
+    /// trip's middle when no picture up to `farthestFinaleDistance` has them all in the band.
     static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> Finale {
         let center = GeoMath.centroid(points) ?? points[0]
-        var pitch = finalePitchNear
-        var view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
-                           lens: lens)
-        for _ in 0..<4 {
-            let wanted = finalePitch(at: view.distance)
-            guard abs(wanted - pitch) > 0.1 else { break }
-            pitch = wanted
-            view = framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance),
-                           lens: lens)
+        func framed(_ pitch: Double) -> View? {
+            framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance,
+                            farthest: farthestFinaleDistance), lens: lens)
         }
+        var pitch = finalePitchNear
+        var view = framed(pitch)
+        for _ in 0..<4 {
+            let wanted = finalePitch(at: view?.distance ?? farthestFinaleDistance)
+            guard abs(wanted - pitch) > 0.1, let next = framed(wanted) else { break }
+            pitch = wanted
+            view = next
+        }
+        guard let view else { return globeView(points, center: center, lens: lens) }
         return Finale(target: view.target, distance: view.distance, pitch: pitch, showsHome: false)
+    }
+
+    /// No picture has the whole trip above the closing titles (a trip across nearly half the globe, second check
+    /// 2.12.2026, `docs/KNOWN_LIMITATIONS.md`): the Earth looking at the trip's middle, from as near as all its places
+    /// are on the screen, at most from `farthestFinaleDistance`.
+    static func globeView(_ points: [GeoCoordinate], center: GeoCoordinate, lens: FilmLens) -> Finale {
+        var distance = smallestFinaleDistance
+        while distance < farthestFinaleDistance {
+            let camera = Self.camera(looking: center, height: 0, distance: distance, pitch: finalePitch(at: distance), heading: 0)
+            if points.allSatisfy({ lens.shows($0, camera: camera, margin: globeMargin) }) { break }
+            distance = min(distance * 1.06, farthestFinaleDistance)
+        }
+        return Finale(target: center, distance: distance, pitch: finalePitch(at: distance), showsHome: false, fits: false)
     }
 
     /// The last picture's tilt: `finalePitchNear` up to `finaleNearDistance`, `finalePitchFar` from `finaleFarDistance`.
@@ -52,60 +72,51 @@ extension TripFlight {
         return finalePitchNear + (finalePitchFar - finalePitchNear) * FlightPace.smoothstep(x)
     }
 
-    /// The nearest view from `smallest` on, looking in `heading`, that shows all `points` inside `band`, moved along
-    /// the heading so that they sit in the middle of the band's height.
+    /// Where to look for a view of `points` in `band`: from `center` along `heading`, tilted by `pitch`, from `smallest`
+    /// to `farthest` metres away.
     struct Framing {
         var points: [GeoCoordinate]
         var center: GeoCoordinate
         var heading: Double
         var pitch: Double
         var band: Band
-        /// The view is never closer than this.
+        /// The view is never closer than this ...
         var smallest: Double
+        /// ... and never farther.
+        var farthest: Double
     }
 
-    static func framing(_ framing: Framing, lens: FilmLens) -> View {
-        let points = framing.points, center = framing.center, heading = framing.heading, pitch = framing.pitch, band = framing.band
+    /// The nearest view from `smallest` on that shows all `points` inside `band`, the target moved along the heading so
+    /// that they sit in the middle of the band's height; if no such view up to `farthest` has them in the middle, the
+    /// nearest that has them inside; `nil` when none does.
+    ///
+    /// On the globe (second check 2.12.2026, S1) a move by the flat map's scale overshot: a place slipped behind the
+    /// horizon and the search returned the last, moved view, 224,000 km away, the trip on the far side of the Earth. Now
+    /// each distance closes in on the move that centres the trip in the band (`centredTarget`), and only a view whose
+    /// places are all inside counts.
+    static func framing(_ framing: Framing, lens: FilmLens) -> View? {
         var distance = framing.smallest
-        var target = center
-        for _ in 0..<160 {
-            target = center
-            for _ in 0..<4 {
-                let camera = Self.camera(looking: target, height: 0, distance: distance, pitch: pitch, heading: heading)
-                let spots = points.compactMap { lens.project($0, camera: camera) }
-                guard spots.count == points.count, let top = spots.map(\.y).min(), let bottom = spots.map(\.y).max() else { break }
-                let move = (band.middle * lens.height - (top + bottom) / 2) * distance * FilmLens.extentPerDistance / lens.height
-                target = AzimuthalEquidistantProjection(center: target).unproject(x: move * sin(heading * .pi / 180),
-                                                                                    y: move * cos(heading * .pi / 180))
+        var offCentre: View?
+        while true {
+            if let found = framing.centredTarget(at: distance, lens: lens) {
+                let view = View(target: found.target, distance: distance, heading: framing.heading)
+                if found.centred { return view }
+                if offCentre == nil { offCentre = view }
             }
-            let camera = Self.camera(looking: target, height: 0, distance: distance, pitch: pitch, heading: heading)
-            let inside = points.allSatisfy { point in
-                guard let spot = lens.project(point, camera: camera) else { return false }
-                return spot.x >= band.left * lens.width && spot.x <= band.right * lens.width
-                    && spot.y >= band.top * lens.height && spot.y <= band.bottom * lens.height
-            }
-            if inside { break }
-            distance *= 1.06
+            if distance >= framing.farthest { return offCentre }
+            distance = min(distance * 1.06, framing.farthest)
         }
-        return View(target: target, distance: distance, heading: heading)
     }
 
-    /// Apple's camera looking at `target`, `height` metres above sea level, from `distance` metres: Apple's camera aims
-    /// at sea level (measured 2.12.2026), so it looks at the point behind and below the place, and from farther away.
-    /// The tilt stays under Apple's cap for that distance.
+    /// Apple's camera looking at `target` on the ground there, `height` metres above sea level, from `distance` metres.
+    /// Apple's 3D map puts the point it looks at on the ground under the centre it is given (measured on the Mac,
+    /// 2.12.2026: aimed at sea level under three places in the Dolomites, as the fourth recording did, each landed about
+    /// 80 % down the screen; aimed at the place itself, about in the middle; the rest `FilmAim` fine-tunes). The tilt
+    /// stays under Apple's cap for that distance.
     static func camera(looking target: GeoCoordinate, height: Double, distance: Double, pitch: Double, heading: Double) -> FilmCamera {
-        var tilt = pitch
-        var appleDistance = distance + height / cos(tilt * .pi / 180)
-        for _ in 0..<3 {
-            let cap = FilmLens.maximumPitch(at: appleDistance) - pitchBelowApple
-            guard tilt > cap else { break }
-            tilt = cap
-            appleDistance = distance + height / cos(tilt * .pi / 180)
-        }
-        let shift = height * tan(tilt * .pi / 180)
-        let center = abs(shift) < 0.01 ? target
-            : AzimuthalEquidistantProjection(center: target).unproject(x: shift * sin(heading * .pi / 180), y: shift * cos(heading * .pi / 180))
-        return FilmCamera(center: center, distance: max(appleDistance, 50), pitch: tilt, heading: heading)
+        let distance = max(distance, 50)
+        let tilt = min(pitch, FilmLens.maximumPitch(at: distance) - pitchBelowApple)
+        return FilmCamera(center: target, distance: distance, pitch: tilt, heading: heading, aim: height)
     }
 
     // MARK: Legs
@@ -142,5 +153,64 @@ extension TripFlight {
             let place = geometry.places[station.mainPlaceIndex]
             return Stop(coordinate: place.coordinate, height: place.altitude ?? 0)
         }
+    }
+}
+
+extension TripFlight.Framing {
+    /// The camera looking from `distance` at the point `shift` metres from `center` along the heading (negative: back).
+    func camera(shift: Double, distance: Double) -> FilmCamera {
+        let heading = heading * .pi / 180
+        let target = AzimuthalEquidistantProjection(center: center).unproject(x: shift * sin(heading), y: shift * cos(heading))
+        return TripFlight.camera(looking: target, height: 0, distance: distance, pitch: pitch, heading: self.heading)
+    }
+
+    /// How far (points) the middle of the places' height lies below the band's middle through `camera`, and whether all
+    /// of them are inside the band; `nil` when one is behind the horizon or so near it that the globe squeezes it
+    /// (seen less than `TripFlight.aboveHorizon` degrees above it).
+    func look(_ camera: FilmCamera, lens: FilmLens) -> (below: Double, inside: Bool)? {
+        let eye = CameraFrame(camera).eye
+        let grazing = sin(TripFlight.aboveHorizon * .pi / 180)
+        var top = Double.infinity, bottom = -Double.infinity, inside = true
+        for point in points {
+            let ground = Vector3.onEarth(point, height: 0)
+            guard (eye - ground).normalized.dot(ground.normalized) >= grazing, let spot = lens.project(point, camera: camera) else { return nil }
+            top = min(top, spot.y)
+            bottom = max(bottom, spot.y)
+            inside = inside && spot.x >= band.left * lens.width && spot.x <= band.right * lens.width
+                && spot.y >= band.top * lens.height && spot.y <= band.bottom * lens.height
+        }
+        return ((top + bottom) / 2 - band.middle * lens.height, inside)
+    }
+
+    /// From `distance`, the target that has all places inside the band, as near the band's middle as a move of at most
+    /// `TripFlight.longestMove(at:)` and the horizon allow, and whether they are in its middle (within
+    /// `TripFlight.centredBy` of the height); `nil` if no look on the way has them inside. The places rise on the screen
+    /// as the target moves back along the heading; the move to the middle is found by bisection, as a move that takes a
+    /// place behind the horizon gives nothing to compare, and every look on the way counts.
+    func centredTarget(at distance: Double, lens: FilmLens) -> (target: GeoCoordinate, centred: Bool)? {
+        guard let first = look(camera(shift: 0, distance: distance), lens: lens) else { return nil }
+        var best: (shift: Double, off: Double)?
+        func note(_ shift: Double, _ seen: (below: Double, inside: Bool)) {
+            if seen.inside, abs(seen.below) < best?.off ?? .infinity { best = (shift, abs(seen.below)) }
+        }
+        note(0, first)
+        if abs(first.below) > TripFlight.centredWithin {
+            let direction = first.below > 0 ? -1.0 : 1.0
+            // The look after moving the target by `move`, if the places are still in sight and short of the middle.
+            func short(_ move: Double) -> (below: Double, inside: Bool)? {
+                guard let seen = look(camera(shift: direction * move, distance: distance), lens: lens) else { return nil }
+                note(direction * move, seen)
+                return (seen.below > 0) == (first.below > 0) && abs(seen.below) > TripFlight.centredWithin ? seen : nil
+            }
+            var low = 0.0, high = TripFlight.longestMove(at: distance), steps = 0
+            if short(high) == nil {
+                while high - low > 1, steps < 48 {
+                    let move = (low + high) / 2
+                    if short(move) != nil { low = move } else { high = move }
+                    steps += 1
+                }
+            }
+        }
+        return best.map { (camera(shift: $0.shift, distance: distance).center, $0.off <= TripFlight.centredBy * lens.height) }
     }
 }

@@ -230,9 +230,8 @@ struct WorldMapSheet: View {
     @ViewBuilder private func tripView(_ trip: MapTrip) -> some View {
         let film = data.film(trip)
         let photos = data.photos(trip)
-        let count = trip.geometry.photoCount
-        let photoCount = String(localized: "\(count) \(count.formatted()) Fotos")
-        header(trip.title, [WorldMapText.when(trip.geometry), photoCount].joined(separator: " · "), closable: true)
+        // The time once: not again under a name that says it (second check 2.12.2026, M3, as in the list, S-37).
+        header(trip.title, WorldMapText.rowDetail(trip), closable: true)
         switch film.kind {
         case .film:
             mainButton("Reise abspielen", systemImage: "play.fill", identifier: "worldmap.play") { onPlay(trip) }
@@ -270,8 +269,11 @@ struct WorldMapSheet: View {
         let photos = data.photos(trip)
         let own = photos.photos(ofPlaces: [index])
         let count = trip.geometry.places.indices.contains(index) ? trip.geometry.places[index].photoCount : own.count
-        let subtitle = [WorldMapText.when(trip.geometry), String(localized: "\(count) \(count.formatted()) Fotos")].joined(separator: " · ")
-        header(WorldMapText.placeName(trip, index), subtitle, closable: true)
+        // A place without a name is called by the trip's name, which may say the time already.
+        let name = WorldMapText.placeName(trip, index)
+        let subtitle = WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry),
+                                              photos: String(localized: "\(count) \(count.formatted()) Fotos"))
+        header(name, subtitle, closable: true)
         mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
             story = WorldPhotoStory(trip: trip, photos: photos, places: [index])
         }

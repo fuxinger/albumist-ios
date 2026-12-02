@@ -18,8 +18,8 @@ struct FilmRequest: Identifiable {
     /// Home of the trip's time, rounded (`MapTrip.home`): the film starts and ends there when it is near enough.
     let home: GeoCoordinate?
     let captions: [FilmPlayer.Caption]
-    /// Each stop's best photo (`TripPhotos.best`).
-    let photos: [AssetID?]
+    /// Each stop's best photos, best first (`TripPhotos.best`): the next when Photos no longer has one on the iPhone.
+    let photos: [[AssetID]]
     /// Photos given instead of the library's (the Mac proof).
     var given: [UIImage?]?
 
@@ -31,9 +31,11 @@ struct FilmRequest: Identifiable {
         stops = TripFlight.stops(of: film, geometry: trip.geometry)
         home = trip.home?.coordinate
         captions = FilmTexts.captions(trip, film)
-        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: 1).first }
+        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
     }
 
+    #if DEBUG
+    /// The Mac proof's film and the screen images' cards (`ScreenImageTests`), with photos given; not in the release build.
     init(title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption],
          given: [UIImage?]) {
         tripID = nil
@@ -43,9 +45,10 @@ struct FilmRequest: Identifiable {
         self.stops = stops
         self.home = home
         self.captions = captions
-        photos = Array(repeating: nil, count: stops.count)
+        photos = Array(repeating: [], count: stops.count)
         self.given = given
     }
+    #endif
 }
 
 /// "Reise abspielen" as the film "Durch deine Augen" (Fuchs picked it on 1.12.2026, the second version "Viel besser"
@@ -66,9 +69,14 @@ struct TripFlightView: View {
     let request: FilmRequest
     let onClose: () -> Void
     let onAgain: () -> Void
-    /// What the film notes while it plays (the Mac proof); nil in the app.
+    #if DEBUG
+    /// What the film notes while it plays (the Mac proof); nil in the app, not in its release build.
     var log: (@MainActor (String) -> Void)?
+    #endif
     @State private var player: FilmPlayer?
+    /// Paused before the film was worked out: since when (the screen's clock), and how long such pauses took so far.
+    @State private var pausedEarly: Double?
+    @State private var pausedEarlyFor = 0.0
     @State private var screen: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -82,7 +90,7 @@ struct TripFlightView: View {
             }
             // From the tap on, before the film is worked out: the trip while the map loads under it.
             FilmTitleCard(request: request, player: player)
-            FilmControls(player: player, onClose: close)
+            FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
         }
         .background {
             GeometryReader { proxy in
@@ -117,10 +125,29 @@ struct TripFlightView: View {
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
-                              pictures: pictures, size: size, titleSince: titleSince)
+                              pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
+        #if DEBUG
         made.log = log
+        #endif
         player = made
         made.start()
+        // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.
+        if let pausedEarly {
+            made.pause(at: pausedEarly)
+        } else if scenePhase != .active {
+            made.pause()
+        }
+    }
+
+    /// The pause button before the film is worked out (Anhalten is there from the tap on).
+    private func pauseEarly() {
+        let now = CACurrentMediaTime()
+        if let since = pausedEarly {
+            pausedEarlyFor += max(now - since, 0)
+            pausedEarly = nil
+        } else {
+            pausedEarly = now
+        }
     }
 
     private func close() {
@@ -195,9 +222,7 @@ private struct FilmPhotoLayer: View {
     }
 
     private func caption(_ stop: Int) -> String {
-        guard player.captions.indices.contains(stop) else { return "" }
-        let caption = player.captions[stop]
-        return caption.detail.isEmpty ? caption.place : "\(caption.place), \(caption.detail)"
+        player.captions.indices.contains(stop) ? player.captions[stop].spoken : ""
     }
 
     /// The photo's frame at `growth`: the round marker's square at `origin`, the whole screen at 1.
@@ -214,8 +239,11 @@ private struct FilmPhotoContent: View {
     let image: UIImage?
     let size: CGSize
     let scale: Double
-    /// The dark wash under the place's name (0 ... 1): white text keeps at least 4.5:1 over any photo where it stands.
+    /// How much of the dark wash under the place's name shows (0 ... 1). Over a white photo the name keeps at least 3:1
+    /// where it starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check
+    /// 2.12.2026, K10).
     let scrim: Double
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
@@ -231,9 +259,10 @@ private struct FilmPhotoContent: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .overlay {
+            let increased = contrast == .increased
             LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0.35),
-                                   Gradient.Stop(color: .black.opacity(0.45), location: 0.6),
-                                   Gradient.Stop(color: .black.opacity(0.7), location: 0.85)],
+                                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
+                                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)],
                            startPoint: .top, endPoint: .bottom)
                 .opacity(scrim)
         }
@@ -277,27 +306,20 @@ private struct FilmCaption: View {
 /// viewer. The whole round button answers a tap, not only its symbol (I-05).
 private struct FilmControls: View {
     let player: FilmPlayer?
+    /// Before the film is worked out (`player` nil): whether the pause button was pressed.
+    let pausedEarly: Bool
+    let onEarlyPause: () -> Void
     let onClose: () -> Void
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
 
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
-            if let player, !player.isFinished {
-                Button {
-                    if player.isRunning { player.pause() } else { player.resume() }
-                } label: {
-                    Image(systemName: player.isRunning ? "pause.fill" : "play.fill")
-                        .font(.body.weight(.semibold))
-                        .frame(width: side, height: side)
-                        .contentShape(Circle())
+            if let player {
+                if !player.isFinished {
+                    pause(running: player.isRunning) { if player.isRunning { player.pause() } else { player.resume() } }
                 }
-                .buttonStyle(.plain)
-                .background(.regularMaterial, in: Circle())
-                .accessibilityLabel(player.isRunning ? Text("Anhalten") : Text("Weiter"))
-                .accessibilityIdentifier("worldmap.film.pause")
-                .accessibilityShowsLargeContentViewer {
-                    if player.isRunning { Label("Anhalten", systemImage: "pause.fill") } else { Label("Weiter", systemImage: "play.fill") }
-                }
+            } else {
+                pause(running: !pausedEarly, action: onEarlyPause)
             }
             Button(action: onClose) {
                 Image(systemName: "xmark")
@@ -315,5 +337,23 @@ private struct FilmControls: View {
         .padding(.horizontal, Theme.Spacing.l)
         .padding(.top, Theme.Spacing.s)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// "Anhalten" while the film runs, "Fortsetzen" while it stands (English "Resume", not the "Continue" of a step,
+    /// second check 2.12.2026, K3).
+    private func pause(running: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: running ? "pause.fill" : "play.fill")
+                .font(.body.weight(.semibold))
+                .frame(width: side, height: side)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .background(.regularMaterial, in: Circle())
+        .accessibilityLabel(running ? Text("Anhalten") : Text("Fortsetzen"))
+        .accessibilityIdentifier("worldmap.film.pause")
+        .accessibilityShowsLargeContentViewer {
+            if running { Label("Anhalten", systemImage: "pause.fill") } else { Label("Fortsetzen", systemImage: "play.fill") }
+        }
     }
 }

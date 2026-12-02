@@ -15,12 +15,18 @@ public struct FilmPlayback: Sendable {
     public private(set) var preloader: FilmPreloader
     /// Whether the last frame's camera was a view of the hidden map, not the film's own.
     public private(set) var isVisiting = false
+    /// Where Apple's map looks near each stop, fine-tuned under the cover (`measureAim`); the map is given
+    /// `aim.apple(frame.camera)`.
+    public private(set) var aim: FilmAim
+    /// The last frame's camera (the film's).
+    private var lastCamera: FilmCamera?
 
     /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
     public init(_ flight: TripFlight, titleSince: Double? = nil) {
         self.flight = flight
         timeline = FilmTimeline(flight, titleSince: titleSince)
         preloader = FilmPreloader(flight.preloads)
+        aim = FilmAim(stops: flight.stops.map(\.coordinate))
     }
 
     /// The film's time of the last frame.
@@ -41,12 +47,30 @@ public struct FilmPlayback: Sendable {
         } else {
             isVisiting = false
         }
+        lastCamera = frame.camera
         return frame
     }
 
-    public mutating func pause() { timeline.pause() }
+    /// The stop whose marker the app measures before the next frame, once the map has drawn: the one the hidden map's
+    /// view looks at, if any (`FilmAim`).
+    public var stopToAim: Int? {
+        guard isVisiting, let shown = lastCamera else { return nil }
+        return aim.stop(lookedAtBy: shown)
+    }
 
-    public mutating func resume() { timeline.resume() }
+    /// The map has drawn the last frame and shows `stop`'s marker `below` points under the point the camera looks at, on
+    /// a map `height` points tall, at the screen's time `now`. Returns whether the map is to stay on this view, so the
+    /// next frame is to be asked for as not drawn: the aim changed and the map draws the new camera, or the marker may
+    /// still move.
+    public mutating func measureAim(stop: Int, below: Double, height: Double, at now: Double) -> Bool {
+        guard isVisiting, let shown = lastCamera else { return false }
+        return aim.measured(stop: stop, below: below, camera: shown, height: height, at: now) != .done
+    }
+
+    /// Stands still (`now`: the screen's time, for a pause before the first frame; `FilmTimeline.pause(at:)`).
+    public mutating func pause(at now: Double? = nil) { timeline.pause(at: now) }
+
+    public mutating func resume(at now: Double? = nil) { timeline.resume(at: now) }
 
     /// Whether the film stands under the title card waiting for the hidden map, and for how long at `now`.
     public func waitsUnderTitle(at now: Double) -> Double {

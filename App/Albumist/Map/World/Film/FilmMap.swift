@@ -22,7 +22,10 @@ final class FilmMap: NSObject {
     private var stops: [FilmStopAnnotation] = []
     private let pen = FilmPenAnnotation()
     private var house: FilmHouseAnnotation?
+    /// The camera last given to Apple's map: the film's, fine-tuned near the stops (`FilmAim`).
     private var shownCamera: FilmCamera?
+    /// Where Apple's map looks near each stop, as measured under the cover (`FilmPlayback.measureAim`).
+    var aim: FilmAim
     private var tips: [Double]
     private var opacities: [Double]
     private var markers: [FilmMarker]
@@ -42,6 +45,7 @@ final class FilmMap: NSObject {
         tips = Array(repeating: 0, count: flight.route.legs.count)
         opacities = Array(repeating: 1, count: flight.route.legs.count)
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
+        aim = FilmAim(stops: flight.stops.map(\.coordinate))
         view = MKMapView(frame: CGRect(origin: .zero, size: size))
         super.init()
         view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
@@ -108,9 +112,10 @@ final class FilmMap: NSObject {
         }
     }
 
-    /// Moves the camera, unless it stands where it is: a camera set again and again would keep the map from ever
-    /// saying it has drawn everything (`isDrawn`).
-    private func show(_ camera: FilmCamera) {
+    /// Moves the camera (the film's, as Apple's map is to take it: `FilmAim`), unless it stands where it is: a camera
+    /// set again and again would keep the map from ever saying it has drawn everything (`isDrawn`).
+    private func show(_ film: FilmCamera) {
+        let camera = aim.apple(film)
         if let shown = shownCamera, Self.same(shown, camera) { return }
         shownCamera = camera
         let center = CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude)
@@ -144,6 +149,20 @@ final class FilmMap: NSObject {
         return point.x.isFinite && point.y.isFinite ? point : nil
     }
 
+    /// How far below the point the camera looks at the map draws stop `index`'s marker, in points (`FilmAim`); nil
+    /// without a marker on the map.
+    func below(ofStop index: Int) -> Double? {
+        guard let shownCamera, stops.indices.contains(index), let marker = view.view(for: stops[index]), marker.superview != nil else {
+            return nil
+        }
+        let point = view.convert(marker.center, from: marker.superview)
+        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
+        let middle = view.convert(center, toPointTo: view)
+        guard point.y.isFinite, middle.y.isFinite else { return nil }
+        return Double(point.y - middle.y)
+    }
+
+    #if DEBUG
     /// Where stop `index` lies on the screen by its coordinate alone, at sea level (the Mac proof compares it with
     /// `point(ofStop:)`).
     func groundPoint(ofStop index: Int) -> CGPoint? {
@@ -167,6 +186,7 @@ final class FilmMap: NSObject {
         walk(view)
         return found.isEmpty ? "none" : found.joined(separator: " ")
     }
+    #endif
 
     /// The round photo of a stop came (`FilmPictures`): its marker shows it from now on.
     func photoArrived(_ index: Int) {
@@ -245,6 +265,8 @@ enum FilmStyle {
     static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
     /// Under the map while it draws its first picture.
     static let cover = Color(white: 0.07)
+    /// The title card and the closing titles grow with the text up to this size (`FilmEndCard`).
+    static let largestType = DynamicTypeSize.accessibility2
 }
 
 final class FilmStopAnnotation: NSObject, MKAnnotation {

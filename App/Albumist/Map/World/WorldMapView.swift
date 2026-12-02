@@ -49,7 +49,9 @@ struct WorldMapView: View {
                 TripFlightView(request: playing) {
                     stopFilm()
                 } onAgain: {
-                    if let id = playing.tripID, let trip = data.trip(id) { play(trip) }
+                    // Gone or no film any more (a new analysis meanwhile): back to the map, never the film's last picture
+                    // standing still (second check 2.12.2026, K11).
+                    if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }
                 }
                 .id(playing.id)
             }

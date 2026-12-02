@@ -216,6 +216,9 @@ extension TripFlightTests {
         #expect(flight.frame(at: flight.duration).lineOpacities.allSatisfy { $0 == 1 })
         #expect(flight.frame(at: flight.duration).endCard == 1 && flight.frame(at: flight.duration).endButtons == 1)
         #expect(flight.preloads.count == 1 && flight.preloads[0].views == [still])
+        // The title card stands as long as in the film: its numbers stand still (second check 2.12.2026, K8: 1.0 s).
+        #expect(-flight.start >= TripFlight.coverSeconds)
+        #expect(flight.frame(at: -0.01).title == 1 && flight.frame(at: flight.start).title == 1)
     }
 
     // MARK: Pieces

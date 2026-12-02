@@ -355,8 +355,8 @@ enum LineGrowth: Sendable {
         case .table(let start, let step, let tips):
             guard t > start, !tips.isEmpty else { return (0, 1) }
             let x = (t - start) / step
+            guard x < Double(tips.count - 1) - 1e-6 else { return (tips[tips.count - 1], 1) }
             let index = Int(x)
-            guard index < tips.count - 1 else { return (tips[tips.count - 1], 1) }
             // The way home drawn at once out of view (`TripFlight.returnGrowth`): no end in between.
             if tips[index + 1] == 1, 1 - tips[index] > 0.05 { return (tips[index], 1) }
             let fraction = x - Double(index)

@@ -18,6 +18,9 @@ final class FilmPlayer {
     struct Caption: Hashable, Sendable {
         var place: String
         var detail: String
+
+        /// What VoiceOver says: the place and its day, or the place alone (second check 2.12.2026, K2: not "Ort, ").
+        var spoken: String { detail.isEmpty ? place : "\(place), \(detail)" }
     }
 
     /// Under the title card the line that shows how far the map is comes after the film has waited this long.
@@ -57,10 +60,13 @@ final class FilmPlayer {
     @ObservationIgnored private var nextVisit = -1
     @ObservationIgnored private var announced = -1
     @ObservationIgnored private var recorded = false
+    #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
-    /// the waits for the map); nil in the app.
+    /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
+    /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
+    #endif
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize,
@@ -74,6 +80,9 @@ final class FilmPlayer {
         map = FilmMap(flight: flight, pictures: pictures, size: size)
         playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
+        // Both slow the screen down: the report names them (second check 2.12.2026, M1).
+        measurement.lowPowerAtStart = ProcessInfo.processInfo.isLowPowerModeEnabled
+        measurement.warmthAtStart = Self.warmth()
         pictures.arrived = { [weak map = self.map] stop in map?.photoArrived(stop) }
         show(flight.frame(at: flight.start), screenTime: nil)
     }
@@ -90,10 +99,11 @@ final class FilmPlayer {
         self.link = link
     }
 
-    func pause() {
+    /// Stands still; `now` is when it was asked to, before the film was ready (`TripFlightView`).
+    func pause(at now: Double = CACurrentMediaTime()) {
         guard isRunning, !isFinished else { return }
         isRunning = false
-        playback.pause()
+        playback.pause(at: now)
         measurement.paused()
         link?.isPaused = true
     }
@@ -101,7 +111,7 @@ final class FilmPlayer {
     func resume() {
         guard !isRunning, !isFinished else { return }
         isRunning = true
-        playback.resume()
+        playback.resume(at: CACurrentMediaTime())
         link?.isPaused = false
     }
 
@@ -116,17 +126,45 @@ final class FilmPlayer {
 
     fileprivate func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
-        let frame = playback.frame(at: now, drawn: map.isDrawnForView)
+        var drawn = map.isDrawnForView
+        // Under the cover: where the map draws the stop the hidden map looks at, so it lands in the middle (`FilmAim`).
+        if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {
+            #if DEBUG
+            let lifts = playback.aim.lifts
+            #endif
+            if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {
+                drawn = false
+                map.aim = playback.aim
+                #if DEBUG
+                if let log, playback.aim.lifts != lifts { noteAim(lifts, log: log) }
+                #endif
+            }
+        }
+        let frame = playback.frame(at: now, drawn: drawn)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
+                #if DEBUG
                 log?(String(format: "FILM_WARM warmUp=%.2f title=%.2f", playback.timeline.warmUp, playback.timeline.titleSeconds))
+                #endif
             }
-            measurement.frame(at: now, part: flight.part(at: playback.time))
+            measurement.frame(at: now, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
         }
         show(frame, screenTime: now)
+        #if DEBUG
         if let log { note(frame, time: playback.time, log: log) }
+        #endif
         if playback.isFinished { finish() }
+    }
+
+    #if DEBUG
+
+    /// The Mac proof's note of a fine-tuned aim: which stop, by how many metres.
+    private func noteAim(_ before: [Double], log: @MainActor (String) -> Void) {
+        for (index, lift) in playback.aim.lifts.enumerated() where index < before.count && lift != before[index] {
+            log(String(format: "FILM_AIM t=%.2f stop=%ld lift=%.0f was=%.0f measurements=%ld", playback.time, index, lift, before[index],
+                       playback.aim.measurements[index]))
+        }
     }
 
     /// The Mac proof's notes (`log`).
@@ -166,6 +204,8 @@ final class FilmPlayer {
         }
     }
 
+    #endif
+
     private func finish() {
         isFinished = true
         link?.invalidate()
@@ -174,15 +214,32 @@ final class FilmPlayer {
         record()
     }
 
+    /// Also when closed before its first frame: else the report named the film before it (second check 2.12.2026, M1).
     private func record() {
-        guard !recorded, measurement.frames > 0 else { return }
+        guard !recorded else { return }
         recorded = true
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
         measurement.photosMissing = pictures.missing.count
+        measurement.photosNoAnswer = pictures.unanswered.count
+        measurement.lowPowerAtEnd = ProcessInfo.processInfo.isLowPowerModeEnabled
+        measurement.warmthAtEnd = Self.warmth()
         WorldMapDiagnostics.store(film: measurement)
+        #if DEBUG
         for line in measurement.lines { log?("FILM_REPORT \(line)") }
+        #endif
+    }
+
+    /// The iPhone's warmth in the report's words (`ProcessInfo.ThermalState`).
+    private static func warmth() -> String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        @unknown default: "unknown"
+        }
     }
 
     // MARK: Each frame
@@ -223,8 +280,7 @@ final class FilmPlayer {
         guard let photo, photo.caption > 0.5, photo.stop != announced, captions.indices.contains(photo.stop) else { return }
         announced = photo.stop
         guard UIAccessibility.isVoiceOverRunning else { return }
-        let caption = captions[photo.stop]
-        UIAccessibility.post(notification: .announcement, argument: "\(caption.place), \(caption.detail)")
+        UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
     }
 }
 

@@ -133,6 +133,22 @@ struct TripFlightTests {
         #expect(previous.allSatisfy { $0 == 1 })
     }
 
+    /// Fuchs 2.12.2026: "Der Orange Strich sollte nie schneller als die Kamera sein". In the fourth recording the line
+    /// ran on to the next stop from the top of each flight, ahead of the point the camera looked at; no test asked.
+    @Test("On every flight to a stop the line's end is never ahead of the point the camera looks at", arguments: lengths)
+    func lineNeverAheadOfTheCamera(km: Double) {
+        for flight in [Self.film(km), TripFlight(stops: Self.stops(km), home: nil)] {
+            let toStops = Self.flights(flight).filter { $0.role == .leg || ($0.role == .first && flight.home != nil) }
+            for (line, leg) in toStops.enumerated() {
+                for t in stride(from: leg.start, through: leg.end, by: 1.0 / 60) {
+                    // Between two of its 120 points a second the line may lie a ten-thousandth of the way ahead: unseen.
+                    let tip = flight.lines[line].state(at: t).tip
+                    #expect(tip <= leg.spot(at: t).along + 1e-4, "\(km) km: line \(line) ahead of the camera at \(t) s")
+                }
+            }
+        }
+    }
+
     @Test("From the top of a flight on, the next stop stays in view until the camera lands there", arguments: lengths)
     func nextStopStaysInView(km: Double) {
         let flight = Self.film(km)

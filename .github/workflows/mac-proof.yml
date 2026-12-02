@@ -35,9 +35,10 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  # Fifth recording (2.12.2026): Apple's farthest camera, a trip across half the globe and the Dolomites film, each
-  # given to -only-testing on its own (space-separated); then, not recorded, the screen images of the film's cards.
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmAimProofTests/testHowFarAppleZooms AlbumistTests/FilmProofTests' }}
+  # Sixth recording (2.12.2026): the far trips with the camera kept within Apple's measured limits (runs 46886846399,
+  # 46894411639), each given to -only-testing on its own (space-separated). The Dolomites film is the same frame for
+  # frame as in run 46894411639, so it is not recorded again.
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests/testFarTripFilm AlbumistTests/FilmProofTests/testWideTripFilm' }}
   # Fifth recording, second try: the screen images passed in the first try (run 46879681186, 12 of 12 in German) on the
   # same app code, so they are not drawn again.
   SCREENS: ''

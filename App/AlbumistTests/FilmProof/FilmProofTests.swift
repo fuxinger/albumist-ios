@@ -53,6 +53,20 @@ final class FilmProofTests: XCTestCase {
         try await play(request, label: "far")
     }
 
+    /// Mac proof of 2.12.2026 (runs 46886846399, 46894411639): far out Apple's map shows the Earth flat and goes no
+    /// farther than 38,953 km. An everyday trip from west to east (public cities) rises past both on an upright phone:
+    /// the film's tilt fades out on the way up, and its camera stays within Apple's reach.
+    func testWideTripFilm() async throws {
+        let photos = ["pragser-wildsee", "drei-zinnen"].map { Self.photo(named: $0) }
+        let stops = [TripFlight.Stop(coordinate: GeoCoordinate(latitude: 40.7128, longitude: -74.0060)),
+                     TripFlight.Stop(coordinate: GeoCoordinate(latitude: 34.0522, longitude: -118.2437))]
+        let captions = [FilmPlayer.Caption(place: "New York", detail: "Tag 1 · 8. Mai"),
+                        FilmPlayer.Caption(place: "Los Angeles", detail: "Tag 5 · 12. Mai")]
+        let request = FilmRequest(title: "New York und Los Angeles", when: "Mai 2025", facts: FilmFacts(days: 7, places: 2, photos: 163),
+                                  stops: stops, home: nil, captions: captions, given: photos)
+        try await play(request, label: "wide")
+    }
+
     /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s.
     private func play(_ request: FilmRequest, label: String) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

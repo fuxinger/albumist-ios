@@ -11,6 +11,9 @@ import AlbumistMap
 ///
 /// Apple's logo and legal link stay where the map puts them and are never covered while the map shows (blind
 /// check 6, M5): the film darkens the map before a photo reaches them.
+///
+/// An invisible marker stands every frame on the point the film's camera looks at (`focus`): the map lifts it onto its
+/// ground, and where it draws it tells how far Apple aims above or below that ground (`focusBelow`, `FilmFollow`).
 @MainActor
 final class FilmMap: NSObject {
     let view: MKMapView
@@ -21,15 +24,16 @@ final class FilmMap: NSObject {
     private var renderers: [ObjectIdentifier: MKPolylineRenderer] = [:]
     private var stops: [FilmStopAnnotation] = []
     private let pen = FilmPenAnnotation()
+    /// The point the film's camera looks at, on the map's ground (`focusBelow`).
+    private let focus = FilmFocusAnnotation()
     private var house: FilmHouseAnnotation?
-    /// The camera last given to Apple's map: the film's, fine-tuned near the stops (`FilmAim`).
+    /// The camera last given to Apple's map: the film's, moved where Apple aims above or below its ground (`FilmAim`,
+    /// `FilmFollow`).
     private var shownCamera: FilmCamera?
     #if DEBUG
     /// How often the camera moved (the Mac proof notes a marker anew after each move).
     private(set) var shownMoves = 0
     #endif
-    /// Where Apple's map looks near each stop, as measured under the cover (`FilmPlayback.measureAim`).
-    var aim: FilmAim
     private var tips: [Double]
     private var opacities: [Double]
     private var markers: [FilmMarker]
@@ -53,7 +57,6 @@ final class FilmMap: NSObject {
         tips = Array(repeating: 0, count: flight.route.legs.count)
         opacities = Array(repeating: 1, count: flight.route.legs.count)
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
-        aim = FilmAim(stops: flight.stops)
         view = MKMapView(frame: CGRect(origin: .zero, size: size))
         super.init()
         view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
@@ -79,25 +82,35 @@ final class FilmMap: NSObject {
             self.house = house
             view.addAnnotation(house)
         }
-        show(flight.camera(at: flight.start))
+        let start = flight.camera(at: flight.start)
+        focus.coordinate = CLLocationCoordinate2D(latitude: start.center.latitude, longitude: start.center.longitude)
+        view.addAnnotation(focus)
+        show(start)
     }
 
     // MARK: Each frame
 
-    /// Shows `frame` on the map; only what changed.
-    func show(_ frame: FilmFrame) {
-        show(frame.camera)
+    /// Shows `frame` on the map, through `camera` (the frame's, as Apple's map is to take it: `FilmPlayback.appleCamera`);
+    /// only what changed.
+    func show(_ frame: FilmFrame, camera: FilmCamera) {
+        show(camera)
+        let center = frame.camera.center
+        focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
         for index in tips.indices where index < frame.lineTips.count {
             let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
             guard tip != tips[index] || opacity != opacities[index] else { continue }
+            let leg = flight.route.legs[index]
+            // Only the piece the line grew by is drawn again (blind check of the fifth recording, M2: drawn again whole
+            // each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes all of it.
+            let changed = opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: frame.camera.distance) : nil
             tips[index] = tip
             opacities[index] = opacity
-            let share = flight.route.legs[index].drawnShare(along: tip)
+            let share = leg.drawnShare(along: tip)
             for (id, role) in roles where role.leg == index {
                 guard let renderer = renderers[id] else { continue }
                 renderer.strokeEnd = CGFloat(share)
                 renderer.alpha = CGFloat(opacity)
-                renderer.setNeedsDisplay()
+                if let changed { renderer.setNeedsDisplay(changed) } else { renderer.setNeedsDisplay() }
             }
         }
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
@@ -120,10 +133,28 @@ final class FilmMap: NSObject {
         }
     }
 
-    /// Moves the camera (the film's, as Apple's map is to take it: `FilmAim`), unless it stands where it is: a camera
-    /// set again and again would keep the map from ever saying it has drawn everything (`isDrawn`).
-    private func show(_ film: FilmCamera) {
-        let camera = aim.apple(film)
+    /// The part of the map where `leg`'s line changes as its end moves from `from` to `to` (shares of the way), with room
+    /// for the line's width and round end seen from `distance` metres. Worked out from the same points as the line, with
+    /// their longitudes beyond 180° across the date line (`FilmRoute.Leg.stretch`): it lies where the line lies. Nil
+    /// where that would span half the flat map: the whole line is drawn again.
+    static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
+        let points = leg.stretch(from: from, to: to)
+        var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
+        for point in points {
+            let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+            low = (min(low.x, mapPoint.x), min(low.y, mapPoint.y))
+            high = (max(high.x, mapPoint.x), max(high.y, mapPoint.y))
+        }
+        guard high.x >= low.x, high.y >= low.y, high.x - low.x < MKMapRect.world.size.width / 2 else { return nil }
+        // The line is 7 points wide with its edge; the camera sees about half its distance from the top of the screen
+        // to the bottom: 3 % of the distance is far more than the line's width anywhere on the screen.
+        let margin = max(0.03 * distance, 30) * MKMapPointsPerMeterAtLatitude(points[0].latitude)
+        return MKMapRect(x: low.x - margin, y: low.y - margin, width: high.x - low.x + 2 * margin, height: high.y - low.y + 2 * margin)
+    }
+
+    /// Moves the camera, unless it stands where it is: a camera set again and again would keep the map from ever saying
+    /// it has drawn everything (`isDrawn`).
+    private func show(_ camera: FilmCamera) {
         if let shown = shownCamera, Self.same(shown, camera) { return }
         shownCamera = camera
         #if DEBUG
@@ -158,6 +189,17 @@ final class FilmMap: NSObject {
         }
         let point = view.convert(stops[index].coordinate, toPointTo: view)
         return point.x.isFinite && point.y.isFinite ? point : nil
+    }
+
+    /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points
+    /// (`FilmFollow`): the invisible marker on it, lifted onto the map's ground; nil while the map shows none.
+    func focusBelow() -> Double? {
+        guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }
+        let point = view.convert(marker.center, from: marker.superview)
+        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
+        let middle = view.convert(center, toPointTo: view)
+        guard point.y.isFinite, middle.y.isFinite, view.bounds.contains(point) else { return nil }
+        return Double(point.y - middle.y)
     }
 
     /// How far below the point the camera looks at the map draws stop `index`'s marker, in points (`FilmAim`); nil
@@ -250,6 +292,9 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
                 ?? FilmHouseView(annotation: annotation, reuseIdentifier: FilmHouseView.reuse)
             view.alpha = CGFloat(houseOpacity)
             return view
+        case is FilmFocusAnnotation:
+            return mapView.dequeueReusableAnnotationView(withIdentifier: FilmFocusView.reuse)
+                ?? FilmFocusView(annotation: annotation, reuseIdentifier: FilmFocusView.reuse)
         default:
             return nil
         }

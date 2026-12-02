@@ -507,6 +507,41 @@ public struct PlanSummary: Hashable, Sendable {
     }
 }
 
+/// New folders as "Neue Ordner" names them in the preview and on the receipt (draft A102,
+/// 2.12.2026: „„Reisen“ und darin „Thailand““): a new folder whose parent is not new, with the
+/// new folders below it.
+public struct NewFolderGroup: Hashable, Sendable {
+    public var title: String
+    /// The new folders below `title`, at any depth, in plan order.
+    public var inside: [String]
+
+    public init(title: String, inside: [String] = []) {
+        self.title = title
+        self.inside = inside
+    }
+}
+
+extension ChangePlan {
+    /// The folders the plan creates, grouped under the topmost new one, in plan order (a folder's
+    /// step always comes after its parent's). `made`: only the folders with these keys, the
+    /// ones a receipt counts (nil: every folder of the plan, as the preview shows them).
+    public func newFolderGroups(made: Set<String>? = nil) -> [NewFolderGroup] {
+        var groups: [NewFolderGroup] = []
+        var groupOf: [String: Int] = [:]
+        for step in steps {
+            guard case let .createFolder(key, title, parent) = step.operation, made?.contains(key) ?? true else { continue }
+            if case .planned(let above) = parent, let index = groupOf[above] {
+                groups[index].inside.append(title)
+                groupOf[key] = index
+            } else {
+                groupOf[key] = groups.count
+                groups.append(NewFolderGroup(title: title))
+            }
+        }
+        return groups
+    }
+}
+
 extension ChangePlan {
     /// Per album, the photos this plan wants there (`wanted`, resolved through `resolvedKeys`).
     /// Plans without `wanted` (older versions, undo, removal and retry plans): what their adds

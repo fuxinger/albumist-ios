@@ -142,13 +142,15 @@ struct HomePipelineTests {
         #expect(try await s.store.value(Set<AssetID>.self, forKey: "analysis.home") == [])
         let after = try #require(try await s.pipeline.latestProposals())
         #expect(after.generatedAt == now)
-        // The trips are the same; with no home Munich is a place like any other: "Deutschland"
-        // holds its photos now.
+        // The trips are the same; with no home Munich is a town like any other: "München" holds
+        // its photos now (towns are on by default since E30-23; "Deutschland" only with
+        // "Länder als eigene Alben").
         let trips = before.proposals.filter { $0.kind == .trip }.map(\.id)
         #expect(trips.count == 2)
         #expect(after.proposals.filter { $0.kind == .trip }.map(\.id) == trips)
-        #expect(after.proposals.contains { $0.title == "Deutschland" })
-        #expect(!before.proposals.contains { $0.title == "Deutschland" })
+        #expect(after.proposals.contains { $0.title == "München" })
+        #expect(!before.proposals.contains { $0.title == "München" })
+        #expect(!after.proposals.contains { $0.title == "Deutschland" })
         #expect(notice.added == 1)
         #expect(notice.held == 0)
         #expect(notice.line == .adjusted)

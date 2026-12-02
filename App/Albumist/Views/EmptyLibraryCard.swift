@@ -54,7 +54,7 @@ struct EmptyLibraryCard: View {
         } description: {
             VStack(spacing: Theme.Spacing.s) {
                 Text(explanation)
-                Text("Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Länder und Reisen vor.")
+                Text("Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Reisen und Städte vor.")
             }
         } actions: {
             VStack(spacing: Theme.Spacing.s) {

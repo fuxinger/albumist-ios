@@ -1,0 +1,52 @@
+import Foundation
+
+/// The camera turning off the way as it comes down to each stop, around the point it looks at (`HeadingTurn`).
+extension TripFlight {
+    /// How far the camera turns off the way, around the point it looks at, as it comes down to a stop: the line then
+    /// comes into the picture at a slant, and the mountains turn in 3D (Fuchs 2.12.2026, 16:09: "Die kammera könnte
+    /// etwas schräger sein oder so variieren das es gut aussieht. Zum Beispiel bei einem stop etwas schräg Richtung
+    /// Wegstrecke blicken"; 20° to 40° in the handover of the same day) ...
+    static let landingTurnDegrees = 25.0
+    /// ... from this share of the flight's time on, until this long after the landing: it still turns while the photo
+    /// grows, slower and slower, never stopping at the landing (as the zoom, blind check 6, M4) ...
+    static let landingTurnFrom = 0.3
+    static let landingTurnAfter = 1.4
+    /// ... and never faster than this, the way's own turn added (blind check v2, M6: at most 8° a second while the map
+    /// shows). A turn that would be smaller than `smallestTurn` is left out.
+    static let fastestTurn = 7.5
+    static let smallestTurn = 6.0
+    /// Where the trip goes on within this many degrees of the way the camera came, the camera turns to the other side
+    /// than at the stop before (else towards where the trip goes on).
+    static let straightOn = 10.0
+
+    /// The turn as `flight` comes down to its stop: towards `onward` (the compass direction the trip goes on in from
+    /// that stop), or, nearly straight on, to the other side than `before` (the turn at the stop before, in degrees).
+    static func landingTurn(_ flight: FilmFlight, onward: Double, before: Double?) -> HeadingTurn? {
+        let start = flight.start + landingTurnFrom * flight.duration
+        let end = flight.end + landingTurnAfter
+        let largest = min(landingTurnDegrees, (fastestTurn - flight.fastestBaseTurn) * (end - start) / 1.5)
+        guard largest >= smallestTurn else { return nil }
+        let towards = FilmCamera.turn(from: flight.baseHeading(at: flight.end), to: onward)
+        let side: Double = abs(towards) >= straightOn ? (towards > 0 ? 1 : -1) : ((before ?? -1) > 0 ? -1 : 1)
+        return HeadingTurn(start: start, end: end, degrees: side * largest)
+    }
+}
+
+/// The camera turning off the way around the point it looks at as it comes down to a stop (Fuchs 2.12.2026, 16:09: "Die
+/// kammera könnte etwas schräger sein oder so variieren das es gut aussieht. Zum Beispiel bei einem stop etwas schräg
+/// Richtung Wegstrecke blicken"): `degrees` in all, eased from `start` to `end`, which lies after the landing, so it
+/// still turns slowly while the photo grows (no stop, as the landing's zoom: blind check 6, M4).
+struct HeadingTurn: Hashable, Sendable {
+    var start: Double
+    var end: Double
+    /// Clockwise, as seen from above (negative: anticlockwise).
+    var degrees: Double
+
+    func angle(at t: Double) -> Double {
+        guard end > start else { return t >= end ? degrees : 0 }
+        return degrees * FlightPace.smoothstep((t - start) / (end - start))
+    }
+
+    /// The fastest it turns, in degrees a second (smoothstep's steepest slope is 1.5).
+    var fastest: Double { end > start ? 1.5 * abs(degrees) / (end - start) : 0 }
+}

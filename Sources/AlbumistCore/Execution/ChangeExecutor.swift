@@ -1137,8 +1137,13 @@ public struct UndoPlanner: Sendable {
     ///   holding any of them is not deleted. With `owned`, the photos this plan wants that are
     ///   still Albumist's count as this plan's too, so the photos an earlier undo of another
     ///   plan left for this one go with this undo.
+    /// - Parameter foldersByAlbumist: folders other changes of Albumist made (`ChangePlan.collectionsMade`
+    ///   of every plan; ids of albums in it are ignored). One that this undo leaves empty goes too,
+    ///   and so does each such folder above it (E30-23: "Reisen › Italien" holds the trips of
+    ///   several changes; taken back one by one, the last undo leaves no empty folder behind).
     public func undoPlan(for executed: ChangePlan, current: CollectionInventory, owned: [CollectionID: Set<AssetID>]? = nil,
-                         createdByAlbumist: Set<CollectionID> = [], keptForOthers: [CollectionID: Set<AssetID>] = [:],
+                         createdByAlbumist: Set<CollectionID> = [], foldersByAlbumist: Set<CollectionID> = [],
+                         keptForOthers: [CollectionID: Set<AssetID>] = [:],
                          earlierUndos: [ChangePlan] = [], id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan {
         var steps: [PlanStep] = []
         var notes: [PlanNote] = []
@@ -1346,20 +1351,34 @@ public struct UndoPlanner: Sendable {
             }
         }
         albumDeletions.forEach { append($0) }
-        // 5. Folders we created, deepest first, only if nothing else is left inside. Deleting a
-        //    folder in Photos also deletes everything in it, so a folder that still holds any
+        // 5. Folders Albumist made, deepest first, only if nothing else is left inside. Deleting
+        //    a folder in Photos also deletes everything in it, so a folder that still holds any
         //    album or folder (the user's own, or one from a later plan) is always kept, and
-        //    so are all folders above it.
+        //    so are all folders above it. This plan's own folders go when they are empty; a
+        //    folder another change of Albumist made goes when this undo empties it (E30-23:
+        //    several changes fill the folder of a country; draft critique 2.12., finding 5).
         var goingAway = Set(steps.compactMap { if case .deleteCollection(let id, _) = $0.operation { return id }; return nil })
-        for folderID in createdFolders.reversed() {
-            guard let folder = current[folderID] else { continue }
-            // Counted after the moves above: a folder that only held an album this undo moves
-            // back out goes too, instead of staying behind empty. Should that move fail, the
-            // deletion finds the album still inside and keeps the folder.
-            let keepsSomething = current.collections.values.contains { parentAfterUndo($0) == folderID && !goingAway.contains($0.id) }
-            if !keepsSomething {
+        /// Counted after the moves above: a folder that only held an album this undo moves back
+        /// out goes too, instead of staying behind empty. Should that move fail, the deletion
+        /// finds the album still inside and keeps the folder.
+        func emptyAfterUndo(_ folderID: CollectionID) -> Bool {
+            !current.collections.values.contains { parentAfterUndo($0) == folderID && !goingAway.contains($0.id) }
+        }
+        /// Whether this undo takes something out of `folderID`: deletes it or moves it back out.
+        func emptiedByUndo(_ folderID: CollectionID) -> Bool {
+            current.collections.values.contains { $0.parentID == folderID && (goingAway.contains($0.id) || movedBack[$0.id] != nil) }
+        }
+        let ownFolders = Set(createdFolders)
+        let folders = createdFolders.reversed() + foldersByAlbumist.subtracting(ownFolders).sorted()
+        var more = true
+        while more {
+            more = false
+            for folderID in folders where !goingAway.contains(folderID) {
+                guard let folder = current[folderID], folder.kind == .folder || ownFolders.contains(folderID),
+                      emptyAfterUndo(folderID), ownFolders.contains(folderID) || emptiedByUndo(folderID) else { continue }
                 append(.deleteCollection(folderID, title: folder.title))
                 goingAway.insert(folderID)
+                more = true
             }
         }
 

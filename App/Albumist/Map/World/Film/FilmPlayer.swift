@@ -142,12 +142,16 @@ final class FilmPlayer {
             #endif
             if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {
                 drawn = false
-                map.aim = playback.aim
                 #if DEBUG
                 if let log, playback.aim.lifts != lifts { noteAim(lifts, log: log) }
                 #endif
             }
         }
+        // While the map shows the film's camera: where it draws the point the camera looks at, so the next frame keeps
+        // it in the middle (`FilmFollow`; the fifth recording: the line's end ran to the top of the screen, a lake
+        // arrived 368 points above the middle).
+        let focus = map.focusBelow()
+        if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         let frame = playback.frame(at: now, drawn: drawn)
         if playback.isWarm {
             if !isWarm {
@@ -161,7 +165,10 @@ final class FilmPlayer {
         }
         show(frame, screenTime: now)
         #if DEBUG
-        if let log { note(frame, time: playback.time, log: log) }
+        if let log {
+            note(frame, time: playback.time, log: log)
+            noteFollow(focus, log: log)
+        }
         #endif
         if playback.isFinished { finish() }
     }
@@ -281,7 +288,7 @@ final class FilmPlayer {
     // MARK: Each frame
 
     private func show(_ frame: FilmFrame, screenTime: Double?) {
-        map.show(frame)
+        map.show(frame, camera: playback.appleCamera)
         if cover != frame.cover { cover = frame.cover }
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }
@@ -362,6 +369,18 @@ extension FilmPlayer {
 }
 
 #if DEBUG
+extension FilmPlayer {
+    /// The Mac proof's notes of the camera following the point it looks at (`FilmFollow`), every sixth frame it follows:
+    /// where the map drew that point (points under the middle) and the lift given beyond `FilmAim`'s now.
+    fileprivate func noteFollow(_ focus: Double?, log: @MainActor (String) -> Void) {
+        let follow = playback.follow
+        guard follow.isFollowing, logged.frames % 6 == 1 else { return }
+        let below = focus.map { String(format: "%.1f", $0) } ?? "none"
+        log(String(format: "FILM_FOLLOW t=%.2f below=%@ extra=%.0f readings=%ld farthest=%.0f distance=%.0f", playback.time, below,
+                   follow.extra, follow.readings, follow.farthestOff, playback.appleCamera.distance))
+    }
+}
+
 /// A stop's marker as the Mac proof follows it for a second (`FilmPlayer.noteMarker`): from when the map had drawn the
 /// view looking at it, for which move of the camera, and the offset noted last.
 private struct FilmMarking {

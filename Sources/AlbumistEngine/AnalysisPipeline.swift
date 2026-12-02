@@ -108,6 +108,10 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     public var datedAfterwards: Set<AssetID> = []
     /// Frequent places left out as the user's home (`Suggestions.homePlaces`, review P1-10).
     public var homePlaces: Set<AlbumistID> = []
+    /// The countries while "Länder als eigene Alben" is off and the towns with too few photos
+    /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
+    /// still counts as sorted. Matched with the dismissed suggestions.
+    public var withheld: [AlbumProposal] = []
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
                 dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], isEarly: Bool = false,
@@ -123,7 +127,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces
+        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld
     }
 
     /// Snapshots stored before dismissed suggestions and stand-ins were kept still load.
@@ -139,7 +143,12 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
         matcherVersion = try c.decodeIfPresent(Int.self, forKey: .matcherVersion) ?? 0
         datedAfterwards = try c.decodeIfPresent(Set<AssetID>.self, forKey: .datedAfterwards) ?? []
         homePlaces = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .homePlaces) ?? []
+        withheld = try c.decodeIfPresent([AlbumProposal].self, forKey: .withheld) ?? []
     }
+
+    /// The suggestions matched with the dismissed ones (`AnalysisPipeline.match`): never shown,
+    /// but an album that fits one counts as sorted.
+    public var unshown: [AlbumProposal] { dismissed + withheld }
 }
 
 /// Runs the analysis stages in a fixed, resumable order (prompt §13, §14):
@@ -534,7 +543,8 @@ public actor AnalysisPipeline {
     /// effect while the user looks:
     /// - "Album fürs Zuhause vorschlagen" (review P1-10),
     /// - "Städte als eigene Alben" (finding U-15: the towns are known already for the trips, so no
-    ///   run comes, and the city albums waited for the next one).
+    ///   run comes, and the city albums waited for the next one),
+    /// - "Länder als eigene Alben" (E30-23: the countries are known already for the trips' folders).
     /// When the change needs a run as well (`settingsChangeNeedsRun`), the run makes them.
     public static func settingsChangeRemakesSuggestions(from old: OrganizationSettings, to new: OrganizationSettings) -> Bool {
         old.frequentPlaces.suggestHome != new.frequentPlaces.suggestHome || old.places != new.places
@@ -2428,6 +2438,11 @@ public actor AnalysisPipeline {
         let inView = Set(all.map(\.id))
         held = HeldSuggestions.apply(held, decisions: decisions, library: inView.union(try await store.outOfViewAssetIDs()),
                                      inView: inView, to: &suggestions)
+        // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
+        // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
+        // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
+        let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
+        suggestions.withheld.removeAll { shownIDs.contains($0.id) }
         // The full set after an early one: a suggestion of the early set the user already
         // decided on stays, even when the full analysis would not make it any more (review
         // minor: a decision must not lose its suggestion).
@@ -2435,7 +2450,7 @@ public actor AnalysisPipeline {
         var keptEarly = Set<AlbumistID>()
         if !early, let previous = try await latestProposals(), previous.isEarly,
            let decided = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) {
-            let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
+            let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
             for p in previous.proposals where !present.contains(p.id) && (decided[p.id] ?? .undecided) != .undecided {
                 suggestions.open.append(p)
                 keptEarly.insert(p.id)
@@ -2450,18 +2465,19 @@ public actor AnalysisPipeline {
         let tripSets = trips.map { Set($0.allAssetIDs) }
         let unlocated = Set(all.filter { $0.usableLocation == nil }.map(\.id))
         let found = suggestions, albums = inventory
-        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.open + found.dismissed, inventory: albums)
+        let unshown = found.dismissed + found.withheld
+        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albums)
         var matches = try await offActor(unless: stop) {
-            Self.match(found.open, dismissed: found.dismissed, against: albums, overrides: overrides, assignments: assignments, trips: tripSets,
+            Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments, trips: tripSets,
                        unlocated: unlocated, stoppingWhen: { Task.isCancelled })
         }
         if generation != albumGeneration {
             // A plan was applied while this ran: match against the albums as they are now, or
             // the suggestions would offer albums that were just created.
             let albumsNow = try await store.loadInventory(), overridesNow = OverrideSet(try await store.overrides())
-            let assignmentsNow = Self.assignments(try await store.managedAlbums(), proposals: found.open + found.dismissed, inventory: albumsNow)
+            let assignmentsNow = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albumsNow)
             matches = try await offActor(unless: stop) {
-                Self.match(found.open, dismissed: found.dismissed, against: albumsNow, overrides: overridesNow, assignments: assignmentsNow,
+                Self.match(found.open, dismissed: unshown, against: albumsNow, overrides: overridesNow, assignments: assignmentsNow,
                            trips: tripSets, unlocated: unlocated, stoppingWhen: { Task.isCancelled })
             }
         }
@@ -2469,6 +2485,7 @@ public actor AnalysisPipeline {
         var snapshot = ProposalSnapshot(generatedAt: now(), scope: scope, proposals: suggestions.open, matches: matches,
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
+        snapshot.withheld = suggestions.withheld
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
         var values: [String: any Encodable & Sendable] = [Key.proposals: snapshot, Key.heldSuggestions: held]
         var removing: Set<String> = []
@@ -2843,11 +2860,11 @@ public actor AnalysisPipeline {
         let inventory = try await store.loadInventory()
         let overrides = OverrideSet(try await store.overrides())
         let trips = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map { Set($0.allAssetIDs) }
-        let unlocated = try await unlocatedInPlaceAlbums(snapshot.proposals + snapshot.dismissed, inventory: inventory)
+        let unlocated = try await unlocatedInPlaceAlbums(snapshot.proposals + snapshot.unshown, inventory: inventory)
         let found = snapshot
-        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.proposals + found.dismissed, inventory: inventory)
+        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.proposals + found.unshown, inventory: inventory)
         snapshot.matches = await offActor {
-            Self.match(found.proposals, dismissed: found.dismissed, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
+            Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
                        unlocated: unlocated)
         }
         snapshot.matcherVersion = AlbumMatcher.version

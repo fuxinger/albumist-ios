@@ -138,8 +138,9 @@ struct SheetSizeSourceTests {
             }
             #expect(grounds == solid, "\(path): \(grounds)")
         }
-        // The map's sheet: 42 %, at the accessibility text sizes 55 % (`WorldMapSheet.lowHeight`, S-38).
-        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[lowHeight, .large]"], "\(mapsHeights)")
+        // The map's sheet: 42 %, at the accessibility text sizes 55 % (`WorldMapSheet.lowHeight`, S-38), its height known to
+        // it (`WorldMapSheet.height`: the low list does not scroll, `theMapsSheetMovesByItsHead`).
+        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[lowHeight, .large], selection: height"], "\(mapsHeights)")
     }
 
     /// The scan finds a sheet's content however it is opened (a binding with closures, an
@@ -333,13 +334,49 @@ struct SheetSizeSourceTests {
 }
 
 extension SheetSizeSourceTests {
-    /// The map's sheet, pulled up on its list, grows to the top first and only then scrolls (Fuchs' iPhone, 2.12.2026,
-    /// I-06: "lässt sich nicht ziehen"; on the Mac a pull scrolled the list inside the low sheet, which never grew, Mac
-    /// proof 46836403166). The pull itself is `WorldMapUITests.sheetMoves`.
+    /// The map's sheet asks the system to grow before its list scrolls (Fuchs' iPhone, 2.12.2026, I-06: "lässt sich nicht
+    /// ziehen"; on the Mac a pull scrolled the list inside the low sheet, which never grew, Mac proof 46836403166). On its
+    /// own that did not do it (`theMapsSheetMovesByItsHead`). The pull itself is `WorldMapUITests.sheetMoves`.
     @Test func theMapsSheetGrowsBeforeItScrolls() throws {
         let code = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift")
         let sheet = try #require(AppSource.body(of: ["struct WorldMapSheet: View"], in: code))
         #expect(AppSource.calls(of: "presentationContentInteraction(", in: sheet) == [".resizes"])
         #expect(AppSource.calls(of: "presentationContentInteraction(", in: code) == [".resizes"], "one place only")
+    }
+
+    /// Fuchs' iPhone, 2.12.2026, 18:15, with `.resizes` in the build: the sheet still moved only "wenn ich ganz genau den
+    /// kleinen Schieber erwische". All of it was one list, and a pull on it went to the list. Now the head (title,
+    /// numbers, the one main button) stands above the list, outside it, where a pull moves the sheet as the grabber
+    /// does; only at the accessibility text sizes, where the head can be taller than the low sheet (S-38), it scrolls
+    /// with the list. The list under the head scrolls only at the sheet's full height, or with VoiceOver or Switch
+    /// Control: low, a pull on it moves the sheet (Mac proof 46935504623: the list scrolled in the low sheet). The pulls
+    /// themselves are `WorldMapUITests.sheetMoves` (by the title, by the main button and by a trip).
+    @Test func theMapsSheetMovesByItsHead() throws {
+        let code = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift")
+        let content = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "@ViewBuilder private var sheetContent"], in: code))
+        let squeezed = Self.squeezed(content)
+        let ordinary = try #require(squeezed.range(of: "}else{VStack(alignment:.leading,spacing:0){VStack(alignment:.leading,spacing:Theme.Spacing.m){head}"))
+        let list = "ScrollView{VStack(alignment:.leading,spacing:Theme.Spacing.m){list}"
+        #expect(squeezed.range(of: list, range: ordinary.upperBound..<squeezed.endIndex) != nil, "the list under the head")
+        #expect(AppSource.calls(of: "scrollDisabled(", in: content) == ["!isUp && !voiceOver && !switchControl"], "low, the list keeps still")
+        let height = try #require(AppSource.body(of: ["private extension WorldMapSheet", "var height: Binding<PresentationDetent>"], in: code))
+        #expect(Self.squeezed(height) == "{Binding(get:{isUp?.large:lowHeight},set:{isUp=$0==.large})}", "\(height)")
+        #expect(squeezed.hasPrefix("{iftypeSize.isAccessibilitySize{ScrollView{VStack(alignment:.leading,spacing:Theme.Spacing.m){headlist}"))
+        let body = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "var body: some View"], in: code))
+        #expect(Self.squeezed(body).hasPrefix("{sheetContent."), "the sheet shows its head and list")
+        // Each head has the title and the one main button; each list neither (the screens: an extension of the sheet).
+        let heads = ["@ViewBuilder private var home": "\"worldmap.countryList\"",
+                     "@ViewBuilder private func country(": "mainButton(\"Alle Fotos ansehen\"",
+                     "@ViewBuilder private func tripView(": "mainButton(\"Reise abspielen\"",
+                     "@ViewBuilder private func placeView(": "mainButton(\"Fotos ansehen\""]
+        for (head, button) in heads {
+            let part = try #require(AppSource.body(of: ["extension WorldMapSheet", head], in: code), "\(head)")
+            #expect(part.contains("header(") && part.contains(button), "\(head)")
+        }
+        for list in ["@ViewBuilder private var homeList", "@ViewBuilder private func countryList(", "@ViewBuilder private func tripList(",
+                     "@ViewBuilder private func placeList("] {
+            let part = try #require(AppSource.body(of: ["extension WorldMapSheet", list], in: code), "\(list)")
+            #expect(!part.contains("header(") && !part.contains("mainButton("), "\(list)")
+        }
     }
 }

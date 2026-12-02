@@ -72,7 +72,7 @@ jobs:
           ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 9 --quiet --log load.log -- \
             swift test --skip-build --filter "LoadTests|JournalLoadTests"
           status=$?
-          grep -E "LOAD_|TIMING_|TEST_HANG|passed|failed|error" load.log
+          grep -E "LOAD_|TIMING_|passed|failed|error" load.log
           exit $status
       - name: Job summary
         if: always()
@@ -117,7 +117,7 @@ jobs:
           ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \
             swift test --skip-build --filter "LoadTests|JournalLoadTests"
           status=$?
-          grep -E "LOAD_|TIMING_|TEST_HANG|passed|failed|error" build/load.log
+          grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
           exit $status
       - name: Build (no cache) and test app
         # Deliberately without ci.yml's "Fresh simulator" step (18.11.): the nightly run is the

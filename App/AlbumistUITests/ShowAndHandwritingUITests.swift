@@ -7,9 +7,12 @@ import UIKit
 ///
 /// A class of its own, in the UI group "device" since 28.11. (`.github/ui-groups.json`; before in
 /// "flow-other"), after the device-condition tests (XCTest runs the classes in alphabetical
-/// order, and the tests of a class too; test10 before it gives the photo access back). Each test brings the
-/// app to an onboarded, analysed demo library by itself (`prepare`). Test 1 rebuilds the
-/// database twice, without the backup copy: the tests after it find every suggestion open.
+/// order, and the tests of a class too; test10 before it gives the photo access back). Test 4 runs
+/// in "flow-full" since 2.12. (A100 1d), after the speed report. Each test brings the app to an
+/// onboarded, analysed demo library by itself (`prepare`), which does not reset the library.
+/// Test 1 rebuilds the database twice, without the backup copy: the tests after it find every
+/// suggestion open. Test 3 needs that (open trip suggestions), so it stays in "device": in
+/// "flow-full" the flow's test1 applies every trip first.
 /// Tests 3 and 4, the "Handschrift" half (DS-11), are an extension of this class in
 /// `ShowAndHandwritingUITests+Handwriting.swift`; the helpers it uses are internal.
 ///

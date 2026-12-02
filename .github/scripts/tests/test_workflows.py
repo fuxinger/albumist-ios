@@ -770,14 +770,15 @@ class HangLimitTests(unittest.TestCase):
     def test_the_nightly_load_tests_are_watched(self):
         # BEFUNDE Z72 (second review of A100 1e): since 1e the nightly run has the only load test on a Mac. A hang
         # there held the Mac until the job's 75 minutes and named no test; now the watchdog names it before the
-        # step's own limit, and the step shows the time lines (TIMING_) and the hang (TEST_HANG).
+        # step's own limit, and the step shows the time lines (TIMING_). The watchdog writes TEST_HANG and its ::error to
+        # the step's own output, not to load.log (second review of 1d, K6), so the grep need not look for them.
         text = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
         for job in ("core-linux", "macos"):
             with self.subTest(job=job):
                 run = dict((name, run) for name, _, run in job_steps(text, job))["Load tests"]
                 self.assertIn("ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes", run)
                 self.assertIn('swift test --skip-build --filter "LoadTests|JournalLoadTests"', run)
-                self.assertIn('grep -E "LOAD_|TIMING_|TEST_HANG|passed|failed|error"', run)
+                self.assertIn('grep -E "LOAD_|TIMING_|passed|failed|error"', run)
                 self.assertIn("exit $status", run)
                 minutes = float(re.search(r"--minutes (\d+(?:\.\d+)?)", run).group(1))
                 block = "\n" + job_blocks(text)[job].split("- name: Load tests\n", 1)[1].split("\n      - ", 1)[0]

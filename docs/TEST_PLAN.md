@@ -601,18 +601,25 @@ device 37–46, flow-full 35–38, contrast 22–25. Plan: Bericht „Wartezeite
   Apples Audit 350 statt 937 s; dagegen Show test1 685 statt 482 s (Ende der App 26 s, danach 64 s Warten auf einen
   ruhigen Simulator, beide Analysen rund 20 % langsamer) und der Test „Foto aus Vorschlag nehmen“ 212 statt 55 s
   (140 s Warten auf einen ruhigen Simulator nach einem Ende von 8 s): Last auf dem Mac, kein Fehler im Test.
-- **1d, Gruppen ausgleichen (2.12.):** Show test3 (ruhige Farbe des Titelbilds, 110 s) und test4 (Über-Seite, 61 s)
-  laufen in flow-full statt device (`.github/ui-groups.json`). Erwartet: device rund 39,7, flow-full 39,3,
-  flow-other 39,9 Job-Minuten, die längste Gruppe rund 2,6 Min. kürzer. Mehr geht mit vier Gruppen nicht: contrast
-  läuft auf dem kleinen iPhone mit „Bewegung reduzieren“, den Einstellungen des Audits, und nimmt keine anderen
-  Tests. Die Minuten einer Gruppe schwankten zwischen zwei Läufen um bis zu 8 (device 37,5–45,6); den Gewinn zeigt
-  erst die Kennzahl über mehrere Läufe.
+  flow-other war in diesem Lauf rot (PhotoGrid test3 nach 31 s, Befund Z75); grün dauert der Test einige Sekunden
+  länger, die Zahlen gelten weiter.
+- **1d, Gruppen ausgleichen (2.12.):** Show test4 (Über-Seite, 61 s) läuft in flow-full statt device
+  (`.github/ui-groups.json`). Show test3 (ruhige Farbe des Titelbilds, 110 s) bleibt in device: Er braucht offene
+  Reise-Vorschläge, die er dort nach dem Neuaufbau durch Show test1 findet; in flow-full nimmt der Ablauf test1 vorher
+  alle Reisen an, und das Einrichten eines Tests setzt die Mediathek nicht zurück (Zweitprüfung 1d, M1). Erwartet:
+  device rund 41,5, flow-full 37,5, flow-other rund 40 Job-Minuten, die längste Gruppe rund 1 Min. kürzer. Das kleine
+  Tor prüft test4 mit (rund 1 Min. mehr je Tagesbuild); ein TestFlight-Lauf mit allen Gruppen dauert rund 1 Min.
+  länger, weil flow-full dort in der zweiten Welle startet. Mehr geht mit vier Gruppen ohne neue Abhängigkeiten nicht:
+  Was in flow-full vor den Leistungstests läuft, verändert die Mediathek, die sie messen, und contrast läuft auf dem
+  kleinen iPhone mit „Bewegung reduzieren“, den Einstellungen des Audits. Die Minuten einer Gruppe schwankten zwischen
+  zwei Läufen um bis zu 8 (device 37,5–45,6); den Gewinn zeigt erst die Kennzahl über mehrere Läufe.
 - **1e, Lasttest nicht mehr im vollen PR-Lauf auf dem Mac (Entscheidung Fuchs 2.12., E30-27):** `docs/TESTFLIGHT.md`,
   „Voller UI-Lauf einmal vor dem Merge“. Er spart Mac-Minuten (5,7 je Lauf, Median aus 8 Läufen), auf dem längsten Weg
   aber kaum Zeit, solange eine UI-Gruppe länger läuft als die Kerntests.
-- **Was danach bleibt (Schätzung):** Mit 1d und 1e rund 45–49 Min. je vollem Lauf ohne Warten. 30 Minuten brauchen
-  mehr: die Kerntests vor dem Merge nur auf Linux (dann hätten die UI-Gruppen fünf Macs statt vier; Fuchs entscheidet
-  mit Zahlen) und 1f (Prüfungen aus den UI-Tests in Linux-Tests).
+- **Was danach bleibt (Schätzung):** Mit 1d und 1e wahrscheinlich rund 50 Min. je vollem Lauf ohne Warten (frühestens
+  46, spätestens 55): Der längste Weg ist dann device mit rund 41,5 statt der Kerntests auf dem Mac mit 42,6. 30 Minuten
+  brauchen mehr: die Kerntests vor dem Merge nur auf Linux (dann hätten die UI-Gruppen fünf Macs statt vier; Fuchs
+  entscheidet mit Zahlen) und 1f (Prüfungen aus den UI-Tests in Linux-Tests).
 
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 

@@ -1842,7 +1842,6 @@ class UiRedGateTests(unittest.TestCase):
         self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), build]), 0)
         self.assertEqual(fast([dict(smoke, id=302, completed_at="2026-11-30T11:00:00Z"), dict(build, conclusion="failure")]), 1)
 
-
     def test_the_fast_gate_counts_a_smoke_test_red_the_list_covers_as_reported(self):
         # Second review of Build 53, round 2, N5: the smoke test is a group the fast gate checks; its red that the
         # list covers is reported only, not "a group this gate does not check" (a false red).
@@ -1865,6 +1864,7 @@ class UiRedGateTests(unittest.TestCase):
         self.assertEqual(code, 0, log.getvalue())
         self.assertIn("smoke here (red, reported only)", text)
         self.assertNotIn("which this gate does not check", log.getvalue())
+
     def test_the_command_line(self):
         for wrong in (["--pr"], ["--quick"], ["--core"], ["--stress-only", "--stress", "10000-15"]):
             with self.subTest(wrong), contextlib.redirect_stdout(io.StringIO()) as log:

@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Full UI runs one after another, and all five Macs only while nothing else important needs one
+"""Full UI runs one after another, and all five Macs unless something else important waits for one
 (A100 step 2).
 
 Fuchs 2.12.2026: "Diese langen Wartezeiten sind ein echtes Problem ... Sollte maximal 30 Minuten
 dauern ... und nicht viel Limit brauchen"; at 03:03: "Höchsten 3 macs aber nur wenn was anders
-wichtiges ausgeht" and "Sunst natürlich alle". Measured before: 85 min median from "Ready for
-review" to the verdict for 51-57 min of work, two full runs at once 31 % of the time, and GitHub
-hands a freed Mac to any waiting job, not to the oldest: on 1.12. the full run 46752856472 waited
-from 21:48 to 23:12 for its last Mac while the earlier 46748528487 still waited for three.
+wichtiges ausgeht" (read: waits for a Mac) and "Sunst natürlich alle". Measured before: 85 min
+median from "Ready for review" to the verdict for 51-57 min of work, two full runs at once 31 % of
+the time, and GitHub hands a freed Mac to any waiting job, not to the oldest: on 1.12. the full run
+46752856472 waited from 21:48 to 23:12 for its last Mac while the earlier 46748528487 still waited
+for three.
 
 Called by the plan job of ui.yml (step "Mac queue"), after the plan and the Linux checks, before
 any Mac job (every Mac job needs the plan job), in every full run: a ready pull request's run, a
 run by hand, TestFlight's UI flow. Not in a draft's smoke test, the nightly run, a run with
-documentation only or one without a Mac job (the step's condition).
+documentation only or one without a Mac job (the step's condition). After it the plan job reads
+the Linux checks of a pull request's commit once more: red by then (the run may have waited long
+enough for the core tests to end), no Mac starts (second review, M2; linux_gate.py --wait 0).
 
 1. In turn: the run goes when no full run queued before it (created earlier; in the same second
    the lower id) still waits for Macs. So the first run gets its Macs at once; the second waits
@@ -29,21 +32,29 @@ documentation only or one without a Mac job (the step's condition).
      running; or its plan or UI build ended less than SETTLE seconds ago and the Mac jobs after it
      are not listed yet (GitHub lists a job only once the jobs it needs have ended).
 2. How many Macs at once, decided once when the run goes (a run that has its Macs is never made
-   smaller): all MACS, unless something else important needs Macs right now; then at most CAP
-   (the groups' max-parallel 2 beside core-macos, 3 without it). Important (`important`): another
-   full run that waits for Macs or holds one, a Mac proof (mac-proof.yml) queued or running, a
-   Mac job of CI queued or running. Not: smoke tests, nightly runs, fork pull requests, the other
-   workflows. TestFlight's UI flow keeps its 3 groups at once (--release, beside its stress pass
-   and Release smoke test) and only takes its turn.
+   smaller; max-parallel is fixed for the whole run): all MACS, unless something else important
+   waits for a Mac right now; then at most CAP for the whole run (the groups' max-parallel 2 beside
+   core-macos, 3 without it). Important (`important`): a Mac job not started yet (`queued_macs`)
+   of a Mac proof (mac-proof.yml), of CI (not one of this run's own commit: a draft's CI job that
+   still runs after "Ready"; this run tests everything it tests) or of TestFlight outside its UI
+   flow (its tests, stress pass, Release smoke test, Thread Sanitizer, fast gate). Not: a job
+   that runs (it has its Mac); another full run (one created earlier has every Mac it asks for
+   when this run goes, else this run would still wait; one created later waits for this one;
+   second review of A100 step 2, S1: counting them capped 6 of the 6 full runs of the evening
+   of 1.12.); smoke tests, nightly runs, fork pull requests, the other workflows. Something
+   important that comes after the run went takes the next free Mac like any job. TestFlight's UI
+   flow keeps its 3 groups at once (--release, beside its stress pass and Release smoke test) and
+   only takes its turn.
 3. Never blocks for ever and never fails the job: an unreadable answer (or no token) lets the run
    go with all Macs, as before A100; after LIMIT seconds of waiting, or when the API budget runs
    low (MAX_CALLS, RESERVE), it goes with at most CAP. Each of these is a ::warning:: and a
    MAC_QUEUE_UNCHECKED line in the log and the job summary (counted).
 4. API calls (GITHUB_TOKEN: 1,000 an hour for the repository, shared by every run): a full look
-   reads the active runs (two lists), the open pull requests (only when another pull request's
-   UI run is active) and the jobs of every active run of a Mac workflow; while waiting, it reads
-   once a minute (POLL) only the jobs of the runs ahead, all again every FULL_EVERY looks and
-   before the run goes. MAC_QUEUE_API_CALLS says how many.
+   reads the active runs (three lists: running, queued, running again, since a run changes
+   between the two while it gets its Macs; second review, K2), the open pull requests (only when
+   another pull request's UI run is active) and the jobs of every active run of a Mac workflow;
+   while waiting, it reads once a minute (POLL) only the jobs of the runs ahead, all again every
+   FULL_EVERY looks and before the run goes. MAC_QUEUE_API_CALLS says how many.
 
 Log and job summary: the place in the queue, an estimate (earliest, likely, latest; no promise),
 the wait and the number of Macs with the reason. Outputs (GITHUB_OUTPUT): macs, max_parallel.
@@ -69,7 +80,7 @@ import urllib.parse
 import urllib.request
 
 MACS = 5  # the account's Macs (macOS jobs at once)
-CAP = 3  # Fuchs 2.12.2026: at most three while something else important needs Macs
+CAP = 3  # Fuchs 2.12.2026: at most three while something else important waits for a Mac
 GROUPS_AT_ONCE = 4  # the groups' max-parallel in a full run without the cap (ui_evidence.MAC_GROUPS)
 RELEASE_GROUPS_AT_ONCE = 3  # in TestFlight's UI flow (ui.yml: inputs.release && 3)
 POLL = 60  # seconds between looks (the task: about once a minute)
@@ -81,14 +92,21 @@ MAX_AGE_HOURS = 12  # an older active run holds nothing up any more (as conducto
 READ_TIMEOUT = 20
 PAGES = 3  # pages of 100 a list, at most
 MAX_CALLS = 250  # calls of one run's queue in all
-RESERVE = 300  # calls of the hour left for the plans and verdicts of other runs (ui_evidence.MAX_CALLS)
+# Calls of the hour left for the plans and verdicts of other runs: as flaky_history.RESERVE, 2 * ui_evidence.MAX_CALLS
+# (a UI run calls ui_evidence.py twice; second review, K3).
+RESERVE = 600
 
-ACTIVE = ("in_progress", "queued")  # "pending" waits for its concurrency group, "waiting" for an approval
+# Read in this order (K2): a run that turns from queued to running between the first two lists is in the third.
+# "pending" waits for its concurrency group, "waiting" for an approval: neither takes a Mac.
+ACTIVE = ("in_progress", "queued", "in_progress")
 NOT_STARTED = ("queued", "requested", "pending")
 # Workflows with a macOS job (test_mac_queue.py checks this against .github/workflows).
 MAC_WORKFLOWS = ("ci.yml", "code-checks.yml", "codeql.yml", "mac-proof.yml", "nightly.yml", "sanitize.yml",
                  "testflight.yml", "ui-stress.yml", "ui.yml")
 FULL = ("full", "testflight")
+# What waits outside the queue and counts as important while one of its Mac jobs waits for a Mac (docstring, 2.).
+IMPORTANT = {"mac-proof": "Mac proof", "ci": "CI's Mac job", "testflight": "TestFlight"}
+RELEASE_FLOW = "UI flow / "  # TestFlight's UI flow (testflight.yml job "UI flow"): takes its turn, never important
 PLAN_JOBS = ("UI plan (which groups run)", "Upload setup", "Stress plan (key, reuse)")
 PLAN_STEP = "Plan the UI groups"
 QUEUE_STEP = "Mac queue"
@@ -379,6 +397,7 @@ class Queue:
         return self.jobs[run["id"]]
 
     def active_runs(self):
+        """Every active run once: the lists of ACTIVE in turn (running, queued, running again)."""
         runs = {}
         for status in ACTIVE:
             for page in range(1, PAGES + 1):
@@ -439,21 +458,18 @@ class Queue:
         return []
 
     def important(self):
-        """[(run, why)] of the other runs that need Macs right now (module docstring, 2.)."""
-        out = []
+        """[(run, why)] of the other runs with a Mac job that waits for a Mac right now outside the queue
+        (module docstring, 2.): a Mac proof, CI (not of this run's own commit), TestFlight outside its UI flow.
+        Never a full run, never a job that runs."""
+        out, own_sha = [], (self.own or {}).get("head_sha")
         for run_id, run in self.runs.items():
             what = self.kinds[run_id]
-            if what == "mac-proof":
-                out.append((run, "Mac proof"))
-            elif what == "ci":
-                if any(is_mac(job) and job.get("status") in NOT_STARTED + ("in_progress",) for job in self.jobs_of(run)):
-                    out.append((run, "CI's Mac job"))
-            elif what in FULL:
-                jobs = self.jobs_of(run)
-                if workflow(run) == "ui.yml" and bypass(jobs):
-                    continue
-                if waiting(jobs, self.now(), what == "testflight") or holding(jobs):
-                    out.append((run, "TestFlight" if what == "testflight" else "full run"))
+            if what not in IMPORTANT or (what == "ci" and own_sha and run.get("head_sha") == own_sha):
+                continue
+            jobs = [job for job in queued_macs(self.jobs_of(run), what == "testflight")
+                    if what != "testflight" or family(job["name"]) != RELEASE_FLOW]
+            if jobs:
+                out.append((run, f"{IMPORTANT[what]} waits for a Mac"))
         return sorted(out, key=lambda item: order(item[0]))
 
 
@@ -555,8 +571,8 @@ def decide(queue, sleep=time.sleep, clock=time.monotonic, limit=LIMIT, poll=POLL
         turn = f"one look only (--once): place {len(ahead) + 1}, this run would wait; if it went now"
     if needs:
         names = "; ".join(f"{describe(queue, run)}: {why}" for run, why in needs)
-        return go(CAP, f"{turn}; something else important needs Macs now: {names}")
-    return go(MACS, f"{turn}; nothing else important needs Macs now")
+        return go(CAP, f"{turn}; something else important waits for a Mac now: {names}")
+    return go(MACS, f"{turn}; nothing else important waits for a Mac now")
 
 
 def write(path, lines):

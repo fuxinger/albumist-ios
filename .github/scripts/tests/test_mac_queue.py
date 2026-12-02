@@ -43,6 +43,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+import flaky_history  # noqa: E402
 import mac_queue  # noqa: E402
 import ui_evidence  # noqa: E402
 
@@ -170,7 +171,7 @@ class GitHub:
 
     def __init__(self, answers, start, left=None, fail=None):
         self.answers, self.moment, self.left, self.fail = answers, when(start), left, fail
-        self.begin, self.paths, self.looks = self.moment, [], []
+        self.begin, self.paths, self.looks, self.queries = self.moment, [], [], []
 
     def now(self):
         return self.moment
@@ -184,6 +185,7 @@ class GitHub:
 
     def __call__(self, path, query):
         self.paths.append(path)
+        self.queries.append(query.get("status", ""))
         if self.fail and len(self.paths) > self.fail[0]:
             raise self.fail[1]
         runs, jobs, pulls = self.answers(iso(self.moment))
@@ -242,14 +244,17 @@ class InTurnTests(unittest.TestCase):
         outputs, log, summary, queue = decide(github, NEW)
         self.assertEqual(outputs, {"macs": "5", "max_parallel": "4"})
         self.assertIn("MAC_QUEUE place 1: no earlier full run waits for Macs", log)
-        self.assertIn("MAC_QUEUE go after 0 min: no earlier full run waits for Macs; nothing else important needs Macs now",
+        self.assertIn("MAC_QUEUE go after 0 min: no earlier full run waits for Macs; nothing else important waits for a Mac now",
                       log)
         self.assertEqual(queue.kinds[46792965880], "night")
         self.assertEqual(github.looks, [])  # never slept
         self.assertTrue(summary.startswith("### Mac queue: went after 0 min, all 5 Macs (4 groups at once)"))
-        # Two lists of active runs and the night run's jobs; no pull request is read without another one's run.
-        self.assertEqual(github.paths, ["actions/runs", "actions/runs", "actions/runs/46792965880/jobs"])
-        self.assertIn("MAC_QUEUE_API_CALLS 3", log)
+        # Three lists of active runs (running, queued, running again: K2) and the night run's jobs; no pull request
+        # is read without another one's run.
+        self.assertEqual(github.paths, ["actions/runs"] * 3 + ["actions/runs/46792965880/jobs"])
+        self.assertEqual([status for status in github.queries if status],
+                         ["in_progress", "queued", "in_progress"])
+        self.assertIn("MAC_QUEUE_API_CALLS 4", log)
 
     def test_an_earlier_full_run_with_mac_jobs_not_started_holds_the_run_back(self):
         # live-0013: 46775196128 (PR #70) has its UI build and core-macos queued, so a full run created after it
@@ -265,17 +270,46 @@ class InTurnTests(unittest.TestCase):
 
     def test_the_run_ahead_has_every_mac_it_asks_for_then_this_one_goes(self):
         # live-0013 from the side of 46775196128 itself: the only earlier full run (46770836406) has all its Macs,
-        # so it goes at once; three Macs at most, as other important runs need Macs (the full run on five, the
-        # Mac proof waiting for one).
+        # so it goes at once; three Macs at most, as the Mac proof waits for a Mac. The full run on five Macs is
+        # not important (it asks for no more; second review, S1), CI's Mac job is not listed yet.
         github = GitHub(live("live-0013", pulls=PULLS_0013), "2026-12-02T00:13:30Z")
         outputs, log, summary, _ = decide(github, 46775196128, core_runs=True)
         self.assertEqual(outputs, {"macs": "3", "max_parallel": "2"})
         self.assertIn("MAC_QUEUE place 1", log)
-        self.assertRegex(log, r"something else important needs Macs now: run 46770836406 \(pull request branch "
-                              r"claude/project-thread-2orksx, created 23:33:00 UTC\): full run; run 46776625541 "
-                              r"\(Mac proof on claude/mac-proof-karte-station, created 00:11:03 UTC\): Mac proof")
-        self.assertNotIn("46775073204", log.split("important")[1])  # CI's Mac job is not listed yet
+        self.assertIn("something else important waits for a Mac now: run 46776625541 (Mac proof on "
+                      "claude/mac-proof-karte-station, created 00:11:03 UTC): Mac proof waits for a Mac\n", log)
+        self.assertNotIn("46770836406", log)
+        self.assertNotIn("46775073204", log)
         self.assertIn("at most 3 Macs at once (2 groups at once beside core-macos)", summary)
+
+    def test_a_run_that_starts_between_the_lists_is_seen(self):
+        # Second review, K2: a run changes its status both ways (live-0013: 46775196128 is "queued" while its Linux
+        # core tests run). Here its UI build and core-macos get their Macs between the first two lists (queued ->
+        # running): with two lists it was in neither and a later run passed it; the third list has it, and it still
+        # waits (its UI build runs, its groups follow).
+        moment = "2026-12-02T00:13:30Z"
+        base, started = live("live-0013", [new_run(moment)], PULLS_0013), []
+
+        def answers(at):
+            runs, jobs, pulls = base(at)
+            if not started:
+                return runs, jobs, pulls
+            jobs = dict(jobs)
+            jobs[46775196128] = [dict(job, status="in_progress", started_at="2026-12-02T00:13:31Z")
+                                 if job["name"].startswith(("UI build", "Core and app")) else job for job in jobs[46775196128]]
+            return [dict(run, status="in_progress") if run["id"] == 46775196128 else run for run in runs], jobs, pulls
+
+        github = GitHub(answers, moment)
+        self.assertEqual(next(run for run in base(moment)[0] if run["id"] == 46775196128)["status"], "queued")
+
+        def flip(path, query):
+            answer = github(path, query)
+            if path == "actions/runs" and query.get("status") == "in_progress":
+                started.append(True)  # the run gets its Macs right after the first list
+            return answer
+        queue = mac_queue.Queue(mac_queue.Api(flip), REPO, NEW, github.now)
+        self.assertEqual([(run["id"], why) for run, why, _, _ in queue.scan()],
+                         [(46775196128, "UI build running, its groups follow")])
 
     def test_the_evening_of_1_12_in_turn(self):
         # 46752856472 (PR #67, created 21:48:01) in the queue from 21:50 (its plan ran until 21:50:31, so the step
@@ -294,16 +328,18 @@ class InTurnTests(unittest.TestCase):
         self.assertEqual(last_group, "2026-12-01T22:28:25Z")
         self.assertLess(last_group, iso(went))
         self.assertLessEqual((went - when(last_group)).total_seconds(), mac_queue.POLL)
-        # Three Macs: the full runs ahead hold theirs, CI's Mac job of #68 waits for one.
+        # Three Macs: CI's Mac job of the draft #68 waits for one (21:40:58 to 22:53:27); the full runs ahead hold
+        # theirs and count for nothing here.
         self.assertEqual(outputs, {"macs": "3", "max_parallel": "2"})
-        self.assertRegex(log, r"run 46749588562 \(CI on claude/project-thread-2orksx, .*\): CI's Mac job")
+        self.assertRegex(log, r"important waits for a Mac now: run 46749588562 \(CI on claude/project-thread-2orksx, "
+                              r"created 21:30:23 UTC\): CI's Mac job waits for a Mac\n")
         _, first = look(GitHub(evening, "2026-12-01T21:50:00Z"), 46752856472)
         self.assertEqual((first.kinds[46749588777], first.kinds[46748511165]), ("smoke", "superseded"))
 
-    def test_testflight_is_a_full_run_ahead_and_while_it_holds_macs_important(self):
+    def test_testflight_is_a_full_run_ahead(self):
         # 19:45: TestFlight 46716566715 (small gate, created 18:35) waits for a Mac for one of its jobs, so a full
         # run created now waits behind it, as behind the full run 46725039833 of PR #66. 20:40: it holds a Mac and
-        # waits for none: not ahead, but important (at most three Macs).
+        # waits for none: neither ahead nor important (MacsTests).
         moment = "2026-12-01T19:45:00Z"
         ahead, queue = look(GitHub(lambda at: evening(at, [new_run(moment)]), moment), NEW)
         self.assertEqual(ahead, [(46716566715, "1 Mac job(s) not started"), (46725039833, "1 Mac job(s) not started")])
@@ -311,8 +347,7 @@ class InTurnTests(unittest.TestCase):
         moment = "2026-12-01T20:40:00Z"
         github = GitHub(lambda at: evening(at, [new_run(moment)]), moment)
         ahead, queue = look(github, NEW)
-        self.assertNotIn(46716566715, [run_id for run_id, _ in ahead])
-        self.assertIn((46716566715, "TestFlight"), [(run["id"], why) for run, why in queue.important()])
+        self.assertNotIn(46716566715, [run_id for run_id, _ in ahead] + [run["id"] for run, _ in queue.important()])
 
     def test_order_is_the_creation_then_the_id_and_never_both_ways(self):
         # Every full run active on the evening of 1.12. (every 5 minutes, 19:30-01:00) seen from each other: a run
@@ -389,9 +424,9 @@ class NoFullRunTests(unittest.TestCase):
         self.assertNotIn(46748528487, [run["id"] for run, _ in queue.important()])
 
     def test_documentation_only(self):
-        # 46559118344 (PR #61, documentation only): during its plan (12 s) it may still be a full run (ahead, and
-        # for a run behind it important); once its step "Plan the UI groups" is skipped it is none, also while
-        # its Linux tests run (02:15).
+        # 46559118344 (PR #61, documentation only): during its plan (12 s) it may still be a full run (ahead); once
+        # its step "Plan the UI groups" is skipped it is none, also while its Linux tests run (02:15). Never
+        # important, so it caps no run (second review, S1, s1c).
         pull = new_pull("claude/project-thread-iffbrw", 61)
         for moment, ahead in (("2026-12-01T02:11:20Z", [(46559118344, "UI plan (which groups run) running")]),
                               ("2026-12-01T02:11:30Z", []), ("2026-12-01T02:15:00Z", [])):
@@ -399,7 +434,7 @@ class NoFullRunTests(unittest.TestCase):
                 github = GitHub(saved("docs-only-46559118344.json", [pull], [new_run(moment)]), moment)
                 found, queue = look(github, NEW)
                 self.assertEqual(found, ahead)
-                self.assertEqual([run["id"] for run, _ in queue.important()], [run_id for run_id, _ in ahead])
+                self.assertEqual(queue.important(), [])
         self.assertEqual(queue.kinds[46559118344], "documentation only")
 
     def test_a_drafts_smoke_test(self):
@@ -448,24 +483,75 @@ class NoFullRunTests(unittest.TestCase):
 
 
 class MacsTests(unittest.TestCase):
-    """How many Macs: all five, or at most three while something else important needs Macs (Fuchs 2.12.2026)."""
+    """How many Macs: all five, or at most three while something else important waits for a Mac (Fuchs 2.12.2026).
+    Important is only a Mac job that waits for a Mac outside the queue (second review of A100 step 2, S1: counting
+    full runs and jobs that run capped 6 of the 6 full runs of the evening of 1.12.)."""
 
-    def test_what_is_important(self):
-        # 00:20: a full run waiting (46775196128), a full run on Macs (46770836406), CI's Mac job running
-        # (46775073204, push to main), a Mac proof waiting (46776625541). 22:10: CI's Mac job waiting (46749588562).
-        # Not important: the conductor; code checks (46752856438, Periphery on a Mac); CI without its Mac job yet.
-        moment = "2026-12-02T00:20:00Z"
-        _, queue = look(GitHub(lambda at: evening(at, [new_run(moment)]), moment), NEW)
-        self.assertEqual([(run["id"], why) for run, why in queue.important()],
-                         [(46770836406, "full run"), (46775073204, "CI's Mac job"), (46775196128, "full run"),
-                          (46776625541, "Mac proof")])
-        moment = "2026-12-01T22:10:00Z"
-        _, queue = look(GitHub(lambda at: evening(at, [new_run(moment)]), moment), NEW)
-        important = {run["id"]: why for run, why in queue.important()}
-        self.assertEqual(important[46749588562], "CI's Mac job")
-        self.assertNotIn(46752856438, important)
+    def important(self, moment, own=NEW, extra=()):
+        _, queue = look(GitHub(lambda at: evening(at, list(extra)), moment), own)
+        return [(run["id"], why) for run, why in queue.important()]
+
+    def test_a_mac_job_that_waits_outside_the_queue_is_important(self):
+        # 00:20: the Mac proof 46776625541 waits for a Mac (queued 00:11:04 to 00:22:38). Not important: the full
+        # run 46775196128 that waits for Macs (in the queue), the full run 46770836406 on five Macs, CI's Mac job
+        # that runs (46775073204, push to main), the conductor. 00:25: the proof has its Mac, nothing is important.
+        self.assertEqual(self.important("2026-12-02T00:20:00Z", extra=[new_run("2026-12-02T00:20:00Z")]),
+                         [(46776625541, "Mac proof waits for a Mac")])
+        self.assertEqual(self.important("2026-12-02T00:25:00Z", extra=[new_run("2026-12-02T00:25:00Z")]), [])
+        # 22:10: CI's Mac job of the draft #68 waits for a Mac (46749588562, 21:40:58 to 22:53:27); code checks
+        # (46752856438, Periphery on a Mac) are no queue's business. live-0013: CI's Mac job not listed yet.
+        found = dict(self.important("2026-12-01T22:10:00Z", extra=[new_run("2026-12-01T22:10:00Z")]))
+        self.assertEqual(found.get(46749588562), "CI's Mac job waits for a Mac")
+        self.assertNotIn(46752856438, found)
         _, queue = look(GitHub(live("live-0013", [new_run("2026-12-02T00:13:30Z")], PULLS_0013), "2026-12-02T00:13:30Z"), NEW)
-        self.assertNotIn(46775073204, [run["id"] for run, _ in queue.important()])  # its Mac job not listed yet
+        self.assertEqual([(run["id"], why) for run, why in queue.important()], [(46776625541, "Mac proof waits for a Mac")])
+
+    def test_a_job_that_runs_has_its_mac(self):
+        # s1d: 21:25:59, the end of 46748528487's plan: CI's Mac job 46745761301 runs (since 21:25:33).
+        self.assertNotIn(46745761301, dict(self.important("2026-12-01T21:25:59Z", own=46748528487)))
+        github = GitHub(evening, "2026-12-01T21:25:59Z")
+        outputs, log, _, _ = decide(github, 46748528487, core_runs=True)
+        self.assertEqual(outputs, {"macs": "5", "max_parallel": "4"}, log)
+
+    def test_a_full_run_is_never_important(self):
+        # s1b: 00:03:59, the end of 46775196128's plan (PR #70): the earlier full run 46770836406 has every Mac it
+        # asks for; it caps nothing, the run goes with all five Macs.
+        github = GitHub(evening, "2026-12-02T00:03:59Z")
+        outputs, log, _, queue = decide(github, 46775196128, core_runs=True)
+        self.assertEqual(outputs, {"macs": "5", "max_parallel": "4"}, log)
+        self.assertEqual(mac_queue.waiting(queue.jobs[46770836406], github.now()), "")
+        # s1a: 2.12. 02:34:40 (live-0233): a second full run, created 30 s after this one, still plans and will wait
+        # for it. The first goes with all five Macs ("So läuft der erste zügig durch").
+        other = new_run("2026-12-02T02:34:30Z", branch="claude/project-thread-other", id=NEW + 1)
+        pulls = load("live-0233", "pulls-open.json") + [new_pull(), new_pull("claude/project-thread-other", 98)]
+        github = GitHub(live("live-0233", [new_run("2026-12-02T02:34:00Z"), other], pulls), "2026-12-02T02:34:40Z")
+        outputs, log, _, queue = decide(github, NEW, core_runs=True)
+        self.assertEqual((outputs, queue.important()), ({"macs": "5", "max_parallel": "4"}, []), log)
+        # Seen from the second: the first is ahead while it plans, and never important.
+        ahead, queue = look(GitHub(live("live-0233", [new_run("2026-12-02T02:34:00Z"), other], pulls), "2026-12-02T02:34:40Z"),
+                            NEW + 1)
+        self.assertEqual((ahead, queue.important()), ([(NEW, "no job listed yet")], []))
+
+    def test_cis_mac_job_of_the_runs_own_commit_is_not_important(self):
+        # PR #69: CI 46748511143 of the commit pushed while #69 was a draft runs CI's Mac job (queued 21:36:35 to
+        # 21:41:38) beside the full run 46748528487 of the same commit. Had that run still been in the queue at
+        # 21:38, it would not be capped for a job that tests what it tests itself; for another run it is important.
+        self.assertNotIn(46748511143, dict(self.important("2026-12-01T21:38:00Z", own=46748528487)))
+        found = dict(self.important("2026-12-01T21:38:00Z", extra=[new_run("2026-12-01T21:38:00Z")]))
+        self.assertEqual(found.get(46748511143), "CI's Mac job waits for a Mac")
+
+    def test_testflight_outside_its_ui_flow(self):
+        # TestFlight 46716566715 (created 18:35:38) seen by a full run created before it (18:30, not in the data):
+        # 18:46:28 its CI tests ("Tests / iOS build and tests (macOS)") wait for a Mac (18:46:25 to 18:46:31):
+        # important. 19:33 the UI build of its UI flow waits (19:30:53 to 19:35:46): its UI flow takes its turn in
+        # the queue (behind this run), never important.
+        own = new_run("2026-12-01T18:30:00Z")
+        for moment, found in (("2026-12-01T18:46:28Z", [(46716566715, "TestFlight waits for a Mac")]),
+                              ("2026-12-01T19:33:00Z", [])):
+            with self.subTest(moment=moment):
+                ahead, queue = look(GitHub(lambda at: evening(at, [own]), moment), NEW)
+                self.assertNotIn(46716566715, [run_id for run_id, _ in ahead])
+                self.assertEqual([(run["id"], why) for run, why in queue.important() if run["id"] == 46716566715], found)
 
     def test_the_groups_at_once(self):
         moment = "2026-12-02T00:13:30Z"
@@ -607,17 +693,19 @@ class WaitingTests(unittest.TestCase):
 
 class CallsTests(unittest.TestCase):
     def test_calls_of_the_api_per_look(self):
-        # The evening of 1.12. from 21:50 (place 3, 39 min): a full look reads two lists of runs, the open pull
-        # requests and the jobs of each active run of a Mac workflow (11 at the start); a light look once a minute
-        # the jobs of the first run ahead (1); a full look every 10 looks and before the run goes.
+        # The evening of 1.12. from 21:50 (place 3, 39 min): a full look reads three lists of runs (K2), the open
+        # pull requests and the jobs of each active run of a Mac workflow (12 at the start); a light look once a
+        # minute the jobs of the first run ahead (1); a full look every 10 looks and before the run goes. About two
+        # a minute (83 in 39 min; 78 with two lists): three runs waiting at once take some 380 of the hour's 1,000,
+        # and below RESERVE (600) left the queue lets its run go, counted (NeverBlocksTests).
         github = GitHub(evening, "2026-12-01T21:50:00Z")
         decide(github, 46752856472, core_runs=True)
         calls = github.calls_per_look()
-        self.assertEqual(calls[0], 11)
-        self.assertEqual(sorted(set(calls[1:])), [1, 7, 8, 9])
-        self.assertEqual(sum(calls), 78)
-        self.assertLessEqual(sum(calls) / (github.clock() / 60), 2.0)
-        self.assertEqual(github.paths[:3], ["actions/runs", "actions/runs", "pulls"])
+        self.assertEqual(calls[0], 12)
+        self.assertEqual(sorted(set(calls[1:])), [1, 8, 9, 10])
+        self.assertEqual(sum(calls), 83)
+        self.assertLessEqual(sum(calls) / (github.clock() / 60), 2.2)
+        self.assertEqual(github.paths[:4], ["actions/runs", "actions/runs", "actions/runs", "pulls"])
 
 
 class EstimateTests(unittest.TestCase):
@@ -648,7 +736,9 @@ class ConstantsTests(unittest.TestCase):
     def test_the_names_and_numbers_it_reads(self):
         self.assertEqual(mac_queue.GROUP.pattern, ui_evidence.JOB_NAME.pattern.replace("([0-9a-f]{12})", "[0-9a-f]{12}"))
         self.assertEqual(mac_queue.GROUPS_AT_ONCE, ui_evidence.MAC_GROUPS)
-        self.assertEqual(mac_queue.RESERVE, ui_evidence.MAX_CALLS)
+        # The calls a UI run's plan and verdict need (ui_evidence.py twice), as flaky_history.py keeps them (K3).
+        self.assertEqual(mac_queue.RESERVE, flaky_history.RESERVE)
+        self.assertEqual(mac_queue.RESERVE, 2 * ui_evidence.MAX_CALLS)
         self.assertLess(mac_queue.CAP, mac_queue.MACS)
         macs = sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))
                       if re.search(r"runs-on: *(xcode|macos)", self.read(os.path.basename(path))))
@@ -656,6 +746,9 @@ class ConstantsTests(unittest.TestCase):
         ui, testflight, stress = self.read("ui.yml"), self.read("testflight.yml"), self.read("ui-stress.yml")
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[0]}\n", ui)
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[1]}\n", testflight)
+        # TestFlight's UI flow: the job of testflight.yml that calls ui.yml without the smoke test.
+        flow = re.search(r"\n  ([a-z-]+):\n    name: (.*)\n(?:    .*\n)*?    uses: \./\.github/workflows/ui\.yml\n", testflight)
+        self.assertEqual(f"{flow.group(2)} / ", mac_queue.RELEASE_FLOW)
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[2]}\n", stress)
         self.assertIn(f"- name: {mac_queue.PLAN_STEP}\n", ui)
         self.assertIn(f"- name: {mac_queue.QUEUE_STEP}", ui)

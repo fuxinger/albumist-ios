@@ -68,6 +68,10 @@ MACHINERY_STEPS = {
     # ui.yml and testflight.yml: a report over the last days' runs (flaky_history.py); it has
     # continue-on-error and decides nothing, so a re-run of it hides no test.
     "UI history of the last 7 days",
+    # ui.yml, plan job (A100): waits up to 90 min for the run's turn on the Macs (mac_queue.py,
+    # continue-on-error); it tests nothing, so a runner lost or a cancel there leaves no test to
+    # hide (second review of A100 step 2, M1: else the upload stayed blocked after a re-run).
+    "Mac queue (earlier full runs first, at most 3 Macs while others need them)",
 }
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")

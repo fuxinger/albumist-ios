@@ -1431,6 +1431,7 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     MAC_JOBS = DocsOnlyPullRequestTests.MAC_JOBS
     STEP = "Linux checks of this commit"
+    AGAIN = "Linux checks of this commit again (after the Mac queue)"
 
     def setUp(self):
         self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
@@ -1443,14 +1444,21 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_the_gate_runs_after_the_plan_and_before_every_mac_job(self):
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
-        # B2: after the plan, whose minute covers most of the wait for the quick checks; only the
-        # Mac queue comes after it (A100: a run with red Linux checks never takes a turn).
-        self.assertEqual(names[-2], self.STEP)
-        self.assertTrue(names[-1].startswith("Mac queue"), names[-1])
+        # B2: after the plan, whose minute covers most of the wait for the quick checks; then the
+        # Mac queue (A100: a run with red Linux checks never takes a turn) and the same check once
+        # more, without waiting (second review of A100 step 2, M2: the queue may wait 90 min, long
+        # enough for the core tests to end red).
+        self.assertEqual(names[-3], self.STEP)
+        self.assertTrue(names[-2].startswith("Mac queue"), names[-2])
+        self.assertEqual(names[-1], self.AGAIN)
         self.assertLess(names.index("Plan the UI groups"), names.index(self.STEP))
         # Its failure fails the plan job, and no Mac job starts without a plan job that passed.
-        self.assertIn("python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\"", dict(
-            (name, run) for name, _, run in job_steps(self.ui, "plan"))[self.STEP])
+        runs = dict((name, run) for name, _, run in job_steps(self.ui, "plan"))
+        self.assertIn("python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\"", runs[self.STEP])
+        self.assertEqual(runs[self.AGAIN], "python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\" --wait 0")
+        again = job_blocks(self.ui)["plan"].split(f"- name: {self.AGAIN}\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertNotIn("continue-on-error", again)  # a red there fails the plan job
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", again)
         for job in ("build", "core-macos"):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
@@ -1462,8 +1470,7 @@ class LinuxGateWiringTests(unittest.TestCase):
         self.assertEqual(sorted(macs), sorted(self.MAC_JOBS))
 
     def test_the_gate_runs_on_every_pull_request_with_code_only(self):
-        rule = dict((name, rule) for name, rule, _ in job_steps(self.ui, "plan"))[self.STEP]
-        expr = rule.replace("${{", "").replace("}}", "")
+        rules = dict((name, rule.replace("${{", "").replace("}}", "")) for name, rule, _ in job_steps(self.ui, "plan"))
         code = {"docs": {"outputs": {"docs_only": "false"}}}
         cases = {"draft": (pr_context(draft=True), code, True), "ready": (pr_context(), code, True),
                  "documentation only": (pr_context(), {"docs": {"outputs": {"docs_only": "true"}}}, False),
@@ -1472,7 +1479,11 @@ class LinuxGateWiringTests(unittest.TestCase):
                  "TestFlight": (dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call"), {}, False)}
         for kind, (ctx, steps, runs) in cases.items():
             with self.subTest(kind=kind):
-                self.assertEqual(bool(gh_expr(expr, dict(ctx, steps=steps))), runs)
+                self.assertEqual(bool(gh_expr(rules[self.STEP], dict(ctx, steps=steps))), runs)
+                # Again after the queue: only where the queue step ran (a draft's smoke test has none).
+                for outcome in ("success", "failure", "skipped"):
+                    queued = dict(steps, queue={"outcome": outcome})
+                    self.assertEqual(bool(gh_expr(rules[self.AGAIN], dict(ctx, steps=queued))), runs and outcome != "skipped")
 
     def test_the_gate_reads_the_head_commit_with_checks_read(self):
         step = self.step_text()
@@ -1745,10 +1756,16 @@ class FullRunQueueWiringTests(unittest.TestCase):
             "TestFlight's fast gate": (fast, plan("1", ""), (False, False, False)),
         }
 
-    def test_the_queue_is_the_plans_last_step_and_never_fails_it(self):
+    def test_the_queue_is_in_the_plan_job_and_never_fails_it(self):
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
-        self.assertTrue(names[-1].startswith(self.mac_queue.QUEUE_STEP + " ("), names[-1])
-        self.assertEqual(names[-2], "Linux checks of this commit")  # a red Linux check never takes a turn
+        self.assertTrue(names[-2].startswith(self.mac_queue.QUEUE_STEP + " ("), names[-2])
+        self.assertEqual(names[-3], "Linux checks of this commit")  # a red Linux check never takes a turn
+        # After the wait the Linux checks once more (LinuxGateWiringTests; second review, M2).
+        self.assertEqual(names[-1], "Linux checks of this commit again (after the Mac queue)")
+        # A runner lost or a cancel while it waits tests nothing: machinery for a re-run of
+        # TestFlight's upload (earlier_attempts.py; second review, M1).
+        import earlier_attempts
+        self.assertIn(names[-2], earlier_attempts.MACHINERY_STEPS)
         step = self.step(self.mac_queue.QUEUE_STEP)
         self.assertEqual(self.field(step, "id"), "queue")
         self.assertEqual(self.field(step, "continue-on-error"), "true")
@@ -1819,14 +1836,22 @@ class FullRunQueueWiringTests(unittest.TestCase):
                     self.assertLessEqual(at_once, self.mac_queue.GROUPS_AT_ONCE)
 
     def test_time_limits_and_permissions(self):
-        limit = {name: int(self.field(self.step(name), "timeout-minutes") or 0)
-                 for name in ("Plan the UI groups", "Linux checks of this commit", self.mac_queue.QUEUE_STEP)}
+        # Every step of the plan job has a limit of its own (second review of A100 step 2, K8: before A100 the
+        # job's 10 min ended a hang in the checkout; now the job has the queue's time).
+        chunks = re.split(r"\n      - ", "\n" + job_blocks(self.ui)["plan"])[1:]
+        limit = {}
+        for chunk in chunks:
+            name = re.match(r"(?:name|uses): (.*)", chunk).group(1)
+            limit[name] = int(self.field(chunk, "timeout-minutes") or 0)
+        self.assertNotIn(0, limit.values(), limit)
+        self.assertEqual(len(limit), 6)
         self.assertEqual(limit["Plan the UI groups"], 10)  # the job's limit before A100, each
         self.assertEqual(limit["Linux checks of this commit"], 10)
+        queue = next(name for name in limit if name.startswith(self.mac_queue.QUEUE_STEP))
         # The queue step ends by itself first: its wait, a last look and the start of the script.
-        self.assertGreaterEqual(limit[self.mac_queue.QUEUE_STEP] * 60,
+        self.assertGreaterEqual(limit[queue] * 60,
                                 self.mac_queue.LIMIT + self.mac_queue.GRACE + 2 * self.mac_queue.READ_TIMEOUT)
-        # The job never ends before its steps' limits (5 min for checkout, the documentation check and the runner).
+        # The job never ends before its steps' limits (and 5 min for the runner).
         self.assertGreaterEqual(int(job_field(self.ui, "plan", "timeout-minutes")), sum(limit.values()) + 5)
         plan = job_blocks(self.ui)["plan"]
         for permission in ("actions: read", "pull-requests: read"):

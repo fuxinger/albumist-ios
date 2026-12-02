@@ -11,7 +11,7 @@ run-name: >-
 # (ui-supersede.yml).
 # Since A100 (2.12.2026) full runs take the five Macs one after another: the step "Mac queue" of
 # the plan releases a full run's Mac jobs once no full run created before it still waits for
-# Macs, with all five Macs, or three while something else important needs Macs (plan job).
+# Macs, with all five Macs, or three while something else important waits for a Mac (plan job).
 #
 #   1. Core tests (Linux): the core library's tests on a free Linux runner, side by side with
 #      the UI build since 27.11. (waiting for them held the build 9.5 min); the verdict needs
@@ -127,7 +127,7 @@ on:
   workflow_call:
     inputs:
       release:
-        description: Called by testflight.yml (own concurrency group, outside the Mac queue)
+        description: Called by testflight.yml (own concurrency group; takes its turn in the plan's step "Mac queue", A100)
         type: boolean
         default: false
       groups:
@@ -243,9 +243,11 @@ jobs:
     # nothing runs and no Mac starts. The job "Dependabot: UI by hand" says so on the run page.
     if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-24.04
-    # Was 10. Since A100 (2.12.2026) the last step waits for the run's turn (step "Mac queue",
-    # at most 95 min); the steps before it keep their 10 min each (docs/IMPROVEMENTS.md).
-    timeout-minutes: 120
+    # Was 10. Since A100 (2.12.2026) a step waits for the run's turn (step "Mac queue", at most
+    # 95 min); every step has its own limit (second review of A100 step 2, K8: a hang in the
+    # checkout ended after 10 min before, it must not take the queue's time now), and the job's is
+    # their sum and 5 min for the runner (docs/IMPROVEMENTS.md).
+    timeout-minutes: 135
     # pull-requests: read for the Mac queue (which pull requests are open, which are drafts).
     permissions:
       contents: read
@@ -272,6 +274,8 @@ jobs:
       max_parallel: ${{ steps.queue.outputs.max_parallel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Seconds as a rule (whole history); see the job's limit.
+        timeout-minutes: 5
         with:
           # The commits of earlier results, to recompute their fingerprints from git.
           fetch-depth: 0
@@ -283,11 +287,13 @@ jobs:
         # the verdict checks only the Linux core tests. Anything else, or any error, runs as before.
         id: docs
         if: ${{ github.event_name == 'pull_request' }}
+        # Seconds as a rule (git only); see the job's limit.
+        timeout-minutes: 5
         run: python3 .github/scripts/ui_evidence.py docs-only --base HEAD^1 --head HEAD
       - name: Plan the UI groups
         id: plan
         if: ${{ steps.docs.outputs.docs_only != 'true' }}
-        # The job's limit before A100 (the job has 120 min for the Mac queue now).
+        # The job's limit before A100 (the job has 135 min for the Mac queue now).
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
@@ -313,10 +319,11 @@ jobs:
         # 46752856472 waited from 21:48 to 23:12 for its last Mac while an earlier run still
         # waited too). Every Mac job of this run needs this job, so this step releases them only
         # when no full run created before this one still waits for Macs, and decides once how many
-        # Macs the run takes: all five, or at most three while another full run, a Mac proof, CI's
-        # Mac job or TestFlight needs Macs (outputs macs, max_parallel; a run that has its Macs is
-        # never made smaller). Never blocks: unreadable answers let the run go with all Macs, 90
-        # min of waiting or a low API budget with three, each a counted warning
+        # Macs the run takes: all five, or at most three while a Mac job of a Mac proof, of CI
+        # (not of this commit) or of TestFlight outside its UI flow waits for a Mac (outputs macs,
+        # max_parallel; never because of another full run, never for a job that already runs; a
+        # run that has its Macs is never made smaller). Never blocks: unreadable answers let the run
+        # go with all Macs, 90 min of waiting or a low API budget with three, each a counted warning
         # (MAC_QUEUE_UNCHECKED). In every full run: a ready pull request's, one by hand, TestFlight's
         # UI flow (--release: its turn only, its three groups stay). Not in a draft's smoke test,
         # the nightly run, documentation only, or a run without a Mac job.
@@ -335,6 +342,17 @@ jobs:
           MAC_QUEUE_CORE: ${{ (env.UI_LATE == 'true' && steps.plan.outputs.core != 'reuse') && 'true' || '' }}
           MAC_QUEUE_RELEASE: ${{ inputs.release && 'true' || '' }}
         run: python3 .github/scripts/mac_queue.py ${MAC_QUEUE_CORE:+--core-runs} ${MAC_QUEUE_RELEASE:+--release}
+      - name: Linux checks of this commit again (after the Mac queue)
+        # Second review of A100 step 2, M2: the run may have waited up to 90 min for its turn, long
+        # enough for the Linux core tests of its commit (8 to 15 min) to end. Red by now: this job
+        # fails and no Mac starts (A71, CLAUDE.md rule 9). One read, no waiting (--wait 0); open or
+        # unreadable never blocks (linux_gate.py). Only where the queue step ran.
+        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.queue.outcome != 'skipped' }}
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --wait 0
 
   known-red:
     # Tempo plan 20.11.: a group that is red for exactly this app and its test code makes the
@@ -738,8 +756,8 @@ jobs:
       # The group order (.github/ui-groups.json) starts large-library and the longest first.
       # Estimate (full UI run 45973048317 rebalanced): about 31-38 job minutes per group.
       # Since A100 (2.12.2026) the Mac queue may cap a run at three Macs while something else
-      # important needs Macs: two groups at once beside core-macos, three without it (output
-      # max_parallel of the plan; empty when its step did not run: four, as before).
+      # important waits for a Mac: two groups at once beside core-macos, three without it (output
+      # max_parallel of the plan; empty when its step did not run or was stopped: four, as before).
       max-parallel: ${{ inputs.release && 3 || (needs.plan.outputs.max_parallel && fromJSON(needs.plan.outputs.max_parallel)) || 4 }}
       # The groups of .github/ui-groups.json that run (UI plan): group, title, device, only,
       # skip, contrast_only, video, reduce_motion, increase_contrast, budget_min, app, tests.
@@ -987,7 +1005,8 @@ jobs:
         # A Dependabot pull request has no plan: its verdict comes from the UI run by hand.
         env:
           PLAN: ${{ needs.plan.result }}
-        # A plan job that failed on its step "Linux checks of this commit" (A71) says so there.
+        # A plan job that failed on its step "Linux checks of this commit" (A71; or on the same
+        # check again after the Mac queue, A100) says so there.
         run: |
           why="red Linux checks of this commit, see the plan job (A71); Dependabot: start the UI run by hand"
           [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged ($why)"; exit 1; }

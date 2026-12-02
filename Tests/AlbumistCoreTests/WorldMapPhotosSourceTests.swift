@@ -37,9 +37,12 @@ struct WorldMapFilmSourceTests {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
         #expect(tick.contains("let now = link.targetTimestamp"))
-        #expect(tick.contains("let time = timeline.advance(to: now, mapDrawn: map.isDrawn)"))
-        #expect(tick.contains("let frame = flight.frame(at: time)"))
+        // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
+        // Linux against a slow map), given whether Apple's map has drawn the camera it was given last.
+        #expect(tick.contains("let frame = playback.frame(at: now, drawn: map.isDrawnForView)"))
         #expect(tick.contains("show(frame, screenTime: now)"))
+        // The report counts the frames from the film's start on, not while building the map holds the screen.
+        #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))

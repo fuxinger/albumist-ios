@@ -14,7 +14,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var calm = false
     /// The film's own length (`TripFlight.duration - start`), seconds.
     public var length = 0.0
-    /// How long it played on the screen, waits included, pauses not.
+    /// How long it played on the screen from its start (`FilmTimeline.isWarm`), waits included, pauses not.
     public var played = 0.0
     public var frames = 0
     /// Times between two frames measured (not across a pause).
@@ -34,9 +34,16 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var photosMissing = 0
     /// Whether the film ran to its end (not closed before).
     public var finished = false
-    /// Views the hidden map drew before they showed, and views it left because the film went on first
-    /// (`FilmPreloader`).
+    /// How long the film stood at its first frame until the screen ran smoothly (building Apple's map), milliseconds;
+    /// its frames are not counted above.
+    public var warmUp = 0
+    /// How long the title card showed until the map did, from the tap on, pauses not counted (at most
+    /// `FilmTimeline.longestTitle`).
+    public var titleCard = 0.0
+    /// Views the hidden map drew before they showed, views it left undrawn after `FilmPreloader.longestView`, and views
+    /// it left because the film went on first (`FilmPreloader`).
     public var preloadDrawn = 0
+    public var preloadUndrawn = 0
     public var preloadSkipped = 0
     /// Each part of the film on its own, by `FilmPart.rawValue`: where it stutters, if it does.
     public var parts: [String: Part] = [:]
@@ -60,7 +67,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case stops, calm, length, played, frames, intervals, slowFrames, hitches, longestFrame, waits, waited, waitsTimedOut
-        case photosAsked, photosSharp, photosMissing, finished, preloadDrawn, preloadSkipped, parts
+        case photosAsked, photosSharp, photosMissing, finished, warmUp, titleCard, preloadDrawn, preloadUndrawn, preloadSkipped, parts
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film.
@@ -94,6 +101,16 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         waitsTimedOut = waits.filter { !$0.mapDrawn }.count
     }
 
+    /// What the film's clock and the hidden map counted (`FilmPlayback`).
+    public mutating func take(_ playback: FilmPlayback) {
+        take(playback.timeline.waits)
+        warmUp = Int((playback.timeline.warmUp * 1_000).rounded())
+        titleCard = playback.timeline.titleSeconds
+        preloadDrawn = playback.preloader.drawn
+        preloadUndrawn = playback.preloader.timedOut
+        preloadSkipped = playback.preloader.skipped
+    }
+
     /// The report's lines.
     public var lines: [String] {
         let rate = played > 0 ? Int((Double(intervals) / played).rounded()) : 0
@@ -101,9 +118,9 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
             "map film last: stops \(stops), calm \(calm ? "yes" : "no"), length \(Self.seconds(length)) s, "
                 + "played \(Self.seconds(played)) s, \(finished ? "to the end" : "closed before the end")",
             "map film frames \(frames), \(rate) a second, slow \(slowFrames), hitches \(hitches), longest \(longestFrame) ms",
-            "map film waits for the map \(waits) (\(Self.seconds(waited)) s), shown undrawn \(waitsTimedOut); "
-                + "photos \(photosSharp) sharp of \(photosAsked), missing \(photosMissing); "
-                + "hidden map views drawn \(preloadDrawn), skipped \(preloadSkipped)",
+            "map film title card \(Self.seconds(titleCard)) s (warm-up \(warmUp) ms); waits for the map \(waits) "
+                + "(\(Self.seconds(waited)) s), shown undrawn \(waitsTimedOut); photos \(photosSharp) sharp of \(photosAsked), "
+                + "missing \(photosMissing); hidden map views drawn \(preloadDrawn), undrawn \(preloadUndrawn), skipped \(preloadSkipped)",
             "map film parts: " + FilmPart.allCases.map { part in
                 guard let counts = parts[part.rawValue], counts.played > 0 else { return "\(part.rawValue) -" }
                 let rate = Int((Double(counts.intervals) / counts.played).rounded())

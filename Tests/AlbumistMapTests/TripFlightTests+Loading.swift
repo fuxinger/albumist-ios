@@ -102,35 +102,85 @@ struct FilmPreloaderTests {
         #expect(preloader.camera(at: 15.1, now: 105.1, drawn: true) == nil)
     }
 
-    @Test("A view the map does not draw in time is left after 2.5 s; waiting at a photo's reveal it visits on for 1.5 s")
-    func movesOnWithoutTheMap() {
-        var preloader = FilmPreloader([Self.window])
-        _ = preloader.camera(at: 10, now: 100, drawn: false)
-        #expect(preloader.camera(at: 12, now: 102, drawn: false) == Self.camera(1))
-        #expect(preloader.camera(at: 12.6, now: 102.6, drawn: false) == Self.camera(2))
-        // The film reaches the reveal and waits there (`FilmTimeline`): the hidden map visits on ...
-        #expect(preloader.camera(at: 15, now: 103, drawn: false) == Self.camera(2))
-        #expect(preloader.isBusy)
-        // ... until the last view has 2.5 s left of the film's 4 s, then it goes there at once.
-        #expect(FilmPreloader.hold(Self.window) == FilmTimeline.longestWait - FilmPreloader.lastViewTime)
-        #expect(preloader.camera(at: 15, now: 104.25, drawn: false) == Self.camera(2))
-        #expect(preloader.camera(at: 15, now: 104.5, drawn: false) == Self.camera(3))
-        #expect(preloader.skipped == 1 && preloader.drawn == 0 && !preloader.isBusy)
+    /// The hidden map at 60 frames a second from `from` to `to` (the screen's time), at the film's time `time(now)`,
+    /// the map drawn as `drawn` says and the film's time left to wait as `left` says; the last camera.
+    @discardableResult
+    static func play(_ preloader: inout FilmPreloader, from: Double, to: Double, time: (Double) -> Double,
+                     drawn: (Double) -> Bool = { _ in false }, left: (Double) -> Double? = { _ in nil }) -> FilmCamera? {
+        var camera: FilmCamera?
+        var frame = 0
+        var now = from
+        while now <= to + 1e-9 {
+            camera = preloader.camera(at: time(now), now: now, drawn: drawn(now), left: left(now))
+            frame += 1
+            now = from + Double(frame) / 60
+        }
+        return camera
     }
 
-    @Test("Under the title card the film waits up to 10 s: the hidden map visits on for 7.5 s of it")
-    func titleCardHoldsLonger() {
-        let intro = FilmPreload(start: -2.5, reveal: 0, views: (1...6).map { Self.camera(Double($0)) })
-        #expect(FilmPreloader.hold(intro) == 7.5)
+    @Test("A view the map does not draw in time is left after 2.5 s and comes once more before the last view")
+    func undrawnViewComesAgain() {
+        var preloader = FilmPreloader([Self.window])
+        let time = { (now: Double) in now - 90 }
+        #expect(Self.play(&preloader, from: 100, to: 102.48, time: time) == Self.camera(1))
+        #expect(Self.play(&preloader, from: 102.5, to: 102.5, time: time) == Self.camera(2))
+        #expect(preloader.timedOut == 1 && preloader.position?.visits == 4)
+        // The map draws the second view, then the first one on its second visit: no third visit.
+        let drawn = { (now: Double) in now >= 102.8 }
+        #expect(Self.play(&preloader, from: 102.5 + 1.0 / 60, to: 102.8, time: time, drawn: drawn) == Self.camera(1))
+        #expect(Self.play(&preloader, from: 102.8 + 1.0 / 60, to: 103.1, time: time, drawn: drawn) == Self.camera(3))
+        #expect(preloader.drawn == 2 && preloader.timedOut == 1 && preloader.skipped == 0 && !preloader.isBusy)
+        #expect(preloader.position?.view == 2 && preloader.position?.visits == 4)
+    }
+
+    @Test("A view the map never draws comes twice at most; the line under the title card never goes back")
+    func atMostTwice() {
+        var preloader = FilmPreloader([FilmPreload(start: 0, reveal: 60, views: [Self.camera(1), Self.camera(2), Self.camera(3)])])
+        var progress = 0.0, cameras: [FilmCamera] = []
+        for frame in 0...(60 * 20) {
+            let now = Double(frame) / 60
+            let camera = preloader.camera(at: now, now: now, drawn: false)
+            if let camera, camera != cameras.last { cameras.append(camera) }
+            #expect(preloader.progress >= progress)
+            progress = preloader.progress
+        }
+        #expect(cameras == [1, 2, 1, 2, 3].map { Self.camera(Double($0)) })
+        #expect(preloader.timedOut == 4 && preloader.drawn == 0 && preloader.skipped == 0)
+    }
+
+    @Test("When the film has 2.5 s left to wait at a photo's reveal, the hidden map goes to the last view at once")
+    func lastViewGetsTheLastSeconds() {
+        var preloader = FilmPreloader([Self.window])
+        // The film reaches the reveal at 15 (screen time 100.5) and waits there, at most 4 s.
+        let time = { (now: Double) in min(14.5 + now - 100, 15) }
+        let left = { (now: Double) in now < 100.5 ? nil : FilmTimeline.longestWait - (now - 100.5) }
+        #expect(Self.play(&preloader, from: 100, to: 101.98, time: time, left: left) == Self.camera(1))
+        #expect(preloader.isBusy)
+        #expect(Self.play(&preloader, from: 102, to: 102, time: time, left: left) == Self.camera(3))
+        #expect(preloader.skipped == 2 && preloader.drawn == 0 && preloader.timedOut == 0 && !preloader.isBusy)
+    }
+
+    @Test("Under the title card the hidden map visits until the title card has 2.5 s left of its 10 s")
+    func titleCardLastSeconds() {
+        let intro = FilmPreload(start: -2.6, reveal: 0, views: (1...6).map { Self.camera(Double($0)) })
         var preloader = FilmPreloader([intro])
-        #expect(preloader.camera(at: -2.5, now: 0, drawn: false) == Self.camera(1))
-        // A slow network: each view is left after 2.5 s, also while the film waits at the reveal.
-        #expect(preloader.camera(at: 0, now: 2.5, drawn: false) == Self.camera(2))
-        #expect(preloader.camera(at: 0, now: 5, drawn: false) == Self.camera(3))
-        #expect(preloader.camera(at: 0, now: 7.5, drawn: false) == Self.camera(4))
-        #expect(preloader.camera(at: 0, now: 9.75, drawn: false) == Self.camera(4))
-        #expect(preloader.camera(at: 0, now: 10, drawn: false) == Self.camera(6))
-        #expect(preloader.skipped == 2 && !preloader.isBusy)
+        // The title card appeared 1 s before the film's first frame; a slow network: each view is left after 2.5 s.
+        let time = { (now: Double) in min(now - 2.6, 0) }
+        let left = { (now: Double) in FilmTimeline.longestTitle - (now + 1) }
+        #expect(Self.play(&preloader, from: 0, to: 6.48, time: time, left: left) == Self.camera(3))
+        #expect(Self.play(&preloader, from: 6.5, to: 6.5, time: time, left: left) == Self.camera(6))
+        // Views 3 to 5 and the second visits of 1 and 2.
+        #expect(preloader.timedOut == 2 && preloader.skipped == 5 && !preloader.isBusy)
+    }
+
+    @Test("A standstill of the screen does not count as a view's time (the Mac proof: building the map held it 2.2 s)")
+    func standstillDoesNotCount() {
+        var preloader = FilmPreloader([Self.window])
+        let time = { (now: Double) in min(now - 90, 15) }
+        #expect(preloader.camera(at: 10, now: 100, drawn: false) == Self.camera(1))
+        #expect(Self.play(&preloader, from: 102.2, to: 104.68, time: time) == Self.camera(1))
+        #expect(Self.play(&preloader, from: 104.7, to: 104.7, time: time) == Self.camera(2))
+        #expect(preloader.timedOut == 1)
     }
 
     @Test("Each window starts from its first view")

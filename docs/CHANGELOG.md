@@ -7,8 +7,14 @@
   Strecken höher. Jedes Foto wächst aus seinem Punkt auf der Karte, auf das Wichtige im Bild zugeschnitten (Apples
   Bildanalyse auf dem iPhone). Der Film läuft Bild für Bild mit dem Bildschirm und wartet an jedem Ort, bis die Karte
   gezeichnet ist; der Diagnosebericht nennt, wie der letzte Film lief. Mit „Bewegung reduzieren“ die ruhige Fassung.
+  Nach Fuchs' erster Aufnahme (2.12.: „am Anfang ist noch nicht alles fertig geladen“, „Da fehlt ein richtig schönes
+  Ende“): ein Vorspann mit Name, Zeit und hochzählenden Reisezahlen (Tage, Orte, Fotos, bei Bergreisen der höchste
+  Punkt), unter dem die Karte verdeckt die Ansichten des ersten Flugs lädt (höchstens 10 s); der Film beginnt tief
+  unten über dem Zuhause in 3D und steigt dann auf; unter jedem Foto lädt die Karte die Ansichten des nächsten Flugs
+  (höchstens 4 s Warten); am Ende ein Abspann mit Name, Zeit und denselben Zahlen über der ganzen Reise.
   Dazu das Kartenblatt mit festem Hintergrund (Kontrast, S-37) und bei größter Schrift höher, die Stecknadeln wachsen
-  nur bis zur größten normalen Größe (S-38).
+  nur bis zur größten normalen Größe (S-38). Aus Fuchs' iPhone-Test (2.12.): das X der Karte und „Deine Welt“ nehmen
+  den Tipp auf der ganzen Form an, nicht nur auf dem Symbol (I-05); die Reiseliste nennt den Monat nur einmal (I-14).
 - 1.12. Ortsnamen beim ersten Start wählen (A88 (7), E30-20): Die Zugriffs-Seite fragt „Wie genau sollen deine Orte
   sein?“ ohne Vorbelegung („Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“), „Weiter“ wartet auf
   die Wahl, und sie gilt schon für die erste Analyse. Dazu genauere Datenschutz-Texte (A82 V-02, V-04, R-09) und

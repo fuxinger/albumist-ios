@@ -1,4 +1,5 @@
 import MapKit
+import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -105,6 +106,8 @@ struct TripFlightView: View {
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
+        // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
+        let titleSince = CACurrentMediaTime()
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         let flight = await Task.detached(priority: .userInitiated) {
@@ -114,7 +117,7 @@ struct TripFlightView: View {
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
-                              pictures: pictures, size: size)
+                              pictures: pictures, size: size, titleSince: titleSince)
         made.log = log
         player = made
         made.start()

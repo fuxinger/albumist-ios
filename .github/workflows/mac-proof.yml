@@ -84,6 +84,17 @@ jobs:
           if [ "$status" = 0 ]; then
             xcrun simctl boot "$UDID" >> ../proof-log.txt 2>&1
             xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
+            # Second recording: iOS asked for photo access over the first one. The app is installed
+            # and given the access before the test starts it (as ui_tests.py does, tried twice).
+            xcrun simctl install "$UDID" ../DD/Build/Products/Debug-iphonesimulator/Albumist.app >> ../proof-log.txt 2>&1
+            echo "STATION_INSTALL status=$?" >> ../proof-log.txt
+            for attempt in 1 2; do
+              python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=90).returncode)' \
+                xcrun simctl privacy "$UDID" grant photos app.albumist.ios >> ../proof-log.txt 2>&1
+              grant=$?
+              echo "STATION_GRANT attempt=$attempt status=$grant" >> ../proof-log.txt
+              [ "$grant" = 0 ] && break
+            done
             xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
             REC=$!
             for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
@@ -131,15 +142,12 @@ jobs:
         run: |
           [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
           command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
-          START=$(python3 -c '
-          import re
-          log = open("proof-log.txt").read()
-          rec = int(re.search(r"STATION_REC_START unix_ms=(\d+)", log).group(1))
-          first = int(re.search(r"STATION_PROOF start run=0 \S+ unix_ms=(\d+)", log).group(1))
-          print(max(0.0, (first - rec) / 1000 - 1))')
-          echo "STATION_TRIM_START seconds=$START"
-          ffmpeg -y -loglevel error -ss "$START" -i station.mov -vf "scale=trunc(iw/4)*2:-2" -r 30 \
-            -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p -movflags +faststart -an station.mp4
+          # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
+          # so the parts are cut at the black slates the test shows between them (Karte container).
+          ffprobe -v error -show_entries format=duration,start_time:stream=start_time,nb_frames,avg_frame_rate \
+            -of compact station.mov | sed 's/^/STATION_MOV /' | tee -a proof-log.txt
+          ffmpeg -y -loglevel error -i station.mov -vf "scale=trunc(iw/4)*2:-2" -r 30 \
+            -c:v libx264 -preset medium -crf 21 -pix_fmt yuv420p -movflags +faststart -an station.mp4
           echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
       - name: Encrypt the recording
         # Only this branch's public key (.github/station-proof-key.pem) is here; the private key

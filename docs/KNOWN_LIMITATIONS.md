@@ -181,6 +181,11 @@
   Punkt stieg sichtbar auf (Zweitprüfung 2.12.2026, N2; Tests `readingsThatCouldBeAtSeaLevel`,
   `markerAtSeaLevelFirst`). Ob und wie lange Apples Karte Punkte so zeichnet, schreibt die
   Mac-Aufnahme mit (`FILM_MARK`).
+- Ankunft neben der Mitte: Zeichnet Apples Karte beim Anflug die Berge noch grob, kann ein Ort beim
+  Ankommen neben der Bildmitte liegen (Mac-Aufnahme 2.12.2026: bis an den oberen Bildrand, die Linie
+  läuft im Abstieg mit). Sein Foto wächst dann aus der Bildmitte statt aus dem Ort (Test
+  `photoGrowsOutOfTheMiddle`), der Diagnosebericht zählt solche Ankünfte. Ziel: Die Kamera hält Ort
+  und Linie beim Anflug in der Mitte (blinde Prüfung 2.12.2026, S2; Fuchs: „Sollte schon immer mittig sein“).
 - Lädt keines der drei besten Fotos einer Station (etwa nur „Ausgewählte Fotos“ freigegeben oder
   alle seit der Analyse gelöscht), wächst an ihrer Stelle eine dunkle Fläche mit dem Ortsnamen
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).

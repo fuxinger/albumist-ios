@@ -294,4 +294,37 @@ extension TripFlightTests {
             }
         }
     }
+
+    /// Mac proof 2.12.2026, run 46894411639: each marker began 85 to 790 points above the middle while the map had not
+    /// loaded the mountain's height yet, and the photo grew out of the top of the screen, once from above it (acceptance
+    /// list, point 9). No test asked where a photo starts when the marker is not where the camera put the stop.
+    @Test("A photo grows out of its marker near the middle, else out of the middle, and moves smoothly in between")
+    func photoGrowsOutOfTheMiddle() {
+        let (width, height) = (390.0, 844.0)
+        func origin(_ dx: Double, _ dy: Double) -> (x: Double, y: Double) {
+            FilmPhoto.growthOrigin(marker: (width / 2 + dx, height / 2 + dy), width: width, height: height)
+        }
+        // Near the middle: the marker as the map draws it.
+        let near = origin(4, -20)
+        #expect(abs(near.x - (width / 2 + 4)) < 1e-9 && abs(near.y - (height / 2 - 20)) < 1e-9)
+        // Far above it, or above the screen: the middle.
+        for dy in [-387.2, -791.0] {
+            let far = origin(0, dy)
+            #expect(abs(far.x - width / 2) < 1e-9 && abs(far.y - height / 2) < 1e-9)
+        }
+        // No marker, or one with no place: the middle.
+        for marker in [nil, (x: Double.nan, y: 0.0)] as [(x: Double, y: Double)?] {
+            let none = FilmPhoto.growthOrigin(marker: marker, width: width, height: height)
+            #expect(none.x == width / 2 && none.y == height / 2)
+        }
+        // In between, part of the way; a marker moving by half a point never moves the photo's start by more than 2.
+        let between = origin(0, -50)
+        #expect(between.y < height / 2 && between.y > height / 2 - 50)
+        var before = origin(0, 0)
+        for step in 1...800 {
+            let now = origin(0, -Double(step) / 2)
+            #expect(hypot(now.x - before.x, now.y - before.y) <= 2)
+            before = now
+        }
+    }
 }

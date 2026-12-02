@@ -216,7 +216,10 @@ struct FilmTimelineTests {
         #expect(timeline.reveals.count == flight.visits.count + 1)
         #expect(timeline.reveals.first == 0 && timeline.start < 0 && timeline.end == flight.duration)
     }
+}
 
+/// What the report says about how the film played (`FilmMeasurement`).
+extension FilmTimelineTests {
     @Test("The report counts frames, slow frames and hitches, waits and photos, and names no place")
     func measurement() {
         var measured = FilmMeasurement(stops: 3, calm: false, length: 48.46)
@@ -241,6 +244,8 @@ struct FilmTimelineTests {
             "map film title card 0.0 s (warm-up 0 ms); waits for the map 2 (4.2 s), shown undrawn 1; photos 2 sharp of 3, missing 1, "
                 + "no answer at first -; hidden map views drawn 0, undrawn 0, skipped 0",
             "map film parts: intro -; flight -; photo -; ending -",
+            "map film map while seen: loading 0.0 s (longest 0.0 s, failed 0), not all drawn 0.0 s (longest 0.0 s); landings 0, "
+                + "off the middle 0 (farthest 0 pt), map not all drawn 0; photo moved at most 0 pt a frame",
         ])
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
         #expect(decoded?.lines == measured.lines)
@@ -299,5 +304,56 @@ struct FilmTimelineTests {
         let decoded = try JSONDecoder().decode(FilmMeasurement.self, from: JSONSerialization.data(withJSONObject: old))
         #expect(decoded.lines[2] == "map film iPhone at the start: low power -, warmth -; at the end: low power -, warmth -")
         #expect(decoded.lines[1].contains("30 a second, late 2"))
+    }
+
+    /// Fuchs' acceptance list, points 6 and 9 (2.12.2026): the Mac proof showed the map grey in places and each photo
+    /// growing out of a marker far above the middle (run 46894411639), but only the iPhone tells how the film plays there
+    /// (E30-18). So the report says how long the map showed while Apple's map was still loading or drawing, where each
+    /// photo began, and the largest step a photo made.
+    @Test("The report says how long the map showed unloaded or not all drawn, where each photo began and how far it stepped")
+    func measurementOfTheMapAndTheLandings() throws {
+        var measured = FilmMeasurement(stops: 3, calm: false, length: 40)
+        var now = 0.0
+        func run(_ seconds: Double, seen: Bool, loading: Bool, drawing: Bool) {
+            for _ in 0..<Int((seconds * 60).rounded()) {
+                now += 1.0 / 60
+                measured.map(at: now, seen: seen, loading: loading, drawing: drawing)
+            }
+        }
+        measured.map(at: now, seen: true, loading: true, drawing: false)
+        run(1, seen: true, loading: true, drawing: false)
+        run(0.5, seen: true, loading: false, drawing: true)
+        // Under the cover or a photo filling the screen nothing counts, and the stretch ends.
+        run(1, seen: false, loading: true, drawing: true)
+        run(2, seen: true, loading: false, drawing: true)
+        // A pause ends a stretch too, and its time does not count.
+        measured.paused()
+        now += 30
+        measured.map(at: now, seen: true, loading: true, drawing: false)
+        run(0.5, seen: true, loading: true, drawing: false)
+        measured.loadFailures = 1
+        #expect(abs((measured.loadingSeen ?? 0) - 1.5) < 0.01 && abs((measured.longestLoadingSeen ?? 0) - 1) < 0.01)
+        #expect(abs((measured.drawingSeen ?? 0) - 2.5) < 0.01 && abs((measured.longestDrawingSeen ?? 0) - 2) < 0.01)
+        // In the middle, far above it while the map drew, at the line of 5 % of the map's height (not off), and a marker
+        // the map did not show (off).
+        measured.landed(offset: 3, height: 844, drawing: false)
+        measured.landed(offset: 387.2, height: 844, drawing: true)
+        measured.landed(offset: 42, height: 844, drawing: false)
+        measured.landed(offset: nil, height: 844, drawing: false)
+        measured.photoMoved(by: 2.4)
+        measured.photoMoved(by: 41.6)
+        measured.photoMoved(by: .nan)
+        #expect(measured.lines.count == 6)
+        #expect(measured.lines[5] == "map film map while seen: loading 1.5 s (longest 1.0 s, failed 1), not all drawn 2.5 s (longest 2.0 s); "
+            + "landings 4, off the middle 2 (farthest 387 pt), map not all drawn 1; photo moved at most 42 pt a frame")
+        let decoded = try JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
+        #expect(decoded.lines == measured.lines)
+        // A report kept from before these numbers still reads, with "-" for each.
+        var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(measured)) as? [String: Any])
+        for key in ["loadingSeen", "longestLoadingSeen", "drawingSeen", "longestDrawingSeen", "loadFailures", "landings", "landingsOff",
+                    "farthestLanding", "landingsDrawing", "largestPhotoStep"] { old[key] = nil }
+        let older = try JSONDecoder().decode(FilmMeasurement.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(older.lines[5] == "map film map while seen: loading - s (longest - s, failed -), not all drawn - s (longest - s); "
+            + "landings -, off the middle - (farthest - pt), map not all drawn -; photo moved at most - pt a frame")
     }
 }

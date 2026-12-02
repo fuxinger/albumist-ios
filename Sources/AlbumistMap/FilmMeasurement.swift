@@ -67,6 +67,28 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var preloadSkipped = 0
     /// Each part of the film on its own, by `FilmPart.rawValue`: where it stutters, if it does.
     public var parts: [String: Part] = [:]
+    /// The map while it showed (not under the cover, nor under the black of a photo or a photo filling the screen), by
+    /// Apple's map's own word (Fuchs' acceptance list, point 6: no grey, empty or blurry moment while the map shows):
+    /// seconds it was still loading its data (from `mapViewWillStartLoadingMap` to `mapViewDidFinishLoadingMap`, on
+    /// the iPhone the network) and the longest stretch of that; seconds it had not drawn all it showed (`FilmMap.isDrawn`;
+    /// on the Mac in the cloud the drawing itself was slow, 2.12.2026) and the longest stretch; how often loading
+    /// failed. Nil in a report from before 2.12.2026, as all below.
+    public var loadingSeen: Double?
+    public var longestLoadingSeen: Double?
+    public var drawingSeen: Double?
+    public var longestDrawingSeen: Double?
+    public var loadFailures: Int?
+    /// The photos that grew out of their stop's marker (point 9: each place lands in the middle of the picture, and the
+    /// photo grows out of exactly there): how many, how many began farther than `offMiddle` of the map's height from
+    /// its middle, the farthest (points), and how many began while the map had not drawn all it showed (Mac proof
+    /// 2.12.2026, run 46894411639: each marker began 85 to 790 points above the middle, and came there seconds later).
+    public var landings: Int?
+    public var landingsOff: Int?
+    public var farthestLanding: Int?
+    public var landingsDrawing: Int?
+    /// The largest step of a growing or shrinking photo from one frame to the next, points: it follows its marker, so a
+    /// marker the map moves late moves the photo at once.
+    public var largestPhotoStep: Int?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -77,18 +99,37 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         public var longestFrame = 0
     }
 
+    /// A photo that began farther than this share of the map's height from its middle did not land in the middle.
+    public static let offMiddle = 0.05
+
     public init(stops: Int = 0, calm: Bool = false, length: Double = 0) {
         self.stops = stops
         self.calm = calm
         self.length = length
+        loadingSeen = 0
+        longestLoadingSeen = 0
+        drawingSeen = 0
+        longestDrawingSeen = 0
+        loadFailures = 0
+        landings = 0
+        landingsOff = 0
+        farthestLanding = 0
+        landingsDrawing = 0
+        largestPhotoStep = 0
     }
 
     private var lastFrame: Double?
+    /// The screen's time of the last frame `map(at:seen:loading:drawing:)` was told of, and the stretches until then.
+    private var lastMapFrame: Double?
+    private var loadingStretch = 0.0
+    private var drawingStretch = 0.0
 
     enum CodingKeys: String, CodingKey {
         case stops, calm, length, played, frames, intervals, slowFrames, hitches, longestFrame, waits, waited, waitsTimedOut
         case photosAsked, photosSharp, photosMissing, finished, warmUp, titleCard, preloadDrawn, preloadUndrawn, preloadSkipped, parts
         case allowedRate, lowPowerAtStart, lowPowerAtEnd, warmthAtStart, warmthAtEnd, photosNoAnswer
+        case loadingSeen, longestLoadingSeen, drawingSeen, longestDrawingSeen, loadFailures
+        case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -118,7 +159,45 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     }
 
     /// The film was paused: the time until the next frame does not count.
-    public mutating func paused() { lastFrame = nil }
+    public mutating func paused() {
+        lastFrame = nil
+        lastMapFrame = nil
+        loadingStretch = 0
+        drawingStretch = 0
+    }
+
+    /// The map at the frame shown at `now` (the screen's clock, seconds): whether it showed, and whether Apple's map
+    /// was still loading its data and had not drawn all it showed. The time since the frame before counts as it is now.
+    public mutating func map(at now: Double, seen: Bool, loading: Bool, drawing: Bool) {
+        defer { lastMapFrame = now }
+        guard let last = lastMapFrame else { return }
+        let gap = min(max(now - last, 0), 1)
+        loadingStretch = seen && loading ? loadingStretch + gap : 0
+        drawingStretch = seen && drawing ? drawingStretch + gap : 0
+        if seen, loading { loadingSeen = (loadingSeen ?? 0) + gap }
+        if seen, drawing { drawingSeen = (drawingSeen ?? 0) + gap }
+        longestLoadingSeen = max(longestLoadingSeen ?? 0, loadingStretch)
+        longestDrawingSeen = max(longestDrawingSeen ?? 0, drawingStretch)
+    }
+
+    /// A photo began to grow out of its stop's marker `offset` points from the middle of a map `height` points high;
+    /// `drawing`: the map had not drawn all it showed then. A marker the map does not show counts as off the middle.
+    public mutating func landed(offset: Double?, height: Double, drawing: Bool) {
+        landings = (landings ?? 0) + 1
+        if drawing { landingsDrawing = (landingsDrawing ?? 0) + 1 }
+        guard let offset, offset.isFinite else {
+            landingsOff = (landingsOff ?? 0) + 1
+            return
+        }
+        if offset > Self.offMiddle * height { landingsOff = (landingsOff ?? 0) + 1 }
+        farthestLanding = max(farthestLanding ?? 0, Int(min(offset, 100_000).rounded()))
+    }
+
+    /// A growing or shrinking photo moved by `step` points from one frame to the next.
+    public mutating func photoMoved(by step: Double) {
+        guard step.isFinite else { return }
+        largestPhotoStep = max(largestPhotoStep ?? 0, Int(min(step, 100_000).rounded()))
+    }
 
     /// The waits of the film's clock (`FilmTimeline.waits`).
     public mutating func take(_ waits: [FilmTimeline.Wait]) {
@@ -158,11 +237,24 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 let rate = Int((Double(counts.intervals) / counts.played).rounded())
                 return "\(part.rawValue) \(rate) a second, hitches \(counts.hitches), longest \(counts.longestFrame) ms"
             }.joined(separator: "; "),
+            "map film map while seen: loading \(Self.seconds(loadingSeen)) s (longest \(Self.seconds(longestLoadingSeen)) s, "
+                + "failed \(Self.count(loadFailures))), not all drawn \(Self.seconds(drawingSeen)) s (longest "
+                + "\(Self.seconds(longestDrawingSeen)) s); landings \(Self.count(landings)), off the middle \(Self.count(landingsOff)) "
+                + "(farthest \(Self.count(farthestLanding)) pt), map not all drawn \(Self.count(landingsDrawing)); "
+                + "photo moved at most \(Self.count(largestPhotoStep)) pt a frame",
         ]
     }
 
     static func seconds(_ value: Double) -> String {
         String((value * 10).rounded() / 10)
+    }
+
+    static func seconds(_ value: Double?) -> String {
+        value.map { seconds($0) } ?? "-"
+    }
+
+    static func count(_ value: Int?) -> String {
+        value.map(String.init) ?? "-"
     }
 
     static func yesNo(_ value: Bool?) -> String {

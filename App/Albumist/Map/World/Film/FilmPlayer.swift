@@ -37,7 +37,8 @@ final class FilmPlayer {
 
     // What the layers over the map show; each is set only when it changes.
     private(set) var photo: FilmPhoto?
-    /// Where the photo grows out of: its stop's marker on the map, in the map's points.
+    /// Where the photo grows out of and goes back into: its stop's marker on the map (growing, the middle while the map
+    /// draws the marker far from it), in the map's points.
     private(set) var photoOrigin: CGPoint?
     private(set) var cover = 1.0
     private(set) var titleShown = 1.0
@@ -60,6 +61,8 @@ final class FilmPlayer {
     @ObservationIgnored private var nextVisit = -1
     @ObservationIgnored private var announced = -1
     @ObservationIgnored private var recorded = false
+    /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
+    @ObservationIgnored private var landedStop = -1
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
@@ -154,6 +157,7 @@ final class FilmPlayer {
                 #endif
             }
             measurement.frame(at: now, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
+            measurement.map(at: now, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
         }
         show(frame, screenTime: now)
         #if DEBUG
@@ -226,8 +230,9 @@ final class FilmPlayer {
             logged.photo = photo.stop
             let marker = map.point(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
             let ground = map.groundPoint(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-            log("FILM_PHOTO t=\(t) stop=\(photo.stop) marker=\(marker) ground=\(ground) growth=\(String(format: "%.3f", photo.growth)) "
-                + "mapDrawn=\(map.isDrawn ? 1 : 0)")
+            let origin = photoOrigin.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
+            log("FILM_PHOTO t=\(t) stop=\(photo.stop) marker=\(marker) ground=\(ground) origin=\(origin) "
+                + "growth=\(String(format: "%.3f", photo.growth)) mapDrawn=\(map.isDrawn ? 1 : 0) loading=\(map.isLoading ? 1 : 0)")
         }
         if frame.endCard > 0, logged.frames % 30 == 0 {
             log("FILM_LOGO t=\(t) \(map.logoFrames())")
@@ -253,6 +258,7 @@ final class FilmPlayer {
         measurement.photosSharp = pictures.sharp
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
+        measurement.loadFailures = map.loadFailures
         measurement.lowPowerAtEnd = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtEnd = Self.warmth()
         WorldMapDiagnostics.store(film: measurement)
@@ -281,12 +287,9 @@ final class FilmPlayer {
         if endCard != frame.endCard { endCard = frame.endCard }
         if endButtons != frame.endButtons { endButtons = frame.endButtons }
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
-        // The photo grows out of its marker and goes back into it: where the map draws it, frame by frame; not while
-        // the map shows a view of the hidden map under the photo.
-        if let shown = frame.photo, shown.growth < 1, !playback.isVisiting {
-            let origin = map.point(ofStop: shown.stop)
-            if origin != photoOrigin { photoOrigin = origin }
-        }
+        // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
+        // view of the hidden map under the photo.
+        if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
         if frame.photo != photo { photo = frame.photo }
         keepPictures()
         announce(frame.photo)
@@ -311,6 +314,31 @@ final class FilmPlayer {
         announced = photo.stop
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
+    }
+}
+
+extension FilmPlayer {
+    /// The photo grows out of its marker and goes back into it, where the map draws it. Growing, it starts at the middle,
+    /// where the camera put the stop, while the map draws the marker far from it (`FilmPhoto.growthOrigin`). The report
+    /// notes where each photo began and its largest step (`FilmMeasurement`).
+    fileprivate func follow(_ shown: FilmPhoto) {
+        let marker = map.point(ofStop: shown.stop)
+        let size = map.view.bounds.size
+        let growing = flight.visits.indices.contains(shown.stop) && playback.time < flight.visits[shown.stop].full
+        var origin = marker
+        if growing {
+            let start = FilmPhoto.growthOrigin(marker: marker.map { (x: Double($0.x), y: Double($0.y)) }, width: Double(size.width),
+                                               height: Double(size.height))
+            origin = CGPoint(x: start.x, y: start.y)
+        }
+        if shown.stop != landedStop {
+            landedStop = shown.stop
+            let offset = marker.map { hypot(Double($0.x - size.width / 2), Double($0.y - size.height / 2)) }
+            if growing { measurement.landed(offset: offset, height: Double(size.height), drawing: !map.isDrawn) }
+        } else if let origin, let before = photoOrigin {
+            measurement.photoMoved(by: hypot(Double(origin.x - before.x), Double(origin.y - before.y)) * (1 - shown.growth))
+        }
+        if origin != photoOrigin { photoOrigin = origin }
     }
 }
 

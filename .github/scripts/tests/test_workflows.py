@@ -2589,7 +2589,9 @@ class BuildWaitTests(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertRegex("\n" + job_blocks(self.ui)[job] + "\n", granted)
         # Red case: ui-replace as Z28 first wrote it (no permissions of its own) is found.
-        bare = re.sub(r"(\n  ui-replace:\n(?:    .*\n|[ \t]*\n)*?)    permissions:\n      contents: read\n      actions: read\n",
+        # A blank line and a line with text are told apart by their first character, so each line matches only one way
+        # (CodeQL py/redos, Z108: "    \n" matched both ways before).
+        bare = re.sub(r"(\n  ui-replace:\n(?:[ \t]*\n|    [ \t]*[^ \t\n][^\n]*\n)*?)    permissions:\n      contents: read\n      actions: read\n",
                       r"\1", self.ui, count=1)
         self.assertNotEqual(bare, self.ui)
         self.assertNotRegex("\n" + job_blocks(bare)["ui-replace"] + "\n", granted)

@@ -371,13 +371,15 @@ extension FilmPlayer {
 #if DEBUG
 extension FilmPlayer {
     /// The Mac proof's notes of the camera following the point it looks at (`FilmFollow`), every sixth frame it follows:
-    /// where the map drew that point (points under the middle) and the lift given beyond `FilmAim`'s now.
+    /// where the map drew that point (points under the middle), the lift given beyond `FilmAim`'s now, the camera given
+    /// (the third wow draft's notes had no tilt), and the readings left out as too coarse and the times it let go.
     fileprivate func noteFollow(_ focus: Double?, log: @MainActor (String) -> Void) {
         let follow = playback.follow
         guard follow.isFollowing, logged.frames % 6 == 1 else { return }
         let below = focus.map { String(format: "%.1f", $0) } ?? "none"
-        log(String(format: "FILM_FOLLOW t=%.2f below=%@ extra=%.0f readings=%ld farthest=%.0f distance=%.0f", playback.time, below,
-                   follow.extra, follow.readings, follow.farthestOff, playback.appleCamera.distance))
+        log(String(format: "FILM_FOLLOW t=%.2f below=%@ extra=%.0f readings=%ld farthest=%.0f distance=%.0f pitch=%.1f coarse=%ld released=%ld",
+                   playback.time, below, follow.extra, follow.readings, follow.farthestOff, playback.appleCamera.distance,
+                   playback.appleCamera.pitch, follow.coarse, follow.releases))
     }
 }
 

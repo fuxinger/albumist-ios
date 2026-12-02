@@ -22,15 +22,25 @@ extension TripFlightTests {
         case step(Double)
         /// Swinging around this by a third of it every 4 seconds.
         case swinging(Double)
+        /// Off by these near each stop (the seventh proof's landings: 400 to 1,160 m under the ground), in between by
+        /// all of them, weighted by how near each stop is.
+        case perStop([Double])
 
-        func metres(flying: Double, given: FilmCamera) -> Double {
+        func metres(flying: Double, given: FilmCamera, stops: [TripFlight.Stop]) -> Double {
             switch self {
             case .steady(let metres): metres
             case .growing(let metres): metres * (1 - exp(-flying / 2.5))
             case .byDistance(let share): -min(share * given.distance, 1_200)
             case .step(let metres): flying >= 1 ? metres : 0
             case .swinging(let metres): metres * (1 + sin(2 * .pi * flying / 4) / 3)
+            case .perStop(let offs): Self.near(given.center, offs: offs, stops: stops)
             }
+        }
+
+        /// The `offs` near `stops`, weighted by how near `point` is to each.
+        static func near(_ point: GeoCoordinate, offs: [Double], stops: [TripFlight.Stop]) -> Double {
+            let weighted = zip(stops, offs).map { stop, off in (weight: 1 / max(pow(GeoMath.distance(point, stop.coordinate), 2), 1), off: off) }
+            return weighted.reduce(0) { $0 + $1.weight * $1.off } / weighted.reduce(0) { $0 + $1.weight }
         }
 
         /// How close to the middle each stop lands, in shares of the screen: within a hundredth; when Apple's height
@@ -46,6 +56,7 @@ extension TripFlightTests {
             case .byDistance(let share): "\(share) of the distance under"
             case .step(let metres): "a step of \(Int(metres)) m"
             case .swinging(let metres): "swinging around \(Int(metres)) m"
+            case .perStop(let offs): "\(offs.map(Int.init)) m near the stops"
             }
         }
     }
@@ -59,6 +70,10 @@ extension TripFlightTests {
         var still: [Double] = []
         var hills = 300.0
         var smoothing = 1_500.0
+        /// Points the map draws the point the camera looks at off where it lies, where a point on the screen stands for
+        /// more than 100 m of height (the third wow draft's Mac proof, run 46964459803: 2.5 to 15.8 points, 53 to 230 km
+        /// away; negative: above the middle).
+        var farOff = 0.0
 
         func ground(_ point: GeoCoordinate) -> Double {
             var weights = 0.0, sum = 0.0, nearest = Double.infinity
@@ -92,7 +107,8 @@ extension TripFlightTests {
         /// cover, a photo or the hidden map's views).
         func taken(_ given: FilmCamera, flying: Double?) -> FilmCamera {
             var camera = given
-            camera.aim = smoothed(given.center) + stillLift(given.center) + (flying.map { off.metres(flying: $0, given: given) } ?? 0)
+            camera.aim = smoothed(given.center) + stillLift(given.center)
+                + (flying.map { off.metres(flying: $0, given: given, stops: flight.stops) } ?? 0)
             return camera
         }
 
@@ -140,9 +156,9 @@ extension TripFlightTests {
                flown.playback.measureAim(stop: stop, below: below, height: lens.height, at: now) {
                 drawn = false
             }
-            if follows, flyingSince != nil, let below = apple.below(film.center, camera: taken, atSea: atSea(flown.playback.time)),
-               abs(below) <= lens.height / 2 {
-                flown.playback.measureFocus(below: below, height: lens.height)
+            if follows, flyingSince != nil, let drawn = apple.below(film.center, camera: taken, atSea: atSea(flown.playback.time)) {
+                let below = drawn + (1 / FilmFollow.perMetre(taken, height: lens.height) > 100 ? apple.farOff : 0)
+                if abs(below) <= lens.height / 2 { flown.playback.measureFocus(below: below, height: lens.height) }
             }
             let before = flown.playback.time, extra = flown.playback.follow.extra, wasFollowing = flown.playback.follow.isFollowing
             let frame = flown.playback.frame(at: now, drawn: drawn)
@@ -235,14 +251,15 @@ extension TripFlightTests {
                 }
             }
         }
-        // Readings that would ask for more than the largest correction ask for that.
+        // Readings that would ask for more than the largest correction ask for that (8 km away, a point on the screen
+        // about 9 m: `FilmFollow.coarsest`), within `FilmFollow.patience`.
         var follow = FilmFollow()
         follow.begin()
-        let camera = FilmCamera(center: Self.dolomites, distance: 30_000, pitch: 33, heading: 80, aim: 2_500)
+        let camera = FilmCamera(center: Self.dolomites, distance: 8_000, pitch: 33, heading: 80, aim: 2_500)
         follow.gave(camera, aim: 0, extra: 0)
         follow.measured(below: -200, height: 810)
-        for frame in 0...600 { _ = follow.advance(to: Double(frame) / 60, camera: camera, height: 810) }
-        #expect(follow.readings == 1 && abs(follow.extra + FilmFollow.largestExtra) < 1)
+        for frame in 0...114 { _ = follow.advance(to: Double(frame) / 60, camera: camera, height: 810) }
+        #expect(follow.readings == 1 && abs(follow.extra + FilmFollow.largestExtra) < 2, "\(follow.extra) m")
     }
 
     /// The map may draw a marker at sea level before it lifts it onto its ground (`FilmAim`, N2). The point the camera
@@ -299,13 +316,15 @@ extension TripFlightTests {
         follow.gave(camera, aim: 160, extra: 0)
         follow.measured(below: -120, height: 810)
         #expect(follow.readings == 1)
-        // From the reading on, the correction moves towards it as a spring that never overshoots, and stays there.
+        // From the reading on, the correction moves towards it as a spring that never overshoots, and stays there (until
+        // `FilmFollow.patience` without another reading: `aCorrectionNoReadingConfirmsLetsGo`).
         var extras: [Double] = []
-        for frame in 0...180 { extras.append(follow.advance(to: Double(frame) / 60, camera: camera, height: 810)) }
+        for frame in 0...90 { extras.append(follow.advance(to: Double(frame) / 60, camera: camera, height: 810)) }
         let wanted = FilmAim.reading(below: -120, camera: camera, height: 810, lift: 160).map { $0 - 160 } ?? 0
-        #expect(wanted < -400 && abs(extras[180] - wanted) < 0.01 * abs(wanted))
+        #expect(wanted < -400 && abs(extras[90] - wanted) < 0.01 * abs(wanted))
         #expect(zip(extras, extras.dropFirst()).allSatisfy { $1 <= $0 + 1e-9 && $1 >= wanted - 1e-9 })
-        // Too far, too flat, or beyond any height of Apple's (8 km under the ground): not taken.
+        // Too far (a point on the screen 230 m), too flat, or beyond any height of Apple's (8 km under the ground): not
+        // taken; the first two count as too coarse.
         let others = [FilmCamera(center: place, distance: 200_000, pitch: 33, heading: 70, aim: 1_494),
                       FilmCamera(center: place, distance: 3_800, pitch: 5, heading: 70, aim: 1_494),
                       FilmCamera(center: place, distance: 30_000, pitch: 33, heading: 70, aim: 1_494)]
@@ -314,7 +333,8 @@ extension TripFlightTests {
             untaken.begin()
             untaken.gave(other, aim: 0, extra: 0)
             untaken.measured(below: below, height: 810)
-            #expect(untaken.readings == 0, "\(other.distance) m, \(other.pitch)°, \(below) points")
+            #expect(untaken.readings == 0 && untaken.coarse == (other.distance == 30_000 ? 0 : 1),
+                    "\(other.distance) m, \(other.pitch)°, \(below) points")
         }
         // Hidden: everything starts again; a frame after a long hitch counts as a short one.
         follow.hide()

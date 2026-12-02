@@ -89,9 +89,9 @@ final class FilmAimProofTests: XCTestCase {
         controller.view = map
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        let range = map.cameraZoomRange
-        Self.mark("zoom start size=\(Int(map.bounds.width))x\(Int(map.bounds.height)) range=\(Int(range.minCenterCoordinateDistance))"
-                  + "...\(Int(range.maxCenterCoordinateDistance))")
+        // `cameraZoomRange` is optional in the SDK (rec5 build failed on reading it as a value, run 46878566284).
+        let range = map.cameraZoomRange.map { "\(Int($0.minCenterCoordinateDistance))...\(Int($0.maxCenterCoordinateDistance))" } ?? "none"
+        Self.mark("zoom start size=\(Int(map.bounds.width))x\(Int(map.bounds.height)) range=\(range)")
         // Between München and Sydney, as the film's last picture of that trip.
         let center = CLLocationCoordinate2D(latitude: 12, longitude: 80)
         for distance in [2_000_000.0, 8_000_000, 16_000_000, 24_000_000, 32_000_000, 45_000_000, 60_000_000] {

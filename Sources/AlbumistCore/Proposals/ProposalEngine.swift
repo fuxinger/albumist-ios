@@ -104,6 +104,14 @@ public struct ProposalEngine: Sendable {
                                        placeOf: Self.lazyPlaces(of: usable))
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
+        if !withheld.isEmpty {
+            // The countries kept back follow the first two rules too: home is no album, and a
+            // country seen on one trip only is that trip's album. Otherwise "Marokko" would take
+            // the user's own album "Marokko" from the trip it belongs to when albums are matched.
+            var unused: [StandIn] = []
+            let ids = Set(withheld.map(\.id))
+            withheld = curated(result.filter { $0.kind == .trip } + withheld, home: home, standIns: &unused).filter { ids.contains($0.id) }
+        }
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)

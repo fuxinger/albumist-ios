@@ -1099,6 +1099,15 @@ public actor AlbumistStore: PlanJournal {
             }
     }
 
+    /// Albums and folders Albumist's plans made, or may have made, in Photos (`ChangePlan.collectionsMade`),
+    /// over the whole journal: an undo deletes a folder of these that it leaves empty, whichever
+    /// change made it (`UndoPlanner`, `foldersByAlbumist`; E30-23).
+    public func collectionsMadeByAlbumist() throws -> Set<CollectionID> {
+        try db.query("SELECT payload FROM plans").reduce(into: Set<CollectionID>()) { made, row in
+            if let plan = try loadPlan(row["payload"]) { made.formUnion(plan.collectionsMade) }
+        }
+    }
+
     /// Per album the undo of `executed` touches, the photos the other changes the user still
     /// has want there (review P2-09, `UndoPlanner.keptForOthers`): from every finished plan of
     /// the journal, not one page of it.

@@ -3591,12 +3591,16 @@ final class AppModel {
         let earlier: [ChangePlan]
         // Photos other changes the user still has want in the same albums stay (review P2-09).
         let keep: [CollectionID: Set<AssetID>]
+        // Folders any change of Albumist made: one this undo leaves empty goes too (E30-23).
+        let folders: Set<CollectionID>
         do {
             earlier = try await store.reverts(of: executed.id)
             keep = try await store.keptForOthers(undoing: executed)
+            folders = try await store.collectionsMadeByAlbumist()
         } catch { message = .failure(error.localizedDescription); return }
         // The same planning as the question before it (`DeleteQuestion.undo`).
-        let undoPlan = UndoPlanner().undoPlan(for: executed, albums: albums, current: current, keptForOthers: keep, earlierUndos: earlier)
+        let undoPlan = UndoPlanner().undoPlan(for: executed, albums: albums, current: current, foldersByAlbumist: folders,
+                                              keptForOthers: keep, earlierUndos: earlier)
         // A plan that was cut off is settled first (plugin review K2).
         if PlanGate.refusal(for: undoPlan, interrupted: interruptedPlan) != nil {
             message = AppMessage(title: interruptedPlan?.reverts != nil
@@ -3656,8 +3660,9 @@ final class AppModel {
         let waiting = (try? await store?.plansAwaitingFinalization()) ?? []
         let earlier = (try? await store?.reverts(of: executed.id)) ?? []
         let keep = (try? await store?.keptForOthers(undoing: executed)) ?? [:]
+        let folders = (try? await store?.collectionsMadeByAlbumist()) ?? []
         return await DeleteQuestion(library: library).undo(executed, albums: albums, waiting: waiting, earlierUndos: earlier,
-                                                           keptForOthers: keep, cached: inventory)
+                                                           foldersByAlbumist: folders, keptForOthers: keep, cached: inventory)
     }
 
     /// Whether "Alles rückgängig machen" for the interrupted plan deletes an album or folder.

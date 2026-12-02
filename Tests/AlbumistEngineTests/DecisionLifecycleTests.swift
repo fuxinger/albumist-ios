@@ -449,6 +449,7 @@ struct DecisionLifecycleTests {
         let mine = CollectionSnapshot(id: "it", title: "Italien", assetIDs: Set(away[0]))
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
+        settings.places.includesCountries = true // the country album "Italien" (on request since E30-23)
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([mine])),
@@ -517,6 +518,7 @@ struct DecisionLifecycleTests {
         let named = CollectionSnapshot(id: "named", title: "Italien", assetIDs: Set(away[2].prefix(10)))
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
+        settings.places.includesCountries = true // the country album "Italien" (on request since E30-23)
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([holiday, named])),
@@ -551,6 +553,7 @@ struct DecisionLifecycleTests {
         let mine = CollectionSnapshot(id: "it", title: "Italien", assetIDs: Set(away[0]).union(messenger))
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
+        settings.places.includesCountries = true // the country album "Italien" (on request since E30-23)
         let store = try AlbumistStore(url: nil)
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([mine])),

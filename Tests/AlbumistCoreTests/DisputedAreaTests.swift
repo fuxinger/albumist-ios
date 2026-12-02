@@ -435,9 +435,11 @@ struct DisputedAreaTests {
         var settings = OrganizationSettings()
         settings.enabledAreas = [.places]
         settings.places.includesCities = true
+        settings.places.includesCountries = true
         let crimea = PlaceComponents(locality: "Jalta").inDisputedArea(try #require(DisputedAreas.area(id: "crimea")), language: .german)
         let italy = PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Latium", locality: "Rom")
-        let facts = (0..<12).map { fact($0, crimea) } + (12..<24).map { fact($0, italy) }
+        // A town needs 20 photos for an album of its own (`cityMinPhotos`, E30-23).
+        let facts = (0..<24).map { fact($0, crimea) } + (24..<48).map { fact($0, italy) }
         let proposals = ProposalEngine(settings: settings).placeProposals(facts)
 
         let krim = try #require(proposals.first { $0.title == "Krim" })

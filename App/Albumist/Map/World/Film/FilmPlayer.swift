@@ -90,7 +90,9 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
-                                              pops: 0, placed: false)
+                                              pops: 0)
+    /// Beginning A: where the paper's line lay as last noted (`FILM_PAPER_PLACED`, `FILM_PAPER_MOVED`).
+    @ObservationIgnored private var loggedPaper: FilmPaperRoute?
     /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
     @ObservationIgnored private var noteNow = 0.0
     @ObservationIgnored private var drawingSince: Double?
@@ -516,11 +518,16 @@ extension FilmPlayer {
     /// Where the map draws the stops as beginning A's paper begins to go (from where the paper's line has them), and where
     /// the light is as each photo springs up at the end (Fable's idea 9: at its stop, if all goes well).
     fileprivate func notePlaces(_ frame: FilmFrame, time: Double, t: String, log: @MainActor (String) -> Void) {
-        // When the paper's line came to lie where the map draws the route, and how far it moved from the film's own view.
-        if !logged.placed, let placed = map.paperRoute, let lens = flight.paperRoute {
-            logged.placed = true
+        // When the paper's line came to lie where the map draws the route, and how far it moved from the film's own view;
+        // then each time it moved after the map (how far).
+        if let placed = map.paperRoute, let lens = flight.paperRoute, placed != loggedPaper {
             let drawn = frame.opening.map { String(format: "%.2f", $0.drawn) } ?? "none"
-            log(String(format: "FILM_PAPER_PLACED t=%@ drawn=%@ moved=%.1f", t, drawn, placed.farthest(from: lens)))
+            if let before = loggedPaper {
+                log(String(format: "FILM_PAPER_MOVED t=%@ drawn=%@ by=%.1f", t, drawn, placed.farthest(from: before)))
+            } else {
+                log(String(format: "FILM_PAPER_PLACED t=%@ drawn=%@ moved=%.1f", t, drawn, placed.farthest(from: lens)))
+            }
+            loggedPaper = placed
         }
         if let opening = frame.opening, opening.paper < 1, !logged.opening, let route = paperRoute {
             logged.opening = true

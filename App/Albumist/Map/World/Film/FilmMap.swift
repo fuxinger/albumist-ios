@@ -51,7 +51,7 @@ final class FilmMap: NSObject {
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
-    /// the window's points: nil until the map has shown that camera a moment (`placePaper`).
+    /// the window's points: nil until the map has shown that camera a moment, then where it draws it now (`placePaper`).
     private(set) var paperRoute: FilmPaperRoute?
     /// Until then, the route as the frame before found it, which the next frame must find again.
     private var paperFound: FilmPaperRoute?
@@ -124,8 +124,9 @@ final class FilmMap: NSObject {
         if next >= 0 { supports.read(legs: Array(0...next), in: view, now: now) }
         // Fable's beginning A: „Die Linie bleibt stehen und liegt genau auf der Karte“. The paper draws the route where
         // this map draws its own line under the paper's camera, which it has from the film's first picture on: measured
-        // under the camera it has now, before it moves.
-        if paperRoute == nil, frame.opening != nil { placePaper(now: now) }
+        // under the camera it has now, before it moves, and again while the paper shows (Mac run 47196972110: placed
+        // at the first picture, the map drew its places 6 to 11 points off that by the time the paper began to go).
+        if frame.opening != nil { placePaper(now: now) }
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
@@ -178,8 +179,9 @@ final class FilmMap: NSObject {
     }
 
     /// Places beginning A's route where this map draws it (`paperRoute`), once the map has shown the paper's camera
-    /// `paperAfterMove` and the frame before found the same. Where the map draws a coordinate is not where it says it
-    /// does (`MKMapView.convert`): its markers stood 6 points lower in Tuscany and 25 points off at Copenhagen (Mac run
+    /// `paperAfterMove` and the frame before found the same, and anew whenever two frames in a row find it elsewhere (the
+    /// paper glides there, `FilmPaperGlide`). Where the map draws a coordinate is not where it says it does
+    /// (`MKMapView.convert`): its markers stood 6 points lower in Tuscany and 25 points off at Copenhagen (Mac run
     /// 47172980121, FILM_OPENING), on its ground; its own line goes through them (`spot`), and so does the paper's.
     private func placePaper(now: Double) {
         guard let paper = flight.paperRoute, let overview = flight.paperCamera, let shown = shownCamera, Self.near(shown, overview),
@@ -187,12 +189,11 @@ final class FilmMap: NSObject {
             paperFound = nil
             return
         }
-        if let found = paperFound, found.farthest(from: placed) <= Self.paperSteady {
+        if let found = paperFound, found.farthest(from: placed) <= Self.paperSteady,
+           paperRoute.map({ $0.farthest(from: placed) > Self.paperSteady }) ?? true {
             paperRoute = placed
-            paperFound = nil
-        } else {
-            paperFound = placed
         }
+        paperFound = placed
     }
 
     /// `route` where this map draws its line under `camera` (the one it has now), in the window's points (the paper

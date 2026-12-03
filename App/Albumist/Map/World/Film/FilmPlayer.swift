@@ -315,8 +315,8 @@ final class FilmPlayer {
         WorldMapDiagnostics.store(film: measurement)
         #if DEBUG
         let notes = map.lightNotes
-        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld slowest=%.1f largestLiftStep=%.1f", notes.growing, notes.missing,
-                    notes.slowest, map.largestLiftStep))
+        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld underMarker=%ld slowest=%.1f largestLiftStep=%.1f misread=%ld",
+                    notes.growing, notes.missing, notes.underMarker, notes.slowest, map.largestLiftStep, map.misreadLifts))
         for line in measurement.lines { log?("FILM_REPORT \(line)") }
         #endif
     }

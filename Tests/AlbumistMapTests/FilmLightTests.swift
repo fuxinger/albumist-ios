@@ -110,13 +110,18 @@ struct FilmLightTests {
     func runsOnTheScreen() {
         typealias P = FilmLightTrace.Point
         let points: [P?] = [P(share: 0, x: 10, y: 10), P(share: 0.1, x: 20, y: 20), nil, P(share: 0.3, x: 30, y: 30),
-                            P(share: 0.4, x: 40, y: 40), P(share: 0.5, x: 5_000, y: 40), P(share: 0.6, x: 9_000, y: 40)]
+                            P(share: 0.4, x: 40, y: 40), P(share: 0.5, x: 2_000, y: 40), P(share: 0.6, x: 2_600, y: 40)]
         let runs = FilmLightTrace.runs(points, width: 400, height: 800)
         #expect(runs.count == 2)
         #expect(runs[0].points.map(\.share) == [0, 0.1])
-        // The step out to 5,000 stays (it leaves the screen), the one from there to 9,000 does not.
+        // The step out to 2,000 stays (it leaves the screen), the one from there to 2,600 does not.
         #expect(runs[1].points.map(\.share) == [0.3, 0.4, 0.5])
         #expect(FilmLightTrace.runs([P(share: 0, x: .nan, y: 0), P(share: 1, x: 1, y: 1)], width: 400, height: 800).isEmpty)
+        // A misread point far off (the Mac proof of 3.12.2026: a lift of 200 million points) breaks the line instead of
+        // streaking across the picture, also between two points on the screen.
+        let misread: [P?] = [P(share: 0, x: 10, y: 10), P(share: 0.1, x: 20, y: 20), P(share: 0.2, x: 2e8, y: -3e8),
+                             P(share: 0.3, x: 30, y: 30), P(share: 0.4, x: 40, y: 40), P(share: 0.5, x: 3_000, y: 50)]
+        #expect(FilmLightTrace.runs(misread, width: 400, height: 800).map { $0.points.map(\.share) } == [[0, 0.1], [0.3, 0.4]])
     }
 
     @Test("The line trimmed at a stop's marker")

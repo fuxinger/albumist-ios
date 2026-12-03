@@ -41,11 +41,12 @@ final class FilmMap: NSObject {
     #if DEBUG
     /// The Mac proof's numbers of the light line (`FilmPlayer`): frames a growing leg's end was on the screen, and of
     /// those without a line; the markers read and the milliseconds the line took, last frame and at most.
-    private(set) var lightNotes = (growing: 0, missing: 0, read: 0, points: 0, milliseconds: 0.0, slowest: 0.0)
+    private(set) var lightNotes = (growing: 0, missing: 0, underMarker: 0, read: 0, points: 0, milliseconds: 0.0, slowest: 0.0)
     private(set) var lightHead: CGPoint?
     /// The Mac proof's comparison with Apple's drawn map (Fable, Schritt 8, point 7): set before the film starts.
     static var drawnForProof = false
     var largestLiftStep: Double { supports.largestStep }
+    var misreadLifts: Int { supports.misread }
     #endif
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
@@ -341,7 +342,8 @@ extension FilmMap {
         lightHead = head
         guard frame.mapShows, let pen = frame.pen, flight.lens.shows(pen, camera: camera, margin: 0.05) else { return }
         lightNotes.growing += 1
-        if !drawn || head == nil { lightNotes.missing += 1 }
+        // The light always shows; the line may still lie under its stop's marker, just after leaving it.
+        if head == nil { lightNotes.missing += 1 } else if !drawn { lightNotes.underMarker += 1 }
     }
     #endif
 }

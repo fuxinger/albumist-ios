@@ -74,6 +74,13 @@ public enum FilmLight {
         return shares
     }
 
+    /// A point of the line this many screens off is a misreading (`FilmLightTrace.runs`).
+    public static let wildScreens = 3.0
+    /// The map's answer for a marker is read only within this many screens around the picture, and a lift larger than
+    /// this share of the screen's height is a misreading (the Mac proof of 3.12.2026: once 200 million points).
+    public static let readReach = 1.0
+    public static let largestLift = 1.0
+
     /// A marker counts once it stood this long on the map: the map lifts its markers onto its ground within 0.15 to 1 s
     /// of drawing them (`FilmAim`, Mac proof 2.12.2026). Until then the lifts around it hold its place.
     public static let settle = 0.6
@@ -190,11 +197,16 @@ public struct FilmLightTrace: Hashable, Sendable {
 
     /// The pieces that show on a map of `width` × `height` points: points nil (behind the camera, or where the map gives
     /// none) break the line, and a step with both ends farther than `margin` (a share of the height) outside is left
-    /// out, so far-off points never reach the screen's layers.
+    /// out, so far-off points never reach the screen's layers. A point more than `wildScreens` screens off breaks the
+    /// line too: markers lie close together on the screen, so such a point is a misreading, and a step to it would
+    /// streak across the picture (the Mac proof of 3.12.2026 read a lift of 200 million points once).
     public static func runs(_ points: [Point?], width: Double, height: Double, margin: Double = 0.5) -> [FilmLightTrace] {
-        let pad = height * margin
+        let pad = height * margin, wild = FilmLight.wildScreens * max(width, height)
         func near(_ point: Point) -> Bool {
             point.x.isFinite && point.y.isFinite && point.x >= -pad && point.x <= width + pad && point.y >= -pad && point.y <= height + pad
+        }
+        func tame(_ point: Point) -> Bool {
+            point.x.isFinite && point.y.isFinite && point.x >= -wild && point.x <= width + wild && point.y >= -wild && point.y <= height + wild
         }
         var runs: [FilmLightTrace] = []
         var current: [Point] = []
@@ -203,7 +215,7 @@ public struct FilmLightTrace: Hashable, Sendable {
             current = []
         }
         for point in points {
-            guard let point, point.x.isFinite, point.y.isFinite else {
+            guard let point, tame(point) else {
                 close()
                 continue
             }

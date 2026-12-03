@@ -50,6 +50,8 @@ final class FilmLightSupports {
     #if DEBUG
     /// The largest step of a lift from one reading to the next (points): a marker the map lifted late.
     private(set) var largestStep = 0.0
+    /// Readings left out as misread (a lift over `FilmLight.largestLift`).
+    private(set) var misread = 0
     #endif
 
     init(flight: TripFlight, shares: [[Double]]) {
@@ -67,6 +69,10 @@ final class FilmLightSupports {
     /// Reads the markers of `legs` as the map draws them now, under the camera it was given last: before the camera
     /// moves again, so that a marker and its coordinate are seen through the same camera.
     func read(legs: [Int], in map: MKMapView, now: Double) {
+        // Far off the picture the map's answers mean nothing (`FilmLight.readReach`, `FilmLight.largestLift`).
+        let size = map.bounds.size
+        let reach = map.bounds.insetBy(dx: -size.width * FilmLight.readReach, dy: -size.height * FilmLight.readReach)
+        let largest = Double(size.height) * FilmLight.largestLift
         for leg in legs where annotations.indices.contains(leg) {
             for (index, annotation) in annotations[leg].enumerated() {
                 guard let view = map.view(for: annotation), let superview = view.superview else {
@@ -78,8 +84,15 @@ final class FilmLightSupports {
                 guard now - first >= FilmLight.settle else { continue }
                 let point = map.convert(view.center, from: superview)
                 let ground = map.convert(annotation.coordinate, toPointTo: map)
-                guard point.x.isFinite, point.y.isFinite, ground.x.isFinite, ground.y.isFinite else { continue }
+                guard point.x.isFinite, point.y.isFinite, ground.x.isFinite, ground.y.isFinite, reach.contains(point), reach.contains(ground)
+                else { continue }
                 let lift = FilmLight.Lift(x: Double(point.x - ground.x), y: Double(point.y - ground.y))
+                guard hypot(lift.x, lift.y) <= largest else {
+                    #if DEBUG
+                    misread += 1
+                    #endif
+                    continue
+                }
                 let elapsed = now - readAt[leg][index]
                 if let old = lifts[leg][index], elapsed < 0.25 {
                     // A late lift glides onto the ground instead of jumping.

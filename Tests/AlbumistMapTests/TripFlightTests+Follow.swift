@@ -133,6 +133,8 @@ extension TripFlightTests {
         var corrected = 0
         /// Times the camera given to the map jumped, or tilted beyond Apple's cap, while the map showed.
         var jumps: [Double] = []
+        /// The film's waits at its reveals, each with the film time it waited at.
+        var waits: [(at: Double, wait: FilmTimeline.Wait)] = []
     }
 
     /// Plays `flight` against `apple` at 60 frames a second, the map drawing each new picture in `seconds`
@@ -165,7 +167,11 @@ extension TripFlightTests {
                 if abs(below) <= lens.height / 2 { flown.playback.measureFocus(below: below, height: lens.height) }
             }
             let before = flown.playback.time, extra = flown.playback.follow.extra, wasFollowing = flown.playback.follow.isFollowing
+            let waited = flown.playback.timeline.waits.count
             let frame = flown.playback.frame(at: now, drawn: drawn)
+            if let wait = flown.playback.timeline.waits.last, flown.playback.timeline.waits.count > waited {
+                flown.waits.append((flown.playback.time, wait))
+            }
             let given = flown.playback.appleCamera, following = flown.playback.follow.isFollowing
             flyingSince = following ? flyingSince ?? now : nil
             let seen = apple.taken(given, flying: flyingSince.map { now - $0 })

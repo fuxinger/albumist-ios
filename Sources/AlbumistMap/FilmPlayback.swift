@@ -8,7 +8,8 @@ import Foundation
 /// - At each reveal the film waits until the hidden map has visited its views and drawn the last one, the picture at
 ///   the reveal (at most `FilmTimeline.longestWait`; the title card stays at most `FilmTimeline.longestTitle`).
 /// - While the title card or a full-screen photo hides the map, the map shows the view the hidden map visits; else
-///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`).
+///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`),
+///   the correction standing still under a time jump's veil (`FilmJump`).
 public struct FilmPlayback: Sendable {
     public let flight: TripFlight
     public private(set) var timeline: FilmTimeline
@@ -58,8 +59,11 @@ public struct FilmPlayback: Sendable {
         }
         if !isVisiting || heldView != frame.camera { heldView = nil }
         lastCamera = frame.camera
-        // Under a time jump's veil the map draws the film's own camera, where the approach shows again: the correction
-        // goes on there, so the stop it comes to lands in the middle (`FilmJump`).
+        // Under a time jump's veil the map draws the picture where the approach shows again (`FilmJump`): it is given
+        // one camera there, the correction standing as it was, so the map can say it has drawn it. Corrected in every
+        // frame it never did, and at each of the 11 jumps of the Mac proof of 3.12.2026 (run 47019949987) the film
+        // waited the longest, 4 s, under the veil. The map's readings still tell the correction where Apple aims there,
+        // and it moves on as the map shows.
         let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
         if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
             follow.hide()
@@ -68,7 +72,7 @@ public struct FilmPlayback: Sendable {
             // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
             if !follow.isFollowing { follow.begin() }
             let lift = aim.lift(for: frame.camera)
-            let extra = follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
+            let extra = veiled ? follow.extra : follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
             appleCamera = FilmAim.apple(frame.camera, lift: lift + extra)
             follow.gave(frame.camera, aim: lift, extra: extra)
         }

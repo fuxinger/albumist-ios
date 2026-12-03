@@ -40,7 +40,8 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmPlaysFrameByFrameAndWaitsForTheMap() throws {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
-        #expect(tick.contains("let now = link.targetTimestamp"))
+        // The film's clock is the screen's (only the test build's Mac proof may play it slower, `proofTime`).
+        #expect(tick.contains("let screen = link.targetTimestamp") && tick.contains("let now = screen"))
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
         // Linux against a slow map), given whether Apple's map has drawn the camera it was given last.
         #expect(tick.contains("var drawn = map.isDrawnForView"))
@@ -58,30 +59,36 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= worked.lowerBound)
         #expect(tick.contains("show(frame, screenTime: now)"))
         // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`).
-        #expect(player.contains("map.show(frame, camera: playback.appleCamera)"))
+        #expect(player.contains("map.show(frame, camera: playback.appleCamera, time: playback.time)"))
         // The report counts the frames from the film's start on, not while building the map holds the screen.
         #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)"))
-        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera)", in: map))
+        let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera, time: Double)", in: map))
         #expect(show.contains("show(camera)"), "the map gets the film's camera as Apple aims")
         // The invisible marker stands on the point the film's own camera looks at, not the one given to Apple.
         #expect(show.contains("let center = frame.camera.center"))
         #expect(map.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
         #expect(map.contains("isDrawn = fullyRendered"))
-        #expect(map.contains("renderer.strokeEnd = CGFloat(share)"))
+        // The line is a layer of its own over the map, drawn in every frame (Fable's idea 1 „Lichtlinie über der Karte“,
+        // film demo 3.12.2026), no longer a line MapKit draws.
+        #expect(show.contains("showLight(frame, camera: camera, time: time, now: now)") && !map.contains("MKPolylineRenderer"))
         #expect(map.contains("view.isUserInteractionEnabled = false"))
         // The camera is set only when it moves, or the map never says it has drawn everything.
         #expect(map.contains("if let shown = shownCamera, Self.same(shown, camera) { return }"))
     }
 
-    /// Second check 2.12.2026, M2: the part of the map drawn again as the line grows is worked out from the line's own
-    /// points, across the date line too (`FilmRoute.Leg.stretch`, `TripFlightTests.lineStretchOverTheDateLine`).
-    @Test func theLineGrowsWhereItIsDrawn() throws {
+    /// The light line (Fable's idea 1, film demo 3.12.2026) goes exactly up to the film's share of each leg: through the
+    /// markers along the way before it, and the point the film's line has reached (Fuchs 2.12.2026: „Der Orange Strich
+    /// sollte nie schneller als die Kamera sein“; on Linux `TripFlightTests`, the line never ahead of the camera). Before
+    /// it, MapKit drew the line, and the second check of 2.12.2026 (M2) tested the part of the map drawn again.
+    @Test func theLineGrowsUpToTheFilmsShare() throws {
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
-        let grown = try #require(AppSource.body(of: "static func grown(", in: map))
-        #expect(grown.contains("leg.stretch(from: from, to: to)") && !grown.contains("point(along:"), "\(grown)")
+        let light = try #require(AppSource.body(of: "fileprivate func showLight(", in: map))
+        #expect(light.contains("let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]"))
+        #expect(light.contains("for (marker, share) in shares.enumerated() where share < tip {"))
+        #expect(light.contains("spots.append(spot(leg.point(along: tip), lift: tipLift, share: tip, camera: camera))"))
     }
 
     /// The eighth recording (2.12.2026): the wash around a meadow photo was black in its lower third. Drawn by Core Image
@@ -184,7 +191,8 @@ struct WorldMapFilmSourceTests {
     /// Second check, 2.12.2026 (K9): what the Mac proof notes (where the camera looks, to five decimals), the map's
     /// helpers for it and the proof's own film are only in the test build; the app built for the iPhone has none of it.
     @Test func theProofsNotesAreOnlyInTheTestBuild() throws {
-        let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged", "noteMarker(", "marking", "FilmMarking"],
+        let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged", "noteMarker(", "marking", "FilmMarking",
+                                    "proofTime(", "proofSpeed"],
                      "TripFlightView": ["var log", "made.log", "init(title:"],
                      "FilmMap": ["groundPoint(", "logoFrames(", "shownMoves"]]
         var found = 0

@@ -343,7 +343,7 @@ final class FilmPlayer {
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
         if veil != frame.veil { veil = frame.veil }
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
-        announceJump(frame.jumpLine)
+        speakJump(frame.jumpLine)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
@@ -366,7 +366,7 @@ final class FilmPlayer {
     }
 
     /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).
-    private func announceJump(_ line: FilmJumpLine?) {
+    private func speakJump(_ line: FilmJumpLine?) {
         guard let line, line.opacity > 0.5, line.jump != announcedJump, jumpWords.indices.contains(line.jump) else { return }
         announcedJump = line.jump
         guard UIAccessibility.isVoiceOverRunning else { return }

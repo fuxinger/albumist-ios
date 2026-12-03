@@ -396,8 +396,8 @@ struct FilmPlanner {
                                                                       rate: Film.landingRate(arriving), turn: arriving.turn))))
         if index + 1 < stops.count, jumpingLegs.contains(index) {
             // A time jump (Fable's idea 3): under the photo the hidden map visits the departure and the approach. Under
-            // the veil the camera waits where the approach shows again: the map draws that picture, and the film keeps
-            // Apple's map aimed at it (`FilmFollow`), before the map shows again once it has drawn it.
+            // the veil the camera waits where the approach shows again: the map draws that picture (the camera given to
+            // it stands still there, `FilmPlayback`), and the map shows again once it has drawn it.
             let (departure, approach, jump) = jumpFlights(from: index, start: shrink)
             plan.shots.append(TimedShot(start: visit.dark, shot: .still(departure.camera(at: departure.start))))
             plan.preloads.append(FilmPreload(start: visit.dark, reveal: shrink,

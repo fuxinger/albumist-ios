@@ -105,6 +105,30 @@ struct TripFlightJumpTests {
         print("JUMP_LINE full=\(lineFull) readable=\(lineReadable)")
     }
 
+    /// Mac proof of 3.12.2026 (run 47019949987): at each of the 11 jumps the film waited the longest, 4 s, under the
+    /// veil, the map never saying it had drawn the approach: the correction (`FilmFollow`) moved the camera given to the
+    /// map in every frame. The tests' maps gave no readings while the film waited there, so the camera stood (gap
+    /// closed here: readings all the way, as on the Mac).
+    @Test("Under the veil the map is given one camera: the film waits there only while the map draws, and lands in the middle")
+    func veilWaitsOnlyForTheMap() {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+            let lens = flight.lens
+            for off in [TripFlightTests.Off.steady(-1_000), .growing(-1_200), .swinging(-700), .byDistance(0.27)] {
+                let flown = TripFlightTests.playFlying(flight, apple: TripFlightTests.FlyingMap(flight: flight, off: off), seconds: 0.4)
+                let label = "\(flight.stops.count) stops, \(off)"
+                #expect(flown.playback.isFinished && flown.corrected > 0, "\(label)")
+                for jump in flight.jumps {
+                    // The camera stands from the cut on, 0.35 s before the map is to show again; the map draws in 0.4 s.
+                    let waits = flown.waits.filter { abs($0.at - jump.reveal) < 1e-9 }.map(\.wait)
+                    #expect(waits.allSatisfy { $0.mapDrawn && $0.seconds < 0.2 }, "\(label), jump \(jump.leg): \(waits)")
+                    let spot = flown.landings[jump.to]
+                    let middle = spot.map { abs($0.x - lens.width / 2) < 0.01 * lens.width && abs($0.y - lens.height / 2) < off.landing * lens.height }
+                    #expect(middle == true, "\(label): stop \(jump.to) lands at \(String(describing: spot))")
+                }
+            }
+        }
+    }
+
     @Test("The line never runs ahead of the camera on a jump, and is whole as the camera lands")
     func lineFollowsTheCamera() throws {
         for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {

@@ -539,9 +539,9 @@ extension FilmPlayer {
             logged.pops += 1
             let place = map.point(ofStop: stop), light = map.lightHead
             let off = place.flatMap { place in light.map { hypot(Double(place.x - $0.x), Double(place.y - $0.y)) } } ?? -1
-            log(String(format: "FILM_POP t=%@ stop=%ld place=%@ light=%@ off=%.1f side=%.1f", t, stop,
+            log(String(format: "FILM_POP t=%@ stop=%ld place=%@ light=%@ off=%.1f side=%.1f lean=%.0f titles=%.1f", t, stop,
                        place.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none", light.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none",
-                       off, flight.standingSide))
+                       off, flight.standingSide, flight.leans.indices.contains(stop) ? flight.leans[stop] * 180 / .pi : 0, flight.titles ?? -1))
         }
     }
 }

@@ -112,6 +112,11 @@ struct TripFlightView: View {
     @State private var pausedEarly: Double?
     @State private var pausedEarlyFor = 0.0
     @State private var screen: CGSize = .zero
+    /// Where the screen begins, and where the closing titles' dark band begins on it (`.global` points): Fable's idea 9
+    /// lays the whole trip above them (`TripFlight`, `titles`), measured on a hidden copy of them before the film is
+    /// worked out (blind critique 3.12.2026, finding 1).
+    @State private var screenTop: CGFloat = 0
+    @State private var titlesTop: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -130,12 +135,25 @@ struct TripFlightView: View {
                 FilmTitleCard(request: request, player: player)
             }
             FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            if request.ending == .lightRun, player == nil {
+                FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
+                            onAgain: {}, onBand: { titlesTop = $0 })
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear { screen = proxy.size }
-                    .onChange(of: proxy.size) { screen = proxy.size }
+                    .onAppear {
+                        screen = proxy.size
+                        screenTop = proxy.frame(in: .global).minY
+                    }
+                    .onChange(of: proxy.size) {
+                        screen = proxy.size
+                        screenTop = proxy.frame(in: .global).minY
+                    }
             }
             .ignoresSafeArea()
         }
@@ -144,7 +162,7 @@ struct TripFlightView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .task(id: screen) { await prepare() }
+        .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
         }
@@ -155,13 +173,19 @@ struct TripFlightView: View {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
+        // Fable's idea 9: the hidden closing titles are measured with the first layout; without them, Build 58's place.
+        if request.ending == .lightRun, titlesTop == nil {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, player == nil else { return }
+        }
+        let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending)
+                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -205,6 +229,12 @@ struct TripFlightView: View {
         player?.stop()
         onAgain()
     }
+}
+
+/// What the film is worked out for: the screen's size, and where the closing titles' band begins (Fable's idea 9).
+private struct FilmScreen: Equatable {
+    var size: CGSize
+    var titles: CGFloat?
 }
 
 /// The map and the layers over it: the map hidden under a photo by a soft wash of the photo's colours, the photo, the

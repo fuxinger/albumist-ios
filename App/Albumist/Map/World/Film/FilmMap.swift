@@ -132,7 +132,7 @@ final class FilmMap: NSObject {
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
             markers[index] = marker
             (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index],
-                                                                  standing: flight.standing(lift: marker.lift))
+                                                                  standing: flight.standing(index, lift: marker.lift))
         }
         if let house, frame.house != houseOpacity {
             houseOpacity = frame.house
@@ -302,7 +302,7 @@ final class FilmMap: NSObject {
     func photoArrived(_ index: Int) {
         guard stops.indices.contains(index) else { return }
         (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
-                                                              standing: flight.standing(lift: markers[index].lift))
+                                                              standing: flight.standing(index, lift: markers[index].lift))
     }
 
     func end() {
@@ -381,8 +381,9 @@ extension FilmMap {
                          faint: stretch(from: going.tail, to: going.middle, camera: camera, now: now).map { $0.map(cg) },
                          head: runPoint(going.head, camera: camera, now: now).map(cg), light: going.light)
         }
-        let photos = flight.runTime.map { time >= $0.lowerBound } == true ? photoFrames() : []
-        light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run, photos: photos)
+        let running = flight.runTime.map { time >= $0.lowerBound } == true
+        light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run,
+                   photos: running ? photoFrames() : [], feet: running ? feet() : [])
         #if DEBUG
         noteLight(frame, camera: camera, drawn: !solid.isEmpty || !fading.isEmpty, head: head, read: read, points: points, since: started)
         if let run { lightHead = run.head }
@@ -430,6 +431,17 @@ extension FilmMap {
         }
     }
 
+    /// Where the standing photos' stems meet the ground, in the light's points, and how strong each one's shadow is
+    /// (Fable's idea 9: „auf feinem Stiel mit Schatten“, the shadow over the line).
+    private func feet() -> [FilmFoot] {
+        stops.indices.compactMap { index in
+            let marker = markers[index]
+            guard marker.kind == .photo, marker.lift > 0, let stop = view.view(for: stops[index]) as? FilmStopView,
+                  stop.superview != nil else { return nil }
+            return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity)
+        }
+    }
+
     /// Where the map draws the ground at `coordinate` now: `lift` points off where its coordinate alone lands. Nil behind
     /// the camera (`FilmLens`), where the map's answer means nothing.
     private func spot(_ coordinate: GeoCoordinate, lift: FilmLight.Lift, share: Double, camera: FilmCamera) -> FilmLightTrace.Point? {
@@ -474,7 +486,8 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmStopView.reuse) as? FilmStopView
                 ?? FilmStopView(annotation: stop, reuseIdentifier: FilmStopView.reuse)
             view.annotation = stop
-            view.show(markers[stop.index], photo: pictures.round[stop.index], standing: flight.standing(lift: markers[stop.index].lift))
+            view.show(markers[stop.index], photo: pictures.round[stop.index],
+                      standing: flight.standing(stop.index, lift: markers[stop.index].lift))
             return view
         case is FilmSupportAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmSupportView.reuse)

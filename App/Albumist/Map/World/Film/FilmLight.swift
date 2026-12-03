@@ -150,6 +150,9 @@ final class FilmLightView: UIView {
     private let ring = CAShapeLayer()
     private let cutOut = CALayer()
     private var holes: [CGRect] = []
+    /// Fable's idea 9: the soft shadows at the standing photos' feet, over the line (its glow hid them).
+    private let feetLayer = CALayer()
+    private var footLayers: [CALayer] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -160,6 +163,8 @@ final class FilmLightView: UIView {
         layer.addSublayer(lines)
         for part in [solid, fading, trailFaint, trail] { part.add(to: lines) }
         lines.actions = Self.noActions
+        feetLayer.actions = Self.noActions
+        layer.addSublayer(feetLayer)
         photoMask.fillRule = .evenOdd
         photoMask.actions = Self.noActions
         head.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
@@ -192,14 +197,16 @@ final class FilmLightView: UIView {
         CATransaction.setDisableActions(true)
         lines.frame = bounds
         photoMask.frame = bounds
+        feetLayer.frame = bounds
         CATransaction.commit()
     }
 
     /// Shows the line's pieces on the screen (`solid` at full strength, `fading` at `fadingOpacity`), the light at its
     /// end, a ring around `ring` at its `radius` and `opacity`, and the light running along the whole line at the end
-    /// (`run`), the line kept off the stops' `photos` meanwhile.
+    /// (`run`), the line kept off the stops' `photos` meanwhile and the shadows at their `feet` over it.
     func show(solid legs: [[CGPoint]], fading fadingLegs: [[CGPoint]], fadingOpacity: Double, head point: CGPoint?,
-              ring: (center: CGPoint, radius: Double, opacity: Double)?, run: FilmLightRun? = nil, photos: [CGRect] = []) {
+              ring: (center: CGPoint, radius: Double, opacity: Double)?, run: FilmLightRun? = nil, photos: [CGRect] = [],
+              feet: [FilmFoot] = []) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         solid.show(legs)
@@ -216,6 +223,7 @@ final class FilmLightView: UIView {
         } else {
             head.isHidden = true
         }
+        showFeet(feet)
         // Fable's idea 9: the line never crosses a photo standing on its stem.
         if photos.isEmpty {
             lines.mask = nil
@@ -239,6 +247,29 @@ final class FilmLightView: UIView {
             ringGlow.isHidden = true
         }
         CATransaction.commit()
+    }
+
+    /// The shadows at the standing photos' feet, a little below each foot as the stem's shadow on the ground.
+    private func showFeet(_ feet: [FilmFoot]) {
+        while footLayers.count < feet.count {
+            let foot = CALayer()
+            let image = FilmStopView.footImage
+            foot.contents = image.cgImage
+            foot.contentsScale = image.scale
+            foot.bounds = CGRect(origin: .zero, size: image.size)
+            foot.actions = Self.noActions
+            feetLayer.addSublayer(foot)
+            footLayers.append(foot)
+        }
+        for (index, foot) in footLayers.enumerated() {
+            guard feet.indices.contains(index) else {
+                foot.isHidden = true
+                continue
+            }
+            foot.isHidden = false
+            foot.position = CGPoint(x: feet[index].point.x, y: feet[index].point.y + 1)
+            foot.opacity = Float(feet[index].strength)
+        }
     }
 
     /// Keeps the line off Apple's logo and legal link (`frames`, in this view's points): clear `clearMargin` around
@@ -306,6 +337,12 @@ struct FilmLightRun {
     var faint: [[CGPoint]]
     var head: CGPoint?
     var light: Double
+}
+
+/// Where a standing photo's stem meets the ground at the end (Fable's idea 9), and how strong its soft shadow is (0 ... 1).
+struct FilmFoot {
+    var point: CGPoint
+    var strength: Double
 }
 
 /// One set of the light line's layers, from the bottom: the bands of its soft glow, widest first (`FilmLight.glowBands`),

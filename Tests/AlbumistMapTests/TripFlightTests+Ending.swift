@@ -19,8 +19,29 @@ struct TripFlightEndingTests {
                                              TripFlightTests.stops(100, count: 4), TripFlightTests.stops(30, count: 8),
                                              TripFlightTests.stops(30, count: 14), TripFlightTests.stops(9, count: 14)]
 
-    static func film(_ stops: [TripFlight.Stop] = tuscany, lens: FilmLens = lens) -> TripFlight {
-        TripFlight(stops: stops, home: nil, lens: lens, opening: .signature, ending: .lightRun)
+    /// Fable's test trips as the Mac proof plays them (`FilmProofTests.roundTrip`): public places in Tuscany and Umbria,
+    /// 25 to 48 km apart, no mountains; and the blind critique's sum (3.12.2026): Tuscany's first five places and Rome.
+    static let roundTrip: [TripFlight.Stop] = [
+        stop(43.7687, 11.2531, 50), stop(43.9335, 10.9170, 67), stop(43.8429, 10.5027, 19), stop(43.5485, 10.3106, 3),
+        stop(43.4020, 10.8607, 531), stop(43.3183, 11.3314, 322), stop(43.0925, 11.7808, 605), stop(43.2757, 11.9881, 494),
+        stop(43.1107, 12.3908, 493), stop(42.7810, 12.4067, 410), stop(42.7185, 12.1107, 325), stop(42.4207, 12.1077, 326),
+        stop(42.6355, 11.6705, 313), stop(42.7635, 11.1124, 10),
+    ]
+    static let probes: [[TripFlight.Stop]] = [
+        [stop(43.7687, 11.2531, 50), stop(43.4677, 11.0432, 324), stop(43.3183, 11.3314, 322), stop(43.0925, 11.7808, 605)],
+        Array(roundTrip.prefix(8)), roundTrip, Array(tuscany.prefix(5)) + [stop(41.9028, 12.4964, 21)],
+    ]
+    /// Where the closing titles' band begins on the film demo's iPhone (Mac proof 47183886355: the first line, the
+    /// time, at 491 points with a name on one line, at 450 with „Kopenhagen und / Paris“; the band 120 points above it).
+    static let oneLine = 371.0
+    static let twoLines = 330.0
+
+    static func stop(_ latitude: Double, _ longitude: Double, _ height: Double) -> TripFlight.Stop {
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: latitude, longitude: longitude), height: height)
+    }
+
+    static func film(_ stops: [TripFlight.Stop] = tuscany, lens: FilmLens = lens, titles: Double? = nil) -> TripFlight {
+        TripFlight(stops: stops, home: nil, lens: lens, opening: .signature, ending: .lightRun, titles: titles)
     }
 
     /// The flight up from the last stop.
@@ -41,8 +62,8 @@ struct TripFlightEndingTests {
         let markers = flight.frame(at: t).markers
         return try flight.stops.indices.map { index in
             let point = try #require(flight.lens.project(flight.stops[index].coordinate, camera: camera))
-            let (side, rise) = flight.standing(lift: markers[index].lift)
-            return Round(x: point.x, y: point.y - rise, radius: side / 2)
+            let stand = flight.standing(index, lift: markers[index].lift)
+            return Round(x: point.x + stand.x, y: point.y + stand.y, radius: stand.side / 2)
         }
     }
 
@@ -168,10 +189,11 @@ struct TripFlightEndingTests {
         #expect(abs(flight.frame(at: flight.duration).markers[2].lift - 1) < 1e-6)
         // Standing it is bigger than lying (Tuscany: up to 44 points, „Größe nach Anzahl“), its lower edge a stem above
         // its place; lying it is the round photo on its place.
-        let standing = flight.standing(lift: 1)
+        let standing = flight.standing(2, lift: 1)
         #expect(standing.side == flight.standingSide && standing.side > TripFlight.roundSide && standing.side <= 44)
         #expect(abs(standing.rise - standing.side / 2 - TripFlight.stemHeight) < 1e-9)
-        #expect(flight.standing(lift: 0) == (TripFlight.roundSide, 0))
+        let lying = flight.standing(2, lift: 0)
+        #expect(lying.side == TripFlight.roundSide && lying.rise == 0)
         // With many stops the photos stand as big as they lie on the map.
         #expect(Self.film(Self.trips[5]).standingSide == TripFlight.roundSide)
     }
@@ -193,12 +215,81 @@ struct TripFlightEndingTests {
         }
     }
 
+    @Test("Above the closing titles: the lowest place and its shadow stand where their band is still clear, however tall it is",
+          arguments: (trips + probes).indices)
+    func wholeTripAboveTheTitles(trip: Int) throws {
+        let stops = (Self.trips + Self.probes)[trip]
+        // The same card on the small iPhone (it is as tall in points), and the largest text on the big one.
+        for (lens, titles) in [(Self.lens, Self.oneLine), (Self.lens, Self.twoLines), (Self.lens, 250), (Self.small, Self.oneLine - 177),
+                               (Self.small, Self.twoLines - 177)] {
+            let flight = Self.film(stops, lens: lens, titles: titles)
+            let run = try #require(flight.runTime)
+            var lowest = 0.0
+            for t in stride(from: run.lowerBound, through: flight.duration, by: 1.0 / 15) {
+                let camera = flight.camera(at: t)
+                lowest = max(lowest, try flight.stops.map { try #require(lens.project($0.coordinate, camera: camera)).y }.max() ?? 0)
+            }
+            // Where the titles leave no room the trip keeps `smallestBand` of the screen, reaching into their band.
+            let band = TripFlight.standingBand(stops: stops.count, lens: lens)
+            let room = (band.top + TripFlight.smallestBand) * lens.height
+            let limit = TripFlight.lowestPlace(titles: titles)
+            #expect(lowest <= max(limit + 1, room + 15), "\(stops.count) stops on \(lens.width) × \(lens.height), titles at \(titles): \(lowest)")
+            // And no lower than needed: the trip keeps its place when it fits.
+            let free = Self.film(stops, lens: lens)
+            #expect(flight.standingSide <= free.standingSide)
+            for photo in try Self.photos(flight, at: flight.duration) {
+                #expect(photo.y - photo.radius >= TripFlight.finaleBand.top * lens.height - 1)
+                #expect(photo.x - photo.radius >= 0 && photo.x + photo.radius <= lens.width)
+            }
+        }
+    }
+
+    /// Fourteen places 9 km apart are denser than the film demo's trips and Fable's test (25 to 48 km): there photos as
+    /// small as on the map cannot all stand clear of each other's places on one length of stem; Fable's test holds
+    /// (`photosDoNotCoverEachOther`).
+    @Test("No standing photo covers another place: crowded photos lean on their stems, as little as clears them",
+          arguments: (trips + probes).indices.filter { $0 != 6 })
+    func photosKeepOffOtherPlaces(trip: Int) throws {
+        let stops = (Self.trips + Self.probes)[trip]
+        let titles = trip == 1 ? Self.twoLines : Self.oneLine
+        let flight = Self.film(stops, lens: Self.lens, titles: titles)
+        let stood = try #require(flight.pops.last) + 0.6
+        var nearest = Double.infinity
+        for t in stride(from: stood, through: flight.duration, by: 1.0 / 15) {
+            let camera = flight.camera(at: t)
+            let places = try flight.stops.map { try #require(Self.lens.project($0.coordinate, camera: camera)) }
+            for (index, photo) in try Self.photos(flight, at: t).enumerated() {
+                for (other, place) in places.enumerated() where other != index {
+                    nearest = min(nearest, hypot(photo.x - place.x, photo.y - place.y) - photo.radius)
+                }
+            }
+        }
+        // Each place's middle, its stem's foot, stays clear (its dot is 6 points each way).
+        #expect(nearest >= 4, "\(stops.count) stops: a photo \(nearest) points from another place")
+        let leans = flight.leans.map { abs($0) * 180 / .pi }
+        #expect(leans.allSatisfy { $0 <= 60 + 1e-9 })
+        #expect(leans.filter { $0 > TripFlight.steepLean + 1e-9 }.count <= 2, "\(leans)")
+        // Places far apart (Copenhagen and Paris, 4 places 100 km apart, Fable's 4 places): every photo straight up.
+        if [1, 3, 7].contains(trip) { #expect(leans.allSatisfy { $0 == 0 }, "\(leans)") }
+    }
+
+    @Test("A leaning photo: its middle on the stem's line, its lower edge a stem from its place")
+    func leaningPhoto() throws {
+        let flight = Self.film(Self.probes[2], titles: Self.oneLine)
+        let index = try #require(flight.leans.firstIndex { $0 != 0 })
+        let stand = flight.standing(index, lift: 1)
+        #expect(abs(stand.lean - flight.leans[index]) < 1e-12 && abs(stand.rise - TripFlight.stemHeight - stand.side / 2) < 1e-9)
+        #expect(abs(atan2(stand.x, -stand.y) - stand.lean) < 1e-9)
+        let lying = flight.standing(index, lift: 0)
+        #expect(lying.x == 0 && lying.y == 0 && lying.side == TripFlight.roundSide)
+    }
+
     @Test("Fable's test: once all stand, no photo covers another by more than a third, with 4, 8 and 14 stops",
-          arguments: trips.indices)
+          arguments: (trips + probes).indices)
     func photosDoNotCoverEachOther(trip: Int) throws {
-        let stops = Self.trips[trip]
-        for lens in [Self.lens, Self.small] {
-            let flight = Self.film(stops, lens: lens)
+        let stops = (Self.trips + Self.probes)[trip]
+        for (lens, titles) in [(Self.lens, nil), (Self.lens, Self.oneLine), (Self.small, nil), (Self.small, Self.oneLine - 177)] as [(FilmLens, Double?)] {
+            let flight = Self.film(stops, lens: lens, titles: titles)
             let stood = try #require(flight.pops.last) + 0.6
             var worst = 0.0
             for t in stride(from: stood, through: flight.duration, by: 1.0 / 15) {

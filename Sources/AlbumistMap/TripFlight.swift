@@ -65,6 +65,11 @@ public struct TripFlight: Sendable {
     public let runTime: ClosedRange<Double>?
     public let pops: [Double]
     public let standingSide: Double
+    /// How far each stop's stem leans from upright at the end (radians, to the right; `standing`): 0 where its photo
+    /// clears every other place standing straight up, and in every other film.
+    public let leans: [Double]
+    /// Where the closing titles' band begins, as the app measured it (`init`).
+    public let titles: Double?
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -112,11 +117,15 @@ public struct TripFlight: Sendable {
         public var fall: Double
     }
 
+    /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
+    /// card; Fable's idea 9 keeps the whole trip above it (`standingBand`). Nil: as low as Build 58's trip.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
-                pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles) {
+                pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
+                titles: Double? = nil) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
+        self.titles = titles
         self.bloom = bloom
         self.pairs = calm ? [:] : pairs.filter { stops.indices.contains($0.key) }
         // Beginning A draws the route through the stops, seen from straight above (`overview`), and sinks to the first
@@ -132,12 +141,31 @@ public struct TripFlight: Sendable {
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
-        route = FilmRoute(points)
+        let path = FilmRoute(points)
+        route = path
         let ends = calm || stops.isEmpty ? FilmEnding.closingTitles : ending
         self.ending = ends
-        let plan = calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: route)
-            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom, pairs: self.pairs,
-                        overview: paper == nil ? nil : overview, ending: ends)
+        let pairs = self.pairs
+        func planned(_ band: Band?) -> Plan {
+            calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
+                : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
+                            overview: paper == nil ? nil : overview, ending: ends, band: band)
+        }
+        let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
+        var plan = planned(band)
+        // The camera glides on under the titles, a little farther and turning: where that brings a place lower than they
+        // leave room for, the trip lies that much higher (as long as it keeps `smallestBand`).
+        if let titles, var lowered = band {
+            for _ in 0..<3 {
+                guard let run = plan.run else { break }
+                let cameras = [run.lowerBound, run.upperBound, plan.duration].map { Self.camera(plan.shots, at: $0) }
+                let over = Self.lowestPlace(stops: stops, cameras: cameras, lens: lens) - Self.lowestPlace(titles: titles)
+                let bottom = max(lowered.bottom - over / lens.height, lowered.top + Self.smallestBand)
+                guard over > 0.5, bottom < lowered.bottom else { break }
+                lowered.bottom = bottom
+                plan = planned(lowered)
+            }
+        }
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
@@ -152,10 +180,10 @@ public struct TripFlight: Sendable {
         runTime = plan.run
         pops = plan.pops
         runShares = plan.run == nil ? [] : Self.runShares(route: route, firstLeg: kept == nil ? 0 : 1, stops: stops.count)
-        standingSide = plan.run.map { run in
-            Self.standingSide(stops: stops, cameras: [Self.camera(plan.shots, at: run.upperBound), Self.camera(plan.shots, at: plan.duration)],
-                              lens: lens)
-        } ?? Self.roundSide
+        let standing = plan.run.map { run in [Self.camera(plan.shots, at: run.upperBound), Self.camera(plan.shots, at: plan.duration)] }
+        let side = standing.map { Self.standingSide(stops: stops, cameras: $0, lens: lens) } ?? Self.roundSide
+        standingSide = side
+        leans = standing.map { Self.leans(stops: stops, side: side, cameras: $0, lens: lens) } ?? Array(repeating: 0, count: stops.count)
     }
 
     // MARK: What shows

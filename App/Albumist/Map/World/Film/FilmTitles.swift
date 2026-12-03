@@ -212,6 +212,9 @@ struct FilmEndCard: View {
     var album = false
     let onClose: () -> Void
     let onAgain: () -> Void
+    /// Where its dark band begins on the screen (`.global` points), as soon as it is laid out: the film measures a hidden
+    /// copy before it is worked out, to lay the whole trip above it (Fable's idea 9, `TripFlightView`).
+    var onBand: ((CGFloat) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
     /// VoiceOver moves to the closing titles when "Nochmal" and "Fertig" come, before the pause button goes: it reads the
@@ -268,6 +271,10 @@ struct FilmEndCard: View {
             FilmEndBand(fade: fade, opacity: band)
                 .ignoresSafeArea(edges: .horizontal)
                 .allowsHitTesting(false)
+        }
+        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("FilmEndCard.band", $0.frame(in: .global).minY) } action: {
+            GeometryCycleWatch.note("FilmEndCard.band", $0)
+            onBand?($0)
         }
         // Above Apple's logo and legal link, which the map keeps at its bottom.
         .padding(.bottom, 44)

@@ -103,7 +103,11 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,"))
-        #expect(view.contains("bloom: bloom, pairs: pairs, opening: opening, ending: ending)"))
+        #expect(view.contains("bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles)"))
+        // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is
+        // worked out (blind critique 3.12.2026, finding 1).
+        #expect(view.contains(".task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }"))
+        #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
         #expect(view.contains(".onDisappear { player?.stop() }"))

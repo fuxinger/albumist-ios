@@ -35,8 +35,20 @@ public struct FilmRun: Hashable, Sendable {
     public var light: Double
 }
 
+/// A stop's photo at the end (`TripFlight.standing`): how wide it is, where its middle stands from its place (points, x to
+/// the right, y down), and how far its stem leans from upright (radians, to the right).
+public struct FilmStand: Hashable, Sendable {
+    public var side: Double
+    public var x: Double
+    public var y: Double
+    public var lean: Double
+
+    /// How far its middle stands from its place.
+    public var rise: Double { hypot(x, y) }
+}
+
 extension TripFlight {
-    // MARK: Fable's idea 9, in seconds from when the last photo is back in its place
+    // MARK: Fable's idea 9, in seconds from when the camera leaves the last stop (its photo going back into its place)
 
     /// „0 bis 2,5 s steigt die Kamera, bis die ganze Reise im oberen Bildteil liegt (wie Build 58).“ A wider trip rises at
     /// the same pace (path length per second, `FlightPath.pathLength`) from higher up, at most `longestRise`.
@@ -71,11 +83,32 @@ extension TripFlight {
     static let nearestShare = 1.2
 
     /// The whole trip at the end lies lower than in Build 58 (`finaleBand`) by its standing photos, which stay as far
-    /// below the screen's top as Build 58's places did (clear of the film's buttons).
-    static func standingBand(stops: Int, lens: FilmLens) -> Band {
+    /// below the screen's top as Build 58's places did (clear of the film's buttons), and above the closing titles
+    /// (`titles`, `lowestPlace(titles:)`).
+    static func standingBand(stops: Int, lens: FilmLens, titles: Double? = nil) -> Band {
         var band = finaleBand
-        band.top += (stemHeight + standingLimit(stops: stops)) / max(lens.height, 1)
+        let height = max(lens.height, 1)
+        band.top += (stemHeight + standingLimit(stops: stops)) / height
+        if let titles { band.bottom = max(min(band.bottom, lowestPlace(titles: titles) / height), band.top + smallestBand) }
         return band
+    }
+
+    /// Fable: „bis die ganze Reise im oberen Bildteil liegt“, the closing titles' lines under it. Their dark band
+    /// (`FilmEndBand` in the app) begins at `titles` (points from the screen's top, measured in the app: it depends on
+    /// the name's lines, the text size and the buttons) and fades in over 120 points, eased: `titlesReach` points in it
+    /// is still under a tenth as dark as behind the words. So the lowest place, its soft shadow `footBelow` under it,
+    /// stands no lower than that, from the light's start to the film's end (blind critique 3.12.2026, finding 1: the
+    /// band lay over the lower places, and with a name on two lines Paris stood on the line „MAI 2025“).
+    static func lowestPlace(titles: Double) -> Double { titles + titlesReach - footBelow }
+    static let titlesReach = 20.0
+    static let footBelow = 8.0
+    /// Titles taller than the screen leaves room for (the largest text on a small iPhone): the trip keeps at least this
+    /// share of the screen's height, its lower places in their band.
+    static let smallestBand = 0.2
+
+    /// How low the lowest place stands on the screen (points) seen from any of `cameras`.
+    static func lowestPlace(stops: [Stop], cameras: [FilmCamera], lens: FilmLens) -> Double {
+        cameras.flatMap { camera in stops.compactMap { lens.project($0.coordinate, camera: camera)?.y } }.max() ?? 0
     }
 
     /// How big the standing photos are (`standingLimit`), seen from `cameras` (the last picture as the light runs and as
@@ -140,11 +173,93 @@ extension TripFlight {
         return Self.spring(t - pops[index])
     }
 
-    /// A stop's photo at `lift` (`FilmMarker.lift`): how wide it is, and how far its middle stands above its place
-    /// (points). Lying (0) it is the round photo on its place; standing (1) it is `standingSide` wide, its lower edge
-    /// `stemHeight` above the place; springing (over 1) a little bigger and higher.
-    public func standing(lift: Double) -> (side: Double, rise: Double) {
-        (Self.roundSide + (standingSide - Self.roundSide) * lift, lift * (Self.stemHeight + standingSide / 2))
+    /// Stop `index`'s photo at `lift` (`FilmMarker.lift`). Lying (0) it is the round photo on its place; standing (1) it
+    /// is `standingSide` wide, its lower edge `stemHeight` from the place on the stem leaning `leans[index]`; springing
+    /// (over 1) a little bigger and farther.
+    public func standing(_ index: Int, lift: Double) -> FilmStand {
+        let rise = lift * (Self.stemHeight + standingSide / 2)
+        let lean = leans.indices.contains(index) ? leans[index] : 0
+        return FilmStand(side: Self.roundSide + (standingSide - Self.roundSide) * lift, x: rise * sin(lean), y: -rise * cos(lean),
+                         lean: lean)
+    }
+
+    // MARK: Leaning stems
+
+    /// A photo standing straight up can cover a nearby place's foot or photo, or stand off the screen's edge (blind
+    /// critique 3.12.2026, finding 2: with 14 stops two photos stood on a neighbour's foot, the line ran into a stranger's
+    /// photo, and they looked stacked). Such a photo leans on its stem, to the side that clears it, as little as clears
+    /// it: these steps, in degrees from upright, the first that clears best; farther than `steepLean` only where nothing
+    /// less clears (Fable's 14 places in Tuscany and Umbria: one photo of 14).
+    static let leanSteps = [0.0, 15, -15, 30, -30, 45, -45, 60, -60]
+    static let steepLean = 45.0
+    /// A photo keeps this far (points) off another place's foot (its dot is 6 points wide each way), off another photo,
+    /// and off the screen's edges ...
+    static let footClearance = 6.0
+    static let photoGap = 2.0
+    static let edgeGap = 4.0
+    /// ... and leans only to clear more than this many points of it per 15 degrees, beyond `steepLean` `steepCost` more.
+    static let leanCost = 0.3
+    static let steepCost = 3.0
+
+    /// Each stop's lean (radians, `standing`) for photos `side` wide, seen from `cameras` (as `standingSide`): each in turn
+    /// the step that clears best, the others leaning as they do so far, until no photo leans otherwise (a few rounds).
+    static func leans(stops: [Stop], side: Double, cameras: [FilmCamera], lens: FilmLens) -> [Double] {
+        let views = cameras.map { camera in stops.map { lens.project($0.coordinate, camera: camera) } }
+        var leans = Array(repeating: 0.0, count: stops.count)
+        for _ in 0..<6 {
+            var changed = false
+            for index in stops.indices {
+                let costs = leanSteps.map { step in
+                    let lean = step * .pi / 180
+                    return views.reduce(abs(step) / 15 * leanCost + (abs(step) > steepLean ? steepCost : 0)) { sum, view in
+                        sum + clash(index, lean: lean, leans: leans, view: view, side: side, lens: lens)
+                    }
+                }
+                guard let best = costs.indices.min(by: { costs[$0] < costs[$1] }) else { continue }
+                let lean = leanSteps[best] * .pi / 180
+                if lean != leans[index] {
+                    leans[index] = lean
+                    changed = true
+                }
+            }
+            if !changed { break }
+        }
+        return leans
+    }
+
+    /// How many points stop `index`'s photo, leaning `lean`, stands too near another place's foot, photo or stem, or the
+    /// screen's edge, in `view` (each stop's place on the screen); a covered foot counts thrice, a photo twice, the edge
+    /// ten times (a photo never leans off the screen).
+    static func clash(_ index: Int, lean: Double, leans: [Double], view: [(x: Double, y: Double)?], side: Double, lens: FilmLens) -> Double {
+        guard let place = view[index] else { return 0 }
+        let reach = stemHeight + side / 2, radius = side / 2
+        func middle(_ at: (x: Double, y: Double), _ lean: Double) -> (x: Double, y: Double) {
+            (at.x + reach * sin(lean), at.y - reach * cos(lean))
+        }
+        func stemTop(_ at: (x: Double, y: Double), _ lean: Double) -> (x: Double, y: Double) {
+            (at.x + stemHeight * sin(lean), at.y - stemHeight * cos(lean))
+        }
+        let photo = middle(place, lean)
+        var sum = 0.0
+        for other in view.indices where other != index {
+            guard let foot = view[other] else { continue }
+            sum += 3 * max(radius + footClearance - hypot(photo.x - foot.x, photo.y - foot.y), 0)
+            let theirs = middle(foot, leans[other])
+            sum += 2 * max(side + photoGap - hypot(photo.x - theirs.x, photo.y - theirs.y), 0)
+            // Its photo over their stem, and their photo over its stem.
+            sum += max(radius + 1 - distance(photo, from: foot, to: stemTop(foot, leans[other])), 0)
+            sum += max(radius + 1 - distance(theirs, from: place, to: stemTop(place, lean)), 0)
+        }
+        let edges = [radius + edgeGap - photo.x, photo.x + radius + edgeGap - lens.width]
+        return sum + 10 * edges.map { max($0, 0) }.reduce(0, +)
+    }
+
+    /// How far `point` is from the line from `a` to `b`.
+    static func distance(_ point: (x: Double, y: Double), from a: (x: Double, y: Double), to b: (x: Double, y: Double)) -> Double {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let length = dx * dx + dy * dy
+        let share = length > 0 ? min(max(((point.x - a.x) * dx + (point.y - a.y) * dy) / length, 0), 1) : 0
+        return hypot(point.x - (a.x + share * dx), point.y - (a.y + share * dy))
     }
 
     /// A damped spring from 0 to 1, starting at rest: up in 0.3 s, about 10 % over, settled within 0.6 s.

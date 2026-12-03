@@ -198,11 +198,13 @@ extension TripFlight {
 
     /// `overview`: beginning A's view over the whole route (`FilmOpening.signature`), where the film starts under the
     /// paper; else it starts under the title card.
+    /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles) -> Plan {
+                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles,
+                     band: Band? = nil) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  ending: ending)
+                                  ending: ending, band: band)
         return planner.run()
     }
 
@@ -319,7 +321,7 @@ struct FilmPlanner {
     var lastTurn: Double?
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles) {
+         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles, band: Film.Band? = nil) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -331,7 +333,7 @@ struct FilmPlanner {
         bounds = Film.flightSeconds(stops: stops.count)
         // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
         finale = Film.finaleView(stops: stops, home: home, lens: lens,
-                                 band: ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand)
+                                 band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand))
         jumpingLegs = Film.jumpingLegs(stops)
         plan = TripFlight.Plan(start: overview == nil ? -Film.coverSeconds : -Film.paperSeconds, duration: 0, reveals: [0], preloads: [],
                                visits: [], shots: [], lines: [], endCard: 0, endButtons: 0)

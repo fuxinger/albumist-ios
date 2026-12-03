@@ -72,6 +72,21 @@ final class FilmProofTests: XCTestCase {
         try await playSlowly(label: "lichtlinie-karte")
     }
 
+    /// Fable's idea 4 „Das Foto blüht in zwei Takten auf“ (Fuchs 3.12.2026, 09:56: „Gleich Idee 4 bauen“): the same
+    /// trip three times, one version each, for Fuchs to pick (Fable: „drei Fassungen als Aufnahme nebeneinander (1,0 s;
+    /// 1,6 s; zwei Takte); der Besitzer wählt“).
+    func testBloomOneSecond() async throws {
+        try await playSlowly(label: "bluete-10", bloom: .grows(seconds: 1.0))
+    }
+
+    func testBloomSlow() async throws {
+        try await playSlowly(label: "bluete-16", bloom: .grows(seconds: 1.6))
+    }
+
+    func testBloomTwoBeats() async throws {
+        try await playSlowly(label: "bluete-zwei-takte", bloom: .twoBeats)
+    }
+
     /// Fable's idea 3 „Zeitsprung für lange Etappen“ on his probe „mit einer Fernreise“ (Fuchs 3.12.2026, 01:08: the
     /// Tuscany trip has no leg that long): Copenhagen (Nyhavn) to Paris (the Seine), about 1,030 km, two days later.
     func testTimeJump() async throws {
@@ -121,11 +136,12 @@ final class FilmProofTests: XCTestCase {
     /// of 3.12.2026). A film clock at the top edge (`FilmClockStrip`) sets the recording back to the film's own pace.
     static let slowly = 0.5
 
-    private func playSlowly(label: String) async throws {
+    private func playSlowly(label: String, bloom: PhotoBloom = .build58) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
-        let request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
+        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
                                   captions: Self.captions, given: photos)
+        request.bloom = bloom
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true)

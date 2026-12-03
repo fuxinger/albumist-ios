@@ -18,6 +18,9 @@ final class FilmPictures {
     private(set) var soft: [Int: UIImage] = [:]
     /// The middle square of each large photo, small: the stop's round photo after its visit.
     private(set) var round: [Int: UIImage] = [:]
+    /// Where the eye goes first in each large photo, as a share of its width and height: the photo comes slowly closer
+    /// towards it while it fills the screen (Fable's idea 4: „4,5 s Vollbild, langsam zum Blickfang hin bewegt“).
+    private(set) var focus: [Int: UnitPoint] = [:]
     /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
     private(set) var missing: Set<Int> = []
 
@@ -55,6 +58,7 @@ final class FilmPictures {
         let wanted = Set(stops.filter { ids.indices.contains($0) })
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
         for stop in soft.keys where !wanted.contains(stop) { soft[stop] = nil }
+        for stop in focus.keys where !wanted.contains(stop) { focus[stop] = nil }
         for (stop, load) in loads where !wanted.contains(stop) {
             load.cancel()
             loads[stop] = nil
@@ -111,6 +115,7 @@ final class FilmPictures {
         guard !Task.isCancelled else { return }
         large[stop] = cut.large
         soft[stop] = cut.soft
+        focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)
         if round[stop] == nil {
             round[stop] = cut.round
             arrived(stop)
@@ -126,6 +131,8 @@ enum FilmPictureCut {
         let large: UIImage
         let round: UIImage
         let soft: UIImage?
+        /// Where the eye goes first in `large`, as a share of its width and height from the top left.
+        var focus = CGPoint(x: 0.5, y: 0.5)
     }
 
     nonisolated static func make(_ image: UIImage, screen: CGSize) async -> Cut {
@@ -151,7 +158,9 @@ enum FilmPictureCut {
             large.draw(in: CGRect(x: -(target.width - square) / 2 * roundFactor, y: -(target.height - square) / 2 * roundFactor,
                                   width: target.width * roundFactor, height: target.height * roundFactor))
         }
-        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large))
+        let inCut = CGPoint(x: min(max((focus.x * size.width - crop.minX) / crop.width, 0), 1),
+                            y: min(max((focus.y * size.height - crop.minY) / crop.height, 0), 1))
+        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut)
     }
 
     /// The photo as a soft wash of its own colours, about a hundred pixels tall: shown over the whole screen it is

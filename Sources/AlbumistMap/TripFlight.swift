@@ -44,6 +44,8 @@ public struct TripFlight: Sendable {
     public let home: GeoCoordinate?
     public let lens: FilmLens
     public let calm: Bool
+    /// How each photo comes out of its place (Fable's idea 4); the calm version fades it in place.
+    public let bloom: PhotoBloom
     /// The line: from home (if any) through every stop and back home.
     public let route: FilmRoute
     /// The film starts here, under the cover (negative: the map draws its first pictures before it shows).
@@ -65,11 +67,14 @@ public struct TripFlight: Sendable {
     let lines: [LineGrowth]
 
     /// One stop's photo: grows (or fades) in from `open`, fills the screen from `full`, goes back from `shrink`, is
-    /// back in its place at `closed`. Its dot shows from `dot`.
+    /// back in its place at `closed`. Its dot shows from `dot`. In two beats (`PhotoBloom.twoBeats`) it stands as a small
+    /// card above its place from `standing` and grows on from `growing`; else both are `open`.
     public struct Visit: Hashable, Sendable {
         public var dot: Double
         public var arrival: Double
         public var open: Double
+        public var standing: Double
+        public var growing: Double
         public var full: Double
         public var shrink: Double
         public var closed: Double
@@ -78,17 +83,18 @@ public struct TripFlight: Sendable {
         public var light: Double
     }
 
-    public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false) {
+    public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
+        self.bloom = bloom
         let kept = home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
         route = FilmRoute(points)
         let plan = calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: route)
-            : Self.plan(stops: stops, home: kept, lens: lens, route: route)
+            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom)
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
@@ -157,7 +163,8 @@ public struct TripFlight: Sendable {
             if calm, t >= visit.shrink {
                 return FilmMarker(kind: .photo, opacity: Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink))
             }
-            if t >= visit.open { return FilmMarker(kind: .dot, opacity: 0) }
+            // In two beats the dot stays under the small card, where the photo comes from, until the map is dark.
+            if t >= visit.open { return FilmMarker(kind: .dot, opacity: visit.standing > visit.open && t < visit.dark ? 1 : 0) }
             return FilmMarker(kind: .dot, opacity: Self.ramp(t, from: visit.dot, seconds: Self.dotFade))
         }
     }
@@ -167,17 +174,35 @@ public struct TripFlight: Sendable {
         let visit = visits[index]
         let push = Self.ramp(t, from: visit.full, seconds: visit.shrink - visit.full)
         let scale = calm ? 1 : 1 + Self.photoPush * push
-        let caption = Self.fade(t, in: visit.open + Self.captionDelay, Self.captionFade, out: visit.shrink - Self.captionLead,
-                                Self.captionLead)
+        // The name comes 0.3 s before the photo fills the screen (Build 58: 0.3 s after it opened, 0.6 s growth), never
+        // while it is still small over the map.
+        let captionIn = calm ? visit.open + Self.captionDelay
+            : max(visit.open + Self.captionDelay, visit.full - (Self.photoGrow - Self.captionDelay))
+        let caption = Self.fade(t, in: captionIn, Self.captionFade, out: visit.shrink - Self.captionLead, Self.captionLead)
         if calm {
             let opacity = t < visit.shrink ? Self.ramp(t, from: visit.open, seconds: visit.full - visit.open)
                 : 1 - Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink)
             return FilmPhoto(stop: index, growth: 1, opacity: opacity, scale: 1, caption: caption)
         }
-        let growth = t < visit.shrink
-            ? FlightPace.smootherstep((t - visit.open) / (visit.full - visit.open))
-            : 1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink))
-        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption)
+        let (growth, lift) = Self.bloom(visit, at: t)
+        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption, lift: lift)
+    }
+
+    /// How far the photo of `visit` has grown at `t` (0 its round marker, 1 the whole screen) and how far it stands above
+    /// its place (1 the small card of two beats just above it).
+    static func bloom(_ visit: Visit, at t: Double) -> (growth: Double, lift: Double) {
+        if t >= visit.shrink { return (1 - FlightPace.smoothstep((t - visit.shrink) / (visit.closed - visit.shrink)), 0) }
+        let card = PhotoBloom.cardGrowth
+        if visit.standing > visit.open {
+            if t < visit.standing {
+                let lifted = FlightPace.smootherstep((t - visit.open) / (visit.standing - visit.open))
+                return (card * lifted, lifted)
+            }
+            if t < visit.growing { return (card, 1) }
+            let grown = FlightPace.smootherstep((t - visit.growing) / (visit.full - visit.growing))
+            return (card + (1 - card) * grown, 1 - grown)
+        }
+        return (FlightPace.smootherstep((t - visit.open) / (visit.full - visit.open)), 0)
     }
 
     func mapDim(at t: Double) -> Double {

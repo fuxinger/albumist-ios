@@ -24,6 +24,8 @@ struct FilmRequest: Identifiable {
     let photos: [[AssetID]]
     /// Photos given instead of the library's (the Mac proof).
     var given: [UIImage?]?
+    /// How each photo comes out of its place (Fable's idea 4, `PhotoBloom`): Build 58's until Fuchs picks a version.
+    var bloom: PhotoBloom = .build58
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -131,11 +133,12 @@ struct TripFlightView: View {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
-        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
+        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
-            let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)
+            let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
+                                    bloom: bloom)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -302,12 +305,14 @@ private struct FilmPhotoLayer: View {
     var body: some View {
         GeometryReader { proxy in
             if let photo = player.photo {
-                let rect = Self.rect(photo.growth, origin: player.photoOrigin, screen: proxy.size)
+                let rect = Self.rect(photo, origin: player.photoOrigin, screen: proxy.size)
                 let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
-                FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption)
+                FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption,
+                                 anchor: player.pictures.focus[photo.stop] ?? .center)
                     .clipShape(shape)
                     .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
-                    .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4, y: 1)
+                    // Lifted above its place (two beats), the small card casts a softer shadow farther down.
+                    .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
                     .position(x: rect.midX, y: rect.midY)
                     .opacity(photo.opacity)
                     .accessibilityElement(children: .ignore)
@@ -323,13 +328,13 @@ private struct FilmPhotoLayer: View {
         player.captions.indices.contains(stop) ? player.captions[stop].spoken : ""
     }
 
-    /// The photo's frame at `growth`: the round marker's square at `origin`, the whole screen at 1.
-    static func rect(_ growth: Double, origin: CGPoint?, screen: CGSize) -> CGRect {
-        let side = FilmPictures.roundSide
+    /// The photo's frame (`FilmPhoto.frame`): the round marker's square at `origin` at growth 0, the whole screen at 1,
+    /// lifted above its place as two beats' small card.
+    static func rect(_ photo: FilmPhoto, origin: CGPoint?, screen: CGSize) -> CGRect {
         let point = origin ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
-        let g = CGFloat(min(max(growth, 0), 1))
-        return CGRect(x: (point.x - side / 2) * (1 - g), y: (point.y - side / 2) * (1 - g),
-                      width: side + (screen.width - side) * g, height: side + (screen.height - side) * g)
+        let frame = FilmPhoto.frame(growth: photo.growth, lift: photo.lift, origin: (x: Double(point.x), y: Double(point.y)),
+                                    side: Double(FilmPictures.roundSide), width: Double(screen.width), height: Double(screen.height))
+        return CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
     }
 }
 
@@ -341,6 +346,8 @@ private struct FilmPhotoContent: View {
     /// where it starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check
     /// 2.12.2026, K10).
     let scrim: Double
+    /// Where the photo comes closer to: where the eye goes first in it (`FilmPictures.focus`).
+    var anchor: UnitPoint = .center
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -349,7 +356,7 @@ private struct FilmPhotoContent: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .scaleEffect(scale)
+                    .scaleEffect(scale, anchor: anchor)
             } else {
                 Rectangle().fill(Color(white: 0.16))
             }

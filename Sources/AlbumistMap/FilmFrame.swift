@@ -60,6 +60,8 @@ public struct FilmPhoto: Hashable, Sendable {
     public var scale: Double
     /// The place's name and day on the photo.
     public var caption: Double
+    /// How far it stands above its place: 1 the small card of two beats (`PhotoBloom.twoBeats`) just above it.
+    public var lift: Double = 0
 }
 
 extension FilmFrame {
@@ -69,6 +71,21 @@ extension FilmFrame {
 }
 
 extension FilmPhoto {
+    /// Points between the small card of two beats and the top of its round marker.
+    public static let liftGap = 10.0
+
+    /// The photo's frame on a screen `width` × `height` points at `growth` and `lift`, growing out of a round marker
+    /// `side` points wide at `origin`: the marker's square at 0, the whole screen at 1. Lifted, it stands higher by the
+    /// small card's half height and the marker's, plus `liftGap`: the card's lower edge just above the marker. As two
+    /// beats grow on, growth and lift change together, and every edge goes straight to the screen's (none overshoots).
+    public static func frame(growth: Double, lift: Double, origin: (x: Double, y: Double), side: Double, width: Double,
+                             height: Double) -> (x: Double, y: Double, width: Double, height: Double) {
+        let g = min(max(growth, 0), 1), up = min(max(lift, 0), 1)
+        let w = side + (width - side) * g, h = side + (height - side) * g
+        let card = side + (height - side) * PhotoBloom.cardGrowth
+        return ((origin.x - side / 2) * (1 - g), (origin.y - side / 2) * (1 - g) - up * (card / 2 + side / 2 + liftGap), w, h)
+    }
+
     /// Up to this share of the map's height from its middle a growing photo starts at its stop's marker as the map draws
     /// it (lifted onto its mountain, where the line ends) ...
     public static let markerTrusted = 0.03

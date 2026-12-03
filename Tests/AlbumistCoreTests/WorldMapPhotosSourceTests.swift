@@ -102,8 +102,9 @@ struct WorldMapFilmSourceTests {
 
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
-        #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)"))
-        #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
+        #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,"))
+        #expect(view.contains("bloom: bloom)"))
+        #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
         #expect(view.contains(".onDisappear { player?.stop() }"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))

@@ -189,9 +189,9 @@ extension TripFlight {
 
     // MARK: The film
 
-    static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) -> Plan {
+    static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route)
+        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom)
         return planner.run()
     }
 
@@ -207,7 +207,8 @@ extension TripFlight {
         var open = home == nil ? 3.0 : 3.6
         for index in stops.indices {
             let full = open + calmPhotoFade, shrink = full + calmPhotoSeconds, closed = shrink + calmPhotoFade
-            visits.append(Visit(dot: dot, arrival: open, open: open, full: full, shrink: shrink, closed: closed, dark: full, light: shrink))
+            visits.append(Visit(dot: dot, arrival: open, open: open, standing: open, growing: open, full: full, shrink: shrink,
+                                closed: closed, dark: full, light: shrink))
             dot = closed + 0.2
             if index + 1 < stops.count || home != nil { lines.append(.fade(start: dot, seconds: calmLegFade)) }
             open = closed + calmPause
@@ -293,16 +294,19 @@ struct FilmPlanner {
     let finale: TripFlight.Finale
     /// The legs that jump (by the stop they leave; Fable's idea 3, `TripFlight.jumpingLegs`).
     let jumpingLegs: Set<Int>
+    /// How each photo comes out of its place (Fable's idea 4, `PhotoBloom`).
+    let bloom: PhotoBloom
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
     /// where the trip goes on straight.
     var lastTurn: Double?
 
-    init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) {
+    init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58) {
         self.stops = stops
         self.home = home
         self.lens = lens
         self.route = route
+        self.bloom = bloom
         bounds = Film.flightSeconds(stops: stops.count)
         finale = Film.finaleView(stops: stops, home: home, lens: lens)
         jumpingLegs = Film.jumpingLegs(stops)
@@ -385,9 +389,13 @@ struct FilmPlanner {
         let stop = stops[index]
         let arrival = arriving.end
         let hold = Film.photoSeconds(stops: stops.count)
-        let open = arrival + Film.photoDelay, full = open + Film.photoGrow, shrink = full + hold
-        let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: open, full: full, shrink: shrink, closed: shrink + Film.photoShrink,
-                                     dark: open + Film.photoGrow * Film.inverse(FlightPace.smootherstep, Film.growthAtLogo),
+        let times = bloom.times
+        let growing = arrival + times.growing, full = arrival + times.full, shrink = full + hold
+        // The map is dark once the photo has grown to `growthAtLogo`, in its last growth to the whole screen.
+        let before = bloom.growthBeforeLastBeat
+        let atLogo = Film.inverse(FlightPace.smootherstep, (Film.growthAtLogo - before) / (1 - before))
+        let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: arrival + times.open, standing: arrival + times.standing, growing: growing,
+                                     full: full, shrink: shrink, closed: shrink + Film.photoShrink, dark: growing + (full - growing) * atLogo,
                                      light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo))
         plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)

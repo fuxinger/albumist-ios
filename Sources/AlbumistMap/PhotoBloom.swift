@@ -1,0 +1,41 @@
+import Foundation
+
+/// How a stop's photo comes out of its place on the map (Fable's idea 4, „Das Foto blüht in zwei Takten auf“; Fuchs
+/// 3.12.2026: „Gleich Idee 4 bauen“, after Build 58: the photos should grow slower). Fable's test: „drei Fassungen als
+/// Aufnahme nebeneinander (1,0 s; 1,6 s; zwei Takte); der Besitzer wählt“.
+public enum PhotoBloom: Hashable, Sendable {
+    /// One growth from its place to the whole screen in this many seconds (Build 58: `TripFlight.photoGrow`, 0.6 s).
+    case grows(seconds: Double)
+    /// Two beats (Fable: „0,0 s Lichtring am Ort. 0,2 bis 0,8 s hebt sich das Foto als kleine Karte ab. 0,8 bis 1,3 s
+    /// steht es. 1,3 bis 2,6 s wächst es weich zum Vollbild“): the photo lifts from its place as a small card and stands
+    /// just above it, the place and its ring of light under it („Man sieht erst, woher das Foto kommt“), then grows
+    /// softly to the whole screen.
+    case twoBeats
+
+    /// Build 58's growth.
+    public static let build58 = PhotoBloom.grows(seconds: TripFlight.photoGrow)
+
+    /// Seconds after the landing: the photo starts to grow (or to lift), stands as a small card (two beats only), grows
+    /// on to the whole screen, and fills it.
+    var times: (open: Double, standing: Double, growing: Double, full: Double) {
+        switch self {
+        case .grows(let seconds):
+            let open = TripFlight.photoDelay
+            return (open, open, open, open + max(seconds, 0.1))
+        case .twoBeats:
+            return (Self.liftStart, Self.standStart, Self.growStart, Self.fullAt)
+        }
+    }
+
+    /// How far the photo has grown when its last growth to the whole screen begins: the small card's size with two
+    /// beats, its round marker's with one.
+    var growthBeforeLastBeat: Double { self == .twoBeats ? Self.cardGrowth : 0 }
+
+    static let liftStart = 0.2
+    static let standStart = 0.8
+    static let growStart = 1.3
+    static let fullAt = 2.6
+    /// The small card: this share of the way from its round marker to the whole screen (on 390 × 844 points about
+    /// 127 × 245 points, a third of the screen's width).
+    static let cardGrowth = 0.26
+}

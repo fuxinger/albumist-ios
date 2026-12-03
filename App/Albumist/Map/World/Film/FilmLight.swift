@@ -115,20 +115,6 @@ final class FilmLightSupports {
         guard lifts.indices.contains(leg) else { return [] }
         return lifts[leg].indices.map { readAt[leg][$0] == now ? lifts[leg][$0] : nil }
     }
-
-    /// Leg `leg`'s lifts as the map draws its markers this moment, under the camera it has now, without waiting for
-    /// them to settle: for beginning A's paper, seen from straight above and far up, where the map lifts no marker onto
-    /// a mountain (`FilmMap.placePaper`). Nil for a marker the map shows no view for.
-    func liftsNow(_ leg: Int, in map: MKMapView) -> [FilmLight.Lift?] {
-        guard annotations.indices.contains(leg) else { return [] }
-        return annotations[leg].map { annotation -> FilmLight.Lift? in
-            guard let view = map.view(for: annotation), let superview = view.superview else { return nil }
-            let point = map.convert(view.center, from: superview)
-            let ground = map.convert(annotation.coordinate, toPointTo: map)
-            guard point.x.isFinite, point.y.isFinite, ground.x.isFinite, ground.y.isFinite else { return nil }
-            return FilmLight.Lift(x: Double(point.x - ground.x), y: Double(point.y - ground.y))
-        }
-    }
 }
 
 /// The light line over the film's map (`FilmLight`): Fable's idea 1. A layer of its own over Apple's map, under the photo

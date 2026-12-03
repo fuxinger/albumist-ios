@@ -194,7 +194,8 @@ final class FilmPlayer {
         // arrived 368 points above the middle).
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
-        let frame = playback.frame(at: now, drawn: drawn)
+        // Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`).
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.paperRoute == nil || map.paperRoute != nil)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true

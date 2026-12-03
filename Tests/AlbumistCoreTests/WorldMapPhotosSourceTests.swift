@@ -45,7 +45,10 @@ struct WorldMapFilmSourceTests {
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
         // Linux against a slow map), given whether Apple's map has drawn the camera it was given last.
         #expect(tick.contains("var drawn = map.isDrawnForView"))
-        #expect(tick.contains("let frame = playback.frame(at: now, drawn: drawn)"))
+        // Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`, played on
+        // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.paperRoute == nil || map.paperRoute != nil)"
+        #expect(tick.contains(worked))
         // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
@@ -55,8 +58,8 @@ struct WorldMapFilmSourceTests {
         // is worked out: the next camera Apple gets keeps that point in the middle (`FilmFollow`, played on Linux
         // against a map that aims above or below its ground; the fifth recording: a stop arrived far above the middle).
         let focus = try #require(tick.range(of: "if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }"))
-        let worked = try #require(tick.range(of: "let frame = playback.frame(at: now, drawn: drawn)"))
-        #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= worked.lowerBound)
+        let frame = try #require(tick.range(of: worked))
+        #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= frame.lowerBound)
         #expect(tick.contains("show(frame, screenTime: now)"))
         // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`).
         #expect(player.contains("map.show(frame, camera: playback.appleCamera, time: playback.time)"))

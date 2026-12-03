@@ -46,9 +46,10 @@ public struct FilmPlayback: Sendable {
     public var isWarm: Bool { timeline.isWarm }
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
-    /// was given last.
-    public mutating func frame(at now: Double, drawn: Bool) -> FilmFrame {
-        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy)
+    /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
+    /// `FilmTimeline.longestReady`).
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true) -> FilmFrame {
+        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy, ready: ready)
         var frame = flight.frame(at: time)
         if timeline.isWarm,
            let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {

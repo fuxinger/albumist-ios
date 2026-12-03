@@ -29,6 +29,11 @@ public struct FilmTimeline: Sendable {
     public static let warmFrames = 3
     /// ... or this long after its first frame.
     public static let longestWarmUp = 4.0
+    /// Beginning A starts once the paper's line has its place on the map (`ready`; the app: `FilmMap.placePaper`, from
+    /// the markers the map's own line goes through, once they stood `FilmLight.settle` on the drawn picture), at most this
+    /// long after its first frame: the paper shows its time alone meanwhile. Placed from the map's first picture, before
+    /// it had lifted its markers, the line moved 6.7 points while the light drew it (Mac run 47211920293).
+    public static let longestReady = 2.0
     /// The film's pace in `slowWindow` while the map loads, and how long it takes from one pace to the other: never a
     /// jolt in the light's drawing.
     public static let slowPace = 0.5
@@ -109,7 +114,8 @@ public struct FilmTimeline: Sendable {
 
     /// The film's time for the frame shown at `now` (the screen's clock, seconds). `mapDrawn`: the map has drawn
     /// everything since the camera last moved, and the hidden map has no views left to visit before the reveal.
-    public mutating func advance(to now: Double, mapDrawn: Bool) -> Double {
+    /// `ready`: the film may start (`longestReady`).
+    public mutating func advance(to now: Double, mapDrawn: Bool, ready: Bool = true) -> Double {
         guard isRunning, !isFinished else {
             lastNow = nil
             return time
@@ -119,7 +125,7 @@ public struct FilmTimeline: Sendable {
         hasStarted = true
         lastNow = now
         guard isWarm else {
-            warm(gap)
+            warm(gap, ready: ready)
             return time
         }
         if let since = waitingSince {
@@ -150,11 +156,13 @@ public struct FilmTimeline: Sendable {
         return time
     }
 
-    /// Before the film starts: counts the frames that came at the screen's pace (`gap`: since the frame before).
-    private mutating func warm(_ gap: Double?) {
+    /// Before the film starts: counts the frames that came at the screen's pace (`gap`: since the frame before), and
+    /// waits for `ready` at most `longestReady`.
+    private mutating func warm(_ gap: Double?, ready: Bool) {
         warmUp += gap ?? 0
         smoothFrames = gap.map { $0 <= FilmMeasurement.hitch } == true ? smoothFrames + 1 : 0
-        if smoothFrames >= Self.warmFrames || warmUp >= Self.longestWarmUp { isWarm = true }
+        let smooth = smoothFrames >= Self.warmFrames
+        if (smooth && (ready || warmUp >= Self.longestReady)) || warmUp >= Self.longestWarmUp { isWarm = true }
     }
 
     /// Stands still. Paused before the first frame (at `now`, the screen's time), the title card's time so far counts

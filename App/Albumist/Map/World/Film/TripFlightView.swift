@@ -514,25 +514,31 @@ private struct FilmPhotoContent: View {
     }
 }
 
-/// The place and its day on the photo, bottom left; large text wraps and shrinks a little, never cut (S-39).
+/// The place and its day on the photo, bottom left; large text wraps and shrinks a little, never cut (S-39). At a stop
+/// with two photos (Fable's idea 5, risk „bei größter Schrift nur ein Bildtext“) it keeps under the lower one: it grows
+/// only as far as the film's other words (`FilmStyle.largestType`), and from the larger accessibility sizes on it is the
+/// place alone (blind check 3.12.2026: at the largest size the place and its day ran over the lower photo).
 private struct FilmCaption: View {
     let player: FilmPlayer
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let photo = player.photo, photo.caption > 0, player.captions.indices.contains(photo.stop) {
             let caption = player.captions[photo.stop]
+            let paired = player.flight.visits.indices.contains(photo.stop) && player.flight.visits[photo.stop].pair != nil
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: caption.place)
                     .font(.largeTitle.weight(.semibold))
                     .lineLimit(3)
                     .minimumScaleFactor(0.6)
-                if !caption.detail.isEmpty {
+                if !caption.detail.isEmpty, !(paired && typeSize.isAccessibilitySize) {
                     Text(verbatim: caption.detail)
                         .font(.body)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                 }
             }
+            .dynamicTypeSize(...(paired ? FilmStyle.largestType : DynamicTypeSize.accessibility5))
             .foregroundStyle(FilmStyle.warmWhite)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

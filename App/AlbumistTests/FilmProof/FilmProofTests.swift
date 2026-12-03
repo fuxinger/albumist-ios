@@ -113,6 +113,16 @@ final class FilmProofTests: XCTestCase {
     /// both forms: San Quirico and Florenz two landscape photos one above the other, Siena a landscape print over the
     /// portrait front of the cathedral (Fable's „Totale und Nahaufnahme“).
     func testTwoPhotos() async throws {
+        try await playTwoPhotos(label: "zwei-fotos-ende")
+    }
+
+    /// The same film at the largest text size: Fable's risk for idea 5, „bei größter Schrift nur ein Bildtext“ (blind check
+    /// 3.12.2026: the place and its day would run over the lower photo); the caption keeps under it (`FilmCaption`).
+    func testTwoPhotosLargestText() async throws {
+        try await playTwoPhotos(label: "zwei-fotos-groesste-schrift", typeSize: .accessibility5)
+    }
+
+    private func playTwoPhotos(label: String, typeSize: DynamicTypeSize? = nil) async throws {
         let seconds = [1: "san-quirico-zypressen", 3: "siena-dom", 5: "florenz-ponte-vecchio"]
         var givenSeconds: [Int: UIImage] = [:]
         var pairs: [Int: PhotoPair] = [:]
@@ -121,8 +131,8 @@ final class FilmProofTests: XCTestCase {
             givenSeconds[stop] = second
             pairs[stop] = PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))
         }
-        try await playSlowly(label: "zwei-fotos-ende", bloom: .twoBeats, pairs: pairs, givenSeconds: givenSeconds, opening: .signature,
-                             ending: .lightRun)
+        try await playSlowly(label: label, bloom: .twoBeats, pairs: pairs, givenSeconds: givenSeconds, opening: .signature,
+                             ending: .lightRun, typeSize: typeSize)
     }
 
     /// Fable's test for idea 9 („Aufnahmen mit 4, 8 und 14 Stationen: Kein Foto verdeckt ein anderes zu mehr als einem
@@ -285,7 +295,7 @@ final class FilmProofTests: XCTestCase {
 
     private func playSlowly(label: String, bloom: PhotoBloom = .build58, pairs: [Int: PhotoPair] = [:],
                             givenSeconds: [Int: UIImage] = [:], opening: FilmOpening = .titleCard,
-                            ending: FilmEnding = .closingTitles) async throws {
+                            ending: FilmEnding = .closingTitles, typeSize: DynamicTypeSize? = nil) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
@@ -297,12 +307,12 @@ final class FilmProofTests: XCTestCase {
         request.ending = ending
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
-        try await play(request, label: label, clock: true)
+        try await play(request, label: label, clock: true, typeSize: typeSize)
     }
 
     /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s (with
-    /// `clock`, the film's clock at the top edge, and as long again as it may take at `slowly`).
-    private func play(_ request: FilmRequest, label: String, clock: Bool = false) async throws {
+    /// `clock`, the film's clock at the top edge, and as long again as it may take at `slowly`); at `typeSize` if given.
+    private func play(_ request: FilmRequest, label: String, clock: Bool = false, typeSize: DynamicTypeSize? = nil) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
@@ -318,12 +328,14 @@ final class FilmProofTests: XCTestCase {
             if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
         }, onFrame: { time in strip?.show(time) })
         // The film pauses while its scene is not active; a window of its own has no scene phase from SwiftUI.
-        window.rootViewController = UIHostingController(rootView: AnyView(film.environment(\.scenePhase, .active)))
+        let active = film.environment(\.scenePhase, .active)
+        window.rootViewController = UIHostingController(rootView: typeSize.map { AnyView(active.environment(\.dynamicTypeSize, $0)) } ?? AnyView(active))
         if let strip {
             window.addSubview(strip)
             window.bringSubviewToFront(strip)
         }
-        Self.mark("film start \(label) language=\(Locale.current.identifier) clock=\(clock) speed=\(FilmPlayer.proofSpeed)")
+        Self.mark("film start \(label) language=\(Locale.current.identifier) clock=\(clock) speed=\(FilmPlayer.proofSpeed) "
+                  + "type=\(typeSize.map { "\($0)" } ?? "system")")
         let started = Date()
         let longest = clock ? 240 / Self.slowly : 240
         while Date().timeIntervalSince(started) < longest, !closed, finished.map({ Date().timeIntervalSince($0) < 4 }) ?? true {

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Vision
 import XCTest
 import AlbumistCore
 import AlbumistMap
@@ -85,6 +86,59 @@ final class FilmProofTests: XCTestCase {
 
     func testBloomTwoBeats() async throws {
         try await playSlowly(label: "bluete-zwei-takte", bloom: .twoBeats)
+    }
+
+    /// Fable's idea 5 needs to know how alike two photos of a stop are („wirklich anders: mindestens 10 Minuten Abstand,
+    /// andere Bildart“, ungeprüft). A short probe before building it: what Vision's classifier says about each sample photo
+    /// as the analysis asks it (`VisionAnalyzer`), the keywords the app keeps of it (`LabelKeywords`), how far apart the
+    /// feature prints of each pair are, and where the eye goes first (`FilmPictureCut.attention`, idea 4's open question).
+    func testPhotoLooks() async throws {
+        let names = ["montepulciano", "san-quirico", "san-quirico-zypressen", "montalcino", "montalcino-strasse", "siena", "siena-dom",
+                     "san-gimignano", "florenz", "florenz-ponte-vecchio", "kopenhagen", "paris"]
+        var prints: [String: VNFeaturePrintObservation] = [:]
+        for name in names {
+            guard let image = Self.photo(named: name), let cgImage = image.cgImage else {
+                Self.mark("LOOK \(name) unreadable")
+                continue
+            }
+            let started = Date()
+            do {
+                let observations = try await ClassifyImageRequest().perform(on: cgImage, orientation: .up)
+                let labels = observations.compactMap { observation -> LabelScore? in
+                    let precise = observation.hasMinimumRecall(0.01, forPrecision: LabelScore.preciseAt)
+                    guard observation.confidence >= 0.1 || precise else { return nil }
+                    return LabelScore(observation.identifier, Double(observation.confidence), isPrecise: precise)
+                }
+                let keywords = LabelKeywords.keywords(of: labels).sorted()
+                let top = labels.sorted { $0.confidence > $1.confidence }.prefix(16)
+                    .map { "\($0.identifier)=\(String(format: "%.2f", $0.confidence))\($0.isPrecise == true ? "!" : "")" }
+                Self.mark("LOOK \(name) size=\(cgImage.width)x\(cgImage.height) labels=\(labels.count) ms=\(Int(Date().timeIntervalSince(started) * 1000)) "
+                          + "keywords=\(keywords.joined(separator: ",")) top=\(top.joined(separator: ","))")
+            } catch {
+                Self.mark("LOOK \(name) classify failed: \(error)")
+            }
+            do {
+                let request = VNGenerateImageFeaturePrintRequest()
+                try VNImageRequestHandler(cgImage: cgImage, orientation: .up).perform([request])
+                prints[name] = request.results?.first
+            } catch {
+                Self.mark("LOOK \(name) featureprint failed: \(error)")
+            }
+            let focus = await FilmPictureCut.attention(image)
+            Self.mark("LOOK \(name) focus=\(focus.map { String(format: "%.2f,%.2f", $0.x, $0.y) } ?? "none")")
+        }
+        for (index, first) in names.enumerated() {
+            for second in names[(index + 1)...] {
+                guard let a = prints[first], let b = prints[second] else { continue }
+                var distance: Float = 0
+                do {
+                    try a.computeDistance(&distance, to: b)
+                    Self.mark("LOOK_DISTANCE \(first) \(second) \(String(format: "%.3f", distance))")
+                } catch {
+                    Self.mark("LOOK_DISTANCE \(first) \(second) failed: \(error)")
+                }
+            }
+        }
     }
 
     /// Fable's idea 3 „Zeitsprung für lange Etappen“ on his probe „mit einer Fernreise“ (Fuchs 3.12.2026, 01:08: the

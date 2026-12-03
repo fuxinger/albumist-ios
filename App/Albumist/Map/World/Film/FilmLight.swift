@@ -127,7 +127,7 @@ final class FilmLightView: UIView {
     private let head = CALayer()
     private let ringGlow = CAShapeLayer()
     private let ring = CAShapeLayer()
-    private let cutOut = CAShapeLayer()
+    private let cutOut = CALayer()
     private var holes: [CGRect] = []
 
     override init(frame: CGRect) {
@@ -151,7 +151,6 @@ final class FilmLightView: UIView {
         ringGlow.lineWidth = 6
         ring.strokeColor = FilmStyle.warmWhiteLine.cgColor
         ring.lineWidth = 2
-        cutOut.fillRule = .evenOdd
         // Nothing of the line's moves is animated: each frame sets it anew.
         for item in [head, ringGlow, ring] { item.actions = Self.noActions }
     }
@@ -193,19 +192,47 @@ final class FilmLightView: UIView {
         CATransaction.commit()
     }
 
-    /// Keeps the line off Apple's logo and legal link (`frames`, in this view's points).
+    /// Keeps the line off Apple's logo and legal link (`frames`, in this view's points): clear `clearMargin` around
+    /// them, fading in over `clearFade` (the blind critique of 3.12.2026 found a hard cut, a gap with square edges in
+    /// the glow).
     func keepClear(of frames: [CGRect]) {
         guard frames != holes || cutOut.frame != bounds else { return }
         holes = frames
-        let path = CGMutablePath()
-        path.addRect(bounds)
-        for frame in frames { path.addRect(frame.insetBy(dx: -4, dy: -4)) }
+        let mask = frames.isEmpty ? nil : Self.clearMask(size: bounds.size, holes: frames)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         cutOut.frame = bounds
-        cutOut.path = path
-        layer.mask = frames.isEmpty ? nil : cutOut
+        cutOut.contents = mask?.cgImage
+        layer.mask = mask == nil ? nil : cutOut
         CATransaction.commit()
+    }
+
+    static let clearMargin: CGFloat = 4
+    static let clearFade: CGFloat = 10
+
+    /// The mask for `keepClear`: opaque, clear over each hole and `clearMargin` around it, coming back in even steps over
+    /// `clearFade`. Drawn once per change of the holes, at one pixel a point (the edge is soft anyway).
+    private static func clearMask(size: CGSize, holes: [CGRect]) -> UIImage? {
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let cg = context.cgContext
+            cg.setFillColor(UIColor.white.cgColor)
+            cg.fill(CGRect(origin: .zero, size: size))
+            // From the outside in, each step takes the place of what it covers.
+            cg.setBlendMode(.copy)
+            let steps = 10
+            for step in 0..<steps {
+                let outset = clearMargin + clearFade * CGFloat(steps - step) / CGFloat(steps)
+                cg.setFillColor(UIColor(white: 1, alpha: CGFloat(steps - step - 1) / CGFloat(steps)).cgColor)
+                for hole in holes {
+                    cg.addPath(UIBezierPath(roundedRect: hole.insetBy(dx: -outset, dy: -outset), cornerRadius: outset).cgPath)
+                }
+                cg.fillPath()
+            }
+        }
     }
 
     /// The point of light at the line's end (Schritt 4: „ein heller Lichtpunkt“): a warm white core in a soft warm glow,
@@ -223,32 +250,32 @@ final class FilmLightView: UIView {
     }
 }
 
-/// One set of the light line's layers, from the bottom: a faint wide glow, the soft glow, the dark edge, the bright core.
-/// Each is one path for all the line's pieces, so where they meet nothing shows twice.
+/// One set of the light line's layers, from the bottom: the bands of its soft glow, widest first (`FilmLight.glowBands`),
+/// and the bright core. Each is one path for all the line's pieces, so where they meet nothing shows twice.
 @MainActor
 private final class FilmLightLayers {
     private let group = CALayer()
-    private let outer = CAShapeLayer()
-    private let glow = CAShapeLayer()
-    private let seam = CAShapeLayer()
-    private let core = CAShapeLayer()
+    private let shapes: [CAShapeLayer]
 
     init() {
-        outer.strokeColor = FilmStyle.warmLine.withAlphaComponent(0.13).cgColor
-        outer.lineWidth = CGFloat(FilmLight.outerGlowWidth)
-        glow.strokeColor = FilmStyle.warmLine.withAlphaComponent(0.3).cgColor
-        glow.lineWidth = CGFloat(FilmLight.glowWidth)
-        seam.strokeColor = UIColor.black.withAlphaComponent(0.35).cgColor
-        seam.lineWidth = CGFloat(FilmLight.seamWidth)
+        var shapes = FilmLight.glowBands.map { band in
+            let shape = CAShapeLayer()
+            shape.strokeColor = FilmStyle.warmLine.withAlphaComponent(CGFloat(band.opacity)).cgColor
+            shape.lineWidth = CGFloat(band.width)
+            return shape
+        }
+        let core = CAShapeLayer()
         core.strokeColor = FilmStyle.warmWhiteLine.cgColor
         core.lineWidth = CGFloat(FilmLight.coreWidth)
-        for shape in [outer, glow, seam, core] {
+        shapes.append(core)
+        for shape in shapes {
             shape.fillColor = nil
             shape.lineCap = .round
             shape.lineJoin = .round
             shape.actions = FilmLightView.noActions
-            group.addSublayer(shape)
         }
+        self.shapes = shapes
+        for shape in shapes { group.addSublayer(shape) }
         group.actions = FilmLightView.noActions
     }
 
@@ -264,6 +291,6 @@ private final class FilmLightLayers {
     func show(_ pieces: [[CGPoint]]) {
         let path = CGMutablePath()
         for piece in pieces where piece.count >= 2 { path.addLines(between: piece) }
-        for shape in [outer, glow, seam, core] { shape.path = path }
+        for shape in shapes { shape.path = path }
     }
 }

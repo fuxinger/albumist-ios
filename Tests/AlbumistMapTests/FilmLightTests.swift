@@ -142,10 +142,11 @@ struct FilmLightTests {
         #expect(start.radius == FilmLight.ringFrom && start.opacity == 1)
         #expect(late.radius > 36 && late.opacity < 0.02)
         let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil)
-        #expect(flight.lightRings.map(\.stop) == [1, 2, 3, 4, 5])
-        #expect(flight.lightRings.map(\.time) == flight.visits.dropFirst().map(\.arrival))
+        // At the first stop too, as the camera lands there (Fable's script, Fassung 1).
+        #expect(flight.lightRings.map(\.stop) == [0, 1, 2, 3, 4, 5])
+        #expect(flight.lightRings.map(\.time) == flight.visits.map(\.arrival))
         // There the line has just reached the stop.
-        for ring in flight.lightRings {
+        for ring in flight.lightRings where ring.stop > 0 {
             #expect(flight.lineTip(ring.stop - 1, at: ring.time) == 1 && flight.lineTip(ring.stop - 1, at: ring.time - 0.1) < 1)
         }
         #expect(TripFlightTests.film(30).lightRings.map(\.stop) == [0, 1, 2])

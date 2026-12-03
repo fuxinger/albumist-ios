@@ -153,11 +153,11 @@ public enum FilmLight {
 
     /// The narrow core in warm white, the same width in every frame (Schritt 4: „schmale, warmweiße Linie“).
     public static let coreWidth = 2.0
-    /// The fine dark edge around it, so it still reads over pale fields.
-    public static let seamWidth = 3.6
-    /// The soft glow in the trip's warm tone (Schritt 4: „mit zartem Schein“), and a fainter one around it.
-    public static let glowWidth = 9.0
-    public static let outerGlowWidth = 15.0
+    /// The soft glow in the trip's warm tone around it (Schritt 4: „mit zartem Schein“), its bands from the widest in:
+    /// together about 45 % next to the core, fading to nothing 9 points out, as the light at the line's end does. No dark
+    /// edge: the blind critique of 3.12.2026 found the earlier one (3.6 points of black at 35 % between two flat bands)
+    /// made the line look like a rail with dark sides, not like light.
+    public static let glowBands: [(width: Double, opacity: Double)] = [(18, 0.045), (13, 0.09), (9, 0.17), (5, 0.24)]
 
     /// The ring of light where the line's end reaches a stop (Schritt 4: „Bei der Landung trifft der Punkt den Ort,
     /// ein Lichtring geht auf“): it opens from the stop's dot and fades in `ringSeconds`.
@@ -303,11 +303,12 @@ extension TripFlight {
         return lines[index].state(at: min(max(time, start), duration)).tip
     }
 
-    /// Where and when the line's end reaches a stop and a ring of light opens (`FilmLight.ring`): each landing at a
-    /// stop a leg leads to (at the first stop only when the film starts at home). None in the calm film, where nothing
-    /// flies.
+    /// Where and when a ring of light opens (`FilmLight.ring`): at each landing, where the line's end reaches the stop,
+    /// and at the first stop also when the film opens on it, as the camera lands there (Fable's script, Fassung 1: „Die
+    /// Kamera sinkt zum ersten Ort, Lichtring“; missing there until the blind critique of 3.12.2026). None in the calm
+    /// film, where nothing flies.
     public var lightRings: [(stop: Int, time: Double)] {
         guard !calm else { return [] }
-        return visits.indices.filter { $0 > 0 || home != nil }.map { (stop: $0, time: visits[$0].arrival) }
+        return visits.indices.map { (stop: $0, time: visits[$0].arrival) }
     }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 import UIKit
 import Vision
 import AlbumistCore
+import AlbumistMap
 
 /// The photos of the trip film (`FilmPlayer`): each stop's best photo as large as the screen, cut to the screen's
 /// shape around what the eye goes to first (Vision's attention, on the iPhone), and a small round one for its place on
@@ -23,6 +24,17 @@ final class FilmPictures {
     private(set) var focus: [Int: UnitPoint] = [:]
     /// Stops none of whose best photos is on the iPhone (or that have none): they show without one.
     private(set) var missing: Set<Int> = []
+    /// Two photos at a stop (Fable's idea 5, `PhotoPair`): the second, whole, as large as its print needs ...
+    private(set) var second: [Int: UIImage] = [:]
+    /// ... and, two landscape photos one above the other, the first whole too (it shows whole above the second), with
+    /// where its screen-sized cut (`large`) lies in it, in shares of its width and height.
+    private(set) var whole: [Int: UIImage] = [:]
+    private(set) var cutWindow: [Int: CGRect] = [:]
+    /// The stops with two photos, each one's second photo, and the second photos given instead (the Mac proof).
+    @ObservationIgnored let pairs: [Int: PhotoPair]
+    @ObservationIgnored let secondIDs: [Int: AssetID]
+    @ObservationIgnored let givenSeconds: [Int: UIImage]
+    @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
 
     /// Each stop's best photos, best first: when Photos no longer has one on the iPhone (deleted since the analysis, or
     /// not among the photos shared with the app), the next (second check 2.12.2026, K1: a grey surface instead).
@@ -47,11 +59,23 @@ final class FilmPictures {
     /// The round photo's side on the map, in points.
     nonisolated static let roundSide: CGFloat = 34
 
-    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil) {
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:], secondIDs: [Int: AssetID] = [:],
+         givenSeconds: [Int: UIImage] = [:]) {
         self.ids = ids
         self.pixels = pixels
         self.given = given
+        self.pairs = pairs
+        self.secondIDs = secondIDs
+        self.givenSeconds = givenSeconds
     }
+
+    /// The longest side, in pixels, of a photo shown whole: a print, or the first photo of two above each other, which
+    /// starts on the whole screen.
+    var wholePixels: CGFloat { max(pixels.width, pixels.height) }
+
+    /// The stop shows another photo than its best (that one is not on the iPhone): it may be the pair's second, so the
+    /// stop keeps one photo.
+    func showsOtherThanBest(_ stop: Int) -> Bool { (choice[stop] ?? 0) > 0 || missing.contains(stop) }
 
     /// Loads the large photos of `stops` that are not there yet; lets go of every other one.
     func keep(_ stops: [Int]) {
@@ -59,16 +83,49 @@ final class FilmPictures {
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
         for stop in soft.keys where !wanted.contains(stop) { soft[stop] = nil }
         for stop in focus.keys where !wanted.contains(stop) { focus[stop] = nil }
+        for stop in second.keys where !wanted.contains(stop) { second[stop] = nil }
+        for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil }
         for (stop, load) in loads where !wanted.contains(stop) {
             load.cancel()
             loads[stop] = nil
         }
+        for (stop, load) in secondLoads where !wanted.contains(stop) {
+            load.cancel()
+            secondLoads[stop] = nil
+        }
         for stop in wanted.sorted() where large[stop] == nil && loads[stop] == nil && !missing.contains(stop) { load(stop) }
+        for stop in wanted.sorted() where pairs[stop] != nil && second[stop] == nil && secondLoads[stop] == nil { fetchSecond(stop) }
     }
 
     func stopAll() {
         for load in loads.values { load.cancel() }
         loads.removeAll()
+        for load in secondLoads.values { load.cancel() }
+        secondLoads.removeAll()
+    }
+
+    /// The second photo of a pair: given (the Mac proof), else from the iPhone only, like the first. One that does not
+    /// come leaves the stop with one photo (`FilmPlayer`).
+    private func fetchSecond(_ stop: Int) {
+        let longest = wholePixels
+        if let image = givenSeconds[stop] {
+            secondLoads[stop] = Task { [weak self] in
+                let drawn = await Task.detached(priority: .userInitiated) { FilmPictureCut.whole(image, longest: longest) }.value
+                guard !Task.isCancelled, let self else { return }
+                self.secondLoads[stop] = nil
+                self.second[stop] = drawn
+            }
+            return
+        }
+        guard let id = secondIDs[stop] else { return }
+        secondLoads[stop] = Task { [weak self] in
+            let fetch = await ThumbnailCache.shared.cover(for: id, pixels: CGSize(width: longest, height: longest))
+            guard !Task.isCancelled, let self, case .image(let image, _) = fetch else { return }
+            let drawn = await Task.detached(priority: .userInitiated) { FilmPictureCut.whole(image, longest: longest) }.value
+            guard !Task.isCancelled else { return }
+            self.secondLoads[stop] = nil
+            self.second[stop] = drawn
+        }
     }
 
     private func load(_ stop: Int) {
@@ -110,12 +167,17 @@ final class FilmPictures {
         asked += 1
         if isSharp { sharp += 1 }
         let pixels = pixels
-        let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels) }.value
+        let longest: CGFloat? = pairs[stop]?.form == .stacked ? wholePixels : nil
+        let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels, whole: longest) }.value
         loads[stop] = nil
         guard !Task.isCancelled else { return }
         large[stop] = cut.large
         soft[stop] = cut.soft
         focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)
+        if let all = cut.whole {
+            whole[stop] = all
+            cutWindow[stop] = cut.window
+        }
         if round[stop] == nil {
             round[stop] = cut.round
             arrived(stop)
@@ -133,9 +195,13 @@ enum FilmPictureCut {
         let soft: UIImage?
         /// Where the eye goes first in `large`, as a share of its width and height from the top left.
         var focus = CGPoint(x: 0.5, y: 0.5)
+        /// The whole photo, when asked for (`make(_:screen:whole:)`), and where `large` lies in it, in shares of its width
+        /// and height.
+        var whole: UIImage?
+        var window = CGRect(x: 0, y: 0, width: 1, height: 1)
     }
 
-    nonisolated static func make(_ image: UIImage, screen: CGSize) async -> Cut {
+    nonisolated static func make(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil) async -> Cut {
         let size = image.size
         guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else {
             return Cut(large: image, round: image, soft: nil)
@@ -160,7 +226,23 @@ enum FilmPictureCut {
         }
         let inCut = CGPoint(x: min(max((focus.x * size.width - crop.minX) / crop.width, 0), 1),
                             y: min(max((focus.y * size.height - crop.minY) / crop.height, 0), 1))
-        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut)
+        let all = longest.map { whole(image, longest: $0) }
+        let window = CGRect(x: crop.minX / size.width, y: crop.minY / size.height, width: crop.width / size.width,
+                            height: crop.height / size.height)
+        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut, whole: all, window: window)
+    }
+
+    /// The whole photo, upright, its longest side at most `longest` pixels (a smaller one keeps its own size).
+    nonisolated static func whole(_ image: UIImage, longest: CGFloat) -> UIImage {
+        let size = image.size
+        guard size.width >= 1, size.height >= 1 else { return image }
+        let factor = min(longest / max(size.width * image.scale, size.height * image.scale), 1) * image.scale
+        let target = CGSize(width: max(1, (size.width * factor).rounded()), height: max(1, (size.height * factor).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let drawn = UIGraphicsImageRenderer(size: target, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: target)) }
+        return drawn.preparingForDisplay() ?? drawn
     }
 
     /// The photo as a soft wash of its own colours, about a hundred pixels tall: shown over the whole screen it is

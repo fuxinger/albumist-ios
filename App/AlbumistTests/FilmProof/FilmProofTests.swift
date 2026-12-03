@@ -88,6 +88,23 @@ final class FilmProofTests: XCTestCase {
         try await playSlowly(label: "bluete-zwei-takte", bloom: .twoBeats)
     }
 
+    /// Fable's idea 5 „Zwei Fotos versetzt“ on top of two beats (Fuchs 3.12.2026, 15:48 picked two beats, 15:51 „Bau 5,6,7“).
+    /// The pairs are set by hand here: the simulator's Vision gives every photo the same labels and feature print (probe
+    /// `testPhotoLooks`, run 47134733827), so the rule (`PhotoPair.choose`) can only decide on the iPhone. Three of six stops,
+    /// both forms: San Quirico and Florenz two landscape photos one above the other, Siena a landscape print over the
+    /// portrait front of the cathedral (Fable's „Totale und Nahaufnahme“).
+    func testTwoPhotos() async throws {
+        let seconds = [1: "san-quirico-zypressen", 3: "siena-dom", 5: "florenz-ponte-vecchio"]
+        var givenSeconds: [Int: UIImage] = [:]
+        var pairs: [Int: PhotoPair] = [:]
+        for (stop, name) in seconds {
+            let first = try XCTUnwrap(Self.photo(named: Self.photoNames[stop])), second = try XCTUnwrap(Self.photo(named: name))
+            givenSeconds[stop] = second
+            pairs[stop] = PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))
+        }
+        try await playSlowly(label: "zwei-fotos", bloom: .twoBeats, pairs: pairs, givenSeconds: givenSeconds)
+    }
+
     /// Fable's idea 5 needs to know how alike two photos of a stop are („wirklich anders: mindestens 10 Minuten Abstand,
     /// andere Bildart“, ungeprüft). A short probe before building it: what Vision's classifier says about each sample photo
     /// as the analysis asks it (`VisionAnalyzer`), the keywords the app keeps of it (`LabelKeywords`), how far apart the
@@ -190,12 +207,15 @@ final class FilmProofTests: XCTestCase {
     /// of 3.12.2026). A film clock at the top edge (`FilmClockStrip`) sets the recording back to the film's own pace.
     static let slowly = 0.5
 
-    private func playSlowly(label: String, bloom: PhotoBloom = .build58) async throws {
+    private func playSlowly(label: String, bloom: PhotoBloom = .build58, pairs: [Int: PhotoPair] = [:],
+                            givenSeconds: [Int: UIImage] = [:]) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
                                   captions: Self.captions, given: photos)
         request.bloom = bloom
+        request.pairs = pairs
+        request.givenSeconds = givenSeconds
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true)

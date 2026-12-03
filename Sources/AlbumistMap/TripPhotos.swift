@@ -16,11 +16,15 @@ public struct TripPhotos: Hashable, Sendable {
     /// are not in it, as in every other preview of the app (Fuchs' iPhone 30.11.2026: the film showed the first three photos
     /// by time, whatever they were). Opening a photo still shows all of the trip's photos (`all`).
     public var preview: [AssetID]
+    /// What the film's rule for two photos at a stop needs of each photo (`PhotoPair.choose`): when it was taken, what
+    /// the analysis saw in it, its shape. Only from what is on the iPhone.
+    public var looks: [AssetID: PhotoPair.Look]
 
-    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil) {
+    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, looks: [AssetID: PhotoPair.Look] = [:]) {
         self.all = all
         self.byPlace = byPlace
         self.preview = preview ?? all
+        self.looks = looks
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
@@ -42,7 +46,24 @@ public struct TripPhotos: Hashable, Sendable {
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
-        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted))
+        var looks: [AssetID: PhotoPair.Look] = [:]
+        for fact in sorted {
+            let width = Double(fact.asset.pixelWidth), height = Double(fact.asset.pixelHeight)
+            looks[fact.asset.id] = PhotoPair.Look(taken: fact.asset.creationDate, keywords: fact.keywords,
+                                                  aspect: width > 0 && height > 0 ? width / height : 1)
+        }
+        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted), looks: looks)
+    }
+
+    /// The film's stations for the rule of two photos (`PhotoPair.Station`): each one's photo count, stay, and the looks of
+    /// `best` (its best photos as the film asks for them, best first).
+    public func pairStations(places: [[Int]], best: [[AssetID]]) -> [PhotoPair.Station] {
+        zip(places, best).map { indices, ids in
+            let own = photos(ofPlaces: indices)
+            let dates = own.compactMap { looks[$0]?.taken }
+            let stay = dates.max().map { last in dates.min().map { last.timeIntervalSince($0) } ?? 0 } ?? 0
+            return PhotoPair.Station(photos: own.count, stay: stay, looks: ids.map { looks[$0] })
+        }
     }
 
     /// `facts` in time order, best to show first; sensitive documents left out: by `PreviewRank`

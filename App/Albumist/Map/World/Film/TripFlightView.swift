@@ -26,6 +26,11 @@ struct FilmRequest: Identifiable {
     var given: [UIImage?]?
     /// How each photo comes out of its place (Fable's idea 4, `PhotoBloom`): Build 58's until Fuchs picks a version.
     var bloom: PhotoBloom = .build58
+    /// The stops that show two photos (Fable's idea 5, `PhotoPair`), each one's second photo, and the second photos
+    /// given instead of the library's (the Mac proof), by stop.
+    var pairs: [Int: PhotoPair] = [:]
+    var seconds: [Int: AssetID] = [:]
+    var givenSeconds: [Int: UIImage] = [:]
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -46,6 +51,14 @@ struct FilmRequest: Identifiable {
         captions = FilmTexts.captions(trip, film)
         days = film.stations.map { $0.dayNumber(in: trip.geometry) }
         self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
+        // Two photos at a stop (Fable's idea 5): only at the main stops, the best photo really different from the first.
+        let best = self.photos
+        let stations = photos.pairStations(places: film.stations.map(\.placeIndices), best: best)
+        for (stop, second) in PhotoPair.choose(stations).enumerated() {
+            guard let second, let first = stations[stop].looks.first ?? nil, let other = stations[stop].looks[second] else { continue }
+            pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
+            seconds[stop] = best[stop][second]
+        }
     }
 
     #if DEBUG
@@ -133,17 +146,18 @@ struct TripFlightView: View {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
-        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom
+        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom)
+                                    bloom: bloom, pairs: pairs)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
+        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, secondIDs: request.seconds,
+                                    givenSeconds: request.givenSeconds)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.captions, jumpWords: request.jumpWords(flight),
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
@@ -205,7 +219,11 @@ private struct FilmStage: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            FilmNameScrim(player: player)
+                .ignoresSafeArea()
             FilmPhotoLayer(player: player)
+                .ignoresSafeArea()
+            FilmSecondLayer(player: player)
                 .ignoresSafeArea()
             FilmStyle.cover.opacity(player.cover)
                 .ignoresSafeArea()
@@ -298,30 +316,69 @@ private struct FilmVeil: View {
     }
 }
 
-/// The stop's photo, from its round marker on the map to the whole screen and back (`FilmPhoto.growth`).
+/// The stop's photo, from its round marker on the map to the whole screen and back (`FilmPhoto.growth`). Stacked with
+/// a second photo (Fable's idea 5), it goes from the whole screen to a print above the second and shows whole there.
 private struct FilmPhotoLayer: View {
     let player: FilmPlayer
 
     var body: some View {
         GeometryReader { proxy in
             if let photo = player.photo {
-                let rect = Self.rect(photo, origin: player.photoOrigin, screen: proxy.size)
-                let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
-                FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption,
-                                 anchor: player.pictures.focus[photo.stop] ?? .center)
-                    .clipShape(shape)
-                    .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
-                    // Lifted above its place (two beats), the small card casts a softer shadow farther down.
-                    .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
-                    .position(x: rect.midX, y: rect.midY)
-                    .opacity(photo.opacity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Foto"))
-                    .accessibilityValue(Text(verbatim: caption(photo.stop)))
-                    .accessibilityIdentifier("worldmap.film.station")
+                Group {
+                    if photo.pair > 0, let pair = player.flight.visits[photo.stop].pair, let whole = player.pictures.whole[photo.stop] {
+                        stacked(photo, pair: pair, whole: whole, screen: proxy.size)
+                    } else {
+                        single(photo, screen: proxy.size)
+                    }
+                }
+                .opacity(photo.opacity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Foto"))
+                .accessibilityValue(Text(verbatim: caption(photo.stop)))
+                .accessibilityIdentifier("worldmap.film.station")
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private func single(_ photo: FilmPhoto, screen: CGSize) -> some View {
+        let rect = Self.rect(photo, origin: player.photoOrigin, screen: screen)
+        let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
+        return FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption,
+                                anchor: player.pictures.focus[photo.stop] ?? .center)
+            .clipShape(shape)
+            .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
+            // Lifted above its place (two beats), the small card casts a softer shadow farther down.
+            .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
+            .position(x: rect.midX, y: rect.midY)
+    }
+
+    /// The first of two landscape photos: its whole photo (`FilmPictures.whole`), at first exactly the screen's cut
+    /// (`large`, its window `cutWindow`) and as near as it came, then more of it as its frame takes its own shape.
+    private func stacked(_ photo: FilmPhoto, pair: PhotoPair, whole: UIImage, screen: CGSize) -> some View {
+        let middle = (x: Double(screen.width) / 2, y: Double(screen.height) / 2)
+        let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+        let side = Double(FilmPictures.roundSide)
+        let rect = pair.firstFrame(share: photo.pair, growth: photo.growth, origin: origin, side: side, width: Double(screen.width),
+                                   height: Double(screen.height))
+        let cut = player.pictures.cutWindow[photo.stop] ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let focus = player.pictures.focus[photo.stop] ?? .center
+        let window = PhotoPair.window(aspect: Double(whole.size.width / max(whole.size.height, 1)), frameAspect: rect.width / max(rect.height, 1),
+                                      from: (x: Double(cut.midX), y: Double(cut.midY)), share: photo.pair,
+                                      scale: 1 + (photo.scale - 1) * (1 - photo.pair),
+                                      focus: (x: Double(cut.minX + focus.x * cut.width), y: Double(cut.minY + focus.y * cut.height)))
+        let printed = photo.pair * photo.growth
+        let shape = RoundedRectangle(cornerRadius: PhotoPair.corner * photo.pair + (side / 2 - PhotoPair.corner * photo.pair) * (1 - photo.growth),
+                                     style: .continuous)
+        return FilmPrintContent(image: whole, window: window, size: CGSize(width: rect.width, height: rect.height))
+            .overlay {
+                // Where the whole screen showed it, the name's dark wash; as a print the name stands under it (`FilmNameScrim`).
+                FilmScrim().opacity(photo.caption * (1 - photo.pair))
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(max(printed, 1 - photo.growth)), lineWidth: 2 + 2 * printed))
+            .shadow(color: .black.opacity(0.32 * printed + 0.4 * (1 - photo.growth)), radius: 4 + 10 * printed, y: 1 + 7 * printed)
+            .position(x: rect.midX, y: rect.midY)
     }
 
     private func caption(_ stop: Int) -> String {
@@ -338,6 +395,87 @@ private struct FilmPhotoLayer: View {
     }
 }
 
+/// The second photo of a stop with two (Fable's idea 5): a slightly smaller print with a fine light border and a soft
+/// shadow, gliding in over the first and going back into the stop's point before it (`FilmSecondPhoto`). The place's
+/// element (`FilmPhotoLayer`) speaks for both.
+private struct FilmSecondLayer: View {
+    let player: FilmPlayer
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let second = player.second, let image = player.pictures.second[second.stop] {
+                let middle = (x: Double(proxy.size.width) / 2, y: Double(proxy.size.height) / 2)
+                let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+                let side = Double(FilmPictures.roundSide)
+                let rect = second.pair.secondFrame(slide: second.slide, growth: second.growth, origin: origin, side: side,
+                                                   width: Double(proxy.size.width), height: Double(proxy.size.height))
+                let shape = RoundedRectangle(cornerRadius: PhotoPair.corner + (side / 2 - PhotoPair.corner) * (1 - second.growth),
+                                             style: .continuous)
+                let window = PhotoPair.window(aspect: Double(image.size.width / max(image.size.height, 1)),
+                                              frameAspect: rect.width / max(rect.height, 1), from: (x: 0.5, y: 0.5), share: 1)
+                FilmPrintContent(image: image, window: window, size: CGSize(width: rect.width, height: rect.height))
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(FilmStyle.warmWhite, lineWidth: 2 + (PhotoPair.border - 2) * second.growth))
+                    .shadow(color: .black.opacity(0.32 * second.growth), radius: 14, y: 8)
+                    .position(x: rect.midX, y: rect.midY)
+                    .opacity(second.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The name's dark wash at the bottom of the screen under two stacked photos: the name stays as readable as on a photo
+/// filling the screen. It lies under the photos, so it darkens only the soft wash around them, and it is there at once:
+/// the first photo hides it until it moves up (its own wash goes as it moves, `FilmPhotoLayer.stacked`).
+private struct FilmNameScrim: View {
+    let player: FilmPlayer
+
+    var body: some View {
+        if let photo = player.photo, photo.caption > 0, player.flight.visits[photo.stop].pair?.form == .stacked {
+            FilmScrim()
+                .opacity(photo.caption)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A photo showing `window` of itself (shares of its width and height, the frame's own shape: `PhotoPair.window`) in a
+/// frame of `size`.
+private struct FilmPrintContent: View {
+    let image: UIImage
+    let window: PhotoPair.Rect
+    let size: CGSize
+
+    var body: some View {
+        let width = size.width / CGFloat(max(window.width, 1e-6))
+        let height = size.height / CGFloat(max(window.height, 1e-6))
+        Image(uiImage: image)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: width, height: height)
+            .offset(x: -CGFloat(window.x) * width, y: -CGFloat(window.y) * height)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .clipped()
+    }
+}
+
+/// The dark wash under the place's name (`FilmPhotoContent`). Over a white photo the name keeps at least 3:1 where it
+/// starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check 2.12.2026, K10).
+private struct FilmScrim: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let increased = contrast == .increased
+        LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0.35),
+                               Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
+                               Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 private struct FilmPhotoContent: View {
     let image: UIImage?
     let size: CGSize
@@ -348,7 +486,6 @@ private struct FilmPhotoContent: View {
     let scrim: Double
     /// Where the photo comes closer to: where the eye goes first in it (`FilmPictures.focus`).
     var anchor: UnitPoint = .center
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Group {
@@ -363,14 +500,7 @@ private struct FilmPhotoContent: View {
         }
         .frame(width: size.width, height: size.height)
         .clipped()
-        .overlay {
-            let increased = contrast == .increased
-            LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0.35),
-                                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
-                                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)],
-                           startPoint: .top, endPoint: .bottom)
-                .opacity(scrim)
-        }
+        .overlay { FilmScrim().opacity(scrim) }
     }
 }
 

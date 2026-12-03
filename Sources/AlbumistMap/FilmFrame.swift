@@ -29,6 +29,8 @@ public struct FilmFrame: Sendable {
     /// is there.
     public var veil: Double = 0
     public var jumpLine: FilmJumpLine?
+    /// The second photo of a stop with two (Fable's idea 5, `PhotoPair`).
+    public var second: FilmSecondPhoto?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.
@@ -62,6 +64,8 @@ public struct FilmPhoto: Hashable, Sendable {
     public var caption: Double
     /// How far it stands above its place: 1 the small card of two beats (`PhotoBloom.twoBeats`) just above it.
     public var lift: Double = 0
+    /// Stacked with a second photo (`PhotoPair.Form.stacked`): 0 the whole screen, 1 its place above the second.
+    public var pair: Double = 0
 }
 
 extension FilmFrame {

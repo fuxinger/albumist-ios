@@ -39,6 +39,8 @@ final class FilmPlayer {
 
     // What the layers over the map show; each is set only when it changes.
     private(set) var photo: FilmPhoto?
+    /// The second photo of a stop with two (Fable's idea 5, `PhotoPair`), while it shows.
+    private(set) var second: FilmSecondPhoto?
     /// Where the photo grows out of and goes back into: its stop's marker on the map (growing, the middle while the map
     /// draws the marker far from it), in the map's points.
     private(set) var photoOrigin: CGPoint?
@@ -69,12 +71,17 @@ final class FilmPlayer {
     @ObservationIgnored private var recorded = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
     @ObservationIgnored private var landedStop = -1
+    /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
+    /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
+    @ObservationIgnored private var pairShows: [Int: Bool] = [:]
+    /// When the memory was last measured (`FilmMemory`).
+    @ObservationIgnored private var memoryMeasured = -1.0
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1)
+    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1)
     /// The Mac proof plays the film at this share of the screen's pace, so the simulator's recording keeps up (it left out
     /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
     /// picture, by which the recording is set back to the film's own pace.
@@ -277,6 +284,12 @@ final class FilmPlayer {
             log("FILM_PRELOAD t=\(t) window=\(position.window) view=\(position.view + 1)/\(views) visit=\(position.visit + 1)/\(position.visits) "
                 + "mapDrawn=\(map.isDrawn ? 1 : 0) drawn=\(preloader.drawn) undrawn=\(preloader.timedOut) skipped=\(preloader.skipped)")
         }
+        if let second = frame.second, second.stop != logged.second, let shows = pairShows[second.stop] {
+            logged.second = second.stop
+            log(String(format: "FILM_PAIR t=%@ stop=%ld form=%@ shows=%d second=%d whole=%d", t, second.stop,
+                       second.pair.form == .stacked ? "stacked" : "print", shows ? 1 : 0, pictures.second[second.stop] == nil ? 0 : 1,
+                       pictures.whole[second.stop] == nil ? 0 : 1))
+        }
         if let photo = frame.photo, photo.stop != logged.photo {
             logged.photo = photo.stop
             let marker = map.point(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
@@ -307,6 +320,8 @@ final class FilmPlayer {
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
+        measurement.pairs = flight.pairs.count
+        measurement.pairsShown = pairShows.values.filter { $0 }.count
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
         measurement.loadFailures = map.loadFailures
@@ -347,13 +362,43 @@ final class FilmPlayer {
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
-        if frame.photo != photo { photo = frame.photo }
+        let (first, next) = paired(frame.photo, frame.second)
+        if first != photo { photo = first }
+        if next != second { second = next }
+        measureMemory()
         keepPictures()
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
         let share = (playback.loaded * 20).rounded(.down) / 20
         if share != loaded { loaded = share }
+    }
+
+    /// The photos of a stop with two as they show: the second only once its photo has come (decided as it would begin
+    /// to glide in, so it never pops up later); without it the first stays on the whole screen.
+    private func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {
+        guard var photo, let pair = flight.visits.indices.contains(photo.stop) ? flight.visits[photo.stop].pair : nil else {
+            return (photo, nil)
+        }
+        let stop = photo.stop
+        if pairShows[stop] == nil, second?.stop == stop {
+            pairShows[stop] = pictures.second[stop] != nil && (pair.form == .print || pictures.whole[stop] != nil)
+                && !pictures.showsOtherThanBest(stop)
+        }
+        guard pairShows[stop] == true else {
+            photo.pair = 0
+            return (photo, nil)
+        }
+        return (photo, second?.stop == stop ? second : nil)
+    }
+
+    /// The app's memory at its largest while the film plays, twice a second (Fable's test for idea 5: two large photos
+    /// and the next one's at a time; „Speicherspitze im Diagnosebericht“).
+    private func measureMemory() {
+        let now = playback.time
+        guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
+        memoryMeasured = now
+        if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
     }
 
     /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
@@ -451,3 +496,16 @@ private struct FilmMarking {
     var ended = false
 }
 #endif
+
+/// The app's memory as the system counts it against its limit (`phys_footprint`), in megabytes.
+enum FilmMemory {
+    static func megabytes() -> Int? {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        return Int(info.phys_footprint / 1_048_576)
+    }
+}

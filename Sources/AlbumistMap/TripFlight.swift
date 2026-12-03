@@ -46,6 +46,8 @@ public struct TripFlight: Sendable {
     public let calm: Bool
     /// How each photo comes out of its place (Fable's idea 4); the calm version fades it in place.
     public let bloom: PhotoBloom
+    /// The stops that show two photos (Fable's idea 5, `PhotoPair`), by stop; not in the calm version.
+    public let pairs: [Int: PhotoPair]
     /// The line: from home (if any) through every stop and back home.
     public let route: FilmRoute
     /// The film starts here, under the cover (negative: the map draws its first pictures before it shows).
@@ -68,7 +70,9 @@ public struct TripFlight: Sendable {
 
     /// One stop's photo: grows (or fades) in from `open`, fills the screen from `full`, goes back from `shrink`, is
     /// back in its place at `closed`. Its dot shows from `dot`. In two beats (`PhotoBloom.twoBeats`) it stands as a small
-    /// card above its place from `standing` and grows on from `growing`; else both are `open`.
+    /// card above its place from `standing` and grows on from `growing`; else both are `open`. With two photos (`pair`)
+    /// the second glides in from `slide`, lies in its place from `slid` and goes back from `fall`, before the first;
+    /// with one, all three are `shrink`.
     public struct Visit: Hashable, Sendable {
         public var dot: Double
         public var arrival: Double
@@ -81,20 +85,28 @@ public struct TripFlight: Sendable {
         /// The map is dark under the photo from `dark` until `light` (it fades over `dimSeconds` before and after).
         public var dark: Double
         public var light: Double
+        public var pair: PhotoPair?
+        public var slide: Double
+        public var slid: Double
+        /// The first photo of the stop goes back from here: the second of a pair, else the only one. The map shows the
+        /// view the next flight starts from by then (one of `reveals`).
+        public var fall: Double
     }
 
-    public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58) {
+    public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
+                pairs: [Int: PhotoPair] = [:]) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
         self.bloom = bloom
+        self.pairs = calm ? [:] : pairs.filter { stops.indices.contains($0.key) }
         let kept = home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
         route = FilmRoute(points)
         let plan = calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: route)
-            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom)
+            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom, pairs: self.pairs)
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
@@ -129,7 +141,7 @@ public struct TripFlight: Sendable {
                      title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
                      endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
                      endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
-                     veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line)
+                     veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t))
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -178,14 +190,29 @@ public struct TripFlight: Sendable {
         // while it is still small over the map.
         let captionIn = calm ? visit.open + Self.captionDelay
             : max(visit.open + Self.captionDelay, visit.full - (Self.photoGrow - Self.captionDelay))
-        let caption = Self.fade(t, in: captionIn, Self.captionFade, out: visit.shrink - Self.captionLead, Self.captionLead)
+        let caption = Self.fade(t, in: captionIn, Self.captionFade, out: visit.fall - Self.captionLead, Self.captionLead)
         if calm {
             let opacity = t < visit.shrink ? Self.ramp(t, from: visit.open, seconds: visit.full - visit.open)
                 : 1 - Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink)
             return FilmPhoto(stop: index, growth: 1, opacity: opacity, scale: 1, caption: caption)
         }
         let (growth, lift) = Self.bloom(visit, at: t)
-        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption, lift: lift)
+        // Stacked with the second, the first goes from the whole screen to its place above it as the second glides in.
+        let share = visit.pair?.form == .stacked ? FlightPace.smootherstep((t - visit.slide) / (visit.slid - visit.slide)) : 0
+        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption, lift: lift, pair: share)
+    }
+
+    /// The second photo of a stop with two (Fable's idea 5): glides in over the first and goes back into the stop's
+    /// point before it, fading as it gets there (the first's round photo shows in the marker).
+    func second(at t: Double) -> FilmSecondPhoto? {
+        guard !calm, let index = visits.firstIndex(where: { $0.pair != nil && t >= $0.slide && t < $0.fall + Self.photoShrink }),
+              let pair = visits[index].pair else { return nil }
+        let visit = visits[index]
+        let x = min(max((t - visit.slide) / (visit.slid - visit.slide), 0), 1)
+        // A print laid down: fast at first, settling softly.
+        let slide = 1 - pow(1 - x, 3)
+        let growth = t < visit.fall ? 1 : 1 - FlightPace.smoothstep((t - visit.fall) / Self.photoShrink)
+        return FilmSecondPhoto(stop: index, pair: pair, slide: slide, growth: growth, opacity: min(growth / Self.secondFadeBelow, 1))
     }
 
     /// How far the photo of `visit` has grown at `t` (0 its round marker, 1 the whole screen) and how far it stands above

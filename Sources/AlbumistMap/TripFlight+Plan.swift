@@ -102,6 +102,8 @@ extension TripFlight {
     /// How long a photo fills the screen (M7: 4.5 s); with many stops a little shorter.
     static func photoSeconds(stops: Int) -> Double { stops <= 6 ? 4.5 : 3.6 }
     static let photoShrink = 0.8
+    /// The second photo of a pair fades while it is smaller than this share of its print, going back into the point.
+    static let secondFadeBelow = 0.25
     static let photoPush = 0.06
     static let captionDelay = 0.3
     static let captionFade = 0.5
@@ -189,9 +191,10 @@ extension TripFlight {
 
     // MARK: The film
 
-    static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58) -> Plan {
+    static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
+                     pairs: [Int: PhotoPair] = [:]) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom)
+        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs)
         return planner.run()
     }
 
@@ -208,7 +211,7 @@ extension TripFlight {
         for index in stops.indices {
             let full = open + calmPhotoFade, shrink = full + calmPhotoSeconds, closed = shrink + calmPhotoFade
             visits.append(Visit(dot: dot, arrival: open, open: open, standing: open, growing: open, full: full, shrink: shrink,
-                                closed: closed, dark: full, light: shrink))
+                                closed: closed, dark: full, light: shrink, pair: nil, slide: shrink, slid: shrink, fall: shrink))
             dot = closed + 0.2
             if index + 1 < stops.count || home != nil { lines.append(.fade(start: dot, seconds: calmLegFade)) }
             open = closed + calmPause
@@ -296,17 +299,21 @@ struct FilmPlanner {
     let jumpingLegs: Set<Int>
     /// How each photo comes out of its place (Fable's idea 4, `PhotoBloom`).
     let bloom: PhotoBloom
+    /// The stops with two photos (Fable's idea 5, `PhotoPair`).
+    let pairs: [Int: PhotoPair]
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
     /// where the trip goes on straight.
     var lastTurn: Double?
 
-    init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58) {
+    init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
+         pairs: [Int: PhotoPair] = [:]) {
         self.stops = stops
         self.home = home
         self.lens = lens
         self.route = route
         self.bloom = bloom
+        self.pairs = pairs
         bounds = Film.flightSeconds(stops: stops.count)
         finale = Film.finaleView(stops: stops, home: home, lens: lens)
         jumpingLegs = Film.jumpingLegs(stops)
@@ -335,7 +342,7 @@ struct FilmPlanner {
         plan.endCard = end - Film.endCardLead
         plan.endButtons = plan.endCard + Film.endButtonsDelay
         plan.duration = end + Film.endGlideSeconds
-        plan.reveals = (plan.reveals + plan.visits.map(\.shrink)).sorted()
+        plan.reveals = (plan.reveals + plan.visits.map(\.fall)).sorted()
         return plan
     }
 
@@ -388,15 +395,21 @@ struct FilmPlanner {
     mutating func visit(_ index: Int, arriving: FilmFlight, dot: Double) -> FilmFlight {
         let stop = stops[index]
         let arrival = arriving.end
-        let hold = Film.photoSeconds(stops: stops.count)
+        let pair = pairs[index]
         let times = bloom.times
-        let growing = arrival + times.growing, full = arrival + times.full, shrink = full + hold
+        let growing = arrival + times.growing, full = arrival + times.full
+        // Two photos (Fable's idea 5): the first alone 2.2 s, the second glides in until 3.0 s, both stand until 5.5 s, then
+        // the second goes back, the first 0.4 s later.
+        let fall = full + (pair == nil ? Film.photoSeconds(stops: stops.count) : PhotoPair.bothUntil)
+        let shrink = fall + (pair == nil ? 0 : PhotoPair.fallGap)
+        let slide = pair == nil ? shrink : full + PhotoPair.slideStart, slid = pair == nil ? shrink : full + PhotoPair.slideEnd
         // The map is dark once the photo has grown to `growthAtLogo`, in its last growth to the whole screen.
         let before = bloom.growthBeforeLastBeat
         let atLogo = Film.inverse(FlightPace.smootherstep, (Film.growthAtLogo - before) / (1 - before))
         let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: arrival + times.open, standing: arrival + times.standing, growing: growing,
                                      full: full, shrink: shrink, closed: shrink + Film.photoShrink, dark: growing + (full - growing) * atLogo,
-                                     light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo))
+                                     light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo),
+                                     pair: pair, slide: slide, slid: slid, fall: fall)
         plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(start: arrival, target: stop.coordinate, height: stop.height,
@@ -409,7 +422,7 @@ struct FilmPlanner {
             // it stands still there, `FilmPlayback`), and the map shows again once it has drawn it.
             let (departure, approach, jump) = jumpFlights(from: index, start: shrink)
             plan.shots.append(TimedShot(start: visit.dark, shot: .still(departure.camera(at: departure.start))))
-            plan.preloads.append(FilmPreload(start: visit.dark, reveal: shrink,
+            plan.preloads.append(FilmPreload(start: visit.dark, reveal: fall,
                                              views: jumpPreloadViews(departure: departure, approach: approach, jump: jump)))
             plan.shots.append(TimedShot(start: shrink, shot: .flight(departure)))
             plan.shots.append(TimedShot(start: jump.cut, shot: .still(approach.camera(at: jump.reveal))))
@@ -422,7 +435,7 @@ struct FilmPlanner {
         // Once the map is dark under the photo, the hidden map visits the next flight's views (`preloads`), and last the
         // view the photo goes back into, where the film's own camera stands.
         plan.shots.append(TimedShot(start: visit.dark, shot: .still(next.camera(at: next.start))))
-        plan.preloads.append(FilmPreload(start: visit.dark, reveal: shrink, views: Film.preloadViews(next)))
+        plan.preloads.append(FilmPreload(start: visit.dark, reveal: fall, views: Film.preloadViews(next)))
         plan.shots.append(TimedShot(start: shrink, shot: .flight(next)))
         return next
     }

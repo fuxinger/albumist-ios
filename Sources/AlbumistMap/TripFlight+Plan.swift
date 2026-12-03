@@ -240,16 +240,17 @@ extension TripFlight {
     /// A pace that lands with the camera still coming closer at `landingZoom`: on an arc it slows at the top, where both
     /// ends show; on a cruise it glides evenly over the way (Fable's idea 2: „gleitet sie der Linie nach“), with
     /// `cruiseRamps`.
-    static func landingPace(_ path: FlightPath, seconds: Double) -> FlightPace {
-        pace(path, seconds: seconds, endRate: landingZoom)
+    static func landingPace(_ path: FlightPath, seconds: Double, rampIn: Double? = nil) -> FlightPace {
+        pace(path, seconds: seconds, endRate: landingZoom, rampIn: rampIn)
     }
 
-    /// A pace whose end still zooms at `endRate` (d ln(distance) per second, either way), not at rest.
-    static func pace(_ path: FlightPath, seconds: Double, endRate: Double) -> FlightPace {
+    /// A pace whose end still zooms at `endRate` (d ln(distance) per second, either way), not at rest; a cruise gathers
+    /// speed over `rampIn` of its time if given (a time jump's departure, `jumpRampIn`).
+    static func pace(_ path: FlightPath, seconds: Double, endRate: Double, rampIn: Double? = nil) -> FlightPace {
         var ratio = 0.06
         let cruise = path.glideShares != nil
         let top = cruise ? nil : path.apexShare
-        let ramps = cruise ? cruiseRamps : (FlightPace.rampIn, FlightPace.rampOut)
+        let ramps = cruise ? (rampIn ?? cruiseRamps.in, cruiseRamps.out) : (FlightPace.rampIn, FlightPace.rampOut)
         var pace = FlightPace(endRatio: ratio, topShare: top, ramps: ramps)
         let rate = abs(path.zoomRate(at: 1))
         guard rate > 1e-6, seconds > 0 else { return pace }

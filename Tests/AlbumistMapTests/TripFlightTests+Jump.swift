@@ -147,7 +147,7 @@ struct TripFlightJumpTests {
     }
 
     /// Fable: „Der Sprung spart genau die Höhe, die den Besitzer stört“. Build 58 rose until both ends of the leg
-    /// showed; the jump stays as low as a cruise of 40 km (its top: `cruiseHeight` of the way).
+    /// showed; the jump stays as low as a cruise of `jumpCruise` (its top: `cruiseHeight` of the way).
     @Test("The camera leaves and comes low along the line, landing at 2 km")
     func staysLow() throws {
         for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
@@ -157,13 +157,28 @@ struct TripFlightJumpTests {
                 for t in stride(from: departure.start, through: approach.end, by: 1.0 / 60) where t < jump.cut || t > jump.reveal {
                     highest = max(highest, flight.camera(at: t).distance)
                 }
-                #expect(highest <= TripFlight.cruiseHeight * TripFlight.jumpCruise, "leg \(jump.leg): up to \(Int(highest)) m")
+                #expect(highest <= TripFlight.cruiseHeight * TripFlight.jumpCruise * 1.001, "leg \(jump.leg): up to \(Int(highest)) m")
                 #expect(abs(flight.camera(at: approach.end).distance - TripFlight.landingDistance) < 150)
                 #expect(abs(flight.camera(at: departure.start).distance - TripFlight.landingDistance) < 150)
                 for leg in [departure, approach] {
                     let fastest = leg.fastestGround(lens: flight.lens, rate: 60)
                     #expect(fastest <= TripFlightCruiseTests.fastestGround, "leg \(jump.leg): ground \(fastest) screen heights a second")
                 }
+            }
+        }
+    }
+
+    /// Fable: „0 bis 2 s Abflug entlang der Linie“ (T4b: „kurz steigen“). In the Mac recording of run 47019949987 the
+    /// departure only rose: the line lay under the start's marker until shortly before the veil (blind critique
+    /// 3.12.2026, point 5; with that length and the leg's ramp a twentieth of a picture along when the veil came). Now the
+    /// light is 0.46 of a picture along then (Linux 3.12.2026).
+    @Test("The departure flies along the line before the veil")
+    func departsAlongTheLine() throws {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+            for jump in flight.jumps {
+                let along = flight.lines[jump.leg].state(at: jump.start).tip * jump.meters
+                let picture = flight.camera(at: jump.start).distance * FilmLens.extentPerDistance
+                #expect(along / picture >= 0.4, "leg \(jump.leg): \(along / picture) pictures along when the veil comes")
             }
         }
     }

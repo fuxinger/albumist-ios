@@ -66,9 +66,17 @@ extension TripFlight {
     static let veilOut = 0.7
     /// ... and the camera lands this long after the map showed again („2,6 bis 5,5 s gibt er den Anflug frei“).
     static let jumpApproach = 2.9
-    /// The departure and the approach fly as the first and last seconds of a cruise this long (Fable's idea 2, the leg
-    /// of 40 km it describes): low along the line, the target coming into view ahead.
-    static let jumpCruise = 40_000.0
+    /// The departure and the approach fly as the first and last seconds of a cruise this long (Fable's idea 2): the
+    /// camera rises only briefly, to 11 km, and flies along the line before the veil (T4b „kurz steigen“, T4c „2 s
+    /// Abflug entlang der Linie … Spart Höhe, Zeit und Kartenkacheln“), the target coming into view ahead. With 40 km the
+    /// departure only rose, to 21 km, its light under the start's marker until shortly before the veil (Mac proof run
+    /// 47019949987, blind critique 3.12.2026); with this length and `jumpRampIn` the light is near half a picture along
+    /// when the veil comes. Lower, the correction of where Apple aims (`FilmFollow`) no longer keeps the line's end near
+    /// the middle on the way down (Linux 3.12.2026: 12 km, 54 points off where 49 are allowed).
+    static let jumpCruise = 14_000.0
+    /// The departure gathers speed over this share of its cruise's time (a leg's cruise: `cruiseRamps`), so it is on its
+    /// way along the line by the time the photo has gone back.
+    static let jumpRampIn = 0.08
     /// The line in the veil comes this long after the veil and in this time (then it goes with the veil).
     static let jumpLineDelay = 0.05
     static let jumpLineFade = 0.25
@@ -123,7 +131,8 @@ extension FilmPlanner {
             let path = Film.cruisePath(from: a, to: b, width: landingWidth)
                 ?? FlightPath(from: a.coordinate, width: landingWidth, to: b.coordinate, width: landingWidth, rho: Film.cruiseRho)
             let time = min(max(path.pathLength / Film.cruisePace(stops: stops.count), bounds.lowerBound), bounds.upperBound)
-            return FilmFlight(role: role, path: path, pace: Film.landingPace(path, seconds: time), start: start ?? (end ?? 0) - time,
+            let pace = Film.landingPace(path, seconds: time, rampIn: role == .departure ? Film.jumpRampIn : nil)
+            return FilmFlight(role: role, path: path, pace: pace, start: start ?? (end ?? 0) - time,
                               duration: time, fromHeight: a.height, toHeight: b.height, heading: nil, pitch: cruisePitch)
         }
         let departure = cruise(.departure, from: stop, to: out, start: start, end: nil)

@@ -121,9 +121,16 @@ final class FilmLightSupports {
 /// and the titles; it never covers Apple's logo and legal link (blind check 6, M5).
 @MainActor
 final class FilmLightView: UIView {
+    /// The line's layers, kept off the stops' photos as the light runs at the end (`photoMask`).
+    private let lines = CALayer()
+    private let photoMask = CAShapeLayer()
     private let solid = FilmLightLayers()
     /// The leg fading in in the calm film.
     private let fading = FilmLightLayers()
+    /// Fable's idea 9: the bright stretch behind the light running along the whole line at the end, its older half
+    /// fainter.
+    private let trail = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
+    private let trailFaint = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
     private let head = CALayer()
     private let ringGlow = CAShapeLayer()
     private let ring = CAShapeLayer()
@@ -136,8 +143,11 @@ final class FilmLightView: UIView {
         isAccessibilityElement = false
         accessibilityElementsHidden = true
         backgroundColor = .clear
-        solid.add(to: layer)
-        fading.add(to: layer)
+        layer.addSublayer(lines)
+        for part in [solid, fading, trailFaint, trail] { part.add(to: lines) }
+        lines.actions = Self.noActions
+        photoMask.fillRule = .evenOdd
+        photoMask.actions = Self.noActions
         head.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
         head.contents = Self.headImage().cgImage
         head.isHidden = true
@@ -162,20 +172,45 @@ final class FilmLightView: UIView {
                                                      "hidden": NSNull(), "transform": NSNull(), "lineWidth": NSNull(),
                                                      "strokeColor": NSNull(), "contents": NSNull()]
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lines.frame = bounds
+        photoMask.frame = bounds
+        CATransaction.commit()
+    }
+
     /// Shows the line's pieces on the screen (`solid` at full strength, `fading` at `fadingOpacity`), the light at its
-    /// end, and a ring around `ring` at its `radius` and `opacity`.
+    /// end, a ring around `ring` at its `radius` and `opacity`, and the light running along the whole line at the end
+    /// (`run`), the line kept off the stops' `photos` meanwhile.
     func show(solid legs: [[CGPoint]], fading fadingLegs: [[CGPoint]], fadingOpacity: Double, head point: CGPoint?,
-              ring: (center: CGPoint, radius: Double, opacity: Double)?) {
+              ring: (center: CGPoint, radius: Double, opacity: Double)?, run: FilmLightRun? = nil, photos: [CGRect] = []) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         solid.show(legs)
         fading.show(fadingLegs)
         fading.opacity = Float(fadingOpacity)
-        if let point {
-            head.position = point
+        trail.show(run?.bright ?? [])
+        trailFaint.show(run?.faint ?? [])
+        trail.opacity = Float(run?.light ?? 0)
+        trailFaint.opacity = Float((run?.light ?? 0) * FilmLight.runFaint)
+        if let shown = point ?? run?.head {
+            head.position = shown
+            head.opacity = point == nil ? Float(run?.light ?? 0) : 1
             head.isHidden = false
         } else {
             head.isHidden = true
+        }
+        // Fable's idea 9: the line never crosses a photo standing on its stem.
+        if photos.isEmpty {
+            lines.mask = nil
+        } else {
+            let path = CGMutablePath()
+            path.addRect(bounds.insetBy(dx: -bounds.width, dy: -bounds.height))
+            for photo in photos { path.addEllipse(in: photo) }
+            photoMask.path = path
+            lines.mask = photoMask
         }
         if let ring {
             let path = UIBezierPath(arcCenter: ring.center, radius: CGFloat(ring.radius), startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
@@ -250,6 +285,15 @@ final class FilmLightView: UIView {
     }
 }
 
+/// The light running along the whole line at the end (Fable's idea 9, `FilmRun`) on the screen: the bright stretch behind
+/// it (`bright`, its older half `faint`), the light itself, and how strongly it shines.
+struct FilmLightRun {
+    var bright: [[CGPoint]]
+    var faint: [[CGPoint]]
+    var head: CGPoint?
+    var light: Double
+}
+
 /// One set of the light line's layers, from the bottom: the bands of its soft glow, widest first (`FilmLight.glowBands`),
 /// and the bright core. Each is one path for all the line's pieces, so where they meet nothing shows twice.
 @MainActor
@@ -257,16 +301,17 @@ private final class FilmLightLayers {
     private let group = CALayer()
     private let shapes: [CAShapeLayer]
 
-    init() {
+    /// `glow`: the glow's bands this much stronger (the light run's bright stretch); `core`: the core's width.
+    init(glow: Double = 1, core width: Double = FilmLight.coreWidth) {
         var shapes = FilmLight.glowBands.map { band in
             let shape = CAShapeLayer()
-            shape.strokeColor = FilmStyle.warmLine.withAlphaComponent(CGFloat(band.opacity)).cgColor
+            shape.strokeColor = FilmStyle.warmLine.withAlphaComponent(CGFloat(min(band.opacity * glow, 1))).cgColor
             shape.lineWidth = CGFloat(band.width)
             return shape
         }
         let core = CAShapeLayer()
         core.strokeColor = FilmStyle.warmWhiteLine.cgColor
-        core.lineWidth = CGFloat(FilmLight.coreWidth)
+        core.lineWidth = CGFloat(width)
         shapes.append(core)
         for shape in shapes {
             shape.fillColor = nil

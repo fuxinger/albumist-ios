@@ -189,6 +189,9 @@ extension TripFlight {
         var jumps: [FilmJump] = []
         /// Beginning A (`FilmOpening.signature`): when the camera sinks from the whole route to the first stop.
         var descent: ClosedRange<Double>?
+        /// Fable's idea 9 (`FilmEnding.lightRun`): when the light runs along the line, and reaches each stop.
+        var run: ClosedRange<Double>?
+        var pops: [Double] = []
     }
 
     // MARK: The film
@@ -196,9 +199,10 @@ extension TripFlight {
     /// `overview`: beginning A's view over the whole route (`FilmOpening.signature`), where the film starts under the
     /// paper; else it starts under the title card.
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil) -> Plan {
+                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview)
+        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
+                                  ending: ending)
         return planner.run()
     }
 
@@ -307,13 +311,15 @@ struct FilmPlanner {
     let pairs: [Int: PhotoPair]
     /// Beginning A's view over the whole route (`FilmOpening.signature`), if the film begins so.
     let overview: FilmCamera?
+    /// How the film ends (`FilmEnding`).
+    let ending: FilmEnding
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
     /// where the trip goes on straight.
     var lastTurn: Double?
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil) {
+         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -321,8 +327,11 @@ struct FilmPlanner {
         self.bloom = bloom
         self.pairs = pairs
         self.overview = overview
+        self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
-        finale = Film.finaleView(stops: stops, home: home, lens: lens)
+        // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
+        finale = Film.finaleView(stops: stops, home: home, lens: lens,
+                                 band: ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand)
         jumpingLegs = Film.jumpingLegs(stops)
         plan = TripFlight.Plan(start: overview == nil ? -Film.coverSeconds : -Film.paperSeconds, duration: 0, reveals: [0], preloads: [],
                                visits: [], shots: [], lines: [], endCard: 0, endButtons: 0)
@@ -349,8 +358,17 @@ struct FilmPlanner {
         plan.shots.append(TimedShot(start: end, shot: .glide(Glide(start: end, target: finale.target, distance: finale.distance,
                                                                    pitch: finale.pitch, heading: 0, rate: Film.endZoom(arriving),
                                                                    turn: turn))))
-        plan.endCard = end - Film.endCardLead
-        plan.endButtons = plan.endCard + Film.endButtonsDelay
+        if ending == .lightRun {
+            // Fable's idea 9: the light runs along the line as the camera glides on, the closing titles' lines come after it.
+            let run = end...(end + Film.runSeconds)
+            plan.run = run
+            plan.pops = Film.pops(shares: Film.runShares(route: route, firstLeg: home == nil ? 0 : 1, stops: stops.count), run: run)
+            plan.endCard = run.upperBound
+            plan.endButtons = run.upperBound + Film.endRowsSeconds
+        } else {
+            plan.endCard = end - Film.endCardLead
+            plan.endButtons = plan.endCard + Film.endButtonsDelay
+        }
         plan.duration = end + Film.endGlideSeconds
         plan.reveals = (plan.reveals + plan.visits.map(\.fall)).sorted()
         return plan
@@ -492,7 +510,8 @@ struct FilmPlanner {
         // Tilts to the last picture's tilt exactly at the end, also when the whole trip is a small one.
         let pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
-        let time = seconds(path)
+        // Fable's idea 9: 2.5 s, a wider trip at the same pace (`risePace`).
+        let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
         // It reaches the last picture still moving, and the glide under the titles goes on from there.
         let flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
                                 duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)

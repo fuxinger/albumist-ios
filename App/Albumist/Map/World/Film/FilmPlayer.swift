@@ -48,6 +48,8 @@ final class FilmPlayer {
     private(set) var titleShown = 1.0
     private(set) var endCard = 0.0
     private(set) var endButtons = 0.0
+    /// The closing titles' three lines (`FilmFrame.endRows`): one after the other at the end of Fable's idea 9.
+    private(set) var endRows: [Double] = [1, 1, 1]
     private(set) var mapDim = 0.0
     /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
     private(set) var veil = 0.0
@@ -83,7 +85,8 @@ final class FilmPlayer {
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false)
+    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
+                                              pops: 0)
     /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
     @ObservationIgnored private var noteNow = 0.0
     @ObservationIgnored private var drawingSince: Double?
@@ -269,18 +272,7 @@ final class FilmPlayer {
                 log(String(format: "FILM_DRAWING t=%@ seconds=%.2f pace=%.2f", t, noteNow - since, playback.timeline.pace))
             }
         }
-        // Beginning A as the paper begins to go: how far the map draws each stop from where the paper's line has it.
-        if let opening = frame.opening, opening.paper < 1, !logged.opening, let route = flight.paperRoute {
-            logged.opening = true
-            for (stop, index) in route.stops.enumerated() {
-                let drawn = route.points[index]
-                let marker = map.point(ofStop: stop)
-                let off = marker.map { hypot(Double($0.x) - drawn.x, Double($0.y) - drawn.y) } ?? -1
-                let shown = marker.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-                log(String(format: "FILM_OPENING t=%@ stop=%ld paper=%.1f,%.1f map=%@ off=%.1f mapDrawn=%d", t, stop, drawn.x, drawn.y, shown,
-                           off, map.isDrawn ? 1 : 0))
-            }
-        }
+        notePlaces(frame, time: time, t: t, log: log)
         if let line = frame.jumpLine, line.jump != logged.jump {
             logged.jump = line.jump
             log(String(format: "FILM_VEIL t=%@ jump=%ld soft=%d", t, line.jump,
@@ -381,6 +373,7 @@ final class FilmPlayer {
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }
         if endButtons != frame.endButtons { endButtons = frame.endButtons }
+        if endRows != frame.endRows { endRows = frame.endRows }
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
         if veil != frame.veil { veil = frame.veil }
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
@@ -510,6 +503,31 @@ extension FilmPlayer {
         log(String(format: "FILM_FOLLOW t=%.2f below=%@ extra=%.0f readings=%ld farthest=%.0f distance=%.0f pitch=%.1f coarse=%ld released=%ld",
                    playback.time, below, follow.extra, follow.readings, follow.farthestOff, playback.appleCamera.distance,
                    playback.appleCamera.pitch, follow.coarse, follow.releases))
+    }
+
+    /// Where the map draws the stops as beginning A's paper begins to go (from where the paper's line has them), and where
+    /// the light is as each photo springs up at the end (Fable's idea 9: at its stop, if all goes well).
+    fileprivate func notePlaces(_ frame: FilmFrame, time: Double, t: String, log: @MainActor (String) -> Void) {
+        if let opening = frame.opening, opening.paper < 1, !logged.opening, let route = flight.paperRoute {
+            logged.opening = true
+            for (stop, index) in route.stops.enumerated() {
+                let drawn = route.points[index]
+                let marker = map.point(ofStop: stop)
+                let off = marker.map { hypot(Double($0.x) - drawn.x, Double($0.y) - drawn.y) } ?? -1
+                let shown = marker.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
+                log(String(format: "FILM_OPENING t=%@ stop=%ld paper=%.1f,%.1f map=%@ off=%.1f mapDrawn=%d", t, stop, drawn.x, drawn.y, shown,
+                           off, map.isDrawn ? 1 : 0))
+            }
+        }
+        while logged.pops < flight.pops.count, time >= flight.pops[logged.pops] {
+            let stop = logged.pops
+            logged.pops += 1
+            let place = map.point(ofStop: stop), light = map.lightHead
+            let off = place.flatMap { place in light.map { hypot(Double(place.x - $0.x), Double(place.y - $0.y)) } } ?? -1
+            log(String(format: "FILM_POP t=%@ stop=%ld place=%@ light=%@ off=%.1f side=%.1f", t, stop,
+                       place.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none", light.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none",
+                       off, flight.standingSide))
+        }
     }
 }
 

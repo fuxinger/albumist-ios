@@ -33,6 +33,8 @@ struct FilmRequest: Identifiable {
     var givenSeconds: [Int: UIImage] = [:]
     /// How the film begins (`FilmOpening`): the title card until Fuchs picks Fable's beginning A (idea 7).
     var opening: FilmOpening = .titleCard
+    /// How it ends (`FilmEnding`): Build 58's closing titles until Fuchs picks Fable's idea 9.
+    var ending: FilmEnding = .closingTitles
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -154,12 +156,12 @@ struct TripFlightView: View {
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
-        let opening = request.opening
+        let opening = request.opening, ending = request.ending
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom, pairs: pairs, opening: opening)
+                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }

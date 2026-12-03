@@ -54,6 +54,16 @@ public struct TripFlight: Sendable {
     /// first stop; nil in every other film.
     public let paperRoute: FilmPaperRoute?
     public let openingDescent: ClosedRange<Double>?
+    /// How the film ends (`FilmEnding`): the calm version always on the closing titles.
+    public let ending: FilmEnding
+    /// Fable's idea 9 (`FilmEnding.lightRun`): when the light runs along the whole line, when it reaches each stop (its
+    /// photo springing up there), and how big the standing photos are (points); nil, none and `roundSide` in every other
+    /// film.
+    public let runTime: ClosedRange<Double>?
+    public let pops: [Double]
+    public let standingSide: Double
+    /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
+    let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
     public let route: FilmRoute
     /// The film starts here, under the cover (negative: the map draws its first pictures before it shows).
@@ -100,7 +110,7 @@ public struct TripFlight: Sendable {
     }
 
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
-                pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard) {
+                pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -119,9 +129,11 @@ public struct TripFlight: Sendable {
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
         route = FilmRoute(points)
+        let ends = calm || stops.isEmpty ? FilmEnding.closingTitles : ending
+        self.ending = ends
         let plan = calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: route)
             : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom, pairs: self.pairs,
-                        overview: paper == nil ? nil : overview)
+                        overview: paper == nil ? nil : overview, ending: ends)
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
@@ -133,6 +145,13 @@ public struct TripFlight: Sendable {
         endButtonsTime = plan.endButtons
         jumps = plan.jumps
         openingDescent = plan.descent
+        runTime = plan.run
+        pops = plan.pops
+        runShares = plan.run == nil ? [] : Self.runShares(route: route, firstLeg: kept == nil ? 0 : 1, stops: stops.count)
+        standingSide = plan.run.map { run in
+            Self.standingSide(stops: stops, cameras: [Self.camera(plan.shots, at: run.upperBound), Self.camera(plan.shots, at: plan.duration)],
+                              lens: lens)
+        } ?? Self.roundSide
     }
 
     // MARK: What shows
@@ -158,10 +177,10 @@ public struct TripFlight: Sendable {
         return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
                      title: opening == .signature ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
-                     endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
+                     endCard: Self.ramp(t, from: endCardTime, seconds: ending == .lightRun ? Self.endRowFade : Self.endCardFade),
                      endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
                      veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t),
-                     opening: openingFrame(at: t))
+                     opening: openingFrame(at: t), run: run(at: t), endRows: endRows(at: t))
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -174,8 +193,11 @@ public struct TripFlight: Sendable {
 
     /// Where the camera is at `time`.
     public func camera(at time: Double) -> FilmCamera {
-        let t = min(max(time, start), duration)
-        // The shots are in time order; the last one whose start has come.
+        Self.camera(shots, at: min(max(time, start), duration))
+    }
+
+    /// Where the camera of `shots` is at `t`: the shots are in time order, the last one whose start has come.
+    static func camera(_ shots: [TimedShot], at t: Double) -> FilmCamera {
         var low = 0, high = shots.count - 1
         while low < high {
             let middle = (low + high + 1) / 2
@@ -190,8 +212,9 @@ public struct TripFlight: Sendable {
     // MARK: Pieces of the frame
 
     func markers(at t: Double) -> [FilmMarker] {
-        visits.map { visit in
-            if t >= visit.closed { return FilmMarker(kind: .photo, opacity: 1) }
+        visits.enumerated().map { index, visit in
+            // Fable's idea 9: it springs up on its stem as the light at the end reaches it (`lift`).
+            if t >= visit.closed { return FilmMarker(kind: .photo, opacity: 1, lift: lift(index, at: t)) }
             if calm, t >= visit.shrink {
                 return FilmMarker(kind: .photo, opacity: Self.ramp(t, from: visit.shrink, seconds: visit.closed - visit.shrink))
             }

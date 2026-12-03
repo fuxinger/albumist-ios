@@ -29,11 +29,14 @@ final class FilmHouseAnnotation: NSObject, MKAnnotation {
     }
 }
 
-/// A stop on the map: a small warm dot before its visit, its photo small and round after it.
+/// A stop on the map: a small warm dot before its visit, its photo small and round after it. At the end it springs up
+/// on a fine stem with a soft shadow at its foot (Fable's idea 9, `FilmMarker.lift`).
 final class FilmStopView: MKAnnotationView {
     static let reuse = "film.stop"
     private let dot = UIView()
     private let photo = UIImageView()
+    private let stem = UIView()
+    private let foot = UIImageView(image: FilmStopView.footImage)
 
     override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
@@ -59,19 +62,56 @@ final class FilmStopView: MKAnnotationView {
         layer.shadowOpacity = 0.4
         layer.shadowRadius = 3
         layer.shadowOffset = CGSize(width: 0, height: 1)
+        stem.backgroundColor = FilmStyle.warmWhiteLine
+        stem.isHidden = true
+        foot.isHidden = true
+        addSubview(foot)
         addSubview(dot)
+        addSubview(stem)
         addSubview(photo)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ marker: FilmMarker, photo image: UIImage?) {
+    /// `standing`: how wide the photo is and how far its middle stands above its place (`TripFlight.standing(lift:)`).
+    func show(_ marker: FilmMarker, photo image: UIImage?, standing: (side: Double, rise: Double)) {
         dot.isHidden = marker.kind != .dot
         photo.isHidden = marker.kind != .photo
         photo.image = image
         alpha = CGFloat(marker.opacity)
+        // Fable's idea 9: from its place up onto a fine stem, a soft shadow left at its foot.
+        let place = CGPoint(x: bounds.midX, y: bounds.midY)
+        let side = CGFloat(standing.side), rise = CGFloat(standing.rise)
+        photo.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        photo.center = CGPoint(x: place.x, y: place.y - rise)
+        photo.layer.cornerRadius = side / 2
+        let up = marker.kind == .photo && marker.lift > 0
+        let lower = place.y - rise + side / 2
+        stem.isHidden = !up || lower > place.y - 1
+        stem.frame = CGRect(x: place.x - Self.stemWidth / 2, y: lower, width: Self.stemWidth, height: max(place.y - lower, 0))
+        foot.isHidden = !up
+        foot.alpha = CGFloat(min(max(marker.lift, 0), 1))
+        foot.center = CGPoint(x: place.x, y: place.y + 1)
     }
+
+    /// Where the photo is, in this view's points.
+    var photoFrame: CGRect { photo.frame }
+
+    static let stemWidth: CGFloat = 1.5
+
+    /// The soft shadow at the foot of the stem: a flat dark ellipse fading out to its edge.
+    private static let footImage: UIImage = {
+        let size = CGSize(width: 22, height: 8)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let cg = context.cgContext
+            cg.scaleBy(x: 1, y: size.height / size.width)
+            let colors = [UIColor.black.withAlphaComponent(0.5).cgColor, UIColor.black.withAlphaComponent(0).cgColor] as CFArray
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) else { return }
+            let center = CGPoint(x: size.width / 2, y: size.width / 2)
+            cg.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.width / 2, options: [])
+        }
+    }()
 }
 
 /// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).

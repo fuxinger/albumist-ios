@@ -20,25 +20,25 @@ extension TripFlight {
         var fits = true
     }
 
-    /// The whole trip north up in the upper part of the screen, tilted in 3D, big: home only when the trip with home is
-    /// at most `finaleHomeFactor` farther away (else the way home leaves the picture).
-    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens) -> Finale {
+    /// The whole trip north up in the upper part of the screen (`band`), tilted in 3D, big: home only when the trip with
+    /// home is at most `finaleHomeFactor` farther away (else the way home leaves the picture).
+    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, band: Band = finaleBand) -> Finale {
         let points = stops.map(\.coordinate)
-        let trip = finaleFraming(points, lens: lens)
+        let trip = finaleFraming(points, lens: lens, band: band)
         if let home {
-            var withHome = finaleFraming(points + [home], lens: lens)
+            var withHome = finaleFraming(points + [home], lens: lens, band: band)
             withHome.showsHome = true
             if withHome.fits, withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
         }
         return trip
     }
 
-    /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
+    /// `points` in `band` (`finaleBand`), with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
     /// trip's middle when no picture up to `farthestFinaleDistance` has them all in the band.
-    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> Finale {
+    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens, band: Band = finaleBand) -> Finale {
         let center = GeoMath.centroid(points) ?? points[0]
         func framed(_ pitch: Double) -> View? {
-            framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance,
+            framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: band, smallest: smallestFinaleDistance,
                             farthest: farthestFinaleDistance), lens: lens)
         }
         var pitch = finalePitchNear

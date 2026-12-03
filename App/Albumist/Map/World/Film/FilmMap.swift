@@ -118,7 +118,8 @@ final class FilmMap: NSObject {
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
             markers[index] = marker
-            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index])
+            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index],
+                                                                  standing: flight.standing(lift: marker.lift))
         }
         if let house, frame.house != houseOpacity {
             houseOpacity = frame.house
@@ -236,7 +237,8 @@ final class FilmMap: NSObject {
     /// The round photo of a stop came (`FilmPictures`): its marker shows it from now on.
     func photoArrived(_ index: Int) {
         guard stops.indices.contains(index) else { return }
-        (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index])
+        (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
+                                                              standing: flight.standing(lift: markers[index].lift))
     }
 
     func end() {
@@ -308,10 +310,60 @@ extension FilmMap {
             let center = ends[landing.stop] ?? point(ofStop: landing.stop).map { CGPoint(x: $0.x + offset.x, y: $0.y + offset.y) }
             if let center { ring = (center, shape.radius, shape.opacity) }
         }
-        light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring)
+        // Fable's idea 9: the light running along the whole line at the end, a bright stretch behind it; from then on the
+        // line keeps off the stops' photos, which spring up on their stems.
+        let run = frame.run.map { going in
+            FilmLightRun(bright: stretch(from: going.middle, to: going.head, camera: camera, now: now).map { $0.map(cg) },
+                         faint: stretch(from: going.tail, to: going.middle, camera: camera, now: now).map { $0.map(cg) },
+                         head: runPoint(going.head, camera: camera, now: now).map(cg), light: going.light)
+        }
+        let photos = flight.runTime.map { time >= $0.lowerBound } == true ? photoFrames() : []
+        light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run, photos: photos)
         #if DEBUG
         noteLight(frame, camera: camera, drawn: !solid.isEmpty || !fading.isEmpty, head: head, read: read, points: points, since: started)
+        if let run { lightHead = run.head }
         #endif
+    }
+
+    /// The line from `a` to `b` (`a` first along the way) as the map now draws its ground, in the pieces on the screen.
+    private func stretch(from a: FilmRun.Spot, to b: FilmRun.Spot, camera: FilmCamera, now: Double) -> [[FilmLightTrace.Point]] {
+        guard a.leg <= b.leg else { return [] }
+        let width = Double(view.bounds.width), height = Double(view.bounds.height)
+        var pieces: [[FilmLightTrace.Point]] = []
+        for index in a.leg...b.leg where flight.route.legs.indices.contains(index) && index < supports.shares.count {
+            let start = index == a.leg ? a.along : 0, end = index == b.leg ? b.along : 1
+            guard end >= start else { continue }
+            let leg = flight.route.legs[index], shares = supports.shares[index]
+            let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
+            var spots = [spot(leg.point(along: start), lift: FilmLight.lift(at: start, lifts: lifts, shares: shares), share: start, camera: camera)]
+            for (marker, share) in shares.enumerated() where share > start && share < end {
+                spots.append(spot(leg.point(along: share), lift: lifts[marker], share: share, camera: camera))
+            }
+            if end > start {
+                spots.append(spot(leg.point(along: end), lift: FilmLight.lift(at: end, lifts: lifts, shares: shares), share: end, camera: camera))
+            }
+            pieces += FilmLightTrace.runs(spots, width: width, height: height).map(\.points)
+        }
+        return pieces
+    }
+
+    /// Where the map draws the place `at` on the line now (nil behind the camera).
+    private func runPoint(_ at: FilmRun.Spot, camera: FilmCamera, now: Double) -> FilmLightTrace.Point? {
+        guard flight.route.legs.indices.contains(at.leg), at.leg < supports.shares.count else { return nil }
+        let shares = supports.shares[at.leg]
+        let lifts = FilmLight.lifted(supports.freshLifts(at.leg, now: now), shares: shares)
+        return spot(flight.route.legs[at.leg].point(along: at.along), lift: FilmLight.lift(at: at.along, lifts: lifts, shares: shares),
+                    share: at.along, camera: camera)
+    }
+
+    /// Where the stops' photos are on the screen, in the light's points (Fable's idea 9: the line keeps off them).
+    private func photoFrames() -> [CGRect] {
+        stops.indices.compactMap { index in
+            guard markers[index].kind == .photo, markers[index].opacity > 0.3,
+                  let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else { return nil }
+            let clearance = CGFloat(FilmLight.photoClearance)
+            return light.convert(marker.photoFrame, from: marker).insetBy(dx: -clearance, dy: -clearance)
+        }
     }
 
     /// Where the map draws the ground at `coordinate` now: `lift` points off where its coordinate alone lands. Nil behind
@@ -327,7 +379,10 @@ extension FilmMap {
     private func markerRadius(_ stop: Int?, frame: FilmFrame) -> Double {
         guard let stop else { return houseOpacity > 0.3 ? 12 : 0 }
         guard frame.markers.indices.contains(stop), frame.markers[stop].opacity > 0.3 else { return 0 }
-        return frame.markers[stop].kind == .photo ? Double(FilmPictures.roundSide) / 2 + 1 : 7
+        guard frame.markers[stop].kind == .photo else { return 7 }
+        // Standing up on its stem (Fable's idea 9) the photo leaves its place: the line reaches on to the stem's foot.
+        let up = min(max(frame.markers[stop].lift, 0), 1)
+        return (Double(FilmPictures.roundSide) / 2 + 1) * (1 - up) + 2 * up
     }
 
     #if DEBUG
@@ -355,7 +410,7 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmStopView.reuse) as? FilmStopView
                 ?? FilmStopView(annotation: stop, reuseIdentifier: FilmStopView.reuse)
             view.annotation = stop
-            view.show(markers[stop.index], photo: pictures.round[stop.index])
+            view.show(markers[stop.index], photo: pictures.round[stop.index], standing: flight.standing(lift: markers[stop.index].lift))
             return view
         case is FilmSupportAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmSupportView.reuse)

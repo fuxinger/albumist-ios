@@ -33,6 +33,11 @@ public struct FilmFrame: Sendable {
     public var second: FilmSecondPhoto?
     /// Beginning A's paper while it shows (Fable's idea 7, `FilmOpening.signature`).
     public var opening: FilmOpeningFrame?
+    /// The light running along the whole line at the end (Fable's idea 9, `FilmEnding.lightRun`).
+    public var run: FilmRun?
+    /// The closing titles' three lines (the time, the name, the numbers), each from 0 to 1 within `endCard`: one after
+    /// the other in Fable's idea 9, else all with the card.
+    public var endRows: [Double] = [1, 1, 1]
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.
@@ -46,10 +51,14 @@ public struct FilmMarker: Hashable, Sendable {
 
     public var kind: Kind
     public var opacity: Double
+    /// Its small photo standing up on a fine stem (Fable's idea 9, `TripFlight.lift(_:at:)`): 0 lying in its place,
+    /// 1 standing, a little over 1 as it springs.
+    public var lift: Double
 
-    public init(kind: Kind, opacity: Double) {
+    public init(kind: Kind, opacity: Double, lift: Double = 0) {
         self.kind = kind
         self.opacity = opacity
+        self.lift = lift
     }
 }
 

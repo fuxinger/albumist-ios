@@ -17090,6 +17090,16 @@
           }
         }
       }
+    },
+    "Album ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Album"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

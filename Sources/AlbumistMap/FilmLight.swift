@@ -158,6 +158,13 @@ public enum FilmLight {
     /// edge: the blind critique of 3.12.2026 found the earlier one (3.6 points of black at 35 % between two flat bands)
     /// made the line look like a rail with dark sides, not like light.
     public static let glowBands: [(width: Double, opacity: Double)] = [(18, 0.045), (13, 0.09), (9, 0.17), (5, 0.24)]
+    /// The light running along the whole line at the end (Fable's idea 9, `FilmRun`): the bright stretch behind it glows
+    /// this much stronger than the line, its core this wide (points), its older half at this share.
+    public static let runGlow = 2.4
+    public static let runCore = 3.0
+    public static let runFaint = 0.45
+    /// From the light run on the line keeps this far off the stops' photos (points).
+    public static let photoClearance = 1.5
 
     /// The ring of light where the line's end reaches a stop (Schritt 4: „Bei der Landung trifft der Punkt den Ort,
     /// ein Lichtring geht auf“): it opens from the stop's dot and fades in `ringSeconds`.

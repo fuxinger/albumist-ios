@@ -69,8 +69,11 @@ struct FilmTitleCard: View {
 private struct FilmTitleLines: View {
     let name: String
     let when: String?
+    /// The time's and the name's share shown (the closing titles of Fable's idea 9 bring them one after the other).
+    var rows: [Double] = [1, 1]
 
     var body: some View {
+        let time = rows.first ?? 1, named = rows.count > 1 ? rows[1] : 1
         VStack(alignment: .leading, spacing: 6) {
             if let when {
                 Text(verbatim: when)
@@ -79,12 +82,16 @@ private struct FilmTitleLines: View {
                     .tracking(1.2)
                     .foregroundStyle(FilmStyle.warm)
                     .lineLimit(2)
+                    .opacity(time)
+                    .offset(y: FilmEndCard.rising(time))
             }
             Text(verbatim: name)
                 .font(.largeTitle.weight(.bold))
                 .foregroundStyle(FilmStyle.warmWhite)
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
+                .opacity(named)
+                .offset(y: FilmEndCard.rising(named))
         }
     }
 }
@@ -179,8 +186,8 @@ struct FilmClosingTitles: View {
 
     var body: some View {
         if player.endCard > 0 {
-            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, onClose: onClose,
-                        onAgain: onAgain)
+            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, rows: player.endRows,
+                        album: player.flight.ending == .lightRun, onClose: onClose, onAgain: onAgain)
                 .opacity(player.endCard)
         }
     }
@@ -198,6 +205,11 @@ struct FilmEndCard: View {
     let when: String
     let facts: FilmFacts
     let buttons: Double
+    /// The three lines (the time, the name, the numbers), each 0 ... 1: one after the other in Fable's idea 9 (`FilmEnding`).
+    var rows: [Double] = [1, 1, 1]
+    /// Fable's idea 9: „Album ansehen“ over „Nochmal“ and „Fertig“. In the film demo it only shows; it opens the trip's
+    /// album once A97 (Album am Filmende) is drafted and decided.
+    var album = false
     let onClose: () -> Void
     let onAgain: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -213,8 +225,10 @@ struct FilmEndCard: View {
         // down, so the words never stand under them, even when the card fills the screen.
         let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120
         let words = VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-            FilmTitleLines(name: parts.name, when: parts.when)
+            FilmTitleLines(name: parts.name, when: parts.when, rows: Array(rows.prefix(2)))
             FilmFactsRow(facts: facts, counted: true)
+                .opacity(rows.count > 2 ? rows[2] : 1)
+                .offset(y: Self.rising(rows.count > 2 ? rows[2] : 1))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -228,14 +242,17 @@ struct FilmEndCard: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(onAppear: true)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Spacing.s) {
-                    again
-                    done
-                }
-                VStack(spacing: Theme.Spacing.s) {
-                    again
-                    done
+            VStack(spacing: Theme.Spacing.s) {
+                if album { albumButton }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
+                    VStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
                 }
             }
             .padding(.top, Theme.Spacing.s)
@@ -272,14 +289,37 @@ struct FilmEndCard: View {
         .accessibilityIdentifier("worldmap.film.again")
     }
 
-    private var done: some View {
-        Button(action: onClose) {
-            Text("Fertig").foregroundStyle(.black).frame(maxWidth: .infinity)
+    @ViewBuilder private var done: some View {
+        // With „Album ansehen“ above it, that is the one prominent button.
+        if album {
+            Button(action: onClose) {
+                Text("Fertig").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityIdentifier("worldmap.film.done")
+        } else {
+            Button(action: onClose) {
+                Text("Fertig").foregroundStyle(.black).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityIdentifier("worldmap.film.done")
+        }
+    }
+
+    /// Fable's idea 9: the trip's album as the next step. In the film demo it does nothing yet (A97 comes first as a draft).
+    private var albumButton: some View {
+        Button {} label: {
+            Text("Album ansehen").foregroundStyle(.black).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         .tint(FilmStyle.warmWhite)
-        .accessibilityIdentifier("worldmap.film.done")
+        .accessibilityIdentifier("worldmap.film.album")
     }
+
+    /// Each line of the closing titles comes in rising a little, as the trip's name does in beginning A.
+    static func rising(_ shown: Double) -> CGFloat { CGFloat(8 * (1 - shown)) }
 }
 
 /// The dark band behind the closing titles: it fades in smoothly over `fade` above the words, stays whole behind them and

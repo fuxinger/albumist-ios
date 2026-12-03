@@ -57,11 +57,16 @@ public struct FilmPaperRoute: Hashable, Sendable {
     /// The place on the ground of each point: the app draws the paper where Apple's map shows these places
     /// (`placed(_:)`), not where the film's own lens has them.
     public let coordinates: [GeoCoordinate]
+    /// Where each point lies on the film's route (`TripFlight.route`: its leg and the share of the leg): the app draws
+    /// it where the map draws its own line there, off the coordinate alone by what the markers along the leg tell
+    /// (`FilmLight.lift(at:lifts:shares:)`).
+    public let spots: [FilmRun.Spot]
 
-    public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = []) {
+    public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = [], spots: [FilmRun.Spot] = []) {
         self.points = points
         self.stops = stops
         self.coordinates = coordinates
+        self.spots = spots
         var lengths: [Double] = []
         var length = 0.0
         for (index, point) in points.enumerated() {
@@ -80,7 +85,23 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public func placed(_ points: [Point]) -> FilmPaperRoute? {
         guard points.count == self.points.count, points.count == coordinates.count,
               points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
-        return FilmPaperRoute(points: points, stops: stops, coordinates: coordinates)
+        return FilmPaperRoute(points: points, stops: stops, coordinates: coordinates, spots: spots)
+    }
+
+    /// How far the farthest point of this route lies from the same point of `other`, in points (infinitely far when
+    /// they do not have the same points).
+    public func farthest(from other: FilmPaperRoute) -> Double {
+        guard points.count == other.points.count else { return .infinity }
+        return zip(points, other.points).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+    }
+
+    /// `share` of the way from this route to `other` (0 ... 1), point by point; `other` itself when they do not have the
+    /// same points.
+    public func blended(to other: FilmPaperRoute, _ share: Double) -> FilmPaperRoute {
+        let k = min(max(share, 0), 1)
+        guard k < 1, points.count == other.points.count else { return other }
+        let points = zip(points, other.points).map { a, b in Point(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
+        return FilmPaperRoute(points: points, stops: other.stops, coordinates: other.coordinates, spots: other.spots)
     }
 
     /// The line drawn when `share` of its length is: its points up to the light's point, which is the last.
@@ -107,6 +128,38 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public func reached(_ share: Double) -> Int {
         let length = min(max(share, 0), 1) * total
         return stops.filter { lengths[$0] <= length + 1e-9 }.count
+    }
+}
+
+/// How the paper's line moves when the app places it where Apple's map draws the route (`FilmMap`) after it showed
+/// where the film's own lens has it: it glides there in `seconds`, never jumps; the first route shows at once.
+public struct FilmPaperGlide: Sendable {
+    public static let seconds = 0.3
+
+    private var from: FilmPaperRoute?
+    private var target: FilmPaperRoute?
+    private var since = 0.0
+    /// The route drawn last.
+    public private(set) var shown: FilmPaperRoute?
+
+    public init() {}
+
+    /// The route to draw at `now` (seconds), on the way to `next`: from the one shown when `next` came, smoothly.
+    public mutating func route(to next: FilmPaperRoute, now: Double) -> FilmPaperRoute {
+        if next != target {
+            from = shown
+            target = next
+            since = now
+        }
+        guard let start = from else {
+            shown = next
+            return next
+        }
+        let share = FlightPace.smoothstep((now - since) / Self.seconds)
+        if share >= 1 { from = nil }
+        let route = start.blended(to: next, share)
+        shown = route
+        return route
     }
 }
 
@@ -169,17 +222,20 @@ extension TripFlight {
         guard let start = stops.first, let first = point(start.coordinate) else { return nil }
         var points = [first]
         var places = [start.coordinate]
+        var spots = [FilmRun.Spot(leg: 0, along: 0)]
         var indices = [0]
-        for leg in route.legs.prefix(stops.count - 1) {
+        for (index, leg) in route.legs.prefix(stops.count - 1).enumerated() {
             for piece in 1...paperPieces {
-                let place = leg.point(along: Double(piece) / Double(paperPieces))
+                let along = Double(piece) / Double(paperPieces)
+                let place = leg.point(along: along)
                 guard let next = point(place) else { continue }
                 points.append(next)
                 places.append(place)
+                spots.append(FilmRun.Spot(leg: index, along: along))
             }
             indices.append(points.count - 1)
         }
-        return FilmPaperRoute(points: points, stops: indices, coordinates: places)
+        return FilmPaperRoute(points: points, stops: indices, coordinates: places, spots: spots)
     }
 
     /// Where the light draws the route (the film's times): while the hidden map still loads, the film runs slower there

@@ -51,8 +51,14 @@ final class FilmMap: NSObject {
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
-    /// the window's points: nil until the map has that camera.
+    /// the window's points: nil until the map has shown that camera a moment (`placePaper`).
     private(set) var paperRoute: FilmPaperRoute?
+    /// Until then, the route as the frame before found it, which the next frame must find again.
+    private var paperFound: FilmPaperRoute?
+    /// The paper's route counts once the map has had the paper's camera this long (seconds) and two frames in a row find
+    /// every point within `paperSteady` points of the same place.
+    static let paperAfterMove = 0.1
+    static let paperSteady = 0.5
     /// Whether the map is loading its data (from `mapViewWillStartLoadingMap` until it finished or failed), and how
     /// often loading failed: for the diagnostic report (`FilmMeasurement`), what may show grey on the iPhone.
     private(set) var isLoading = false
@@ -116,13 +122,11 @@ final class FilmMap: NSObject {
         let now = CACurrentMediaTime()
         let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
         if next >= 0 { supports.read(legs: Array(0...next), in: view, now: now) }
-        show(camera)
         // Fable's beginning A: „Die Linie bleibt stehen und liegt genau auf der Karte“. The paper draws the route where
-        // this map draws it under the paper's camera, which it has from the film's first picture on.
-        if paperRoute == nil, frame.opening != nil, let paper = flight.paperRoute, let overview = flight.paperCamera,
-           Self.near(camera, overview) {
-            paperRoute = place(paper)
-        }
+        // this map draws its own line under the paper's camera, which it has from the film's first picture on: measured
+        // under the camera it has now, before it moves.
+        if paperRoute == nil, frame.opening != nil { placePaper(now: now) }
+        show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
@@ -173,12 +177,48 @@ final class FilmMap: NSObject {
             && abs(FilmCamera.turn(from: a.heading, to: b.heading)) < 0.01
     }
 
-    /// `route` where this map draws its places now, in the window's points (the paper covers the window).
-    private func place(_ route: FilmPaperRoute) -> FilmPaperRoute? {
-        route.placed(route.coordinates.map { ground in
-            let point = view.convert(CLLocationCoordinate2D(latitude: ground.latitude, longitude: ground.longitude), toPointTo: nil)
-            return FilmPaperRoute.Point(x: Double(point.x), y: Double(point.y))
-        })
+    /// Places beginning A's route where this map draws it (`paperRoute`), once the map has shown the paper's camera
+    /// `paperAfterMove` and the frame before found the same. Where the map draws a coordinate is not where it says it
+    /// does (`MKMapView.convert`): its markers stood 6 points lower in Tuscany and 25 points off at Copenhagen (Mac run
+    /// 47172980121, FILM_OPENING), on its ground; its own line goes through them (`spot`), and so does the paper's.
+    private func placePaper(now: Double) {
+        guard let paper = flight.paperRoute, let overview = flight.paperCamera, let shown = shownCamera, Self.near(shown, overview),
+              now - movedAt >= Self.paperAfterMove, let placed = place(paper, camera: shown) else {
+            paperFound = nil
+            return
+        }
+        if let found = paperFound, found.farthest(from: placed) <= Self.paperSteady {
+            paperRoute = placed
+            paperFound = nil
+        } else {
+            paperFound = placed
+        }
+    }
+
+    /// `route` where this map draws its line under `camera` (the one it has now), in the window's points (the paper
+    /// covers the window): each place's lift drawn out between the markers along its leg, as for the map's own line
+    /// (`spot`). Nil while the map shows any of those markers nowhere or far off.
+    private func place(_ route: FilmPaperRoute, camera: FilmCamera) -> FilmPaperRoute? {
+        let largest = Double(view.bounds.height) * FilmLight.largestLift
+        var lifts: [Int: [FilmLight.Lift]] = [:]
+        var points: [FilmPaperRoute.Point] = []
+        points.reserveCapacity(route.spots.count)
+        for at in route.spots {
+            guard flight.route.legs.indices.contains(at.leg), supports.shares.indices.contains(at.leg) else { return nil }
+            if lifts[at.leg] == nil {
+                let measured = supports.liftsNow(at.leg, in: view).compactMap { $0 }
+                guard measured.count == supports.shares[at.leg].count, measured.allSatisfy({ hypot($0.x, $0.y) <= largest }) else { return nil }
+                lifts[at.leg] = measured
+            }
+            guard let legLifts = lifts[at.leg] else { return nil }
+            let lift = FilmLight.lift(at: at.along, lifts: legLifts, shares: supports.shares[at.leg])
+            guard let point = spot(flight.route.legs[at.leg].point(along: at.along), lift: lift, share: at.along, camera: camera) else {
+                return nil
+            }
+            let window = view.convert(CGPoint(x: point.x, y: point.y), to: nil)
+            points.append(FilmPaperRoute.Point(x: Double(window.x), y: Double(window.y)))
+        }
+        return route.placed(points)
     }
 
     /// Where the map draws stop `index` now, in the map's points: the middle of its marker, so the photo grows out of

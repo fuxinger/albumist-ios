@@ -128,6 +128,63 @@ struct TripFlightOpeningTests {
         #expect(TripFlight(stops: Self.trips[trip], home: nil, calm: true, opening: .signature).paperCamera == nil)
     }
 
+    @Test("Each point of the paper knows its place on the film's route, so the app draws it where the map draws its own line",
+          arguments: trips.indices)
+    func paperKnowsItsSpots(trip: Int) throws {
+        let flight = Self.film(Self.trips[trip])
+        let paper = try #require(flight.paperRoute)
+        #expect(paper.spots.count == paper.points.count)
+        for (spot, place) in zip(paper.spots, paper.coordinates) {
+            try #require(flight.route.legs.indices.contains(spot.leg))
+            #expect(flight.route.legs[spot.leg].point(along: spot.along) == place)
+        }
+        // The first stop at the start of the first leg, every other at the end of the leg before it; in order, never back.
+        for (stop, index) in paper.stops.enumerated() {
+            #expect(paper.spots[index] == (stop == 0 ? FilmRun.Spot(leg: 0, along: 0) : FilmRun.Spot(leg: stop - 1, along: 1)))
+        }
+        for (a, b) in zip(paper.spots, paper.spots.dropFirst()) {
+            #expect(b.leg > a.leg || (b.leg == a.leg && b.along > a.along))
+        }
+        // Placed where the map draws it (Mac run 47172980121: its markers 6.4 points lower), the route keeps them.
+        let placed = try #require(paper.placed(paper.points.map { FilmPaperRoute.Point(x: $0.x + 0.4, y: $0.y + 6.4) }))
+        #expect(placed.spots == paper.spots)
+        #expect(abs(placed.farthest(from: paper) - hypot(0.4, 6.4)) < 1e-9)
+        #expect(paper.farthest(from: FilmPaperRoute(points: [], stops: [])) == .infinity)
+    }
+
+    @Test("Placed on the map once the light has begun, the paper's line glides there in 0.3 s, never jumps; the first shows at once")
+    func paperLineGlides() throws {
+        let lens = try #require(Self.film().paperRoute)
+        let map = try #require(lens.placed(lens.points.map { FilmPaperRoute.Point(x: $0.x + 0.4, y: $0.y + 6.4) }))
+        var glide = FilmPaperGlide()
+        #expect(glide.route(to: lens, now: 10) == lens)
+        #expect(glide.route(to: lens, now: 10.5) == lens)
+        // The map's route comes: from where the line is, at most a point a frame (60 frames a second), there after 0.3 s.
+        var last = lens
+        var largest = 0.0
+        for frame in 0...30 {
+            let shown = glide.route(to: map, now: 11 + Double(frame) / 60)
+            largest = max(largest, shown.farthest(from: last))
+            last = shown
+        }
+        #expect(last == map && largest < 1)
+        // Halfway through the glide, halfway there; a new route then goes on from there, never back to the start.
+        var again = FilmPaperGlide()
+        _ = again.route(to: lens, now: 0)
+        _ = again.route(to: map, now: 1)
+        let middle = again.route(to: map, now: 1 + FilmPaperGlide.seconds / 2)
+        #expect(abs(middle.farthest(from: lens) - map.farthest(from: lens) / 2) < 1e-9)
+        let other = try #require(lens.placed(lens.points.map { FilmPaperRoute.Point(x: $0.x - 2, y: $0.y + 8) }))
+        #expect(again.route(to: other, now: 1 + FilmPaperGlide.seconds / 2) == middle)
+        #expect(again.route(to: other, now: 1 + FilmPaperGlide.seconds) != other)
+        #expect(again.route(to: other, now: 1 + FilmPaperGlide.seconds * 2) == other)
+        // Blended: the points on the way, the stops, places and spots of the route it goes to.
+        let half = lens.blended(to: map, 0.5)
+        #expect(half.stops == map.stops && half.coordinates == map.coordinates && half.spots == map.spots)
+        #expect(lens.blended(to: map, 0) == lens && lens.blended(to: map, 1) == map)
+        #expect(lens.blended(to: FilmPaperRoute(points: [], stops: []), 0.5).points.isEmpty)
+    }
+
     @Test("The places count from 1 up to the last stop exactly as the light reaches each, never back")
     func placesCountUp() throws {
         let flight = Self.film()

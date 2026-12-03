@@ -55,9 +55,11 @@ final class FilmPlayer {
     private(set) var veil = 0.0
     private(set) var jumpLine: FilmJumpLine?
     /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
-    /// (`FilmMap.paperRoute`; the film's own view of it until the map has the paper's camera).
+    /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
+    /// `FilmPaperGlide`).
     private(set) var opening: FilmOpeningFrame?
     private(set) var paperRoute: FilmPaperRoute?
+    @ObservationIgnored private var paperGlide = FilmPaperGlide()
     private(set) var isRunning = true
     private(set) var isFinished = false
     /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
@@ -88,7 +90,7 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
-                                              pops: 0)
+                                              pops: 0, placed: false)
     /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
     @ObservationIgnored private var noteNow = 0.0
     @ObservationIgnored private var drawingSince: Double?
@@ -380,7 +382,10 @@ final class FilmPlayer {
         if veil != frame.veil { veil = frame.veil }
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
         if opening != frame.opening { opening = frame.opening }
-        if frame.opening != nil, let route = map.paperRoute ?? flight.paperRoute, route != paperRoute { paperRoute = route }
+        if frame.opening != nil, let route = map.paperRoute ?? flight.paperRoute {
+            let shown = paperGlide.route(to: route, now: screenTime ?? 0)
+            if shown != paperRoute { paperRoute = shown }
+        }
         speakJump(frame.jumpLine)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
@@ -511,6 +516,12 @@ extension FilmPlayer {
     /// Where the map draws the stops as beginning A's paper begins to go (from where the paper's line has them), and where
     /// the light is as each photo springs up at the end (Fable's idea 9: at its stop, if all goes well).
     fileprivate func notePlaces(_ frame: FilmFrame, time: Double, t: String, log: @MainActor (String) -> Void) {
+        // When the paper's line came to lie where the map draws the route, and how far it moved from the film's own view.
+        if !logged.placed, let placed = map.paperRoute, let lens = flight.paperRoute {
+            logged.placed = true
+            let drawn = frame.opening.map { String(format: "%.2f", $0.drawn) } ?? "none"
+            log(String(format: "FILM_PAPER_PLACED t=%@ drawn=%@ moved=%.1f", t, drawn, placed.farthest(from: lens)))
+        }
         if let opening = frame.opening, opening.paper < 1, !logged.opening, let route = paperRoute {
             logged.opening = true
             log(String(format: "FILM_PAPER t=%@ placed=%d", t, map.paperRoute == nil ? 0 : 1))

@@ -51,6 +51,25 @@ enum FilmTexts {
         return value.formatted() + "\u{00A0}m"
     }
 
+    /// Beginning A's line at the top of the paper (Fable's idea 7: „SEPTEMBER 2026 · 9 TAGE“): the trip's time, if the
+    /// name does not say it, and its days.
+    static func openingTop(when: String?, days: Int) -> String {
+        let count = factNumber(.days, days) + " " + factWord(.days, days)
+        guard let when, !when.isEmpty else { return count }
+        return when + " · " + count
+    }
+
+    /// „312 Fotos“ under the trip's name in beginning A.
+    static func photos(_ count: Int) -> String {
+        factNumber(.photos, count) + " " + factWord(.photos, count)
+    }
+
+    /// Beginning A's personal line (Fable's idea 7: „Dein längster Tag: 87 Fotos“), when the trip's numbers give one
+    /// (`FilmFacts.busiestDay`). The count grouped like every count of photos (`photos(_:)`: „1.204 Fotos“).
+    static func personal(_ facts: FilmFacts) -> String? {
+        facts.busiestDay.map { String(localized: "Dein längster Tag: \(photos($0))") }
+    }
+
     /// What VoiceOver says for the title card and the closing titles: "Toskana, September 2026, 6 Tage, 3 Orte, 184 Fotos".
     static func spokenTitle(name: String, when: String?, facts: FilmFacts) -> String {
         var parts = [name]

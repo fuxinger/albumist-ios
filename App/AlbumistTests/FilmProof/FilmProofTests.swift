@@ -18,7 +18,9 @@ final class FilmProofTests: XCTestCase {
     static let demoHome = GeoCoordinate(latitude: 41.9028, longitude: 12.4964)
     static let title = "Toskana"
     static let when = "September 2025"
-    static let facts = FilmFacts(days: 9, places: 6, photos: 312)
+    /// Fable's own numbers for beginning A („SEPTEMBER 2026 · 9 TAGE“, „Orte“ 1 to 6, „312 Fotos“, „Dein längster Tag: 87
+    /// Fotos“); the title card shows no longest day.
+    static let facts = FilmFacts(days: 9, places: 6, photos: 312, busiestDay: 87)
 
     /// The six places, in the order of the trip (about 120 km in all, no mountains): Montepulciano, San Quirico d'Orcia
     /// (14 km), Montalcino (10 km), Siena (32 km), San Gimignano (29 km), Florenz (38 km).
@@ -62,15 +64,17 @@ final class FilmProofTests: XCTestCase {
 
     /// Fable's idea 1 „Lichtlinie über der Karte“ with idea 2 (Fuchs 3.12.2026: one idea finished at a time): the same
     /// trip, the line now a layer of its own over the map, held on it by invisible markers along the way.
+    /// Since Fuchs 3.12.2026, 16:31 („Erst den Anfang für alle. Dann das Ende für alle. Also für die bereits erstellten“)
+    /// the four delivered films begin with Fable's beginning A (idea 7, `FilmOpening.signature`).
     func testLightLine() async throws {
-        try await playSlowly(label: "lichtlinie")
+        try await playSlowly(label: "lichtlinie-a", opening: .signature)
     }
 
     /// The same on Apple's drawn map (Fable, Schritt 8: „im selben Zug der Vergleich mit der gezeichneten Karte“).
     func testLightLineDrawn() async throws {
         FilmMap.drawnForProof = true
         defer { FilmMap.drawnForProof = false }
-        try await playSlowly(label: "lichtlinie-karte")
+        try await playSlowly(label: "lichtlinie-karte-a", opening: .signature)
     }
 
     /// Fable's idea 4 „Das Foto blüht in zwei Takten auf“ (Fuchs 3.12.2026, 09:56: „Gleich Idee 4 bauen“): the same
@@ -85,7 +89,7 @@ final class FilmProofTests: XCTestCase {
     }
 
     func testBloomTwoBeats() async throws {
-        try await playSlowly(label: "bluete-zwei-takte", bloom: .twoBeats)
+        try await playSlowly(label: "bluete-zwei-takte-a", bloom: .twoBeats, opening: .signature)
     }
 
     /// Fable's idea 5 „Zwei Fotos versetzt“ on top of two beats (Fuchs 3.12.2026, 15:48 picked two beats, 15:51 „Bau 5,6,7“).
@@ -163,14 +167,15 @@ final class FilmProofTests: XCTestCase {
     func testTimeJump() async throws {
         let photos = ["kopenhagen", "paris"].map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 2, "The photos next to this file could not be read")
-        let request = FilmRequest(title: "Kopenhagen und Paris", when: "Mai 2025", facts: FilmFacts(days: 5, places: 2, photos: 146),
-                                  stops: Self.farTrip, home: nil,
+        var request = FilmRequest(title: "Kopenhagen und Paris", when: "Mai 2025",
+                                  facts: FilmFacts(days: 5, places: 2, photos: 146, busiestDay: 48), stops: Self.farTrip, home: nil,
                                   captions: [FilmPlayer.Caption(place: "Kopenhagen", detail: "Tag 1 · 9. Mai"),
                                              FilmPlayer.Caption(place: "Paris", detail: "Tag 3 · 11. Mai")],
                                   given: photos, days: [1, 3])
+        request.opening = .signature
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
-        try await play(request, label: "zeitsprung", clock: true)
+        try await play(request, label: "zeitsprung-a", clock: true)
     }
 
     static let farTrip = [
@@ -208,7 +213,7 @@ final class FilmProofTests: XCTestCase {
     static let slowly = 0.5
 
     private func playSlowly(label: String, bloom: PhotoBloom = .build58, pairs: [Int: PhotoPair] = [:],
-                            givenSeconds: [Int: UIImage] = [:]) async throws {
+                            givenSeconds: [Int: UIImage] = [:], opening: FilmOpening = .titleCard) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
@@ -216,6 +221,7 @@ final class FilmProofTests: XCTestCase {
         request.bloom = bloom
         request.pairs = pairs
         request.givenSeconds = givenSeconds
+        request.opening = opening
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true)
@@ -316,7 +322,7 @@ struct FilmProofSlate: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { context in
-            Text("\(label)  \(String(format: "%.1f", context.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 100)))")
+            Text(verbatim: "\(label)  \(String(format: "%.1f", context.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 100)))")
                 .font(.system(size: 15, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white)
         }

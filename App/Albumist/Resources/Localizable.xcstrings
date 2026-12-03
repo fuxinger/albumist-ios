@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Am nächsten Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The next day"
+          }
+        }
+      }
+    },
+    "Am selben Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same day"
+          }
+        }
+      }
+    },
+    "%@ Tage später" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days later"
+          }
+        }
+      }
+    },
     "%@ und darin %@" : {
       "localizations" : {
         "en" : {
@@ -17047,6 +17077,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Dein längster Tag: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your longest day: %@"
           }
         }
       }

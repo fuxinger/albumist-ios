@@ -52,6 +52,8 @@ final class FilmPlayer {
     /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
     private(set) var veil = 0.0
     private(set) var jumpLine: FilmJumpLine?
+    /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`).
+    private(set) var opening: FilmOpeningFrame?
     private(set) var isRunning = true
     private(set) var isFinished = false
     /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
@@ -81,7 +83,10 @@ final class FilmPlayer {
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1)
+    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false)
+    /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
+    @ObservationIgnored private var noteNow = 0.0
+    @ObservationIgnored private var drawingSince: Double?
     /// The Mac proof plays the film at this share of the screen's pace, so the simulator's recording keeps up (it left out
     /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
     /// picture, by which the recording is set back to the film's own pace.
@@ -192,6 +197,7 @@ final class FilmPlayer {
         show(frame, screenTime: now)
         #if DEBUG
         onFrame?(playback.time)
+        noteNow = now
         if let log {
             note(frame, time: playback.time, log: log)
             noteFollow(focus, log: log)
@@ -253,6 +259,26 @@ final class FilmPlayer {
                 log(String(format: "FILM_JUMP jump=%ld from=%ld to=%ld km=%.0f start=%.2f cut=%.2f reveal=%.2f end=%.2f words=%@", index,
                            jump.from, jump.to, jump.meters / 1_000, jump.start, jump.cut, jump.reveal, jump.end,
                            jumpWords.indices.contains(index) ? jumpWords[index] : "-"))
+            }
+        }
+        // Beginning A: how long the light took to draw the route (Fable's 2 s; slower while the map still loads).
+        if let window = flight.drawingWindow {
+            if time >= window.lowerBound, drawingSince == nil { drawingSince = noteNow }
+            if time >= window.upperBound, !logged.drawing, let since = drawingSince {
+                logged.drawing = true
+                log(String(format: "FILM_DRAWING t=%@ seconds=%.2f pace=%.2f", t, noteNow - since, playback.timeline.pace))
+            }
+        }
+        // Beginning A as the paper begins to go: how far the map draws each stop from where the paper's line has it.
+        if let opening = frame.opening, opening.paper < 1, !logged.opening, let route = flight.paperRoute {
+            logged.opening = true
+            for (stop, index) in route.stops.enumerated() {
+                let drawn = route.points[index]
+                let marker = map.point(ofStop: stop)
+                let off = marker.map { hypot(Double($0.x) - drawn.x, Double($0.y) - drawn.y) } ?? -1
+                let shown = marker.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
+                log(String(format: "FILM_OPENING t=%@ stop=%ld paper=%.1f,%.1f map=%@ off=%.1f mapDrawn=%d", t, stop, drawn.x, drawn.y, shown,
+                           off, map.isDrawn ? 1 : 0))
             }
         }
         if let line = frame.jumpLine, line.jump != logged.jump {
@@ -358,6 +384,7 @@ final class FilmPlayer {
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
         if veil != frame.veil { veil = frame.veil }
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
+        if opening != frame.opening { opening = frame.opening }
         speakJump(frame.jumpLine)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.

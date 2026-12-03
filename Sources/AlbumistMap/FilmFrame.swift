@@ -31,6 +31,8 @@ public struct FilmFrame: Sendable {
     public var jumpLine: FilmJumpLine?
     /// The second photo of a stop with two (Fable's idea 5, `PhotoPair`).
     public var second: FilmSecondPhoto?
+    /// Beginning A's paper while it shows (Fable's idea 7, `FilmOpening.signature`).
+    public var opening: FilmOpeningFrame?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.
@@ -69,9 +71,9 @@ public struct FilmPhoto: Hashable, Sendable {
 }
 
 extension FilmFrame {
-    /// Whether the map shows: not under the dark cover at the start, nor under the black of a photo, nor under the veil
-    /// of a time jump.
-    public var mapShows: Bool { cover < 0.999 && mapDim < 0.999 && veil < 0.999 }
+    /// Whether the map shows: not under the dark cover or beginning A's paper at the start, nor under the black of a
+    /// photo, nor under the veil of a time jump.
+    public var mapShows: Bool { cover < 0.999 && (opening?.paper ?? 0) < 0.999 && mapDim < 0.999 && veil < 0.999 }
 }
 
 extension FilmPhoto {

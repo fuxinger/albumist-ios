@@ -31,6 +31,8 @@ struct FilmRequest: Identifiable {
     var pairs: [Int: PhotoPair] = [:]
     var seconds: [Int: AssetID] = [:]
     var givenSeconds: [Int: UIImage] = [:]
+    /// How the film begins (`FilmOpening`): the title card until Fuchs picks Fable's beginning A (idea 7).
+    var opening: FilmOpening = .titleCard
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -118,8 +120,13 @@ struct TripFlightView: View {
             if let player {
                 FilmStage(player: player, onClose: close, onAgain: again)
             }
-            // From the tap on, before the film is worked out: the trip while the map loads under it.
-            FilmTitleCard(request: request, player: player)
+            // From the tap on, before the film is worked out: the trip while the map loads under it. Beginning A's paper
+            // instead (Fable's idea 7), unless Reduce Motion or the film keeps the title card (`TripFlight.opening`).
+            if request.opening == .signature, !reduceMotion, (player?.flight.opening ?? .signature) == .signature {
+                FilmOpeningCard(request: request, player: player)
+            } else {
+                FilmTitleCard(request: request, player: player)
+            }
             FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
         }
         .background {
@@ -147,11 +154,12 @@ struct TripFlightView: View {
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
+        let opening = request.opening
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom, pairs: pairs)
+                                    bloom: bloom, pairs: pairs, opening: opening)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }

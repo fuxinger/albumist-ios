@@ -48,6 +48,12 @@ public struct TripFlight: Sendable {
     public let bloom: PhotoBloom
     /// The stops that show two photos (Fable's idea 5, `PhotoPair`), by stop; not in the calm version.
     public let pairs: [Int: PhotoPair]
+    /// How the film begins (`FilmOpening`): the calm version always on the title card.
+    public let opening: FilmOpening
+    /// Beginning A's route on the paper (`FilmOpening.signature`), and when the camera sinks from the whole route to the
+    /// first stop; nil in every other film.
+    public let paperRoute: FilmPaperRoute?
+    public let openingDescent: ClosedRange<Double>?
     /// The line: from home (if any) through every stop and back home.
     public let route: FilmRoute
     /// The film starts here, under the cover (negative: the map draws its first pictures before it shows).
@@ -94,19 +100,28 @@ public struct TripFlight: Sendable {
     }
 
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
-                pairs: [Int: PhotoPair] = [:]) {
+                pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
         self.bloom = bloom
         self.pairs = calm ? [:] : pairs.filter { stops.indices.contains($0.key) }
-        let kept = home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
+        // Beginning A draws the route through the stops, seen from straight above (`overview`), and sinks to the first
+        // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
+        // Apple's reach shows whole keeps the title card.
+        let line = FilmRoute(stops.map(\.coordinate))
+        let overview = calm || opening != .signature ? nil : Self.overview(stops: stops, route: line, lens: lens)
+        let paper = overview.flatMap { Self.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
+        self.opening = paper == nil ? .titleCard : opening
+        paperRoute = paper
+        let kept = paper != nil ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
         route = FilmRoute(points)
         let plan = calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: route)
-            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom, pairs: self.pairs)
+            : Self.plan(stops: stops, home: kept, lens: lens, route: route, bloom: bloom, pairs: self.pairs,
+                        overview: paper == nil ? nil : overview)
         start = plan.start
         duration = plan.duration
         reveals = plan.reveals
@@ -117,6 +132,7 @@ public struct TripFlight: Sendable {
         endCardTime = plan.endCard
         endButtonsTime = plan.endButtons
         jumps = plan.jumps
+        openingDescent = plan.descent
     }
 
     // MARK: What shows
@@ -128,8 +144,11 @@ public struct TripFlight: Sendable {
         var tips: [Double] = []
         var opacities: [Double] = []
         var pen: GeoCoordinate?
+        // Beginning A: the whole route under the paper and as it goes, fading as the camera sinks to the first stop.
+        let opened = openingLine(at: t)
         for (index, line) in lines.enumerated() {
-            let (tip, opacity) = line.state(at: t)
+            var (tip, opacity) = line.state(at: t)
+            if tip == 0, opened > 0 { (tip, opacity) = (1, opened) }
             tips.append(tip)
             opacities.append(opacity)
             if !calm, tip > 0, tip < 1 { pen = route.legs[index].point(along: tip) }
@@ -138,10 +157,11 @@ public struct TripFlight: Sendable {
         let line = jump.map { FilmJumpLine(jump: $0, opacity: jumps[$0].line(at: t)) }
         return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
-                     title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
+                     title: opening == .signature ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
                      endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
                      endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
-                     veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t))
+                     veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t),
+                     opening: openingFrame(at: t))
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -177,7 +197,8 @@ public struct TripFlight: Sendable {
             }
             // In two beats the dot stays under the small card, where the photo comes from, until the map is dark.
             if t >= visit.open { return FilmMarker(kind: .dot, opacity: visit.standing > visit.open && t < visit.dark ? 1 : 0) }
-            return FilmMarker(kind: .dot, opacity: Self.ramp(t, from: visit.dot, seconds: Self.dotFade))
+            // Beginning A: every stop's dot with the whole route (`openingLine`), as on the paper.
+            return FilmMarker(kind: .dot, opacity: max(Self.ramp(t, from: visit.dot, seconds: Self.dotFade), openingLine(at: t)))
         }
     }
 
@@ -241,7 +262,8 @@ public struct TripFlight: Sendable {
         return 0
     }
 
-    func cover(at t: Double) -> Double { 1 - Self.ramp(t, from: 0, seconds: Self.coverFade) }
+    /// The dark cover at the start: none under beginning A's paper.
+    func cover(at t: Double) -> Double { opening == .signature ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.coverFade) }
 
     func houseOpacity(_ camera: FilmCamera) -> Double {
         guard home != nil else { return 0 }

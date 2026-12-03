@@ -418,6 +418,10 @@ enum FilmStyle {
     /// With Increase Contrast: less of the photo, darker words.
     static let veilToneIncreased = 0.18
     static let veilInkIncreased = Color(red: 0.13, green: 0.09, blue: 0.05)
+    /// Beginning A's route on the paper (Fable's idea 7, `FilmOpeningCard`): a burnt amber that reads on the paper (3:1),
+    /// where the map's warm light line (`warmLine`) would not; darker with Increase Contrast.
+    static let paperLine = Color(red: 0.80, green: 0.42, blue: 0.10)
+    static let paperLineIncreased = Color(red: 0.58, green: 0.27, blue: 0.04)
     /// The title card and the closing titles grow with the text up to this size: both still fit under the film's buttons
     /// on the smallest iPhone (second check 2.12.2026, N1: at the second size the closing titles were taller than it).
     static let largestType = DynamicTypeSize.accessibility1

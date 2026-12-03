@@ -187,14 +187,18 @@ extension TripFlight {
         var endCard: Double
         var endButtons: Double
         var jumps: [FilmJump] = []
+        /// Beginning A (`FilmOpening.signature`): when the camera sinks from the whole route to the first stop.
+        var descent: ClosedRange<Double>?
     }
 
     // MARK: The film
 
+    /// `overview`: beginning A's view over the whole route (`FilmOpening.signature`), where the film starts under the
+    /// paper; else it starts under the title card.
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-                     pairs: [Int: PhotoPair] = [:]) -> Plan {
+                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs)
+        var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview)
         return planner.run()
     }
 
@@ -301,34 +305,40 @@ struct FilmPlanner {
     let bloom: PhotoBloom
     /// The stops with two photos (Fable's idea 5, `PhotoPair`).
     let pairs: [Int: PhotoPair]
+    /// Beginning A's view over the whole route (`FilmOpening.signature`), if the film begins so.
+    let overview: FilmCamera?
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
     /// where the trip goes on straight.
     var lastTurn: Double?
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-         pairs: [Int: PhotoPair] = [:]) {
+         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil) {
         self.stops = stops
         self.home = home
         self.lens = lens
         self.route = route
         self.bloom = bloom
         self.pairs = pairs
+        self.overview = overview
         bounds = Film.flightSeconds(stops: stops.count)
         finale = Film.finaleView(stops: stops, home: home, lens: lens)
         jumpingLegs = Film.jumpingLegs(stops)
-        plan = TripFlight.Plan(start: -Film.coverSeconds, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [],
-                               endCard: 0, endButtons: 0)
+        plan = TripFlight.Plan(start: overview == nil ? -Film.coverSeconds : -Film.paperSeconds, duration: 0, reveals: [0], preloads: [],
+                               visits: [], shots: [], lines: [], endCard: 0, endButtons: 0)
     }
 
     mutating func run() -> TripFlight.Plan {
-        let first = home.map { homeFlight(from: $0) } ?? approach()
-        // Under the title card the hidden map visits the first flight's views and then shows its start.
-        plan.shots = [TimedShot(start: -Film.coverSeconds, shot: .still(first.camera(at: first.start))),
+        let first = overview.map { descent(from: $0) } ?? home.map { homeFlight(from: $0) } ?? approach()
+        // Under the title card (or beginning A's paper) the hidden map visits the first flight's views and then shows its
+        // start.
+        plan.shots = [TimedShot(start: plan.start, shot: .still(first.camera(at: first.start))),
                       TimedShot(start: first.start, shot: .flight(first))]
-        plan.preloads = [FilmPreload(start: -Film.coverSeconds, reveal: 0, views: Film.preloadViews(first))]
+        plan.preloads = [FilmPreload(start: plan.start, reveal: 0, views: Film.preloadViews(first))]
+        if overview != nil { plan.descent = first.start...first.end }
         var arriving = first
-        var dot = 0.0
+        // Beginning A: the first stop's dot stays from the paper on (`TripFlight.openingLine`).
+        var dot = overview == nil ? 0.0 : plan.start
         for index in stops.indices {
             arriving = visit(index, arriving: arriving, dot: dot)
             dot = plan.visits[index].shrink
@@ -383,6 +393,24 @@ struct FilmPlanner {
         var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: Film.approachSeconds),
                                 start: Film.firstFlightStart, duration: Film.approachSeconds, fromHeight: first.height,
                                 toHeight: first.height, heading: onward(from: 0), pitch: legPitch)
+        turning(&flight, at: 0)
+        return flight
+    }
+
+    /// Beginning A (Fable: „5,5 bis 7,5 s: Die Kamera sinkt zur ersten Station“): from the view over the whole route,
+    /// straight down and north up, where the paper's line lay, down to the first stop, tilting to the landing's tilt,
+    /// after the paper has gone (`Film.paperFade`). A trip much wider than Tuscany sinks a little longer
+    /// (`Film.descentPace`), at most as long as the old glide in.
+    mutating func descent(from overview: FilmCamera) -> FilmFlight {
+        let first = stops[0]
+        let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: first.coordinate,
+                              width: landingWidth, rho: Film.firstRho)
+        // Straight down exactly at the start, where the paper's line lies on the map, also over a city.
+        let pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
+                              highDistance: overview.distance)
+        let time = min(max(path.pathLength / Film.descentPace, Film.descentSeconds), Film.approachSeconds)
+        var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.paperFade,
+                                duration: time, fromHeight: 0, toHeight: first.height, heading: 0, pitch: pitch)
         turning(&flight, at: 0)
         return flight
     }

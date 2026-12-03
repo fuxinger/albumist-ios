@@ -14,6 +14,9 @@ import Foundation
 /// - A late frame never makes the film jump: the film moves on by at most `longestStep` per frame, so after a hitch
 ///   it goes on from where it was (Fuchs 2.12.2026: "es ruckelt noch etwas").
 /// - Paused, it stands still; going on carries on from the same moment.
+/// - In beginning A (`FilmOpening.signature`) the light draws the route slower while the hidden map still loads (Fable:
+///   „Lädt die Karte noch, zeichnet der Lichtpunkt langsamer: Die Linie ist die Ladeanzeige.“): within `slowWindow` the
+///   film runs at `slowPace` until the map is drawn.
 public struct FilmTimeline: Sendable {
     /// The longest the film waits at a reveal for the map: then it shows what is there.
     public static let longestWait = 4.0
@@ -26,12 +29,21 @@ public struct FilmTimeline: Sendable {
     public static let warmFrames = 3
     /// ... or this long after its first frame.
     public static let longestWarmUp = 4.0
+    /// The film's pace in `slowWindow` while the map loads, and how long it takes from one pace to the other: never a
+    /// jolt in the light's drawing.
+    public static let slowPace = 0.5
+    public static let paceEase = 0.3
 
     public let start: Double
     public let end: Double
     public let reveals: [Double]
+    /// Beginning A's drawing of the route (the film's times, `TripFlight.drawingWindow`), where the film runs slower
+    /// while the map loads; nil in every other film.
+    public let slowWindow: ClosedRange<Double>?
     /// The film's time now.
     public private(set) var time: Double
+    /// How fast the film's time runs now against the screen's: 1, or slower in `slowWindow` while the map loads.
+    public private(set) var pace = 1.0
     public private(set) var isRunning = true
     /// Whether the screen runs smoothly and the film has started.
     public private(set) var isWarm = false
@@ -64,16 +76,18 @@ public struct FilmTimeline: Sendable {
 
     /// `titleSince`: the screen's time the title card appeared, before the film's first frame (the film was worked
     /// out and its map built meanwhile).
-    public init(start: Double, end: Double, reveals: [Double], titleSince: Double? = nil) {
+    public init(start: Double, end: Double, reveals: [Double], titleSince: Double? = nil, slowWindow: ClosedRange<Double>? = nil) {
         self.start = start
         self.end = max(end, start)
         self.reveals = reveals.filter { $0 > start }.sorted()
         self.titleSince = titleSince
+        self.slowWindow = slowWindow
         time = start
     }
 
     public init(_ flight: TripFlight, titleSince: Double? = nil) {
-        self.init(start: flight.start, end: flight.duration, reveals: flight.reveals, titleSince: titleSince)
+        self.init(start: flight.start, end: flight.duration, reveals: flight.reveals, titleSince: titleSince,
+                  slowWindow: flight.drawingWindow)
     }
 
     public var isFinished: Bool { time >= end }
@@ -117,7 +131,13 @@ public struct FilmTimeline: Sendable {
             nextReveal += 1
             return time
         }
-        var next = min(time + min(gap ?? 0, Self.longestStep), end)
+        let step = min(gap ?? 0, Self.longestStep)
+        if let window = slowWindow {
+            let wanted = window.contains(time) && !mapDrawn ? Self.slowPace : 1
+            let change = step / Self.paceEase * (1 - Self.slowPace)
+            pace = wanted < pace ? max(pace - change, wanted) : min(pace + change, wanted)
+        }
+        var next = min(time + step * pace, end)
         if nextReveal < reveals.count, next >= reveals[nextReveal] {
             if mapDrawn {
                 nextReveal += 1

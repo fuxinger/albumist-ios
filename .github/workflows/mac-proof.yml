@@ -47,8 +47,10 @@ jobs:
   proof:
     name: Mac proof (one test class)
     runs-on: xcode-27
-    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 50
+    # The app build of CI's iOS job took 6-12 min; the test itself seconds. The film demo (never merged) records four
+    # films with Fable's beginning A in one run: the idea-4 run took 49 min with three (build and record 23 min,
+    # compressing 21 min), so a fourth needs more room.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

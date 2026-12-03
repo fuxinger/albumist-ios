@@ -58,6 +58,8 @@ public struct TripFlight: Sendable {
     /// When the closing titles come, and the buttons under them.
     public let endCardTime: Double
     public let endButtonsTime: Double
+    /// The time jumps over long legs (Fable's idea 3), in time order.
+    public let jumps: [FilmJump]
 
     let shots: [TimedShot]
     let lines: [LineGrowth]
@@ -96,6 +98,7 @@ public struct TripFlight: Sendable {
         lines = plan.lines
         endCardTime = plan.endCard
         endButtonsTime = plan.endButtons
+        jumps = plan.jumps
     }
 
     // MARK: What shows
@@ -113,11 +116,14 @@ public struct TripFlight: Sendable {
             opacities.append(opacity)
             if !calm, tip > 0, tip < 1 { pen = route.legs[index].point(along: tip) }
         }
+        let jump = jumps.firstIndex { t > $0.start && t < $0.end }
+        let line = jump.map { FilmJumpLine(jump: $0, opacity: jumps[$0].line(at: t)) }
         return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
                      title: 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
                      endCard: Self.ramp(t, from: endCardTime, seconds: Self.endCardFade),
-                     endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade))
+                     endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
+                     veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line)
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -255,6 +261,10 @@ struct FilmFlight: Sendable {
         case leg
         /// From the last stop up to the whole trip.
         case rise
+        /// A time jump's departure (Fable's idea 3, `FilmJump`): the first seconds of a cruise out along the line ...
+        case departure
+        /// ... and its approach, the last seconds of a cruise in to the next stop.
+        case approach
     }
 
     var role: Role

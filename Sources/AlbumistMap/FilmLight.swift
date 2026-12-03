@@ -48,18 +48,26 @@ public enum FilmLight {
             let step = max(spacing * sample.distance, smallest) / length
             for bin in low...high where step < widestStep[bin] { widestStep[bin] = step }
         }
-        func allowed(from share: Double, to end: Double) -> Double {
-            let low = min(max(Int(share * Double(bins)), 0), bins - 1), high = min(max(Int(end * Double(bins)), low), bins - 1)
-            return widestStep[low...high].min() ?? widest
+        // The widest step from `share` that is no wider than any stretch it ends in: up to where a narrower stretch
+        // begins, then on in that one's steps (looking a whole step ahead instead, a narrow stretch at a stop held every
+        // step before it as narrow: over 3,000 km a leg had a thousand markers, 3.12.2026).
+        func step(from share: Double) -> Double {
+            var bin = min(max(Int(share * Double(bins)), 0), bins - 1)
+            var step = widestStep[bin]
+            while bin + 1 < bins {
+                bin += 1
+                let ahead = Double(bin) / Double(bins) - share
+                if ahead >= step { break }
+                if widestStep[bin] < step { step = max(widestStep[bin], ahead) }
+            }
+            return step
         }
         var shares = [0.0]
         var share = 0.0
         while shares.count < 1_000 {
-            // A step no wider than the narrowest it would cover.
-            var step = allowed(from: share, to: share)
-            step = allowed(from: share, to: min(share + step, 1))
-            share += step
-            if share >= 1 - step / 3 { break }
+            share += step(from: share)
+            // No last step shorter than a third of the steps there.
+            if share >= 1 - step(from: min(share, 1)) / 3 { break }
             shares.append(share)
         }
         shares.append(1)

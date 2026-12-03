@@ -46,8 +46,14 @@ struct TripFlightTests {
     /// The map is on the screen: no cover over it, not dark under a photo.
     static func mapShows(_ frame: FilmFrame) -> Bool { frame.mapShows }
 
-    /// The flights between stops.
+    /// The flights between stops (not the time jumps' departures and approaches, `TripFlightTests+Jump`).
     static func legs(_ flight: TripFlight) -> [FilmFlight] { flights(flight).filter { $0.role == .leg } }
+
+    /// A film whose legs `km` apart fly: over `TripFlight.jumpShortest` five stops, of whose four legs the two longest
+    /// jump (Fable's idea 3: „höchstens zweimal je Film“) and the others keep Build 58's arc.
+    static func flownFilm(_ km: Double) -> TripFlight {
+        km * 1_000 < TripFlight.jumpShortest ? film(km) : TripFlight(stops: stops(km, count: 5), home: nil)
+    }
 
     /// Every flight of the film, in order: the first (from home, or gliding in), the legs, the rise to the whole trip.
     static func flights(_ flight: TripFlight) -> [FilmFlight] {
@@ -68,7 +74,7 @@ struct TripFlightTests {
     /// glide only zooms.
     @Test("At the top of each arc both ends of the leg are in view (S1)", arguments: lengths)
     func bothEndsAtTheTop(km: Double) throws {
-        let flight = Self.film(km)
+        let flight = Self.flownFilm(km)
         let legs = Self.legs(flight)
         #expect(legs.count == 2)
         for leg in legs where leg.path.glideShares == nil {
@@ -83,8 +89,8 @@ struct TripFlightTests {
 
     @Test("A longer leg rises higher, but takes only a little longer (Fuchs: weiter raus bei langen Strecken)")
     func longerLegsRiseHigher() throws {
-        let tops = try Self.lengths.map { km in try #require(Self.legs(Self.film(km)).first).path.highestWidth }
-        let times = try Self.lengths.map { km in try #require(Self.legs(Self.film(km)).first).duration }
+        let tops = try Self.lengths.map { km in try #require(Self.legs(Self.flownFilm(km)).first).path.highestWidth }
+        let times = try Self.lengths.map { km in try #require(Self.legs(Self.flownFilm(km)).first).duration }
         for (low, high) in zip(tops, tops.dropFirst()) { #expect(high > low * 2) }
         for (short, long) in zip(times, times.dropFirst()) { #expect(long >= short) }
         #expect(times[0] >= 5 && times[3] <= 13 + TripFlight.closerLanding)
@@ -145,8 +151,9 @@ struct TripFlightTests {
     @Test("On every flight to a stop the line's end is never ahead of the point the camera looks at", arguments: lengths)
     func lineNeverAheadOfTheCamera(km: Double) {
         for flight in [Self.film(km), TripFlight(stops: Self.stops(km), home: nil)] {
-            let toStops = Self.flights(flight).filter { $0.role == .leg || ($0.role == .first && flight.home != nil) }
-            for (line, leg) in toStops.enumerated() {
+            // A time jump's departure and approach draw one line (`TripFlightTests+Jump`).
+            let toStops = Self.flights(flight).filter { $0.role == .leg || $0.role == .departure || ($0.role == .first && flight.home != nil) }
+            for (line, leg) in toStops.enumerated() where leg.role != .departure {
                 for t in stride(from: leg.start, through: leg.end, by: 1.0 / 60) {
                     // Between two of its 120 points a second the line may lie a ten-thousandth of the way ahead: unseen.
                     let tip = flight.lines[line].state(at: t).tip
@@ -210,11 +217,15 @@ struct TripFlightTests {
     }
 
     @Test("Across the date line the camera flies the short way, both ends in view at the top")
-    func acrossTheDateLine() {
+    func acrossTheDateLine() throws {
         let fiji = TripFlight.Stop(coordinate: GeoCoordinate(latitude: -17.71, longitude: 178.06))
         let samoa = TripFlight.Stop(coordinate: GeoCoordinate(latitude: -13.83, longitude: -171.76))
-        let flight = TripFlight(stops: [fiji, samoa], home: nil)
-        let leg = Self.legs(flight)[0]
+        // The legs before and after it are longer and jump (Fable's idea 3): this one keeps Build 58's arc.
+        let tokyo = TripFlight.Stop(coordinate: GeoCoordinate(latitude: 35.68, longitude: 139.69))
+        let losAngeles = TripFlight.Stop(coordinate: GeoCoordinate(latitude: 34.05, longitude: -118.24))
+        let flight = TripFlight(stops: [tokyo, fiji, samoa, losAngeles], home: nil)
+        #expect(flight.jumps.map(\.leg) == [0, 2])
+        let leg = try #require(Self.legs(flight).first)
         let middle = leg.path.point(along: 0.5)
         #expect(abs(middle.longitude) > 170)
         for t in stride(from: leg.start, through: leg.end, by: 0.25) {
@@ -222,7 +233,7 @@ struct TripFlightTests {
         }
         let top = leg.camera(at: Self.topTime(leg))
         #expect(flight.lens.shows(fiji.coordinate, camera: top, margin: 0.09) && flight.lens.shows(samoa.coordinate, camera: top, margin: 0.09))
-        let line = flight.route.legs[0]
+        let line = flight.route.legs[1]
         for (a, b) in zip(line.points, line.points.dropFirst()) { #expect(abs(b.longitude - a.longitude) < 1) }
     }
 }

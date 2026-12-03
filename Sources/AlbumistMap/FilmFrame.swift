@@ -25,6 +25,10 @@ public struct FilmFrame: Sendable {
     /// The closing titles under the whole trip, and the buttons under them (0 ... 1).
     public var endCard: Double
     public var endButtons: Double
+    /// The bright veil of a time jump over a long leg (0 ... 1, `FilmJump`), and the jump with its line while the veil
+    /// is there.
+    public var veil: Double = 0
+    public var jumpLine: FilmJumpLine?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.
@@ -59,8 +63,9 @@ public struct FilmPhoto: Hashable, Sendable {
 }
 
 extension FilmFrame {
-    /// Whether the map shows: not under the dark cover at the start, nor under the black of a photo.
-    public var mapShows: Bool { cover < 0.999 && mapDim < 0.999 }
+    /// Whether the map shows: not under the dark cover at the start, nor under the black of a photo, nor under the veil
+    /// of a time jump.
+    public var mapShows: Bool { cover < 0.999 && mapDim < 0.999 && veil < 0.999 }
 }
 
 extension FilmPhoto {

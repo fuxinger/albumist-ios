@@ -32,6 +32,8 @@ final class FilmPlayer {
     let facts: FilmFacts
     let flight: TripFlight
     let captions: [Caption]
+    /// The line in each time jump's veil (`FilmTexts.jump`), by jump.
+    let jumpWords: [String]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
 
@@ -45,6 +47,9 @@ final class FilmPlayer {
     private(set) var endCard = 0.0
     private(set) var endButtons = 0.0
     private(set) var mapDim = 0.0
+    /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
+    private(set) var veil = 0.0
+    private(set) var jumpLine: FilmJumpLine?
     private(set) var isRunning = true
     private(set) var isFinished = false
     /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
@@ -60,6 +65,7 @@ final class FilmPlayer {
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var nextVisit = -1
     @ObservationIgnored private var announced = -1
+    @ObservationIgnored private var announcedJump = -1
     @ObservationIgnored private var recorded = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
     @ObservationIgnored private var landedStop = -1
@@ -68,7 +74,7 @@ final class FilmPlayer {
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
+    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1)
     /// The Mac proof plays the film at this share of the screen's pace, so the simulator's recording keeps up (it left out
     /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
     /// picture, by which the recording is set back to the film's own pace.
@@ -81,13 +87,14 @@ final class FilmPlayer {
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
     /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`).
-    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], pictures: FilmPictures,
-         size: CGSize, titleSince: Double) {
+    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
+         pictures: FilmPictures, size: CGSize, titleSince: Double) {
         self.title = title
         self.when = when
         self.facts = facts
         self.flight = flight
         self.captions = captions
+        self.jumpWords = jumpWords
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size)
         playback = FilmPlayback(flight, titleSince: titleSince)
@@ -233,6 +240,19 @@ final class FilmPlayer {
     private func note(_ frame: FilmFrame, time: Double, log: @MainActor (String) -> Void) {
         logged.frames += 1
         let t = String(format: "%.2f", time)
+        if logged.frames == 1 {
+            // Fable's test for idea 3: whether the map has drawn the approach when the veil goes (no FILM_WAIT at `reveal`).
+            for (index, jump) in flight.jumps.enumerated() {
+                log(String(format: "FILM_JUMP jump=%ld from=%ld to=%ld km=%.0f start=%.2f cut=%.2f reveal=%.2f end=%.2f words=%@", index,
+                           jump.from, jump.to, jump.meters / 1_000, jump.start, jump.cut, jump.reveal, jump.end,
+                           jumpWords.indices.contains(index) ? jumpWords[index] : "-"))
+            }
+        }
+        if let line = frame.jumpLine, line.jump != logged.jump {
+            logged.jump = line.jump
+            log(String(format: "FILM_VEIL t=%@ jump=%ld soft=%d", t, line.jump,
+                       pictures.soft[flight.jumps[line.jump].to] == nil ? 0 : 1))
+        }
         if logged.frames % 6 == 1 {
             let notes = map.lightNotes
             let head = map.lightHead.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
@@ -321,6 +341,9 @@ final class FilmPlayer {
         if endCard != frame.endCard { endCard = frame.endCard }
         if endButtons != frame.endButtons { endButtons = frame.endButtons }
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
+        if veil != frame.veil { veil = frame.veil }
+        if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
+        announceJump(frame.jumpLine)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
@@ -340,6 +363,14 @@ final class FilmPlayer {
         guard next != nextVisit else { return }
         nextVisit = next
         pictures.keep([next, next + 1])
+    }
+
+    /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).
+    private func announceJump(_ line: FilmJumpLine?) {
+        guard let line, line.opacity > 0.5, line.jump != announcedJump, jumpWords.indices.contains(line.jump) else { return }
+        announcedJump = line.jump
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: jumpWords[line.jump])
     }
 
     /// VoiceOver says the place and day when its photo fills the screen.

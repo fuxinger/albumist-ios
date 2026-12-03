@@ -18,10 +18,21 @@ struct FilmRequest: Identifiable {
     /// Home of the trip's time, rounded (`MapTrip.home`): the film starts and ends there when it is near enough.
     let home: GeoCoordinate?
     let captions: [FilmPlayer.Caption]
+    /// Each stop's day of the trip („Tag 3“), for the line in a time jump's veil („Zwei Tage später“, `FilmTexts.jump`).
+    let days: [Int?]
     /// Each stop's best photos, best first (`TripPhotos.best`): the next when Photos no longer has one on the iPhone.
     let photos: [[AssetID]]
     /// Photos given instead of the library's (the Mac proof).
     var given: [UIImage?]?
+
+    /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
+    func jumpWords(_ flight: TripFlight) -> [String] {
+        flight.jumps.map { jump in
+            let gap: Int? = if days.indices.contains(jump.from), days.indices.contains(jump.to), let from = days[jump.from],
+                               let to = days[jump.to] { to - from } else { nil }
+            return FilmTexts.jump(days: gap, meters: jump.meters)
+        }
+    }
 
     init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
         tripID = trip.id
@@ -31,13 +42,14 @@ struct FilmRequest: Identifiable {
         stops = TripFlight.stops(of: film, geometry: trip.geometry)
         home = trip.home?.coordinate
         captions = FilmTexts.captions(trip, film)
+        days = film.stations.map { $0.dayNumber(in: trip.geometry) }
         self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
     }
 
     #if DEBUG
     /// The Mac proof's film and the screen images' cards (`ScreenImageTests`), with photos given; not in the release build.
     init(title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption],
-         given: [UIImage?]) {
+         given: [UIImage?], days: [Int?] = []) {
         tripID = nil
         self.title = title
         self.when = when
@@ -45,6 +57,7 @@ struct FilmRequest: Identifiable {
         self.stops = stops
         self.home = home
         self.captions = captions
+        self.days = days
         photos = Array(repeating: [], count: stops.count)
         self.given = given
     }
@@ -129,7 +142,7 @@ struct TripFlightView: View {
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
-                              captions: request.captions,
+                              captions: request.captions, jumpWords: request.jumpWords(flight),
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
         #if DEBUG
         made.log = log
@@ -183,6 +196,7 @@ private struct FilmStage: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            FilmVeil(player: player)
             FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
                 .opacity(player.mapDim)
                 .ignoresSafeArea()
@@ -235,6 +249,49 @@ private struct FilmBackdrop: View {
                 }
             }
             .clipped()
+    }
+}
+
+/// A time jump's veil over the map (Fable's idea 3: „ein weicher, heller Schleier im Ton der Reise …, darin die Zeile
+/// „Zwei Tage später · 900 km““): warm paper with the next stop's photo showing through as a soft wash of its colours
+/// (`FilmPictures.soft`, the tone the film already covers the map with under a photo), and the line in the middle.
+/// VoiceOver hears the line as an announcement (`FilmPlayer.announceJump`).
+private struct FilmVeil: View {
+    let player: FilmPlayer
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if let line = player.jumpLine, player.veil > 0, player.flight.jumps.indices.contains(line.jump) {
+            let increased = contrast == .increased
+            let soft = player.pictures.soft[player.flight.jumps[line.jump].to]
+            ZStack {
+                FilmStyle.paper
+                if let soft {
+                    Image(uiImage: soft)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .opacity(increased ? FilmStyle.veilToneIncreased : FilmStyle.veilTone)
+                }
+                if player.jumpWords.indices.contains(line.jump) {
+                    Text(verbatim: player.jumpWords[line.jump])
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, Theme.Spacing.xl)
+                        // The line's share of the veil: the whole veil fades with `veil` below.
+                        .opacity(min(line.opacity / player.veil, 1))
+                        .dynamicTypeSize(...FilmStyle.largestType)
+                }
+            }
+            .clipped()
+            .opacity(player.veil)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 

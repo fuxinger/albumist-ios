@@ -184,6 +184,7 @@ extension TripFlight {
         var lines: [LineGrowth]
         var endCard: Double
         var endButtons: Double
+        var jumps: [FilmJump] = []
     }
 
     // MARK: The film
@@ -289,6 +290,8 @@ struct FilmPlanner {
     /// A cruise keeps the landing tilt (its top lies under `Film.cruiseLongest` times `Film.cruiseHeight`).
     let cruisePitch = PitchPlan(low: Film.landingPitch, high: Film.landingPitch)
     let finale: TripFlight.Finale
+    /// The legs that jump (by the stop they leave; Fable's idea 3, `TripFlight.jumpingLegs`).
+    let jumpingLegs: Set<Int>
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
     /// where the trip goes on straight.
@@ -301,6 +304,7 @@ struct FilmPlanner {
         self.route = route
         bounds = Film.flightSeconds(stops: stops.count)
         finale = Film.finaleView(stops: stops, home: home, lens: lens)
+        jumpingLegs = Film.jumpingLegs(stops)
         plan = TripFlight.Plan(start: -Film.coverSeconds, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [],
                                endCard: 0, endButtons: 0)
     }
@@ -326,7 +330,7 @@ struct FilmPlanner {
         plan.endCard = end - Film.endCardLead
         plan.endButtons = plan.endCard + Film.endButtonsDelay
         plan.duration = end + Film.endGlideSeconds
-        plan.reveals += plan.visits.map(\.shrink)
+        plan.reveals = (plan.reveals + plan.visits.map(\.shrink)).sorted()
         return plan
     }
 
@@ -390,6 +394,21 @@ struct FilmPlanner {
                                                                       distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
                                                                       pitch: landed.pitch, heading: arriving.baseHeading(at: arrival),
                                                                       rate: Film.landingRate(arriving), turn: arriving.turn))))
+        if index + 1 < stops.count, jumpingLegs.contains(index) {
+            // A time jump (Fable's idea 3): under the photo the hidden map visits the departure and the approach. Under
+            // the veil the camera waits where the approach shows again: the map draws that picture, and the film keeps
+            // Apple's map aimed at it (`FilmFollow`), before the map shows again once it has drawn it.
+            let (departure, approach, jump) = jumpFlights(from: index, start: shrink)
+            plan.shots.append(TimedShot(start: visit.dark, shot: .still(departure.camera(at: departure.start))))
+            plan.preloads.append(FilmPreload(start: visit.dark, reveal: shrink,
+                                             views: jumpPreloadViews(departure: departure, approach: approach, jump: jump)))
+            plan.shots.append(TimedShot(start: shrink, shot: .flight(departure)))
+            plan.shots.append(TimedShot(start: jump.cut, shot: .still(approach.camera(at: jump.reveal))))
+            plan.shots.append(TimedShot(start: jump.reveal, shot: .flight(approach)))
+            plan.reveals.append(jump.reveal)
+            plan.jumps.append(jump)
+            return approach
+        }
         let next = index + 1 < stops.count ? leg(from: index, start: shrink) : rise(start: shrink)
         // Once the map is dark under the photo, the hidden map visits the next flight's views (`preloads`), and last the
         // view the photo goes back into, where the film's own camera stands.

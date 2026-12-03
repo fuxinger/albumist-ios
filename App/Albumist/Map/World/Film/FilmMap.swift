@@ -407,6 +407,15 @@ enum FilmStyle {
     static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
     /// Under the map while it draws its first picture.
     static let cover = Color(white: 0.07)
+    /// A time jump's veil (Fable's idea 3: „hell statt dunkel“): warm, muted paper rather than pure white (Fable,
+    /// Schritt 7: „sonst blendet er abends auf dem Sofa“), the next stop's photo showing through it at `veilTone`, and
+    /// the line in it in a dark warm brown (at least 4.5:1 even over a black photo).
+    static let paper = Color(red: 0.95, green: 0.92, blue: 0.86)
+    static let veilTone = 0.35
+    static let veilInk = Color(red: 0.24, green: 0.18, blue: 0.12)
+    /// With Increase Contrast: less of the photo, darker words.
+    static let veilToneIncreased = 0.18
+    static let veilInkIncreased = Color(red: 0.13, green: 0.09, blue: 0.05)
     /// The title card and the closing titles grow with the text up to this size: both still fit under the film's buttons
     /// on the smallest iPhone (second check 2.12.2026, N1: at the second size the closing titles were taller than it).
     static let largestType = DynamicTypeSize.accessibility1

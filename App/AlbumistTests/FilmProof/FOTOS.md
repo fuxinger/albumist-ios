@@ -16,3 +16,5 @@ hat, steht es für einen Ort derselben Gegend.
 | san-gimignano.jpg | San Gimignano (Land) | Tuscan Landscape 2025.jpg | Der Robert | CC0 | https://commons.wikimedia.org/wiki/File:Tuscan_Landscape_2025.jpg |
 | florenz.jpg | Florenz | Florence sunset (Unsplash).jpg | Sebastian B sebastianb | CC0 | https://commons.wikimedia.org/wiki/File:Florence_sunset_(Unsplash).jpg |
 | florenz-ponte-vecchio.jpg | Florenz | Ponte Vecchio Arno Florence.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Ponte_Vecchio_Arno_Florence.jpg |
+| kopenhagen.jpg | Kopenhagen (Probe Zeitsprung) | Nyhavn facades Copenhagen Denmark.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Nyhavn_facades_Copenhagen_Denmark.jpg |
+| paris.jpg | Paris (Probe Zeitsprung) | Paris Seine Stretch (23901169067).jpg | Ali Sabbagh | CC0 | https://commons.wikimedia.org/wiki/File:Paris_Seine_Stretch_(23901169067).jpg |

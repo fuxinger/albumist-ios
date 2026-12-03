@@ -58,7 +58,10 @@ public struct FilmPlayback: Sendable {
         }
         if !isVisiting || heldView != frame.camera { heldView = nil }
         lastCamera = frame.camera
-        if isVisiting || !frame.mapShows || flight.calm {
+        // Under a time jump's veil the map draws the film's own camera, where the approach shows again: the correction
+        // goes on there, so the stop it comes to lands in the middle (`FilmJump`).
+        let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
+        if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
             follow.hide()
             appleCamera = aim.apple(frame.camera)
         } else {

@@ -168,17 +168,21 @@ extension TripFlight {
 
     /// The views the hidden map visits before `flight` shows (`FilmPreload`), in that order: its start, its end, then
     /// along the flight about `preloadStep` times nearer or farther each (or `preloadAlong` of a view along) and its
-    /// top, each exactly the flight's camera there; last its start again, the picture at the reveal.
-    static func preloadViews(_ flight: FilmFlight) -> [FilmCamera] {
-        let samples = max(Int((flight.duration * 30).rounded(.up)), 2)
-        let cameras = (0...samples).map { flight.camera(at: flight.start + flight.duration * Double($0) / Double(samples)) }
+    /// top, each exactly the flight's camera there; last its start again, the picture at the reveal. Only the part from
+    /// `from` to `to` (the film's times; the whole flight without them), at most `most` views.
+    static func preloadViews(_ flight: FilmFlight, from: Double? = nil, to: Double? = nil, most: Int = preloadMostViews) -> [FilmCamera] {
+        let first = max(from ?? flight.start, flight.start), last = min(to ?? flight.end, flight.end)
+        let span = max(last - first, 0)
+        let samples = max(Int((span * 30).rounded(.up)), 2)
+        let cameras = (0...samples).map { flight.camera(at: first + span * Double($0) / Double(samples)) }
         var step = preloadStep, along = preloadAlong
         var picked = picks(cameras, step: step, along: along)
         // Fewer views: farther apart in distance, and once that spans the whole flight, farther along too. A low flight
         // (Fable's idea 2, a cruise) goes many views along its way: spacing only the distance never brought it under
         // the limit, and the loop ran on for ever (3.12.2026).
         let nearest = cameras.map(\.distance).min() ?? 1, farthest = cameras.map(\.distance).max() ?? 1
-        while picked.count > preloadMostViews {
+        // Start, end, top and the start again stay: never fewer than four.
+        while picked.count > max(most, 4) {
             if step < farthest / max(nearest, 1) { step *= 1.25 } else { along *= 1.25 }
             picked = picks(cameras, step: step, along: along)
         }

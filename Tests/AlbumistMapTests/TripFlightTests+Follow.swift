@@ -142,7 +142,11 @@ extension TripFlightTests {
     /// time) the map draws the point the camera looks at still at sea level.
     static func playFlying(_ flight: TripFlight, apple: FlyingMap, follows: Bool = true, seconds: Double = 0.4,
                            atSea: (Double) -> Bool = { _ in false }) -> Flown {
-        let lens = flight.lens, descending = flights(flight).filter { $0.role != .rise }
+        // Coming down: the last 40 % of each flight to a stop (a time jump's approach from where the map shows again).
+        let descending = flights(flight).filter { $0.role != .rise && $0.role != .departure }.map { leg in
+            (leg.role == .approach ? max(leg.start + 0.6 * leg.duration, leg.end - TripFlight.jumpApproach) : leg.start + 0.6 * leg.duration)...leg.end
+        }
+        let lens = flight.lens
         var flown = Flown(playback: FilmPlayback(flight))
         var map = FilmPlaybackTests.SlowMap(seconds: seconds)
         let first = flight.camera(at: flight.start)
@@ -170,7 +174,7 @@ extension TripFlightTests {
                 flown.landings[index] = lens.project(flight.stops[index].coordinate, height: apple.ground(flight.stops[index].coordinate),
                                                      camera: seen)
             }
-            if following, descending.contains(where: { $0.start + 0.6 * $0.duration <= flown.playback.time && flown.playback.time <= $0.end }),
+            if following, descending.contains(where: { $0.contains(flown.playback.time) }),
                let below = apple.below(frame.camera.center, camera: seen) {
                 flown.descents.append((flown.playback.time, below))
             }

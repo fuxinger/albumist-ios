@@ -63,6 +63,34 @@ enum FilmTexts {
         return parts.joined(separator: ", ")
     }
 
+    /// The line in a time jump's veil (Fable's idea 3: „Zwei Tage später · 900 km“): when the next stop comes after the
+    /// one the camera leaves, and how far it lies; the distance alone without days.
+    static func jump(days: Int?, meters: Double) -> String {
+        let distance = jumpDistance(meters)
+        guard let days, days >= 0 else { return distance }
+        let when: String
+        switch days {
+        case 0: when = String(localized: "Am selben Tag")
+        case 1: when = String(localized: "Am nächsten Tag")
+        default:
+            // „Zwei Tage später“ up to twelve, then figures, in the language the app shows.
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .spellOut
+            formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "de")
+            let word = days <= 12 ? formatter.string(from: NSNumber(value: days)) ?? days.formatted() : days.formatted()
+            when = String(localized: "\(word) Tage später")
+        }
+        return when.prefix(1).uppercased() + when.dropFirst() + " · " + distance
+    }
+
+    /// „310 km“, from 100 on to ten (miles where the iPhone measures in miles), never broken between number and unit.
+    static func jumpDistance(_ meters: Double) -> String {
+        let miles = Locale.current.measurementSystem == .us
+        let value = miles ? meters / 1_609.344 : meters / 1_000
+        let rounded = value >= 100 ? (value / 10).rounded() * 10 : max(value.rounded(), 1)
+        return Int(rounded).formatted() + (miles ? "\u{00A0}mi" : "\u{00A0}km")
+    }
+
     /// What each stop's photo says in the film: the place and its day.
     static func captions(_ trip: MapTrip, _ film: TripFilm) -> [FilmPlayer.Caption] {
         film.stations.map { station in

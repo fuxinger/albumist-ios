@@ -72,6 +72,51 @@ final class FilmProofTests: XCTestCase {
         try await playSlowly(label: "lichtlinie-karte")
     }
 
+    /// Fable's idea 3 „Zeitsprung für lange Etappen“ on his probe „mit einer Fernreise“ (Fuchs 3.12.2026, 01:08: the
+    /// Tuscany trip has no leg that long): Copenhagen (Nyhavn) to Paris (the Seine), about 1,030 km, two days later.
+    func testTimeJump() async throws {
+        let photos = ["kopenhagen", "paris"].map { Self.photo(named: $0) }
+        XCTAssertEqual(photos.compactMap { $0 }.count, 2, "The photos next to this file could not be read")
+        let request = FilmRequest(title: "Kopenhagen und Paris", when: "Mai 2025", facts: FilmFacts(days: 5, places: 2, photos: 146),
+                                  stops: Self.farTrip, home: nil,
+                                  captions: [FilmPlayer.Caption(place: "Kopenhagen", detail: "Tag 1 · 9. Mai"),
+                                             FilmPlayer.Caption(place: "Paris", detail: "Tag 3 · 11. Mai")],
+                                  given: photos, days: [1, 3])
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        try await play(request, label: "zeitsprung", clock: true)
+    }
+
+    static let farTrip = [
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 55.6798, longitude: 12.5914), height: 2),
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: 48.8566, longitude: 2.3522), height: 35),
+    ]
+
+    /// Fable's test for idea 3 („Nach 0,6 s Deckung ist die Karte in 9 von 10 Läufen fertig gezeichnet“): ten jumps, to
+    /// ten places the map has not drawn before in this run, at the film's own pace (half pace would give the map twice
+    /// the time). Each film has two legs of 390 to 580 km; the log notes each jump (FILM_JUMP) and each wait (FILM_WAIT).
+    func testTimeJumpLoads() async throws {
+        let trips: [(String, [TripFlight.Stop])] = [
+            ("Lissabon, Madrid, Barcelona", [Self.stop(38.7223, -9.1393, 50), Self.stop(40.4168, -3.7038, 650), Self.stop(41.3874, 2.1686, 12)]),
+            ("Amsterdam, Berlin, Wien", [Self.stop(52.3676, 4.9041, 0), Self.stop(52.5200, 13.4050, 34), Self.stop(48.2082, 16.3738, 190)]),
+            ("Edinburgh, London, Dublin", [Self.stop(55.9533, -3.1883, 50), Self.stop(51.5072, -0.1276, 11), Self.stop(53.3498, -6.2603, 20)]),
+            ("Rom, Venedig, Budapest", [Self.stop(41.9028, 12.4964, 20), Self.stop(45.4408, 12.3155, 1), Self.stop(47.4979, 19.0402, 100)]),
+            ("Stockholm, Oslo, Aarhus", [Self.stop(59.3293, 18.0686, 20), Self.stop(59.9139, 10.7522, 20), Self.stop(56.1629, 10.2039, 10)]),
+        ]
+        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        for (index, (title, stops)) in trips.enumerated() {
+            let names = title.components(separatedBy: ", ")
+            let request = FilmRequest(title: title, when: "Juni 2025", facts: FilmFacts(days: 7, places: 3, photos: 210), stops: stops,
+                                      home: nil, captions: names.map { FilmPlayer.Caption(place: $0, detail: "") },
+                                      given: Array(photos.prefix(3)), days: [1, 3, 6])
+            try await play(request, label: "sprungprobe-\(index + 1)")
+        }
+    }
+
+    static func stop(_ latitude: Double, _ longitude: Double, _ height: Double) -> TripFlight.Stop {
+        TripFlight.Stop(coordinate: GeoCoordinate(latitude: latitude, longitude: longitude), height: height)
+    }
+
     /// The film at this share of its pace: the simulator's recording left out whole stretches at full pace (recording 2
     /// of 3.12.2026). A film clock at the top edge (`FilmClockStrip`) sets the recording back to the film's own pace.
     static let slowly = 0.5

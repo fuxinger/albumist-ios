@@ -102,14 +102,11 @@ private struct FilmOpeningName: View {
     }
 }
 
-/// Warm, slightly muted paper (Fable: „warmes, leicht gedämpftes Papier“; „sonst blendet er abends auf dem Sofa“), a
-/// little darker towards its edges.
+/// Warm, slightly muted paper (Fable: „warmes, leicht gedämpftes Papier“; „sonst blendet er abends auf dem Sofa“), one
+/// colour: a darker edge (not Fable's) showed its start as a ring in the middle (blind check of beginning A).
 private struct FilmPaper: View {
     var body: some View {
         FilmStyle.paper
-            .overlay {
-                RadialGradient(colors: [.clear, FilmStyle.veilInk.opacity(0.08)], center: .center, startRadius: 140, endRadius: 640)
-            }
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }
@@ -172,13 +169,15 @@ private struct FilmPlacesCount: View {
                 .font(.title.weight(.semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(count)))
-                .animation(.snappy(duration: 0.25), value: count)
+            // The word rolls with the number, never ahead of it (blind check of beginning A: „1 ORTE“ for two frames).
             Text(verbatim: FilmTexts.factWord(.places, count))
                 .font(.caption.weight(.semibold))
                 .textCase(.uppercase)
                 .tracking(0.8)
                 .opacity(increased ? 1 : 0.75)
+                .contentTransition(.numericText(value: Double(count)))
         }
+        .animation(.snappy(duration: 0.25), value: count)
         .foregroundStyle(ink)
     }
 }

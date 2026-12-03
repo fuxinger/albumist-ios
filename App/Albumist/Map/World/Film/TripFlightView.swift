@@ -135,6 +135,9 @@ struct TripFlightView: View {
                 FilmTitleCard(request: request, player: player)
             }
             FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+                // Around the buttons, not only in them: their side (`@ScaledMetric`) reads the size they are given (Mac run
+                // 47196972110 at the largest text: about 125 points, over beginning A's top line; blind check of beginning A).
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             if request.ending == .lightRun, player == nil {
                 FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
                             onAgain: {}, onBand: { titlesTop = $0 })

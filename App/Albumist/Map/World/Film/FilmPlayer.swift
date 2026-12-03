@@ -90,9 +90,11 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
-                                              pops: 0)
+                                              pops: 0, fade: false)
     /// Beginning A: where the paper's line lay as last noted (`FILM_PAPER_PLACED`, `FILM_PAPER_MOVED`).
     @ObservationIgnored private var loggedPaper: FilmPaperRoute?
+    /// Beginning A: the farthest a stop on the paper's line lay from the map's while the paper went (`FILM_OPENING_FADE`).
+    @ObservationIgnored private var fadeMost: FilmFadeMost?
     /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
     @ObservationIgnored private var noteNow = 0.0
     @ObservationIgnored private var drawingSince: Double?
@@ -541,6 +543,21 @@ extension FilmPlayer {
                            off, map.isDrawn ? 1 : 0))
             }
         }
+        // And over the whole time the paper goes, not only as it begins (blind check of beginning A: the two lines showed
+        // from 0.2 to 0.8 s): the farthest a stop on the paper's line lies from the map's, noted once the paper is gone.
+        if let opening = frame.opening, opening.paper > 0, opening.paper < 1, let route = paperRoute {
+            var most = fadeMost ?? FilmFadeMost(at: t)
+            most.frames += 1
+            for (stop, index) in route.stops.enumerated() {
+                guard let marker = map.point(ofStop: stop).map({ map.view.convert($0, to: nil) }) else { continue }
+                let off = hypot(Double(marker.x) - route.points[index].x, Double(marker.y) - route.points[index].y)
+                if off > most.off { (most.off, most.stop, most.at) = (off, stop, t) }
+            }
+            fadeMost = most
+        } else if let most = fadeMost, !logged.fade {
+            logged.fade = true
+            log(String(format: "FILM_OPENING_FADE t=%@ most=%.1f stop=%ld at=%@ frames=%ld", t, most.off, most.stop, most.at, most.frames))
+        }
         while logged.pops < flight.pops.count, time >= flight.pops[logged.pops] {
             let stop = logged.pops
             logged.pops += 1
@@ -561,6 +578,15 @@ private struct FilmMarking {
     let move: Int
     var below: Double?
     var ended = false
+}
+
+/// Beginning A in the Mac proof (`FILM_OPENING_FADE`): the farthest a stop on the paper's line lay from the map's while the
+/// paper went, at which stop and film time, over how many frames.
+private struct FilmFadeMost {
+    var off = 0.0
+    var stop = -1
+    var at: String
+    var frames = 0
 }
 #endif
 

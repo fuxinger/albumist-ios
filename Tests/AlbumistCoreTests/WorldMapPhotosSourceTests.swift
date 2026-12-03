@@ -176,6 +176,10 @@ struct WorldMapFilmSourceTests {
         let buttons = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
         #expect(buttons.contains(".padding(.top, Theme.Spacing.s)") && buttons.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
         #expect(view.contains("@ScaledMetric(relativeTo: .body) private var side: CGFloat = 44"))
+        // That side is read where the buttons are given their size, so the cap sits around them as well (Mac run
+        // 47196972110 at the largest text: about 125 points, over beginning A's top line).
+        #expect(view.filter { !$0.isWhitespace }.contains("FilmControls(player:player,pausedEarly:pausedEarly!=nil,onEarlyPause:pauseEarly,"
+                                                           + "onClose:close).dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when

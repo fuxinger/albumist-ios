@@ -185,6 +185,43 @@ struct TripFlightOpeningTests {
         #expect(lens.blended(to: FilmPaperRoute(points: [], stops: []), 0.5).points.isEmpty)
     }
 
+    @Test("The paper's line goes where the map draws the route once two frames agree, and follows when two frames find it elsewhere")
+    func paperLineFollowsTheMap() throws {
+        let lens = try #require(Self.film().paperRoute)
+        func moved(_ x: Double, _ y: Double) throws -> FilmPaperRoute {
+            try #require(lens.placed(lens.points.map { FilmPaperRoute.Point(x: $0.x + x, y: $0.y + y) }))
+        }
+        var follow = FilmPaperFollow()
+        // One frame is not enough; the next must find the same (within half a point).
+        follow.find(lens)
+        #expect(follow.route == nil)
+        let near = try moved(0.3, 0.2)
+        follow.find(near)
+        #expect(follow.route == near)
+        // Mac run 47196972110: the map then drew its places 6.7 points lower. One frame there is not enough either.
+        let lower = try moved(0, 6.7)
+        follow.find(lower)
+        #expect(follow.route == near)
+        follow.find(lower)
+        #expect(follow.route == lower)
+        // A frame that cannot say (not under the paper's camera, a marker missing) forgets the frame before.
+        let other = try moved(-3, 2)
+        follow.find(other)
+        follow.find(nil)
+        follow.find(other)
+        #expect(follow.route == lower)
+        follow.find(other)
+        #expect(follow.route == other)
+        // A single frame off and back changes nothing, nor a drift within half a point.
+        follow.find(lower)
+        follow.find(other)
+        #expect(follow.route == other)
+        let drift = try moved(-3, 2.4)
+        follow.find(drift)
+        follow.find(drift)
+        #expect(follow.route == other)
+    }
+
     @Test("The places count from 1 up to the last stop exactly as the light reaches each, never back")
     func placesCountUp() throws {
         let flight = Self.film()

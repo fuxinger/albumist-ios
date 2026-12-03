@@ -163,6 +163,35 @@ public struct FilmPaperGlide: Sendable {
     }
 }
 
+/// Where beginning A's paper has its line while it shows (`FilmMap.placePaper`): where Apple's map draws the route
+/// under the paper's camera, once two frames in a row find it there, and anew whenever two frames in a row find it
+/// elsewhere (Mac run 47196972110: placed at the paper's first picture, the map drew its places 6 to 11 points lower
+/// by the time the paper began to go). One frame off is not enough, nor a change within `steady` points.
+public struct FilmPaperFollow: Sendable {
+    /// Two routes count as the same when no point lies farther than this from its place in the other (points).
+    public static let steady = 0.5
+
+    /// The route as placed: nil until two frames in a row found the same.
+    public private(set) var route: FilmPaperRoute?
+    /// The route as the frame before found it, which the next frame must find again.
+    private var found: FilmPaperRoute?
+
+    public init() {}
+
+    /// What this frame found: where the map draws the route now, or nil when it cannot say (not under the paper's
+    /// camera, a marker missing), which forgets the frame before.
+    public mutating func find(_ placed: FilmPaperRoute?) {
+        guard let placed else {
+            found = nil
+            return
+        }
+        if let found, found.farthest(from: placed) <= Self.steady, route.map({ $0.farthest(from: placed) > Self.steady }) ?? true {
+            route = placed
+        }
+        found = placed
+    }
+}
+
 extension TripFlight {
     // MARK: Beginning A (`FilmOpening.signature`), in seconds from the paper's first frame, as Fable wrote it
 

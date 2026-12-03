@@ -52,13 +52,11 @@ final class FilmMap: NSObject {
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
     /// the window's points: nil until the map has shown that camera a moment, then where it draws it now (`placePaper`).
-    private(set) var paperRoute: FilmPaperRoute?
-    /// Until then, the route as the frame before found it, which the next frame must find again.
-    private var paperFound: FilmPaperRoute?
-    /// The paper's route counts once the map has had the paper's camera this long (seconds) and two frames in a row find
-    /// every point within `paperSteady` points of the same place.
+    var paperRoute: FilmPaperRoute? { paperFollow.route }
+    /// Where the frames found it, which two in a row must agree on (`FilmPaperFollow`, tested on Linux).
+    private var paperFollow = FilmPaperFollow()
+    /// The paper's route counts once the map has had the paper's camera this long (seconds).
     static let paperAfterMove = 0.1
-    static let paperSteady = 0.5
     /// Whether the map is loading its data (from `mapViewWillStartLoadingMap` until it finished or failed), and how
     /// often loading failed: for the diagnostic report (`FilmMeasurement`), what may show grey on the iPhone.
     private(set) var isLoading = false
@@ -179,21 +177,17 @@ final class FilmMap: NSObject {
     }
 
     /// Places beginning A's route where this map draws it (`paperRoute`), once the map has shown the paper's camera
-    /// `paperAfterMove` and the frame before found the same, and anew whenever two frames in a row find it elsewhere (the
-    /// paper glides there, `FilmPaperGlide`). Where the map draws a coordinate is not where it says it does
+    /// `paperAfterMove` and the frame before found the same, and anew whenever two frames in a row find it elsewhere
+    /// (`FilmPaperFollow`; the paper glides there, `FilmPaperGlide`). Where the map draws a coordinate is not where it says it does
     /// (`MKMapView.convert`): its markers stood 6 points lower in Tuscany and 25 points off at Copenhagen (Mac run
     /// 47172980121, FILM_OPENING), on its ground; its own line goes through them (`spot`), and so does the paper's.
     private func placePaper(now: Double) {
         guard let paper = flight.paperRoute, let overview = flight.paperCamera, let shown = shownCamera, Self.near(shown, overview),
-              now - movedAt >= Self.paperAfterMove, let placed = place(paper, camera: shown) else {
-            paperFound = nil
+              now - movedAt >= Self.paperAfterMove else {
+            paperFollow.find(nil)
             return
         }
-        if let found = paperFound, found.farthest(from: placed) <= Self.paperSteady,
-           paperRoute.map({ $0.farthest(from: placed) > Self.paperSteady }) ?? true {
-            paperRoute = placed
-        }
-        paperFound = placed
+        paperFollow.find(place(paper, camera: shown))
     }
 
     /// `route` where this map draws its line under `camera` (the one it has now), in the window's points (the paper

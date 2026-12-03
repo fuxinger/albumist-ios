@@ -92,14 +92,14 @@ extension TripFlightTests {
         }
     }
 
-    @Test("The small card stands above its place, below the pause button, its lower edge just above the marker")
+    @Test("The small card, a quarter of the screen wide, stands above its place, below the pause button, just above the marker")
     func cardStandsAboveItsPlace() {
         for (width, height) in [(390.0, 844.0), (375.0, 667.0), (440.0, 956.0)] {
             let middle = (x: width / 2, y: height / 2)
             let card = FilmPhoto.frame(growth: PhotoBloom.cardGrowth, lift: 1, origin: middle, side: 34, width: width, height: height)
             #expect(abs(card.y + card.height - (middle.y - 17 - FilmPhoto.liftGap)) < 1e-9)
             #expect(card.y > 100, "the card reaches the buttons at \(width) pt")
-            #expect(card.width > width / 4 && card.width < width / 2.5)
+            #expect(abs(card.width / width - 0.25) < 0.02, "not a quarter of the screen's width at \(width) pt")
             // Unlifted at the whole screen: the screen.
             let full = FilmPhoto.frame(growth: 1, lift: 0, origin: middle, side: 34, width: width, height: height)
             #expect(full == (0, 0, width, height))

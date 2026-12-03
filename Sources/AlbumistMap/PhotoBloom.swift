@@ -35,7 +35,8 @@ public enum PhotoBloom: Hashable, Sendable {
     static let standStart = 0.8
     static let growStart = 1.3
     static let fullAt = 2.6
-    /// The small card: this share of the way from its round marker to the whole screen (on 390 × 844 points about
-    /// 127 × 245 points, a third of the screen's width).
-    static let cardGrowth = 0.26
+    /// The small card: this share of the way from its round marker to the whole screen, about a quarter of the
+    /// screen's width (Fable, T1a: „als kleine Karte (etwa ein Viertel der Bildbreite)“; on 390 × 844 points about
+    /// 98 × 180 points).
+    static let cardGrowth = 0.18
 }

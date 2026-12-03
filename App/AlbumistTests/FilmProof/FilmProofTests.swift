@@ -59,8 +59,36 @@ final class FilmProofTests: XCTestCase {
         try await play(request, label: "reiseflug")
     }
 
-    /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s.
-    private func play(_ request: FilmRequest, label: String) async throws {
+    /// Fable's idea 1 „Lichtlinie über der Karte“ with idea 2 (Fuchs 3.12.2026: one idea finished at a time): the same
+    /// trip, the line now a layer of its own over the map, held on it by invisible markers along the way.
+    func testLightLine() async throws {
+        try await playSlowly(label: "lichtlinie")
+    }
+
+    /// The same on Apple's drawn map (Fable, Schritt 8: „im selben Zug der Vergleich mit der gezeichneten Karte“).
+    func testLightLineDrawn() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playSlowly(label: "lichtlinie-karte")
+    }
+
+    /// The film at this share of its pace: the simulator's recording left out whole stretches at full pace (recording 2
+    /// of 3.12.2026). A film clock at the top edge (`FilmClockStrip`) sets the recording back to the film's own pace.
+    static let slowly = 0.5
+
+    private func playSlowly(label: String) async throws {
+        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
+        let request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
+                                  captions: Self.captions, given: photos)
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        try await play(request, label: label, clock: true)
+    }
+
+    /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s (with
+    /// `clock`, the film's clock at the top edge, and as long again as it may take at `slowly`).
+    private func play(_ request: FilmRequest, label: String, clock: Bool = false) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
@@ -70,19 +98,26 @@ final class FilmProofTests: XCTestCase {
         try await Task.sleep(for: .seconds(1.5))
         var closed = false
         var finished: Date?
+        let strip = clock ? FilmClockStrip() : nil
         let film = TripFlightView(request: request, onClose: { closed = true }, onAgain: {}, log: { line in
             Self.mark(line)
             if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
-        })
+        }, onFrame: { time in strip?.show(time) })
         // The film pauses while its scene is not active; a window of its own has no scene phase from SwiftUI.
         window.rootViewController = UIHostingController(rootView: AnyView(film.environment(\.scenePhase, .active)))
-        Self.mark("film start \(label) language=\(Locale.current.identifier)")
+        if let strip {
+            window.addSubview(strip)
+            window.bringSubviewToFront(strip)
+        }
+        Self.mark("film start \(label) language=\(Locale.current.identifier) clock=\(clock) speed=\(FilmPlayer.proofSpeed)")
         let started = Date()
-        while Date().timeIntervalSince(started) < 240, !closed, finished.map({ Date().timeIntervalSince($0) < 4 }) ?? true {
+        let longest = clock ? 240 / Self.slowly : 240
+        while Date().timeIntervalSince(started) < longest, !closed, finished.map({ Date().timeIntervalSince($0) < 4 }) ?? true {
             try await Task.sleep(for: .seconds(1))
             Self.mark("state app=\(UIApplication.shared.applicationState.rawValue) seconds=\(Int(Date().timeIntervalSince(started)))")
         }
         Self.mark("film end \(label)")
+        strip?.removeFromSuperview()
         window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "end \(label)")))
         try await Task.sleep(for: .seconds(1.5))
         Self.mark("slate end \(label)")
@@ -99,6 +134,44 @@ final class FilmProofTests: XCTestCase {
         if let image = UIImage(contentsOfFile: here.appendingPathComponent("\(name).jpg").path) { return image }
         let bundled = Bundle(for: FilmProofTests.self).url(forResource: name, withExtension: "jpg")
         return bundled.flatMap { UIImage(contentsOfFile: $0.path) }
+    }
+}
+
+/// The film's clock in the recording (the film played `FilmProofTests.slowly`): its time in hundredths of a second, with
+/// 100 s added, as 16 white or black squares at the top edge, from the highest bit; before them a white and a black one
+/// to read them by, after them a check square (white when the count of white ones is odd) and a white one. Read back by
+/// the thread's script, which sets the recording to the film's own pace and counts what the recording left out.
+@MainActor
+final class FilmClockStrip: UIView {
+    static let side: CGFloat = 6
+    static let left: CGFloat = 30
+    private var squares: [CALayer] = []
+
+    init() {
+        super.init(frame: CGRect(x: Self.left, y: 0, width: Self.side * 20, height: Self.side))
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        for index in 0..<20 {
+            let square = CALayer()
+            square.frame = CGRect(x: CGFloat(index) * Self.side, y: 0, width: Self.side, height: Self.side)
+            square.actions = ["backgroundColor": NSNull()]
+            layer.addSublayer(square)
+            squares.append(square)
+        }
+        show(-100)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ time: Double) {
+        let value = min(max(Int(((time + 100) * 100).rounded()), 0), 0xFFFF)
+        let data = (0..<16).map { (value >> (15 - $0)) & 1 == 1 }
+        let bits = [true, false] + data + [data.filter { $0 }.count % 2 == 1, true]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (square, white) in zip(squares, bits) { square.backgroundColor = (white ? UIColor.white : UIColor.black).cgColor }
+        CATransaction.commit()
     }
 }
 

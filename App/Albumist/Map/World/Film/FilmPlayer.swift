@@ -69,20 +69,27 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
+    /// The Mac proof plays the film at this share of the screen's pace, so the simulator's recording keeps up (it left out
+    /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
+    /// picture, by which the recording is set back to the film's own pace.
+    static var proofSpeed = 1.0
+    @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
+    @ObservationIgnored private var proofEpoch: Double?
     /// The marker the Mac proof follows (`noteMarker`).
     @ObservationIgnored private var marking: FilmMarking?
     #endif
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
-    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize,
-         titleSince: Double) {
+    /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`).
+    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], pictures: FilmPictures,
+         size: CGSize, titleSince: Double) {
         self.title = title
         self.when = when
         self.facts = facts
         self.flight = flight
         self.captions = captions
         self.pictures = pictures
-        map = FilmMap(flight: flight, pictures: pictures, size: size)
+        map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size)
         playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
         // Both slow the screen down: the report names them (second check 2.12.2026, M1).
@@ -130,7 +137,12 @@ final class FilmPlayer {
     }
 
     fileprivate func tick(_ link: CADisplayLink) {
-        let now = link.targetTimestamp
+        let screen = link.targetTimestamp
+        #if DEBUG
+        let now = proofTime(screen)
+        #else
+        let now = screen
+        #endif
         var drawn = map.isDrawnForView
         #if DEBUG
         if let log { noteMarker(drawn: drawn, now: now, log: log) }
@@ -160,11 +172,12 @@ final class FilmPlayer {
                 log?(String(format: "FILM_WARM warmUp=%.2f title=%.2f", playback.timeline.warmUp, playback.timeline.titleSeconds))
                 #endif
             }
-            measurement.frame(at: now, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
-            measurement.map(at: now, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
+            measurement.frame(at: screen, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
+            measurement.map(at: screen, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
         }
         show(frame, screenTime: now)
         #if DEBUG
+        onFrame?(playback.time)
         if let log {
             note(frame, time: playback.time, log: log)
             noteFollow(focus, log: log)
@@ -174,6 +187,14 @@ final class FilmPlayer {
     }
 
     #if DEBUG
+
+    /// The film's clock in the Mac proof: `proofSpeed` of the screen's, from the first frame on.
+    private func proofTime(_ screen: Double) -> Double {
+        guard Self.proofSpeed != 1 else { return screen }
+        let epoch = proofEpoch ?? screen
+        proofEpoch = epoch
+        return epoch + (screen - epoch) * Self.proofSpeed
+    }
 
     /// The Mac proof's note of a fine-tuned aim: which stop, by how many metres.
     private func noteAim(_ before: [Double], log: @MainActor (String) -> Void) {
@@ -213,6 +234,9 @@ final class FilmPlayer {
         logged.frames += 1
         let t = String(format: "%.2f", time)
         if logged.frames % 6 == 1 {
+            let notes = map.lightNotes
+            let head = map.lightHead.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
+            log(String(format: "FILM_LIGHT t=%@ head=%@ read=%ld points=%ld ms=%.2f", t, head, notes.read, notes.points, notes.milliseconds))
             let plan = frame.camera, apple = map.view.camera
             log(String(format: "FILM_CAM t=%@ plan=%.5f,%.5f,%.0f,%.1f,%.1f apple=%.5f,%.5f,%.0f,%.1f,%.1f drawn=%d", t,
                        plan.center.latitude, plan.center.longitude, plan.distance, plan.pitch, plan.heading,
@@ -270,6 +294,9 @@ final class FilmPlayer {
         measurement.warmthAtEnd = Self.warmth()
         WorldMapDiagnostics.store(film: measurement)
         #if DEBUG
+        let notes = map.lightNotes
+        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld slowest=%.1f largestLiftStep=%.1f", notes.growing, notes.missing,
+                    notes.slowest, map.largestLiftStep))
         for line in measurement.lines { log?("FILM_REPORT \(line)") }
         #endif
     }
@@ -288,7 +315,7 @@ final class FilmPlayer {
     // MARK: Each frame
 
     private func show(_ frame: FilmFrame, screenTime: Double?) {
-        map.show(frame, camera: playback.appleCamera)
+        map.show(frame, camera: playback.appleCamera, time: playback.time)
         if cover != frame.cover { cover = frame.cover }
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }

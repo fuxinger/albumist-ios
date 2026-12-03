@@ -5,7 +5,7 @@ import AlbumistCore
 import AlbumistMap
 
 /// The markers of the trip film's map (`FilmMap`): each stop's dot that becomes its small round photo after its visit,
-/// the pen at the end of the line while a leg grows, and the house at home.
+/// and the house at home. The light line and the point of light at its end lie over the map (`FilmLightView`).
 final class FilmStopAnnotation: NSObject, MKAnnotation {
     let index: Int
     let coordinate: CLLocationCoordinate2D
@@ -14,10 +14,6 @@ final class FilmStopAnnotation: NSObject, MKAnnotation {
         self.index = index
         self.coordinate = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
-}
-
-final class FilmPenAnnotation: NSObject, MKAnnotation {
-    @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
 
 /// The point the film's camera looks at, moved every frame (`FilmMap.focusBelow`).
@@ -76,29 +72,6 @@ final class FilmStopView: MKAnnotationView {
         photo.image = image
         alpha = CGFloat(marker.opacity)
     }
-}
-
-/// The end of the line while it grows: a small warm light.
-final class FilmPenView: MKAnnotationView {
-    static let reuse = "film.pen"
-
-    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 10, height: 10)
-        displayPriority = .required
-        collisionMode = .none
-        canShowCallout = false
-        isEnabled = false
-        backgroundColor = FilmStyle.warmWhiteLine
-        layer.cornerRadius = 5
-        layer.shadowColor = FilmStyle.warmLine.cgColor
-        layer.shadowOpacity = 0.9
-        layer.shadowRadius = 6
-        layer.shadowOffset = .zero
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
 }
 
 /// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).

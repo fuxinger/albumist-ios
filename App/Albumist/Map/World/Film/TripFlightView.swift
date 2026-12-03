@@ -72,6 +72,8 @@ struct TripFlightView: View {
     #if DEBUG
     /// What the film notes while it plays (the Mac proof); nil in the app, not in its release build.
     var log: (@MainActor (String) -> Void)?
+    /// The film's time after each frame it showed (the Mac proof's film clock); nil in the app.
+    var onFrame: (@MainActor (Double) -> Void)?
     #endif
     @State private var player: FilmPlayer?
     /// Paused before the film was worked out: since when (the screen's clock), and how long such pauses took so far.
@@ -118,16 +120,20 @@ struct TripFlightView: View {
         let titleSince = CACurrentMediaTime()
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
-        let flight = await Task.detached(priority: .userInitiated) {
-            TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)
+        // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
+        let (flight, supports) = await Task.detached(priority: .userInitiated) {
+            let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)
+            return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
-        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
+        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
+                              captions: request.captions,
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
         #if DEBUG
         made.log = log
+        made.onFrame = onFrame
         #endif
         player = made
         made.start()
@@ -173,6 +179,10 @@ private struct FilmStage: View {
             FilmMapView(map: player.map)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            FilmLightLayer(map: player.map)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
                 .opacity(player.mapDim)
                 .ignoresSafeArea()
@@ -196,6 +206,15 @@ private struct FilmMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView { map.view }
 
     func updateUIView(_ view: MKMapView, context: Context) {}
+}
+
+/// The light line over the map (`FilmLightView`, Fable's idea 1), under the photo and the titles.
+private struct FilmLightLayer: UIViewRepresentable {
+    let map: FilmMap
+
+    func makeUIView(context: Context) -> FilmLightView { map.light }
+
+    func updateUIView(_ view: FilmLightView, context: Context) {}
 }
 
 /// What hides the map while a photo fills the screen, faded in before the photo reaches Apple's logo and out after it

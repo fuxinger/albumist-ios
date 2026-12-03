@@ -121,7 +121,7 @@ final class FilmLightSupports {
     /// a mountain (`FilmMap.placePaper`). Nil for a marker the map shows no view for.
     func liftsNow(_ leg: Int, in map: MKMapView) -> [FilmLight.Lift?] {
         guard annotations.indices.contains(leg) else { return [] }
-        return annotations[leg].map { annotation in
+        return annotations[leg].map { annotation -> FilmLight.Lift? in
             guard let view = map.view(for: annotation), let superview = view.superview else { return nil }
             let point = map.convert(view.center, from: superview)
             let ground = map.convert(annotation.coordinate, toPointTo: map)

@@ -23,18 +23,11 @@ on:
       german:
         description: Also run the class in German (-testLanguage de), as ui.yml's second pass
         default: 'true'
-      mode:
-        description: "unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as one pass (Class/test, space-separated)"
-        default: unit
-      products_run:
-        description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
-        default: ''
-      control:
-        description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
-        default: 'false'
 
 permissions:
-  contents: read
+  # Proof branch only: the encrypted recording is pushed back to this branch, because the
+  # Karte strand's container cannot reach the artifact storage (blob.core.windows.net).
+  contents: write
 
 concurrency:
   group: mac-proof-${{ github.ref }}
@@ -42,17 +35,20 @@ concurrency:
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_' }}
-  GERMAN: ${{ inputs.german || 'true' }}
+  # Film demo after Fable's original (Fuchs 3.12.2026: "Er soll's möglichst genau machen"), started by
+  # workflow_dispatch on the demo thread's own branch (claude/project-thread-u52ugi); never merged.
+  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/FilmProofTests' }}
+  SCREENS: ''
+  MARKER: ${{ inputs.marker || 'STATION_|FILM_(WAIT|PHOTO|REPORT|WARM|LOGO|LINE|STORY)' }}
+  SCHEME: Albumist
+  GERMAN: ${{ inputs.german || 'false' }}
 
 jobs:
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,52 +68,96 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
-      - name: Build and run the proof
+      - name: Build, record and run the proof
+        # Proof branch claude/mac-proof-karte-film only (Karte, 2.12.2026: the trip film in the app,
+        # Fuchs: „Am besten dann gleich in die App“): the simulator's screen is recorded while the
+        # one test class runs; the recording leaves the Mac only encrypted (next steps), because it
+        # shows Apple's map (DPLA Attachment 6, 2.3 and 2.5).
         run: |
           set +e
+          UDID="${{ steps.sim.outputs.udid }}"
           cd App
-          xcodebuild test \
+          xcodebuild build-for-testing \
             -project Albumist.xcodeproj \
-            -scheme Albumist \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            -scheme "$SCHEME" \
+            -destination "id=$UDID" \
+            -derivedDataPath ../DD \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
-          # The German pass of ui.yml (step "Screen images in German"): the image tests' German
-          # variants are only drawn there (second review of S5: the proof showed 2 of 7 variants).
-          if [ "$status" = 0 ] && [ "$GERMAN" = true ]; then
-            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+          echo "STATION_BUILD status=$status seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
+          if [ "$status" = 0 ]; then
+            xcrun simctl boot "$UDID" >> ../proof-log.txt 2>&1
+            xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
+            # Second recording: iOS asked for photo access over the first one. The app is installed
+            # and given the access before the test starts it (as ui_tests.py does, tried twice).
+            xcrun simctl install "$UDID" ../DD/Build/Products/Debug-iphonesimulator/Albumist.app >> ../proof-log.txt 2>&1
+            echo "STATION_INSTALL status=$?" >> ../proof-log.txt
+            for attempt in 1 2; do
+              python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=90).returncode)' \
+                xcrun simctl privacy "$UDID" grant photos app.albumist.ios >> ../proof-log.txt 2>&1
+              grant=$?
+              echo "STATION_GRANT attempt=$attempt status=$grant" >> ../proof-log.txt
+              [ "$grant" = 0 ] && break
+            done
+            # Fifth recording, second try (2.12.2026): in the first try the simulator's home screen was still loading for 3 min
+            # and xcodebuild could not start the app ("did not return a process handle", run 46879681186). As ui_tests.py's
+            # preflight: a system app is started and ended first, again after 30 s, at most 3 times.
+            for attempt in 1 2 3; do
+              warm=$(python3 -c 'import subprocess, sys; r = subprocess.run(sys.argv[1:], timeout=90, capture_output=True, text=True)
+          print(r.returncode, (r.stdout + r.stderr).strip()[-160:])' xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences 2>&1)
+              echo "STATION_WARM attempt=$attempt $(echo "$warm" | tr '\n' ' ' | cut -c1-200)" >> ../proof-log.txt
+              case "$warm" in "0 "*) break;; esac
+              sleep 30
+            done
+            xcrun simctl terminate "$UDID" com.apple.Preferences >> ../proof-log.txt 2>&1
+            sleep 5
+            xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
+            REC=$!
+            for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
+            echo "STATION_REC_START unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            ONLY_ARGS=()
+            for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
+            xcodebuild test-without-building \
               -project Albumist.xcodeproj \
-              -scheme Albumist \
-              -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              -scheme "$SCHEME" \
+              -destination "id=$UDID" \
+              -derivedDataPath ../DD \
+              -parallel-testing-enabled NO \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
             status=$?
+            echo "STATION_REC_STOP status=$status unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            kill -INT "$REC"
+            wait "$REC"
+            echo "STATION_REC_LOG $(tr '\n' ' ' < ../rec-log.txt | cut -c1-300)" >> ../proof-log.txt
+            echo "STATION_REC_FILE bytes=$(stat -f %z ../station.mov 2>/dev/null || echo 0)" >> ../proof-log.txt
+            # Not recorded: the film's cards as image tests, in German, as ci.yml's step "Screen images in German".
+            if [ -n "$SCREENS" ]; then
+              TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+                -project Albumist.xcodeproj \
+                -scheme "$SCHEME" \
+                -destination "id=$UDID" \
+                -derivedDataPath ../DD \
+                -parallel-testing-enabled NO \
+                -only-testing:"$SCREENS" \
+                -testLanguage de -testRegion DE \
+                COMPILER_INDEX_STORE_ENABLE=NO \
+                CODE_SIGNING_ALLOWED=NO > ../screens-log.txt 2>&1
+              screens=$?
+              grep -E "SCREEN_|PREVIEW_JPEG screen-film|✘|recorded an issue|Test run with|\*\* TEST" ../screens-log.txt >> ../proof-log.txt
+              echo "STATION_SCREENS status=$screens" >> ../proof-log.txt
+              [ "$status" = 0 ] && status=$screens
+            fi
           fi
           cd ..
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
           if [ "$status" != 0 ]; then
-            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
               | grep -v "/SourcePackages/" | head -60
-            # The 40 lines before each restart of the test host (what it did last).
-            grep -n "Restarting after unexpected exit" proof-log.txt | cut -d: -f1 | while read -r n; do
-              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | cut -c1-400
-            done
-            # The newest crash report of the test host: exception and the crashed thread.
-            REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 -print0 2>/dev/null | xargs -0 -r ls -t 2>/dev/null | head -1)
-            if [ -n "$REPORT" ]; then
-              echo "CRASH_REPORT $REPORT"
-              CODE='import sys; sys.path.insert(0, ".github/scripts"); import ui_tests'
-              CODE="$CODE; print(chr(10).join(ui_tests.crash_lines(open(sys.argv[1]).read())))"
-              python3 -c "$CODE" "$REPORT" || head -c 6000 "$REPORT"
-            else
-              echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
-            fi
-            tail -40 proof-log.txt
+            tail -60 proof-log.txt
           fi
           exit $status
       - name: Minutes and result
@@ -134,132 +174,59 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
-
-  ui-proof:
-    # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot
-    # as ui.yml does, watch the fresh
-    # simulator for a few minutes (SIM_WATCH), then the tests of only_testing as one UI pass with
-    # the build products of an earlier run (no build here: a build would load the Mac while it is
-    # watched). With control: the same simulator erased, booted again and watched the same minutes
-    # (a second sample: an erased simulator booted faster but granted photo access slower in
-    # proofs 46876102389 and 46883350024). Never gates a merge, as the proof above.
-    name: Mac proof (UI machinery)
-    if: ${{ inputs.mode == 'ui' }}
-    runs-on: xcode-27
-    # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
-    # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
-    # start (review K6, 2.12.2026).
-    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
-    permissions:
-      contents: read
-      # The build products of another run (download-artifact with run-id).
-      actions: read
-    # bash -eo pipefail: a boot or watch that fails in front of tee fails its step (review M1).
-    defaults:
-      run:
-        shell: bash
-    env:
-      ONLY: ${{ inputs.only_testing }}
-      PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
-      CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
-      WATCH_SECONDS: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select pinned Xcode
-        run: |
-          # First, so that "Minutes and result" counts from here even when a check below fails.
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          echo "UI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-          [ -n "$PRODUCTS_RUN" ] || { echo "::error::mode ui needs products_run (a UI run of the last 3 days)"; exit 1; }
-          # UI tests as Class/test without their target (ui_tests.py adds AlbumistUITests/): the
-          # default of only_testing is a unit test class of mode unit (review K5).
-          [ -n "${ONLY// /}" ] || { echo "::error::mode ui needs only_testing: UI tests as Class/test, space-separated"; exit 1; }
-          case " $ONLY" in
-            *" AlbumistTests/"* | *" AlbumistUITests/"*)
-              echo "::error::mode ui runs UI tests: only_testing as Class/test without the target, not $ONLY"; exit 1 ;;
-          esac
-          python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Boot simulator (in the background)
-        id: sim
-        run: |
-          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
-          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
-      - name: Download build products
-        id: products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ui-products
-          path: products-download
-          run-id: ${{ inputs.products_run }}
-          github-token: ${{ github.token }}
-      - name: Unpack build products
-        run: |
-          mkdir -p products
-          tar -xzf products-download/ui-products.tgz -C products
-          ls products
-      - name: Wait for the simulator
-        id: ready
-        run: |
-          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
-          cat sim-boot.log
-          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
-      - name: Watch the fresh simulator
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          # Its launchd jobs (label and pid) beside the busiest processes: which job keeps it busy.
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs.txt 2>&1 || true
-          echo "SIM_JOBS $(grep -c . sim-jobs.txt) lines"
-          # pipefail (defaults above): a grep without a match or a head that ends a pipe early is no error here.
-          grep -iE "chronod|poster|apsd|shortcut|widget|mobileasset|diagnostic|MTLCompiler|amsengagement|springboard" sim-jobs.txt \
-            | sed 's/^/SIM_JOB /' | head -80 | tee sim-job-lines.txt || true
-          ps -Ao pid=,pcpu=,comm= -r | head -12 | sed -E 's#^ *([0-9]+) +([0-9.]+) +.*/([^/]+)$#SIM_TOP_PID \1 \2 \3#' || true
-          ps -Ao pid=,args= | grep -E "log (stream|show)" | grep -v grep | cut -c1-200 | sed 's/^/LOG_CLIENT /' || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label first | tee watch-first.txt
-      - name: Run the UI tests
-        # Also when the watch above failed: the tests are the other half of the proof.
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set +e
-          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
-          mkdir -p build
-          PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
-            --only "$ONLY" --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
-          exit "${PIPESTATUS[0]}"
-      - name: Second sample (erased, booted again, watched)
-        # Not without the build products: the first sample is missing then.
-        if: ${{ !cancelled() && inputs.control == 'true' && steps.sim.outputs.udid != '' && steps.products.outcome == 'success' }}
-        timeout-minutes: 20
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
-          xcrun simctl erase "$UDID"
-          # A sample of a simulator that did not boot would say nothing: the step fails, said in the summary.
-          python3 .github/scripts/ui_tests.py boot --udid "$UDID" --out build/control | tee control-boot.log \
-            || { echo "SIM_CONTROL the erased simulator did not boot: no second sample" | tee -a control-boot.log; exit 1; }
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs-control.txt 2>&1 || true
-          grep -iE "chronod|poster|apsd|shortcut" sim-jobs-control.txt | sed 's/^/SIM_JOB erased /' | head -40 | tee -a sim-job-lines.txt || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label erased | tee watch-erased.txt
-      - name: Minutes and result
+      - name: Trim and compress the recording
         if: always()
         run: |
-          END=$(date +%s)
-          {
-            echo "## Mac proof (UI machinery): $ONLY"
-            echo "Whole job $(( (END - START) / 60 )) min."
-            echo "MAC_PROOF_SECONDS total $((END - START))"
-            echo '```'
-            grep -hE "HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)" \
-              sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
-              | cut -c1-220 | head -100 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
+          [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
+          command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
+          # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
+          # so the parts are cut at the black slates the test shows between them (Karte container).
+          ffprobe -v error -show_entries format=duration,start_time:stream=start_time,nb_frames,avg_frame_rate \
+            -of compact station.mov | sed 's/^/STATION_MOV /' | tee -a proof-log.txt
+          ffmpeg -y -loglevel error -i station.mov -vf "scale='min(1080,iw)':-2" -r 30 \
+            -c:v libx264 -preset medium -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
+          echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
+      - name: Encrypt the recording
+        # Only this branch's public key (.github/station-proof-key.pem) is here; the private key
+        # never left the Karte strand's container, so the file is useless to anyone else.
+        if: always()
+        run: |
+          [ -s station.mp4 ] || { echo "STATION_NO_SMALL_VIDEO"; exit 0; }
+          KEY=$(openssl rand -hex 32)
+          IV=$(openssl rand -hex 16)
+          openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in station.mp4 -out station.mp4.enc
+          split -b 90m station.mp4.enc station.mp4.enc.part
+          rm -f station.mp4.enc
+          printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out station.key.enc
+          rm -f station.mov station.mp4
+          ls -la station.mp4.enc.part* station.key.enc
+      - name: Push the encrypted recording back to this branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -s station.mp4.enc.partaa ] || exit 0
+          OUT="$RUNNER_TEMP/proof-out"
+          rm -rf "$OUT"; mkdir -p "$OUT"
+          mv station.mp4.enc.part* station.key.enc "$OUT/"
+          grep -E "$MARKER" proof-log.txt > "$OUT/marks.txt" || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          REMOTE="https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git"
+          # The thread may push to its branch while the Mac records: the recording goes on top of the branch's
+          # newest commit, at most three tries.
+          for attempt in 1 2 3; do
+            git fetch -q --depth=1 "$REMOTE" "refs/heads/${GITHUB_REF_NAME}"
+            git checkout -q -f FETCH_HEAD
+            rm -rf proof-out; mkdir -p proof-out
+            cp "$OUT"/* proof-out/
+            git add -A proof-out
+            git commit -q -m "Film-Demo: Aufnahme ${GITHUB_RUN_ID}, verschlüsselt [skip ci]"
+            if git push -q "$REMOTE" "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+              echo "STATION_PUSHED $(git rev-parse --short HEAD) attempt=$attempt"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "STATION_PUSH_FAILED"
+          exit 1

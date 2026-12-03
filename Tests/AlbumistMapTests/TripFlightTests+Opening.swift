@@ -94,6 +94,40 @@ struct TripFlightOpeningTests {
         }
     }
 
+    @Test("The paper knows each point's place on the ground, so the app lays the line exactly where Apple's map draws it",
+          arguments: trips.indices)
+    func paperKnowsItsPlaces(trip: Int) throws {
+        let flight = Self.film(Self.trips[trip])
+        let paper = try #require(flight.paperRoute)
+        let camera = try #require(flight.paperCamera)
+        // The camera the map has as the paper shows and as it goes.
+        #expect(flight.camera(at: flight.start) == camera && flight.camera(at: 0) == camera)
+        #expect(paper.coordinates.count == paper.points.count)
+        for (stop, index) in paper.stops.enumerated() {
+            #expect(paper.coordinates[index] == flight.stops[stop].coordinate)
+        }
+        for (point, place) in zip(paper.points, paper.coordinates) {
+            let seen = try #require(flight.lens.project(place, camera: camera))
+            #expect(hypot(seen.x - point.x, seen.y - point.y) < 1e-6)
+        }
+        // Mac run 47149867768 (FILM_OPENING): Apple's map drew Tuscany about 4 % smaller than the film's lens, the top
+        // stop 17 points off. Placed there, the route keeps its stops and places and measures its own length.
+        let moved = paper.points.map { FilmPaperRoute.Point(x: 0.961 * $0.x + 7.5, y: 0.958 * $0.y + 24.4) }
+        let placed = try #require(paper.placed(moved))
+        #expect(placed.points == moved && placed.stops == paper.stops && placed.coordinates == paper.coordinates)
+        #expect(abs(placed.total - paper.total) > 1 && placed.total < paper.total)
+        for share in stride(from: 0.0, through: 1, by: 0.05) {
+            #expect(abs(placed.reached(share) - paper.reached(share)) <= 1)
+            #expect(placed.drawn(share).count == paper.drawn(share).count || abs(placed.drawn(share).count - paper.drawn(share).count) <= 1)
+        }
+        #expect(placed.drawn(1).last == moved.last)
+        #expect(paper.placed(Array(moved.dropLast())) == nil)
+        #expect(paper.placed(moved.map { FilmPaperRoute.Point(x: $0.x, y: .nan) }) == nil)
+        // Every other film has no paper and no camera for it.
+        #expect(TripFlight(stops: Self.trips[trip], home: nil).paperCamera == nil)
+        #expect(TripFlight(stops: Self.trips[trip], home: nil, calm: true, opening: .signature).paperCamera == nil)
+    }
+
     @Test("The places count from 1 up to the last stop exactly as the light reaches each, never back")
     func placesCountUp() throws {
         let flight = Self.film()

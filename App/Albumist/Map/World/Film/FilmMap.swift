@@ -50,6 +50,9 @@ final class FilmMap: NSObject {
     #endif
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
+    /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
+    /// the window's points: nil until the map has that camera.
+    private(set) var paperRoute: FilmPaperRoute?
     /// Whether the map is loading its data (from `mapViewWillStartLoadingMap` until it finished or failed), and how
     /// often loading failed: for the diagnostic report (`FilmMeasurement`), what may show grey on the iPhone.
     private(set) var isLoading = false
@@ -114,6 +117,12 @@ final class FilmMap: NSObject {
         let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
         if next >= 0 { supports.read(legs: Array(0...next), in: view, now: now) }
         show(camera)
+        // Fable's beginning A: „Die Linie bleibt stehen und liegt genau auf der Karte“. The paper draws the route where
+        // this map draws it under the paper's camera, which it has from the film's first picture on.
+        if paperRoute == nil, frame.opening != nil, let paper = flight.paperRoute, let overview = flight.paperCamera,
+           Self.near(camera, overview) {
+            paperRoute = place(paper)
+        }
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
@@ -155,6 +164,21 @@ final class FilmMap: NSObject {
     static func same(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
         abs(a.center.latitude - b.center.latitude) < 1e-9 && abs(a.center.longitude - b.center.longitude) < 1e-9
             && abs(a.distance - b.distance) < 1e-3 && abs(a.pitch - b.pitch) < 1e-6 && abs(a.heading - b.heading) < 1e-6
+    }
+
+    /// The same view within what a picture can show (a thousandth of the distance; Apple's map rounds what it is given).
+    private static func near(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
+        abs(a.center.latitude - b.center.latitude) < 1e-6 && abs(a.center.longitude - b.center.longitude) < 1e-6
+            && abs(a.distance - b.distance) <= 1e-3 * max(b.distance, 1) && abs(a.pitch - b.pitch) < 0.01
+            && abs(FilmCamera.turn(from: a.heading, to: b.heading)) < 0.01
+    }
+
+    /// `route` where this map draws its places now, in the window's points (the paper covers the window).
+    private func place(_ route: FilmPaperRoute) -> FilmPaperRoute? {
+        route.placed(route.coordinates.map { ground in
+            let point = view.convert(CLLocationCoordinate2D(latitude: ground.latitude, longitude: ground.longitude), toPointTo: nil)
+            return FilmPaperRoute.Point(x: Double(point.x), y: Double(point.y))
+        })
     }
 
     /// Where the map draws stop `index` now, in the map's points: the middle of its marker, so the photo grows out of

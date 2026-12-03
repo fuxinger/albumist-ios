@@ -24,7 +24,7 @@ struct FilmOpeningCard: View {
             ZStack {
                 FilmPaper()
                     .opacity(paper)
-                if let frame, let route = player?.flight.paperRoute {
+                if let frame, let route = player?.paperRoute {
                     FilmPaperLine(route: route, frame: frame, increased: increased)
                         .ignoresSafeArea()
                 }
@@ -125,29 +125,34 @@ private struct FilmPaperLine: View {
 
     var body: some View {
         let line = increased ? FilmStyle.paperLineIncreased : FilmStyle.paperLine
-        Canvas { context, _ in
-            guard frame.drawn > 0 || frame.light > 0 else { return }
-            let points = route.drawn(frame.drawn).map { CGPoint(x: $0.x, y: $0.y) }
-            var path = Path()
-            path.addLines(points)
-            context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-            // „An jeder Station bleibt ein Punkt“: as on the map, a dot with a light ring.
-            for index in route.stops.prefix(frame.reached) {
-                let point = route.points[index]
-                let dot = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
-                context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(FilmStyle.paper))
-                context.fill(Path(ellipseIn: dot), with: .color(line))
-            }
-            // The point of light: a warm white core in a warm glow.
-            if frame.light > 0, let tip = points.last {
-                var glow = context
-                glow.opacity = frame.light
-                let radius: CGFloat = 16
-                let gradient = Gradient(stops: [.init(color: FilmStyle.warmWhite, location: 0), .init(color: FilmStyle.warmWhite, location: 0.2),
-                                                .init(color: FilmStyle.warm.opacity(0.9), location: 0.38),
-                                                .init(color: line.opacity(0.28), location: 0.62), .init(color: line.opacity(0), location: 1)])
-                let disc = CGRect(x: tip.x - radius, y: tip.y - radius, width: radius * 2, height: radius * 2)
-                glow.fill(Path(ellipseIn: disc), with: .radialGradient(gradient, center: tip, startRadius: 0, endRadius: radius))
+        // The route is in the window's points (where the map draws it, `FilmMap.paperRoute`).
+        GeometryReader { proxy in
+            let origin = proxy.frame(in: .global).origin
+            Canvas { context, _ in
+                guard frame.drawn > 0 || frame.light > 0 else { return }
+                func shown(_ point: FilmPaperRoute.Point) -> CGPoint { CGPoint(x: point.x - origin.x, y: point.y - origin.y) }
+                let points = route.drawn(frame.drawn).map(shown)
+                var path = Path()
+                path.addLines(points)
+                context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                // „An jeder Station bleibt ein Punkt“: as on the map, a dot with a light ring.
+                for index in route.stops.prefix(frame.reached) {
+                    let point = shown(route.points[index])
+                    let dot = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
+                    context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(FilmStyle.paper))
+                    context.fill(Path(ellipseIn: dot), with: .color(line))
+                }
+                // The point of light: a warm white core in a warm glow.
+                if frame.light > 0, let tip = points.last {
+                    var glow = context
+                    glow.opacity = frame.light
+                    let radius: CGFloat = 16
+                    let gradient = Gradient(stops: [.init(color: FilmStyle.warmWhite, location: 0), .init(color: FilmStyle.warmWhite, location: 0.2),
+                                                    .init(color: FilmStyle.warm.opacity(0.9), location: 0.38),
+                                                    .init(color: line.opacity(0.28), location: 0.62), .init(color: line.opacity(0), location: 1)])
+                    let disc = CGRect(x: tip.x - radius, y: tip.y - radius, width: radius * 2, height: radius * 2)
+                    glow.fill(Path(ellipseIn: disc), with: .radialGradient(gradient, center: tip, startRadius: 0, endRadius: radius))
+                }
             }
         }
         .opacity(frame.paper)

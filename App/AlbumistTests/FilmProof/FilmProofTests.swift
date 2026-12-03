@@ -42,6 +42,20 @@ final class FilmProofTests: XCTestCase {
         FilmPlayer.Caption(place: "Florenz", detail: "Tag 8 · 19. September"),
     ]
 
+    /// The first film after the app starts loses about ten seconds of the recording soon after its start (runs 47075694637
+    /// and 47149867768: the simulator's screen stood still while the film went on, the first time it drew the 3D map near
+    /// the ground). This short film runs first, at its own pace and without the film clock, so the recording's cut leaves
+    /// it out (`retime.py`) and the films after it show whole.
+    func testAAWarmUp() async throws {
+        let photos = ["kopenhagen", "paris"].map { Self.photo(named: $0) }
+        let request = FilmRequest(title: "Kopenhagen und Paris", when: "Mai 2025",
+                                  facts: FilmFacts(days: 5, places: 2, photos: 146, busiestDay: 48), stops: Self.farTrip, home: nil,
+                                  captions: [FilmPlayer.Caption(place: "Kopenhagen", detail: "Tag 1 · 9. Mai"),
+                                             FilmPlayer.Caption(place: "Paris", detail: "Tag 3 · 11. Mai")],
+                                  given: photos, days: [1, 3])
+        try await play(request, label: "aufwaermen")
+    }
+
     /// Build 58 as Fuchs saw it (main 0007a20 with the camera fix #92): the comparison "alt gegen neu" of Fable's
     /// point 3.
     func testOldFilm() async throws {
@@ -107,7 +121,8 @@ final class FilmProofTests: XCTestCase {
             givenSeconds[stop] = second
             pairs[stop] = PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))
         }
-        try await playSlowly(label: "zwei-fotos", bloom: .twoBeats, pairs: pairs, givenSeconds: givenSeconds)
+        try await playSlowly(label: "zwei-fotos-ende", bloom: .twoBeats, pairs: pairs, givenSeconds: givenSeconds, opening: .signature,
+                             ending: .lightRun)
     }
 
     /// Fable's idea 5 needs to know how alike two photos of a stop are („wirklich anders: mindestens 10 Minuten Abstand,

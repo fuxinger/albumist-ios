@@ -53,6 +53,9 @@ public struct TripFlight: Sendable {
     /// Beginning A's route on the paper (`FilmOpening.signature`), and when the camera sinks from the whole route to the
     /// first stop; nil in every other film.
     public let paperRoute: FilmPaperRoute?
+    /// The camera over the whole route as beginning A's paper shows and goes (`TripFlight.overview`): the app places the
+    /// paper's line where Apple's map draws the route under it (`FilmPaperRoute.placed(_:)`).
+    public let paperCamera: FilmCamera?
     public let openingDescent: ClosedRange<Double>?
     /// How the film ends (`FilmEnding`): the calm version always on the closing titles.
     public let ending: FilmEnding
@@ -124,6 +127,7 @@ public struct TripFlight: Sendable {
         let paper = overview.flatMap { Self.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
         self.opening = paper == nil ? .titleCard : opening
         paperRoute = paper
+        paperCamera = paper == nil ? nil : overview
         let kept = paper != nil ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)

@@ -54,10 +54,14 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public let stops: [Int]
     /// The line's length on the screen up to each point.
     public let lengths: [Double]
+    /// The place on the ground of each point: the app draws the paper where Apple's map shows these places
+    /// (`placed(_:)`), not where the film's own lens has them.
+    public let coordinates: [GeoCoordinate]
 
-    public init(points: [Point], stops: [Int]) {
+    public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = []) {
         self.points = points
         self.stops = stops
+        self.coordinates = coordinates
         var lengths: [Double] = []
         var length = 0.0
         for (index, point) in points.enumerated() {
@@ -68,6 +72,16 @@ public struct FilmPaperRoute: Hashable, Sendable {
     }
 
     public var total: Double { lengths.last ?? 0 }
+
+    /// The same route at `points` (one for each of `coordinates`, where Apple's map draws them under the paper's camera,
+    /// `TripFlight.paperCamera`): Fable „liegt genau auf der Karte“, and the film's own lens is a few points off far
+    /// from the screen's middle (Mac run 47149867768, FILM_OPENING: up to 17 points at the top of the screen). Nil for
+    /// points that do not fit.
+    public func placed(_ points: [Point]) -> FilmPaperRoute? {
+        guard points.count == self.points.count, points.count == coordinates.count,
+              points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
+        return FilmPaperRoute(points: points, stops: stops, coordinates: coordinates)
+    }
 
     /// The line drawn when `share` of its length is: its points up to the light's point, which is the last.
     public func drawn(_ share: Double) -> [Point] {
@@ -154,15 +168,18 @@ extension TripFlight {
         }
         guard let start = stops.first, let first = point(start.coordinate) else { return nil }
         var points = [first]
+        var places = [start.coordinate]
         var indices = [0]
         for leg in route.legs.prefix(stops.count - 1) {
             for piece in 1...paperPieces {
-                guard let next = point(leg.point(along: Double(piece) / Double(paperPieces))) else { continue }
+                let place = leg.point(along: Double(piece) / Double(paperPieces))
+                guard let next = point(place) else { continue }
                 points.append(next)
+                places.append(place)
             }
             indices.append(points.count - 1)
         }
-        return FilmPaperRoute(points: points, stops: indices)
+        return FilmPaperRoute(points: points, stops: indices, coordinates: places)
     }
 
     /// Where the light draws the route (the film's times): while the hidden map still loads, the film runs slower there

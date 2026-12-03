@@ -172,17 +172,22 @@ extension TripFlight {
     static func preloadViews(_ flight: FilmFlight) -> [FilmCamera] {
         let samples = max(Int((flight.duration * 30).rounded(.up)), 2)
         let cameras = (0...samples).map { flight.camera(at: flight.start + flight.duration * Double($0) / Double(samples)) }
-        var step = preloadStep
-        var picked = picks(cameras, step: step)
+        var step = preloadStep, along = preloadAlong
+        var picked = picks(cameras, step: step, along: along)
+        // Fewer views: farther apart in distance, and once that spans the whole flight, farther along too. A low flight
+        // (Fable's idea 2, a cruise) goes many views along its way: spacing only the distance never brought it under
+        // the limit, and the loop ran on for ever (3.12.2026).
+        let nearest = cameras.map(\.distance).min() ?? 1, farthest = cameras.map(\.distance).max() ?? 1
         while picked.count > preloadMostViews {
-            step *= 1.25
-            picked = picks(cameras, step: step)
+            if step < farthest / max(nearest, 1) { step *= 1.25 } else { along *= 1.25 }
+            picked = picks(cameras, step: step, along: along)
         }
         return picked
     }
 
-    /// `cameras` (one flight, in time order) thinned to the views to visit, in the order to visit them.
-    static func picks(_ cameras: [FilmCamera], step: Double) -> [FilmCamera] {
+    /// `cameras` (one flight, in time order) thinned to the views to visit, in the order to visit them: one about each
+    /// `step` times nearer or farther, or `along` of a view's height along.
+    static func picks(_ cameras: [FilmCamera], step: Double, along preloadAlong: Double = preloadAlong) -> [FilmCamera] {
         guard let first = cameras.first else { return [] }
         let end = cameras.count - 1
         var chosen = [0]

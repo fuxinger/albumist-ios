@@ -16,13 +16,13 @@ on:
     inputs:
       only_testing:
         description: The test class to run (-only-testing)
-        default: AlbumistTests/ScreenImageTests
+        default: AlbumistTests/FilmProofTests
       marker:
         description: The log lines of the proof (grep -E)
-        default: SCREEN_
+        default: 'STATION_|FILM_(WAIT|PHOTO|REPORT|WARM|LOGO|LINE|STORY)'
       german:
         description: Also run the class in German (-testLanguage de), as ui.yml's second pass
-        default: 'true'
+        default: 'false'
 
 permissions:
   # Proof branch only: the encrypted recording is pushed back to this branch, because the
@@ -184,7 +184,7 @@ jobs:
           ffprobe -v error -show_entries format=duration,start_time:stream=start_time,nb_frames,avg_frame_rate \
             -of compact station.mov | sed 's/^/STATION_MOV /' | tee -a proof-log.txt
           ffmpeg -y -loglevel error -i station.mov -vf "scale='min(1080,iw)':-2" -r 30 \
-            -c:v libx264 -preset medium -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
+            -c:v libx264 -preset veryfast -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
           echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
       - name: Encrypt the recording
         # Only this branch's public key (.github/station-proof-key.pem) is here; the private key

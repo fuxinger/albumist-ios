@@ -40,7 +40,8 @@ extension TripFlight {
                 // Never faster over the screen than `lineViewsPerSecond`: low down, home is far away in views.
                 let limit = lineViewsPerSecond * camera.distance * FilmLens.extentPerDistance * step / length
                 let wanted = min(1, tip + min(limit, max(speed * step, (1 - tip) / max(finish - t, step) * step)))
-                let shown = farthestShown(from: tip, to: wanted, leg: leg, camera: camera, lens: lens, margin: homeInView ? 0.04 : 0)
+                let shown = farthestShown(from: tip, to: wanted, leg: leg, camera: camera, lens: lens, margin: homeInView ? 0.04 : 0,
+                                          heights: (flight.fromHeight, 0))
                 tip = !homeInView && shown < wanted - 1e-9 ? 1 : max(tip, shown)
             }
             tips.append(tip)
@@ -52,14 +53,19 @@ extension TripFlight {
     static let lineViewsPerSecond = 0.6
 
     /// The farthest share of the way between `from` and `to` whose point is on the screen, `margin` inside its edges
-    /// (a negative margin: just beyond them).
+    /// (a negative margin: just beyond them). The line lies on Apple's ground, from `heights.from` at its start to
+    /// `heights.to` at its end: at sea level the start of the way home from a stop 300 m high, 2 km from the camera
+    /// (Fable's idea 2, 3.12.2026), lay 4 % of the screen off where the map draws it.
     static func farthestShown(from: Double, to: Double, leg: FilmRoute.Leg, camera: FilmCamera, lens: FilmLens,
-                              margin: Double = 0.04) -> Double {
-        if lens.shows(leg.point(along: to), camera: camera, margin: margin) { return to }
+                              margin: Double = 0.04, heights: (from: Double, to: Double) = (0, 0)) -> Double {
+        func shows(_ along: Double) -> Bool {
+            lens.shows(leg.point(along: along), height: heights.from + (heights.to - heights.from) * along, camera: camera, margin: margin)
+        }
+        if shows(to) { return to }
         var low = from, high = to
         for _ in 0..<12 {
             let middle = (low + high) / 2
-            if lens.shows(leg.point(along: middle), camera: camera, margin: margin) { low = middle } else { high = middle }
+            if shows(middle) { low = middle } else { high = middle }
         }
         return low
     }

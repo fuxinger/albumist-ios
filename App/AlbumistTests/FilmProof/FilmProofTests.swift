@@ -49,6 +49,16 @@ final class FilmProofTests: XCTestCase {
         try await play(request, label: "alt")
     }
 
+    /// Fable's idea 2 „Reiseflug: Strecke machen, dann näher“ (Fuchs 3.12.2026: one idea finished at a time): the same
+    /// trip, starting at the first stop without the way home (decided 2.12. 22:36), low over each leg, landing at 2 km.
+    func testCruise() async throws {
+        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
+        let request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
+                                  captions: Self.captions, given: photos)
+        try await play(request, label: "reiseflug")
+    }
+
     /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s.
     private func play(_ request: FilmRequest, label: String) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

@@ -150,7 +150,8 @@ extension TripFlight {
     /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), never as far
     /// as Apple's map stops (`FilmLens.farthestDistance`; across nearly half the globe an end may then be off the
     /// picture at the top), and its heading: along the way (`nil`), or north all the way when its top lies beyond Apple's
-    /// globe border (`FilmLens.headingLimit`), where Apple keeps the picture north up.
+    /// globe border (`FilmLens.headingLimit`), where Apple keeps the picture north up. Since Fable's idea 2 only the flight
+    /// from home and a leg of `cruiseLongest` or more (`cruisePath`).
     static func legPath(from a: Stop, to b: Stop, widths: (from: Double, to: Double), lens: FilmLens,
                         pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
         func made(_ rho: Double) -> FlightPath { FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho) }
@@ -170,6 +171,36 @@ extension TripFlight {
             }
             rho += rhoStep
         }
+    }
+
+    /// The cruise from `a` to `b` (Fable 2.12.2026, idea 2 „Reiseflug: Strecke machen, dann näher“): the camera rises
+    /// only to `cruiseHeight` times the leg, glides there along the line while the land runs under it and the target
+    /// comes into view ahead, and comes down to it (`FlightPath`, `cruise`). `nil` for a leg too short to glide (the
+    /// camera only zooms) or of `cruiseLongest` or more: those keep Build 58's arc (`legPath`).
+    static func cruisePath(from a: Stop, to b: Stop, width: Double) -> FlightPath? {
+        let distance = GeoMath.distance(a.coordinate, b.coordinate)
+        guard distance < cruiseLongest else { return nil }
+        let path = FlightPath(from: a.coordinate, width: width, to: b.coordinate, width: width, rho: cruiseRho,
+                              cruise: cruiseHeight * distance * FilmLens.extentPerDistance)
+        return path.glideShares == nil ? nil : path
+    }
+}
+
+extension FilmFlight {
+    /// The fastest the ground in the middle of the picture runs over the screen on this flight, in screen heights a
+    /// second (Fable, Schritt 7: „Tempo am Boden gedeckelt“), looked at `rate` times a second.
+    func fastestGround(lens: FilmLens, rate: Double = 30) -> Double {
+        let step = 1 / rate
+        var fastest = 0.0
+        var t = start
+        while t < end {
+            let now = camera(at: t), next = camera(at: t + step)
+            if let spot = lens.project(now.center, height: now.aim, camera: next) {
+                fastest = max(fastest, hypot(spot.x - lens.width / 2, spot.y - lens.height / 2) / step / lens.height)
+            }
+            t += step
+        }
+        return fastest
     }
 }
 

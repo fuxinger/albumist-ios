@@ -63,31 +63,35 @@ struct TripFlightTests {
 
     // MARK: The way
 
-    @Test("At the top of each flight both ends of the leg are in view (S1)", arguments: lengths)
+    /// Build 58's arc, kept for legs of `TripFlight.cruiseLongest` and more and for the flight from home: both ends show
+    /// at its top. A shorter leg cruises (Fable 2.12.2026, idea 2, `TripFlightTests+Cruise`), and a leg too short to
+    /// glide only zooms.
+    @Test("At the top of each arc both ends of the leg are in view (S1)", arguments: lengths)
     func bothEndsAtTheTop(km: Double) throws {
         let flight = Self.film(km)
         let legs = Self.legs(flight)
         #expect(legs.count == 2)
-        for leg in legs {
+        for leg in legs where leg.path.glideShares == nil {
             let camera = leg.camera(at: Self.topTime(leg))
             #expect(flight.lens.shows(leg.path.from, height: leg.fromHeight, camera: camera, margin: TripFlight.topMargin - 0.01),
                     "\(km) km: start not in view at the top")
             #expect(flight.lens.shows(leg.path.to, height: leg.toHeight, camera: camera, margin: TripFlight.topMargin - 0.01),
                     "\(km) km: end not in view at the top")
         }
+        #expect(legs.allSatisfy { ($0.path.glideShares == nil) == (km < 30 || km * 1_000 >= TripFlight.cruiseLongest) })
     }
 
     @Test("A longer leg rises higher, but takes only a little longer (Fuchs: weiter raus bei langen Strecken)")
     func longerLegsRiseHigher() throws {
         let tops = try Self.lengths.map { km in try #require(Self.legs(Self.film(km)).first).path.highestWidth }
         let times = try Self.lengths.map { km in try #require(Self.legs(Self.film(km)).first).duration }
-        for (low, high) in zip(tops, tops.dropFirst()) { #expect(high > low * 5) }
+        for (low, high) in zip(tops, tops.dropFirst()) { #expect(high > low * 2) }
         for (short, long) in zip(times, times.dropFirst()) { #expect(long >= short) }
-        #expect(times[0] >= 5 && times[3] <= 13)
-        // About 2.5 times the leg's length above it at the top: both ends show, no more.
-        let top = try #require(Self.legs(Self.film(300)).first)
-        let distance = top.camera(at: Self.topTime(top)).distance
-        #expect(distance > 2 * 300_000 && distance < 3 * 300_000)
+        #expect(times[0] >= 5 && times[3] <= 13 + TripFlight.closerLanding)
+        // A cruise's top lies `cruiseHeight` times the leg away (Fable 2.12.2026, idea 2): Build 58 rose to 2.5 times it.
+        let leg = try #require(Self.legs(Self.film(30)).first)
+        let distance = leg.camera(at: Self.topTime(leg)).distance
+        #expect(abs(distance / (TripFlight.cruiseHeight * 30_000) - 1) < 0.01, "30 km: top \(Int(distance)) m")
     }
 
     @Test("The line's end never leaves the screen and never races over it (Fuchs: nie schneller als die Kamera)", arguments: lengths)
@@ -102,9 +106,12 @@ struct TripFlightTests {
             guard Self.mapShows(frame), let pen = frame.pen else { previous = nil; continue }
             drawn += 1
             let leavesForHome = homeOutside && frame.lineTips[homeLeg ?? 0] > 0
-            #expect(flight.lens.shows(pen, camera: frame.camera, margin: leavesForHome ? -0.02 : 0.02),
+            // The line lies on Apple's ground, near the point the camera looks at: at about that height (at sea level the
+            // end of a line onto a stop 2,500 m high left the picture of a camera 2 km away; Fable's idea 2, 3.12.2026).
+            let ground = frame.camera.aim
+            #expect(flight.lens.shows(pen, height: ground, camera: frame.camera, margin: leavesForHome ? -0.02 : 0.02),
                     "\(km) km: the line's end is out of view at \(t) s")
-            let spot = try #require(flight.lens.project(pen, camera: frame.camera))
+            let spot = try #require(flight.lens.project(pen, height: ground, camera: frame.camera))
             if let previous {
                 let speed = ((spot.x - previous.x) * (spot.x - previous.x) + (spot.y - previous.y) * (spot.y - previous.y)).squareRoot() * 60
                 // Measured 2.12.2026: at most 493 points a second (0.6 screen heights), on the way home.
@@ -149,13 +156,22 @@ struct TripFlightTests {
         }
     }
 
-    @Test("From the top of a flight on, the next stop stays in view until the camera lands there", arguments: lengths)
+    /// On an arc from its top on; on a cruise from the moment the next stop comes into view ahead (Fable 2.12.2026,
+    /// idea 2: „das Ziel kommt von vorn ins Bild“), at the latest as the camera ends its glide and comes down.
+    @Test("From the top of an arc, or from coming into view on a cruise, the next stop stays in view until the camera lands there",
+          arguments: lengths)
     func nextStopStaysInView(km: Double) {
         let flight = Self.film(km)
         for leg in Self.legs(flight) {
-            for t in stride(from: Self.topTime(leg), through: leg.end, by: 1.0 / 30) {
-                #expect(flight.lens.shows(leg.path.to, height: leg.toHeight, camera: leg.camera(at: t), margin: 0.02),
-                        "\(km) km: the next stop is out of view at \(t) s")
+            let seen = { (t: Double) in flight.lens.shows(leg.path.to, height: leg.toHeight, camera: leg.camera(at: t), margin: 0.02) }
+            var from = Self.topTime(leg)
+            if let glide = leg.path.glideShares {
+                let down = leg.start + leg.duration * leg.pace.time(atShare: glide.upperBound)
+                from = stride(from: leg.start, through: leg.end, by: 1.0 / 30).first(where: seen) ?? leg.end
+                #expect(from <= down, "\(km) km: the next stop comes into view only at \(from) s, the camera comes down from \(down) s")
+            }
+            for t in stride(from: from, through: leg.end, by: 1.0 / 30) {
+                #expect(seen(t), "\(km) km: the next stop is out of view at \(t) s")
             }
         }
     }
@@ -179,7 +195,9 @@ struct TripFlightTests {
         #expect(fastestTurn <= 8, "\(km) km: turns \(fastestTurn)° a second")
         // ln per second: ×5.2 a second for legs up to 300 km, ×11 for 3,000 km (measured 2.12.2026: 1.66 and 2.23; 2.40
         // since flights beyond Apple's globe border look north: an east-west leg across the narrow screen rises higher).
-        #expect(fastestZoom <= (km <= 300 ? 1.65 : 2.4) + 0.05, "\(km) km: zooms \(fastestZoom) a second")
+        // A cruise rises and comes down in less of its time (Fable 2.12.2026, idea 2: 1.5 s up, 2.5 s down for 40 km):
+        // measured 3.12.2026 1.95 (30 km) and 2.13 (300 km), under Build 58's 2.4 for 3,000 km.
+        #expect(fastestZoom <= (km <= 300 ? (km >= 30 ? 2.15 : 1.65) : 2.4) + 0.05, "\(km) km: zooms \(fastestZoom) a second")
     }
 
     @Test("The tilt always stays under Apple's cap for the distance (the picture jumps over it)", arguments: lengths)

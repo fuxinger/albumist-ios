@@ -4,30 +4,54 @@ import AlbumistCore
 extension TripFlight {
     // MARK: Camera
 
-    /// From the eye to the stop when the camera lands: close enough to know the place, far enough that Apple's
-    /// pictures stay sharp (blind check 6, M1: "nur bis erkennbar").
-    static let landingDistance = 3_800.0
-    /// Tilt near the ground and high up (blind check 6, S1: at most 15° at the top, so both ends show).
+    /// From the eye to the stop when the camera lands (Fable 2.12.2026, idea 2 „Reiseflug: Strecke machen, dann
+    /// näher“: „bis der Ort rund 2 km entfernt liegt“; Fuchs 2.12. 23:12 „näher an den Ort“). Build 58 landed at 3,800 m
+    /// (blind check 6, M1: "nur bis erkennbar"); the sharpness of Apple's pictures stays the limit.
+    static let landingDistance = 2_000.0
+    /// Tilt near the ground and high up (blind check 6, S1: at most 15° at the top, so both ends show). A cruise keeps
+    /// the landing tilt all the way (Fable, Schritt 7: „Blick höchstens 45 Grad, kein Horizont im Bild“; Apple allows
+    /// 35° above 2,620 m).
     static let landingPitch = 33.0
     static let flightTopPitch = 10.0
     static let pitchLowDistance = 6_000.0
     static let pitchHighDistance = 120_000.0
     /// The tilt stays this far under Apple's cap (`FilmLens.maximumPitch(at:)`): over it the picture jumps.
     static let pitchBelowApple = 1.5
-    /// Both ends of a leg are this far inside the screen at the top of its flight.
+    /// Both ends of a leg are this far inside the screen at the top of its flight (Build 58's arc).
     static let topMargin = 0.1
     /// The rise of a flight (`FlightPath.rho`): from the first value up, until both ends show at the top.
     static let firstRho = 1.55
     static let rhoStep = 0.05
     static let largestRho = 2.8
-    /// Path length (`FlightPath.pathLength`) per second, on average: a 30 km leg takes about 7.5 s (blind check 6, M7:
-    /// 6 to 7 s; a little longer, since the camera now rises until both ends show).
+    /// Path length (`FlightPath.pathLength`) per second, on average: a 30 km leg took about 7.5 s on Build 58's arc
+    /// (blind check 6, M7: 6 to 7 s; a little longer, since the camera rose until both ends showed).
     static let flightPace = 0.6
+    /// A leg's cruise (Fable 2.12.2026, idea 2 „Reiseflug: Strecke machen, dann näher“; Fuchs 2.12. 23:12 „Die Kamera
+    /// geht etwas zu hoch, lieber etwas Strecke machen und dann näher an den Ort zoomen“): its top lies this many times
+    /// the leg away, a third of Build 58's arc (about 2.5 times; Fable's test: at most half) ...
+    static let cruiseHeight = 0.8
+    /// ... its rise (`FlightPath.rho`): larger than the arc's, so rising and coming down take less of the way and the
+    /// land runs slower under the glide (Fable, Schritt 7: „Tempo am Boden gedeckelt“) ...
+    static let cruiseRho = 2.0
+    /// ... its pace (path length per second, gathering speed and slowing down over these shares of its time): a 40 km
+    /// leg in about 9.7 s (Fable: 8 s; Build 58: 8.3 s), the ground at most about 0.45 screen heights a second at the
+    /// glide (Build 58: 0.4; measured on Linux 3.12.2026); with more than six stops faster, as their flights are
+    /// shorter (`flightSeconds`). It slows down over 40 % of its time: coming down to 2 km, the point the camera looks
+    /// at stays nearer the middle while Apple's height under it changes (`FilmFollow`) ...
+    static func cruisePace(stops: Int) -> Double { stops <= 6 ? 0.75 : 0.9 }
+    static let cruiseRamps = (in: 0.22, out: 0.4)
+    /// ... and from this length on a leg keeps Build 58's arc (Fable, idea 3: over about 300 km a time jump; a little
+    /// over 300 km, so a leg of 300 km cruises for sure).
+    static let cruiseLongest = 310_000.0
     /// How fast the camera still comes closer when it lands (share of its distance per second).
     static let landingZoom = 0.08
 
     /// How long a flight takes at least and at most; with many stops a little shorter.
     static func flightSeconds(stops: Int) -> ClosedRange<Double> { stops <= 6 ? 5...13 : 4.5...10 }
+    /// An arc (Build 58's flight: from home, up to the whole trip, a leg of `cruiseLongest` or more) may take this much
+    /// longer than `flightSeconds`: landing at 2 km instead of 3.8 km (Fable's idea 2) adds the zoom between them at
+    /// each end, ln(3.8 / 2) at the arc's ρ and pace, and the far ones, already as long as they may be, would zoom faster.
+    static let closerLanding = 2 * log(3_800 / landingDistance) / (firstRho * flightPace)
 
     // MARK: Home
 
@@ -212,7 +236,9 @@ extension TripFlight {
 
     // MARK: Flights
 
-    /// A pace that lands with the camera still coming closer at `landingZoom`.
+    /// A pace that lands with the camera still coming closer at `landingZoom`: on an arc it slows at the top, where both
+    /// ends show; on a cruise it glides evenly over the way (Fable's idea 2: „gleitet sie der Linie nach“), with
+    /// `cruiseRamps`.
     static func landingPace(_ path: FlightPath, seconds: Double) -> FlightPace {
         pace(path, seconds: seconds, endRate: landingZoom)
     }
@@ -220,13 +246,16 @@ extension TripFlight {
     /// A pace whose end still zooms at `endRate` (d ln(distance) per second, either way), not at rest.
     static func pace(_ path: FlightPath, seconds: Double, endRate: Double) -> FlightPace {
         var ratio = 0.06
-        var pace = FlightPace(endRatio: ratio, topShare: path.apexShare)
+        let cruise = path.glideShares != nil
+        let top = cruise ? nil : path.apexShare
+        let ramps = cruise ? cruiseRamps : (FlightPace.rampIn, FlightPace.rampOut)
+        var pace = FlightPace(endRatio: ratio, topShare: top, ramps: ramps)
         let rate = abs(path.zoomRate(at: 1))
         guard rate > 1e-6, seconds > 0 else { return pace }
         for _ in 0..<3 {
             let actual = rate * pace.endSpeed / seconds
             ratio = min(max(ratio * endRate / max(actual, 1e-9), 0), 0.35)
-            pace = FlightPace(endRatio: ratio, topShare: path.apexShare)
+            pace = FlightPace(endRatio: ratio, topShare: top, ramps: ramps)
         }
         return pace
     }
@@ -257,6 +286,8 @@ struct FilmPlanner {
     let landingWidth = Film.landingDistance * FilmLens.extentPerDistance
     let bounds: ClosedRange<Double>
     let legPitch = PitchPlan(low: Film.landingPitch, high: Film.flightTopPitch)
+    /// A cruise keeps the landing tilt (its top lies under `Film.cruiseLongest` times `Film.cruiseHeight`).
+    let cruisePitch = PitchPlan(low: Film.landingPitch, high: Film.landingPitch)
     let finale: TripFlight.Finale
     var plan: TripFlight.Plan
     /// The turn at the stop landed at last, in degrees (`TripFlight.landingTurn`): the next one turns the other way
@@ -340,7 +371,9 @@ struct FilmPlanner {
         return flight
     }
 
-    func seconds(_ path: FlightPath) -> Double { min(max(path.pathLength / Film.flightPace, bounds.lowerBound), bounds.upperBound) }
+    func seconds(_ path: FlightPath) -> Double {
+        min(max(path.pathLength / Film.flightPace, bounds.lowerBound), bounds.upperBound + Film.closerLanding)
+    }
 
     /// One stop: the landing gliding on, the photo, and the flight on (returned).
     mutating func visit(_ index: Int, arriving: FilmFlight, dot: Double) -> FilmFlight {
@@ -369,10 +402,13 @@ struct FilmPlanner {
     /// The flight from stop `index` to the next one, and its line.
     mutating func leg(from index: Int, start: Double) -> FilmFlight {
         let stop = stops[index], target = stops[index + 1]
-        let (path, heading) = Film.legPath(from: stop, to: target, widths: (landingWidth, landingWidth), lens: lens, pitch: legPitch)
-        let time = seconds(path)
+        let cruise = Film.cruisePath(from: stop, to: target, width: landingWidth)
+        let (path, heading) = cruise.map { ($0, nil) }
+            ?? Film.legPath(from: stop, to: target, widths: (landingWidth, landingWidth), lens: lens, pitch: legPitch)
+        let time = cruise.map { min(max($0.pathLength / Film.cruisePace(stops: stops.count), bounds.lowerBound), bounds.upperBound) }
+            ?? seconds(path)
         var flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
-                                fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: legPitch)
+                                fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: cruise == nil ? legPitch : cruisePitch)
         if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
         plan.lines.append(Film.legGrowth(flight))
         return flight

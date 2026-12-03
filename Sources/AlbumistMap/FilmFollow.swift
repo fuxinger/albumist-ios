@@ -58,8 +58,23 @@ public struct FilmFollow: Sendable {
     private var unheard = 0.0
     private var unconfirmed = 0.0
 
-    /// About the time the correction takes to settle on a new reading (a critically damped spring, ω = 1 / response).
+    /// About the time the correction takes to settle on a new reading (a critically damped spring, ω = 1 / response),
+    /// as far as Build 58 landed (`responseDistance`, at its 33°) and farther. Nearer, a metre of Apple's height moves the
+    /// picture more, and the spring settles faster in step (`responseTime`), so its lag behind a height Apple changes as
+    /// the camera flies stays as small on the screen as at Build 58's landing: landing at 2 km (Fable 2.12.2026, idea 2)
+    /// the stops lay up to 1.6 % of the screen off the middle with the same spring (Linux, 3.12.2026).
     static let response = 0.16
+    static let responseDistance = 3_800.0
+    /// The spring never settles faster than this share of `response`.
+    static let quickestResponse = 0.4
+
+    /// The spring's time for a frame through `camera`: `response` times the share of `responseDistance` it is away (as
+    /// it looks down there, `perMetre`), never under `quickestResponse` of it.
+    static func responseTime(_ camera: FilmCamera) -> Double {
+        let here = sin(max(camera.pitch, steepEnough) * .pi / 180) / max(camera.distance, 1)
+        let there = sin(33 * .pi / 180) / responseDistance
+        return response * min(max(there / here, quickestResponse), 1)
+    }
     /// The correction never moves the picture faster than this many screen heights a second.
     static let fastestSlide = 0.24
     /// Tilted less than this, a point a hundred metres up or down hardly moves on the screen: no reading.
@@ -139,7 +154,7 @@ public struct FilmFollow: Sendable {
             wanted = last * exp(-step / Self.relaxation)
         }
         guard let wanted, step > 0 else { return extra }
-        let omega = 1 / Self.response
+        let omega = 1 / Self.responseTime(camera)
         speed += (omega * omega * (wanted - extra) - 2 * omega * speed) * step
         let perMetre = Self.perMetre(camera, height: height)
         if perMetre > 1e-12 {

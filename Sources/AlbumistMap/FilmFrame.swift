@@ -71,7 +71,8 @@ extension FilmFrame {
 }
 
 extension FilmPhoto {
-    /// Points between the small card of two beats and the top of its round marker.
+    /// Points between the lower edge of two beats' small card and the top of the round photo it grew from (`side`
+    /// points wide at its place); to the place's dot under the card, 7 points in radius, about 20 points.
     public static let liftGap = 10.0
 
     /// The photo's frame on a screen `width` × `height` points at `growth` and `lift`, growing out of a round marker

@@ -59,4 +59,11 @@ struct FilmReviewSourceTests {
         let fallbackInLight = !keepClear.contains("frames.isEmpty ? nil")
         #expect(fallbackInMap || fallbackInLight, "nothing found: no mask, the line may cross Apple's logo")
     }
+
+    /// P36: the pause button goes once „Nochmal“ and „Fertig“ show (it stood until the film's clock ended, seconds later).
+    @Test func thePauseButtonGoesWithTheClosingButtons() throws {
+        let view = try Self.code("TripFlightView.swift")
+        let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
+        #expect(controls.contains("endButtons"), "the pause button shows until the film's clock ends")
+    }
 }

@@ -684,7 +684,8 @@ private struct FilmControls: View {
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
             if let player {
-                if !player.isFinished {
+                // Gone once „Nochmal“ and „Fertig“ show (review 4.12.2026, P36): pausing there stopped nothing one could see.
+                if !player.isFinished && player.endButtons < 0.5 {
                     pause(running: player.isRunning) { if player.isRunning { player.pause() } else { player.resume() } }
                 }
             } else {

@@ -416,8 +416,10 @@ extension FilmMap {
             }
         }
         let running = flight.runTime.map { time >= $0.lowerBound } == true
+        // The ride's light and its rings hot, up to the end of the first stop's ring (`FilmStyle.hotLine`).
+        let hot = flight.ride && time < (flight.openingDescent?.upperBound ?? 0) + FilmLight.ringSeconds
         light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run,
-                   photos: running ? photoFrames() : [], feet: running ? feet() : [], tint: lineTint(time: time))
+                   photos: running ? photoFrames() : [], feet: running ? feet() : [], tint: lineTint(time: time), hot: hot)
         #if DEBUG
         noteLight(frame, camera: camera, drawn: !solid.isEmpty || !fading.isEmpty, head: head, read: read, points: points, since: started)
         if let run { lightHead = run.head }
@@ -632,6 +634,11 @@ enum FilmStyle {
     static let warm = Color(red: 1.0, green: 0.80, blue: 0.52)
     static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)
     static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
+    /// The light the camera rides to the first stop (Fuchs 4.12.2026: „spektakulärer“): a hot orange around a white core,
+    /// so it reads on the light drawn map, over its warm buildings and on the paper (the first recording's warm light all
+    /// but vanished there, Mac run 47332832496).
+    static let hotLine = UIColor(red: 1.0, green: 0.50, blue: 0.10, alpha: 1)
+    static let hot = Color(red: 1.0, green: 0.50, blue: 0.10)
     /// Under the map while it draws its first picture.
     static let cover = Color(white: 0.07)
     /// A time jump's veil (Fable's idea 3: „hell statt dunkel“): warm, muted paper rather than pure white (Fable,

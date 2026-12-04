@@ -50,9 +50,9 @@ extension TripFlight {
     static let rideFlashSeconds = 0.4
     static let rideBurst = 0.7
     static let rideImpact = 0.5
-    static let rideSize = 1.4
-    static let rideFlashSize = 2.8
-    static let rideImpactSize = 2.6
+    static let rideSize = 1.8
+    static let rideFlashSize = 3.4
+    static let rideImpactSize = 3.2
 
     /// Where the trip's name stands on the paper as the map shows under it (`overview`): the place the overview camera
     /// shows in the screen's middle at `rideOriginShare` of its height, at the height it looks at, found along the

@@ -139,6 +139,7 @@ final class FilmLightView: UIView {
     /// Fable's idea 9: the soft shadows at the standing photos' feet, over the line (its glow hid them).
     private let feetLayer = CALayer()
     private var footLayers: [CALayer] = []
+    private var isHot = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -154,7 +155,7 @@ final class FilmLightView: UIView {
         photoMask.fillRule = .evenOdd
         photoMask.actions = Self.noActions
         head.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
-        head.contents = Self.headImage().cgImage
+        head.contents = Self.warmHead.cgImage
         head.isHidden = true
         layer.addSublayer(head)
         for shape in [ringGlow, ring] {
@@ -190,13 +191,15 @@ final class FilmLightView: UIView {
     /// Shows the line's pieces on the screen (`solid` at full strength, `fading` at `fadingOpacity`), the light at its
     /// end, a ring around `ring` at its `radius` and `opacity`, and the light running along the whole line at the end
     /// (`run`), the line kept off the stops' `photos` meanwhile and the shadows at their `feet` over it.
-    /// `tint`: the line's glow in this colour instead of warm (Fable's version 2, `FilmMap.tonesLine`).
+    /// `tint`: the line's glow in this colour instead of warm (Fable's version 2, `FilmMap.tonesLine`). `hot`: the light
+    /// the camera rides to the first stop, its trail and its rings in `FilmStyle.hotLine` (Fuchs 4.12.2026).
     func show(solid legs: [[CGPoint]], fading fadingLegs: [[CGPoint]], fadingOpacity: Double, head point: CGPoint?,
               ring: (center: CGPoint, radius: Double, opacity: Double)?, run: FilmLightRun? = nil, photos: [CGRect] = [],
-              feet: [FilmFoot] = [], tint: UIColor? = nil) {
+              feet: [FilmFoot] = [], tint: UIColor? = nil, hot: Bool = false) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         solid.tint(tint ?? FilmStyle.warmLine)
+        showHot(hot)
         solid.show(legs)
         fading.show(fadingLegs)
         fading.opacity = Float(fadingOpacity)
@@ -237,6 +240,20 @@ final class FilmLightView: UIView {
             ringGlow.isHidden = true
         }
         CATransaction.commit()
+    }
+
+    /// The ride's light, its trail and its rings hot or as the line's (`show(hot:)`).
+    private func showHot(_ hot: Bool) {
+        guard hot != isHot else { return }
+        isHot = hot
+        let tone = hot ? FilmStyle.hotLine : FilmStyle.warmLine
+        trail.tint(tone)
+        trailFaint.tint(tone)
+        head.contents = (hot ? Self.hotHead : Self.warmHead).cgImage
+        ringGlow.strokeColor = (hot ? FilmStyle.hotLine.withAlphaComponent(0.55) : FilmStyle.warmLine.withAlphaComponent(0.45)).cgColor
+        ringGlow.lineWidth = hot ? 9 : 6
+        ring.strokeColor = (hot ? UIColor.white : FilmStyle.warmWhiteLine).cgColor
+        ring.lineWidth = hot ? 3 : 2
     }
 
     /// The shadows at the standing photos' feet, a little below each foot as the stem's shadow on the ground.
@@ -306,14 +323,21 @@ final class FilmLightView: UIView {
     }
 
     /// The point of light at the line's end (Schritt 4: „ein heller Lichtpunkt“): a warm white core in a soft warm glow,
-    /// drawn once.
-    private static func headImage() -> UIImage {
+    /// drawn once; and the ride's hot one (`FilmStyle.hotLine`): a white core in a hot orange glow.
+    private static let warmHead = headImage(hot: false)
+    private static let hotHead = headImage(hot: true)
+
+    private static func headImage(hot: Bool) -> UIImage {
         let side: CGFloat = 34
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
         return renderer.image { context in
-            let colors = [FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmLine.withAlphaComponent(0.55).cgColor,
-                          FilmStyle.warmLine.withAlphaComponent(0).cgColor] as CFArray
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.16, 0.3, 1]) else { return }
+            let colors = hot
+                ? [UIColor.white.cgColor, UIColor.white.cgColor, FilmStyle.hotLine.withAlphaComponent(0.9).cgColor,
+                   FilmStyle.hotLine.withAlphaComponent(0.4).cgColor, FilmStyle.hotLine.withAlphaComponent(0).cgColor] as CFArray
+                : [FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmLine.withAlphaComponent(0.55).cgColor,
+                   FilmStyle.warmLine.withAlphaComponent(0).cgColor] as CFArray
+            let locations: [CGFloat] = hot ? [0, 0.18, 0.34, 0.6, 1] : [0, 0.16, 0.3, 1]
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: locations) else { return }
             let center = CGPoint(x: side / 2, y: side / 2)
             context.cgContext.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: side / 2, options: [])
         }

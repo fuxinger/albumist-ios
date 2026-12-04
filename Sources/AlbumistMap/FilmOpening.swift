@@ -141,28 +141,37 @@ public struct FilmPaperRoute: Hashable, Sendable {
 /// How the paper's line moves when the app places it where Apple's map draws the route (`FilmMap`) after it showed
 /// where the film's own lens has it: it glides there in `seconds`, never jumps; the first route shows at once.
 public struct FilmPaperGlide: Sendable {
+    /// As the paper goes, the line glides to its new place this quickly, so it lies on the map's while both show ...
     public static let seconds = 0.3
+    /// ... and while the paper still stands whole, this slowly, so the figure is not seen to move. Its place changes then
+    /// once: after the hidden map has visited the descent's views (FILM_PRELOAD 1 to 8 of 8, 1.1 to 1.9 s into the paper)
+    /// it draws the route 6.7 points lower, and in 0.3 s the whole figure slid while the light drew it (Mac run
+    /// 47227838491, five of six films; the blind check of beginning A: „Sichtbares Rutschen auf dem Papier“).
+    public static let standing = 1.5
 
     private var from: FilmPaperRoute?
     private var target: FilmPaperRoute?
     private var since = 0.0
+    private var seconds = FilmPaperGlide.seconds
     /// The route drawn last.
     public private(set) var shown: FilmPaperRoute?
 
     public init() {}
 
-    /// The route to draw at `now` (seconds), on the way to `next`: from the one shown when `next` came, smoothly.
-    public mutating func route(to next: FilmPaperRoute, now: Double) -> FilmPaperRoute {
+    /// The route to draw at `now` (seconds), on the way to `next`: from the one shown when `next` came, smoothly; in
+    /// `standing` seconds when it came while the paper stood whole (`slowly`), else in `seconds`.
+    public mutating func route(to next: FilmPaperRoute, now: Double, slowly: Bool = false) -> FilmPaperRoute {
         if next != target {
             from = shown
             target = next
             since = now
+            seconds = slowly ? Self.standing : Self.seconds
         }
         guard let start = from else {
             shown = next
             return next
         }
-        let share = FlightPace.smoothstep((now - since) / Self.seconds)
+        let share = FlightPace.smoothstep((now - since) / seconds)
         if share >= 1 { from = nil }
         let route = start.blended(to: next, share)
         shown = route

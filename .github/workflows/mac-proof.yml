@@ -79,9 +79,12 @@ jobs:
         run: |
           xcrun swift --version 2>&1 | head -2 | sed 's/^/SWIFT_VERSION /'
           git fetch --quiet --depth 1 origin main
-          git worktree add --quiet --detach ../main-tree FETCH_HEAD
-          (cd ../main-tree/App && xcodegen generate --quiet)
-          diff -ru ../main-tree/App/Albumist.xcodeproj App/Albumist.xcodeproj > project-diff.txt || true
+          # In a folder of the same name: XcodeGen names the package folder after it (the first proof, 47343442842,
+          # showed "main-tree" against "albumist-ios" as a difference).
+          MAIN="../main-tree/$(basename "$PWD")"
+          git worktree add --quiet --detach "$MAIN" FETCH_HEAD
+          (cd "$MAIN/App" && xcodegen generate --quiet)
+          diff -ru "$MAIN/App/Albumist.xcodeproj" App/Albumist.xcodeproj > project-diff.txt || true
           echo "PROJECT_DIFF $(wc -l < project-diff.txt) lines, main $(git rev-parse --short FETCH_HEAD) to this branch"
           sed 's/^/PROJECT_DIFF /' project-diff.txt | head -300
           {

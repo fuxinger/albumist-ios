@@ -99,8 +99,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Rot auf main, im TestFlight- oder im Nachtlauf; einen echten App-Fehler an Fotos, Alben, Rückgängig oder Kauf; eine
     Kennzahl über ihrer Grenze. Alles andere steht gebündelt im Morgenbericht (E30-15).
 11. Auf der neuesten stabilen Technik bauen (Fuchs 30.11.2026, E30-12): Veraltetes wird ersetzt, sobald es einen
-    stabilen Nachfolger gibt; neue Funktionen kommen trotzdem auf „Später / 1.1“. Ziel: Ein Wächter (A81) zählt im Bau
-    die Warnungen zu veralteten Schnittstellen und meldet jede neue.
+    stabilen Nachfolger gibt; neue Funktionen kommen trotzdem auf „Später / 1.1“. Der Wächter A81 zählt im Bau die
+    Warnungen zu veralteten Schnittstellen und meldet jede neue, vorerst nur meldend; was bleibt, steht mit Grund in
+    `.github/deprecations.json` (`docs/TESTFLIGHT.md`, „Veraltete Schnittstellen“; seit 4.12.2026).
 
 ## Prüfen nach Risiko
 

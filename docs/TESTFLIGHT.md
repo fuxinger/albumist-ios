@@ -1311,6 +1311,35 @@ Mac, während der frühere 46748528487 auch noch wartete.
   anderen Branch auszuchecken. Ein Test prüft, dass kein geplanter Workflow einen anderen Ref
   auscheckt, und dass kein Workflow einen Actions-Cache liest.
 
+## Veraltete Schnittstellen: Wächter A81 (nur melden, 4.12.2026)
+
+Albumist baut auf der neuesten stabilen Technik (CLAUDE.md, Immer 11, E30-12): Was Apple als veraltet markiert, wird
+ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht, zählt der Wächter A81 die Warnungen.
+
+- **Wo:** im Job „UI build“ jedes UI-Laufs (Rauchtest, voller Lauf, Nacht, TestFlight), Schritt „Deprecated APIs (A81,
+  report only)“. Dieser Bau übersetzt die App, ihre Pakete und die UI-Tests jedes Mal von vorn; `deprecations.py` liest
+  sein Log und findet jede Warnung, die etwas Veraltetes nennt („deprecated“). Die Unit-Tests der App und der Kern auf
+  macOS laufen dort nicht durch den Compiler und zählen nicht mit.
+- **Bekannt** ist, was in `.github/deprecations.json` steht: Datei, Warnung, wie oft in dieser Datei, und warum es
+  bleibt. Verglichen wird ohne Zeilennummer, Verschieben im Code ändert also nichts; eine weitere Nutzung derselben
+  Schnittstelle in derselben Datei ist neu.
+- **Was er meldet:** jede neue Warnung als Hinweis am Lauf und als Zeile `DEPRECATED_NEW` im Log, die bekannten als
+  `DEPRECATED_KNOWN`, die Summe als `DEPRECATED_COUNT`, dazu eine Tabelle in der Job-Zusammenfassung. Steht etwas in der
+  Liste, das der Bau nicht mehr zeigt, nennt die Zusammenfassung es (dann aus der Liste nehmen).
+- **Nur melden:** Der Schritt macht weder den Bau noch das Urteil rot (`continue-on-error`, Ausgang immer 0). Soll er
+  sperren, braucht das vorher eine Zweitprüfung (CLAUDE.md, „Prüfen nach Risiko“).
+- **Neue Warnung:** die Schnittstelle durch ihren stabilen Nachfolger ersetzen; geht das noch nicht, mit Grund in die
+  Liste. `python3 .github/scripts/deprecations.py build-log.txt --list` gibt die Einträge eines Logs aus, den Grund
+  (`why`) schreibt ein Mensch. Eine neue Xcode-Version kann den Text einer Warnung ändern: dann meldet der Wächter sie
+  neu, und sie wird neu geprüft.
+- **Grundlinie (4.12.2026, Xcode 27.2):** in der App zwei Warnungen, beide in
+  `App/Albumist/Platform/SystemServices.swift` (`CLGeocoder` und `reverseGeocodeLocation`, mit Grund A79 in der
+  Liste), in den Paketen keine, UI_BASELINE. Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus noch die
+  Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus Apples
+  eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste).
+- **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
+  `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
+
 ## Schritte für den Besitzer (18.11.2026)
 
 1. Nach dem Zusammenführen: Security > Code scanning. Die ReDoS-Warnung schließt sich beim

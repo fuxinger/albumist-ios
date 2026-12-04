@@ -166,3 +166,31 @@ struct StartPageSourceTests {
         #expect(!row.contains("openCount"), "the row's number reaches the page again")
     }
 }
+
+// MARK: - The film offer in the app
+
+extension StartPageSourceTests {
+    /// The film offer (A92 in draft 1 of A95) ends as `FilmOffer` decides only when the app tells it what happens: the
+    /// first film played, wherever it plays (the start page and the map show the same `TripFlightView`), and every
+    /// opening of the app, at launch and back from the background; it begins where the start page knows that a trip
+    /// plays. The rule itself is `FilmOfferTests`; the button and the film it opens, `WorldMapUITests.startPageFilm`.
+    @Test func theAppTellsTheFilmOfferWhatHappens() throws {
+        let film = try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")
+        let flight = AppSource.code(try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: film)))
+        #expect(flight.contains(".onAppear { FilmOfferStore.shared.filmPlayed() }"), "the first film played ends it")
+        let app = try AppSource.read("App/Albumist/App/AlbumistApp.swift")
+        let launch = AppSource.code(try #require(AppSource.body(of: ["var body: some Scene", ".task"], in: app)))
+        #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: launch).count == 1, "an opening at launch")
+        let back = AppSource.code(try #require(AppSource.body(of: ["var body: some Scene", "if wasInBackground"], in: app)))
+        #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: back).count == 1, "an opening back from the background")
+        #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: app).count == 2, "no other opening counts")
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        #expect(AppSource.calls(of: "FilmOfferStore.shared.begin(", in: travel) == ["possible: worked.values.contains { $0.playsAsFilm }"])
+        var others: [String] = []
+        for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("FilmOfferStore.swift") {
+            let code = AppSource.code(try AppSource.read(path))
+            if code.contains("FilmOfferStore.shared.filmPlayed()") && !path.hasSuffix("TripFlightView.swift") { others.append(path) }
+        }
+        #expect(others.isEmpty, "a film offer ended elsewhere: \(others)")
+    }
+}

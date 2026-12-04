@@ -3,7 +3,7 @@ import XCTest
 /// The screens of design wave 1 as every UI test reaches them, by identifier wherever a screen
 /// gives one: the words change with the design and the language, the identifiers stay.
 ///
-/// - Tabs (6B): "Vorschläge · Unsortiert · Alben · Suche" (`Tabs`).
+/// - Tabs (6B; the first one "Reisen" since draft 1 of A95): "Reisen · Unsortiert · Alben · Suche" (`Tabs`).
 /// - Cards of the start page (`Cards`): a `PhotoCard` is a container named by the screen's
 ///   identifier (`suggestion.card.<create|add|name|look|made>`); its body (`photoCard.body`)
 ///   opens it, its action ("Anlegen", "Ergänzen …", "Benennen …", "Ansehen …") is a real button
@@ -42,10 +42,12 @@ enum UITestScreens {
         let unsorted: String
         let albums: String
 
-        static let german = Tabs(suggestions: "Vorschläge", unsorted: "Unsortiert", albums: "Alben")
-        static let english = Tabs(suggestions: "Suggestions", unsorted: "Unsorted", albums: "Albums")
-        /// The names of before 6B: a tab bar that still shows one of them is the old frame.
-        static let before = ["Übersicht", "Mediathek", "Overview", "Library"]
+        /// `suggestions`: the first tab (`MainTab.suggestions`), "Reisen" since draft 1 of A95 (Fuchs 4.12.2026).
+        static let german = Tabs(suggestions: "Reisen", unsorted: "Unsortiert", albums: "Alben")
+        static let english = Tabs(suggestions: "Trips", unsorted: "Unsorted", albums: "Albums")
+        /// The names of before 6B, and the first tab's of before A95: a tab bar that still shows one of them is an old
+        /// frame.
+        static let before = ["Übersicht", "Mediathek", "Overview", "Library", "Vorschläge", "Suggestions"]
     }
 
     /// The element of `query` that can be tapped: a sheet at half height leaves the page below
@@ -64,7 +66,7 @@ enum UITestScreens {
 
     // MARK: Tabs
 
-    /// A tab bar button by its name ("Vorschläge", "Unsortiert", "Alben"; the search tab is
+    /// A tab bar button by its name ("Reisen", "Unsortiert", "Alben"; the search tab is
     /// `Search.button`): the one every UI test class uses (review S7 of H14; the photo grid's
     /// and the show's tests keep their own copies for now, neither searches). While a search
     /// field shows and the button is missing or cannot be tapped, the search is left first

@@ -259,9 +259,11 @@ struct StartPageTests {
         let gone = [Self.rome, Self.lisbon, Self.kyoto]
         #expect(Self.page(gone, facts: Self.facts(gone), visit: visit).hero == TravelHero(trip: Self.kyoto.id, reason: .newest))
     }
+}
 
-    // MARK: Few and many
+// MARK: - Few and many
 
+extension StartPageTests {
     /// Nothing open after the analysis: one calm card that says why, no empty rows. Everything
     /// decided: "Alles erledigt". No suggestion at all: "Noch keine Vorschläge" (a run that goes
     /// on may still find some). Made anew ("Nur 2026" → "Alle Jahre", a recount, "Analyse neu

@@ -38,20 +38,21 @@ final class AlbumistFlowUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// The start page "Vorschläge" at the root of its tab: its gear "Einstellungen" is only there
-    /// (the list of all suggestions has the same title). Goes back from a list, a suggestion or
+    /// The start page "Reisen" at the root of its tab: its gear "Einstellungen" is only there
+    /// (a folder "Reisen" of the albums tab has the same title). Goes back from a list, a suggestion or
     /// a preview pushed on it, at most four steps.
     @discardableResult
     private func backToStartPage() -> Bool {
-        let tab = app.tabBars.buttons["Vorschläge"]
-        if tab.exists && !tab.isSelected { tabButton("Vorschläge").tap() }
+        let title = UITestScreens.StartPage.title
+        let tab = app.tabBars.buttons[title]
+        if tab.exists && !tab.isSelected { tabButton(title).tap() }
         let settings = app.buttons["Einstellungen"]
         var steps = 0
-        while !UITestWait.holds(timeout: 2, { app.navigationBars["Vorschläge"].exists && settings.exists }) && steps < 4 {
+        while !UITestWait.holds(timeout: 2, { app.navigationBars[title].exists && settings.exists }) && steps < 4 {
             back()
             steps += 1
         }
-        return app.navigationBars["Vorschläge"].exists && settings.exists
+        return app.navigationBars[title].exists && settings.exists
     }
 
     /// The search tab (`MainTabs.searchRole`): the round button at the bar's end
@@ -611,7 +612,7 @@ final class AlbumistFlowUITests: XCTestCase {
         backToStartPage()
         if UITestScreens.StartPage.openPlan(app, "plan for \(what)", timeout: 10) { return true }
         print("UI_FACT nothing to tick for \(what): a new album of two photos instead")
-        // Out of a list that had nothing to tick, so the tab "Vorschläge" shows its start page later.
+        // Out of a list that had nothing to tick, so the tab "Reisen" shows its start page later.
         backToStartPage()
         return openManualPlan("Testalbum \(what)")
     }
@@ -2365,8 +2366,8 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_FACT album plan for \(purpose) interrupted by the restart \(cut)")
             XCTAssertFalse(cut, "The album plan for \(purpose) shows as interrupted after the restart")
         }
-        tap(tabButton("Vorschläge"), "start page before \(purpose)")
-        _ = app.navigationBars["Vorschläge"].waitUntilExists(timeout: 10)
+        tap(tabButton(UITestScreens.StartPage.title), "start page before \(purpose)")
+        _ = app.navigationBars[UITestScreens.StartPage.title].waitUntilExists(timeout: 10)
         guard made else { return }
         // After a plan the analysis starts again on its own time: up to 2 s for its "Pause",
         // then the overview idle over three checks (as in ensureHistory, without a fixed pause).
@@ -2389,7 +2390,7 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_SWEEP_TAB \(tab) \(reached)")
             if reached == 0 { XCTFail("The sweep reached no screen from \(tab)") }
         }
-        check("Vorschläge", sweep("Vorschläge", depth: 0))
+        check(UITestScreens.StartPage.title, sweep(UITestScreens.StartPage.title, depth: 0))
         for tab in ["Unsortiert", "Alben", "Suchen"] {
             let button = tab == "Suchen" ? searchTabButton() : tabButton(tab)
             guard button.waitUntilExists(timeout: 5) else {
@@ -2414,12 +2415,12 @@ final class AlbumistFlowUITests: XCTestCase {
         // Back on the start page before looking for it: a tab tap while the search is still
         // active can leave the app on "Suchen" (UI run 43964816778). The list of all suggestions
         // has the same title; only the start page has the gear "Einstellungen".
-        let startPage = app.navigationBars["Vorschläge"]
+        let startPage = app.navigationBars[UITestScreens.StartPage.title]
         let gear = app.buttons["Einstellungen"]
         var tries = 0
         UITestScreens.Search.leave(app, "sweep, back to the start page")
         repeat {
-            tabButton("Vorschläge").tap()
+            tabButton(UITestScreens.StartPage.title).tap()
             // Up to the second of the old pause, then the three of the loop's check, as before.
             _ = UITestWait.holds(timeout: 1) { startPage.exists && gear.exists }
             tries += 1
@@ -2428,7 +2429,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: kept, the sweep reads the list's title as its start right after; read
             // during the push it would take the start page's and fail "back".
             sleep(2)
-            check("Reisen", sweep("Reisen", depth: 0))
+            check("Deine Reisen", sweep("Deine Reisen", depth: 0))
             back()
         } else {
             print("UI_STEP_MISSING sweep suggestions")
@@ -2652,7 +2653,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: a while on each tab during the analysis (the test's design); the tap is checked
             if tap(tabButton(name), "tab \(name) during analysis") { sleep(3) }
         }
-        tap(tabButton("Vorschläge"), "back to the start page during analysis")
+        tap(tabButton(UITestScreens.StartPage.title), "back to the start page during analysis")
         // pacing: kept, the start page's card is read once after the old time: each look for it
         // reads the whole tree, which held the app's main thread during the analysis (UI run
         // 43979263666), so it is not polled here.

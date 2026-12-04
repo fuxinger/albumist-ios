@@ -81,8 +81,8 @@ struct StartPageSourceTests {
     /// `open(_:)`, without asking whether the page is still on top: onto a list opened
     /// meanwhile, or onto the stack of a tab the user left. Every push of the preview asks.
     @Test func ergaenzenPushesOnlyWhereItWasAskedFor() throws {
-        let preview = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "private func preview("],
-                                                                 in: try Self.startSections())))
+        let preview = AppSource.code(try #require(AppSource.body(of: ["enum StartPreview", "static func show("],
+                                                                 in: try AppSource.read("App/Albumist/Views/Start/StartPreview.swift"))))
         #expect(AppSource.calls(of: "open(", in: preview).isEmpty, "a push that does not ask")
         let pushes = AppSource.calls(of: "Navigator.push(", in: preview)
         #expect(pushes.count == 2)
@@ -150,10 +150,11 @@ struct StartPageSourceTests {
     /// only, yet read as all trips beside the map's number of trips. A row's title has "Alle
     /// anzeigen" beside it, without a number, as in Apple's own apps; VoiceOver names the area
     /// (every row has one), Voice Control also knows the words it shows. What each number means:
-    /// `StartPageTests.theRowCountsOpenTripsTheMapEveryTripFound`.
+    /// `StartPageTests.theShelfShowsTheOpenTripsAndThoseWithAnAlbumTheMapEveryTripFound`.
     @Test func theHeaderShowsNoNumber() throws {
         let file = try Self.startSections()
-        let header = AppSource.code(try #require(AppSource.body(of: "struct StartSectionHeader", in: file)), keepStrings: true)
+        let headerFile = try AppSource.read("App/Albumist/Views/Start/StartSectionHeader.swift")
+        let header = AppSource.code(try #require(AppSource.body(of: "struct StartSectionHeader", in: headerFile)), keepStrings: true)
         #expect(header.contains("Text(\"Alle anzeigen\")"))
         #expect(!header.contains(".formatted()") && !header.contains(": Int"), "a number beside the title again")
         #expect(header.contains(".accessibilityLabel(spokenAll)"))

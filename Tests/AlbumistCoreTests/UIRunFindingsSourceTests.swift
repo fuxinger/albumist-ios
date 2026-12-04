@@ -19,9 +19,14 @@ struct UIRunFindingsSourceTests {
         let source = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
         let body = try #require(AppSource.body(of: ["struct ProposalListView", "var body: some View"], in: source), "no ProposalListView.body")
         let squeezed = Self.squeezed(body)
-        #expect(squeezed.contains(".navigationTitle(area?.title??\"AlleVorschläge\")"),
-                "the list of every suggestion is not titled \"Alle Vorschläge\": \(squeezed.suffix(400))")
-        #expect(!squeezed.contains(".navigationTitle(area?.title??\"Vorschläge\")"), "the list of every suggestion still has the start page's title")
+        #expect(squeezed.contains(".navigationTitle(listTitle)"), "the list is not titled by listTitle: \(squeezed.suffix(400))")
+        let title = Self.squeezed(try #require(AppSource.body(of: ["struct ProposalListView", "var listTitle: LocalizedStringKey"], in: source),
+                                               "no ProposalListView.listTitle"))
+        #expect(title.contains("casenil:\"AlleVorschläge\""), "the list of every suggestion is not titled \"Alle Vorschläge\": \(title)")
+        // The start page is "Reisen" since draft 1 of A95: the trips' list says the shelf's words, "Deine Reisen", so
+        // "Alle anzeigen" of the trips is not "Reisen" to "Reisen" (as "Vorschläge" to "Vorschläge" in UI run 44862187776).
+        #expect(title.contains("case.trips:\"DeineReisen\""), "the trips' list has the start page's title \"Reisen\": \(title)")
+        #expect(!title.contains("\"Reisen\"") && !title.contains("\"Vorschläge\""), "a list has a start page's title: \(title)")
         // The row that opens it says the same words.
         let start = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
         let row = try #require(AppSource.body(of: "struct StartAllSuggestionsRow", in: start), "no StartAllSuggestionsRow")

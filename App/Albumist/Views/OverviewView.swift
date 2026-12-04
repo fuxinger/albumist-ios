@@ -88,14 +88,14 @@ struct OverviewView: View {
                 // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              travel: travel, openMap: openMap, playFilm: { film = $0 }, suggestionsFocus: $suggestionsFocused) {
+                              travel: travel, openMap: openMap, playFilm: { film = $0 }, suggestionsFocus: $suggestionsFocused, ring: {
                     // At the top of "Vorschläge": how much is sorted, then the analysis once it is done.
                     RingCardFrame {
                         statusCard
                         if !analysisOnTop { RingCardSeparator() }
                         analysisRows(empty: nil, withAnalysis: !analysisOnTop)
                     }
-                }
+                })
                 .accessibilityElement(children: .contain)
                 #if targetEnvironment(simulator)
                 if !DemoLibrary.shared.isDone {

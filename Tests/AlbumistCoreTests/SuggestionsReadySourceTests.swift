@@ -43,7 +43,8 @@ struct SuggestionsReadySourceTests {
         let anchor = try #require(page.range(of: ".id(StartPageAnchor.suggestions)"), "no anchor for „Ansehen“")
         #expect(ring.upperBound < anchor.lowerBound, "the anchor is not under the ring card")
         #expect(page.contains(".accessibilityIdentifier(\"overview.suggestions\")"))
-        #expect(sections.contains("static let suggestions = \"overview.suggestions\""))
+        let anchors = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSectionHeader.swift"), keepStrings: true)
+        #expect(anchors.contains("static let suggestions = \"overview.suggestions\""), "the anchor (`StartPageAnchor`)")
         // VoiceOver goes with the scroll to the suggestions (review Fable 29.11., M2).
         let change = try #require(AppSource.body(of: ".onChange(of: showSuggestions)", in: source))
         #expect(change.contains("suggestionsFocused = true"), "\(change)")

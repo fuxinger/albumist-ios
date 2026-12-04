@@ -484,7 +484,10 @@ class AppTests(unittest.TestCase):
     def test_the_start_page_is_read_across_files(self):
         shown = next(found for found in self.app.pages.values() if found.label == "OverviewView")
         names = {self.app.leaves[number].name for number in shown.node.leaves}
-        self.assertTrue({"InterruptedPlanCard.body", "EmptyLibraryCard.body", "StarterSetCard.body"} <= names, names)
+        # EmptyLibraryCard is in a file of its own. "Dein Startpaket" has a tinted button since the start page "Reisen"
+        # (draft 1 of A95, Fuchs 4.12.2026): no filled main button of the page any more.
+        self.assertTrue({"InterruptedPlanCard.body", "EmptyLibraryCard.body"} <= names, names)
+        self.assertNotIn("StarterSetCard.body", names)
 
     def test_every_button_style_of_the_app_is_named(self):
         named = set(rule.FILLED_STYLES) | set(rule.NOT_FILLED)

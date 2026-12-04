@@ -1,0 +1,17 @@
+{
+  "_comment": "A81 (CLAUDE.md Immer 11, E30-12): every deprecated API the app still uses, with why it stays. deprecations.py compares each app build (ui.yml, UI build) with this list: by file and warning, not by line; count is how many places in that file. A new warning is reported, not failed (Aktualität 4.12.2026). Replace the API with its stable successor or add it here with a reason; `deprecations.py build-log.txt --list` prints the entries of a log. docs/TESTFLIGHT.md, \"Veraltete Schnittstellen\".",
+  "known": [
+    {
+      "file": "App/Albumist/Platform/SystemServices.swift",
+      "warning": "'CLGeocoder' was deprecated in iOS 26.0: Use MapKit",
+      "count": 1,
+      "why": "A79 (Fuchs 30.11.2026, Ergebnis 1.12.2026): Apples Nachfolger MKReverseGeocodingRequest liefert keine Region, keinen Stadtteil, See, Meer und keine Sehenswürdigkeit; Reisenamen und Ortsschlüssel brauchen sie (docs/DECISIONS.md, docs/KNOWN_LIMITATIONS.md). Umstieg, sobald er sie liefert."
+    },
+    {
+      "file": "App/Albumist/Platform/SystemServices.swift",
+      "warning": "'reverseGeocodeLocation(_:preferredLocale:)' was deprecated in iOS 26.0: Use MKReverseGeocodingRequest",
+      "count": 1,
+      "why": "A79, dieselbe Ortsabfrage wie CLGeocoder (oben)."
+    }
+  ]
+}

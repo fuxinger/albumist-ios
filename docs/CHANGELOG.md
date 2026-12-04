@@ -323,6 +323,10 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 4.12. Bau-Strecke auf dem neuesten Stand (Fuchs 4.12.: „Die andern Sachen können gemacht werden“): Die
+  Linux-Tests bauen mit Swift 6.4 wie Xcode 27.2 auf dem Mac, die Projektdatei nennt Xcode 27.2, und ein Test hält
+  beides beim gepinnten Xcode. Der Wächter A81 zählt im Bau die Warnungen zu veralteten Schnittstellen und meldet
+  jede neue (nur melden). Für Tester ändert sich nichts.
 - 2.12. Fuchs' iPhone-Befunde (A101): Kürzere Hinweise in den Einstellungen (Datenschutz in einer Zeile), im Blatt
   „Sortiert“ und auf der Karte „Dein Zuhause wurde geändert“, der Rest hinter „Mehr erfahren“; eine Prüfregel hält
   neue lange Hinweise an (LONG_NOTE). „Anpassen“ zeigt die Wahl mit Häkchen, „Fertig“ übernimmt, „Abbrechen“ lässt

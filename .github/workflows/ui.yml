@@ -426,7 +426,7 @@ jobs:
     # verdict of every run therefore needs this job green itself.
     if: ${{ needs.plan.result == 'success' && !inputs.release }}
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
     # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10) leaves
     # room for apt's retries (up to 11.6 min seen in CI during the mirror outage) and the step's 12.
@@ -732,6 +732,13 @@ jobs:
           ls
           tar --exclude '*.swiftmodule' --exclude '*.o' --exclude '*.a' --exclude '*.swiftdoc' -czf "$GITHUB_WORKSPACE/ui-products.tgz" .
           ls -la "$GITHUB_WORKSPACE/ui-products.tgz"
+      - name: Deprecated APIs (A81, report only)
+        # CLAUDE.md Immer 11 (E30-12): every warning of this build about a deprecated API, compared with the known
+        # list .github/deprecations.json (deprecations.py; DEPRECATED_ lines here, a table in the job summary, a
+        # warning on the run for each new one). This build compiles the app, its packages and the UI tests from
+        # scratch in every UI run. Report only (Aktualität 4.12.2026): it never fails the build or the verdict.
+        continue-on-error: true
+        run: python3 .github/scripts/deprecations.py build-log.txt --summary "$GITHUB_STEP_SUMMARY"
       - name: Upload build products
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -632,11 +632,13 @@ extension FilmPlayer {
                 guard let marker = map.point(ofStop: stop).map({ map.view.convert($0, to: nil) }) else { continue }
                 let off = hypot(Double(marker.x) - route.points[index].x, Double(marker.y) - route.points[index].y)
                 if off > most.off { (most.off, most.stop, most.at) = (off, stop, t) }
+                most.seen = max(most.seen, off * opening.paper)
             }
             fadeMost = most
         } else if let most = fadeMost, !logged.fade {
             logged.fade = true
-            log(String(format: "FILM_OPENING_FADE t=%@ most=%.1f stop=%ld at=%@ frames=%ld", t, most.off, most.stop, most.at, most.frames))
+            log(String(format: "FILM_OPENING_FADE t=%@ most=%.1f stop=%ld at=%@ frames=%ld seen=%.1f", t, most.off, most.stop, most.at, most.frames,
+                       most.seen))
         }
         while logged.pops < flight.pops.count, time >= flight.pops[logged.pops] {
             let stop = logged.pops
@@ -661,12 +663,14 @@ private struct FilmMarking {
 }
 
 /// Beginning A in the Mac proof (`FILM_OPENING_FADE`): the farthest a stop on the paper's line lay from the map's while the
-/// paper went, at which stop and film time, over how many frames.
+/// paper went, at which stop and film time, over how many frames; and how much of that was seen at most: how far apart
+/// times how much the paper still showed, in points (`TripFlightCombinedTests.oneLine`: at most 1).
 private struct FilmFadeMost {
     var off = 0.0
     var stop = -1
     var at: String
     var frames = 0
+    var seen = 0.0
 }
 #endif
 

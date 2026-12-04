@@ -306,16 +306,22 @@ extension TripFlight {
         /// a second each for it and the personal line as in Fable's; the paper goes a little quicker (0.9 s), and the light
         /// flies on to the first stop (`TripFlight.rideLight`).
         static let ride = PaperTimes(seconds: 5.6, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 3.8, personalFrom: 4.6, fade: 0.9)
+        /// When the camera sets off before the paper has quite gone (the combined film and the tight ride): the paper goes
+        /// in 0.35 s and the camera sets off at 0.2 s, so the map under it has hardly moved while the paper's line still
+        /// shows. Set off at 0.1 s under a paper going in 0.6 s, the two lines stood up to 175 points apart (Mac run
+        /// 47416603574, FILM_OPENING_FADE; `TripFlightCombinedTests.oneLine`).
+        static let quickFade = 0.35
+        static let quickSetOff = 0.2
         /// The combined film (film review 4.12.2026, „Papier ohne Leerlauf“): the first photo until 2.3 s
         /// (`TripFlight.coldOpen`), the light drawing in Fuchs' 3.5 s, the name 0.8 s readable from 6.1 s, no personal
         /// line (its longest day goes to its place's caption), the name flashing into light at 6.9 s as the paper goes,
-        /// and the camera setting off at once.
-        static let combined = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity, fade: 0.6,
-                                         flash: 0, setOff: 0.1, nameFade: 0.3)
+        /// and the camera setting off as it goes (`quickSetOff`).
+        static let combined = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity,
+                                         fade: quickFade, flash: 0, setOff: quickSetOff, nameFade: 0.3)
         /// The short beginnings Fuchs compares (`FilmBeginning`): the ride without idling (the light draws at once, the
         /// name 0.8 s, the flash, the camera sets off) ...
-        static let tight = PaperTimes(seconds: 4.9, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 4.1, personalFrom: .infinity, fade: 0.6,
-                                      flash: 0, setOff: 0.1, nameFade: 0.3)
+        static let tight = PaperTimes(seconds: 4.9, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 4.1, personalFrom: .infinity,
+                                      fade: quickFade, flash: 0, setOff: quickSetOff, nameFade: 0.3)
         /// ... and the photo first and the paper after it, as in the combined film, but no ride: the camera sinks to the
         /// first place once the paper has gone, as in Fable's beginning A.
         static let photoFirst = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity, fade: 0.6,

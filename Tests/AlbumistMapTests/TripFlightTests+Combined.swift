@@ -66,10 +66,11 @@ struct TripFlightCombinedTests {
         // The name flashes into light at 6.9 s, as the paper goes; the camera sets off at once.
         #expect(flight.rideLight(at: -0.01) == nil && flight.rideLight(at: 0) != nil)
         let descent = try #require(flight.openingDescent)
-        #expect(abs(descent.lowerBound - 0.1) < 1e-9 && abs(descent.upperBound - descent.lowerBound - TripFlight.rideSeconds) < 1e-9)
+        #expect(abs(descent.lowerBound - TripFlight.PaperTimes.quickSetOff) < 1e-9)
+        #expect(abs(descent.upperBound - descent.lowerBound - TripFlight.rideSeconds) < 1e-9)
         #expect(flight.openingFrame(at: 0.6) == nil)
         // It lands at the first place about 10 s after the first frame, its photo filling the screen about 2 s later.
-        #expect(abs(flight.visits[0].arrival - flight.start - 10.0) < 0.05)
+        #expect(abs(flight.visits[0].arrival - flight.start - 10.1) < 0.05)
         #expect(abs(flight.visits[0].full - flight.visits[0].arrival - 1.9) < 1e-9 && flight.visits[0].filling == nil)
     }
 
@@ -294,10 +295,10 @@ struct TripFlightCombinedTests {
         let old = Self.oldRide(), tight = Self.film(beginning: .tightRide), sinking = Self.film(beginning: .photoThenDrawing)
         let combined = Self.film()
         // The tight ride: no photo first, the paper 4.9 s (the light 3.5 s, the name 0.8 s), the ride round the route; the
-        // first place's photo on the whole screen 2 s sooner than with the old ride (12.1 s).
+        // first place's photo on the whole screen about 2 s sooner than with the old ride (12.1 s).
         #expect(tight.combined && tight.ride && tight.rideArc != nil && !tight.opensOnPhoto && abs(tight.start + 4.9) < 1e-9)
         #expect(tight.coldOpen(at: tight.start) == nil)
-        #expect(abs(old.visits[0].full - old.start - 12.1) < 0.05 && tight.visits[0].full - tight.start < 10)
+        #expect(abs(old.visits[0].full - old.start - 12.1) < 0.05 && abs(tight.visits[0].full - tight.start - 10.0) < 0.05)
         // The photo first, then the paper; no ride: no flash, no curve, the camera sinks once the paper has gone, the
         // light drawing the route as in the ride (its stops flaring).
         #expect(sinking.combined && !sinking.ride && sinking.rideArc == nil && sinking.opensOnPhoto)
@@ -305,8 +306,8 @@ struct TripFlightCombinedTests {
         let descent = try #require(sinking.openingDescent)
         #expect(abs(descent.lowerBound - TripFlight.PaperTimes.photoFirst.fade) < 1e-9)
         #expect(!(sinking.openingFrame(at: Self.at(4))?.flares.isEmpty ?? true))
-        // The combined one: the photo at 0 s, the first place on the whole screen at 11.9 s.
-        #expect(combined.opensOnPhoto && abs(combined.visits[0].full - combined.start - 11.9) < 0.05)
+        // The combined one: the photo at 0 s, the first place on the whole screen at 12 s.
+        #expect(combined.opensOnPhoto && abs(combined.visits[0].full - combined.start - 12.0) < 0.05)
         // Each keeps the dive's limits: the ground at most half a screen height a second, the zoom as beginning A's.
         for flight in [old, tight, sinking, combined] {
             let dive = try #require(flight.openingDescent)
@@ -319,5 +320,30 @@ struct TripFlightCombinedTests {
         }
         // Only the combined film knows them.
         #expect(Self.film(combined: false, beginning: .photoThenDrawing).ride && !Self.film(combined: false, beginning: .tightRide).combined)
+    }
+
+    @Test("One line as the paper goes: the map under it has hardly moved while the paper's line still shows")
+    func oneLine() throws {
+        // Mac run 47416603574 (FILM_OPENING_FADE): with the camera setting off at 0.1 s under a paper going in 0.6 s, the
+        // paper's line and the map's stood up to 175 points apart, both seen. Now: at most 6 points while the paper shows
+        // more than a tenth, and never more than a point's worth (how far apart times how much the paper shows).
+        let films = [Self.oldRide(), Self.film(beginning: .tightRide), Self.film(beginning: .photoThenDrawing), Self.film(),
+                     Self.film(Self.northFirst), Self.film(combined: false)]
+        for flight in films {
+            let paper = try #require(flight.paperCamera)
+            var worst = 0.0
+            for t in stride(from: 0.0, through: 1.0, by: 0.005) {
+                guard let shows = flight.openingFrame(at: t)?.paper, shows > 0 else { continue }
+                let camera = flight.camera(at: t)
+                let apart = flight.stops.compactMap { stop -> Double? in
+                    guard let drawn = flight.lens.project(stop.coordinate, camera: paper),
+                          let now = flight.lens.project(stop.coordinate, camera: camera) else { return nil }
+                    return hypot(drawn.x - now.x, drawn.y - now.y)
+                }.max() ?? 0
+                if shows > 0.1 { #expect(apart <= 6, "\(apart) points apart at \(t), the paper at \(shows)") }
+                worst = max(worst, apart * shows)
+            }
+            #expect(worst <= 1, "\(worst)")
+        }
     }
 }

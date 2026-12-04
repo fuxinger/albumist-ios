@@ -109,14 +109,14 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
 | A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung |
 | A | Datenschutz und Datenspeicher: alles, was Daten aus der App bringt oder dauerhaft ablegt (Netz, Teilen, Sicherung, Diagnose, Zugriffsrechte, Datenschutz-Manifest, Datenbank-Umbau) | wie oben; im selben PR `docs/PRIVACY.md` und die Außentexte abgleichen (`PromiseWordingTests`) |
 | A | Bau-Strecke und Upload-Tor | die eigene Prüfliste unten als Tests; Zweitprüfung bei Änderungen an Toren, Upload, Secrets, Wiederholungen, Fingerabdrücken und Abbrüchen |
-| B | Bildschirme | Entwurf für Fuchs vor dem Bau bei neuen Bildschirmen oder geänderter Anordnung und Bedienung (nicht bei Korrekturen bestehender Bildschirme aus Fuchs' eigenen Befunden, E30-26), sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
+| B | Bildschirme | Entwurf für Fuchs vor dem Bau, auf den Zielgeräten mit aktuellem iOS („Zielgeräte und iOS“), bei neuen Bildschirmen oder geänderter Anordnung und Bedienung (nicht bei Korrekturen bestehender Bildschirme aus Fuchs' eigenen Befunden, E30-26), sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
 | C | Texte, Tests, Doku; in der Bau-Strecke auch Zeitpläne und Anzeigen | schnelle Tests, ein echter Lauf |
 
 Prüfliste der Bau-Strecke (statt Pause, Akku und Co., die dort keinen Sinn ergeben; Koordinator 1.12.2026, A85):
 grüner und roter Fall gegen gespeicherte echte Mac-Ausgabe; Abbruch, Zeitlimit, kein Mac; zwei Läufe zugleich;
 Doku-PR, Dependabot-PR, PR aus fremdem Konto; fehlendes Secret; Mac-Minuten vorher und nachher. Eine neue stabile
 Xcode-Version kommt in einem eigenen PR nur mit `.github/toolchain.json` und vollem Lauf, nie zusammen mit
-App-Änderungen; für Uploads nie eine Beta.
+App-Änderungen; für Uploads nie eine Beta. Derselbe PR zieht den Abschnitt „Zielgeräte und iOS“ nach (E30-39).
 
 Zweitprüfung nur, wo später nichts mehr prüft (Fuchs 2.12.2026, E30-35): bei der Logik von Analyse, Zählung, Alben
 anlegen/rückgängig, Käufen und Hintergrundarbeit; bei allem, was Daten aus der App bringt oder dauerhaft ablegt; bei den Toren der
@@ -165,6 +165,23 @@ entfällt, wenn erst der volle Lauf zeigen kann, ob der Ansatz trägt (Fuchs 2.1
 Der Beweis ist schlank: der Ablauf „Mac proof“ (`.github/workflows/mac-proof.yml`,
 ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 
+## Zielgeräte und iOS (Fuchs 4.12.2026, E30-39)
+
+Albumist baut für das aktuelle iOS. Welches Xcode, welches iOS und welche Geräte gelten, steht nur in
+`.github/toolchain.json`; Stand 4.12.2026: Xcode 27.2 mit iOS 27.2, das iPhone 18 Pro als großes Gerät, das iPhone SE
+(3. Generation, 375 × 667 Punkte) als kleines, dazu das iPhone 17e, alle mit iOS 27; Mindestversion iOS 26 (Fuchs
+4.12.2026: „Aber wir haben ios 27.x und iPhone 18“, „Warum ist das nciht von Anfang an Vorgabe?“).
+
+- Entwürfe, Bildschirmfotos, Videos und Prüfungen zeigen dieses iOS auf diesen Geräten: groß das iPhone 18 Pro, klein
+  das iPhone SE. Ein älteres iOS oder Gerät nur, wo es ausdrücklich um die Mindestversion geht, und dann beschriftet.
+- Das Trainingswissen der Agenten endet vor iOS 27 und dem iPhone 18. Systemteile (Tab-Leiste, Leisten, Blätter, Glas,
+  Steuerelemente) und Gerätemaße kommen deshalb aus echten Bildschirmfotos der App auf den Simulatoren der Bau-Strecke
+  (Bedienungslauf oder ein kurzer Lauf von `mac-proof.yml`) oder aus Apples aktuellen Angaben, nie aus dem Gedächtnis.
+  Was sich so nicht belegen lässt, steht im Entwurf als Annahme.
+- Jeder Auftrag für einen Entwurf nennt iOS und Geräte aus diesem Abschnitt. Die blinde Kritik prüft beides als festen
+  Punkt; ein falsches iOS oder Gerät wird korrigiert, bevor Fuchs den Entwurf sieht.
+- Wechselt `.github/toolchain.json` auf ein neues Xcode, iOS oder Gerät, zieht derselbe PR diesen Abschnitt nach.
+
 ## Maßstab: die Besten ihres Fachs (Fuchs 1.12.2026, E30-18)
 
 Jeder Strang arbeitet wie die Besten seines Fachs und belegt es prüfbar: den besten Vergleich benennen, prüfbare
@@ -191,6 +208,7 @@ Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 |---|---|
 | Entscheidungen von Fuchs | `docs/DECISIONS.md` |
 | Testplan und Tore | `docs/TEST_PLAN.md`, `docs/TEST_COVERAGE_MAP.txt` |
+| Xcode, iOS und Geräte für Bau, Tests und Entwürfe | `.github/toolchain.json`; die Regeln dazu im Abschnitt „Zielgeräte und iOS“ |
 | Bau-Strecke, TestFlight, erlaubte Wiederholungen, Kandidaten-Stopp | `docs/TESTFLIGHT.md`, `.github/workflows/`, `.github/scripts/` |
 | Texte-Export (XLIFF) für Übersetzungen: Texte-Stränge holen ihn aus dem Tagesbuild, nicht mehr aus `main` oder PRs (E30-33) | `docs/TESTFLIGHT.md`, „Texte-Export“ |
 | Feste Kennungen für Bedienungstests | `docs/UI_IDENTIFIERS.md` |

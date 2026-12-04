@@ -285,17 +285,24 @@ private struct FilmPhotoContent: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .overlay {
-            let increased = contrast == .increased
-            let stops = typeSize.isAccessibilitySize
-                ? [Gradient.Stop(color: .clear, location: 0.1),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.7 : 0.55), location: 0.35),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.85 : 0.75), location: 0.6)]
-                : [Gradient.Stop(color: .clear, location: 0.35),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)]
-            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: Self.washStops(largeType: typeSize.isAccessibilitySize, increased: contrast == .increased),
+                           startPoint: .top, endPoint: .bottom)
                 .opacity(scrim)
         }
+    }
+
+    /// The stops of the wash (see `scrim`), its own function with one explicit type: the same stops written as a
+    /// conditional between two array literals inside the view builder made the optimized Release build of the app hang
+    /// (TestFlight run 47415575827, 4.12.2026).
+    private static func washStops(largeType: Bool, increased: Bool) -> [Gradient.Stop] {
+        if largeType {
+            return [Gradient.Stop(color: Color.clear, location: 0.1),
+                    Gradient.Stop(color: Color.black.opacity(increased ? 0.7 : 0.55), location: 0.35),
+                    Gradient.Stop(color: Color.black.opacity(increased ? 0.85 : 0.75), location: 0.6)]
+        }
+        return [Gradient.Stop(color: Color.clear, location: 0.35),
+                Gradient.Stop(color: Color.black.opacity(increased ? 0.6 : 0.45), location: 0.6),
+                Gradient.Stop(color: Color.black.opacity(increased ? 0.8 : 0.7), location: 0.85)]
     }
 }
 

@@ -2216,6 +2216,10 @@ final class AlbumistFlowUITests: XCTestCase {
             if element.identifier.hasPrefix("library.filter.") {
                 // The filters of "Unsortiert" change what the tab shows, not the screen.
                 print("UI_SWEEP_SKIP \(screen) › \(label) (filter)")
+            } else if element.identifier == "overview.suggestionsReady" {
+                // "16 Vorschläge bereit · Ansehen" scrolls to the suggestions on the same screen (U-01,
+                // OverviewView): no new title, no sheet, so the sweep read it as a dead row (Z113, nights of 3. and 4.12.).
+                print("UI_SWEEP_SKIP \(screen) › \(label) (scrolls on this screen, U-01)")
             } else if label.isEmpty {
                 print("UI_SWEEP_SKIP \(screen) row \(i) (no label, no text)")
             } else if element.label.isEmpty && !looksLikeRow(element) {

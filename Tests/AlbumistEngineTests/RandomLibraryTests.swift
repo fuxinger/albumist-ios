@@ -137,8 +137,14 @@ struct RandomLibraryTests {
         )
     }
 
-    /// 16 libraries per run; `ALBUMIST_STRESS_SEEDS=500` checks more.
-    static let seeds = Array(1...(ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16))
+    /// 16 libraries per run; `ALBUMIST_STRESS_SEEDS=500` checks more. A seed that once failed
+    /// runs every time (230: the first analysis counted the days of frequent places before the
+    /// clocks of their places were known, and a second one found a place more; 3.12.2026).
+    static let regressions = [230]
+    static let seeds: [Int] = {
+        let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
+        return Array(1...count) + regressions.filter { $0 > count }
+    }()
 
     @Test(arguments: seeds)
     func everyRuleHoldsForARandomLibrary(seed: Int) async throws {

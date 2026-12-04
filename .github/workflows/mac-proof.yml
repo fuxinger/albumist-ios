@@ -23,6 +23,9 @@ on:
       german:
         description: Also run the class in German (-testLanguage de), as ui.yml's second pass
         default: 'false'
+      lane:
+        description: Two recordings of the film demo at once on its branch, each in its own lane (a, b)
+        default: 'a'
 
 permissions:
   # Proof branch only: the encrypted recording is pushed back to this branch, because the
@@ -30,7 +33,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: mac-proof-${{ github.ref }}
+  # The film demo records two sets of films at once in two lanes; a new dispatch replaces only its own lane's run.
+  group: mac-proof-${{ github.ref }}-${{ inputs.lane || 'a' }}
   cancel-in-progress: true
 
 env:
@@ -49,8 +53,9 @@ jobs:
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. The film demo (never merged) records four
     # films with Fable's beginning A in one run: the idea-4 run took 49 min with three (build and record 23 min,
-    # compressing 21 min), so a fourth needs more room.
-    timeout-minutes: 75
+    # compressing 21 min), so a fourth needs more room. Six films took 32 min to record and 31 min to compress on
+    # 3.12.2026 (run 47211920293) and over 43 min on a slower Mac the night after (run 47227838491, cut off at 75 min).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

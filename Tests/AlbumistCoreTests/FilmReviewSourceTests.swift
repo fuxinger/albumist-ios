@@ -66,4 +66,22 @@ struct FilmReviewSourceTests {
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
         #expect(controls.contains("endButtons"), "the pause button shows until the film's clock ends")
     }
+
+    /// P42: with Reduce Motion the calm film has the Build 58 closing titles: the hidden copy of the light run's titles is
+    /// neither laid out nor waited for.
+    @Test func theCalmFilmDoesNotMeasureTheLightRunsTitles() throws {
+        let view = try Self.code("TripFlightView.swift").filter { !$0.isWhitespace }
+        #expect(view.contains("ifrequest.ending==.lightRun,!reduceMotion,player==nil{"), "hidden end card built with Reduce Motion")
+        #expect(view.contains("ifrequest.ending==.lightRun,!reduceMotion,titlesTop==nil{"), "300 ms waited with Reduce Motion")
+    }
+
+    /// P44: leaving the app while the film is worked out counts as a pause: the title card's time does not run on in the
+    /// background (`FilmTimeline.longestTitle`).
+    @Test func leavingBeforeThePlayerIsMadePauses() throws {
+        let view = try Self.code("TripFlightView.swift")
+        let body = try #require(AppSource.body(of: ["struct TripFlightView", "var body"], in: view))
+        let phase = try #require(body.range(of: ".onChange(of: scenePhase)"))
+        let handler = String(body[phase.lowerBound...].prefix(400))
+        #expect(handler.contains("player == nil"), "in the background before the player exists nothing pauses")
+    }
 }

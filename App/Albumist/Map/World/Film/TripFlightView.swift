@@ -179,7 +179,7 @@ struct TripFlightView: View {
                 // Around the buttons, not only in them: their side (`@ScaledMetric`) reads the size they are given (Mac run
                 // 47196972110 at the largest text: about 125 points, over beginning A's top line; blind check of beginning A).
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            if request.ending == .lightRun, player == nil {
+            if request.ending == .lightRun, !reduceMotion, player == nil {
                 FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
                             onAgain: {}, onBand: { titlesTop = $0 })
                     .opacity(0)
@@ -209,6 +209,7 @@ struct TripFlightView: View {
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
+            if scenePhase != .active, player == nil, pausedEarly == nil { pauseEarly() }
         }
         .onDisappear { player?.stop() }
     }
@@ -218,7 +219,7 @@ struct TripFlightView: View {
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
         // Fable's idea 9: the hidden closing titles are measured with the first layout; without them, Build 58's place.
-        if request.ending == .lightRun, titlesTop == nil {
+        if request.ending == .lightRun, !reduceMotion, titlesTop == nil {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, player == nil else { return }
         }

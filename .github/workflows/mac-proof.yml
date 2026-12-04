@@ -1,40 +1,13 @@
 name: Mac proof
 
-# The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
-# BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
-# of it runs here on a Mac and shows that the approach works at all. S4 and S5 were built out
-# and reviewed on Linux only, and their first Mac run showed what Linux could not (Z19, Z20).
-# Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
-# built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
-# no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
-# with the marker. It never gates a merge and is no part of the UI or CI verdicts.
+# Diagnosis branch only, never merged (Fragen-Strang, 4.12.2026): the Release build of the release smoke test hung
+# in TestFlight run 47415575827 (main 5ee2bc0, cancelled at the 75-minute limit; Build 60, ad8ca04c, 29 minutes,
+# same Xcode and runner image). This runs exactly that build, timed, on one Mac, and a watchdog names the compile
+# job that runs longer than WATCH_CAP seconds: a sample of the compiler, then SIGABRT, so the compiler's own stack
+# dump (which pass, which function) lands in the build log. Nothing else runs here.
 on:
-  # A proof branch: a push runs it, nothing else runs there (no pull request).
   push:
     branches: ['claude/mac-proof-**']
-  workflow_dispatch:
-    inputs:
-      only_testing:
-        description: The test class to run (-only-testing)
-        default: AlbumistTests/ScreenImageTests
-      marker:
-        description: The log lines of the proof (grep -E)
-        default: SCREEN_
-      german:
-        description: Also run the class in German (-testLanguage de), as ui.yml's second pass
-        default: 'true'
-      mode:
-        description: "unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as one pass (Class/test, space-separated)"
-        default: unit
-      products_run:
-        description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
-        default: ''
-      control:
-        description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
-        default: 'false'
-      project_diff:
-        description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
-        default: 'false'
 
 permissions:
   contents: read
@@ -44,249 +17,84 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_' }}
-  GERMAN: ${{ inputs.german || 'true' }}
+  WATCH_CAP: '2100'
 
 jobs:
-  proof:
-    name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' }}
+  release:
+    name: Mac proof (Release build, timed)
     runs-on: xcode-27
-    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 25
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Select pinned Xcode
         run: |
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          python3 .github/scripts/toolchain.py xcode --runtime
+          python3 .github/scripts/toolchain.py xcode
+          xcrun swift --version 2>&1 | head -1 | sed 's/^/SWIFT_VERSION /'
+          sysctl -n hw.ncpu hw.memsize | tr '\n' ' ' | sed 's/^/MAC_CPU_MEM /'; echo
       - name: Install XcodeGen
-        # Its own step: toolchain.py puts it on the PATH of the later steps only.
         run: python3 .github/scripts/toolchain.py xcodegen
-      - name: Generate Xcode project
-        run: cd App && xcodegen generate
-      - name: Generated project against main
-        # A branch that changes App/project.yml (a new Xcode version; Aktualität 4.12.2026) shows what changes in the
-        # project XcodeGen writes: main's tree generated the same way, then compared file by file. Also the Swift of
-        # the pinned Xcode (xcode.swift in .github/toolchain.json; the Linux jobs build with the same). Seconds, only
-        # on request; never stops the proof.
-        if: ${{ inputs.project_diff == 'true' }}
-        continue-on-error: true
-        run: |
-          xcrun swift --version 2>&1 | head -2 | sed 's/^/SWIFT_VERSION /'
-          git fetch --quiet --depth 1 origin main
-          # In a folder of the same name: XcodeGen names the package folder after it (the first proof, 47343442842,
-          # showed "main-tree" against "albumist-ios" as a difference).
-          MAIN="../main-tree/$(basename "$PWD")"
-          git worktree add --quiet --detach "$MAIN" FETCH_HEAD
-          (cd "$MAIN/App" && xcodegen generate --quiet)
-          diff -ru "$MAIN/App/Albumist.xcodeproj" App/Albumist.xcodeproj > project-diff.txt || true
-          echo "PROJECT_DIFF $(wc -l < project-diff.txt) lines, main $(git rev-parse --short FETCH_HEAD) to this branch"
-          sed 's/^/PROJECT_DIFF /' project-diff.txt | head -300
-          {
-            echo "## Generated project: main to this branch"
-            echo '```diff'
-            head -150 project-diff.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Pick simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
-      - name: Build and run the proof
+      - name: Build for testing (Release), timed
         run: |
           set +e
-          cd App
-          xcodebuild test \
+          cat > ../watchdog.py <<'PY'
+          import os, re, signal, subprocess, sys, time
+          cap = int(os.environ.get("WATCH_CAP", "2100"))
+          t0 = time.time()
+          aborted = set()
+          while True:
+              time.sleep(30)
+              out = subprocess.run(["ps", "-axo", "pid=,etime=,rss=,command="], capture_output=True, text=True).stdout
+              rows = []
+              for line in out.splitlines():
+                  parts = line.split(None, 3)
+                  if len(parts) < 4 or "swift-frontend" not in parts[3] or "watchdog" in parts[3]:
+                      continue
+                  pid, et, rss, cmd = parts
+                  days = 0
+                  if "-" in et:
+                      d, et = et.split("-", 1)
+                      days = int(d)
+                  f = [int(x) for x in et.split(":")]
+                  while len(f) < 3:
+                      f.insert(0, 0)
+                  secs = days * 86400 + f[0] * 3600 + f[1] * 60 + f[2]
+                  m = re.search(r"-module-name (\S+)", cmd)
+                  prim = [os.path.basename(p) for p in re.findall(r"-primary-file (\S+)", cmd)]
+                  wmo = "-whole-module-optimization" in cmd or " -wmo" in cmd
+                  rows.append((int(pid), secs, int(rss) // 1024, m.group(1) if m else "?", wmo, prim[:3]))
+              print(f"WATCH {int(time.time() - t0)}s " + "; ".join(
+                  f"{p} {m} {s}s {r}MB{' wmo' if w else ''} {','.join(pr)}" for p, s, r, m, w, pr in rows), flush=True)
+              for p, s, r, m, w, pr in rows:
+                  if s > cap and p not in aborted:
+                      aborted.add(p)
+                      subprocess.run(["sample", str(p), "5", "-file", f"sample-{p}.txt"], capture_output=True)
+                      print(f"WATCH_ABORT {p} {m} after {s}s", flush=True)
+                      os.kill(p, signal.SIGABRT)
+          PY
+          python3 ../watchdog.py > ../watch.txt 2>&1 &
+          cd App && xcodegen generate
+          start=$(date +%s)
+          xcodebuild build-for-testing \
             -project Albumist.xcodeproj \
-            -scheme Albumist \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+            -scheme AlbumistUI \
+            -configuration Release \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath ../build/dd \
+            -showBuildTimingSummary \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
-          # The German pass of ui.yml (step "Screen images in German"): the image tests' German
-          # variants are only drawn there (second review of S5: the proof showed 2 of 7 variants).
-          if [ "$status" = 0 ] && [ "$GERMAN" = true ]; then
-            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
-              -project Albumist.xcodeproj \
-              -scheme Albumist \
-              -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
-              -testLanguage de -testRegion DE \
-              COMPILER_INDEX_STORE_ENABLE=NO \
-              CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
-            status=$?
-          fi
+          echo "RELEASE_BUILD status $status after $(( $(date +%s) - start )) s"
           cd ..
-          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
-          if [ "$status" != 0 ]; then
-            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
-            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
-              | grep -v "/SourcePackages/" | head -60
-            # The 40 lines before each restart of the test host (what it did last).
-            grep -n "Restarting after unexpected exit" proof-log.txt | cut -d: -f1 | while read -r n; do
-              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | cut -c1-400
-            done
-            # The newest crash report of the test host: exception and the crashed thread.
-            REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 -print0 2>/dev/null | xargs -0 -r ls -t 2>/dev/null | head -1)
-            if [ -n "$REPORT" ]; then
-              echo "CRASH_REPORT $REPORT"
-              CODE='import sys; sys.path.insert(0, ".github/scripts"); import ui_tests'
-              CODE="$CODE; print(chr(10).join(ui_tests.crash_lines(open(sys.argv[1]).read())))"
-              python3 -c "$CODE" "$REPORT" || head -c 6000 "$REPORT"
-            else
-              echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
-            fi
-            tail -40 proof-log.txt
-          fi
+          grep -E "WATCH_ABORT" watch.txt
+          awk 'NR % 4 == 0' watch.txt | tail -40 | cut -c1-300
+          echo "--- stack dump of the stopped compiler, if any"
+          grep -n -aE "Stack dump|While |Running pass|for '|SILFunction|on function" build-log.txt | cut -c1-400 | head -60
+          echo "--- sample of the stopped compiler, if any"
+          for f in sample-*.txt; do [ -f "$f" ] && sed -n '1,400p' "$f" | grep -E "swift::|llvm::" | cut -c1-220 | head -80; done
+          echo "--- errors and timing"
+          grep -aE "error:|\*\* " build-log.txt | grep -v "/SourcePackages/" | head -30
+          grep -a -A25 "Build Timing Summary" build-log.txt | cut -c1-200
           exit $status
-      - name: Minutes and result
-        if: always()
-        run: |
-          END=$(date +%s)
-          SETUP_END=${SETUP_END:-$END}
-          {
-            echo "## Mac proof: $ONLY_TESTING"
-            echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
-            echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
-            echo '```'
-            grep -E "$MARKER" proof-log.txt 2>/dev/null | head -50
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
-
-  ui-proof:
-    # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot
-    # as ui.yml does, watch the fresh
-    # simulator for a few minutes (SIM_WATCH), then the tests of only_testing as one UI pass with
-    # the build products of an earlier run (no build here: a build would load the Mac while it is
-    # watched). With control: the same simulator erased, booted again and watched the same minutes
-    # (a second sample: an erased simulator booted faster but granted photo access slower in
-    # proofs 46876102389 and 46883350024). Never gates a merge, as the proof above.
-    name: Mac proof (UI machinery)
-    if: ${{ inputs.mode == 'ui' }}
-    runs-on: xcode-27
-    # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
-    # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
-    # start (review K6, 2.12.2026).
-    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
-    permissions:
-      contents: read
-      # The build products of another run (download-artifact with run-id).
-      actions: read
-    # bash -eo pipefail: a boot or watch that fails in front of tee fails its step (review M1).
-    defaults:
-      run:
-        shell: bash
-    env:
-      ONLY: ${{ inputs.only_testing }}
-      PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
-      CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
-      WATCH_SECONDS: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select pinned Xcode
-        run: |
-          # First, so that "Minutes and result" counts from here even when a check below fails.
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          echo "UI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-          [ -n "$PRODUCTS_RUN" ] || { echo "::error::mode ui needs products_run (a UI run of the last 3 days)"; exit 1; }
-          # UI tests as Class/test without their target (ui_tests.py adds AlbumistUITests/): the
-          # default of only_testing is a unit test class of mode unit (review K5).
-          [ -n "${ONLY// /}" ] || { echo "::error::mode ui needs only_testing: UI tests as Class/test, space-separated"; exit 1; }
-          case " $ONLY" in
-            *" AlbumistTests/"* | *" AlbumistUITests/"*)
-              echo "::error::mode ui runs UI tests: only_testing as Class/test without the target, not $ONLY"; exit 1 ;;
-          esac
-          python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Boot simulator (in the background)
-        id: sim
-        run: |
-          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
-          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
-      - name: Download build products
-        id: products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ui-products
-          path: products-download
-          run-id: ${{ inputs.products_run }}
-          github-token: ${{ github.token }}
-      - name: Unpack build products
-        run: |
-          mkdir -p products
-          tar -xzf products-download/ui-products.tgz -C products
-          ls products
-      - name: Wait for the simulator
-        id: ready
-        run: |
-          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
-          cat sim-boot.log
-          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
-      - name: Watch the fresh simulator
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          # Its launchd jobs (label and pid) beside the busiest processes: which job keeps it busy.
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs.txt 2>&1 || true
-          echo "SIM_JOBS $(grep -c . sim-jobs.txt) lines"
-          # pipefail (defaults above): a grep without a match or a head that ends a pipe early is no error here.
-          grep -iE "chronod|poster|apsd|shortcut|widget|mobileasset|diagnostic|MTLCompiler|amsengagement|springboard" sim-jobs.txt \
-            | sed 's/^/SIM_JOB /' | head -80 | tee sim-job-lines.txt || true
-          ps -Ao pid=,pcpu=,comm= -r | head -12 | sed -E 's#^ *([0-9]+) +([0-9.]+) +.*/([^/]+)$#SIM_TOP_PID \1 \2 \3#' || true
-          ps -Ao pid=,args= | grep -E "log (stream|show)" | grep -v grep | cut -c1-200 | sed 's/^/LOG_CLIENT /' || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label first | tee watch-first.txt
-      - name: Run the UI tests
-        # Also when the watch above failed: the tests are the other half of the proof.
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set +e
-          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
-          mkdir -p build
-          PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
-            --only "$ONLY" --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
-          exit "${PIPESTATUS[0]}"
-      - name: Second sample (erased, booted again, watched)
-        # Not without the build products: the first sample is missing then.
-        if: ${{ !cancelled() && inputs.control == 'true' && steps.sim.outputs.udid != '' && steps.products.outcome == 'success' }}
-        timeout-minutes: 20
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
-          xcrun simctl erase "$UDID"
-          # A sample of a simulator that did not boot would say nothing: the step fails, said in the summary.
-          python3 .github/scripts/ui_tests.py boot --udid "$UDID" --out build/control | tee control-boot.log \
-            || { echo "SIM_CONTROL the erased simulator did not boot: no second sample" | tee -a control-boot.log; exit 1; }
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs-control.txt 2>&1 || true
-          grep -iE "chronod|poster|apsd|shortcut" sim-jobs-control.txt | sed 's/^/SIM_JOB erased /' | head -40 | tee -a sim-job-lines.txt || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label erased | tee watch-erased.txt
-      - name: Minutes and result
-        if: always()
-        run: |
-          END=$(date +%s)
-          {
-            echo "## Mac proof (UI machinery): $ONLY"
-            echo "Whole job $(( (END - START) / 60 )) min."
-            echo "MAC_PROOF_SECONDS total $((END - START))"
-            echo '```'
-            grep -hE "HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)" \
-              sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
-              | cut -c1-220 | head -100 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true

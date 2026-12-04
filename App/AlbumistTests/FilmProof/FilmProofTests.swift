@@ -183,6 +183,20 @@ final class FilmProofTests: XCTestCase {
         try await playFinaleProbe(Self.roundTrip)
     }
 
+    /// The magazine's photo row at its end (`lineupPhotos`) with 4, 8 and 14 places on its drawn map, held to the same
+    /// test as idea 9: no photo hides another, all in at most 2 s; from 8 places on the row has two rows.
+    func testLineupFourStops() async throws {
+        try await playFinaleProbe(["Florenz", "San Gimignano", "Siena", "Montepulciano"], lineup: true)
+    }
+
+    func testLineupEightStops() async throws {
+        try await playFinaleProbe(Array(Self.roundTrip.prefix(8)), lineup: true)
+    }
+
+    func testLineupFourteenStops() async throws {
+        try await playFinaleProbe(Self.roundTrip, lineup: true)
+    }
+
     /// The app makes one station of places closer than its station radius (`TripFilm.stationRadius`, 25 km on a trip this
     /// wide): the 14 lie 25 to 48 km apart (483 km in all), the first 8 26 to 47 km (260 km), the 4 29 to 44 km (110 km).
     static let roundTrip = ["Florenz", "Pistoia", "Lucca", "Livorno", "Volterra", "Siena", "Montepulciano", "Cortona", "Perugia",
@@ -206,7 +220,7 @@ final class FilmProofTests: XCTestCase {
         "San Gimignano": (stop(43.4677, 11.0432, 324), "san-gimignano"),
     ]
 
-    private func playFinaleProbe(_ names: [String]) async throws {
+    private func playFinaleProbe(_ names: [String], lineup: Bool = false) async throws {
         let places = try names.map { name in try XCTUnwrap(Self.probePlaces[name], name) }
         let photos = places.map { Self.photo(named: $0.photo) }
         XCTAssertEqual(photos.compactMap { $0 }.count, places.count, "The photos next to this file could not be read")
@@ -216,9 +230,14 @@ final class FilmProofTests: XCTestCase {
                                   stops: places.map(\.stop), home: nil, captions: captions, given: photos)
         request.opening = .signature
         request.ending = .lightRun
+        request.lineupPhotos = lineup
+        FilmMap.drawnForProof = lineup
         FilmPlayer.proofSpeed = Self.slowly
-        defer { FilmPlayer.proofSpeed = 1 }
-        try await play(request, label: "probe-\(places.count)-orte", clock: true)
+        defer {
+            FilmPlayer.proofSpeed = 1
+            FilmMap.drawnForProof = false
+        }
+        try await play(request, label: "\(lineup ? "reihe" : "probe")-\(places.count)-orte", clock: true)
     }
 
     /// Fable's idea 5 needs to know how alike two photos of a stop are („wirklich anders: mindestens 10 Minuten Abstand,

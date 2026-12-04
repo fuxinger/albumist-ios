@@ -1460,7 +1460,7 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1d_TripWorkshop() {
         continueAfterFailure = true
         prepare()
-        let trips = app.navigationBars["Reisen"]
+        let trips = app.navigationBars["Deine Reisen"]
         // The trips behind "Alle N" of their row on the start page.
         if UITestScreens.StartPage.openList(app, area: "trips", "open travel area for workshop", timeout: 10) {
             // The trips list with its cards, before the workshop scrolls it. Not asserted: the
@@ -2001,7 +2001,7 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("61-split-preview"); audit("split preview")
         guard tap(split, "split trip") else { return }
         finish("split", shotName: "62-split-done")
-        let list = app.navigationBars["Reisen"].waitUntilExists(timeout: 5)
+        let list = app.navigationBars["Deine Reisen"].waitUntilExists(timeout: 5)
         print(list ? "UI_STEP_OK back to trips after split" : "UI_STEP_MISSING back to trips after split")
         let parts = waitStable("two trips in August 2023", timeout: 20, stableChecks: 1) { tripRows(iceland).count == 2 }
         print(parts ? "UI_STEP_OK second part is its own trip" : "UI_STEP_MISSING second part is its own trip")
@@ -2080,7 +2080,7 @@ final class AlbumistFlowUITests: XCTestCase {
             return
         }
         defer { back() }
-        guard UITestWait.appears(app.navigationBars["Reisen"], "trips for Keine Reise", timeout: 10) else { return }
+        guard UITestWait.appears(app.navigationBars["Deine Reisen"], "trips for Keine Reise", timeout: 10) else { return }
         // The list builds its cards only once they come near: one swipe per look.
         let row = UITestScreens.SuggestionList.cards(app).containing(NSPredicate(format: "label CONTAINS %@", "August 2023")).element(boundBy: 0)
         UITestWait.until("Iceland trip in the list for Keine Reise", timeout: 20) {

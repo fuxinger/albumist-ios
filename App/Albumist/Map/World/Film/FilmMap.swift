@@ -435,8 +435,8 @@ extension FilmMap {
         guard share < 1 else { return b }
         var red = CGFloat(0), green = CGFloat(0), blue = CGFloat(0), alpha = CGFloat(0)
         var red2 = CGFloat(0), green2 = CGFloat(0), blue2 = CGFloat(0), alpha2 = CGFloat(0)
-        a.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        b.getRed(&red2, green: &green2, blue: &blue2, alpha: &alpha2)
+        _ = a.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        _ = b.getRed(&red2, green: &green2, blue: &blue2, alpha: &alpha2)
         let s = CGFloat(share)
         return UIColor(red: red + (red2 - red) * s, green: green + (green2 - green) * s, blue: blue + (blue2 - blue) * s, alpha: 1)
     }

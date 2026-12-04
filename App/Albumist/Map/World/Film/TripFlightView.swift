@@ -40,6 +40,8 @@ struct FilmRequest: Identifiable {
     /// version 2; the Mac proof sets the high point by hand.
     var legLines = false
     var highlight: Int?
+    /// And the line's glow in the tone of the photo it goes to („die Linie nimmt den Farbton des nächsten Fotos an“).
+    var lineTones = false
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -233,6 +235,7 @@ struct TripFlightView: View {
         made.log = log
         made.onFrame = onFrame
         #endif
+        made.map.tonesLine = request.lineTones
         player = made
         made.start()
         // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.

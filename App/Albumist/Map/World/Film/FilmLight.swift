@@ -190,11 +190,13 @@ final class FilmLightView: UIView {
     /// Shows the line's pieces on the screen (`solid` at full strength, `fading` at `fadingOpacity`), the light at its
     /// end, a ring around `ring` at its `radius` and `opacity`, and the light running along the whole line at the end
     /// (`run`), the line kept off the stops' `photos` meanwhile and the shadows at their `feet` over it.
+    /// `tint`: the line's glow in this colour instead of warm (Fable's version 2, `FilmMap.tonesLine`).
     func show(solid legs: [[CGPoint]], fading fadingLegs: [[CGPoint]], fadingOpacity: Double, head point: CGPoint?,
               ring: (center: CGPoint, radius: Double, opacity: Double)?, run: FilmLightRun? = nil, photos: [CGRect] = [],
-              feet: [FilmFoot] = []) {
+              feet: [FilmFoot] = [], tint: UIColor? = nil) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        solid.tint(tint ?? FilmStyle.warmLine)
         solid.show(legs)
         fading.show(fadingLegs)
         fading.opacity = Float(fadingOpacity)
@@ -337,9 +339,12 @@ struct FilmFoot {
 private final class FilmLightLayers {
     private let group = CALayer()
     private let shapes: [CAShapeLayer]
+    private let strength: Double
+    private var tone = FilmStyle.warmLine
 
     /// `glow`: the glow's bands this much stronger (the light run's bright stretch); `core`: the core's width.
     init(glow: Double = 1, core width: Double = FilmLight.coreWidth) {
+        strength = glow
         var shapes = FilmLight.glowBands.map { band in
             let shape = CAShapeLayer()
             shape.strokeColor = FilmStyle.warmLine.withAlphaComponent(CGFloat(min(band.opacity * glow, 1))).cgColor
@@ -368,6 +373,15 @@ private final class FilmLightLayers {
 
     func add(to layer: CALayer) {
         layer.addSublayer(group)
+    }
+
+    /// The glow's bands in `color`, each as strong as before; the core stays warm white.
+    func tint(_ color: UIColor) {
+        guard !color.isEqual(tone) else { return }
+        tone = color
+        for (shape, band) in zip(shapes, FilmLight.glowBands) {
+            shape.strokeColor = color.withAlphaComponent(CGFloat(min(band.opacity * strength, 1))).cgColor
+        }
     }
 
     func show(_ pieces: [[CGPoint]]) {

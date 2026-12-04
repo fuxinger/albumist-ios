@@ -225,6 +225,22 @@ struct WorldMapFilmSourceTests {
         #expect(player.contains("speakLeg(frame.legLine)"))
     }
 
+    /// Fable's version 2 („Reiseflug zu Ort 2; die Linie nimmt den Farbton des nächsten Fotos an“): the app reads each
+    /// photo's tone as it cuts it (`FilmTone.hue`, tested on Linux) and the line's glow goes over to it in the flight
+    /// (`TripFlight.lineTone`), only where the film asks for it.
+    @Test func theLineTakesThePhotosTone() throws {
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
+        #expect(pictures.contains("return drawn ? FilmTone.hue(rgba: pixels) : nil") && pictures.contains("if let hue = cut.hue { hues[stop] = hue }"))
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        let tint = try #require(AppSource.body(of: "private func lineTint(time: Double)", in: map))
+        #expect(tint.contains("guard tonesLine, let tone = flight.lineTone(at: time) else { return nil }"))
+        #expect(map.contains("feet: running ? feet() : [], tint: lineTint(time: time))"))
+        let light = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLight.swift"))
+        #expect(light.contains("solid.tint(tint ?? FilmStyle.warmLine)"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        #expect(view.contains("made.map.tonesLine = request.lineTones") && view.contains("var lineTones = false"))
+    }
+
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when
     /// "Nochmal" and "Fertig" come it moves to the closing titles, before the pause button goes.
     @Test func theFilmSpeaksEachPlaceAndItsEnd() throws {

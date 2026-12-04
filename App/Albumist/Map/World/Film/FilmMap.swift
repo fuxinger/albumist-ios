@@ -50,6 +50,9 @@ final class FilmMap: NSObject {
     #endif
     /// Whether the map is Apple's light drawn map (Fable's version 2 „Reisemagazin“): words over it are dark.
     var isLight: Bool { view.overrideUserInterfaceStyle == .light }
+    /// Fable's version 2 („die Linie nimmt den Farbton des nächsten Fotos an“): the line's glow in the tone of the photos
+    /// it goes between (`TripFlight.lineTone`), set where the film is worked out (`FilmRequest.lineTones`).
+    var tonesLine = false
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
@@ -382,11 +385,36 @@ extension FilmMap {
         }
         let running = flight.runTime.map { time >= $0.lowerBound } == true
         light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run,
-                   photos: running ? photoFrames() : [], feet: running ? feet() : [])
+                   photos: running ? photoFrames() : [], feet: running ? feet() : [], tint: lineTint(time: time))
         #if DEBUG
         noteLight(frame, camera: camera, drawn: !solid.isEmpty || !fading.isEmpty, head: head, read: read, points: points, since: started)
         if let run { lightHead = run.head }
         #endif
+    }
+
+    /// The line's glow at `time` with `tonesLine`: from the tone of the photo the camera leaves to the next one's, warm
+    /// where a photo has none or has not come yet; nil without tones.
+    private func lineTint(time: Double) -> UIColor? {
+        guard tonesLine, let tone = flight.lineTone(at: time) else { return nil }
+        return Self.mixed(tint(ofStop: tone.from), tint(ofStop: tone.to), share: tone.share)
+    }
+
+    /// A stop's photo's tone as the line's glow: strong over the light drawn map, light over the satellite map.
+    private func tint(ofStop stop: Int) -> UIColor {
+        guard let hue = pictures.hues[stop] else { return FilmStyle.warmLine }
+        return isLight ? UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1) : UIColor(hue: hue, saturation: 0.5, brightness: 1, alpha: 1)
+    }
+
+    /// `share` of the way from `a` to `b`.
+    private static func mixed(_ a: UIColor, _ b: UIColor, share: Double) -> UIColor {
+        guard share > 0 else { return a }
+        guard share < 1 else { return b }
+        var red = CGFloat(0), green = CGFloat(0), blue = CGFloat(0), alpha = CGFloat(0)
+        var red2 = CGFloat(0), green2 = CGFloat(0), blue2 = CGFloat(0), alpha2 = CGFloat(0)
+        a.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        b.getRed(&red2, green: &green2, blue: &blue2, alpha: &alpha2)
+        let s = CGFloat(share)
+        return UIColor(red: red + (red2 - red) * s, green: green + (green2 - green) * s, blue: blue + (blue2 - blue) * s, alpha: 1)
     }
 
     /// The line from `a` to `b` (`a` first along the way) as the map now draws its ground, in the pieces on the screen.

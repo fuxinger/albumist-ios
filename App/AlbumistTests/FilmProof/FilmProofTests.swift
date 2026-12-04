@@ -138,9 +138,9 @@ final class FilmProofTests: XCTestCase {
     /// Fable's version 2 „Reisemagazin“ (Schritt 6; Fuchs 3.12.2026, 18:24: „Ja“) as its own film, built step by step:
     /// Apple's drawn map, muted and light; beginning B „Mitten hinein“; the photos in two beats; at San Quirico two
     /// landscape photos one above the other („Ort 2: zwei Querformat-Fotos übereinander, versetzt“); a small line in each
-    /// flight from the trip's days and way („Tag 3 · 10 km“); Siena as the high point („Ruhe, großes Foto, 6 s, eine Zeile
-    /// „Hier hast du die meisten Fotos gemacht““); the light run at the end (`reisemagazin/PLAN.md` in the film demo's
-    /// folder says what comes next).
+    /// flight from the trip's days and way („Tag 3 · 10 km“), the line in the tone of the photo it goes to; Siena as the
+    /// high point („Ruhe, großes Foto, 6 s, eine Zeile „Hier hast du die meisten Fotos gemacht““); the light run at the end
+    /// (`reisemagazin/PLAN.md` in the film demo's folder says what comes next).
     func testMagazine() async throws {
         FilmMap.drawnForProof = true
         defer { FilmMap.drawnForProof = false }
@@ -336,6 +336,7 @@ final class FilmProofTests: XCTestCase {
         // Fable's version 2 beyond its beginning: the lines in the flights and the high point at Siena (`story`).
         request.legLines = story
         request.highlight = story ? 3 : nil
+        request.lineTones = story
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true, typeSize: typeSize)

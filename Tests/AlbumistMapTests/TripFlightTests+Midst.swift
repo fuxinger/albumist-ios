@@ -159,4 +159,44 @@ struct TripFlightStoryTests {
         #expect(TripFlight(stops: Self.tuscany, home: nil, highlight: 9).highlight == nil)
         #expect(Self.film(calm: true).highlight == nil)
     }
+
+    @Test("The line goes over to the next photo's tone in the first part of each flight and keeps it at the stop")
+    func theLineTakesTheNextPhotosTone() throws {
+        let flight = Self.film()
+        let visits = flight.visits
+        #expect(flight.lineTone(at: flight.start) == FilmLineTone(from: 0, to: 0, share: 1))
+        #expect(flight.lineTone(at: visits[0].open) == FilmLineTone(from: 0, to: 0, share: 1))
+        for from in visits.indices.dropLast() {
+            let start = visits[from].closed, end = visits[from + 1].arrival
+            let early = try #require(flight.lineTone(at: start + 0.01))
+            #expect(early.from == from && early.to == from + 1 && early.share < 0.01, "flight from stop \(from)")
+            let middle = try #require(flight.lineTone(at: start + (end - start) * 0.3))
+            #expect(abs(middle.share - 0.5) < 1e-9, "flight from stop \(from)")
+            #expect(flight.lineTone(at: start + (end - start) * TripFlight.lineToneShare + 0.01) == FilmLineTone(from: from, to: from + 1, share: 1))
+            let there = (visits[from + 1].arrival + visits[from + 1].closed) / 2
+            #expect(flight.lineTone(at: there) == FilmLineTone(from: from + 1, to: from + 1, share: 1))
+        }
+        let last = visits.count - 1
+        #expect(flight.lineTone(at: flight.duration) == FilmLineTone(from: last, to: last, share: 1))
+        #expect(TripFlight(stops: [], home: nil).lineTone(at: 0) == nil)
+    }
+
+    @Test("A photo's tone is the hue its vivid parts lean to; a grey, dark or evenly mixed photo has none")
+    func aPhotosTone() throws {
+        func photo(_ parts: [([UInt8], Int)]) -> [UInt8] { parts.flatMap { pixel, count in Array(repeating: pixel + [255], count: count).flatMap { $0 } } }
+        let orange: [UInt8] = [255, 128, 0], sky: [UInt8] = [0, 128, 255], grey: [UInt8] = [128, 128, 128]
+        let hue = try #require(FilmTone.hue(rgba: photo([(orange, 100)])))
+        #expect(abs(hue - 30.1 / 360) < 0.002)
+        // Grey parts do not count: the photo keeps the tone of its coloured ones, unless they are a mere speck.
+        #expect(abs((FilmTone.hue(rgba: photo([(grey, 90), (orange, 10)])) ?? 0) - hue) < 1e-9)
+        #expect(FilmTone.hue(rgba: photo([(grey, 199), (orange, 1)])) == nil)
+        #expect(FilmTone.hue(rgba: photo([([25, 12, 0], 100)])) == nil)
+        // Blue sky over orange roofs in equal parts cancel out; more roofs than sky lean to them.
+        #expect(FilmTone.hue(rgba: photo([(orange, 50), (sky, 50)])) == nil)
+        #expect(abs((FilmTone.hue(rgba: photo([(orange, 70), (sky, 30)])) ?? 0) - hue) < 0.002)
+        // Around red the hue is the circle's mean, not the middle of the numbers.
+        let red = try #require(FilmTone.hue(rgba: photo([([255, 0, 40], 50), ([255, 40, 0], 50)])))
+        #expect(min(red, 1 - red) < 0.002)
+        #expect(FilmTone.hue(rgba: []) == nil)
+    }
 }

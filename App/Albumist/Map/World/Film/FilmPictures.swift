@@ -30,6 +30,9 @@ final class FilmPictures {
     /// where its screen-sized cut (`large`) lies in it, in shares of its width and height.
     private(set) var whole: [Int: UIImage] = [:]
     private(set) var cutWindow: [Int: CGRect] = [:]
+    /// Each stop's photo's tone (`FilmTone.hue`), kept once read: the line's glow takes it on in the flight to the stop
+    /// (Fable's version 2, `FilmMap.tonesLine`).
+    @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     /// The stops with two photos, each one's second photo, and the second photos given instead (the Mac proof).
     @ObservationIgnored let pairs: [Int: PhotoPair]
     @ObservationIgnored let secondIDs: [Int: AssetID]
@@ -174,6 +177,7 @@ final class FilmPictures {
         large[stop] = cut.large
         soft[stop] = cut.soft
         focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)
+        if let hue = cut.hue { hues[stop] = hue }
         if let all = cut.whole {
             whole[stop] = all
             cutWindow[stop] = cut.window
@@ -199,6 +203,8 @@ enum FilmPictureCut {
         /// and height.
         var whole: UIImage?
         var window = CGRect(x: 0, y: 0, width: 1, height: 1)
+        /// The photo's tone as it shows (`hue(_:)`).
+        var hue: Double?
     }
 
     nonisolated static func make(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil) async -> Cut {
@@ -229,7 +235,25 @@ enum FilmPictureCut {
         let all = longest.map { whole(image, longest: $0) }
         let window = CGRect(x: crop.minX / size.width, y: crop.minY / size.height, width: crop.width / size.width,
                             height: crop.height / size.height)
-        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut, whole: all, window: window)
+        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut, whole: all, window: window,
+                   hue: hue(large))
+    }
+
+    /// The photo's tone (`FilmTone.hue`), read from it drawn 24 pixels a side (its shape does not matter for a tone).
+    nonisolated static func hue(_ image: UIImage) -> Double? {
+        guard let cgImage = image.cgImage else { return nil }
+        let side = 24
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+                return false
+            }
+            context.interpolationQuality = .medium
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? FilmTone.hue(rgba: pixels) : nil
     }
 
     /// The whole photo, upright, its longest side at most `longest` pixels (a smaller one keeps its own size).

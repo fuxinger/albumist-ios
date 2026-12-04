@@ -46,7 +46,7 @@ jobs:
     if: ${{ !inputs.only_tsan }}
     name: Stress and load tests (Linux)
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     timeout-minutes: 60
     defaults:
       run:

@@ -116,7 +116,7 @@ jobs:
     name: SwiftLint
     if: ${{ !inputs.release }}
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     timeout-minutes: 10
     defaults:
       run:
@@ -168,7 +168,7 @@ jobs:
   core-linux:
     name: Core tests (Linux)
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30), from the
     # green jobs since 16.11. (fourth review: at least the longest seen + 50 % and twice the 95th
     # percentile): this job (97 in CI) p95 9.7, longest 18.9 min (11.6 of it apt during the mirror

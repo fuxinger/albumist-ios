@@ -5,7 +5,9 @@ options:
     iOS: "26.0"
   developmentLanguage: de
   createIntermediateGroups: true
-  xcodeVersion: "26.0"
+  # The Xcode of .github/toolchain.json (test_toolchain.py checks both name the same). XcodeGen writes it into the
+  # project as the version it was last upgraded with (Aktualität 4.12.2026: was 26.0).
+  xcodeVersion: "27.2"
 packages:
   AlbumistKit:
     path: ..

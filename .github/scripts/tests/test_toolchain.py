@@ -41,6 +41,36 @@ class PinFileTests(unittest.TestCase):
                     self.assertIn("toolchain.py xcode", text)
 
 
+class SameToolchainTests(unittest.TestCase):
+    """Linux, the project file and the Mac name the same toolchain (Aktualität 4.12.2026): Xcode 27.2 brought Swift
+    6.4, but the Linux jobs still built with swift:6.2-noble and App/project.yml named Xcode 26.0, because nothing tied
+    them to the pinned Xcode. Changing .github/toolchain.json now fails here until both follow."""
+
+    ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+
+    def test_linux_jobs_use_the_swift_of_the_pinned_xcode(self):
+        import re
+        swift = PINS["xcode"]["swift"]
+        self.assertRegex(swift, r"^\d+\.\d+$", "major.minor, as the image tag swift:<it>-noble")
+        folder = os.path.join(self.ROOT, ".github", "workflows")
+        seen = 0
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                text = f.read()
+            for image in re.findall(r"\bswift:([0-9][0-9A-Za-z.-]*[0-9A-Za-z])", text):
+                seen += 1
+                with self.subTest(workflow=name, image=image):
+                    self.assertEqual(image, f"{swift}-noble")
+        self.assertGreaterEqual(seen, 5, "ci.yml (2), nightly.yml, ui.yml and sanitize.yml use the image")
+
+    def test_project_file_names_the_pinned_xcode(self):
+        import re
+        with open(os.path.join(self.ROOT, "App", "project.yml"), encoding="utf-8") as f:
+            text = f.read()
+        found = re.findall(r'^\s*xcodeVersion:\s*"?([0-9.]+)"?\s*$', text, re.M)
+        self.assertEqual(found, [PINS["xcode"]["version"]])
+
+
 class PickTests(unittest.TestCase):
     def test_picks_the_pinned_simulator_on_the_pinned_runtime(self):
         devices = {

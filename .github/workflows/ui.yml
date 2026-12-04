@@ -426,7 +426,7 @@ jobs:
     # verdict of every run therefore needs this job green itself.
     if: ${{ needs.plan.result == 'success' && !inputs.release }}
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
     # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10) leaves
     # room for apt's retries (up to 11.6 min seen in CI during the mirror outage) and the step's 12.

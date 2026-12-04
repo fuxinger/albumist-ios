@@ -59,8 +59,8 @@ jobs:
         # of `container:`, whose steps could not change it. Not a test result: machinery.
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Start the swift container
-        # The same image as the other Linux jobs (swift:6.2-noble), kept running for the steps below.
-        run: docker run -d --name swift -e TSAN_OPTIONS -v "$PWD:/work" -w /work swift:6.2-noble sleep infinity
+        # The same image as the other Linux jobs (swift:6.4-noble), kept running for the steps below.
+        run: docker run -d --name swift -e TSAN_OPTIONS -v "$PWD:/work" -w /work swift:6.4-noble sleep infinity
       - name: Install SQLite headers
         run: docker exec swift bash .github/scripts/apt_install.sh libsqlite3-dev python3
       - name: Build the core and its tests with Thread Sanitizer

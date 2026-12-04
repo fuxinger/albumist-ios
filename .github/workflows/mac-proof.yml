@@ -32,6 +32,9 @@ on:
       control:
         description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
         default: 'false'
+      project_diff:
+        description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
+        default: 'false'
 
 permissions:
   contents: read
@@ -66,6 +69,27 @@ jobs:
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Generate Xcode project
         run: cd App && xcodegen generate
+      - name: Generated project against main
+        # A branch that changes App/project.yml (a new Xcode version; Aktualität 4.12.2026) shows what changes in the
+        # project XcodeGen writes: main's tree generated the same way, then compared file by file. Also the Swift of
+        # the pinned Xcode (xcode.swift in .github/toolchain.json; the Linux jobs build with the same). Seconds, only
+        # on request; never stops the proof.
+        if: ${{ inputs.project_diff == 'true' }}
+        continue-on-error: true
+        run: |
+          xcrun swift --version 2>&1 | head -2 | sed 's/^/SWIFT_VERSION /'
+          git fetch --quiet --depth 1 origin main
+          git worktree add --quiet --detach ../main-tree FETCH_HEAD
+          (cd ../main-tree/App && xcodegen generate --quiet)
+          diff -ru ../main-tree/App/Albumist.xcodeproj App/Albumist.xcodeproj > project-diff.txt || true
+          echo "PROJECT_DIFF $(wc -l < project-diff.txt) lines, main $(git rev-parse --short FETCH_HEAD) to this branch"
+          sed 's/^/PROJECT_DIFF /' project-diff.txt | head -300
+          {
+            echo "## Generated project: main to this branch"
+            echo '```diff'
+            head -150 project-diff.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Pick simulator
         id: sim
         run: |

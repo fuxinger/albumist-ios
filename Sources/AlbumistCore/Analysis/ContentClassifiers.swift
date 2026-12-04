@@ -229,7 +229,9 @@ public struct ImageCategory: Hashable, Sendable, Codable, Identifiable {
     }
 }
 
-/// Vision identifiers verified against `VNClassifyImageRequest.supportedIdentifiers` (iOS 26 simulator, 1303 labels).
+/// Vision identifiers checked against `VNClassifyImageRequest.supportedIdentifiers`: 1303 labels counted on the iOS 26
+/// simulator; that every identifier used here also exists on the current iOS is checked by the app test
+/// `taxonomyUsesKnownIdentifiers` on the simulator of the build pipeline (`.github/toolchain.json`).
 public enum ImageTaxonomy {
     public static let all: [ImageCategory] = {
         func c(_ id: String, _ de: String, _ en: String, _ ids: [String] = [], _ min: Double = 0.35) -> ImageCategory {

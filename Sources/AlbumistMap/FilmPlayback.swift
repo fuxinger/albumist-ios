@@ -44,6 +44,10 @@ public struct FilmPlayback: Sendable {
     public var isFinished: Bool { timeline.isFinished }
     /// Whether the screen runs smoothly and the film has started (`FilmTimeline.isWarm`).
     public var isWarm: Bool { timeline.isWarm }
+    /// Seconds of real playback watched without pauses, background time, warm-up or map waits (E30-28).
+    public var activePlayed: Double { timeline.activePlayed }
+    /// Whether this playback has reached the free-film threshold (`FilmTimeline.claimAfter`).
+    public var shouldClaimFreeFilm: Bool { timeline.shouldClaimFreeFilm }
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
     /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,

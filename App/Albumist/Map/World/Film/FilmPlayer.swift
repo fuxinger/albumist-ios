@@ -86,6 +86,9 @@ final class FilmPlayer {
     @ObservationIgnored private var announcedJump = -1
     @ObservationIgnored private var announcedLeg = -1
     @ObservationIgnored private var recorded = false
+    /// Called once when real playback reaches `FilmTimeline.claimAfter` (E30-28: pauses, background and map waits excluded).
+    @ObservationIgnored var onClaimFreeFilm: (@MainActor () -> Void)?
+    @ObservationIgnored private var claimedFreeFilm = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
     @ObservationIgnored private var landedStop = -1
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
@@ -225,6 +228,10 @@ final class FilmPlayer {
             noteFollow(focus, log: log)
         }
         #endif
+        if !claimedFreeFilm, playback.shouldClaimFreeFilm {
+            claimedFreeFilm = true
+            onClaimFreeFilm?()
+        }
         if playback.isFinished { finish() }
     }
 

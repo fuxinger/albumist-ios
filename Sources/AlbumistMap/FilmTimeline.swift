@@ -38,6 +38,9 @@ public struct FilmTimeline: Sendable {
     /// jolt in the light's drawing.
     public static let slowPace = 0.5
     public static let paceEase = 0.3
+    /// Seconds of real playback watched (without pauses, background time, warm-up or map waits) before a free film
+    /// counts as used (E30-28).
+    public static let claimAfter = 10.0
 
     public let start: Double
     public let end: Double
@@ -54,6 +57,8 @@ public struct FilmTimeline: Sendable {
     public private(set) var isWarm = false
     /// How long the film stood at its start until then, from its first frame (seconds).
     public private(set) var warmUp = 0.0
+    /// Seconds of active playback watched since `isWarm`, excluding pauses, background time and map waits (E30-28).
+    public private(set) var activePlayed = 0.0
     /// How long the title card has shown so far, pauses not counted (seconds): from when it appeared (`titleSince`,
     /// else the first frame) until the reveal at 0 or before.
     public private(set) var titleSeconds = 0.0
@@ -96,6 +101,8 @@ public struct FilmTimeline: Sendable {
     }
 
     public var isFinished: Bool { time >= end }
+    /// Whether this playback has reached `claimAfter` (or finished a shorter film) and should claim a free film.
+    public var shouldClaimFreeFilm: Bool { activePlayed >= Self.claimAfter || (isFinished && activePlayed > 0) }
     /// Whether the film stands at a reveal, waiting for the map.
     public var isWaiting: Bool { waitingSince != nil }
     /// Whether the title card still shows: the film has not passed its reveal at 0 or before.
@@ -151,6 +158,9 @@ public struct FilmTimeline: Sendable {
                 next = reveals[nextReveal]
                 waitingSince = now
             }
+        }
+        if next > time {
+            activePlayed += pace > 0 ? min(step, (next - time) / pace) : step
         }
         time = next
         return time

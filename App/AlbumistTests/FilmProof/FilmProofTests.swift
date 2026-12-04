@@ -233,6 +233,20 @@ final class FilmProofTests: XCTestCase {
         try await playCombined(label: "anfang-kombiniert", until: 7)
     }
 
+    /// Film review 4.12.2026, probe 1 „Ein Tag in deinem Leben“ (A91; decision 8: no forced camera flights): a day in one
+    /// town, about 30 s along its time (`CityDayFilm`), with test data (`lisbonDay`) and six free photos of Lisbon.
+    func testStadtfilm() async throws {
+        let images = Self.lisbonPhotos.map { Self.photo(named: $0) }
+        XCTAssertEqual(images.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
+        let film = try XCTUnwrap(CityDayFilm(photos: Self.lisbonDay()))
+        XCTAssertEqual(film.shown, [0, 1, 2, 3, 4, 5], "The film shows other photos than the six next to this file")
+        var given: [Int: UIImage] = [:]
+        for (number, image) in images.enumerated() { given[number] = image }
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        try await playCityDay(film, town: "Lissabon", images: given, label: "stadtfilm")
+    }
+
     private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
                               until: Double? = nil) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }

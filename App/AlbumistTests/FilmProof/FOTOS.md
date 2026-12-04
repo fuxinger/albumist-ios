@@ -18,3 +18,18 @@ hat, steht es für einen Ort derselben Gegend.
 | florenz-ponte-vecchio.jpg | Florenz | Ponte Vecchio Arno Florence.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Ponte_Vecchio_Arno_Florence.jpg |
 | kopenhagen.jpg | Kopenhagen (Probe Zeitsprung) | Nyhavn facades Copenhagen Denmark.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Nyhavn_facades_Copenhagen_Denmark.jpg |
 | paris.jpg | Paris (Probe Zeitsprung) | Paris Seine Stretch (23901169067).jpg | Ali Sabbagh | CC0 | https://commons.wikimedia.org/wiki/File:Paris_Seine_Stretch_(23901169067).jpg |
+
+## Stadtfilm „Ein Tag in deinem Leben“ (Probe 1, 4.12.2026)
+
+Freie Fotos öffentlicher Orte in Lissabon von Wikimedia Commons (CC0 oder gemeinfrei), 900 Pixel lang, ohne
+Metadaten neu gespeichert. Ihre Uhrzeiten und Orte im Film sind Testdaten (`FilmProofTests.lisbonDay`), keine echten
+Aufnahmedaten.
+
+| Datei | Moment im Film (Testdaten) | Titel bei Commons | Urheber | Lizenz | Quelle |
+|---|---|---|---|---|---|
+| lissabon-morgen.jpg | erstes Foto, 8:40 | December 10, 2006, Lisbon 85.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_85.jpg |
+| lissabon-balkon.jpg | früher Moment, 9:25 | Portugal, Lisbon, Alfama District (52594301540).jpg | Lark Ascending | gemeinfrei | https://commons.wikimedia.org/wiki/File:Portugal,_Lisbon,_Alfama_District_(52594301540).jpg |
+| lissabon-bica.jpg | früher Moment, 10:05 | Tram in Lisbon (Unsplash).jpg | Robert Kalinagil/Gunnarson robgun | CC0 | https://commons.wikimedia.org/wiki/File:Tram_in_Lisbon_(Unsplash).jpg |
+| lissabon-tram.jpg | Hauptfoto, 13:05 | Lisbon, Portugal (Unsplash dRNT zPMZ6k).jpg | Luiz Felipe luiztrix | CC0 | https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_dRNT_zPMZ6k).jpg |
+| lissabon-abend.jpg | spätes Foto, 18:40 | December 10, 2006, Lisbon 90.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_90.jpg |
+| lissabon-gasse.jpg | zweites spätes Foto, 19:15 | December 10, 2006, Lisbon 83.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_83.jpg |

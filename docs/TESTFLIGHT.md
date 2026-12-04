@@ -141,7 +141,9 @@ Actions > **TestFlight feedback** > Run workflow.
   Test laufen (`App/AlbumistUITests/ReleaseSmokeUITests.swift`): Einführung, Beispiel-Mediathek und
   Analyse, empfohlene Vorschläge, ein Plan in den Gratis-Alben, in Fotos angelegt, ohne
   Test-Schalter wie bei einem neuen Nutzer. Bei beiden Toren, neben UI-Tests und Härtetest (rund
-  25–35 Minuten, kürzer als der Härtetest), und er muss grün sein, sonst wird nicht hochgeladen; ein
+  15–20 Minuten, kürzer als der Härtetest; der Simulator startet erst nach dem Release-Bau, seit 4.12.2026: daneben
+  brauchte der Bau auf dem Mac mit 3 Kernen und 7 GB 22–29 statt 8–9 Minuten und einmal über 75, Lauf 47415575827),
+  und er muss grün sein, sonst wird nicht hochgeladen; ein
   übersprungener Test zählt als Fehler. Nie mehr als fünf Macs zugleich: im TestFlight-Lauf laufen
   höchstens drei UI-Gruppen gleichzeitig, die längste (Gerätebedingungen) zuerst; die zwei kurzen
   warten auf einen Mac und sind trotzdem vor ihr fertig, der Lauf dauert also nicht länger.

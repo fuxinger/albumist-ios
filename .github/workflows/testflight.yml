@@ -398,7 +398,8 @@ jobs:
     # does what a new user does: onboarding, demo library and analysis, a plan applied in
     # Photos. Both gates; the upload needs it green.
     # Beside the UI flow and the stress pass (it needs the tests only), so the upload waits no
-    # longer: ~10-20 min Release build (the simulator boots meanwhile) and ~10-15 min test,
+    # longer: ~8-9 min Release build, then the simulator boots (~2 min; since 4.12.2026 no longer beside the build,
+    # which made it 22-29 min and once over 75) and ~5-6 min test,
     # less than the stress pass (~45 min) or the longest UI group. Never more than five Macs
     # (the account's limit; second review of C7): with this job and the stress pass beside it,
     # the UI flow runs at most three groups at a time here (ui.yml max-parallel in release), the
@@ -432,13 +433,6 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Boot simulator (in the background)
-        id: sim
-        run: |
-          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
-          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
       - name: Install XcodeGen
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
         # a failed download is machinery for "Re-run failed jobs" (earlier_attempts.py).
@@ -463,6 +457,17 @@ jobs:
           ls "$products"
           [ -d "$products/Release-iphonesimulator/Albumist.app" ] || { echo "::error::no Release-iphonesimulator/Albumist.app in the build products"; exit 1; }
           [ ! -d "$products/Debug-iphonesimulator" ] || { echo "::error::a Debug build in the products of the Release smoke test"; exit 1; }
+      - name: Boot simulator (in the background)
+        # After the Release build, not beside it (4.12.2026): on the 3-core, 7 GB Mac the build took 7.5 and 9 minutes
+        # alone (Mac proofs 47430968826, 47431488657) but 27 beside the booting simulator (Mac proof 47432657893: load
+        # 300-600, no idle CPU, memory full, the simulator's first-boot services busy), 22-29 in the seven TestFlight
+        # runs before, and over 75 in run 47415575827, where the job's limit stopped it and nothing was uploaded.
+        id: sim
+        run: |
+          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
+          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
       - name: Wait for the simulator
         run: |
           for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done

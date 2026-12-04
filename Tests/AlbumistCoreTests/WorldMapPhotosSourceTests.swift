@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import AlbumistTestSupport
+@testable import AlbumistCore
 
 /// Which photos the map for laypeople shows where it picks a few (Fuchs' iPhone 30.11.2026: the
 /// film showed a station's first three photos by time, and a trip's thumbnail was its first
@@ -155,6 +156,18 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let photo = try #require(AppSource.body(of: ["struct FilmPhotoContent", "var body"], in: view))
         #expect(photo.contains("increased ? 0.6 : 0.45") && photo.contains("increased ? 0.8 : 0.7"))
+        // Contrast audit 4.12.2026 ("Reykjavík" at the largest size, 64 % down, 0.49 of the wash, failed twice): at the
+        // accessibility sizes the wash starts higher and is darker, at least 4.5:1 over a white photo from 40 % down.
+        #expect(photo.contains("let stops = typeSize.isAccessibilitySize"))
+        #expect(photo.contains("Gradient.Stop(color: .clear, location: 0.1)"))
+        #expect(photo.contains("Gradient.Stop(color: .black.opacity(increased ? 0.7 : 0.55), location: 0.35)"))
+        #expect(photo.contains("Gradient.Stop(color: .black.opacity(increased ? 0.85 : 0.75), location: 0.6)"))
+        #expect(map.contains("static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)"))
+        let name = SRGB(red: 1.0, green: 0.95, blue: 0.88), white = SRGB(red: 1, green: 1, blue: 1)
+        let black = SRGB(red: 0, green: 0, blue: 0)
+        func onWhite(_ wash: Double) -> Double { Contrast.ratio(name, Contrast.over(black, opacity: wash, on: white)) }
+        #expect(onWhite(0.55 + (0.40 - 0.35) / (0.6 - 0.35) * (0.75 - 0.55)) >= 4.5)
+        #expect(onWhite(0.45 + (0.64 - 0.6) / (0.85 - 0.6) * (0.7 - 0.45)) < 4.5, "the failed place, before")
         let words = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"), keepStrings: true)
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "private func pause"], in: words))
         #expect(controls.contains("Text(\"Fortsetzen\")") && !controls.contains("Text(\"Weiter\")"))

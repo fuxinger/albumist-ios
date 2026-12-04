@@ -263,9 +263,13 @@ private struct FilmPhotoContent: View {
     let scale: Double
     /// How much of the dark wash under the place's name shows (0 ... 1). Over a white photo the name keeps at least 3:1
     /// where it starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check
-    /// 2.12.2026, K10).
+    /// 2.12.2026, K10). At the accessibility sizes the name takes up to three lines and starts near the middle (the
+    /// largest size on a small iPhone: from about 42 % of the height), so the wash starts higher and is darker: at
+    /// least 4.5:1 over a white photo from 40 % of the height down (contrast audit 4.12.2026: "Reykjavík" at 64 % of
+    /// the height had 0.49 of the wash over bright leaves and failed twice).
     let scrim: Double
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -282,10 +286,14 @@ private struct FilmPhotoContent: View {
         .clipped()
         .overlay {
             let increased = contrast == .increased
-            LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0.35),
-                                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
-                                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)],
-                           startPoint: .top, endPoint: .bottom)
+            let stops = typeSize.isAccessibilitySize
+                ? [Gradient.Stop(color: .clear, location: 0.1),
+                   Gradient.Stop(color: .black.opacity(increased ? 0.7 : 0.55), location: 0.35),
+                   Gradient.Stop(color: .black.opacity(increased ? 0.85 : 0.75), location: 0.6)]
+                : [Gradient.Stop(color: .clear, location: 0.35),
+                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
+                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)]
+            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
                 .opacity(scrim)
         }
     }

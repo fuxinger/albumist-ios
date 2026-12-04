@@ -40,6 +40,11 @@ final class FilmPictures {
     @ObservationIgnored let secondIDs: [Int: AssetID]
     @ObservationIgnored let givenSeconds: [Int: UIImage]
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
+    /// Stops whose second photo Photos did not give in time: asked once more, like the first photo (`unanswered`).
+    @ObservationIgnored private var secondUnanswered: Set<Int> = []
+    /// Stops whose second photo did not come (no answer twice, or not on the iPhone): the stop keeps one photo in this
+    /// film and is not asked for again every frame (a new film asks anew).
+    @ObservationIgnored private var unavailableSeconds: Set<Int> = []
 
     /// Each stop's best photos, best first: when Photos no longer has one on the iPhone (deleted since the analysis, or
     /// not among the photos shared with the app), the next (second check 2.12.2026, K1: a grey surface instead).
@@ -100,7 +105,8 @@ final class FilmPictures {
             secondLoads[stop] = nil
         }
         for stop in wanted.sorted() where large[stop] == nil && loads[stop] == nil && !missing.contains(stop) { load(stop) }
-        for stop in wanted.sorted() where pairs[stop] != nil && second[stop] == nil && secondLoads[stop] == nil { fetchSecond(stop) }
+        for stop in wanted.sorted() where pairs[stop] != nil && second[stop] == nil && secondLoads[stop] == nil
+            && !unavailableSeconds.contains(stop) { fetchSecond(stop) }
     }
 
     func stopAll() {
@@ -123,10 +129,25 @@ final class FilmPictures {
             }
             return
         }
-        guard let id = secondIDs[stop] else { return }
+        guard let id = secondIDs[stop] else {
+            unavailableSeconds.insert(stop)
+            return
+        }
         secondLoads[stop] = Task { [weak self] in
             let fetch = await ThumbnailCache.shared.cover(for: id, pixels: CGSize(width: longest, height: longest))
-            guard !Task.isCancelled, let self, case .image(let image, _) = fetch else { return }
+            guard !Task.isCancelled, let self else { return }
+            guard case .image(let image, _) = fetch else {
+                self.secondLoads[stop] = nil
+                if case .noAnswer = fetch, !self.secondUnanswered.contains(stop) {
+                    // Photos was busy: asked once more.
+                    self.secondUnanswered.insert(stop)
+                    self.fetchSecond(stop)
+                } else {
+                    // Not on the iPhone, or no answer twice: one photo at this stop in this film.
+                    self.unavailableSeconds.insert(stop)
+                }
+                return
+            }
             let drawn = await Task.detached(priority: .userInitiated) { FilmPictureCut.whole(image, longest: longest) }.value
             guard !Task.isCancelled else { return }
             self.secondLoads[stop] = nil
@@ -288,9 +309,15 @@ enum FilmPictureCut {
             .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.1])
             .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: softening])
             .cropped(to: extent)
-        guard let output = CIContext().createCGImage(soft, from: extent) else { return nil }
+        guard let output = softContext.value.createCGImage(soft, from: extent) else { return nil }
         return UIImage(cgImage: output)
     }
+
+    private struct SharedContext: @unchecked Sendable {
+        let value = CIContext(options: [.cacheIntermediates: false])
+    }
+
+    private nonisolated static let softContext = SharedContext()
 
     /// How many stops of light the wash is darker than its photo: a little under a fifth less light.
     static let softening = -0.3

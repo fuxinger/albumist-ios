@@ -19,4 +19,24 @@ struct FilmReviewSourceTests {
         #expect(!titles.contains("Button{}label:"), "„Album ansehen“ is a button without an action")
         #expect(!titles.contains("Button(action:{})"))
     }
+
+    /// P06: a second photo Photos did not give (not on the iPhone, or no answer) leaves no task behind, is asked once more
+    /// after no answer (as the first photo), and is then left for this film: `keep` does not ask for it every frame.
+    @Test func aFailedSecondPhotoIsCleanedUp() throws {
+        let pictures = try Self.code("FilmPictures.swift")
+        let fetch = try #require(AppSource.body(of: "private func fetchSecond", in: pictures))
+        let failed = try #require(fetch.range(of: "case .image(let image, _) = fetch"))
+        let rest = String(fetch[failed.upperBound...])
+        let elseBranch = rest.split(separator: "let drawn", maxSplits: 1).first.map(String.init) ?? ""
+        #expect(elseBranch.contains("secondLoads[stop] = nil"), "a failed second photo keeps its task in secondLoads")
+        #expect(elseBranch.contains("unavailableSeconds.insert(stop)"), "a failed second photo is asked for again")
+        let keep = try #require(AppSource.body(of: "func keep", in: pictures))
+        #expect(keep.contains("!unavailableSeconds.contains(stop)"), "keep asks for a missing second photo every frame")
+    }
+
+    /// P45: the softened photo behind each picture is drawn with one shared Core Image context, not a new one per photo.
+    @Test func theSoftPhotosShareOneContext() throws {
+        let pictures = try Self.code("FilmPictures.swift")
+        #expect(!pictures.contains("CIContext().createCGImage("), "a new Core Image context for every photo")
+    }
 }

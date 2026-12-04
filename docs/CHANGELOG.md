@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 4.12. Startseite „Reisen“ (A95 Entwurf 1 mit dem Film-Angebot A92, Fuchs 4.12.: „erstmal so auf Main“): Der
+  erste Tab heißt „Reisen“. Oben „Deine Welt“, darunter die große Reise mit „Film abspielen“ und das Regal „Deine
+  Reisen“, dann die Vorschläge (Ring, „Dein Startpaket“, „Länder und Orte“ als Karten, die übrigen Bereiche als
+  Zeilen, „Alle Vorschläge“). Das Film-Angebot zeigt einmal die Reise mit den meisten Lieblingsfotos, ist nie
+  gesperrt und endet mit dem ersten Film oder beim dritten Öffnen der App. Ohne Reisepass und ohne den neuen Film.
 - 2.12. Reisen als eigene Alben (A102, E30-23): Jede Reise ist ein Album im Ordner ihres Landes unter „Reisen“
   („Reisen › Italien › Rom, Mai 2025“); eine Reise durch mehrere Länder liegt im Land mit den meisten Fotos, das auch
   vorn im Namen steht. Länder-Alben nur mit dem neuen Schalter „Länder als eigene Alben“ (aus); ein Foto in einem
@@ -486,6 +491,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 4.12. Karte (Fuchs' iPhone): Das Blatt „Deine Reisen“ lässt sich bis auf den Rand herunterziehen, ein Tipp auf
+  eine Stecknadel holt es wieder hoch. „Deine Welt“ und Gruppen wie „2 Weltgegenden“ verdecken keine Schilder mehr.
+  Steht der Monat schon im Namen einer Reise, steht er darunter nicht noch einmal. Text unter „Städte als eigene
+  Alben“ verständlicher.
 - 4.12. Analyse: Ein zweiter Durchgang direkt nach dem ersten findet wieder dieselben häufigen Orte. Häufige Orte
   zählen ihre Tage nach der Uhrzeit am Ort ihrer Fotos; die kennt ein erster Durchgang erst nach dem Orte-Schritt.
   Ändert sie sich dort, erkennt er Reisen und häufige Orte noch einmal, bevor er etwas vorschlägt (Nachtlauf 3.12.,

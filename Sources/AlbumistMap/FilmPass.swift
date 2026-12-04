@@ -139,12 +139,14 @@ extension FilmPlanner {
         var into = FilmFlight(role: .leg, path: pass.into, pace: Film.pace(pass.into, seconds: inTime, endRate: 0), start: start,
                               duration: inTime, fromHeight: before.height, toHeight: stop.height, heading: nil, pitch: cruisePitch)
         into.endBearing = pass.heading
+        follow(&into, track: routeLeg(from: p - 1)) { Film.pace(pass.into, seconds: $0, endRate: 0) }
         lastTurn = nil
         plan.lines.append(Film.legGrowth(into))
         let outTime = seconds(pass.onward)
         var onward = FilmFlight(role: .leg, path: pass.onward, pace: Film.landingPace(pass.onward, seconds: outTime), start: into.end,
                                 duration: outTime, fromHeight: stop.height, toHeight: after.height, heading: nil, pitch: cruisePitch)
         onward.startBearing = pass.heading
+        follow(&onward, track: routeLeg(from: p)) { Film.landingPace(pass.onward, seconds: $0) }
         turning(&onward, at: p + 1)
         plan.lines.append(Film.legGrowth(onward))
         return (into, onward)

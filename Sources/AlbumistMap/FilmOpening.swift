@@ -31,7 +31,7 @@ public struct FilmOpeningFrame: Hashable, Sendable {
     public var drawn: Double
     /// The point of light at the line's end: only while it draws.
     public var light: Double
-    /// How many stops the line has reached (the places' count), and how much the count shows.
+    /// How many stops the line has reached (their dots), and how much the places' count shows.
     public var reached: Int
     public var count: Double
     /// The trip's time and days at the top.
@@ -46,6 +46,9 @@ public struct FilmOpeningFrame: Hashable, Sendable {
     /// The light the trip's name flashes into as the paper goes (`TripFlight.rideLight`): the paper shows it too, so it
     /// shines over the paper while the map's light under it comes through; nil otherwise.
     public var flash: FilmRideLight?
+    /// The places' count at the bottom: the stops reached and, on the big trip, the places the line ran through
+    /// (`FilmPaperRoute.places(_:)`); as `reached` on every other trip.
+    public var places = 0
 }
 
 /// The route as beginning A draws it on the paper, in points of the screen: where the map under the paper shows it
@@ -74,12 +77,16 @@ public struct FilmPaperRoute: Hashable, Sendable {
     /// it where the map draws its own line there, off the coordinate alone by what the markers along the leg tell
     /// (`FilmLight.lift(at:lifts:shares:)`).
     public let spots: [FilmRun.Spot]
+    /// The big trip (film review 4.12.2026, probe 5): the index in `points` of each place a leg runs through without a
+    /// stop of the film (`FilmRoute.Leg.vias`): a small dot each, and the places' count counts them too (`places(_:)`).
+    public let vias: [Int]
 
-    public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = [], spots: [FilmRun.Spot] = []) {
+    public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = [], spots: [FilmRun.Spot] = [], vias: [Int] = []) {
         self.points = points
         self.stops = stops
         self.coordinates = coordinates
         self.spots = spots
+        self.vias = vias
         var lengths: [Double] = []
         var length = 0.0
         for (index, point) in points.enumerated() {
@@ -98,7 +105,7 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public func placed(_ points: [Point]) -> FilmPaperRoute? {
         guard points.count == self.points.count, points.count == coordinates.count,
               points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
-        return FilmPaperRoute(points: points, stops: stops, coordinates: coordinates, spots: spots)
+        return FilmPaperRoute(points: points, stops: stops, coordinates: coordinates, spots: spots, vias: vias)
     }
 
     /// How far the farthest point of this route lies from the same point of `other`, in points (infinitely far when
@@ -114,7 +121,7 @@ public struct FilmPaperRoute: Hashable, Sendable {
         let k = min(max(share, 0), 1)
         guard k < 1, points.count == other.points.count else { return other }
         let points = zip(points, other.points).map { a, b in Point(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
-        return FilmPaperRoute(points: points, stops: other.stops, coordinates: other.coordinates, spots: other.spots)
+        return FilmPaperRoute(points: points, stops: other.stops, coordinates: other.coordinates, spots: other.spots, vias: other.vias)
     }
 
     /// The line drawn when `share` of its length is: its points up to the light's point, which is the last.
@@ -141,6 +148,18 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public func reached(_ share: Double) -> Int {
         let length = min(max(share, 0), 1) * total
         return stops.filter { lengths[$0] <= length + 1e-9 }.count
+    }
+
+    /// The places the line has reached when `share` of it is drawn: its stops and the places it ran through (`vias`).
+    public func places(_ share: Double) -> Int {
+        let length = min(max(share, 0), 1) * total
+        return reached(share) + vias.filter { lengths[$0] <= length + 1e-9 }.count
+    }
+
+    /// The places it ran through (`vias`) reached when `share` of it is drawn, by their index in `points`.
+    public func viasReached(_ share: Double) -> [Int] {
+        let length = min(max(share, 0), 1) * total
+        return vias.filter { lengths[$0] <= length + 1e-9 }
     }
 
     /// With the ride to the first stop (Fuchs 4.12.2026: „Die Zeichnung auf dem Papier könnte etwas langsamer und
@@ -358,7 +377,7 @@ extension TripFlight {
         guard let first = stops.first else { return nil }
         var points = stops.map(\.coordinate)
         for leg in route.legs {
-            points += stride(from: 0.125, to: 1, by: 0.125).map { leg.point(along: $0) }
+            points += stride(from: 0.125, to: 1, by: 0.125).map { leg.point(along: $0) } + leg.vias
         }
         let center = GeoMath.centroid(stops.map(\.coordinate)) ?? first.coordinate
         guard let view = framing(Framing(points: points, center: center, heading: 0, pitch: 0, band: paperBand,
@@ -376,18 +395,22 @@ extension TripFlight {
         var places = [start.coordinate]
         var spots = [FilmRun.Spot(leg: 0, along: 0)]
         var indices = [0]
+        var vias: [Int] = []
         for (index, leg) in route.legs.prefix(stops.count - 1).enumerated() {
-            for piece in 1...paperPieces {
-                let along = Double(piece) / Double(paperPieces)
+            // The big trip: more pieces where the leg runs through places, and each of them exactly (`FilmRoute.Leg.vias`).
+            let pieces = paperPieces * (1 + leg.vias.count)
+            let alongs = (Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares)).sorted()
+            for along in alongs {
                 let place = leg.point(along: along)
                 guard let next = point(place) else { continue }
                 points.append(next)
                 places.append(place)
                 spots.append(FilmRun.Spot(leg: index, along: along))
+                if leg.viaShares.contains(along) { vias.append(points.count - 1) }
             }
             indices.append(points.count - 1)
         }
-        return FilmPaperRoute(points: points, stops: indices, coordinates: places, spots: spots)
+        return FilmPaperRoute(points: points, stops: indices, coordinates: places, spots: spots, vias: vias)
     }
 
     /// Where the light draws the route (the film's times): while the hidden map still loads, the film runs slower there
@@ -415,6 +438,7 @@ extension TripFlight {
                                      personal: Self.ramp(since, from: times.personalFrom, seconds: Self.wordsFade) * paper)
         frame.flares = flares(paperRoute, since: since)
         frame.flash = rideLight(at: t)
+        frame.places = paperRoute.places(drawn)
         return frame
     }
 

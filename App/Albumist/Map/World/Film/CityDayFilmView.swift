@@ -21,12 +21,18 @@ struct CityDayFilmView: View {
     @State private var started: Date?
 
     var body: some View {
-        TimelineView(.animation) { context in
-            let t = started.map { context.date.timeIntervalSince($0) * FilmPlayer.proofSpeed } ?? 0
-            CityDayStage(town: town, film: film, frame: film.frame(at: t), time: t, images: images, onClose: onClose, onAgain: onAgain)
-                .onChange(of: t) { _, now in onFrame?(now) }
+        // The window's safe area, read where the film first covers it and handed down: below a view that covers it, the
+        // safe area reads as none (Mac run 47419826198: the page's town stood under the clock and the island).
+        GeometryReader { outer in
+            let insets = outer.safeAreaInsets
+            TimelineView(.animation) { context in
+                let t = started.map { context.date.timeIntervalSince($0) * FilmPlayer.proofSpeed } ?? 0
+                CityDayStage(town: town, film: film, frame: film.frame(at: t), time: t, images: images, insets: insets, onClose: onClose,
+                             onAgain: onAgain)
+                    .onChange(of: t) { _, now in onFrame?(now) }
+            }
+            .background(Color.black)
         }
-        .background(Color.black)
         .ignoresSafeArea()
         .onAppear { started = .now }
     }
@@ -38,6 +44,8 @@ private struct CityDayStage: View {
     let frame: CityDayFilm.Frame
     let time: Double
     let images: [Int: UIImage]
+    /// The window's safe area (`CityDayFilmView`).
+    let insets: EdgeInsets
     let onClose: () -> Void
     let onAgain: () -> Void
 
@@ -54,9 +62,10 @@ private struct CityDayStage: View {
                         .opacity(layer.opacity)
                         .offset(y: layer.rise * proxy.size.height)
                 }
-                CityDayWords(town: town, date: CityDayTexts.date(film), frame: frame, below: proxy.safeAreaInsets.bottom)
+                CityDayWords(town: town, date: CityDayTexts.date(film), frame: frame, below: insets.bottom)
                 if frame.page > 0 {
-                    CityDayPage(town: town, film: film, settled: frame.pageSettled, images: images, onClose: onClose, onAgain: onAgain)
+                    CityDayPage(town: town, film: film, settled: frame.pageSettled, images: images, insets: insets, onClose: onClose,
+                                onAgain: onAgain)
                         .opacity(frame.page)
                 }
             }
@@ -151,6 +160,8 @@ private struct CityDayPage: View {
     let film: CityDayFilm
     let settled: Double
     let images: [Int: UIImage]
+    /// The window's safe area (`CityDayFilmView`).
+    let insets: EdgeInsets
     let onClose: () -> Void
     let onAgain: () -> Void
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 34
@@ -206,8 +217,8 @@ private struct CityDayPage: View {
                     .opacity(Self.ramp(settled, from: 0.5))
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, proxy.safeAreaInsets.top + 28)
-                .padding(.bottom, proxy.safeAreaInsets.bottom + 24)
+                .padding(.top, insets.top + 28)
+                .padding(.bottom, insets.bottom + 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }

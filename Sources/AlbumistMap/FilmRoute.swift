@@ -15,6 +15,14 @@ public struct FilmRoute: Hashable, Sendable {
         public var points: [GeoCoordinate]
         /// Each point's share of the drawn length (0 for the first, 1 for the last).
         public var drawnShares: [Double]
+        /// The big trip (film review 4.12.2026, probe 5): the places the trip passed between `from` and `to` that the film
+        /// neither lands at nor passes with a postcard, in the trip's order; the leg runs through each of them (its points
+        /// evenly along the way through them), so the line shows the whole trip. Empty for a straight leg.
+        public var vias: [GeoCoordinate] = []
+        /// The share of the way (`point(along:)`) at each of `vias`.
+        public var viaShares: [Double] = []
+        /// The way on the ground in metres, along its points.
+        public var length: Double = 0
 
         /// The point `along` (0 ... 1) of the way, its longitude in -180 ... 180 (for the map's markers).
         public func point(along: Double) -> GeoCoordinate {
@@ -68,16 +76,48 @@ public struct FilmRoute: Hashable, Sendable {
     /// Points per leg: enough that the line between them is the great circle to the eye, also across an ocean.
     static let pointsPerLeg = 65
 
-    public init(_ stops: [GeoCoordinate]) {
-        legs = zip(stops, stops.dropFirst()).map { Self.leg(from: $0, to: $1) }
+    /// `vias`: for each leg (by the stop it leaves) the places it runs through (`Leg.vias`); none where it has none.
+    public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = []) {
+        legs = zip(stops, stops.dropFirst()).enumerated().map { index, ends in
+            Self.leg(from: ends.0, to: ends.1, through: vias.indices.contains(index) ? vias[index] : [])
+        }
     }
 
-    static func leg(from: GeoCoordinate, to: GeoCoordinate) -> Leg {
-        let path = FlightPath(from: from, width: 1, to: to, width: 1, rho: 1)
+    /// A leg through places: this many more points for each place it runs through, so the line keeps their corners.
+    static let pointsPerVia = 24
+    static let mostPoints = 600
+
+    static func leg(from: GeoCoordinate, to: GeoCoordinate, through vias: [GeoCoordinate] = []) -> Leg {
+        let corners = [from] + vias + [to]
+        // Along the great circle of each piece, then evenly along the whole way (by length on the ground).
+        var dense: [GeoCoordinate] = [from]
+        var ground = [0.0]
+        var cornerAt = [0.0]
+        for (a, b) in zip(corners, corners.dropFirst()) {
+            let piece = FlightPath(from: a, width: 1, to: b, width: 1, rho: 1)
+            let steps = vias.isEmpty ? pointsPerLeg - 1 : 64
+            for index in 1...steps {
+                let point = piece.point(along: Double(index) / Double(steps))
+                ground.append(ground[ground.count - 1] + GeoMath.distance(dense[dense.count - 1], point))
+                dense.append(point)
+            }
+            cornerAt.append(ground[ground.count - 1])
+        }
+        let total = ground[ground.count - 1]
+        let count = vias.isEmpty ? pointsPerLeg : min(pointsPerLeg + pointsPerVia * vias.count, mostPoints)
+        var even: [GeoCoordinate] = []
+        var piece = 0
+        for index in 0..<count {
+            let wanted = total * Double(index) / Double(count - 1)
+            while piece + 2 < ground.count, ground[piece + 1] < wanted { piece += 1 }
+            let span = ground[piece + 1] - ground[piece]
+            let share = span > 0 ? min(max((wanted - ground[piece]) / span, 0), 1) : 0
+            even.append(FilmRideArc.between(dense[piece], dense[piece + 1], share))
+        }
+        if vias.isEmpty { even = dense }
         var points: [GeoCoordinate] = []
         var previousLongitude = from.longitude
-        for index in 0..<pointsPerLeg {
-            let point = path.point(along: Double(index) / Double(pointsPerLeg - 1))
+        for point in even {
             // Keeps the longitudes continuous: a leg over the date line runs on to 181°, not back round the world.
             var longitude = point.longitude
             while longitude - previousLongitude > 180 { longitude -= 360 }
@@ -90,9 +130,10 @@ public struct FilmRoute: Hashable, Sendable {
             let (ax, ay) = mercator(a), (bx, by) = mercator(b)
             lengths.append(lengths[lengths.count - 1] + ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).squareRoot())
         }
-        let total = lengths[lengths.count - 1]
-        let shares = total > 0 ? lengths.map { $0 / total } : points.indices.map { Double($0) / Double(points.count - 1) }
-        return Leg(from: from, to: to, points: points, drawnShares: shares)
+        let drawn = lengths[lengths.count - 1]
+        let shares = drawn > 0 ? lengths.map { $0 / drawn } : points.indices.map { Double($0) / Double(points.count - 1) }
+        let viaShares = total > 0 ? cornerAt.dropFirst().dropLast().map { $0 / total } : vias.map { _ in 0.5 }
+        return Leg(from: from, to: to, points: points, drawnShares: shares, vias: vias, viaShares: Array(viaShares), length: total)
     }
 
     /// The point on the flat map MapKit draws on (Mercator, in units of the world's width).

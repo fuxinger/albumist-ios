@@ -136,7 +136,8 @@ extension TripFlight {
     /// last), on the ground; the legs from and back home are no part of it.
     static func runShares(route: FilmRoute, firstLeg: Int, stops: Int) -> [Double] {
         let legs = route.legs.indices.filter { $0 >= firstLeg && $0 < firstLeg + stops - 1 }
-        let lengths = legs.map { GeoMath.distance(route.legs[$0].from, route.legs[$0].to) }
+        // The big trip: a leg through places as long as its way through them (`FilmRoute.Leg.length`).
+        let lengths = legs.map { route.legs[$0].vias.isEmpty ? GeoMath.distance(route.legs[$0].from, route.legs[$0].to) : route.legs[$0].length }
         let total = lengths.reduce(0, +)
         var shares = [0.0]
         var reached = 0.0

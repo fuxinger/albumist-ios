@@ -222,7 +222,7 @@ extension TripFlight {
     /// The calm version (Reduce Motion): the whole trip from above all the time; legs and photos fade in and out.
     static func calmPlan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        let finale = finaleView(stops: stops, home: home, lens: lens)
+        let finale = finaleView(stops: stops, home: home, lens: lens, vias: route.legs.flatMap(\.vias))
         let camera = Self.camera(looking: finale.target, height: 0, distance: finale.distance, pitch: finale.pitch, heading: 0)
         var lines: [LineGrowth] = []
         var dot = 1.2
@@ -373,8 +373,11 @@ struct FilmPlanner {
         bounds = Film.flightSeconds(stops: stops.count)
         // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
         finale = Film.finaleView(stops: stops, home: home, lens: lens,
-                                 band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand))
-        jumpingLegs = Film.jumpingLegs(stops)
+                                 band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand),
+                                 vias: route.legs.flatMap(\.vias))
+        // The big trip: a leg through places never jumps; its camera goes along them (`follow`).
+        let firstLeg = home == nil ? 0 : 1
+        jumpingLegs = Film.jumpingLegs(stops).filter { !route.legs.indices.contains($0 + firstLeg) || route.legs[$0 + firstLeg].vias.isEmpty }
         passes = Self.passes(passing, stops: stops, landingWidth: Film.landingDistance * FilmLens.extentPerDistance, pairs: pairs,
                              highlight: highlight, wholeFirst: wholeFirst)
         let start = overview != nil ? -self.paperTimes.seconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
@@ -581,13 +584,15 @@ struct FilmPlanner {
     /// The flight from stop `index` to the next one, and its line.
     mutating func leg(from index: Int, start: Double) -> FilmFlight {
         let stop = stops[index], target = stops[index + 1]
-        let cruise = Film.cruisePath(from: stop, to: target, width: landingWidth)
+        let track = routeLeg(from: index)
+        let cruise = Film.cruisePath(from: stop, to: target, width: landingWidth, reach: track.map(Film.reach))
         let (path, heading) = cruise.map { ($0, nil) }
             ?? Film.legPath(from: stop, to: target, widths: (landingWidth, landingWidth), lens: lens, pitch: legPitch)
         let time = cruise.map { min(max($0.pathLength / Film.cruisePace(stops: stops.count), bounds.lowerBound), bounds.upperBound) }
             ?? seconds(path)
         var flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time), start: start, duration: time,
                                 fromHeight: stop.height, toHeight: target.height, heading: heading, pitch: cruise == nil ? legPitch : cruisePitch)
+        follow(&flight, track: track) { Film.landingPace(path, seconds: $0) }
         if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
         plan.lines.append(Film.legGrowth(flight))
         return flight

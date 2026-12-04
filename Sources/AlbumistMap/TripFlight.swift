@@ -168,7 +168,7 @@ public struct TripFlight: Sendable {
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
                 wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], combined: Bool = false,
-                longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide) {
+                longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide, vias: [[GeoCoordinate]] = []) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -184,7 +184,8 @@ public struct TripFlight: Sendable {
         // Beginning A draws the route through the stops, seen from straight above (`overview`), and sinks to the first
         // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
         // Apple's reach shows whole keeps the title card.
-        let line = FilmRoute(stops.map(\.coordinate))
+        // The big trip (film review 4.12.2026, probe 5): each leg runs through the places between its stops (`vias`).
+        let line = FilmRoute(stops.map(\.coordinate), vias: vias)
         let overview = calm || opening != .signature ? nil : Self.overview(stops: stops, route: line, lens: lens)
         let paper = overview.flatMap { Self.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
         // Beginning B starts in the middle of the trip's first place, never from home either.
@@ -209,7 +210,7 @@ public struct TripFlight: Sendable {
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
-        let path = FilmRoute(points)
+        let path = FilmRoute(points, vias: kept == nil ? vias : [[]] + vias)
         route = path
         let ends = calm || stops.isEmpty ? FilmEnding.closingTitles : ending
         self.ending = ends

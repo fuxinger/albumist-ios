@@ -22,8 +22,9 @@ extension TripFlight {
 
     /// The whole trip north up in the upper part of the screen (`band`), tilted in 3D, big: home only when the trip with
     /// home is at most `finaleHomeFactor` farther away (else the way home leaves the picture).
-    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, band: Band = finaleBand) -> Finale {
-        let points = stops.map(\.coordinate)
+    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, band: Band = finaleBand, vias: [GeoCoordinate] = []) -> Finale {
+        // The big trip: also the places its legs run through (`FilmRoute.Leg.vias`), so the whole line shows.
+        let points = stops.map(\.coordinate) + vias
         let trip = finaleFraming(points, lens: lens, band: band)
         if let home {
             var withHome = finaleFraming(points + [home], lens: lens, band: band)
@@ -177,11 +178,13 @@ extension TripFlight {
     /// only to `cruiseHeight` times the leg, glides there along the line while the land runs under it and the target
     /// comes into view ahead, and comes down to it (`FlightPath`, `cruise`). `nil` for a leg too short to glide (the
     /// camera only zooms) or of `cruiseLongest` or more: those keep Build 58's arc (`legPath`).
-    static func cruisePath(from a: Stop, to b: Stop, width: Double) -> FlightPath? {
+    /// `reach`: on the big trip, how far the leg's way through its places reaches (`reach(_:)`): the cruise goes as high
+    /// as for a leg that long, so the way through them shows.
+    static func cruisePath(from a: Stop, to b: Stop, width: Double, reach: Double? = nil) -> FlightPath? {
         let distance = GeoMath.distance(a.coordinate, b.coordinate)
         guard distance < cruiseLongest else { return nil }
         let path = FlightPath(from: a.coordinate, width: width, to: b.coordinate, width: width, rho: cruiseRho,
-                              cruise: cruiseHeight * distance * FilmLens.extentPerDistance)
+                              cruise: cruiseHeight * max(distance, reach ?? 0) * FilmLens.extentPerDistance)
         return path.glideShares == nil ? nil : path
     }
 }

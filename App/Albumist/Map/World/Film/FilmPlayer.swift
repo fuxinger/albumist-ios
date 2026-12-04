@@ -412,8 +412,8 @@ final class FilmPlayer {
         if legLine != frame.legLine { legLine = frame.legLine }
         if opening != frame.opening { opening = frame.opening }
         if midst != frame.midst { midst = frame.midst }
-        if frame.opening != nil, let route = map.paperRoute ?? flight.paperRoute {
-            let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: (frame.opening?.paper ?? 1) <= 0)
+        if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
+            let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
             if shown != paperRoute { paperRoute = shown }
         }
         speakJump(frame.jumpLine)

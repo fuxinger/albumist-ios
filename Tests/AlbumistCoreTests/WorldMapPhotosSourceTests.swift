@@ -325,9 +325,10 @@ struct WorldMapFilmSourceTests {
     /// helpers for it and the proof's own film are only in the test build; the app built for the iPhone has none of it.
     @Test func theProofsNotesAreOnlyInTheTestBuild() throws {
         let words = ["FilmPlayer": ["FILM_", "log?(", "var log", "noteAim(", "note(", "logged", "noteMarker(", "marking", "FilmMarking",
-                                    "proofTime(", "proofSpeed"],
-                     "TripFlightView": ["var log", "made.log", "init(title:"],
-                     "FilmMap": ["groundPoint(", "logoFrames(", "shownMoves"]]
+                                    "proofTime(", "proofSpeed", "notePlaces(", "onFrame", "FilmFadeMost", "loggedPaper", "drawingSince"],
+                     "TripFlightView": ["var log", "made.log", "var onFrame", "made.onFrame", "init(title:"],
+                     "FilmMap": ["groundPoint(", "logoFrames(", "shownMoves", "drawnForProof", "lightNotes", "noteLight(", "lightHead",
+                                 "largestLiftStep", "misreadLifts"]]
         var found = 0
         for (file, words) in words {
             let source = try AppSource.read("App/Albumist/Map/World/Film/\(file).swift")

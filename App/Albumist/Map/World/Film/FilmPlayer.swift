@@ -483,7 +483,7 @@ extension FilmPlayer {
     /// Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`); the combined film
     /// (film review 4.12.2026) also once its first photo has come, or is known not to come, since it opens on it.
     fileprivate var mayStart: Bool {
-        (flight.paperRoute == nil || map.paperRoute != nil) && (!flight.combined || pictures.large[0] != nil || pictures.missing.contains(0))
+        (flight.paperRoute == nil || map.paperRoute != nil) && (!flight.opensOnPhoto || pictures.large[0] != nil || pictures.missing.contains(0))
     }
 
     /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).

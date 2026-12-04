@@ -210,11 +210,12 @@ extension TripFlight {
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
                      pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
                      band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
-                     combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false) -> Plan {
+                     combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false,
+                     paperTimes: PaperTimes? = nil) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
                                   midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride,
-                                  passing: passing, combined: combined, arc: arc, longerCaptions: longerCaptions)
+                                  passing: passing, combined: combined, arc: arc, longerCaptions: longerCaptions, paperTimes: paperTimes)
         return planner.run()
     }
 
@@ -336,6 +337,8 @@ struct FilmPlanner {
     let combined: Bool
     let arc: FilmRideArc?
     let longerCaptions: Bool
+    /// Beginning A's moments on the paper (`TripFlight.paperTimes`).
+    let paperTimes: Film.PaperTimes
     /// The side places the camera passes, by stop (`TripFlight.passing`, `FilmPass`) ...
     let passes: [Int: FilmPass]
     /// ... and the flight on from the one it flies to now, planned with the flight in to it.
@@ -350,7 +353,7 @@ struct FilmPlanner {
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
          pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
          band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
-         combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false) {
+         combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false, paperTimes: Film.PaperTimes? = nil) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -362,8 +365,9 @@ struct FilmPlanner {
         self.highlight = highlight
         self.wholeFirst = wholeFirst
         self.ride = ride && overview != nil
-        self.combined = combined && ride && overview != nil
-        self.arc = self.combined ? arc : nil
+        self.combined = combined && overview != nil
+        self.arc = self.combined && self.ride ? arc : nil
+        self.paperTimes = paperTimes ?? Film.paperTimes(combined: self.combined, ride: self.ride, beginning: .photoAndRide)
         self.longerCaptions = longerCaptions
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
@@ -373,8 +377,7 @@ struct FilmPlanner {
         jumpingLegs = Film.jumpingLegs(stops)
         passes = Self.passes(passing, stops: stops, landingWidth: Film.landingDistance * FilmLens.extentPerDistance, pairs: pairs,
                              highlight: highlight, wholeFirst: wholeFirst)
-        let paper = self.ride ? (self.combined ? Film.PaperTimes.combined : Film.PaperTimes.ride).seconds : Film.paperSeconds
-        let start = overview != nil ? -paper : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
+        let start = overview != nil ? -self.paperTimes.seconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
         plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
                                endButtons: 0)
         plan.passLeft = passes.mapValues(\.left)
@@ -476,9 +479,10 @@ struct FilmPlanner {
         let pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
                               highDistance: overview.distance)
         let sinking = min(max(path.pathLength / Film.descentPace, Film.descentSeconds), Film.approachSeconds)
-        // Riding the light (Fuchs 4.12.2026) takes a little longer, so the eye can follow it (`Film.rideSeconds`).
-        let time = ride ? max(sinking, Film.rideSeconds) : sinking
-        let times = combined ? Film.PaperTimes.combined : ride ? Film.PaperTimes.ride : Film.PaperTimes.fable
+        // Riding the light (Fuchs 4.12.2026) takes a little longer, so the eye can follow it (`Film.rideSeconds`); so does
+        // the combined film's sinking without a ride (`FilmBeginning.photoThenDrawing`), keeping the flights' limits.
+        let time = ride || combined ? max(sinking, Film.rideSeconds) : sinking
+        let times = paperTimes
         var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: times.setOff ?? times.fade,
                                 duration: time, fromHeight: 0, toHeight: first.height, heading: 0, pitch: pitch)
         // The combined film: the camera rides the light along its curve around the route (`FilmRideArc`), where the ground

@@ -52,7 +52,7 @@ struct WorldMapFilmSourceTests {
         let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: mayStart)"
         #expect(tick.contains(worked))
         let mayStart = try #require(AppSource.body(of: "fileprivate var mayStart: Bool", in: player))
-        #expect(mayStart.contains("(flight.paperRoute == nil || map.paperRoute != nil) && (!flight.combined || pictures.large[0] != nil"))
+        #expect(mayStart.contains("(flight.paperRoute == nil || map.paperRoute != nil) && (!flight.opensOnPhoto || pictures.large[0] != nil"))
         // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
@@ -234,7 +234,7 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
-                              + "combined:combined,longerCaptions:longerCaptions)"))
+                              + "combined:combined,longerCaptions:longerCaptions,beginning:beginning)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -284,7 +284,8 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
                               + "FilmLineupLayer(player:player)FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,combined:combined,"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,combined:combined,"
+                              + "longerCaptions:longerCaptions,beginning:beginning)"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
         let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))

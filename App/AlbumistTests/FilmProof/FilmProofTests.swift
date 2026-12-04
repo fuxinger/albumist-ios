@@ -201,7 +201,40 @@ final class FilmProofTests: XCTestCase {
         try await playCombined(label: "gesamtfilm-satellit")
     }
 
-    private func playCombined(label: String, typeSize: DynamicTypeSize? = nil) async throws {
+    /// Film review 4.12.2026, decision 3 (Fuchs: „möglichst kurze Vergleichsproben“, in one run on the iPhone 18 Pro): the
+    /// beginnings up to the first place's photo standing 2 s on the whole screen. The old ride as in video 12 ...
+    func testAnfangBisher() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        let first = try XCTUnwrap(Self.photo(named: Self.photoNames[1])), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        let pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        try await playSlowly(label: "anfang-bisher", bloom: .twoBeats, pairs: pairs, givenSeconds: [1: second], opening: .signature,
+                             ending: .lightRun, story: true, ride: true, until: 8.5)
+    }
+
+    /// ... the ride without idling ...
+    func testAnfangGestrafft() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-gestrafft", beginning: .tightRide, until: 7)
+    }
+
+    /// ... the first place's photo first, then the paper, the camera sinking without a ride ...
+    func testAnfangFotoZuerst() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-foto-zuerst", beginning: .photoThenDrawing, until: 7.5)
+    }
+
+    /// ... and the combined one, the photo first and the ride round the route (the Gesamtfilm's beginning).
+    func testAnfangKombiniert() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-kombiniert", until: 7)
+    }
+
+    private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
+                              until: Double? = nil) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         let first = try XCTUnwrap(photos[1]), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
@@ -222,9 +255,10 @@ final class FilmProofTests: XCTestCase {
         request.combined = true
         // Test data: the trip's longest day (87 photos, `magazineFacts`) was at Siena.
         request.busiestStop = 3
+        request.beginning = beginning
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
-        try await play(request, label: label, clock: true, typeSize: typeSize)
+        try await play(request, label: label, clock: true, typeSize: typeSize, until: until)
     }
 
     private func playTwoPhotos(label: String, typeSize: DynamicTypeSize? = nil) async throws {

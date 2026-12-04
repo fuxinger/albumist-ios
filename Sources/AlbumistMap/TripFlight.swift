@@ -103,6 +103,8 @@ public struct TripFlight: Sendable {
     /// stop bowed around the route (`rideArc`), the line's tone changing only under the photos (`coveredTone(at:)`), the
     /// high point calmer and shorter, and the row at the end in the trip's order (`lineupFades`). Only with the ride.
     public let combined: Bool
+    /// The combined film's beginning (`FilmBeginning`, film review 4.12.2026: the short beginnings Fuchs compares).
+    public let beginning: FilmBeginning
     let rideArc: FilmRideArc?
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
@@ -166,7 +168,7 @@ public struct TripFlight: Sendable {
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
                 wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], combined: Bool = false,
-                longerCaptions: Bool = false) {
+                longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -190,14 +192,18 @@ public struct TripFlight: Sendable {
         self.opening = paper != nil ? opening : midst ? .midst : .titleCard
         paperRoute = paper
         paperCamera = paper == nil ? nil : overview
-        let origin = ride && paper != nil ? overview.flatMap { Self.rideOrigin(overview: $0, lens: lens) } : nil
+        // The combined film's beginning with the photo first and no ride (`FilmBeginning.photoThenDrawing`) rides nothing.
+        let sinks = combined && beginning == .photoThenDrawing
+        let origin = ride && !sinks && paper != nil ? overview.flatMap { Self.rideOrigin(overview: $0, lens: lens) } : nil
         rideOrigin = origin
         self.ride = origin != nil
         let rides = origin != nil
-        let combines = combined && rides
+        let combines = combined && paper != nil && (rides || sinks)
         self.combined = combines
-        let arc = combines ? origin.flatMap {
-            Self.rideArc(from: $0.coordinate, stops: stops, route: line, start: PaperTimes.combined.setOff ?? PaperTimes.combined.fade)
+        self.beginning = combines ? beginning : .photoAndRide
+        let times = Self.paperTimes(combined: combines, ride: rides, beginning: self.beginning)
+        let arc = combines && rides ? origin.flatMap {
+            Self.rideArc(from: $0.coordinate, stops: stops, route: line, start: times.setOff ?? times.fade)
         } : nil
         let kept = paper != nil || midst ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
@@ -214,7 +220,7 @@ public struct TripFlight: Sendable {
                 : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
                             overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight,
                             wholeFirst: whole, ride: rides, passing: passing, combined: combines, arc: arc,
-                            longerCaptions: longerCaptions)
+                            longerCaptions: longerCaptions, paperTimes: times)
         }
         let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
         var plan = planned(band)

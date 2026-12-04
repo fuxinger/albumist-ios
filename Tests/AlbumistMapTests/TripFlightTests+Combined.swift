@@ -18,11 +18,18 @@ struct TripFlightCombinedTests {
     /// The same places the other way round: the first place lies at the top, so the light has to go round the route.
     static let northFirst = Array(tuscany.reversed())
 
-    static func film(_ stops: [TripFlight.Stop] = tuscany, longerCaptions: Bool = false, combined: Bool = true) -> TripFlight {
+    static func film(_ stops: [TripFlight.Stop] = tuscany, longerCaptions: Bool = false, combined: Bool = true,
+                     beginning: FilmBeginning = .photoAndRide) -> TripFlight {
         let passing = stops == tuscany ? TripFlight.sidePlaces(photos: photos, keep: [1, 3]) : []
         return TripFlight(stops: stops, home: nil, bloom: .tightBeats, pairs: [1: pair], opening: .signature, ending: .lightRun, legLines: true,
                           highlight: stops == tuscany ? TripFlight.highPoint(photos: photos) : nil, lineupPhotos: true, ride: true,
-                          passing: passing, combined: combined, longerCaptions: longerCaptions)
+                          passing: passing, combined: combined, longerCaptions: longerCaptions, beginning: beginning)
+    }
+
+    /// The film of video 12 (Fuchs 4.12.2026, 12:43: the magazine with the ride): the old ride, the reference.
+    static func oldRide() -> TripFlight {
+        TripFlight(stops: tuscany, home: nil, bloom: .twoBeats, pairs: [1: pair], opening: .signature, ending: .lightRun, legLines: true,
+                   highlight: 3, lineupPhotos: true, wholeFirst: 0, ride: true)
     }
 
     /// The film's time `seconds` after its first frame.
@@ -280,5 +287,37 @@ struct TripFlightCombinedTests {
         let old = Self.film(combined: false)
         #expect(stride(from: old.start, through: old.duration, by: 0.1).allSatisfy { old.approach(at: $0) == nil })
         #expect(!TripFlight(stops: Self.tuscany, home: nil, calm: true, ride: true, combined: true).namesLandings)
+    }
+
+    @Test("The short beginnings to compare: the old ride, the tight ride, the photo first without a ride, and the combined one")
+    func beginnings() throws {
+        let old = Self.oldRide(), tight = Self.film(beginning: .tightRide), sinking = Self.film(beginning: .photoThenDrawing)
+        let combined = Self.film()
+        // The tight ride: no photo first, the paper 4.9 s (the light 3.5 s, the name 0.8 s), the ride round the route; the
+        // first place's photo on the whole screen 2 s sooner than with the old ride (12.1 s).
+        #expect(tight.combined && tight.ride && tight.rideArc != nil && !tight.opensOnPhoto && abs(tight.start + 4.9) < 1e-9)
+        #expect(tight.coldOpen(at: tight.start) == nil)
+        #expect(abs(old.visits[0].full - old.start - 12.1) < 0.05 && tight.visits[0].full - tight.start < 10)
+        // The photo first, then the paper; no ride: no flash, no curve, the camera sinks once the paper has gone, the
+        // light drawing the route as in the ride (its stops flaring).
+        #expect(sinking.combined && !sinking.ride && sinking.rideArc == nil && sinking.opensOnPhoto)
+        #expect(sinking.coldOpen(at: sinking.start)?.photo == 1 && sinking.rideLight(at: 0) == nil)
+        let descent = try #require(sinking.openingDescent)
+        #expect(abs(descent.lowerBound - TripFlight.PaperTimes.photoFirst.fade) < 1e-9)
+        #expect(!(sinking.openingFrame(at: Self.at(4))?.flares.isEmpty ?? true))
+        // The combined one: the photo at 0 s, the first place on the whole screen at 11.9 s.
+        #expect(combined.opensOnPhoto && abs(combined.visits[0].full - combined.start - 11.9) < 0.05)
+        // Each keeps the dive's limits: the ground at most half a screen height a second, the zoom as beginning A's.
+        for flight in [old, tight, sinking, combined] {
+            let dive = try #require(flight.openingDescent)
+            #expect((flight.descentFlight?.fastestGround(lens: flight.lens) ?? 1) <= TripFlightCruiseTests.fastestGround)
+            var zoom = 0.0
+            for t in stride(from: dive.lowerBound, through: dive.upperBound, by: 1.0 / 60) {
+                zoom = max(zoom, abs(log(flight.camera(at: t + 1.0 / 60).distance / flight.camera(at: t).distance)) * 60)
+            }
+            #expect(zoom <= 4.2, "zooms \(zoom) a second")
+        }
+        // Only the combined film knows them.
+        #expect(Self.film(combined: false, beginning: .photoThenDrawing).ride && !Self.film(combined: false, beginning: .tightRide).combined)
     }
 }

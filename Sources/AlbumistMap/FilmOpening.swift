@@ -312,15 +312,37 @@ extension TripFlight {
         /// and the camera setting off at once.
         static let combined = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity, fade: 0.6,
                                          flash: 0, setOff: 0.1, nameFade: 0.3)
+        /// The short beginnings Fuchs compares (`FilmBeginning`): the ride without idling (the light draws at once, the
+        /// name 0.8 s, the flash, the camera sets off) ...
+        static let tight = PaperTimes(seconds: 4.9, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 4.1, personalFrom: .infinity, fade: 0.6,
+                                      flash: 0, setOff: 0.1, nameFade: 0.3)
+        /// ... and the photo first and the paper after it, as in the combined film, but no ride: the camera sinks to the
+        /// first place once the paper has gone, as in Fable's beginning A.
+        static let photoFirst = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity, fade: 0.6,
+                                           nameFade: 0.3)
     }
 
     /// This film's moments on the paper (`PaperTimes`).
-    var paperTimes: PaperTimes { combined ? .combined : ride ? .ride : .fable }
+    var paperTimes: PaperTimes { Self.paperTimes(combined: combined, ride: ride, beginning: beginning) }
 
-    /// How long ago the light reached each stop on the paper at `since` (seconds from the paper's first frame), with the
-    /// ride (`FilmOpeningFrame.flares`); empty otherwise.
+    /// The paper's moments of a film with these options: the combined film's by its beginning (`FilmBeginning`).
+    static func paperTimes(combined: Bool, ride: Bool, beginning: FilmBeginning) -> PaperTimes {
+        guard combined else { return ride ? .ride : .fable }
+        switch beginning {
+        case .photoAndRide: return .combined
+        case .tightRide: return .tight
+        case .photoThenDrawing: return .photoFirst
+        }
+    }
+
+    /// Whether the paper's light draws as in the ride (`paced`, each stop flaring): with the ride, and in the beginning
+    /// with the photo first and no ride.
+    var drawsLikeRide: Bool { ride || (combined && beginning == .photoThenDrawing) }
+
+    /// How long ago the light reached each stop on the paper at `since` (seconds from the paper's first frame), when it
+    /// draws as in the ride (`FilmOpeningFrame.flares`, `drawsLikeRide`); empty otherwise.
     func flares(_ route: FilmPaperRoute, since: Double) -> [Double] {
-        guard ride else { return [] }
+        guard drawsLikeRide else { return [] }
         let times = paperTimes, drawing = times.drawUntil - times.drawFrom
         return route.stopTimes.map { since - times.drawFrom - $0 * drawing }
     }
@@ -378,7 +400,7 @@ extension TripFlight {
         guard paper > 0 else { return nil }
         let since = t + times.seconds
         let share = (since - times.drawFrom) / (times.drawUntil - times.drawFrom)
-        let drawn = ride ? paperRoute.paced(share) : FlightPace.smoothstep(share)
+        let drawn = drawsLikeRide ? paperRoute.paced(share) : FlightPace.smoothstep(share)
         let light = Self.ramp(since, from: times.drawFrom, seconds: Self.lightFadeIn)
             * (1 - Self.ramp(since, from: times.drawUntil, seconds: Self.lightFade))
         var frame = FilmOpeningFrame(paper: paper, drawn: drawn, light: light * paper, reached: paperRoute.reached(drawn),

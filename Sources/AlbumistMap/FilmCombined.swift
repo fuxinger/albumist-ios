@@ -16,6 +16,18 @@ public struct FilmColdOpen: Hashable, Sendable {
     public var glow: Double
 }
 
+/// The short beginnings of the combined film that Fuchs compares (film review 4.12.2026, decision 3: „Bisheriger
+/// Lichtritt als Referenz, gestraffter Lichtritt, Foto als unmittelbarer Einstieg mit anschließender Reisezeichnung,
+/// kombinierte Fassung“; the old ride is the film with `ride` alone).
+public enum FilmBeginning: Hashable, Sendable {
+    /// The combined film's own: the first place's photo, the paper, the camera riding the light round the route.
+    case photoAndRide
+    /// The ride without idling (`PaperTimes.tight`): no photo first.
+    case tightRide
+    /// The photo first, then the paper (`PaperTimes.photoFirst`); no ride: the camera sinks to the first place.
+    case photoThenDrawing
+}
+
 /// The way the light takes from the trip's name to the first stop in the combined film (film review 4.12.2026: „der Weg
 /// zu Ort 1 im Bogen außen um die Route, kreuzt sie nicht“; in the ride the light crossed the route at 6.85 s): a curve
 /// bowed away from the route, which the camera rides on as it sinks (`FilmFlight.arc`).
@@ -64,7 +76,7 @@ extension TripFlight {
     /// The combined film's first seconds at `t` (the film's time): nil once the photo has gone into the light, and in
     /// every other film.
     func coldOpen(at t: Double) -> FilmColdOpen? {
-        guard combined else { return nil }
+        guard opensOnPhoto else { return nil }
         let times = paperTimes, since = t + times.seconds
         let back = Self.coldStands + Self.coldRetreat
         guard since < times.drawFrom + Self.lightFadeIn + Self.coldGlowOut else { return nil }
@@ -73,6 +85,9 @@ extension TripFlight {
             * (1 - Self.ramp(since, from: times.drawFrom + Self.lightFadeIn, seconds: Self.coldGlowOut))
         return FilmColdOpen(photo: since < back ? 1 : 0, breath: FlightPace.smoothstep(since / back), retreat: retreat, glow: glow)
     }
+
+    /// Whether the film opens on its first place's photo (`coldOpen`): the combined film, but for its tight ride.
+    public var opensOnPhoto: Bool { combined && beginning != .tightRide }
 
     /// The high point by the trip's own numbers (film review 4.12.2026, decision 9: „Höhepunkt nur mit belegtem Satz“): the
     /// place with the most photos, from three places on, and only when no other place has as many (a tie: no high point

@@ -62,6 +62,8 @@ struct FilmRequest: Identifiable {
     /// The stop where the trip's longest day was (`FilmFacts.busiestDay`): the combined film says „Dein längster Tag“ in
     /// its caption, at the high point only (test data in the Mac proof).
     var busiestStop: Int?
+    /// The combined film's beginning (`FilmBeginning`): the short beginnings Fuchs compares (decision 3).
+    var beginning: FilmBeginning = .photoAndRide
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -203,7 +205,8 @@ struct TripFlightView: View {
                 FilmTitleCard(request: request, player: player)
             }
             // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
-            if request.combined, request.opening == .signature, !reduceMotion, player?.flight.combined ?? true {
+            if request.combined, request.beginning != .tightRide, request.opening == .signature, !reduceMotion,
+               player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
             FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
@@ -259,14 +262,14 @@ struct TripFlightView: View {
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
         let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
         // The combined film's captions stand a second longer at the accessibility sizes (film review 4.12.2026).
-        let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize
+        let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize, beginning = request.beginning
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
                                     highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
-                                    combined: combined, longerCaptions: longerCaptions)
+                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }

@@ -27,9 +27,11 @@ extension StartPage {
     /// The big trip, after the first analysis, once the app knows which trips play as a film: chosen among all trips
     /// of the shelf (`TravelHero`).
     static func hero(_ input: Input, trips: [AlbumProposal]) -> TravelHero? {
-        guard let facts = input.tripFacts, !trips.isEmpty else { return nil }
+        // Before the trips' facts are worked out (after each launch) the newest trip holds the place, without a film:
+        // the big trip never pushes the shelf down after the page showed (second check 4.12.2026, M2).
+        guard !trips.isEmpty else { return nil }
         let candidates = trips.map { trip in
-            let known = facts[trip.id]
+            let known = input.tripFacts?[trip.id]
             return TravelHero.Candidate(id: trip.id, start: trip.dateRange?.start ?? .distantPast, photos: trip.assetIDs.count,
                                         favorites: known?.favorites ?? 0, playsAsFilm: known?.playsAsFilm ?? false)
         }

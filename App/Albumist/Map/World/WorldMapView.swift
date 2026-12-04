@@ -193,9 +193,13 @@ struct WorldMapView: View {
              sheet: resting, animated: animated)
     }
 
-    /// A pin or a row chose something the sheet shows: a sheet at its edge comes up to show it.
+    /// A pin or a row chose something the sheet shows: a sheet at its edge comes up to show it. Its top measured at the
+    /// edge no longer holds: the map frames for the low sheet's estimate until the sheet has measured itself again
+    /// (second check 4.12.2026, M1: the map framed down to the edge, and the sheet coming up covered the south).
     private func raiseSheet() {
-        if stand == .edge { stand = .low }
+        guard stand == .edge else { return }
+        sheetTop.y = nil
+        stand = .low
     }
 
     /// What a tap on a pin or a row does.

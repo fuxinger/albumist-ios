@@ -140,4 +140,15 @@ struct FilmOfferTests {
         // Kept from before the offer began: the offer takes its place.
         #expect(TravelHero.choose([island, kyoto], offering: true, keeping: newest) == offer)
     }
+
+    /// Damaged defaults never crash the app: a count of openings the app could not have written is not read
+    /// (second check 4.12.2026, K1), and the app counts the offer as over then (`FilmOfferStore`).
+    @Test func aCountOfOpeningsTheAppNeverWroteIsNotRead() {
+        for openings in [Int.max, -5, FilmOffer.openingsShown + 2] {
+            let data = Data(#"{"phase":"showing","openings":\#(openings),"formatVersion":1}"#.utf8)
+            #expect(FilmOffer.decode(data) == nil, "\(openings)")
+        }
+        let fine = Data(#"{"phase":"showing","openings":2,"formatVersion":1}"#.utf8)
+        #expect(FilmOffer.decode(fine)?.isShowing == true)
+    }
 }

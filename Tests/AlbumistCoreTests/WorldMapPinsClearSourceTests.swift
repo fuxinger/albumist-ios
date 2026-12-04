@@ -40,6 +40,10 @@ struct WorldMapPinsClearSourceTests {
         #expect(AppSource.calls(of: "raiseSheet(", in: perform).count == 3, "country, trip and place: \(perform)")
         let all = try #require(AppSource.body(of: "private func showAll", in: view))
         #expect(!all.contains("raiseSheet"))
+        // Second check 4.12.2026 (M1): the top measured at the edge no longer holds once the sheet comes up; the map
+        // frames for the low sheet's estimate until the sheet has measured itself again (`WorldMapUITests.sheetMoves`).
+        let raise = try #require(AppSource.body(of: "private func raiseSheet()", in: view))
+        #expect(raise.filter { !$0.isWhitespace } == "{guardstand==.edgeelse{return}sheetTop.y=nilstand=.low}", "\(raise)")
     }
 
     /// The pin draws itself with `WorldMapPinLayout` and is measured with it: the two cannot drift apart.

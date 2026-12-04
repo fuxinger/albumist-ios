@@ -118,12 +118,14 @@ struct StartPageTests {
     @Test func afterTheAnalysisTheWorldTheTripsAndTheSuggestions() {
         let all = [Self.rome, Self.kyoto, Self.split, Self.lisbon, Self.italy, Self.japan, Self.lindau, Self.contracts]
         let page = Self.page(all, starterSet: 6)
-        #expect(Self.names(page) == ["world", "shelf", "suggestions", "starterSet", "row.places", "areaLines", "allSuggestions"])
+        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "starterSet", "row.places", "areaLines", "allSuggestions"])
         #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id], showsAll: true))
         #expect(page.starterSet?.count == 6)
         #expect(Self.row(.places, in: page)?.cards == [Self.japan.id, Self.italy.id], "biggest first")
         #expect(Self.lines(page) == [.init(area: .frequentPlaces, openCount: 1), .init(area: .documents, openCount: 1)])
-        #expect(page.hero == nil, "no big trip before the app knows which trips play as a film")
+        // Before the app knows which trips play as a film (after each launch), the newest trip holds the big trip's
+        // place without a film, so the shelf never moves down once the page showed (second check 4.12.2026, M2).
+        #expect(page.hero == TravelHero(trip: Self.kyoto.id, reason: .newest))
     }
 
     /// The big trip comes once the app knows the trips: the newest one, or while the film offer shows the trip with the
@@ -154,14 +156,14 @@ struct StartPageTests {
         // Every trip has its album: the shelf stays, and nothing else is open.
         let allDone = Self.page(all, open: [], complete: all, nothingMade: false)
         #expect(allDone.shelf?.done == Set(all.map(\.id)))
-        #expect(Self.names(allDone) == ["world", "shelf", "suggestions", "caughtUp", "allSuggestions"])
+        #expect(Self.names(allDone) == ["world", "hero", "shelf", "suggestions", "caughtUp", "allSuggestions"])
     }
 
     /// "Dein Startpaket" needs three albums.
     @Test func aStarterSetNeedsThreeAlbums() {
         let page = Self.page([Self.kyoto, Self.rome, Self.italy], starterSet: 2)
         #expect(!page.showsStarterSet)
-        #expect(Self.names(page) == ["world", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
     }
 
     /// Free albums used up (E6): no starter set (its limit is 0), the cards stay with "Anlegen"
@@ -175,7 +177,7 @@ struct StartPageTests {
         #expect(StartPage.starterSetLimit(unlocked: true, freeAlbumsLeft: 0) == 10)
         let page = Self.page([Self.kyoto, Self.rome, Self.split], starterSet: 3, freeLimit: 0)
         #expect(!page.showsStarterSet)
-        #expect(Self.names(page) == ["world", "shelf", "suggestions", "allSuggestions"])
+        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
     }
 
     // MARK: Nothing moves under the finger (7B)
@@ -285,7 +287,7 @@ extension StartPageTests {
     /// One suggestion: a trip alone on the shelf (no "Alle anzeigen"), a place a row of one card.
     @Test func oneSuggestion() {
         let trip = Self.page([Self.kyoto])
-        #expect(Self.names(trip) == ["world", "shelf", "suggestions", "allSuggestions"])
+        #expect(Self.names(trip) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
         #expect(trip.shelf?.showsAll == false)
         let place = Self.page([Self.italy])
         #expect(Self.names(place) == ["world", "suggestions", "row.places", "allSuggestions"])
@@ -317,7 +319,7 @@ extension StartPageTests {
         let years2 = Self.proposal("2023", .chronology(.year))
         let all = [years, years2, screenshots, Self.contracts, Self.lindau, Self.italy, Self.rome]
         let page = Self.page(all, nothingMade: false)
-        #expect(Self.names(page) == ["world", "shelf", "suggestions", "row.places", "areaLines", "allSuggestions"])
+        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "areaLines", "allSuggestions"])
         #expect(Self.lines(page) == [.init(area: .frequentPlaces, openCount: 1), .init(area: .screenshots, openCount: 1),
                                      .init(area: .documents, openCount: 1), .init(area: .chronology, openCount: 2)])
         let withoutTrips = Self.page(all, nothingMade: false, areas: Self.areas.filter { $0 != .trips && $0 != .documents })
@@ -373,7 +375,7 @@ extension StartPageTests {
         ]
         let open = all.filter { StartPage.isOpen(decision: decisions[$0.id], complete: false) }
         let page = Self.page(all, open: open, nothingMade: false)
-        #expect(Self.names(page) == ["world", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
         #expect(page.shelf?.trips == [Self.kyoto.id])
         #expect(Self.row(.places, in: page)?.cards == [Self.japan.id, Self.italy.id])
         #expect(page.made.isEmpty)

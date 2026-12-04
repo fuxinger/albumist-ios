@@ -97,5 +97,19 @@ extension WorldMapUITests {
         let low = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
         print("SHEET_TITLE back from the edge y \(Int(top()))")
         XCTAssertTrue(low, "Pulled up by its title, the sheet did not come back low from its edge")
+        // A pin chosen at the edge brings the sheet up, and the map shows what it chose above the sheet as it stands
+        // then (second check 4.12.2026, M1: the map framed down to the edge, and the sheet coming up covered the south).
+        drag(title, "the sheet to its edge again", height * 0.3)
+        _ = UITestWait.holds(timeout: 3) { top() > height * 0.8 }
+        guard let pin = ["country", "trip", "place"].map({ page("worldmap.pin.\($0)") }).first(where: { $0.exists && $0.isHittable }) else {
+            print("UI_STEP_MISSING a pin to choose at the sheet's edge (none on screen)")
+            return
+        }
+        pin.tap()
+        let raised = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
+        XCTAssertTrue(raised, "A pin chosen at the sheet's edge did not bring the sheet up")
+        pinsStayClear("a pin chosen at the sheet's edge")
+        shot("w1e-pin-from-the-edge")
+        if page("worldmap.sheet.close").exists { page("worldmap.sheet.close").tap() }
     }
 }

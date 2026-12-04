@@ -61,9 +61,11 @@ public struct FilmOffer: Codable, Hashable, Sendable {
         phase = .over
     }
 
-    /// A stored value: nil for a later version, which this one does not know.
+    /// A stored value: nil for a later version, which this one does not know, and for a count of openings it could
+    /// never have written (damaged defaults; second check 4.12.2026, K1: `openings += 1` would overflow).
     public static func decode(_ data: Data) -> FilmOffer? {
-        guard let offer = try? JSONDecoder().decode(FilmOffer.self, from: data), offer.formatVersion <= version else { return nil }
+        guard let offer = try? JSONDecoder().decode(FilmOffer.self, from: data), offer.formatVersion <= version,
+              (0...openingsShown + 1).contains(offer.openings) else { return nil }
         return offer
     }
 

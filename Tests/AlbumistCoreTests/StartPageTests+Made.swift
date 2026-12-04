@@ -128,7 +128,7 @@ extension StartPageTests {
         #expect(Self.page(all, starterSet: 4, freeLimit: 1, nothingMade: false, visit: visit).starterSet == [Self.kyoto.id])
         let none = Self.page(all, starterSet: 4, freeLimit: 0, nothingMade: false, visit: visit)
         #expect(none.starterSet == nil)
-        #expect(Self.names(none) == ["world", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(none) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
         // Unlocked meanwhile: what was shown comes back, nothing joins.
         #expect(Self.page(all, starterSet: 5, freeLimit: 10, nothingMade: false, visit: visit).starterSet?.count == 4)
         // Formed now.
@@ -146,7 +146,7 @@ extension StartPageTests {
         visit.saw(shown)
         let beside = Self.page(all, starterSet: 3, interrupted: true)
         #expect(beside.starterSet == nil)
-        #expect(Self.names(beside) == ["world", "shelf", "suggestions", "allSuggestions"])
+        #expect(Self.names(beside) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
         #expect(Self.page(all, starterSet: 3, interrupted: true, visit: visit).starterSet == nil)
     }
 

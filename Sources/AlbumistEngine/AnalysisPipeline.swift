@@ -772,6 +772,10 @@ public actor AnalysisPipeline {
     /// `placeTimeZones()` and the state of the places they were worked out for.
     private var placeZones: (revision: Int, zones: [AssetID: TimeZone])?
 
+    /// The clocks of the photos' places the last detection counted the days of frequent places
+    /// by (`detectPatterns`, P1-15), and the state of the places they came from.
+    private var zonesOfPatterns: (revision: Int, zones: [AssetID: TimeZone])?
+
     /// The photos the image step of a trial run over one year looks at (second review of P1-15):
     /// those of the year on their own clock, as their facts read it (`PhotoClocks`, with the
     /// places known so far). The count of the step and the photos it looks at are the same.
@@ -1163,6 +1167,18 @@ public actor AnalysisPipeline {
         report.onlineRequests = placeOutcome.onlineRequests
         report.placesThrottled = placeOutcome.stoppedBecauseThrottled
         trips = try await inDestinationTime(trips, all: all)
+        // Frequent places count a place's days by the clocks of its photos' places (P1-15), which
+        // a first run learns only now: detected again before anything is suggested, or the next
+        // run would find other places in the same library (`placeZonesChanged`).
+        do {
+            if try await placeZonesChanged(all: all) {
+                let again = try await detectPatterns(all: all, stopsAt: control)
+                (trips, frequent) = (try await inDestinationTime(again.trips, all: all), again.frequent)
+            }
+        } catch is CancellationError where control.isPaused {
+            report.pausedBecause = .userPaused
+            return report
+        }
         if let reason = await shouldStop() { report.pausedBecause = reason; return report }
         report.completedStages.append(.places)
         // A trial year also goes by the clocks of the places found in this run (review P1-15).
@@ -1517,6 +1533,18 @@ public actor AnalysisPipeline {
         return (try await inDestinationTime(trips, all: all), frequent)
     }
 
+    /// Whether the clocks of the photos' places differ from those the last detection counted the
+    /// days of frequent places by (P1-15). A first run learns them only in its places step: not
+    /// detected again then, the next run found another frequent place in the same library, and
+    /// the suggestions changed although the library had not (nightly random library, seed 230,
+    /// 3.12.2026).
+    private func placeZonesChanged(all: [AssetSnapshot]) async throws -> Bool {
+        guard let used = zonesOfPatterns else { return false }
+        let revision = await store.placesRevision
+        guard revision != used.revision else { return false }
+        return try await placeTimeZones(library: all) != used.zones
+    }
+
     /// `progress(grouped, of)`: photos with a location grouped so far (see `TripDetector.analyse`).
     /// Detected once, on the clock of the home (`patternsClock`), and stored at the end, the home
     /// time zone with the trips and places.
@@ -1560,9 +1588,11 @@ public actor AnalysisPipeline {
             previousPlaces = Self.withPhotosSetAside(previousPlaces ?? [], away)
         }
         // A place's days: those of the clocks its photos were taken on, where their places are
-        // known so far (review P1-15).
+        // known so far (review P1-15; detected again when they change, `placeZonesChanged`).
+        let zonesRevision = await store.placesRevision
+        let zones = try await placeTimeZones(library: all)
         var frequent = FrequentPlaceDetector(configuration: settings.frequentPlaces.advanced, calendar: home)
-            .detect(in: all, previous: previousPlaces ?? [], zones: try await placeTimeZones(library: all))
+            .detect(in: all, previous: previousPlaces ?? [], zones: zones)
         for i in frequent.indices { frequent[i].userName = settings.frequentPlaces.names[frequent[i].id] }
         // Each place before keeps its photos set aside for the next run: a place the shared
         // photos do not make whole, one they make only a part of with its part set aside (a
@@ -1597,6 +1627,7 @@ public actor AnalysisPipeline {
         } else {
             try await store.removeValue(forKey: Key.detectedHome)
         }
+        zonesOfPatterns = (zonesRevision, zones)
         return (trips, frequent)
     }
 

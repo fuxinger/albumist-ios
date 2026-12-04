@@ -4,6 +4,7 @@ import MapKit
 import Testing
 import UIKit
 @testable import Albumist
+import AlbumistCore
 import AlbumistMap
 
 /// Film review of 4.12.2026, P31: Apple's logo and legal link stay clear of the light line (`FilmMap.attributionFrames`,

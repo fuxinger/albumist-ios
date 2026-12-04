@@ -39,4 +39,12 @@ struct FilmReviewSourceTests {
         let pictures = try Self.code("FilmPictures.swift")
         #expect(!pictures.contains("CIContext().createCGImage("), "a new Core Image context for every photo")
     }
+
+    /// P27: the line's glow goes from one photo's tone to the next without turning grey: not mixed in RGB, where two
+    /// opposite tones of the same saturation meet in grey halfway.
+    @Test func theLinesToneIsNotMixedInRGB() throws {
+        let map = try Self.code("FilmMap.swift")
+        let mixed = try #require(AppSource.body(of: "private static func mixed", in: map))
+        #expect(!mixed.contains("getRed("), "FilmMap.mixed blends the two tones in RGB")
+    }
 }

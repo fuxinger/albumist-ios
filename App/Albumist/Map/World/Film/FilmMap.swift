@@ -439,16 +439,17 @@ extension FilmMap {
         return isLight ? UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1) : UIColor(hue: hue, saturation: 0.5, brightness: 1, alpha: 1)
     }
 
-    /// `share` of the way from `a` to `b`.
+    /// `share` of the way from `a` to `b` on the HSB colour circle so transitions never wash out to grey.
     private static func mixed(_ a: UIColor, _ b: UIColor, share: Double) -> UIColor {
         guard share > 0 else { return a }
         guard share < 1 else { return b }
-        var red = CGFloat(0), green = CGFloat(0), blue = CGFloat(0), alpha = CGFloat(0)
-        var red2 = CGFloat(0), green2 = CGFloat(0), blue2 = CGFloat(0), alpha2 = CGFloat(0)
-        _ = a.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        _ = b.getRed(&red2, green: &green2, blue: &blue2, alpha: &alpha2)
-        let s = CGFloat(share)
-        return UIColor(red: red + (red2 - red) * s, green: green + (green2 - green) * s, blue: blue + (blue2 - blue) * s, alpha: 1)
+        var h1 = CGFloat(0), s1 = CGFloat(0), b1 = CGFloat(0), a1 = CGFloat(0)
+        var h2 = CGFloat(0), s2 = CGFloat(0), b2 = CGFloat(0), a2 = CGFloat(0)
+        guard a.getHue(&h1, saturation: &s1, brightness: &b1, alpha: &a1),
+              b.getHue(&h2, saturation: &s2, brightness: &b2, alpha: &a2) else { return share < 0.5 ? a : b }
+        let s = CGFloat(min(max(share, 0), 1))
+        let hue = CGFloat(FilmTone.blendHue(from: Double(h1), to: Double(h2), share: share))
+        return UIColor(hue: hue, saturation: s1 + (s2 - s1) * s, brightness: b1 + (b2 - b1) * s, alpha: 1)
     }
 
     /// The line from `a` to `b` (`a` first along the way) as the map now draws its ground, in the pieces on the screen.

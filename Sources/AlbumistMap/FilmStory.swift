@@ -135,4 +135,16 @@ public enum FilmTone {
         let hue = atan2(y, x) / (2 * .pi)
         return hue < 0 ? hue + 1 : hue
     }
+
+    /// `share` (0 ... 1) of the way from hue `from` to hue `to` along the shorter arc of the colour circle `[0, 1)`.
+    /// Keeps saturation intact instead of turning grey halfway through like linear RGB mixing.
+    public static func blendHue(from a: Double, to b: Double, share: Double) -> Double {
+        let s = min(max(share, 0), 1)
+        let start = a.truncatingRemainder(dividingBy: 1), end = b.truncatingRemainder(dividingBy: 1)
+        let from = start < 0 ? start + 1 : start, to = end < 0 ? end + 1 : end
+        var delta = to - from
+        if delta > 0.5 { delta -= 1 } else if delta < -0.5 { delta += 1 }
+        let mixed = (from + delta * s).truncatingRemainder(dividingBy: 1)
+        return mixed < 0 ? mixed + 1 : mixed
+    }
 }

@@ -43,6 +43,10 @@ final class FilmProofTests: XCTestCase {
     ]
     /// Each place's day of the trip, as in its caption.
     static let days: [Int?] = [1, 2, 3, 5, 6, 8]
+    /// Fable's version 2, its closing titles („9 Tage · 6 Orte · 312 Fotos · 1.240 km“): the numbers with the way from
+    /// the first place to the last, from the places themselves (about 120 km).
+    static let magazineFacts = FilmFacts(days: 9, places: 6, photos: 312, busiestDay: 87, kilometers: Int((zip(stops, stops.dropFirst())
+        .map { GeoMath.distance($0.coordinate, $1.coordinate) }.reduce(0, +) / 1_000).rounded()))
     /// Fable's version 2 „Reisemagazin“: the captions in a magazine's tone („Bildtext „Tag 1 · Freitagabend““; 12 September
     /// 2025 was a Friday), set by hand here. Siena, the high point, shows the line about its photos instead
     /// (`FilmRequest.shownCaptions`).
@@ -326,8 +330,9 @@ final class FilmProofTests: XCTestCase {
                             ending: FilmEnding = .closingTitles, typeSize: DynamicTypeSize? = nil, story: Bool = false) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
-        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
-                                  captions: story ? Self.magazineCaptions : Self.captions, given: photos, days: story ? Self.days : [])
+        var request = FilmRequest(title: Self.title, when: Self.when, facts: story ? Self.magazineFacts : Self.facts, stops: Self.stops,
+                                  home: nil, captions: story ? Self.magazineCaptions : Self.captions, given: photos,
+                                  days: story ? Self.days : [])
         request.bloom = bloom
         request.pairs = pairs
         request.givenSeconds = givenSeconds
@@ -337,6 +342,7 @@ final class FilmProofTests: XCTestCase {
         request.legLines = story
         request.highlight = story ? 3 : nil
         request.lineTones = story
+        request.lineupPhotos = story
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true, typeSize: typeSize)

@@ -75,6 +75,9 @@ public struct TripFlight: Sendable {
     /// The stop of the film's high point (Fable's version 2: „Ort 4, der Höhepunkt“): a second of calm, the photo slower
     /// and 6 s on the whole screen; nil in every other film.
     public let highlight: Int?
+    /// Fable's version 2, its finale: the photos leave their stems and line up above the closing titles, the last photo
+    /// bright behind them (`FilmLineup.swift`); only after the light run.
+    public let lineupPhotos: Bool
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -125,10 +128,11 @@ public struct TripFlight: Sendable {
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
     /// card; Fable's idea 9 keeps the whole trip above it (`standingBand`). Nil: as low as Build 58's trip.
     /// `legLines`: a line in each flight from the trip's own days (Fable's idea 8, `FilmLegLine`); `highlight`: the stop
-    /// of the film's high point (Fable's version 2, Ort 4). Neither in the calm version.
+    /// of the film's high point (Fable's version 2, Ort 4); `lineupPhotos`: its finale's row of photos. None in the calm
+    /// version.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
-                titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil) {
+                titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -157,6 +161,7 @@ public struct TripFlight: Sendable {
         route = path
         let ends = calm || stops.isEmpty ? FilmEnding.closingTitles : ending
         self.ending = ends
+        self.lineupPhotos = lineupPhotos && ends == .lightRun
         let pairs = self.pairs
         func planned(_ band: Band?) -> Plan {
             calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
@@ -218,7 +223,7 @@ public struct TripFlight: Sendable {
         }
         let jump = jumps.firstIndex { t > $0.start && t < $0.end }
         let line = jump.map { FilmJumpLine(jump: $0, opacity: jumps[$0].line(at: t)) }
-        return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
+        var frame = FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
                      title: opening != .titleCard ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
                      endCard: Self.ramp(t, from: endCardTime, seconds: ending == .lightRun ? Self.endRowFade : Self.endCardFade),
@@ -226,6 +231,11 @@ public struct TripFlight: Sendable {
                      veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t),
                      opening: openingFrame(at: t), run: run(at: t), endRows: endRows(at: t), midst: midstFrame(at: t, camera: camera),
                      legLine: legLine(at: t))
+        if lineupPhotos {
+            frame.lineup = stops.indices.map { lineup($0, at: t) }
+            frame.finalPhoto = finalPhoto(at: t)
+        }
+        return frame
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.

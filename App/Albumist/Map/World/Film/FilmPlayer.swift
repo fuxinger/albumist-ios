@@ -38,6 +38,8 @@ final class FilmPlayer {
     let legWords: [String]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
+    /// Fable's version 2, its finale: the photos on their way into the row above the closing titles (`FilmLineup`).
+    @ObservationIgnored let lineup = FilmLineup()
 
     // What the layers over the map show; each is set only when it changes.
     private(set) var photo: FilmPhoto?
@@ -391,6 +393,7 @@ final class FilmPlayer {
 
     private func show(_ frame: FilmFrame, screenTime: Double?) {
         map.show(frame, camera: playback.appleCamera, time: playback.time)
+        lineup.update(frame, flight: flight, map: map)
         if cover != frame.cover { cover = frame.cover }
         if titleShown != frame.title { titleShown = frame.title }
         if endCard != frame.endCard { endCard = frame.endCard }
@@ -482,7 +485,8 @@ extension FilmPlayer {
         let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
         guard next != nextVisit else { return }
         nextVisit = next
-        pictures.keep([next, next + 1])
+        // Fable's version 2: the last photo lies behind the row at the end (`FilmFinalPhotoLayer`).
+        pictures.keep(next == flight.visits.count && flight.lineupPhotos ? [next - 1] : [next, next + 1])
     }
 
     /// The photo grows out of its marker and goes back into it, where the map draws it. Growing, it starts at the middle,

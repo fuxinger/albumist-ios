@@ -38,12 +38,15 @@ enum FilmTexts {
         case .photos: count == 1 ? String(localized: "Foto") : String(localized: "Fotos")
         case .highest: String(localized: "höchster Punkt")
         case .countries: String(localized: "Länder")
+        // The way's unit under its number, as Fable's „1.240 km“ (miles where the iPhone measures in miles).
+        case .kilometers: Locale.current.measurementSystem == .us ? "mi" : "km"
         }
     }
 
     /// A number of the trip as it shows: "184", the highest point with its unit symbol ("2.518 m"; "8,261 ft" where the
     /// iPhone measures in feet), never broken between number and unit.
     static func factNumber(_ kind: FilmFacts.Kind, _ value: Int) -> String {
+        if kind == .kilometers, Locale.current.measurementSystem == .us { return Int((Double(value) / 1.609_344).rounded()).formatted() }
         guard kind == .highest else { return value.formatted() }
         if Locale.current.measurementSystem == .us {
             return Int((Double(value) / 0.3048).rounded()).formatted() + "\u{00A0}ft"

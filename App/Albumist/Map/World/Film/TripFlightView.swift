@@ -40,8 +40,10 @@ struct FilmRequest: Identifiable {
     /// version 2; the Mac proof sets the high point by hand.
     var legLines = false
     var highlight: Int?
-    /// And the line's glow in the tone of the photo it goes to („die Linie nimmt den Farbton des nächsten Fotos an“).
+    /// And the line's glow in the tone of the photo it goes to („die Linie nimmt den Farbton des nächsten Fotos an“), and
+    /// at the end the photos in a row above the closing titles, the last one bright behind them.
     var lineTones = false
+    var lineupPhotos = false
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -216,12 +218,13 @@ struct TripFlightView: View {
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
+        let lineupPhotos = request.lineupPhotos
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight)
+                                    highlight: highlight, lineupPhotos: lineupPhotos)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -296,12 +299,14 @@ private struct FilmStage: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            FilmFinalPhotoLayer(player: player)
             FilmNameScrim(player: player)
                 .ignoresSafeArea()
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
             FilmSecondLayer(player: player)
                 .ignoresSafeArea()
+            FilmLineupLayer(player: player)
             FilmStyle.cover.opacity(player.cover)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)

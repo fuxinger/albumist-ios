@@ -35,6 +35,9 @@ final class FilmMap: NSObject {
     private(set) var shownMoves = 0
     #endif
     private var markers: [FilmMarker]
+    /// Fable's version 2, its finale: how far each stop's photo has gone from its stem into the row above the closing
+    /// titles (`FilmFrame.lineup`; none in every other film).
+    private var leaving: [Double] = []
     private var houseOpacity = 0.0
     /// Frames since the start: Apple's logo and legal link are looked up anew every half second (`keepClear`).
     private var frames = 0
@@ -133,10 +136,12 @@ final class FilmMap: NSObject {
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
-        for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
+        let leftBefore = stops.indices.map { isAway($0) }
+        leaving = frame.lineup
+        for (index, marker) in frame.markers.enumerated() where index < markers.count
+            && (marker != markers[index] || isAway(index) != leftBefore[index]) {
             markers[index] = marker
-            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index],
-                                                                  standing: flight.standing(index, lift: marker.lift))
+            showStop(index)
         }
         if let house, frame.house != houseOpacity {
             houseOpacity = frame.house
@@ -303,8 +308,27 @@ final class FilmMap: NSObject {
     /// The round photo of a stop came (`FilmPictures`): its marker shows it from now on.
     func photoArrived(_ index: Int) {
         guard stops.indices.contains(index) else { return }
+        showStop(index)
+    }
+
+    /// Stop `index`'s marker as it is now: its photo standing on its stem at the end, gone from it once it left for the
+    /// row above the closing titles (Fable's version 2, `leaving`).
+    private func showStop(_ index: Int) {
         (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
-                                                              standing: flight.standing(index, lift: markers[index].lift))
+                                                              standing: flight.standing(index, lift: markers[index].lift), away: isAway(index))
+    }
+
+    /// Whether stop `index`'s photo has left its stem (`FilmFrame.lineup`).
+    private func isAway(_ index: Int) -> Bool { leaving.indices.contains(index) && leaving[index] > 0 }
+
+    /// Where stop `index`'s photo stands on the screen (the map's points, the screen's): its middle and side; nil while
+    /// the map has no view for it.
+    func standingPhoto(_ index: Int) -> FilmStand? {
+        guard stops.indices.contains(index), let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else {
+            return nil
+        }
+        let frame = view.convert(marker.photoFrame, from: marker)
+        return FilmStand(side: Double(frame.width), x: Double(frame.midX), y: Double(frame.midY), lean: 0)
     }
 
     func end() {
@@ -451,7 +475,7 @@ extension FilmMap {
     /// Where the stops' photos are on the screen, in the light's points (Fable's idea 9: the line keeps off them).
     private func photoFrames() -> [CGRect] {
         stops.indices.compactMap { index in
-            guard markers[index].kind == .photo, markers[index].opacity > 0.3,
+            guard markers[index].kind == .photo, markers[index].opacity > 0.3, !isAway(index),
                   let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else { return nil }
             let clearance = CGFloat(FilmLight.photoClearance)
             return light.convert(marker.photoFrame, from: marker).insetBy(dx: -clearance, dy: -clearance)
@@ -465,7 +489,8 @@ extension FilmMap {
             let marker = markers[index]
             guard marker.kind == .photo, marker.lift > 0, let stop = view.view(for: stops[index]) as? FilmStopView,
                   stop.superview != nil else { return nil }
-            return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity)
+            let gone = leaving.indices.contains(index) ? leaving[index] : 0
+            return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity * (1 - gone))
         }
     }
 
@@ -514,7 +539,7 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
                 ?? FilmStopView(annotation: stop, reuseIdentifier: FilmStopView.reuse)
             view.annotation = stop
             view.show(markers[stop.index], photo: pictures.round[stop.index],
-                      standing: flight.standing(stop.index, lift: markers[stop.index].lift))
+                      standing: flight.standing(stop.index, lift: markers[stop.index].lift), away: isAway(stop.index))
             return view
         case is FilmSupportAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmSupportView.reuse)

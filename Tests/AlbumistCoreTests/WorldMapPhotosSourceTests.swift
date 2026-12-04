@@ -210,7 +210,7 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight)"))
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -239,6 +239,31 @@ struct WorldMapFilmSourceTests {
         #expect(light.contains("solid.tint(tint ?? FilmStyle.warmLine)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         #expect(view.contains("made.map.tonesLine = request.lineTones") && view.contains("var lineTones = false"))
+    }
+
+    /// Fable's version 2, its finale („die Fotos … lösen sich und reihen sich über dem Abspann …; das Schlussfoto liegt
+    /// hell dahinter“): each photo leaves its stem from exactly where the map shows it, the row and the last photo lie
+    /// between the map and the closing titles, and the last photo is kept for it.
+    @Test func theFinaleLinesThePhotosUp() throws {
+        let markers = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMarkers.swift"))
+        let stop = try #require(AppSource.body(of: "func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false)",
+                                               in: markers))
+        #expect(stop.contains("photo.isHidden = marker.kind != .photo || away") && stop.contains("|| length < 1 || away"))
+        let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
+        let standing = try #require(AppSource.body(of: "func standingPhoto(_ index: Int) -> FilmStand?", in: map))
+        #expect(standing.contains("view.convert(marker.photoFrame, from: marker)"))
+        let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
+        #expect(player.contains("map.show(frame, camera: playback.appleCamera, time: playback.time)\n        lineup.update(frame, flight: flight, map: map)"))
+        #expect(player.contains("pictures.keep(next == flight.visits.count && flight.lineupPhotos ? [next - 1] : [next, next + 1])"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
+        #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
+        #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmLineupLayer(player:player)FilmStyle.cover"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos)"))
+        let layer = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLineupLayer.swift"))
+        for name in ["struct FilmLineupLayer", "struct FilmFinalPhotoLayer"] {
+            let body = try #require(AppSource.body(of: [name, "var body"], in: layer))
+            #expect(body.contains(".accessibilityHidden(true)") && body.contains(".allowsHitTesting(false)"), "\(name)")
+        }
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when

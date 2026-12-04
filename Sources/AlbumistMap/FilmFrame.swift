@@ -42,6 +42,10 @@ public struct FilmFrame: Sendable {
     public var midst: FilmMidstFrame?
     /// The line in a flight from the trip's own days (Fable's idea 8, `FilmLegLine`).
     public var legLine: FilmLegLine?
+    /// Fable's version 2, its finale (`TripFlight.lineupPhotos`): how far each stop's photo has gone from its stem into
+    /// the row above the closing titles (none in every other film), and how strongly the last photo shows behind them.
+    public var lineup: [Double] = []
+    public var finalPhoto = 0.0
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

@@ -43,6 +43,14 @@ public struct FilmStand: Hashable, Sendable {
     public var y: Double
     public var lean: Double
 
+    /// The app makes one too: where a photo is on the screen as it leaves its stem (Fable's version 2, `FilmLineup`).
+    public init(side: Double, x: Double, y: Double, lean: Double) {
+        self.side = side
+        self.x = x
+        self.y = y
+        self.lean = lean
+    }
+
     /// How far its middle stands from its place.
     public var rise: Double { hypot(x, y) }
 }

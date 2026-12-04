@@ -200,3 +200,82 @@ struct TripFlightStoryTests {
         #expect(FilmTone.hue(rgba: []) == nil)
     }
 }
+
+/// Fable's version 2 „Reisemagazin“, its finale: „die Fotos springen auf, lösen sich und reihen sich über dem Abspann
+/// „9 Tage · 6 Orte · 312 Fotos · 1.240 km“; das Schlussfoto liegt hell dahinter“.
+@Suite("Trip flight: the magazine's finale")
+struct TripFlightLineupTests {
+    static let tuscany = TripFlightCruiseTests.tuscany
+
+    static func film(_ stops: [TripFlight.Stop] = tuscany, lineup: Bool = true, calm: Bool = false, titles: Double? = 560) -> TripFlight {
+        TripFlight(stops: stops, home: nil, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun, titles: titles, lineupPhotos: lineup)
+    }
+
+    @Test("Once the last photo settled on its stem, the photos leave one after the other; the last photo comes up behind")
+    func thePhotosLeaveTheirStems() throws {
+        let flight = Self.film()
+        let start = try #require(flight.lineupStart)
+        let lastPop = try #require(flight.pops.max())
+        #expect(abs(start - (lastPop + TripFlight.lineupSettle)) < 1e-9)
+        for index in flight.stops.indices {
+            let leaves = start + Double(index) * TripFlight.lineupStagger
+            #expect(flight.frame(at: leaves - 0.01).lineup[index] == 0, "stop \(index)")
+            #expect(flight.frame(at: leaves + TripFlight.lineupMove).lineup[index] == 1, "stop \(index)")
+            var last = 0.0
+            for t in stride(from: leaves, through: leaves + TripFlight.lineupMove, by: 0.05) {
+                let share = flight.frame(at: t).lineup[index]
+                #expect(share >= last, "stop \(index) goes back at \(t)")
+                last = share
+            }
+        }
+        #expect(flight.frame(at: start).finalPhoto == 0 && flight.frame(at: start + TripFlight.finalPhotoFade).finalPhoto == 1)
+        // All of it before the film ends, and before that never.
+        let lastLeaves = start + Double(flight.stops.count - 1) * TripFlight.lineupStagger + TripFlight.lineupMove
+        #expect(lastLeaves < flight.duration && flight.frame(at: flight.duration).lineup.allSatisfy { $0 == 1 })
+        #expect(flight.frame(at: lastPop).lineup.allSatisfy { $0 == 0 })
+        // Only where asked for, never in the calm version.
+        #expect(Self.film(lineup: false).frame(at: flight.duration).lineup.isEmpty && Self.film(lineup: false).lineupStart == nil)
+        #expect(!Self.film(calm: true).lineupPhotos && Self.film(calm: true).frame(at: flight.duration).finalPhoto == 0)
+    }
+
+    @Test("Six photos stand in one row above the closing titles, in the trip's order, evenly apart, inside the screen")
+    func oneRowAboveTheTitles() throws {
+        let flight = Self.film()
+        let slots = flight.stops.indices.map { flight.lineupSlot($0) }
+        let side = try #require(slots.first?.side)
+        #expect(side > 44 && side <= TripFlight.lineupSide)
+        for (index, slot) in slots.enumerated() {
+            #expect(slot.side == side && abs(slot.y - (560 - TripFlight.lineupAbove - side / 2)) < 1e-9, "slot \(index)")
+            #expect(slot.x - side / 2 >= TripFlight.lineupMargin - 1e-9 && slot.x + side / 2 <= flight.lens.width - TripFlight.lineupMargin + 1e-9)
+            if index > 0 { #expect(abs(slot.x - slots[index - 1].x - (side + TripFlight.lineupGap)) < 1e-9) }
+        }
+        let left = try #require(slots.first), right = try #require(slots.last)
+        #expect(abs((left.x - side / 2) - (flight.lens.width - right.x - side / 2)) < 1e-9, "centred")
+        // Without a measured band of titles: where Build 58's trip ends.
+        let unmeasured = Self.film(titles: nil).lineupSlot(0)
+        #expect(abs(unmeasured.y + unmeasured.side / 2 + TripFlight.lineupAbove - flight.lens.height * TripFlight.finaleBand.bottom) < 1e-9)
+    }
+
+    @Test("Fourteen photos stand in two rows of seven, the first seven above, none over another")
+    func twoRowsForManyPlaces() throws {
+        let stops = (0..<14).map { TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43 + Double($0) * 0.05, longitude: 11 + Double($0) * 0.04)) }
+        let flight = Self.film(stops)
+        let slots = stops.indices.map { flight.lineupSlot($0) }
+        let upper = slots[0].y, lower = slots[13].y
+        #expect(slots[0..<7].allSatisfy { $0.y == upper } && slots[7...].allSatisfy { $0.y == lower } && upper < lower)
+        #expect(abs(lower - upper - (slots[0].side + TripFlight.lineupGap)) < 1e-9)
+        for (index, a) in slots.enumerated() {
+            for b in slots[(index + 1)...] { #expect(hypot(a.x - b.x, a.y - b.y) >= a.side + TripFlight.lineupGap - 1e-9) }
+            #expect(a.x - a.side / 2 >= TripFlight.lineupMargin - 1e-9 && a.x + a.side / 2 <= flight.lens.width - TripFlight.lineupMargin + 1e-9)
+        }
+    }
+
+    @Test("The closing titles' numbers end with the way in kilometres where nothing else takes the fourth place")
+    func theWayInTheTitles() {
+        #expect(FilmFacts(days: 9, places: 6, photos: 312, kilometers: 123).shown == [.days, .places, .photos, .kilometers])
+        #expect(FilmFacts(days: 9, places: 6, photos: 312, kilometers: 123).value(.kilometers) == 123)
+        #expect(FilmFacts(days: 9, places: 6, photos: 312, highest: 2_500, kilometers: 123).shown == [.days, .places, .photos, .highest])
+        #expect(FilmFacts(days: 9, places: 6, photos: 312, countries: 2, kilometers: 123).shown == [.days, .places, .photos, .countries])
+        #expect(FilmFacts(days: 9, places: 6, photos: 312).shown == [.days, .places, .photos])
+    }
+}

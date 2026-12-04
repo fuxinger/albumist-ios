@@ -162,7 +162,7 @@ extension PhotoGridUITests {
     /// whose days hold rows of photos (`openTrip`). Then two fingers on one of its photos
     /// (`spreadOnePhoto`).
     func suggestionShowsFiveInARow(_ test: String) {
-        guard tap(tabButton(UITestScreens.Tabs.german.suggestions), "\(test): tab Vorschläge"), openTrip(test) else { return }
+        guard tap(tabButton(UITestScreens.Tabs.german.suggestions), "\(test): tab Reisen"), openTrip(test) else { return }
         guard let photo = UITestScreens.SuggestionPage.photoInReach(app) else {
             XCTFail("\(test): no photo of the trip's page in reach")
             return

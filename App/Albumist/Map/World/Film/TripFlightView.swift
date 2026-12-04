@@ -109,6 +109,8 @@ struct TripFlightView: View {
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
         }
+        // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
+        .onAppear { FilmOfferStore.shared.filmPlayed() }
         .onDisappear { player?.stop() }
     }
 

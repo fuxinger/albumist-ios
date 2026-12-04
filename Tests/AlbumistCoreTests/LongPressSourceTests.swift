@@ -131,7 +131,7 @@ struct LongPressSourceTests {
         // Right after the scroll trail of the small moment, which sits on the scroll view itself so
         // that no scroll inside these sheets can reach it (`MomentsSourceTests`).
         #expect(overview.contains("}.quickCreateMomentScrollTrail().suggestionMenuFlows(menuFlows).background(Theme.background)"
-                                  + ".navigationTitle(\"Vorschläge\")"),
+                                  + ".navigationTitle(\"Reisen\")"),
                 "\(overview)")
         #expect(overview.components(separatedBy: ".suggestionMenuFlows(").count == 2, "once, on the scroll view")
     }
@@ -235,8 +235,8 @@ struct LongPressSourceTests {
             "Foto aus diesem Vorschlag entfernen?": "Remove Photo from This Suggestion?",
             "Es kommt nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleibt es.":
                 "It won’t go into this album. It stays in your library and in other suggestions.",
-            "Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; den neuen Stand siehst du auf der Seite „Vorschläge“.":
-                "Albumist just updated its suggestions. Nothing was created or changed; you’ll see the latest on the Suggestions page.",
+            "Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; den neuen Stand siehst du auf der Seite „Reisen“.":
+                "Albumist just updated its suggestions. Nothing was created or changed; you’ll see the latest on the Trips page.",
             "Der Vorschlag hat sich geändert": "The Suggestion Has Changed",
             "Nicht jetzt: „%@“": "Not Now: “%@”",
         ]

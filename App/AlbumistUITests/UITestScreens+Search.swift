@@ -94,7 +94,7 @@ extension UITestScreens {
         }
 
         /// The three named tabs can be tapped, in German or in English: the search does not fold
-        /// them. Not "Vorschläge" alone, which a folded button may be named after (review S4).
+        /// them. Not the first tab alone ("Reisen"), which a folded button may be named after (review S4).
         static func tabsBack(_ app: XCUIApplication) -> Bool {
             [Tabs.german, Tabs.english].contains { tabs in
                 [tabs.suggestions, tabs.unsorted, tabs.albums].allSatisfy { name in

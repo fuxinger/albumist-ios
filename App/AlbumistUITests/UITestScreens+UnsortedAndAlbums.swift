@@ -193,7 +193,7 @@ extension UITestScreens {
             print("UI_FACT \(label): plans taken back to have suggestions again: \(undone)")
             back()
             UITestWait.disappears(history, "history closed (\(label))", timeout: 10, file: file, line: line)
-            let startTab = app.tabBars.buttons["Vorschläge"]
+            let startTab = app.tabBars.buttons[Tabs.german.suggestions]
             if startTab.waitUntilExists(timeout: 15) {
                 startTab.tap()
                 print("UI_STEP_OK start page after taking back (\(label))")

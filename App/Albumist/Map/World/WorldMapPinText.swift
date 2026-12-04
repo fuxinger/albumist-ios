@@ -16,6 +16,16 @@ enum WorldMapPinText {
         return parts.joined(separator: ", ")
     }
 
+    /// What the pin shows on the map: "3 Länder" or "2 Weltgegenden" for a group of countries or world regions, else
+    /// its name. The pin (`WorldMapPin`) and its size for grouping (`WorldMapPinMeasure`) both say it so.
+    static func shownName(of pin: MapPin, members: Int, bundle: Bundle = .main) -> String {
+        switch pin.level {
+        case .worldRegion: members > 1 ? String(localized: "\(members) Weltgegenden", bundle: bundle) : name(of: pin, bundle: bundle)
+        case .country: members > 1 ? String(localized: "\(members) Länder", bundle: bundle) : name(of: pin, bundle: bundle)
+        case .trip, .place: name(of: pin, bundle: bundle)
+        }
+    }
+
     static func name(of pin: MapPin, bundle: Bundle = .main) -> String {
         if let title = pin.title, !title.isEmpty { return title }
         switch pin.level {

@@ -192,6 +192,8 @@ final class WorldMapUITests: XCTestCase {
         // "Deine Welt" on the start page names the map and opens it (U-05: before, the map hid
         // behind a globe without words in the atlas).
         if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+        // Before the map, the big trip's "Film abspielen" above it (draft 1 of A95).
+        startPageFilm()
         guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
         guard UITestWait.appears(page("worldmap.all"), "map for laypeople", timeout: 30) else { return }
         // The toolbar comes with the push (the map keeps its animations): watched for a second, as XCTest's own wait
@@ -234,18 +236,10 @@ final class WorldMapUITests: XCTestCase {
     /// tapped and reported; the trip list in the sheet is the app's own and must work.
     func worldMap() {
         shot("w1-map")
-        for kind in ["region", "country", "trip", "place", "group"] {
-            let pin = page("worldmap.pin.\(kind)")
-            if pin.waitUntilExists(timeout: kind == "region" ? 5 : 1) && pin.isHittable {
-                pin.tap()
-                print("UI_STEP_OK map pin \(kind) tapped")
-                _ = UITestWait.holds(timeout: 2, interval: 0.5) { self.page("worldmap.sheet.close").exists }
-                if page("worldmap.sheet.close").exists { page("worldmap.sheet.close").tap() }
-            } else {
-                print("UI_STEP_MISSING map pin \(kind) (none on screen)")
-            }
-        }
+        pinsStayClear("map opened")
+        tapEachKindOfPin()
         if page("worldmap.all").exists { page("worldmap.all").tap() }
+        pinsStayClear("Deine Welt")
         sheetMoves()
         guard tap(page("worldmap.trip"), "map trip row", timeout: 15) else { return }
         let sheet = Date()
@@ -346,6 +340,7 @@ extension WorldMapUITests {
         guard UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { return }
         shot("w6-map-\(look)", since: map)
         mapBarKeepsOneLine(look)
+        pinsStayClear("map \(look)")
         guard tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) else { return }
         let sheet = Date()
         UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)

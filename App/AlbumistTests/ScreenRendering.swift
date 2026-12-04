@@ -220,7 +220,7 @@ struct ScreenTabs<Content: View>: View {
 
     var body: some View {
         let tabs = TabView(selection: .constant(selected)) {
-            Tab("Vorschläge", systemImage: MainTabs.suggestionsSymbol, value: 0) { page(0) }
+            Tab("Reisen", systemImage: MainTabs.travelSymbol, value: 0) { page(0) }
             Tab("Unsortiert", systemImage: "photo.on.rectangle", value: 1) { page(1) }
             Tab("Alben", systemImage: "rectangle.stack", value: 2) { page(2) }
             Tab("Suchen", systemImage: "magnifyingglass", value: 3, role: MainTabs.searchRole) { page(3) }

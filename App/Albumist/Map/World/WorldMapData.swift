@@ -94,10 +94,12 @@ enum WorldMapText {
     }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it
-    /// already (S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024").
+    /// already (S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024"), also in other words ("Juli–August 2025" over
+    /// "Juli – August 2025", Fuchs' iPhone 4.12.2026; `TripGeometry.nameSaysWhen`).
     static func rowDetail(_ trip: MapTrip) -> String {
         let count = trip.geometry.photoCount
-        return rowDetail(title: trip.title, when: when(trip.geometry), photos: String(localized: "\(count) \(count.formatted()) Fotos"))
+        let photos = String(localized: "\(count) \(count.formatted()) Fotos")
+        return trip.geometry.nameSaysWhen(trip.title) ? photos : rowDetail(title: trip.title, when: when(trip.geometry), photos: photos)
     }
 
     static func rowDetail(title: String, when: String, photos: String) -> String {
@@ -110,40 +112,32 @@ enum WorldMapText {
     }
 }
 
-/// Map regions for a centre and a width on the ground.
+/// The map's camera on Apple's flat map (`MapScreen`): a rect, which MapKit shows exactly, where a region's middle
+/// latitude is not the middle of what MapKit draws in Mercator. What the camera shows stands between the bar over the map
+/// and the sheet under it (Fuchs' iPhone, 4.12.2026: the bar's "Deine Welt" covered a region's pin; before, the camera
+/// knew only that the sheet covers about 40 % and nothing of the bar).
 enum WorldMapCamera {
-    /// The share of the screen the sheet or the film's card covers at the bottom: what the map
-    /// shows is moved up by half of it.
-    static let coveredShare = 0.4
+    /// Half a pin (a region's capsule is about 140 points wide and 44 high): how far the pins shown stay from the bar,
+    /// the sheet and the screen's sides.
+    static let pinMargin = (x: 70.0, y: 40.0)
+    /// All trips are shown at least this wide on the ground (300 km round a single trip, as `MapPins.focus` had it).
+    static let allMinimumWidthMeters = 720_000.0
+    /// A world region's countries and a country's places, at least this wide (as their focus had it before: a radius of
+    /// 400 and 120 km, the view 2.4 radii wide).
+    static let regionMinimumWidthMeters = 960_000.0
+    static let countryMinimumWidthMeters = 288_000.0
+    /// A place of a trip, this wide.
+    static let placeWidthMeters = 60_000.0
 
-    /// A region `widthMeters` wide around `center` for a view of `size` (as tall as the screen,
-    /// so the map keeps the width), moved so that `center` sits in the middle of the part above
-    /// the sheet.
-    static func region(center: GeoCoordinate, widthMeters: Double, size: CGSize, covered: Double = coveredShare) -> MKCoordinateRegion {
-        let aspect = size.width > 0 ? max(size.height / size.width, 0.5) : 2
-        let width = min(max(widthMeters, 1_000), 20_000_000)
-        let height = width * aspect
-        let shiftDegrees = height * covered / 2 / GeoMath.metersPerDegreeLatitude
-        let latitude = min(max(center.latitude - shiftDegrees, -80), 80)
-        return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: latitude, longitude: center.longitude),
-                                  latitudinalMeters: height, longitudinalMeters: width)
+    static func mapRect(_ rect: MapScreen.Rect) -> MKMapRect {
+        let world = MKMapSize.world
+        return MKMapRect(x: rect.x * world.width, y: rect.y * world.height, width: rect.width * world.width, height: rect.height * world.height)
     }
 
-    static func region(focus: MapFocus, size: CGSize, covered: Double = coveredShare) -> MKCoordinateRegion {
-        region(center: focus.center, widthMeters: focus.radiusMeters * 2.4, size: size, covered: covered)
-    }
-
-    /// The width on the ground a region shows, in metres (for the pins' level).
-    static func widthMeters(of region: MKCoordinateRegion) -> Double {
-        let meters = region.span.longitudeDelta * GeoMath.metersPerDegreeLatitude * cos(region.center.latitude * .pi / 180)
-        return meters.isFinite ? max(meters, 1) : .nan
-    }
-
-    static func focus(on coordinates: [GeoCoordinate], minimumRadiusMeters: Double) -> MapFocus? {
-        let points = coordinates.filter(\.isPlausible)
-        guard let center = GeoMath.centroid(points) ?? points.first else { return nil }
-        let farthest = points.reduce(0) { max($0, GeoMath.distance(center, $1)) }
-        return MapFocus(center: center, radiusMeters: max(farthest * 1.2, minimumRadiusMeters))
+    static func screenRect(_ rect: MKMapRect) -> MapScreen.Rect {
+        let world = MKMapSize.world
+        return MapScreen.Rect(x: rect.origin.x / world.width, y: rect.origin.y / world.height,
+                              width: rect.size.width / world.width, height: rect.size.height / world.height)
     }
 }
 

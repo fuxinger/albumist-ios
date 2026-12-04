@@ -8,8 +8,9 @@ extension UITestScreens {
 
     @MainActor
     enum StartPage {
-        /// The start page's title (and its tab's name).
-        static let title = "Vorschläge"
+        /// The start page's title (and its tab's name; "Vorschläge" before draft 1 of A95). The trips' list says
+        /// "Deine Reisen", so the two never share a title.
+        static let title = "Reisen"
 
         /// "Alle N" of an area's row (`startPage.all.<area>`): trips first, they are the ones
         /// the demo library has most of; else any area's.

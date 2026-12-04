@@ -234,7 +234,7 @@ struct LocalizationTests {
     @Test func appShipsEnglish() throws {
         let bundle = try #require(english, "en.lproj missing; localizations: \(Bundle.main.localizations)")
         #expect(bundle.localizedString(forKey: "Abbrechen", value: nil, table: nil) == "Cancel")
-        #expect(bundle.localizedString(forKey: "Deine Fotos, endlich sortiert.", value: nil, table: nil) == "Your photos, finally sorted.")
+        #expect(bundle.localizedString(forKey: "Aus deinen Fotos werden Reisen.", value: nil, table: nil) == "Your photos become trips.")
         // The grouped count of photos (`"\(n) \(n.formatted()) Fotos"`): the integer picks the
         // form, the text shows the number (the ungrouped "%lld Fotos" went with the sorting
         // show's DS-17, its last user).

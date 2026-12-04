@@ -134,9 +134,9 @@ enum UITestOnboarding {
         }
         guard welcome.exists else {
             // The demo card is drawn in the same body as the start page's title (OverviewView, a
-            // plain VStack; DemoLibrary.isDone is read at start), so once "Vorschläge" is there,
+            // plain VStack; DemoLibrary.isDone is read at start), so once its title ("Reisen") is there,
             // the card is there too or does not come. Up to the old 5 s when it is not.
-            let startPage = app.navigationBars["Vorschläge"]
+            let startPage = app.navigationBars[UITestScreens.StartPage.title]
             _ = UITestWait.holds(timeout: 5) { demo.exists || startPage.exists }
             guard demo.exists else {
                 finishInterruptedAnalysis(app, in: test)

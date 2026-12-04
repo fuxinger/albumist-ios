@@ -34,11 +34,21 @@ struct SuggestionsReadySourceTests {
         #expect(row.contains("showSuggestions += 1"), "\(row)")
         #expect(row.contains("chevron: true"), "\(row)")
         #expect(row.contains(".accessibilityIdentifier(\"overview.suggestionsReady\")"), "\(row)")
-        #expect(code.contains("proxy.scrollTo(Self.suggestionsAnchor, anchor: .top)"))
-        #expect(code.contains(".id(Self.suggestionsAnchor)"))
+        #expect(code.contains("proxy.scrollTo(StartPageAnchor.suggestions, anchor: .top)"))
+        // Since the start page "Reisen" (draft 1 of A95) the ring card is at the top of "Vorschläge": "Ansehen"
+        // brings what is under it to the top, the part of the page the anchor marks.
+        let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"), keepStrings: true)
+        let page = try #require(AppSource.body(of: ["struct StartSections", "var body: some View"], in: sections))
+        let ring = try #require(page.range(of: "StartSuggestionsHeader()"), "no title of „Vorschläge“ above the ring")
+        let anchor = try #require(page.range(of: ".id(StartPageAnchor.suggestions)"), "no anchor for „Ansehen“")
+        #expect(ring.upperBound < anchor.lowerBound, "the anchor is not under the ring card")
+        #expect(page.contains(".accessibilityIdentifier(\"overview.suggestions\")"))
+        let anchors = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSectionHeader.swift"), keepStrings: true)
+        #expect(anchors.contains("static let suggestions = \"overview.suggestions\""), "the anchor (`StartPageAnchor`)")
         // VoiceOver goes with the scroll to the suggestions (review Fable 29.11., M2).
         let change = try #require(AppSource.body(of: ".onChange(of: showSuggestions)", in: source))
         #expect(change.contains("suggestionsFocused = true"), "\(change)")
-        #expect(code.contains(".accessibilityFocused($suggestionsFocused)"))
+        #expect(code.contains("suggestionsFocus: $suggestionsFocused"))
+        #expect(page.contains(".accessibilityFocused(suggestionsFocus)"))
     }
 }

@@ -53,7 +53,9 @@ Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-A
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
 keine Aufrufstapel) sowie die Kennungen der von
-Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet).
+Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei) und ob der Hinweis zur
+Karte ohne Ortsnamen ausgeblendet ist).
 Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
 liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
 nie im iCloud-Schlüsselbund. Sie bleibt dort auch, wenn du die App löschst, damit eine Neuinstallation

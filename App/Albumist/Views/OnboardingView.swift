@@ -278,7 +278,8 @@ private struct OnboardingPromiseLabelStyle: LabelStyle {
 
 /// The welcome (draft `E5-willkommen`): the app's own icon, large, with a calm entrance, its
 /// name, the headline and the four promises, word for word as decided and tested
-/// (`PromiseWordingTests`). The icon comes in rising a little and settling, the texts follow
+/// (`PromiseWordingTests`). The headline says what happens next, before anything is found: "Aus deinen Fotos werden
+/// Reisen." (draft 1 of A95, A95 of E30-17; before it "Deine Fotos, endlich sortiert."). The icon comes in rising a little and settling, the texts follow
 /// one after the other; with Reduce Motion everything only fades in.
 private struct WelcomePage: View {
     var letsGo: () -> Void
@@ -296,7 +297,7 @@ private struct WelcomePage: View {
                 Text("Albumist").font(.subheadline.weight(.semibold)).foregroundStyle(.noteText)
                     .entrance(shown, order: 1, calm: reduceMotion)
                     .padding(.bottom, 6)
-                Text("Deine Fotos, endlich sortiert.").font(.largeTitle.weight(.bold))
+                Text("Aus deinen Fotos werden Reisen.").font(.largeTitle.weight(.bold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)

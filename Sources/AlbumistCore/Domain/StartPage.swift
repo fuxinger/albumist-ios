@@ -1,42 +1,45 @@
 import Foundation
 
-/// What the start page "Vorschläge" shows under its ring card, top to bottom (design wave 1,
-/// drafts E1, E6 and E7). Decided here and tested on Linux; the app only draws it. The screen
-/// itself (introduction, "Kein Zugriff", the main tabs) is `StartScreen`.
+/// What the start page "Reisen" shows under what needs the user first (draft 1 of A95 with the film offer A92,
+/// approved by Fuchs on 4.12.2026: "erstmal so auf Main", without the passport and the new film). Decided here and
+/// tested on Linux; the app only draws it. The screen itself (introduction, "Kein Zugriff", the main tabs) is
+/// `StartScreen`.
 ///
-/// - The photo mosaic of the first analysis (`ScanShowRule` in the engine), then one big part:
-///   - while the first analysis has not gone through: "Schon gefunden", the newest trips found
-///     so far as big cards (decision 9A);
-///   - after it, until the first album is made: "Dein Startpaket" (with at least three albums;
-///     never beside an interrupted plan, whose "Rest anlegen" is the page's filled button then);
-///   - later: "Neue Reisen", trips that ended after the last album was made (every trip while
-///     none was made).
-/// - Then the rows ("Reisen · Alle anzeigen"): trips first, the entry to "Deine Welt" right under
-///   them, then "Länder und Orte" and the other areas in the app's order. A row holds at most
-///   `rowLimit` cards; "Alle anzeigen" opens the whole list of the area.
-/// - Nothing open after the first analysis: one calm card that says why instead of empty rows
-///   ("Alles erledigt", "Wird neu berechnet", "Noch keine Vorschläge").
+/// - The photo mosaic of the first analysis (`ScanShowRule` in the engine).
+/// - After the first analysis "Deine Welt" (the tile of the map) and the big trip (`TravelHero`: the film offer, then
+///   the newest trip), once the app knows which trips play as a film.
+/// - The shelf of trips: "Deine Reisen", every trip that is open or has its album, newest first, the big one too; while
+///   the first analysis runs "Schon gefunden", the trips found so far, without buttons (decision 9A, draft 1).
+/// - "Vorschläge", albums for everything else: the ring card, "Dein Startpaket" (with at least three albums; never
+///   beside an interrupted plan, whose "Rest anlegen" is the page's filled button then), "Länder und Orte" as cards, and
+///   every other area as one line with its number, so the part stays as high whatever the number of trips.
+/// - Nothing open after the first analysis: one calm card that says why ("Alles erledigt", "Wird neu berechnet", "Noch
+///   keine Vorschläge").
 /// - Last, whenever there are suggestions: "Alle Vorschläge", the way to every one of them.
 ///
-/// Open on this page is what `isOpen` says: also a suggestion chosen and waiting (a preview's
-/// pick, "Anpassen"), so a card never leaves its row because a preview or "Anlegen" picked it.
-/// Nothing moves under the user's finger (`StartVisit`): a card made here keeps its place and
-/// says "Angelegt" once its album is in Photos, the big cards stay while they exist, and "Dein
-/// Startpaket" stays for the visit it was shown in, with what is left of it.
+/// Open on this page is what `isOpen` says: also a suggestion chosen and waiting (a preview's pick, "Anpassen"), so a
+/// card never leaves its place because a preview or "Anlegen" picked it. Nothing moves under the user's finger
+/// (`StartVisit`): a card made here keeps its place and says "Angelegt" once its album is in Photos, the shelf keeps
+/// its order and the big trip stays while they exist, and "Dein Startpaket" stays for the visit it was shown in, with
+/// what is left of it.
 public struct StartPage: Equatable, Sendable {
     public enum Section: Hashable, Sendable, Identifiable {
         /// The photo mosaic of the first analysis.
         case mosaic
-        /// "Schon gefunden": trips found while the first analysis runs (9A).
-        case earlyTrips([AlbumistID])
+        /// "Deine Welt": the tile of the map (the travel atlas with "Orte online genauer bestimmen" off, A43).
+        case world
+        /// The big trip: the film offer or the newest trip.
+        case hero(TravelHero)
+        /// "Deine Reisen", or "Schon gefunden" while the first analysis runs.
+        case shelf(Shelf)
+        /// "Vorschläge, Alben für alles andere": the part's title and the ring card.
+        case suggestions
         /// "Dein Startpaket", with the suggestions it holds now (its button: "3 Alben anlegen").
         case starterSet([AlbumistID])
-        /// "Neue Reisen".
-        case newTrips([AlbumistID])
-        /// One area's row, e.g. "Reisen · Alle anzeigen".
+        /// "Länder und Orte" as cards.
         case row(Row)
-        /// The entry to "Deine Welt" (`AtlasTeaser`), right under the trips.
-        case atlas
+        /// Every other area with an open suggestion as one line with its number ("Jahre und Monate 24 ›").
+        case areaLines([AreaLine])
         /// Every suggestion is decided: "Alles erledigt" instead of empty rows.
         case caughtUp
         /// Nothing open while the suggestions are made anew (a recount, "Analyse neu aufbauen",
@@ -51,11 +54,13 @@ public struct StartPage: Equatable, Sendable {
         public var id: String {
             switch self {
             case .mosaic: "mosaic"
-            case .earlyTrips: "earlyTrips"
+            case .world: "world"
+            case .hero: "hero"
+            case .shelf: "shelf"
+            case .suggestions: "suggestions"
             case .starterSet: "starterSet"
-            case .newTrips: "newTrips"
             case .row(let row): "row." + row.area.rawValue
-            case .atlas: "atlas"
+            case .areaLines: "areaLines"
             case .caughtUp: "caughtUp"
             case .rebuilding: "rebuilding"
             case .noSuggestionsYet: "noSuggestionsYet"
@@ -83,7 +88,27 @@ public struct StartPage: Equatable, Sendable {
         }
     }
 
-    /// One area's row of cards.
+    /// The shelf of trips.
+    public struct Shelf: Hashable, Sendable {
+        /// The trips in the shelf's order, at most `StartPage.rowLimit`.
+        public var trips: [AlbumistID]
+        /// Of them, those whose album is complete in Photos (made before this visit): they say "Angelegt".
+        public var done: Set<AlbumistID>
+        /// While the first analysis runs: "Schon gefunden", the trips found so far without buttons and without "Alle
+        /// anzeigen".
+        public var finding: Bool
+        /// "Alle anzeigen" leads to every trip.
+        public var showsAll: Bool
+
+        public init(trips: [AlbumistID], done: Set<AlbumistID> = [], finding: Bool = false, showsAll: Bool = false) {
+            self.trips = trips
+            self.done = done
+            self.finding = finding
+            self.showsAll = showsAll
+        }
+    }
+
+    /// One area's row of cards ("Länder und Orte").
     public struct Row: Hashable, Sendable {
         public var area: OrganizationArea
         /// The cards in the app's order (`inDisplayOrder`), at most `StartPage.rowLimit`.
@@ -103,11 +128,37 @@ public struct StartPage: Equatable, Sendable {
         public var showsAll: Bool { openCount > 1 }
     }
 
+    /// One area as a line: its name and the number of its open suggestions; it opens the area's list.
+    public struct AreaLine: Hashable, Sendable {
+        public var area: OrganizationArea
+        /// The open suggestions of the area, without the cards made in this visit (as `Row.openCount`).
+        public var openCount: Int
+
+        public init(area: OrganizationArea, openCount: Int) {
+            self.area = area
+            self.openCount = openCount
+        }
+    }
+
+    /// What the big trip needs to know of a trip besides its suggestion.
+    public struct TripFacts: Hashable, Sendable {
+        public var favorites: Int
+        /// The trip plays as a film (`TripFilm.kind`, with "Orte online genauer bestimmen" on).
+        public var playsAsFilm: Bool
+
+        public init(favorites: Int, playsAsFilm: Bool) {
+            self.favorites = favorites
+            self.playsAsFilm = playsAsFilm
+        }
+    }
+
     public struct Input: Sendable {
         /// Every suggestion the model holds.
         public var proposals: [AlbumProposal]
         /// The ones open on this page (`StartPage.isOpen`).
         public var open: Set<AlbumistID>
+        /// The ones whose album is complete in Photos: the shelf shows their trips with "Angelegt".
+        public var complete: Set<AlbumistID>
         /// The areas the app offers and the user turned on, in the app's order.
         public var areas: [OrganizationArea]
         /// The first analysis went through once.
@@ -134,15 +185,22 @@ public struct StartPage: Equatable, Sendable {
         public var interruptedPlan: Bool
         /// Suggestions whose album is one of the user's already (`AlbumMatcher.sortingAlbums`).
         public var inYourAlbums: Int
+        /// What the big trip needs to know of the trips, by trip; nil while the app has not worked it out yet: no big
+        /// trip until then, so it never changes from the newest trip to the offer in front of the user.
+        public var tripFacts: [AlbumistID: TripFacts]?
+        /// The film offer shows (`FilmOffer.isShowing`).
+        public var offering: Bool
         public var visit: StartVisit
 
-        public init(proposals: [AlbumProposal], open: Set<AlbumistID>, areas: [OrganizationArea], analysedOnce: Bool,
-                    showsMosaic: Bool = false, starterSet: [AlbumistID] = [], starterSetLimit: Int = StartPage.starterSetMaximum,
-                    nothingMadeYet: Bool = true,
+        public init(proposals: [AlbumProposal], open: Set<AlbumistID>, complete: Set<AlbumistID> = [], areas: [OrganizationArea],
+                    analysedOnce: Bool, showsMosaic: Bool = false, starterSet: [AlbumistID] = [],
+                    starterSetLimit: Int = StartPage.starterSetMaximum, nothingMadeYet: Bool = true,
                     libraryHint: Bool = false, rebuilding: Bool = false, analysing: Bool = false,
-                    interruptedPlan: Bool = false, inYourAlbums: Int = 0, visit: StartVisit = StartVisit()) {
+                    interruptedPlan: Bool = false, inYourAlbums: Int = 0, tripFacts: [AlbumistID: TripFacts]? = nil,
+                    offering: Bool = false, visit: StartVisit = StartVisit()) {
             self.proposals = proposals
             self.open = open
+            self.complete = complete
             self.areas = areas
             self.analysedOnce = analysedOnce
             self.showsMosaic = showsMosaic
@@ -154,6 +212,8 @@ public struct StartPage: Equatable, Sendable {
             self.analysing = analysing
             self.interruptedPlan = interruptedPlan
             self.inYourAlbums = inYourAlbums
+            self.tripFacts = tripFacts
+            self.offering = offering
             self.visit = visit
         }
     }
@@ -185,10 +245,8 @@ public struct StartPage: Equatable, Sendable {
         }
     }
 
-    /// At most this many cards in a row; "Alle anzeigen" shows the rest.
+    /// At most this many cards in a row and trips in the shelf; "Alle anzeigen" shows the rest.
     public static let rowLimit = 10
-    /// At most this many big cards ("Schon gefunden", "Neue Reisen").
-    public static let bigLimit = 2
     /// "Dein Startpaket" needs at least this many albums.
     public static let starterSetMinimum = 3
     /// "Dein Startpaket" holds up to this many albums.
@@ -200,15 +258,16 @@ public struct StartPage: Equatable, Sendable {
         unlocked ? starterSetMaximum : max(0, min(starterSetMaximum, freeAlbumsLeft))
     }
 
-    /// The big cards, if a section shows them.
-    public var bigCards: [AlbumistID] {
-        for section in sections {
-            switch section {
-            case .earlyTrips(let ids), .newTrips(let ids): return ids
-            default: continue
-            }
-        }
-        return []
+    /// The shelf, if the page shows it.
+    public var shelf: Shelf? {
+        for case .shelf(let shelf) in sections { return shelf }
+        return nil
+    }
+
+    /// The big trip, if the page shows it.
+    public var hero: TravelHero? {
+        for case .hero(let hero) in sections { return hero }
+        return nil
     }
 
     /// The suggestions of "Dein Startpaket", if the page shows it.
@@ -239,106 +298,35 @@ public struct StartPage: Equatable, Sendable {
         var sections: [Section] = []
         if input.showsMosaic { sections.append(.mosaic) }
 
-        // The one big part. Trips come newest first (`inDisplayOrder`).
-        let trips = shown.filter { $0.kind.area == .trips }
-        var big: [AlbumistID] = []
-        let starter = starterSet(input, made: made)
-        if !input.analysedOnce {
-            big = pick(trips.map(\.id), keeping: visit.highlighted)
-            if !big.isEmpty { sections.append(.earlyTrips(big)) }
-        } else if !starter.isEmpty {
-            sections.append(.starterSet(starter))
-        } else {
-            big = pick(freshTrips(trips, since: visit.lastMade), keeping: visit.highlighted)
-            if !big.isEmpty { sections.append(.newTrips(big)) }
+        // Trips: "Deine Welt", the big trip and the shelf.
+        let tripsShown = areas.contains(.trips) ? trips(input, made: made) : []
+        // The card for an empty library says it all: no "Deine Welt" beside it.
+        if input.analysedOnce && !input.libraryHint {
+            sections.append(.world)
+            if let hero = hero(input, trips: tripsShown) { sections.append(.hero(hero)) }
         }
+        let shelf = self.shelf(input, trips: tripsShown, made: made)
+        if let shelf { sections.append(.shelf(shelf)) }
 
-        // The rows: trips, then "Deine Welt", then places and the other areas.
-        let rowSections = rows(input, shown: shown, big: Set(big), made: made)
-        let tripsRow = areas.contains(.trips) ? rowSections.trips : nil
+        // "Vorschläge": albums for everything else.
+        if !input.libraryHint { sections.append(.suggestions) }
+        let starter = starterSet(input, made: made)
+        if !starter.isEmpty { sections.append(.starterSet(starter)) }
+        let places = areas.contains(.places) ? placesRow(input, shown: shown, made: made) : nil
+        if let places { sections.append(.row(places)) }
+        let lines = areaLines(input, made: made)
+        if !lines.isEmpty { sections.append(.areaLines(lines)) }
 
         // Nothing open: why, in one calm card.
-        let nothingOpen = big.isEmpty && tripsRow == nil && rowSections.others.isEmpty && starter.isEmpty
+        let openTrip = shelf.map { $0.trips.contains { input.open.contains($0) } } ?? false
+        let nothingOpen = !openTrip && starter.isEmpty && places == nil && lines.isEmpty
         if nothingOpen, let why = nothingOpenCard(input) { sections.append(why) }
-        if let tripsRow { sections.append(tripsRow) }
-        sections.append(.atlas)
-        sections += rowSections.others
         if !input.proposals.isEmpty {
             sections.append(.allSuggestions(AllSuggestions(total: input.proposals.count, inYourAlbums: input.inYourAlbums,
                                                            rebuilding: input.rebuilding)))
         }
-        return StartPage(sections: sections, made: made.intersection(shown.map(\.id)),
+        let onPage = Set(shown.map(\.id)).union(shelf?.trips ?? [])
+        return StartPage(sections: sections, made: made.intersection(onPage),
                          seenDone: visit.awaitingDone.subtracting(input.open))
-    }
-
-    /// The big part's trips after the first analysis: those that ended since the last album made
-    /// here (all of them before one was made).
-    private static func freshTrips(_ trips: [AlbumProposal], since lastMade: Date?) -> [AlbumistID] {
-        trips.filter { trip in
-            guard let since = lastMade else { return true }
-            guard let end = trip.dateRange?.end else { return false }
-            return end > since
-        }.map(\.id)
-    }
-
-    /// The rows of the page: the trips' row, and the others in order, places first; each with at
-    /// most `rowLimit` cards that are not big, and the count of its area's open suggestions.
-    private static func rows(_ input: Input, shown: [AlbumProposal], big: Set<AlbumistID>,
-                             made: Set<AlbumistID>) -> (trips: Section?, others: [Section]) {
-        var openCounts: [OrganizationArea: Int] = [:]
-        for proposal in input.proposals where input.open.contains(proposal.id) && !made.contains(proposal.id) {
-            openCounts[proposal.kind.area, default: 0] += 1
-        }
-        var cardsByArea: [OrganizationArea: [AlbumistID]] = [:]
-        for proposal in shown where !big.contains(proposal.id) {
-            if cardsByArea[proposal.kind.area, default: []].count < rowLimit {
-                cardsByArea[proposal.kind.area, default: []].append(proposal.id)
-            }
-        }
-        func row(_ area: OrganizationArea) -> Section? {
-            guard let cards = cardsByArea[area], !cards.isEmpty else { return nil }
-            return .row(Row(area: area, cards: cards, openCount: openCounts[area] ?? 0))
-        }
-        let others = input.areas.filter { $0 != .trips }
-        let rest = others.filter { $0 == .places } + others.filter { $0 != .places }
-        return (row(.trips), rest.compactMap(row))
-    }
-
-    /// Why nothing is open, in one calm card, after the first analysis and without the
-    /// library's hint. "Alles erledigt" only when every suggestion is decided and none can come
-    /// meanwhile.
-    private static func nothingOpenCard(_ input: Input) -> Section? {
-        guard input.analysedOnce, !input.libraryHint else { return nil }
-        if input.rebuilding { return .rebuilding }
-        if input.proposals.isEmpty { return .noSuggestionsYet(analysing: input.analysing) }
-        return input.analysing ? nil : .caughtUp
-    }
-
-    /// "Dein Startpaket": once shown in this visit, the same with what of it is still open
-    /// (an album of it made from its card leaves it; nothing joins); otherwise, after the first
-    /// analysis and before anything was made or chosen, the model's with at least
-    /// `starterSetMinimum` albums. Never more than are free now (`Input.starterSetLimit`, best
-    /// first: an album made from another card uses one, review A of design wave 1), and never
-    /// beside an interrupted plan: its "Rest anlegen" is the page's one filled button then.
-    static func starterSet(_ input: Input, made: Set<AlbumistID>) -> [AlbumistID] {
-        guard input.analysedOnce, !input.interruptedPlan else { return [] }
-        let limit = max(0, input.starterSetLimit)
-        if let shown = input.visit.shownStarterSet {
-            return Array(shown.filter { input.open.contains($0) && !made.contains($0) }.prefix(limit))
-        }
-        let offered = Array(input.starterSet.prefix(limit))
-        guard input.nothingMadeYet, offered.count >= starterSetMinimum else { return [] }
-        return offered
-    }
-
-    /// The big cards: those shown big before first (in their order, while they are still
-    /// candidates), then the newest others up to `bigLimit`.
-    static func pick(_ candidates: [AlbumistID], keeping kept: [AlbumistID]) -> [AlbumistID] {
-        let available = Set(candidates)
-        var picked = kept.filter { available.contains($0) }.prefix(bigLimit).map { $0 }
-        for id in candidates where picked.count < bigLimit && !picked.contains(id) {
-            picked.append(id)
-        }
-        return picked
     }
 }

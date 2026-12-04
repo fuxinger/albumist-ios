@@ -58,6 +58,8 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var accessibilityMenuItems: MenuItems?
     /// Ticked in a list that selects (`selected(_:)`).
     private var isSelected = false
+    /// A small button on the cover's lower corner (`coverAccessory(_:)`).
+    private var coverAccessory: AnyView?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -149,6 +151,12 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                                      style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             face(cover)
+                // In front of the cover, outside `face`: a real button that takes its own touches.
+                .overlay(alignment: .bottomTrailing) {
+                    if let coverAccessory {
+                        coverAccessory.padding(Theme.Spacing.xs)
+                    }
+                }
             details
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -340,6 +348,15 @@ extension PhotoCard {
         card.accessibilityMenuItems = items
         return card
     }
+
+    /// A small button on the cover's lower trailing corner, such as "▶" on a trip of the start page that plays its
+    /// film: a button of its own, after the card's body for assistive technologies. Cards of the `.tile` style have
+    /// none.
+    func coverAccessory(_ accessory: AnyView?) -> Self {
+        var card = self
+        card.coverAccessory = accessory
+        return card
+    }
 }
 
 extension PhotoCard where MenuPreview == EmptyView {
@@ -351,30 +368,6 @@ extension PhotoCard where MenuPreview == EmptyView {
         self.init(coverIDs: coverIDs, title: title, subtitle: subtitle, badge: badge, hidesPreview: hidesPreview,
                   aspectRatio: aspectRatio, style: style, placeholderSymbol: placeholderSymbol,
                   onCoverOutcome: onCoverOutcome, onOpen: onOpen, actions: actions, menu: menu, preview: { EmptyView() })
-    }
-}
-
-extension PhotoCard where MenuItems == EmptyView, MenuPreview == EmptyView {
-    /// A card with buttons and no long-press menu.
-    init(coverIDs: [AssetID], title: Text, subtitle: Text?, badge: CardBadge? = nil, hidesPreview: Bool = false,
-         aspectRatio: CGFloat = 4.0 / 3.0, style: PhotoCardStyle = .compact, placeholderSymbol: String? = nil,
-         onCoverOutcome: (@MainActor (CoverOutcome) -> Void)? = nil, onOpen: (@MainActor () -> Void)? = nil,
-         @ViewBuilder actions: () -> Actions) {
-        self.init(coverIDs: coverIDs, title: title, subtitle: subtitle, badge: badge, hidesPreview: hidesPreview,
-                  aspectRatio: aspectRatio, style: style, placeholderSymbol: placeholderSymbol,
-                  onCoverOutcome: onCoverOutcome, onOpen: onOpen, actions: actions, menu: { EmptyView() }, preview: { EmptyView() })
-    }
-}
-
-extension PhotoCard where Actions == EmptyView, MenuItems == EmptyView, MenuPreview == EmptyView {
-    /// A card without buttons (an album, a cover to look at).
-    init(coverIDs: [AssetID], title: Text, subtitle: Text?, badge: CardBadge? = nil, hidesPreview: Bool = false,
-         aspectRatio: CGFloat = 4.0 / 3.0, style: PhotoCardStyle = .compact, placeholderSymbol: String? = nil,
-         onCoverOutcome: (@MainActor (CoverOutcome) -> Void)? = nil, onOpen: (@MainActor () -> Void)? = nil) {
-        self.init(coverIDs: coverIDs, title: title, subtitle: subtitle, badge: badge, hidesPreview: hidesPreview,
-                  aspectRatio: aspectRatio, style: style, placeholderSymbol: placeholderSymbol,
-                  onCoverOutcome: onCoverOutcome, onOpen: onOpen, actions: { EmptyView() }, menu: { EmptyView() },
-                  preview: { EmptyView() })
     }
 }
 

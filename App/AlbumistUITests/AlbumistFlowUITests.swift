@@ -38,20 +38,21 @@ final class AlbumistFlowUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// The start page "Vorschläge" at the root of its tab: its gear "Einstellungen" is only there
-    /// (the list of all suggestions has the same title). Goes back from a list, a suggestion or
+    /// The start page "Reisen" at the root of its tab: its gear "Einstellungen" is only there
+    /// (a folder "Reisen" of the albums tab has the same title). Goes back from a list, a suggestion or
     /// a preview pushed on it, at most four steps.
     @discardableResult
     private func backToStartPage() -> Bool {
-        let tab = app.tabBars.buttons["Vorschläge"]
-        if tab.exists && !tab.isSelected { tabButton("Vorschläge").tap() }
+        let title = UITestScreens.StartPage.title
+        let tab = app.tabBars.buttons[title]
+        if tab.exists && !tab.isSelected { tabButton(title).tap() }
         let settings = app.buttons["Einstellungen"]
         var steps = 0
-        while !UITestWait.holds(timeout: 2, { app.navigationBars["Vorschläge"].exists && settings.exists }) && steps < 4 {
+        while !UITestWait.holds(timeout: 2, { app.navigationBars[title].exists && settings.exists }) && steps < 4 {
             back()
             steps += 1
         }
-        return app.navigationBars["Vorschläge"].exists && settings.exists
+        return app.navigationBars[title].exists && settings.exists
     }
 
     /// The search tab (`MainTabs.searchRole`): the round button at the bar's end
@@ -258,7 +259,7 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// U-01 (decision Fuchs 29.11.2026): before the first album the first card names the open
     /// suggestions ("N Vorschläge bereit · Ansehen", `overview.suggestionsReady`), no ring at
-    /// "0 %". "Ansehen" scrolls the suggestions below it to the top of the screen; then the page
+    /// "0 %". "Ansehen" scrolls the suggestions below it up into the upper half of the screen; then the page
     /// goes back up for the steps after it.
     private func expectSuggestionsReady() {
         let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
@@ -271,7 +272,10 @@ final class AlbumistFlowUITests: XCTestCase {
         // Where they were before the tap: the scroll must bring them up, not find them up already.
         let before = suggestions.exists ? suggestions.frame.minY : .greatestFiniteMagnitude
         guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
-        let top = app.windows.firstMatch.frame.height / 3
+        // Since the start page "Reisen" (draft 1 of A95) the suggestions under the ring are the page's end: with a
+        // short list the page cannot scroll them to the very top (smoke run 47360225879: at 317 of 874 pt). Up into the
+        // upper half, and up from where they were, is where "Ansehen" brings them.
+        let top = app.windows.firstMatch.frame.height / 2
         let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < min(top, before - 40) }
         let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
         print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")
@@ -611,7 +615,7 @@ final class AlbumistFlowUITests: XCTestCase {
         backToStartPage()
         if UITestScreens.StartPage.openPlan(app, "plan for \(what)", timeout: 10) { return true }
         print("UI_FACT nothing to tick for \(what): a new album of two photos instead")
-        // Out of a list that had nothing to tick, so the tab "Vorschläge" shows its start page later.
+        // Out of a list that had nothing to tick, so the tab "Reisen" shows its start page later.
         backToStartPage()
         return openManualPlan("Testalbum \(what)")
     }
@@ -1456,7 +1460,7 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1d_TripWorkshop() {
         continueAfterFailure = true
         prepare()
-        let trips = app.navigationBars["Reisen"]
+        let trips = app.navigationBars["Deine Reisen"]
         // The trips behind "Alle N" of their row on the start page.
         if UITestScreens.StartPage.openList(app, area: "trips", "open travel area for workshop", timeout: 10) {
             // The trips list with its cards, before the workshop scrolls it. Not asserted: the
@@ -1997,7 +2001,7 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("61-split-preview"); audit("split preview")
         guard tap(split, "split trip") else { return }
         finish("split", shotName: "62-split-done")
-        let list = app.navigationBars["Reisen"].waitUntilExists(timeout: 5)
+        let list = app.navigationBars["Deine Reisen"].waitUntilExists(timeout: 5)
         print(list ? "UI_STEP_OK back to trips after split" : "UI_STEP_MISSING back to trips after split")
         let parts = waitStable("two trips in August 2023", timeout: 20, stableChecks: 1) { tripRows(iceland).count == 2 }
         print(parts ? "UI_STEP_OK second part is its own trip" : "UI_STEP_MISSING second part is its own trip")
@@ -2076,7 +2080,7 @@ final class AlbumistFlowUITests: XCTestCase {
             return
         }
         defer { back() }
-        guard UITestWait.appears(app.navigationBars["Reisen"], "trips for Keine Reise", timeout: 10) else { return }
+        guard UITestWait.appears(app.navigationBars["Deine Reisen"], "trips for Keine Reise", timeout: 10) else { return }
         // The list builds its cards only once they come near: one swipe per look.
         let row = UITestScreens.SuggestionList.cards(app).containing(NSPredicate(format: "label CONTAINS %@", "August 2023")).element(boundBy: 0)
         UITestWait.until("Iceland trip in the list for Keine Reise", timeout: 20) {
@@ -2369,8 +2373,8 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_FACT album plan for \(purpose) interrupted by the restart \(cut)")
             XCTAssertFalse(cut, "The album plan for \(purpose) shows as interrupted after the restart")
         }
-        tap(tabButton("Vorschläge"), "start page before \(purpose)")
-        _ = app.navigationBars["Vorschläge"].waitUntilExists(timeout: 10)
+        tap(tabButton(UITestScreens.StartPage.title), "start page before \(purpose)")
+        _ = app.navigationBars[UITestScreens.StartPage.title].waitUntilExists(timeout: 10)
         guard made else { return }
         // After a plan the analysis starts again on its own time: up to 2 s for its "Pause",
         // then the overview idle over three checks (as in ensureHistory, without a fixed pause).
@@ -2393,7 +2397,7 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_SWEEP_TAB \(tab) \(reached)")
             if reached == 0 { XCTFail("The sweep reached no screen from \(tab)") }
         }
-        check("Vorschläge", sweep("Vorschläge", depth: 0))
+        check(UITestScreens.StartPage.title, sweep(UITestScreens.StartPage.title, depth: 0))
         for tab in ["Unsortiert", "Alben", "Suchen"] {
             let button = tab == "Suchen" ? searchTabButton() : tabButton(tab)
             guard button.waitUntilExists(timeout: 5) else {
@@ -2418,12 +2422,12 @@ final class AlbumistFlowUITests: XCTestCase {
         // Back on the start page before looking for it: a tab tap while the search is still
         // active can leave the app on "Suchen" (UI run 43964816778). The list of all suggestions
         // has the same title; only the start page has the gear "Einstellungen".
-        let startPage = app.navigationBars["Vorschläge"]
+        let startPage = app.navigationBars[UITestScreens.StartPage.title]
         let gear = app.buttons["Einstellungen"]
         var tries = 0
         UITestScreens.Search.leave(app, "sweep, back to the start page")
         repeat {
-            tabButton("Vorschläge").tap()
+            tabButton(UITestScreens.StartPage.title).tap()
             // Up to the second of the old pause, then the three of the loop's check, as before.
             _ = UITestWait.holds(timeout: 1) { startPage.exists && gear.exists }
             tries += 1
@@ -2432,7 +2436,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: kept, the sweep reads the list's title as its start right after; read
             // during the push it would take the start page's and fail "back".
             sleep(2)
-            check("Reisen", sweep("Reisen", depth: 0))
+            check("Deine Reisen", sweep("Deine Reisen", depth: 0))
             back()
         } else {
             print("UI_STEP_MISSING sweep suggestions")
@@ -2656,7 +2660,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: a while on each tab during the analysis (the test's design); the tap is checked
             if tap(tabButton(name), "tab \(name) during analysis") { sleep(3) }
         }
-        tap(tabButton("Vorschläge"), "back to the start page during analysis")
+        tap(tabButton(UITestScreens.StartPage.title), "back to the start page during analysis")
         // pacing: kept, the start page's card is read once after the old time: each look for it
         // reads the whole tree, which held the app's main thread during the analysis (UI run
         // 43979263666), so it is not polled here.

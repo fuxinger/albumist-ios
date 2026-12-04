@@ -84,12 +84,15 @@ struct UnsortedTabTests {
         #expect(code.contains("@State private var bucket: InboxBucket = .unorganized"), "the tab opens on „Unsortiert“")
     }
 
-    /// The tab bar (design W1 6B): "Vorschläge · Unsortiert · Alben · Suche". "Vorschläge" has a
-    /// cards symbol, never sparkles (no AI promise in the frame).
+    /// The tab bar (design W1 6B; draft 1 of A95, Fuchs 4.12.2026): "Reisen · Unsortiert · Alben · Suche". "Reisen"
+    /// has the globe, never sparkles (no AI promise in the frame); "Vorschläge" is a part of its page now.
     @Test func theTabsAreNamedAsDecided() throws {
         let root = try AppSource.read("App/Albumist/Views/RootView.swift")
         let code = AppSource.code(root, keepStrings: true)
-        let names = ["Tab(\"Vorschläge\"", "Tab(\"Unsortiert\"", "Tab(\"Alben\"",
+        #expect(code.contains("Tab(\"Reisen\", systemImage: Self.travelSymbol, value: MainTab.suggestions)"))
+        #expect(code.contains("static let travelSymbol = \"globe\""))
+        #expect(!code.contains("Tab(\"Vorschläge\""), "the first tab is called „Reisen“")
+        let names = ["Tab(\"Reisen\"", "Tab(\"Unsortiert\"", "Tab(\"Alben\"",
                      "Tab(\"Suchen\", systemImage: \"magnifyingglass\", value: MainTab.search, role: Self.searchRole)"]
         let places = try names.map { name in try #require(code.range(of: name), "\(name)").lowerBound }
         #expect(places == places.sorted(), "the tabs keep the decided order")

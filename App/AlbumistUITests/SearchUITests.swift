@@ -192,9 +192,9 @@ final class AlbumistSearchUITests: XCTestCase {
         }
         let demo = button("Beispiel-Mediathek anlegen")
         // The demo card is drawn in the same body as the start page's title (OverviewView, a
-        // plain VStack), so once "Vorschläge" is there the card is there too or does not come:
+        // plain VStack), so once its title ("Reisen") is there the card is there too or does not come:
         // the old 10 s only when neither shows.
-        let startPage = app.navigationBars["Vorschläge"]
+        let startPage = app.navigationBars[UITestScreens.StartPage.title]
         _ = UITestWait.holds(timeout: 10) { demo.exists || startPage.exists }
         if demo.exists {
             tap(demo, "seed demo library")
@@ -202,7 +202,8 @@ final class AlbumistSearchUITests: XCTestCase {
                 !anything("Beispielfotos werden angelegt").exists && !button("Beispiel-Mediathek anlegen").exists
             }
         }
-        if app.tabBars.buttons["Vorschläge"].exists { tabButton("Vorschläge").tap() }
+        let startTab = UITestScreens.StartPage.title
+        if app.tabBars.buttons[startTab].exists { tabButton(startTab).tap() }
         XCTAssertTrue(waitStable("analysis finished", timeout: 1200) { analysisIdle }, "Analysis did not finish")
 
         guard tap(searchTabButton(), "search tab") else { return }
@@ -315,14 +316,14 @@ final class AlbumistSearchUITests: XCTestCase {
         // is said, not asserted.
         let left = UITestScreens.Search.leave(app, "search", keepingSearch: true)
         XCTAssertTrue(left.back, "Leaving the search does not bring the other tabs back")
-        let before = app.tabBars.buttons["Vorschläge"]
+        let before = app.tabBars.buttons[UITestScreens.StartPage.title]
         let backOnIt = UITestWait.holds(timeout: 3) { before.exists && before.isSelected }
-        print("UI_FACT search left, back on \"Vorschläge\": \(backOnIt); \(UITestScreens.Search.facts(app))")
+        print("UI_FACT search left, back on \"\(UITestScreens.StartPage.title)\": \(backOnIt); \(UITestScreens.Search.facts(app))")
         shot("s7-search-left")
         // Another tab, then the search again: it kept the query and its answer, and the keyboard
         // does not come back (the owner's choice of 25.11.2026, "Suche bleibt"; said only before
         // it, review S5 of H14), with the way the search was left.
-        if tap(tabButton("Vorschläge"), "start page after the search"), tap(searchTabButton(), "search tab again") {
+        if tap(tabButton(UITestScreens.StartPage.title), "start page after the search"), tap(searchTabButton(), "search tab again") {
             let again = app.searchFields.firstMatch
             let shown = again.waitUntilExists(timeout: 10)
             let query = (again.value as? String) ?? ""

@@ -4,9 +4,6 @@ import Foundation
 /// begun afresh each time the page is back on top (back from a list once the swipe has ended,
 /// another tab, the app opened again from the background).
 public struct StartVisit: Equatable, Sendable {
-    /// When the last album was made before this visit; nil while none was made. "Neue Reisen"
-    /// are the trips that ended after it.
-    public var lastMade: Date?
     /// Cards whose "Anlegen" was tapped in this visit: they keep their place, say "Angelegt"
     /// once made, and "Anlegen" again after "Widerrufen".
     public var created: [AlbumistID]
@@ -17,19 +14,22 @@ public struct StartVisit: Equatable, Sendable {
     public var awaitingDone: Set<AlbumistID>
     /// The plan that made each card of `awaitingDone`, where it is known.
     public var madeBy: [AlbumistID: AlbumistID]
-    /// The big cards shown in this visit: they stay while they exist.
-    public var highlighted: [AlbumistID]
+    /// The shelf's trips as shown in this visit: they keep their order while they exist, a trip found meanwhile comes
+    /// at the end.
+    public var shelf: [AlbumistID]
+    /// The big trip shown in this visit: it stays while it exists, as long as the offer neither begins nor ends.
+    public var hero: TravelHero?
     /// "Dein Startpaket" as first shown in this visit: it stays, with what is left of it, when
     /// a card's "Anlegen" makes one of its albums or the first album, and goes the next time
     /// the page appears.
     public var shownStarterSet: [AlbumistID]?
 
-    public init(lastMade: Date? = nil) {
-        self.lastMade = lastMade
+    public init() {
         self.created = []
         self.awaitingDone = []
         self.madeBy = [:]
-        self.highlighted = []
+        self.shelf = []
+        self.hero = nil
         self.shownStarterSet = nil
     }
 
@@ -65,7 +65,8 @@ public struct StartVisit: Equatable, Sendable {
 
     /// Remembers what the page shows now (after it is drawn).
     public mutating func saw(_ page: StartPage) {
-        if !page.bigCards.isEmpty { highlighted = page.bigCards }
+        if let shelf = page.shelf { self.shelf = shelf.trips }
+        if let hero = page.hero { self.hero = hero }
         if shownStarterSet == nil, let set = page.starterSet { shownStarterSet = set }
         for id in page.seenDone {
             awaitingDone.remove(id)

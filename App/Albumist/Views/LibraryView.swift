@@ -585,7 +585,7 @@ struct AssetDetailView: View {
             }
             let statuses = Set(state.areas.values)
             if statuses.contains(.proposed) || statuses.contains(.pendingConfirmation) {
-                return "Es gibt schon einen Vorschlag dafür. Du findest ihn unter „Vorschläge“."
+                return "Es gibt schon einen Vorschlag dafür. Du findest ihn auf der Seite „Reisen“."
             }
             if facts.place == nil && facts.asset.kind != .video && !facts.asset.isScreenshotLike {
                 return "Das Foto hat keinen Ort und passt zu keinem Thema. Du kannst es selbst in ein Album legen."

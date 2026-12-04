@@ -216,6 +216,8 @@ struct FilmEndCard: View {
     var cover = 0.0
     let onClose: () -> Void
     let onAgain: () -> Void
+    /// Action for „Album ansehen“ (A97). Nil hides the button so no placeholder button shows (App Review 2.1).
+    var onAlbum: (() -> Void)? = nil
     /// Where its dark band begins on the screen (`.global` points), as soon as it is laid out: the film measures a hidden
     /// copy before it is worked out, to lay the whole trip above it (Fable's idea 9, `TripFlightView`).
     var onBand: ((CGFloat) -> Void)?
@@ -250,7 +252,7 @@ struct FilmEndCard: View {
                     .scrollIndicatorsFlash(onAppear: true)
             }
             VStack(spacing: Theme.Spacing.s) {
-                if album { albumButton }
+                if album, let onAlbum { albumButton(onAlbum) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Spacing.s) {
                         again
@@ -300,9 +302,11 @@ struct FilmEndCard: View {
         .accessibilityIdentifier("worldmap.film.again")
     }
 
+    private var showsAlbum: Bool { album && onAlbum != nil }
+
     @ViewBuilder private var done: some View {
         // With „Album ansehen“ above it, that is the one prominent button.
-        if album {
+        if showsAlbum {
             Button(action: onClose) {
                 Text("Fertig").frame(maxWidth: .infinity)
             }
@@ -319,9 +323,9 @@ struct FilmEndCard: View {
         }
     }
 
-    /// Fable's idea 9: the trip's album as the next step. In the film demo it does nothing yet (A97 comes first as a draft).
-    private var albumButton: some View {
-        Button {} label: {
+    /// Fable's idea 9: the trip's album as the next step, shown only once wired to a real action (A97).
+    private func albumButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Text("Album ansehen").foregroundStyle(.black).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)

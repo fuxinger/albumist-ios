@@ -276,6 +276,13 @@ final class FilmMap: NSObject {
             subview.subviews.forEach(walk)
         }
         view.subviews.forEach(walk)
+        // Nothing found (another iOS names its views differently): the strip over the bottom safe area, where Apple puts
+        // its logo and legal link, stays clear all the same (review 4.12.2026, P31).
+        if found.isEmpty, view.bounds.height > 0 {
+            let height: CGFloat = 36
+            let y = max(view.bounds.height - view.safeAreaInsets.bottom - height, 0)
+            return [CGRect(x: 0, y: y, width: view.bounds.width, height: height)]
+        }
         return found
     }
 

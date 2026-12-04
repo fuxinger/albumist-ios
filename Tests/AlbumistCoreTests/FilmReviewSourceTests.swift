@@ -47,4 +47,16 @@ struct FilmReviewSourceTests {
         let mixed = try #require(AppSource.body(of: "private static func mixed", in: map))
         #expect(!mixed.contains("getRed("), "FilmMap.mixed blends the two tones in RGB")
     }
+
+    /// P31: when the search by MapKit's private class names finds nothing (another iOS), the light line keeps off a
+    /// fixed strip at the bottom instead of drawing over Apple's logo and legal link.
+    @Test func theLightKeepsOffTheBottomWhenNoLogoIsFound() throws {
+        let map = try Self.code("FilmMap.swift")
+        let light = try Self.code("FilmLight.swift")
+        let attribution = try #require(AppSource.body(of: "func attributionFrames()", in: map))
+        let keepClear = try #require(AppSource.body(of: "func keepClear(of frames: [CGRect])", in: light))
+        let fallbackInMap = attribution.contains("found.isEmpty")
+        let fallbackInLight = !keepClear.contains("frames.isEmpty ? nil")
+        #expect(fallbackInMap || fallbackInLight, "nothing found: no mask, the line may cross Apple's logo")
+    }
 }

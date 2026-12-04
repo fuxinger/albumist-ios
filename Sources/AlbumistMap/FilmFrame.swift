@@ -85,6 +85,9 @@ public struct FilmPhoto: Hashable, Sendable {
     public var lift: Double = 0
     /// Stacked with a second photo (`PhotoPair.Form.stacked`): 0 the whole screen, 1 its place above the second.
     public var pair: Double = 0
+    /// Fable's version 2, Ort 1 („das Foto steht erst ganz auf seinem Farbton, dann füllt es das Bild“, T1d): 1 the whole
+    /// photo standing uncut over its soft tone in the middle of the screen (`wholePlace`), 0 filling the screen.
+    public var whole: Double = 0
 }
 
 extension FilmFrame {
@@ -108,6 +111,37 @@ extension FilmPhoto {
         let w = side + (width - side) * g, h = side + (height - side) * g
         let card = side + (height - side) * PhotoBloom.cardGrowth
         return ((origin.x - side / 2) * (1 - g), (origin.y - side / 2) * (1 - g) - up * (card / 2 + side / 2 + liftGap), w, h)
+    }
+
+    /// Fable's version 2, Ort 1 (T1d: „Das Foto steht zuerst ungeschnitten über seinem eigenen weichen Farbton …, dann
+    /// schiebt es sich zum bildfüllenden Ausschnitt. Ein Querformat-Foto sieht man so einmal ganz.“): the whole photo
+    /// keeps this far from the screen's sides ...
+    public static let wholeMargin = 16.0
+    /// ... and from its top and bottom, clear of the film's buttons and of Apple's logo under its soft tone.
+    public static let wholeTop = 110.0
+
+    /// Where the whole photo, `aspect` wide over its height, stands on a screen `width` × `height` points: as large as the
+    /// room inside `wholeMargin` and `wholeTop` takes it uncut, in the middle.
+    public static func wholePlace(aspect: Double, width: Double, height: Double) -> PhotoPair.Rect {
+        let shape = max(aspect, 0.1)
+        let roomWidth = max(width - 2 * wholeMargin, 1), roomHeight = max(height - 2 * wholeTop, 1)
+        let w = min(roomWidth, roomHeight * shape), h = w / shape
+        return PhotoPair.Rect(x: (width - w) / 2, y: (height - h) / 2, width: w, height: h)
+    }
+
+    /// The frame of a photo that stands whole first (`whole`): out of its round marker into its whole place, lifted as
+    /// two beats' small card on the way like every photo (`frame(growth:lift:origin:side:width:height:)`), then on to
+    /// the whole screen as `whole` goes from 1 to 0, and back into its marker from there. At `whole` 0 it is the frame of
+    /// every other photo.
+    public static func frame(growth: Double, lift: Double, whole: Double, aspect: Double, origin: (x: Double, y: Double), side: Double,
+                             width: Double, height: Double) -> PhotoPair.Rect {
+        let screen = PhotoPair.Rect(x: 0, y: 0, width: width, height: height)
+        let target = wholePlace(aspect: aspect, width: width, height: height).toward(screen, share: min(max(whole, 0), 1))
+        let g = min(max(growth, 0), 1), up = min(max(lift, 0), 1)
+        let card = side + (target.height - side) * PhotoBloom.cardGrowth
+        return PhotoPair.Rect(x: (origin.x - side / 2) * (1 - g) + target.x * g,
+                              y: (origin.y - side / 2) * (1 - g) + target.y * g - up * (card / 2 + side / 2 + liftGap),
+                              width: side + (target.width - side) * g, height: side + (target.height - side) * g)
     }
 
     /// Up to this share of the map's height from its middle a growing photo starts at its stop's marker as the map draws

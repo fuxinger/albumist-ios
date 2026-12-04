@@ -343,6 +343,7 @@ final class FilmProofTests: XCTestCase {
         request.highlight = story ? 3 : nil
         request.lineTones = story
         request.lineupPhotos = story
+        request.wholeFirst = story ? 0 : nil
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true, typeSize: typeSize)

@@ -35,6 +35,8 @@ final class FilmPictures {
     @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     /// The stops with two photos, each one's second photo, and the second photos given instead (the Mac proof).
     @ObservationIgnored let pairs: [Int: PhotoPair]
+    /// The stop whose photo stands whole first (Fable's version 2, Ort 1, `TripFlight.wholeFirst`): its whole photo too.
+    @ObservationIgnored let wholeFirst: Int?
     @ObservationIgnored let secondIDs: [Int: AssetID]
     @ObservationIgnored let givenSeconds: [Int: UIImage]
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
@@ -62,12 +64,13 @@ final class FilmPictures {
     /// The round photo's side on the map, in points.
     nonisolated static let roundSide: CGFloat = 34
 
-    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:], secondIDs: [Int: AssetID] = [:],
-         givenSeconds: [Int: UIImage] = [:]) {
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:], wholeFirst: Int? = nil,
+         secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:]) {
         self.ids = ids
         self.pixels = pixels
         self.given = given
         self.pairs = pairs
+        self.wholeFirst = wholeFirst
         self.secondIDs = secondIDs
         self.givenSeconds = givenSeconds
     }
@@ -170,7 +173,7 @@ final class FilmPictures {
         asked += 1
         if isSharp { sharp += 1 }
         let pixels = pixels
-        let longest: CGFloat? = pairs[stop]?.form == .stacked ? wholePixels : nil
+        let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst ? wholePixels : nil
         let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels, whole: longest) }.value
         loads[stop] = nil
         guard !Task.isCancelled else { return }

@@ -101,6 +101,10 @@ extension TripFlight {
     static let growthAtLogo = 0.78
     /// How long a photo fills the screen (M7: 4.5 s); with many stops a little shorter.
     static func photoSeconds(stops: Int) -> Double { stops <= 6 ? 4.5 : 3.6 }
+    /// Fable's version 2, Ort 1 (T1d): the whole photo stands this long over its soft tone, long enough to take in a
+    /// landscape photo once whole, then pushes on to the screen's cut in this time, as softly as two beats' growth.
+    static let wholeStands = 1.2
+    static let wholePush = 1.0
     static let photoShrink = 0.8
     /// The second photo of a pair fades while it is smaller than this share of its print, going back into the point.
     static let secondFadeBelow = 0.25
@@ -201,10 +205,10 @@ extension TripFlight {
     /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
                      pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-                     band: Band? = nil, highlight: Int? = nil) -> Plan {
+                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  midst: midst, ending: ending, band: band, highlight: highlight)
+                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst)
         return planner.run()
     }
 
@@ -317,6 +321,8 @@ struct FilmPlanner {
     let midst: Bool
     /// The stop of the film's high point (`TripFlight.highlight`), if any.
     let highlight: Int?
+    /// The stop whose photo stands whole first (`TripFlight.wholeFirst`), if any.
+    let wholeFirst: Int?
     /// How the film ends (`FilmEnding`).
     let ending: FilmEnding
     var plan: TripFlight.Plan
@@ -326,7 +332,7 @@ struct FilmPlanner {
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
          pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-         band: Film.Band? = nil, highlight: Int? = nil) {
+         band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -336,6 +342,7 @@ struct FilmPlanner {
         self.overview = overview
         self.midst = midst && overview == nil
         self.highlight = highlight
+        self.wholeFirst = wholeFirst
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
         // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
@@ -457,9 +464,13 @@ struct FilmPlanner {
         let times = bloom.times
         let open = Film.bloomTime(times.open, highlight: high), standing = Film.bloomTime(times.standing, highlight: high)
         let growing = arrival + Film.bloomTime(times.growing, highlight: high), full = arrival + Film.bloomTime(times.full, highlight: high)
+        // Fable's version 2, Ort 1: the whole photo stands over its tone, then pushes on to fill the screen; that time comes
+        // on top of its time on the whole screen (T1c: „Die Zeit kommt obendrauf, nicht von den 4,5 s Vollbild weg“).
+        let filling = index == wholeFirst && pair == nil ? (full + Film.wholeStands)...(full + Film.wholeStands + Film.wholePush) : nil
+        let fills = filling?.upperBound ?? full
         // Two photos (Fable's idea 5): the first alone 2.2 s, the second glides in until 3.0 s, both stand until 5.5 s, then
         // the second goes back, the first 0.4 s later.
-        let fall = full + (pair != nil ? PhotoPair.bothUntil : high ? Film.highlightSeconds : Film.photoSeconds(stops: stops.count))
+        let fall = fills + (pair != nil ? PhotoPair.bothUntil : high ? Film.highlightSeconds : Film.photoSeconds(stops: stops.count))
         let shrink = fall + (pair == nil ? 0 : PhotoPair.fallGap)
         let slide = pair == nil ? shrink : full + PhotoPair.slideStart, slid = pair == nil ? shrink : full + PhotoPair.slideEnd
         // The map is dark once the photo has grown to `growthAtLogo`, in its last growth to the whole screen.
@@ -468,7 +479,7 @@ struct FilmPlanner {
         let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: arrival + open, standing: arrival + standing, growing: growing,
                                      full: full, shrink: shrink, closed: shrink + Film.photoShrink, dark: growing + (full - growing) * atLogo,
                                      light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo),
-                                     pair: pair, slide: slide, slid: slid, fall: fall)
+                                     pair: pair, slide: slide, slid: slid, fall: fall, filling: filling)
         plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(start: arrival, target: stop.coordinate, height: stop.height,

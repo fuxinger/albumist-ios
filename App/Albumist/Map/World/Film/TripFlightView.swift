@@ -44,6 +44,9 @@ struct FilmRequest: Identifiable {
     /// at the end the photos in a row above the closing titles, the last one bright behind them.
     var lineTones = false
     var lineupPhotos = false
+    /// And at the first stop the photo stands whole over its soft tone before it fills the screen („das Foto steht erst
+    /// ganz auf seinem Farbton, dann füllt es das Bild“, `TripFlight.wholeFirst`).
+    var wholeFirst: Int?
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -218,19 +221,19 @@ struct TripFlightView: View {
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
-        let lineupPhotos = request.lineupPhotos
+        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight, lineupPhotos: lineupPhotos)
+                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, secondIDs: request.seconds,
-                                    givenSeconds: request.givenSeconds)
+        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, wholeFirst: flight.wholeFirst,
+                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
@@ -410,6 +413,8 @@ private struct FilmPhotoLayer: View {
                 Group {
                     if photo.pair > 0, let pair = player.flight.visits[photo.stop].pair, let whole = player.pictures.whole[photo.stop] {
                         stacked(photo, pair: pair, whole: whole, screen: proxy.size)
+                    } else if photo.whole > 0, let whole = player.pictures.whole[photo.stop] {
+                        wholeFirst(photo, whole: whole, screen: proxy.size)
                     } else {
                         single(photo, screen: proxy.size)
                     }
@@ -461,6 +466,33 @@ private struct FilmPhotoLayer: View {
             .clipShape(shape)
             .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(max(printed, 1 - photo.growth)), lineWidth: 2 + 2 * printed))
             .shadow(color: .black.opacity(0.32 * printed + 0.4 * (1 - photo.growth)), radius: 4 + 10 * printed, y: 1 + 7 * printed)
+            .position(x: rect.midX, y: rect.midY)
+    }
+
+    /// Fable's version 2, Ort 1 (T1d): the whole photo (`FilmPictures.whole`) grows out of its place into the middle of
+    /// the screen and stands there uncut over its soft tone (`FilmBackdrop`), then pushes on to the screen's cut (`large`,
+    /// its window `cutWindow`). Filling the screen, it is every other photo again (`single`), as sharp as they are.
+    private func wholeFirst(_ photo: FilmPhoto, whole: UIImage, screen: CGSize) -> some View {
+        let middle = (x: Double(screen.width) / 2, y: Double(screen.height) / 2)
+        let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+        let side = Double(FilmPictures.roundSide)
+        let aspect = Double(whole.size.width / max(whole.size.height, 1))
+        let rect = FilmPhoto.frame(growth: photo.growth, lift: photo.lift, whole: photo.whole, aspect: aspect, origin: origin, side: side,
+                                   width: Double(screen.width), height: Double(screen.height))
+        let cut = player.pictures.cutWindow[photo.stop] ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let focus = player.pictures.focus[photo.stop] ?? .center
+        let window = PhotoPair.window(aspect: aspect, frameAspect: rect.width / max(rect.height, 1), from: (x: Double(cut.midX), y: Double(cut.midY)),
+                                      share: photo.whole, scale: 1 + (photo.scale - 1) * (1 - photo.whole),
+                                      focus: (x: Double(cut.minX + focus.x * cut.width), y: Double(cut.minY + focus.y * cut.height)))
+        // Standing whole, it has a print's corners and a soft shadow on its tone; filling the screen, neither.
+        let standing = photo.whole * photo.growth
+        let shape = RoundedRectangle(cornerRadius: PhotoPair.corner * standing + side / 2 * (1 - photo.growth), style: .continuous)
+        return FilmPrintContent(image: whole, window: window, size: CGSize(width: rect.width, height: rect.height))
+            .overlay { FilmScrim().opacity(photo.caption) }
+            .clipShape(shape)
+            .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
+            .shadow(color: .black.opacity(0.32 * standing + 0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift + 10 * standing,
+                    y: 1 + 4 * photo.lift + 7 * standing)
             .position(x: rect.midX, y: rect.midY)
     }
 

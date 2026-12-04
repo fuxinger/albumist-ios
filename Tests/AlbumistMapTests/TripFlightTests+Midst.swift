@@ -279,3 +279,108 @@ struct TripFlightLineupTests {
         #expect(FilmFacts(days: 9, places: 6, photos: 312).shown == [.days, .places, .photos])
     }
 }
+
+/// Fable's version 2 „Reisemagazin“, Ort 1: „Lichtring, das Foto steht erst ganz auf seinem Farbton, dann füllt es das
+/// Bild“ (T1d: „Das Foto steht zuerst ungeschnitten über seinem eigenen weichen Farbton …, dann schiebt es sich zum
+/// bildfüllenden Ausschnitt. Ein Querformat-Foto sieht man so einmal ganz.“).
+@Suite("Trip flight: the first photo whole, then filling")
+struct TripFlightWholeFirstTests {
+    static let tuscany = TripFlightCruiseTests.tuscany
+
+    static func film(wholeFirst: Int? = 0, calm: Bool = false, pairs: [Int: PhotoPair] = [:]) -> TripFlight {
+        TripFlight(stops: tuscany, home: nil, calm: calm, bloom: .twoBeats, pairs: pairs, opening: .midst, ending: .lightRun,
+                   wholeFirst: wholeFirst)
+    }
+
+    @Test("The first photo grows into its whole shape, stands there, then pushes on to fill the screen; its time comes on top")
+    func theFirstPhotoStandsWholeThenFills() throws {
+        let flight = Self.film(), plain = Self.film(wholeFirst: nil)
+        let visit = flight.visits[0], before = plain.visits[0]
+        let filling = try #require(visit.filling)
+        #expect(abs(filling.lowerBound - (visit.full + TripFlight.wholeStands)) < 1e-9)
+        #expect(abs(filling.upperBound - filling.lowerBound - TripFlight.wholePush) < 1e-9)
+        // It blooms like every photo (light ring, two beats), and fills the screen as long as before, after the whole.
+        #expect(visit.open == before.open && visit.growing == before.growing && visit.full == before.full)
+        #expect(abs((visit.fall - filling.upperBound) - (before.fall - before.full)) < 1e-9)
+        // Every other stop as before; the film that much longer.
+        #expect(flight.visits.dropFirst().allSatisfy { $0.filling == nil })
+        #expect(abs(flight.duration - plain.duration - TripFlight.wholeStands - TripFlight.wholePush) < 0.05)
+        // Whole while it grows and stands, then filling, never back.
+        for t in stride(from: visit.open, through: filling.lowerBound, by: 0.1) {
+            #expect(try #require(flight.frame(at: t).photo).whole == 1, "whole at \(t)")
+        }
+        var last = 1.0
+        for t in stride(from: filling.lowerBound, through: filling.upperBound + 0.2, by: 0.05) {
+            let whole = try #require(flight.frame(at: t).photo).whole
+            #expect(whole <= last, "back to whole at \(t)")
+            last = whole
+        }
+        #expect(last == 0)
+        let standing = try #require(flight.frame(at: visit.full + 0.5).photo)
+        #expect(standing.growth == 1 && standing.whole == 1)
+        // No name while it stands whole; it comes as the photo fills the screen, as at every stop.
+        #expect(standing.caption == 0 && flight.frame(at: filling.lowerBound).photo?.caption == 0)
+        #expect(try #require(flight.frame(at: filling.upperBound + TripFlight.captionFade).photo).caption > 0.99)
+        // It comes slowly closer only once it fills the screen.
+        #expect(standing.scale == 1)
+        #expect(try #require(flight.frame(at: visit.shrink - 0.01).photo).scale > 1.05)
+        // Going back into its place, it is every other photo.
+        let shrinking = try #require(flight.frame(at: visit.shrink + 0.2).photo)
+        #expect(shrinking.whole == 0 && shrinking.growth < 1)
+        // Every other stop fills the screen at once.
+        for other in flight.visits.indices.dropFirst() {
+            #expect(try #require(flight.frame(at: flight.visits[other].full + 0.5).photo).whole == 0, "stop \(other)")
+        }
+    }
+
+    @Test("Never in the calm version, never at a stop with two photos, never at a stop the trip has not")
+    func onlyWhereItCanShowWhole() {
+        #expect(Self.film(calm: true).wholeFirst == nil && Self.film(calm: true).visits.allSatisfy { $0.filling == nil })
+        let pair = PhotoPair(first: 1.5, second: 1.5)
+        #expect(Self.film(pairs: [0: pair]).wholeFirst == nil && Self.film(pairs: [0: pair]).visits.allSatisfy { $0.filling == nil })
+        #expect(Self.film(wholeFirst: 9).wholeFirst == nil && Self.film(wholeFirst: -1).wholeFirst == nil)
+        #expect(Self.film(wholeFirst: nil).visits.allSatisfy { $0.filling == nil })
+    }
+
+    @Test("Whole, a landscape photo stands uncut across the screen in the middle; a tall one clear of the buttons and the logo")
+    func theWholePlace() {
+        let landscape = FilmPhoto.wholePlace(aspect: 1.5, width: 390, height: 844)
+        #expect(abs(landscape.x - FilmPhoto.wholeMargin) < 1e-9 && abs(landscape.width - (390 - 2 * FilmPhoto.wholeMargin)) < 1e-9)
+        #expect(abs(landscape.width / landscape.height - 1.5) < 1e-9 && abs(landscape.midY - 422) < 1e-9)
+        let tall = FilmPhoto.wholePlace(aspect: 9.0 / 16, width: 390, height: 844)
+        #expect(abs(tall.y - FilmPhoto.wholeTop) < 1e-9 && abs(tall.maxY - (844 - FilmPhoto.wholeTop)) < 1e-9 && abs(tall.midX - 195) < 1e-9)
+        #expect(abs(tall.width / tall.height - 9.0 / 16) < 1e-9)
+        let small = FilmPhoto.wholePlace(aspect: 1.5, width: 375, height: 667)
+        #expect(small.x >= FilmPhoto.wholeMargin - 1e-9 && small.y >= FilmPhoto.wholeTop - 1e-9 && small.maxX <= 375 - FilmPhoto.wholeMargin + 1e-9)
+    }
+
+    @Test("Its frame: from its round marker into its whole place, lifted on the way like every photo; filling, every photo's frame")
+    func theWholeFrame() {
+        let origin = (x: 180.0, y: 430.0), side = 34.0, width = 390.0, height = 844.0
+        // At `whole` 0 it is exactly the frame of every other photo, at every growth and lift.
+        for growth in stride(from: 0.0, through: 1.0, by: 0.1) {
+            for lift in [0.0, 0.5, 1.0] {
+                let old = FilmPhoto.frame(growth: growth, lift: lift, origin: origin, side: side, width: width, height: height)
+                let new = FilmPhoto.frame(growth: growth, lift: lift, whole: 0, aspect: 1.5, origin: origin, side: side, width: width, height: height)
+                #expect(abs(old.x - new.x) < 1e-9 && abs(old.y - new.y) < 1e-9 && abs(old.width - new.width) < 1e-9
+                        && abs(old.height - new.height) < 1e-9, "growth \(growth), lift \(lift)")
+            }
+        }
+        // At its place it is the round marker; grown, its whole place; half pushed, half way to the screen.
+        let marker = FilmPhoto.frame(growth: 0, lift: 0, whole: 1, aspect: 1.5, origin: origin, side: side, width: width, height: height)
+        #expect(abs(marker.midX - origin.x) < 1e-9 && abs(marker.midY - origin.y) < 1e-9 && marker.width == side && marker.height == side)
+        let grown = FilmPhoto.frame(growth: 1, lift: 0, whole: 1, aspect: 1.5, origin: origin, side: side, width: width, height: height)
+        let place = FilmPhoto.wholePlace(aspect: 1.5, width: width, height: height)
+        #expect(abs(grown.x - place.x) < 1e-9 && abs(grown.y - place.y) < 1e-9 && abs(grown.width - place.width) < 1e-9
+                && abs(grown.height - place.height) < 1e-9)
+        let half = FilmPhoto.frame(growth: 1, lift: 0, whole: 0.5, aspect: 1.5, origin: origin, side: side, width: width, height: height)
+        #expect(abs(half.width - (grown.width + width) / 2) < 1e-9 && abs(half.height - (grown.height + height) / 2) < 1e-9)
+        // Lifted as two beats' small card, its lower edge stands just above the round marker.
+        let card = FilmPhoto.frame(growth: PhotoBloom.cardGrowth, lift: 1, whole: 1, aspect: 1.5, origin: origin, side: side, width: width,
+                                   height: height)
+        let unlifted = FilmPhoto.frame(growth: PhotoBloom.cardGrowth, lift: 0, whole: 1, aspect: 1.5, origin: origin, side: side,
+                                       width: width, height: height)
+        #expect(abs(card.maxY - (unlifted.midY - side / 2 - FilmPhoto.liftGap)) < 1e-9 && card.height == unlifted.height)
+        #expect(card.maxY < origin.y - side / 2)
+    }
+}

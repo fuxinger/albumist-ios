@@ -78,6 +78,10 @@ public struct TripFlight: Sendable {
     /// Fable's version 2, its finale: the photos leave their stems and line up above the closing titles, the last photo
     /// bright behind them (`FilmLineup.swift`); only after the light run.
     public let lineupPhotos: Bool
+    /// Fable's version 2, Ort 1 („das Foto steht erst ganz auf seinem Farbton, dann füllt es das Bild“): the stop whose
+    /// photo first stands whole over its soft tone, then fills the screen (`FilmPhoto.whole`); never one of two photos,
+    /// nil in the calm version and in every other film.
+    public let wholeFirst: Int?
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -123,16 +127,20 @@ public struct TripFlight: Sendable {
         /// The first photo of the stop goes back from here: the second of a pair, else the only one. The map shows the
         /// view the next flight starts from by then (one of `reveals`).
         public var fall: Double
+        /// The stop whose photo stands whole first (`TripFlight.wholeFirst`): it goes from its whole place to the whole
+        /// screen in this time, after standing whole from `full` on; nil at every other stop.
+        public var filling: ClosedRange<Double>?
     }
 
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
     /// card; Fable's idea 9 keeps the whole trip above it (`standingBand`). Nil: as low as Build 58's trip.
     /// `legLines`: a line in each flight from the trip's own days (Fable's idea 8, `FilmLegLine`); `highlight`: the stop
-    /// of the film's high point (Fable's version 2, Ort 4); `lineupPhotos`: its finale's row of photos. None in the calm
-    /// version.
+    /// of the film's high point (Fable's version 2, Ort 4); `lineupPhotos`: its finale's row of photos; `wholeFirst`: the
+    /// stop whose photo stands whole first (version 2, Ort 1). None in the calm version.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
-                titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false) {
+                titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
+                wholeFirst: Int? = nil) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -142,6 +150,9 @@ public struct TripFlight: Sendable {
         self.highlight = highlight
         self.bloom = bloom
         self.pairs = calm ? [:] : pairs.filter { stops.indices.contains($0.key) }
+        let paired = self.pairs
+        let whole = calm ? nil : wholeFirst.flatMap { stops.indices.contains($0) && paired[$0] == nil ? $0 : nil }
+        self.wholeFirst = whole
         // Beginning A draws the route through the stops, seen from straight above (`overview`), and sinks to the first
         // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
         // Apple's reach shows whole keeps the title card.
@@ -166,7 +177,8 @@ public struct TripFlight: Sendable {
         func planned(_ band: Band?) -> Plan {
             calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
                 : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
-                            overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight)
+                            overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight,
+                            wholeFirst: whole)
         }
         let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
         var plan = planned(band)
@@ -283,12 +295,14 @@ public struct TripFlight: Sendable {
     func photo(at t: Double) -> FilmPhoto? {
         guard let index = visits.firstIndex(where: { t >= $0.open && t < $0.closed }) else { return nil }
         let visit = visits[index]
-        let push = Self.ramp(t, from: visit.full, seconds: visit.shrink - visit.full)
+        // A photo standing whole first (`wholeFirst`) fills the screen only once it has gone from its whole place there.
+        let pushes = visit.filling?.lowerBound ?? visit.full, fills = visit.filling?.upperBound ?? visit.full
+        let push = Self.ramp(t, from: pushes, seconds: visit.shrink - pushes)
         let scale = calm ? 1 : 1 + Self.photoPush * push
         // The name comes 0.3 s before the photo fills the screen (Build 58: 0.3 s after it opened, 0.6 s growth), never
         // while it is still small over the map.
         let captionIn = calm ? visit.open + Self.captionDelay
-            : max(visit.open + Self.captionDelay, visit.full - (Self.photoGrow - Self.captionDelay))
+            : max(visit.open + Self.captionDelay, fills - (Self.photoGrow - Self.captionDelay))
         let caption = Self.fade(t, in: captionIn, Self.captionFade, out: visit.fall - Self.captionLead, Self.captionLead)
         if calm {
             let opacity = t < visit.shrink ? Self.ramp(t, from: visit.open, seconds: visit.full - visit.open)
@@ -298,7 +312,9 @@ public struct TripFlight: Sendable {
         let (growth, lift) = Self.bloom(visit, at: t)
         // Stacked with the second, the first goes from the whole screen to its place above it as the second glides in.
         let share = visit.pair?.form == .stacked ? FlightPace.smootherstep((t - visit.slide) / (visit.slid - visit.slide)) : 0
-        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption, lift: lift, pair: share)
+        // Standing whole, it pushes on to the screen's cut softly („dann schiebt es sich zum bildfüllenden Ausschnitt“).
+        let whole = visit.filling.map { 1 - FlightPace.smootherstep((t - $0.lowerBound) / max($0.upperBound - $0.lowerBound, 0.01)) } ?? 0
+        return FilmPhoto(stop: index, growth: growth, opacity: 1, scale: scale, caption: caption, lift: lift, pair: share, whole: whole)
     }
 
     /// The second photo of a stop with two (Fable's idea 5): glides in over the first and goes back into the stop's

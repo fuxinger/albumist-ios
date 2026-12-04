@@ -210,7 +210,7 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos)"))
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -258,12 +258,30 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmLineupLayer(player:player)FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos)"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst)"))
         let layer = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLineupLayer.swift"))
         for name in ["struct FilmLineupLayer", "struct FilmFinalPhotoLayer"] {
             let body = try #require(AppSource.body(of: [name, "var body"], in: layer))
             #expect(body.contains(".accessibilityHidden(true)") && body.contains(".allowsHitTesting(false)"), "\(name)")
         }
+    }
+
+    /// Fable's version 2, Ort 1 („das Foto steht erst ganz auf seinem Farbton, dann füllt es das Bild“): the first stop's
+    /// whole photo is cut with it, it shows whole while its share says so (`FilmPhoto.whole`, tested on Linux) and
+    /// filling the screen it is every other photo again; only where the film asks for it.
+    @Test func theFirstPhotoStandsWholeFirst() throws {
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
+        #expect(pictures.contains("let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst ? wholePixels : nil"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        let layer = try #require(AppSource.body(of: ["private struct FilmPhotoLayer", "var body"], in: view)).filter { !$0.isWhitespace }
+        #expect(layer.contains("}elseifphoto.whole>0,letwhole=player.pictures.whole[photo.stop]{wholeFirst(photo,whole:whole,screen:proxy.size)}"
+                               + "else{single(photo,screen:proxy.size)}"))
+        let whole = try #require(AppSource.body(of: "private func wholeFirst(_ photo: FilmPhoto, whole: UIImage, screen: CGSize)", in: view))
+        #expect(whole.contains("FilmPhoto.frame(growth: photo.growth, lift: photo.lift, whole: photo.whole, aspect: aspect"))
+        #expect(whole.contains("share: photo.whole, scale: 1 + (photo.scale - 1) * (1 - photo.whole)"))
+        #expect(view.contains("pairs: flight.pairs, wholeFirst: flight.wholeFirst,") && view.contains("var wholeFirst: Int?"))
+        let proof = AppSource.code(try AppSource.read("App/AlbumistTests/FilmProof/FilmProofTests.swift"))
+        #expect(proof.contains("request.wholeFirst = story ? 0 : nil"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when

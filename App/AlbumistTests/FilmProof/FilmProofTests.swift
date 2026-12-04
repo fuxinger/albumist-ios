@@ -185,6 +185,48 @@ final class FilmProofTests: XCTestCase {
     /// Test data, not a real trip: photos per place for the side places' rule (312 in all, as `facts` says).
     static let testPhotoCounts = [58, 61, 24, 87, 31, 51]
 
+    /// Film review 4.12.2026, probe „Gesamtfilm“ (Fuchs: „eine gesamt Idee von allem“), on Apple's drawn map: it opens on
+    /// the first place's photo, which draws back into the paper; the light draws the route and the camera rides it round
+    /// the route to the first place; the photos in tighter two beats, the date in each caption; San Quirico with two
+    /// photos; Montalcino and San Gimignano passed with a postcard; Siena the high point with its lines; the line's tone
+    /// changing only under photos; the photos fading into a row in the trip's order at the end.
+    func testGesamtfilm() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "gesamtfilm")
+    }
+
+    /// The same on Apple's satellite map (decision 4: „Satellit soll aber eine gleichwertige Chance erhalten“).
+    func testGesamtfilmSatellit() async throws {
+        try await playCombined(label: "gesamtfilm-satellit")
+    }
+
+    private func playCombined(label: String, typeSize: DynamicTypeSize? = nil) async throws {
+        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
+        let first = try XCTUnwrap(photos[1]), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.magazineFacts, stops: Self.stops, home: nil,
+                                  captions: Self.captions, given: photos, days: Self.days)
+        request.bloom = .tightBeats
+        request.pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        request.givenSeconds = [1: second]
+        request.opening = .signature
+        request.ending = .lightRun
+        request.legLines = true
+        request.highlight = TripFlight.highPoint(photos: Self.testPhotoCounts)
+        XCTAssertEqual(request.highlight, 3)
+        request.lineTones = true
+        request.lineupPhotos = true
+        request.ride = true
+        request.passing = TripFlight.sidePlaces(photos: Self.testPhotoCounts, keep: [1, 3])
+        request.combined = true
+        // Test data: the trip's longest day (87 photos, `magazineFacts`) was at Siena.
+        request.busiestStop = 3
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        try await play(request, label: label, clock: true, typeSize: typeSize)
+    }
+
     private func playTwoPhotos(label: String, typeSize: DynamicTypeSize? = nil) async throws {
         let seconds = [1: "san-quirico-zypressen", 3: "siena-dom", 5: "florenz-ponte-vecchio"]
         var givenSeconds: [Int: UIImage] = [:]

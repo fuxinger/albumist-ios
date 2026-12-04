@@ -293,6 +293,11 @@ extension TripFlight {
         var nameFrom: Double
         var personalFrom: Double
         var fade: Double
+        /// With the ride: the name flashes into light this long after the film's 0, and the camera sets off this long after
+        /// it (nil: once the paper has gone, `fade`); the name comes in in `nameFade`.
+        var flash = TripFlight.rideFlash
+        var setOff: Double?
+        var nameFade = TripFlight.wordsFade
 
         static let fable = PaperTimes(seconds: TripFlight.paperSeconds, drawFrom: TripFlight.drawFrom, drawUntil: TripFlight.drawUntil,
                                       nameFrom: TripFlight.nameFrom, personalFrom: TripFlight.personalFrom, fade: TripFlight.paperFade)
@@ -301,10 +306,16 @@ extension TripFlight {
         /// a second each for it and the personal line as in Fable's; the paper goes a little quicker (0.9 s), and the light
         /// flies on to the first stop (`TripFlight.rideLight`).
         static let ride = PaperTimes(seconds: 5.6, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 3.8, personalFrom: 4.6, fade: 0.9)
+        /// The combined film (film review 4.12.2026, „Papier ohne Leerlauf“): the first photo until 2.3 s
+        /// (`TripFlight.coldOpen`), the light drawing in Fuchs' 3.5 s, the name 0.8 s readable from 6.1 s, no personal
+        /// line (its longest day goes to its place's caption), the name flashing into light at 6.9 s as the paper goes,
+        /// and the camera setting off at once.
+        static let combined = PaperTimes(seconds: 6.9, drawFrom: 2.3, drawUntil: 5.8, nameFrom: 6.1, personalFrom: .infinity, fade: 0.6,
+                                         flash: 0, setOff: 0.1, nameFade: 0.3)
     }
 
     /// This film's moments on the paper (`PaperTimes`).
-    var paperTimes: PaperTimes { ride ? .ride : .fable }
+    var paperTimes: PaperTimes { combined ? .combined : ride ? .ride : .fable }
 
     /// How long ago the light reached each stop on the paper at `since` (seconds from the paper's first frame), with the
     /// ride (`FilmOpeningFrame.flares`); empty otherwise.
@@ -372,7 +383,7 @@ extension TripFlight {
             * (1 - Self.ramp(since, from: times.drawUntil, seconds: Self.lightFade))
         var frame = FilmOpeningFrame(paper: paper, drawn: drawn, light: light * paper, reached: paperRoute.reached(drawn),
                                      count: Self.ramp(since, from: times.drawFrom, seconds: Self.countFade) * paper, top: paper,
-                                     name: Self.ramp(since, from: times.nameFrom, seconds: Self.wordsFade) * paper,
+                                     name: Self.ramp(since, from: times.nameFrom, seconds: times.nameFade) * paper,
                                      personal: Self.ramp(since, from: times.personalFrom, seconds: Self.wordsFade) * paper)
         frame.flares = flares(paperRoute, since: since)
         frame.flash = rideLight(at: t)

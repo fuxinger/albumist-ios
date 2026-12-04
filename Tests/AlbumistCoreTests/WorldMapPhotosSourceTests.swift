@@ -48,8 +48,11 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains("var drawn = map.isDrawnForView"))
         // Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`, played on
         // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
-        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.paperRoute == nil || map.paperRoute != nil)"
+        // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`).
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: mayStart)"
         #expect(tick.contains(worked))
+        let mayStart = try #require(AppSource.body(of: "fileprivate var mayStart: Bool", in: player))
+        #expect(mayStart.contains("(flight.paperRoute == nil || map.paperRoute != nil) && (!flight.combined || pictures.large[0] != nil"))
         // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
@@ -230,7 +233,8 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing)"))
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
+                              + "combined:combined,longerCaptions:longerCaptions)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -266,9 +270,10 @@ struct WorldMapFilmSourceTests {
     /// between the map and the closing titles, and the last photo is kept for it.
     @Test func theFinaleLinesThePhotosUp() throws {
         let markers = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMarkers.swift"))
-        let stop = try #require(AppSource.body(of: "func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false)",
-                                               in: markers))
-        #expect(stop.contains("photo.isHidden = marker.kind != .photo || away") && stop.contains("|| length < 1 || away"))
+        let stop = try #require(AppSource.body(of: "func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false, "
+                                               + "stemShows: Double = 1)", in: markers))
+        // The combined film's row fades its photos in (film review 4.12.2026): the stem fades as its photo goes.
+        #expect(stop.contains("photo.isHidden = marker.kind != .photo || away") && stop.contains("|| length < 1 || (away && stemShows <= 0)"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         let standing = try #require(AppSource.body(of: "func standingPhoto(_ index: Int) -> FilmStand?", in: map))
         #expect(standing.contains("view.convert(marker.photoFrame, from: marker)"))
@@ -279,7 +284,7 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
                               + "FilmLineupLayer(player:player)FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing)"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,combined:combined,"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
         let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))
@@ -315,7 +320,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmSpeaksEachPlaceAndItsEnd() throws {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         let caption = try #require(AppSource.body(of: ["struct Caption", "var spoken"], in: player))
-        #expect(caption.contains("detail.isEmpty ? place :"))
+        #expect(caption.contains("([place, detail] + note).filter { !$0.isEmpty }"))
         let announce = try #require(AppSource.body(of: "private func announce", in: player))
         #expect(announce.contains("captions[photo.stop].spoken"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))

@@ -11,6 +11,9 @@ public enum PhotoBloom: Hashable, Sendable {
     /// just above it, the place and its ring of light under it („Man sieht erst, woher das Foto kommt“), then grows
     /// softly to the whole screen.
     case twoBeats
+    /// Two beats, tighter (film review 4.12.2026, the combined film: „Aufblühen 0,15/0,6/1,0/1,9 s statt 0,2/0,8/1,3/2,6
+    /// s“); Fuchs decides by the recording whether they still read as two beats, else the old times stay.
+    case tightBeats
 
     /// Build 58's growth.
     public static let build58 = PhotoBloom.grows(seconds: TripFlight.photoGrow)
@@ -24,17 +27,23 @@ public enum PhotoBloom: Hashable, Sendable {
             return (open, open, open, open + max(seconds, 0.1))
         case .twoBeats:
             return (Self.liftStart, Self.standStart, Self.growStart, Self.fullAt)
+        case .tightBeats:
+            return (Self.tightLift, Self.tightStand, Self.tightGrow, Self.tightFull)
         }
     }
 
     /// How far the photo has grown when its last growth to the whole screen begins: the small card's size with two
     /// beats, its round marker's with one.
-    var growthBeforeLastBeat: Double { self == .twoBeats ? Self.cardGrowth : 0 }
+    var growthBeforeLastBeat: Double { self == .twoBeats || self == .tightBeats ? Self.cardGrowth : 0 }
 
     static let liftStart = 0.2
     static let standStart = 0.8
     static let growStart = 1.3
     static let fullAt = 2.6
+    static let tightLift = 0.15
+    static let tightStand = 0.6
+    static let tightGrow = 1.0
+    static let tightFull = 1.9
     /// The small card: this share of the way from its round marker to the whole screen, about a quarter of the
     /// screen's width (Fable, T1a: „als kleine Karte (etwa ein Viertel der Bildbreite)“; on 390 × 844 points about
     /// 98 × 180 points).

@@ -7,7 +7,7 @@ name: Mac proof
 # Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
 # built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
 # no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
-# with the marker. It never gates a merge and is no part of the UI or CI verdicts.
+# with the marker (without Apple's camera values). It never gates a merge and is no part of the UI or CI verdicts.
 on:
   # A proof branch: a push runs it, nothing else runs there (no pull request).
   push:
@@ -31,9 +31,9 @@ on:
         default: 'default'
 
 permissions:
-  # Proof branch only: the encrypted recording is pushed back to this branch, because the
-  # Karte strand's container cannot reach the artifact storage (blob.core.windows.net).
-  contents: write
+  # Fuchs 4.12.2026, decision 12 of the film review: the recording no longer goes into the branch; it stays only
+  # encrypted as a short-lived attachment of the run (last step).
+  contents: read
 
 concurrency:
   # The film demo records two sets of films at once in two lanes; a new dispatch replaces only its own lane's run.
@@ -170,11 +170,13 @@ jobs:
             fi
           fi
           cd ..
-          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
+          # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
+          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
+            | sed -E 's/ apple=[^ ]*//g' | head -400
           if [ "$status" != 0 ]; then
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
-              | grep -v "/SourcePackages/" | head -60
-            tail -60 proof-log.txt
+              | grep -v "/SourcePackages/" | sed -E 's/ apple=[^ ]*//g' | head -60
+            tail -60 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
           fi
           exit $status
       - name: Minutes and result
@@ -187,7 +189,7 @@ jobs:
             echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
             echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
             echo '```'
-            grep -E "$MARKER" proof-log.txt 2>/dev/null | head -50
+            grep -E "$MARKER" proof-log.txt 2>/dev/null | sed -E 's/ apple=[^ ]*//g' | head -50
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
@@ -203,47 +205,39 @@ jobs:
           ffmpeg -y -loglevel error -i station.mov -vf "scale='min(1080,iw)':-2" -r 30 \
             -c:v libx264 -preset veryfast -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
           echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
-      - name: Encrypt the recording
+      - name: Encrypt the recording and the marks
         # Only this branch's public key (.github/station-proof-key.pem) is here; the private key
-        # never left the Karte strand's container, so the file is useless to anyone else.
+        # never left the Karte strand's container, so the files are useless to anyone else. The marks too
+        # (decision 12: they hold Apple's camera values), each file with its own key.
         if: always()
         run: |
-          [ -s station.mp4 ] || { echo "STATION_NO_SMALL_VIDEO"; exit 0; }
-          KEY=$(openssl rand -hex 32)
-          IV=$(openssl rand -hex 16)
-          openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in station.mp4 -out station.mp4.enc
-          split -b 90m station.mp4.enc station.mp4.enc.part
-          rm -f station.mp4.enc
-          printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out station.key.enc
-          rm -f station.mov station.mp4
-          ls -la station.mp4.enc.part* station.key.enc
-      - name: Push the encrypted recording back to this branch
-        if: always()
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          [ -s station.mp4.enc.partaa ] || exit 0
           OUT="$RUNNER_TEMP/proof-out"
           rm -rf "$OUT"; mkdir -p "$OUT"
-          mv station.mp4.enc.part* station.key.enc "$OUT/"
-          grep -E "$MARKER" proof-log.txt > "$OUT/marks.txt" || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          REMOTE="https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git"
-          # The thread may push to its branch while the Mac records: the recording goes on top of the branch's
-          # newest commit, at most three tries.
-          for attempt in 1 2 3; do
-            git fetch -q --depth=1 "$REMOTE" "refs/heads/${GITHUB_REF_NAME}"
-            git checkout -q -f FETCH_HEAD
-            rm -rf proof-out; mkdir -p proof-out
-            cp "$OUT"/* proof-out/
-            git add -A proof-out
-            git commit -q -m "Film-Demo: Aufnahme ${GITHUB_RUN_ID}, verschlüsselt [skip ci]"
-            if git push -q "$REMOTE" "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
-              echo "STATION_PUSHED $(git rev-parse --short HEAD) attempt=$attempt"
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "STATION_PUSH_FAILED"
-          exit 1
+          seal() {
+            KEY=$(openssl rand -hex 32)
+            IV=$(openssl rand -hex 16)
+            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$1" -out "$OUT/$2.enc"
+            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$2.key.enc"
+          }
+          grep -E "$MARKER" proof-log.txt > marks.txt || true
+          if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
+          if [ -s station.mp4 ]; then
+            seal station.mp4 station.mp4
+            split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"
+            rm -f "$OUT/station.mp4.enc"
+            mv "$OUT/station.mp4.key.enc" "$OUT/station.key.enc"
+          else
+            echo "STATION_NO_SMALL_VIDEO"
+          fi
+          rm -f station.mov station.mp4 marks.txt
+          ls -la "$OUT"
+      - name: Keep them as a short-lived attachment of this run
+        # Fuchs 4.12.2026, decision 12 of the film review: „verschlüsselte, kurzlebige Anhänge“ instead of a push into
+        # the branch; GitHub deletes them after a few days.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-out-${{ github.run_id }}
+          path: ${{ runner.temp }}/proof-out
+          retention-days: 5
+          if-no-files-found: ignore

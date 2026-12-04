@@ -30,6 +30,13 @@ extension TripFlight {
     static let highlightCalm = 1.0
     static let highlightSlower = 1.3
     static let highlightSeconds = 6.0
+    /// The combined film's high point (film review 4.12.2026: „0,8 s Ruhe, langsameres Aufblühen, 5 s Foto“; a second
+    /// more that nobody sees only makes it longer).
+    static let combinedHighCalm = 0.8
+    static let combinedHighSeconds = 5.0
+    /// With the largest text each landing's caption stands this much longer (film review 4.12.2026: „der Bildtext steht
+    /// bei Bedienungshilfen-Größen länger“).
+    static let longerCaption = 1.0
 
     /// The line in the flight at `t`: nil without lines (`legLines`), in the calm version, and outside a flight between
     /// two stops' photos.
@@ -37,7 +44,7 @@ extension TripFlight {
         guard legLines, !calm, visits.count > 1 else { return nil }
         for from in visits.indices.dropLast() {
             guard legLineStarts.indices.contains(from), let start = legLineStarts[from] else { continue }
-            let end = visits[from + 1].arrival - Self.legLineLead
+            let end = visits[from + 1].arrival - Self.legLineLead(before: from + 1, visits: visits, jumps: jumps, named: namesLandings)
             guard t > start, t < end else { continue }
             let opacity = Self.ramp(t, from: start, seconds: Self.legLineFade) * (1 - Self.ramp(t, from: end - Self.legLineFade, seconds: Self.legLineFade))
             return FilmLegLine(from: from, opacity: opacity)
@@ -49,9 +56,11 @@ extension TripFlight {
     /// a place the film has been to, is in its band (`camera`: the film's camera at a time), from the photo back in its
     /// place on (blind critique 4.12.2026: at every departure the photo of the place left behind, with Apple's name for
     /// the place by it, ran through the line). Nil where that leaves the line less than `legLineShortest`.
-    static func legLineStart(leaving: Int, stops: [Stop], visits: [Visit], lens: FilmLens, camera: (Double) -> FilmCamera) -> Double? {
+    /// `lead`: how long before the next landing the line goes (`legLineLead(before:)`).
+    static func legLineStart(leaving: Int, stops: [Stop], visits: [Visit], lens: FilmLens, lead: Double = legLineLead,
+                             camera: (Double) -> FilmCamera) -> Double? {
         guard visits.indices.contains(leaving + 1) else { return nil }
-        let first = visits[leaving].closed, end = visits[leaving + 1].arrival - legLineLead
+        let first = visits[leaving].closed, end = visits[leaving + 1].arrival - lead
         let top = lens.height - legLineBand.upperBound, bottom = lens.height - legLineBand.lowerBound
         let reach = roundSide / 2 + legLineRoom
         var start = first
@@ -89,6 +98,7 @@ extension TripFlight {
     /// The line's tone at `t`: its stop's photo's while the camera is there (and before the first flight), in a flight
     /// going over from the photo it leaves to the next one, the last photo's after it. Without stops none.
     public func lineTone(at t: Double) -> FilmLineTone? {
+        if combined { return coveredTone(at: t) }
         guard let last = visits.indices.last else { return nil }
         for from in visits.indices.dropLast() {
             let start = visits[from].closed, end = visits[from + 1].arrival

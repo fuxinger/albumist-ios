@@ -50,6 +50,10 @@ public struct FilmFrame: Sendable {
     public var ride: FilmRideLight?
     /// A side place's postcard while the camera passes it (film review 4.12.2026, probe „Streiflicht“, `FilmPostcard`).
     public var postcard: FilmPostcard?
+    /// The combined film's first seconds: the first place's photo drawing back into the paper (`TripFlight.coldOpen`).
+    public var coldOpen: FilmColdOpen?
+    /// The combined film's name of the place it flies to, shortly before the landing (`TripFlight.approach`).
+    public var approach: FilmApproach?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

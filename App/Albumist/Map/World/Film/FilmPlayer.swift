@@ -18,9 +18,12 @@ final class FilmPlayer {
     struct Caption: Hashable, Sendable {
         var place: String
         var detail: String
+        /// The combined film's lines under the place instead of its day (film review 4.12.2026, „Gesamtfilm“: at the high
+        /// point „Hier hast du die meisten Fotos gemacht“, and „Dein längster Tag: 87 Fotos“ where that day was).
+        var note: [String] = []
 
         /// What VoiceOver says: the place and its day, or the place alone (second check 2.12.2026, K2: not "Ort, ").
-        var spoken: String { detail.isEmpty ? place : "\(place), \(detail)" }
+        var spoken: String { ([place, detail] + note).filter { !$0.isEmpty }.joined(separator: ", ") }
     }
 
     /// Under the title card the line that shows how far the map is comes after the film has waited this long.
@@ -65,10 +68,16 @@ final class FilmPlayer {
     /// A side place's postcard while the camera passes it (`FilmFrame.postcard`), and where the map draws its place.
     private(set) var postcard: FilmPostcard?
     private(set) var postcardOrigin: CGPoint?
+    /// The combined film's name of the place it flies to (`FilmFrame.approach`), and where the map draws that place.
+    private(set) var approach: FilmApproach?
+    private(set) var approachOrigin: CGPoint?
     /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
     /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
     /// `FilmPaperGlide`).
     private(set) var opening: FilmOpeningFrame?
+    /// The combined film's first seconds (film review 4.12.2026, `FilmFrame.coldOpen`): its first photo, drawing back into
+    /// the paper.
+    private(set) var coldOpen: FilmColdOpen?
     private(set) var paperRoute: FilmPaperRoute?
     /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmFrame.midst`).
     private(set) var midst: FilmMidstFrame?
@@ -214,8 +223,8 @@ final class FilmPlayer {
         // arrived 368 points above the middle).
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
-        // Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`).
-        let frame = playback.frame(at: now, drawn: drawn, ready: flight.paperRoute == nil || map.paperRoute != nil)
+        // Beginning A starts once the paper's line has its place on the map (`mayStart`).
+        let frame = playback.frame(at: now, drawn: drawn, ready: mayStart)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -418,6 +427,7 @@ final class FilmPlayer {
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
         if legLine != frame.legLine { legLine = frame.legLine }
         if opening != frame.opening { opening = frame.opening }
+        if coldOpen != frame.coldOpen { coldOpen = frame.coldOpen }
         if midst != frame.midst { midst = frame.midst }
         if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
             let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
@@ -426,6 +436,7 @@ final class FilmPlayer {
         speakJump(frame.jumpLine)
         speakLeg(frame.legLine)
         showPostcard(frame.postcard)
+        showApproach(frame.approach)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
@@ -469,6 +480,12 @@ final class FilmPlayer {
 }
 
 extension FilmPlayer {
+    /// Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`); the combined film
+    /// (film review 4.12.2026) also once its first photo has come, or is known not to come, since it opens on it.
+    fileprivate var mayStart: Bool {
+        (flight.paperRoute == nil || map.paperRoute != nil) && (!flight.combined || pictures.large[0] != nil || pictures.missing.contains(0))
+    }
+
     /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).
     fileprivate func speakJump(_ line: FilmJumpLine?) {
         guard let line, line.opacity > 0.5, line.jump != announcedJump, jumpWords.indices.contains(line.jump) else { return }
@@ -487,6 +504,13 @@ extension FilmPlayer {
         announcedPostcard = card.stop
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: postcardWords[card.stop])
+    }
+
+    /// The combined film's name of the place it flies to, and where the map draws that place, frame by frame.
+    fileprivate func showApproach(_ name: FilmApproach?) {
+        if name != approach { approach = name }
+        let origin = name.flatMap { map.point(ofStop: $0.stop) }
+        if origin != approachOrigin { approachOrigin = origin }
     }
 
     /// VoiceOver says the small line in a flight once it shows (Fable's idea 8: „VoiceOver spricht dieselbe Zeile“).

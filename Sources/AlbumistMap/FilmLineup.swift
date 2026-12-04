@@ -32,7 +32,8 @@ extension TripFlight {
     /// The lowest on the map leaves first (`lineupTurns`), out of the way of those above it.
     func lineup(_ index: Int, at t: Double) -> Double {
         guard let start = lineupStart, pops.indices.contains(index), lineupTurns.indices.contains(index) else { return 0 }
-        return Self.ramp(t, from: start + Double(lineupTurns[index]) * Self.lineupStagger, seconds: Self.lineupMove)
+        let stagger = lineupFades ? Self.lineupFadeStagger : Self.lineupStagger
+        return Self.ramp(t, from: start + Double(lineupTurns[index]) * stagger, seconds: lineupFades ? Self.lineupFadeSeconds : Self.lineupMove)
     }
 
     /// Each stop's place in the row (`lineupSlot`), as its photo stands on the map when they leave their stems (`camera`,

@@ -20,7 +20,8 @@ struct FilmOpeningCard: View {
             let increased = contrast == .increased
             let ink = increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk
             let parts = FilmTitleText.parts(title: request.title, when: request.when)
-            let personal = FilmTexts.personal(request.facts)
+            // The combined film (film review 4.12.2026): the name alone, its longest day goes to that place's caption.
+            let personal = request.combined ? nil : FilmTexts.personal(request.facts)
             ZStack {
                 FilmPaper()
                     .opacity(paper)
@@ -48,8 +49,8 @@ struct FilmOpeningCard: View {
                             .padding(.top, FilmStyle.controlsClearance)
                             .opacity(frame?.top ?? 1)
                         VStack(spacing: Theme.Spacing.l) {
-                            FilmOpeningName(name: parts.name, photos: request.facts.photos, ink: ink, increased: increased,
-                                            glow: frame?.flash?.light ?? 0)
+                            FilmOpeningName(name: parts.name, photos: request.combined ? nil : request.facts.photos, ink: ink,
+                                            increased: increased, glow: frame?.flash?.light ?? 0)
                                 // „setzt groß ein“: it comes in rising a little.
                                 .opacity(frame?.name ?? 0)
                                 .offset(y: CGFloat(10 * (1 - (frame?.name ?? 0))))
@@ -87,7 +88,8 @@ struct FilmOpeningCard: View {
 /// The trip's name, large, and its photos under it (Fable: „Der Name der Reise setzt groß ein. Darunter „312 Fotos““).
 private struct FilmOpeningName: View {
     let name: String
-    let photos: Int
+    /// None in the combined film (film review 4.12.2026: „„Toskana“ setzt groß ein, „6 Orte““).
+    let photos: Int?
     let ink: Color
     let increased: Bool
     /// How far the name has flashed into light (Fuchs 4.12.2026, `FilmOpeningFrame.flash`): it glows warm and draws in a
@@ -104,9 +106,11 @@ private struct FilmOpeningName: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .shadow(color: FilmStyle.hot.opacity(0.9 * glow), radius: CGFloat(18 * glow))
-            Text(verbatim: FilmTexts.photos(photos))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
+            if let photos {
+                Text(verbatim: FilmTexts.photos(photos))
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
+            }
         }
         .scaleEffect(CGFloat(1 - 0.12 * glow))
     }

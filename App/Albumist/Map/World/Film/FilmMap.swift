@@ -94,6 +94,8 @@ final class FilmMap: NSObject {
             drawn.pointOfInterestFilter = .excludingAll
             view.preferredConfiguration = drawn
             view.overrideUserInterfaceStyle = .light
+            // The combined film: a warm dark core, darker still with Increase Contrast.
+            if flight.combined { light.darkCore = UIAccessibility.isDarkerSystemColorsEnabled ? FilmStyle.darkCoreIncreased : FilmStyle.darkCore }
         }
         #endif
         view.delegate = self
@@ -321,8 +323,10 @@ final class FilmMap: NSObject {
     /// Stop `index`'s marker as it is now: its photo standing on its stem at the end, gone from it once it left for the
     /// row above the closing titles (Fable's version 2, `leaving`).
     private func showStop(_ index: Int) {
+        let stem = flight.lineupFades && leaving.indices.contains(index) ? TripFlight.fadeLook(leaving[index]).stem : 0
         (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
-                                                              standing: flight.standing(index, lift: markers[index].lift), away: isAway(index))
+                                                              standing: flight.standing(index, lift: markers[index].lift), away: isAway(index),
+                                                              stemShows: stem)
     }
 
     /// Whether stop `index`'s photo has left its stem (`FilmFrame.lineup`).
@@ -642,6 +646,11 @@ enum FilmStyle {
     static let warm = Color(red: 1.0, green: 0.80, blue: 0.52)
     static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)
     static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
+    /// The combined film's line core on the light drawn map (film review 4.12.2026, „warm-dunkler Kern, Ziel ≥ 3:1 zum
+    /// Grund“): burnt sienna, about 5.9 to 1 against the muted map's light ground (relative luminance 0.78), 3.2 to 1
+    /// still on a ground of 0.40; with Increase Contrast darker.
+    static let darkCore = UIColor(red: 0.55, green: 0.24, blue: 0.05, alpha: 1)
+    static let darkCoreIncreased = UIColor(red: 0.40, green: 0.15, blue: 0.02, alpha: 1)
     /// The light the camera rides to the first stop (Fuchs 4.12.2026: „spektakulärer“): a hot orange around a white core,
     /// so it reads on the light drawn map, over its warm buildings and on the paper (the first recording's warm light all
     /// but vanished there, Mac run 47332832496).

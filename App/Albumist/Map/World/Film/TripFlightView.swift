@@ -55,6 +55,13 @@ struct FilmRequest: Identifiable {
     /// postcard beside the line (`TripFlight.passing`, the rule `TripFlight.sidePlaces`). Only the Mac proof sets
     /// them until Fuchs picks the idea.
     var passing: Set<Int> = []
+    /// Film review 4.12.2026, probe „Gesamtfilm“: the reviewers' ideas in one film (`TripFlight.combined`): it opens on
+    /// the first place's photo, the light rides round the route to it, the line's tone changes only under photos, the
+    /// row at the end fades in in the trip's order. Only the Mac proof sets it.
+    var combined = false
+    /// The stop where the trip's longest day was (`FilmFacts.busiestDay`): the combined film says „Dein längster Tag“ in
+    /// its caption, at the high point only (test data in the Mac proof).
+    var busiestStop: Int?
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -84,7 +91,14 @@ struct FilmRequest: Identifiable {
     func shownCaptions(_ flight: TripFlight) -> [FilmPlayer.Caption] {
         guard let high = flight.highlight, captions.indices.contains(high) else { return captions }
         var shown = captions
-        shown[high].detail = FilmTexts.mostPhotos
+        guard flight.combined else {
+            shown[high].detail = FilmTexts.mostPhotos
+            return shown
+        }
+        // The combined film (film review 4.12.2026): the line about the photos, and the longest day as a second line only
+        // where it was („war hier der längste Tag: „Dein längster Tag: 87 Fotos“ als zweite Zeile“).
+        shown[high].detail = ""
+        shown[high].note = [FilmTexts.mostPhotos] + (busiestStop == high ? [FilmTexts.personal(facts)].compactMap { $0 } : [])
         return shown
     }
 
@@ -169,6 +183,7 @@ struct TripFlightView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ZStack {
@@ -186,6 +201,10 @@ struct TripFlightView: View {
                     .dynamicTypeSize(...FilmStyle.largestType)
             } else {
                 FilmTitleCard(request: request, player: player)
+            }
+            // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
+            if request.combined, request.opening == .signature, !reduceMotion, player?.flight.combined ?? true {
+                FilmColdOpenLayer(player: player)
             }
             FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
                 // Around the buttons, not only in them: their side (`@ScaledMetric`) reads the size they are given (Mac run
@@ -239,12 +258,15 @@ struct TripFlightView: View {
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
         let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
+        // The combined film's captions stand a second longer at the accessibility sizes (film review 4.12.2026).
+        let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing)
+                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
+                                    combined: combined, longerCaptions: longerCaptions)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -335,6 +357,7 @@ private struct FilmStage: View {
                 .accessibilityHidden(true)
             FilmCaption(player: player)
             FilmLegLineView(player: player)
+            FilmApproachLayer(player: player)
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
         }
     }
@@ -659,19 +682,33 @@ private struct FilmCaption: View {
         if let photo = player.photo, photo.caption > 0, player.captions.indices.contains(photo.stop) {
             let caption = player.captions[photo.stop]
             let paired = player.flight.visits.indices.contains(photo.stop) && player.flight.visits[photo.stop].pair != nil
+            let combined = player.flight.combined
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: caption.place)
-                    .font(.largeTitle.weight(.semibold))
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.6)
-                if !caption.detail.isEmpty, !(paired && typeSize.isAccessibilitySize) {
+                if combined {
+                    FilmCaptionPlace(place: caption.place, width: CGFloat(player.flight.lens.width) - 2 * Theme.Spacing.xl)
+                } else {
+                    Text(verbatim: caption.place)
+                        .font(.largeTitle.weight(.semibold))
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.6)
+                }
+                if !caption.detail.isEmpty, combined || !(paired && typeSize.isAccessibilitySize) {
+                    // The combined film: the date on one line (film review 4.12.2026, „Datum einzeilig“).
                     Text(verbatim: caption.detail)
                         .font(.body)
-                        .lineLimit(2)
+                        .lineLimit(combined ? 1 : 2)
+                        .minimumScaleFactor(combined ? 0.5 : 0.7)
+                }
+                ForEach(caption.note, id: \.self) { line in
+                    Text(verbatim: line)
+                        .font(.body)
+                        .lineLimit(3)
                         .minimumScaleFactor(0.7)
                 }
             }
-            .dynamicTypeSize(...(paired ? FilmStyle.largestType : DynamicTypeSize.accessibility5))
+            // The combined film grows with the text at every size, two photos too (film review 4.12.2026: „kein Deckel bei
+            // AX1“, Apple's larger text sizes).
+            .dynamicTypeSize(...(paired && !combined ? FilmStyle.largestType : DynamicTypeSize.accessibility5))
             .foregroundStyle(FilmStyle.warmWhite)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -682,6 +719,33 @@ private struct FilmCaption: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
         }
+    }
+}
+
+/// The combined film's place on the photo (film review 4.12.2026, „Ortsname nie mitten im Wort trennen (eigene Zeile, dort
+/// höchstens leicht verkleinern)“): as large as the caption's place, smaller only as far as its longest word needs to fit
+/// on one line of `width` points, so a long name wraps between its words, never inside one.
+private struct FilmCaptionPlace: View {
+    let place: String
+    let width: CGFloat
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 34
+
+    var body: some View {
+        Text(verbatim: place)
+            .font(.system(size: Self.fitted(place, size: size, width: width), weight: .semibold))
+            .lineLimit(3)
+            // More than three lines even so: all of it a little smaller, still never inside a word.
+            .minimumScaleFactor(0.6)
+    }
+
+    /// `size`, or smaller so the longest word of `place` takes at most `width` points (a little room kept).
+    static func fitted(_ place: String, size: CGFloat, width: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let longest = place.split(whereSeparator: \.isWhitespace)
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        let room = width * 0.97
+        return longest > room && longest > 0 ? max(size * room / longest, 1) : size
     }
 }
 

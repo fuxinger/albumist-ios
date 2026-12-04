@@ -78,7 +78,8 @@ extension TripFlight {
     /// out at the first stop; nil before and after, and in every film without the ride.
     public func rideLight(at t: Double) -> FilmRideLight? {
         guard ride, let origin = rideOrigin, let descent = openingDescent else { return nil }
-        guard t >= Self.rideFlash, t < descent.upperBound + Self.rideImpact else { return nil }
+        let flashes = paperTimes.flash
+        guard t >= flashes, t < descent.upperBound + Self.rideImpact else { return nil }
         let step = Self.rideTrail / Double(Self.rideTrailPoints)
         // Standing where the name was until the camera sets off: no trail yet.
         let trail = (1...Self.rideTrailPoints).compactMap { k -> FilmRideLight.Spot? in
@@ -86,11 +87,11 @@ extension TripFlight {
             guard then > descent.lowerBound - step else { return nil }
             return ridePlace(at: then, origin: origin, descent: descent)
         }
-        let shine = Self.ramp(t, from: Self.rideFlash, seconds: Self.rideFlashIn) * (1 - Self.ramp(t, from: descent.upperBound, seconds: Self.rideImpact))
-        let flash = 1 - Self.ramp(t, from: Self.rideFlash, seconds: Self.rideFlashSeconds)
+        let shine = Self.ramp(t, from: flashes, seconds: Self.rideFlashIn) * (1 - Self.ramp(t, from: descent.upperBound, seconds: Self.rideImpact))
+        let flash = 1 - Self.ramp(t, from: flashes, seconds: Self.rideFlashSeconds)
         let impact = Self.ramp(t, from: descent.upperBound, seconds: Self.rideImpact)
         let size = Self.rideSize + (Self.rideFlashSize - Self.rideSize) * flash + (Self.rideImpactSize - Self.rideSize) * impact
-        let age = t - Self.rideFlash
+        let age = t - flashes
         return FilmRideLight(head: ridePlace(at: t, origin: origin, descent: descent), trail: trail, light: shine, size: size,
                              origin: origin, burst: age < Self.rideBurst ? age / Self.rideBurst : nil)
     }
@@ -102,8 +103,16 @@ extension TripFlight {
         guard let first = stops.first else { return origin }
         guard t > descent.lowerBound else { return origin }
         guard t < descent.upperBound else { return FilmRideLight.Spot(coordinate: first.coordinate, height: first.height) }
-        let ahead = camera(at: min(t + Self.rideLead, descent.upperBound))
         let caught = Self.ramp(t, from: descent.lowerBound, seconds: Self.rideCatch)
+        // The combined film: along its curve around the route (`rideArc`), as far ahead as the camera will be `rideLead`
+        // later (its lead growing in as it sets off), the camera riding on it.
+        if let arc = rideArc, let sinking = descentFlight {
+            let later = min(t + Self.rideLead * caught, descent.upperBound)
+            let ahead = camera(at: later)
+            return FilmRideLight.Spot(coordinate: arc.point(sinking.spot(at: later).along),
+                                      height: origin.height + (ahead.aim - origin.height) * caught)
+        }
+        let ahead = camera(at: min(t + Self.rideLead, descent.upperBound))
         let from = origin.coordinate, to = ahead.center
         // The short way round, also across the date line.
         let east = (to.longitude - from.longitude + 540).truncatingRemainder(dividingBy: 360) - 180
@@ -112,5 +121,14 @@ extension TripFlight {
         return FilmRideLight.Spot(coordinate: GeoCoordinate(latitude: from.latitude + (to.latitude - from.latitude) * caught,
                                                             longitude: longitude),
                                   height: origin.height + (ahead.aim - origin.height) * caught)
+    }
+
+    /// The camera's flight down to the first stop in beginning A (`openingDescent`), if the film has one.
+    var descentFlight: FilmFlight? {
+        guard let descent = openingDescent else { return nil }
+        for shot in shots {
+            if case .flight(let flight) = shot.shot, flight.role == .first, abs(flight.start - descent.lowerBound) < 1e-9 { return flight }
+        }
+        return nil
     }
 }

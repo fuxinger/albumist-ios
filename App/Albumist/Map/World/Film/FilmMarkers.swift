@@ -74,8 +74,9 @@ final class FilmStopView: MKAnnotationView {
 
     /// `standing`: how wide the photo is, where its middle stands from its place and how its stem leans
     /// (`TripFlight.standing`). `away`: the photo has left its stem for the row above the closing titles (Fable's
-    /// version 2, `FilmLineupLayer`), which shows it from there; its stem goes with it.
-    func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false) {
+    /// version 2, `FilmLineupLayer`), which shows it from there; its stem goes with it, or fades as strongly as `stemShows`
+    /// (the combined film fades it with the photo, `TripFlight.lineupFades`).
+    func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false, stemShows: Double = 1) {
         dot.isHidden = marker.kind != .dot
         photo.isHidden = marker.kind != .photo || away
         photo.image = image
@@ -87,7 +88,8 @@ final class FilmStopView: MKAnnotationView {
         photo.center = CGPoint(x: place.x + CGFloat(standing.x), y: place.y + CGFloat(standing.y))
         photo.layer.cornerRadius = side / 2
         let length = CGFloat(standing.rise) - side / 2
-        stem.isHidden = marker.kind != .photo || marker.lift <= 0 || length < 1 || away
+        stem.isHidden = marker.kind != .photo || marker.lift <= 0 || length < 1 || (away && stemShows <= 0)
+        stem.alpha = CGFloat(away ? stemShows : 1)
         stem.transform = .identity
         stem.bounds = CGRect(x: 0, y: 0, width: Self.stemWidth, height: max(length, 0))
         let lean = CGFloat(standing.lean)

@@ -140,6 +140,12 @@ final class FilmLightView: UIView {
     private let feetLayer = CALayer()
     private var footLayers: [CALayer] = []
     private var isHot = false
+    /// The combined film on the light drawn map (film review 4.12.2026): the line's core warm and dark instead of warm
+    /// white, at least 3 to 1 against the ground (warm white measured 1.0 to 1.1 to 1); nil: warm white. The bright
+    /// stretch of the light run keeps its white core.
+    var darkCore: UIColor? {
+        didSet { for part in [solid, fading] { part.core(darkCore) } }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -403,7 +409,12 @@ private final class FilmLightLayers {
         layer.addSublayer(group)
     }
 
-    /// The glow's bands in `color`, each as strong as before; the core stays warm white.
+    /// The core in `color`, or warm white (nil).
+    func core(_ color: UIColor?) {
+        shapes.last?.strokeColor = (color ?? FilmStyle.warmWhiteLine).cgColor
+    }
+
+    /// The glow's bands in `color`, each as strong as before; the core stays as it is.
     func tint(_ color: UIColor) {
         guard !color.isEqual(tone) else { return }
         tone = color

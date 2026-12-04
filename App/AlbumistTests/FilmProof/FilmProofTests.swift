@@ -53,7 +53,7 @@ final class FilmProofTests: XCTestCase {
     static let magazineCaptions = [
         FilmPlayer.Caption(place: "Montepulciano", detail: "Tag 1 · Freitagabend"),
         FilmPlayer.Caption(place: "San Quirico d'Orcia", detail: "Tag 2 · Samstagmorgen"),
-        FilmPlayer.Caption(place: "Montalcino", detail: "Tag 3 · Sonntagmittag"),
+        FilmPlayer.Caption(place: "Montalcino", detail: "Tag 3 · Sonntagmorgen"),
         FilmPlayer.Caption(place: "Siena", detail: "Tag 5 · Dienstagnachmittag"),
         FilmPlayer.Caption(place: "San Gimignano", detail: "Tag 6 · Mittwochabend"),
         FilmPlayer.Caption(place: "Florenz", detail: "Tag 8 · Freitagmorgen"),

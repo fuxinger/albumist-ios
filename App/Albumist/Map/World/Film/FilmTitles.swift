@@ -187,7 +187,7 @@ struct FilmClosingTitles: View {
     var body: some View {
         if player.endCard > 0 {
             FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, rows: player.endRows,
-                        album: player.flight.ending == .lightRun, onClose: onClose, onAgain: onAgain)
+                        album: player.flight.ending == .lightRun, cover: player.lineup.finalPhoto, onClose: onClose, onAgain: onAgain)
                 .opacity(player.endCard)
         }
     }
@@ -210,6 +210,10 @@ struct FilmEndCard: View {
     /// Fable's idea 9: „Album ansehen“ over „Nochmal“ and „Fertig“. In the film demo it only shows; it opens the trip's
     /// album once A97 (Album am Filmende) is drafted and decided.
     var album = false
+    /// How fully the last photo covers the map behind it (Fable's version 2, `FilmLineup.finalPhoto`): the band then
+    /// reaches down to the screen's edge, as there is no logo of Apple's to keep free there (blind critique 4.12.2026:
+    /// a bright strip with a hard edge stayed under the band and the buttons).
+    var cover = 0.0
     let onClose: () -> Void
     let onAgain: () -> Void
     /// Where its dark band begins on the screen (`.global` points), as soon as it is laid out: the film measures a hidden
@@ -268,7 +272,7 @@ struct FilmEndCard: View {
         .padding(.top, fade)
         .padding(.bottom, FilmEndBand.ending)
         .background {
-            FilmEndBand(fade: fade, opacity: band)
+            FilmEndBand(fade: fade, opacity: band, cover: cover)
                 .ignoresSafeArea(edges: .horizontal)
                 .allowsHitTesting(false)
         }
@@ -333,8 +337,12 @@ struct FilmEndCard: View {
 /// the buttons, and fades out over its last `ending` points.
 private struct FilmEndBand: View {
     static let ending: CGFloat = Theme.Spacing.m
+    /// Below the card down past the screen's edge: the room kept free for Apple's logo, and the home indicator's.
+    static let below: CGFloat = 200
     let fade: CGFloat
     let opacity: Double
+    /// `FilmEndCard.cover`: below the card as dark as the band, as far as the last photo covers the map.
+    var cover = 0.0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -344,8 +352,15 @@ private struct FilmEndBand: View {
             }, startPoint: .top, endPoint: .bottom)
             .frame(height: fade)
             Color.black.opacity(opacity)
-            LinearGradient(colors: [.black.opacity(opacity), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(opacity), .black.opacity(opacity * cover)], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.ending)
+        }
+        .overlay(alignment: .bottom) {
+            if cover > 0 {
+                Color.black.opacity(opacity * cover)
+                    .frame(height: Self.below)
+                    .offset(y: Self.below)
+            }
         }
     }
 }

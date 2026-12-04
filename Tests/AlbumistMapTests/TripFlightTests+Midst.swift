@@ -124,7 +124,7 @@ struct TripFlightStoryTests {
                    highlight: highlight)
     }
 
-    @Test("Each flight between two photos has its line, from the photo back in its place to just before the landing")
+    @Test("Each flight between two photos has its line, once no photo runs through it, until just before the landing")
     func oneLineEachFlight() throws {
         let flight = Self.film()
         #expect(flight.legLines && flight.visits.count == Self.tuscany.count)
@@ -218,7 +218,7 @@ struct TripFlightLineupTests {
         let lastPop = try #require(flight.pops.max())
         #expect(abs(start - (lastPop + TripFlight.lineupSettle)) < 1e-9)
         for index in flight.stops.indices {
-            let leaves = start + Double(index) * TripFlight.lineupStagger
+            let leaves = start + Double(flight.lineupTurns[index]) * TripFlight.lineupStagger
             #expect(flight.frame(at: leaves - 0.01).lineup[index] == 0, "stop \(index)")
             #expect(flight.frame(at: leaves + TripFlight.lineupMove).lineup[index] == 1, "stop \(index)")
             var last = 0.0
@@ -230,6 +230,7 @@ struct TripFlightLineupTests {
         }
         #expect(flight.frame(at: start).finalPhoto == 0 && flight.frame(at: start + TripFlight.finalPhotoFade).finalPhoto == 1)
         // All of it before the film ends, and before that never.
+        #expect(flight.lineupPlaces.sorted() == Array(flight.stops.indices) && flight.lineupTurns.sorted() == Array(flight.stops.indices))
         let lastLeaves = start + Double(flight.stops.count - 1) * TripFlight.lineupStagger + TripFlight.lineupMove
         #expect(lastLeaves < flight.duration && flight.frame(at: flight.duration).lineup.allSatisfy { $0 == 1 })
         #expect(flight.frame(at: lastPop).lineup.allSatisfy { $0 == 0 })
@@ -238,10 +239,10 @@ struct TripFlightLineupTests {
         #expect(!Self.film(calm: true).lineupPhotos && Self.film(calm: true).frame(at: flight.duration).finalPhoto == 0)
     }
 
-    @Test("Six photos stand in one row above the closing titles, in the trip's order, evenly apart, inside the screen")
+    @Test("Six photos stand in one row above the closing titles, in their places from the left, evenly apart, inside the screen")
     func oneRowAboveTheTitles() throws {
         let flight = Self.film()
-        let slots = flight.stops.indices.map { flight.lineupSlot($0) }
+        let slots = flight.stops.indices.sorted { flight.lineupPlaces[$0] < flight.lineupPlaces[$1] }.map { flight.lineupSlot($0) }
         let side = try #require(slots.first?.side)
         #expect(side > 44 && side <= TripFlight.lineupSide)
         for (index, slot) in slots.enumerated() {
@@ -256,11 +257,11 @@ struct TripFlightLineupTests {
         #expect(abs(unmeasured.y + unmeasured.side / 2 + TripFlight.lineupAbove - flight.lens.height * TripFlight.finaleBand.bottom) < 1e-9)
     }
 
-    @Test("Fourteen photos stand in two rows of seven, the first seven above, none over another")
+    @Test("Fourteen photos stand in two rows of seven, the first seven places above, none over another")
     func twoRowsForManyPlaces() throws {
         let stops = (0..<14).map { TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43 + Double($0) * 0.05, longitude: 11 + Double($0) * 0.04)) }
         let flight = Self.film(stops)
-        let slots = stops.indices.map { flight.lineupSlot($0) }
+        let slots = stops.indices.sorted { flight.lineupPlaces[$0] < flight.lineupPlaces[$1] }.map { flight.lineupSlot($0) }
         let upper = slots[0].y, lower = slots[13].y
         #expect(slots[0..<7].allSatisfy { $0.y == upper } && slots[7...].allSatisfy { $0.y == lower } && upper < lower)
         #expect(abs(lower - upper - (slots[0].side + TripFlight.lineupGap)) < 1e-9)

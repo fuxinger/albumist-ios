@@ -13,11 +13,16 @@ public struct FilmLegLine: Hashable, Sendable {
 extension TripFlight {
     // MARK: Lines in the flights (Fable's idea 8) and the high point (Fable's version 2, Ort 4)
 
-    /// The line comes once the photo is back in its place and goes before the landing (Fable: „höchstens eine Zeile“ at a
-    /// time: never with the photo's caption).
-    static let legLineDelay = 0.2
+    /// The line comes once no photo lying on the map will run through it (`legLineStart`) and goes before the landing
+    /// (Fable: „höchstens eine Zeile“ at a time: never with the photo's caption) ...
     static let legLineLead = 0.6
     static let legLineFade = 0.4
+    /// ... and stands at least this long, or not at all.
+    static let legLineShortest = 2.0
+    /// Its band, in points up from the picture's lower edge (`FilmLegLineView` puts its text 40 points up, with a soft
+    /// light around it), and the room a round photo lying on the map keeps from it, for Apple's name of the place by it.
+    static let legLineBand = 20.0...90.0
+    static let legLineRoom = 10.0
 
     /// The high point (Fable's version 2: „Ort 4, der Höhepunkt: Ruhe, großes Foto, 6 s, eine Zeile „Hier hast du die meisten
     /// Fotos gemacht““; version 1: „eine Sekunde Ruhe, dann blüht das Lieblingsfoto langsamer auf und steht 6 s“): a second
@@ -30,13 +35,37 @@ extension TripFlight {
     /// two stops' photos.
     func legLine(at t: Double) -> FilmLegLine? {
         guard legLines, !calm, visits.count > 1 else { return nil }
-        for from in visits.indices.dropLast() where !jumps.contains(where: { $0.from == from }) {
-            let start = visits[from].closed + Self.legLineDelay, end = visits[from + 1].arrival - Self.legLineLead
-            guard end - start >= 2 * Self.legLineFade, t > start, t < end else { continue }
+        for from in visits.indices.dropLast() {
+            guard legLineStarts.indices.contains(from), let start = legLineStarts[from] else { continue }
+            let end = visits[from + 1].arrival - Self.legLineLead
+            guard t > start, t < end else { continue }
             let opacity = Self.ramp(t, from: start, seconds: Self.legLineFade) * (1 - Self.ramp(t, from: end - Self.legLineFade, seconds: Self.legLineFade))
             return FilmLegLine(from: from, opacity: opacity)
         }
         return nil
+    }
+
+    /// When the line in the flight from stop `leaving` may come: after the last moment a round photo lying on the map, of
+    /// a place the film has been to, is in its band (`camera`: the film's camera at a time), from the photo back in its
+    /// place on (blind critique 4.12.2026: at every departure the photo of the place left behind, with Apple's name for
+    /// the place by it, ran through the line). Nil where that leaves the line less than `legLineShortest`.
+    static func legLineStart(leaving: Int, stops: [Stop], visits: [Visit], lens: FilmLens, camera: (Double) -> FilmCamera) -> Double? {
+        guard visits.indices.contains(leaving + 1) else { return nil }
+        let first = visits[leaving].closed, end = visits[leaving + 1].arrival - legLineLead
+        let top = lens.height - legLineBand.upperBound, bottom = lens.height - legLineBand.lowerBound
+        let reach = roundSide / 2 + legLineRoom
+        var start = first
+        var t = first
+        while t < end {
+            let view = camera(t)
+            let crossing = stops.indices.prefix(leaving + 1).contains { index in
+                guard let point = lens.project(stops[index].coordinate, camera: view) else { return false }
+                return point.y + reach > top && point.y - reach < bottom && point.x + reach > 0 && point.x - reach < lens.width
+            }
+            if crossing { start = t + 1.0 / 30 }
+            t += 1.0 / 30
+        }
+        return end - start >= legLineShortest ? start : nil
     }
 
     /// A time of the photo's bloom after the landing (`PhotoBloom.times`): at the high point a second later and slower.

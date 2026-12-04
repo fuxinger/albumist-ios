@@ -185,10 +185,13 @@ extension TripFlight {
     /// is `standingSide` wide, its lower edge `stemHeight` from the place on the stem leaning `leans[index]`; springing
     /// (over 1) a little bigger and farther.
     public func standing(_ index: Int, lift: Double) -> FilmStand {
-        let rise = lift * (Self.stemHeight + standingSide / 2)
-        let lean = leans.indices.contains(index) ? leans[index] : 0
-        return FilmStand(side: Self.roundSide + (standingSide - Self.roundSide) * lift, x: rise * sin(lean), y: -rise * cos(lean),
-                         lean: lean)
+        Self.stand(side: standingSide, lean: leans.indices.contains(index) ? leans[index] : 0, lift: lift)
+    }
+
+    /// A photo `side` wide standing at `lift` on a stem leaning `lean` (`standing`).
+    static func stand(side: Double, lean: Double, lift: Double) -> FilmStand {
+        let rise = lift * (stemHeight + side / 2)
+        return FilmStand(side: roundSide + (side - roundSide) * lift, x: rise * sin(lean), y: -rise * cos(lean), lean: lean)
     }
 
     // MARK: Leaning stems

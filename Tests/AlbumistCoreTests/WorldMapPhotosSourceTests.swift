@@ -159,7 +159,13 @@ struct WorldMapFilmSourceTests {
         #expect(end.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
         #expect(end.contains("let band = contrast == .increased ? 0.85 : 0.7"))
         #expect(end.contains("let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120"))
-        #expect(end.contains(".padding(.top, fade)") && end.contains("FilmEndBand(fade: fade, opacity: band)"))
+        #expect(end.contains(".padding(.top, fade)") && end.contains("FilmEndBand(fade: fade, opacity: band, cover: cover)"))
+        // The magazine's finale (blind critique 4.12.2026): under the last photo the band reaches the screen's edge, as
+        // there is no logo of Apple's to keep free; over the map it ends above the logo as before.
+        let band = try #require(AppSource.body(of: ["private struct FilmEndBand", "var body"], in: titles))
+        #expect(band.contains(".black.opacity(opacity * cover)") && band.contains(".offset(y: Self.below)"))
+        let closing = try #require(AppSource.body(of: ["struct FilmClosingTitles", "var body"], in: titles))
+        #expect(closing.contains("cover: player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"))
         #expect(map.contains("static let largestType = DynamicTypeSize.accessibility1"))

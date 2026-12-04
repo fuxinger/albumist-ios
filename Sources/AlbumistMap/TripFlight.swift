@@ -82,6 +82,13 @@ public struct TripFlight: Sendable {
     /// photo first stands whole over its soft tone, then fills the screen (`FilmPhoto.whole`); never one of two photos,
     /// nil in the calm version and in every other film.
     public let wholeFirst: Int?
+    /// With `lineupPhotos`: each stop's place in the row, counted from the left of the upper row (`lineupOrder`); the
+    /// trip's order in every other film.
+    public let lineupPlaces: [Int]
+    /// ... and when it leaves its stem, counted from the first (`lineup(_:at:)`).
+    let lineupTurns: [Int]
+    /// With `legLines`: when the line in each flight may come (`legLineStart`), by the stop it leaves; empty otherwise.
+    let legLineStarts: [Double?]
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -212,7 +219,20 @@ public struct TripFlight: Sendable {
         let standing = plan.run.map { run in [Self.camera(plan.shots, at: run.upperBound), Self.camera(plan.shots, at: plan.duration)] }
         let side = standing.map { Self.standingSide(stops: stops, cameras: $0, lens: lens) } ?? Self.roundSide
         standingSide = side
-        leans = standing.map { Self.leans(stops: stops, side: side, cameras: $0, lens: lens) } ?? Array(repeating: 0, count: stops.count)
+        let leaning = standing.map { Self.leans(stops: stops, side: side, cameras: $0, lens: lens) } ?? Array(repeating: 0, count: stops.count)
+        leans = leaning
+        let shots = plan.shots
+        let leaving = self.lineupPhotos ? plan.pops.max().map { $0 + Self.lineupSettle } : nil
+        let order = leaving.map { t in
+            Self.lineupOrder(stops: stops, camera: Self.camera(shots, at: t), lens: lens, side: side, leans: leaning)
+        } ?? (places: Array(stops.indices), turns: Array(stops.indices))
+        lineupPlaces = order.places
+        lineupTurns = order.turns
+        let visits = plan.visits, jumps = plan.jumps
+        legLineStarts = self.legLines ? visits.indices.dropLast().map { from in
+            jumps.contains { $0.from == from } ? nil
+                : Self.legLineStart(leaving: from, stops: stops, visits: visits, lens: lens) { Self.camera(shots, at: $0) }
+        } : []
     }
 
     // MARK: What shows

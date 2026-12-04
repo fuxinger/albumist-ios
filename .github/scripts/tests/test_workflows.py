@@ -1325,6 +1325,18 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertIn("name: ui-flaky-release-smoke-attempt-${{ github.run_attempt }}", smoke)
         self.assertIn("release-smoke", [n.strip() for n in job_field(text, "flaky", "needs").split(",")])
 
+    def test_the_simulator_boots_after_the_release_build_not_beside_it(self):
+        # 4.12.2026: on the 3-core, 7 GB Mac the Release build took 7.5 and 9 minutes alone (Mac proofs 47430968826,
+        # 47431488657), 27 beside the booting simulator (Mac proof 47432657893: load 300-600, memory full), 22-29 in
+        # the seven TestFlight runs before, and over 75 in run 47415575827, where the job's limit stopped it and
+        # nothing was uploaded.
+        text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        names = [name for name, _, _ in job_steps(text, "release-smoke")]
+        build, boot = names.index("Build for testing (Release)"), names.index("Boot simulator (in the background)")
+        self.assertLess(build, boot)
+        self.assertLess(boot, names.index("Wait for the simulator"))
+        self.assertLess(names.index("Wait for the simulator"), names.index("Run UI tests"))
+
     def test_a_testflight_run_never_needs_more_than_five_macs(self):
         # Second review of C7: the account runs five Macs at once. After CI (its Mac job ends
         # before anything else starts), a TestFlight run has the UI groups (max-parallel in

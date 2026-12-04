@@ -1203,10 +1203,13 @@ final class AlbumistFlowUITests: XCTestCase {
                 // 46245906671 pulled a video 140 pt and it sprang back, as the app lost the first
                 // 23 pt and asked for more than 120. XCTest's swipeDown is far longer than that.
                 // 115 pt closes only when the whole pull counts (100 pt), and never by the old rule.
+                // The finger rests 0.3 s at the end before it lifts, as a thumb does: under load the app saw only
+                // 96 of the 115 pt when it lifted at once (Z118, UI run 47361529544: "pull began at 0,4", "ended at
+                // 0,96", XCTest stalled 32 s after the pull), so the last moves had not reached it.
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
                 let pulledAt = Date()
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 115)),
-                           withVelocity: .slow, thenHoldForDuration: 0)
+                           withVelocity: .slow, thenHoldForDuration: 0.3)
                 let closed = waitGone(close, timeout: 5)
                 print(closed ? "UI_STEP_OK pull down closes the photo" : "UI_STEP_MISSING pull down closes the photo")
                 XCTAssertTrue(closed, "Pulling the photo down 115 pt did not close it")

@@ -486,6 +486,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 4.12. Analyse: Ein zweiter Durchgang direkt nach dem ersten findet wieder dieselben häufigen Orte. Häufige Orte
+  zählen ihre Tage nach der Uhrzeit am Ort ihrer Fotos; die kennt ein erster Durchgang erst nach dem Orte-Schritt.
+  Ändert sie sich dort, erkennt er Reisen und häufige Orte noch einmal, bevor er etwas vorschlägt (Nachtlauf 3.12.,
+  Zufalls-Mediathek Seed 230, jetzt bei jedem Push geprüft).
 - 3.12. Reise-Film in den Bergen: Die Kamera landet wieder mittig auf jedem Ort. Hoch oben las die Nachführung
   ungenaue Messungen als großen Höhenfehler und verwarf danach jede richtige; jeder Ort lag dann rund 2 km neben der
   Mitte (Mac-Beweis 2.12., Lauf 46964459803). Jetzt zählt eine Messung nur nah genug am Boden, an jedem Ort zählt

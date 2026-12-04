@@ -14,6 +14,13 @@ public enum FilmOpening: Hashable, Sendable {
     /// no film made beforehand (every trip has its own route and numbers). Not in the calm film (Reduce Motion), which
     /// keeps the title card (Fable's calm beginning C is not built).
     case signature
+    /// Fable's beginning B „Mitten hinein“ (FABLE-IDEEN.md, Phase 2, Schritt 5; the beginning of Fable's version 2
+    /// „Reisemagazin“, Schritt 6; Fuchs 3.12.2026, 18:24: „Ja“): out of the bright paper the first stop's region shows,
+    /// low and tilted, the camera already gliding; the trip's name stands large over the place, anchored to the
+    /// landscape; three lines take turns at the bottom („9 Tage“, „6 Orte“, „312 Fotos“); the camera sinks under the name
+    /// to the place, where the first photo blooms (`FilmMidstFrame`). The map loads under the paper first (Fable:
+    /// „Bedingung: Die Karte ist geladen“). Not in the calm film (Reduce Motion), which keeps the title card.
+    case midst
 }
 
 /// Beginning A while the paper shows (`FilmFrame.opening`).

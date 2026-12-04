@@ -64,6 +64,12 @@ enum FilmTexts {
         factNumber(.photos, count) + " " + factWord(.photos, count)
     }
 
+    /// Beginning B's three lines, one after the other at the bottom (Fable: „Unten wechseln drei Zeilen im Takt: „9 Tage“,
+    /// „6 Orte“, „312 Fotos““).
+    static func midstLines(_ facts: FilmFacts) -> [String] {
+        [FilmFacts.Kind.days, .places, .photos].map { factNumber($0, facts.value($0)) + " " + factWord($0, facts.value($0)) }
+    }
+
     /// Beginning A's personal line (Fable's idea 7: „Dein längster Tag: 87 Fotos“), when the trip's numbers give one
     /// (`FilmFacts.busiestDay`). The count grouped like every count of photos (`photos(_:)`: „1.204 Fotos“).
     static func personal(_ facts: FilmFacts) -> String? {
@@ -101,6 +107,20 @@ enum FilmTexts {
         }
         return when.prefix(1).uppercased() + when.dropFirst() + " · " + distance
     }
+
+    /// The small line in a flight (Fable's idea 8: „Im Flug steht unten klein „Am nächsten Morgen · 84 km““, at most six
+    /// words; version 2 „Reisemagazin“: „Tag 3 · 84 km“): the next stop's day when it comes the next day, the days between
+    /// from two on („Zwei Tage später · 32 km“), the way alone on the same day or without days („14 km weiter“).
+    static func leg(days: Int?, day: Int?, meters: Double) -> String {
+        let distance = jumpDistance(meters)
+        guard let days, days > 0 else { return String(localized: "\(distance) weiter") }
+        if days == 1, let day { return String(localized: "Tag \(day)") + " · " + distance }
+        return jump(days: days, meters: meters)
+    }
+
+    /// The line at the film's high point (Fable's version 2, Ort 4: „eine Zeile „Hier hast du die meisten Fotos
+    /// gemacht““), the stop with the most photos (Fable's idea 56).
+    static var mostPhotos: String { String(localized: "Hier hast du die meisten Fotos gemacht") }
 
     /// „310 km“, from 100 on to ten (miles where the iPhone measures in miles), never broken between number and unit.
     static func jumpDistance(_ meters: Double) -> String {

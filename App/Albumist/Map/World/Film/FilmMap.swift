@@ -48,6 +48,8 @@ final class FilmMap: NSObject {
     var largestLiftStep: Double { supports.largestStep }
     var misreadLifts: Int { supports.misread }
     #endif
+    /// Whether the map is Apple's light drawn map (Fable's version 2 „Reisemagazin“): words over it are dark.
+    var isLight: Bool { view.overrideUserInterfaceStyle == .light }
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in

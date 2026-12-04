@@ -38,6 +38,10 @@ public struct FilmFrame: Sendable {
     /// The closing titles' three lines (the time, the name, the numbers), each from 0 to 1 within `endCard`: one after
     /// the other in Fable's idea 9, else all with the card.
     public var endRows: [Double] = [1, 1, 1]
+    /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmOpening.midst`).
+    public var midst: FilmMidstFrame?
+    /// The line in a flight from the trip's own days (Fable's idea 8, `FilmLegLine`).
+    public var legLine: FilmLegLine?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

@@ -70,6 +70,11 @@ public struct TripFlight: Sendable {
     public let leans: [Double]
     /// Where the closing titles' band begins, as the app measured it (`init`).
     public let titles: Double?
+    /// Fable's idea 8: a line in each flight from the trip's own days (`FilmLegLine`).
+    public let legLines: Bool
+    /// The stop of the film's high point (Fable's version 2: „Ort 4, der Höhepunkt“): a second of calm, the photo slower
+    /// and 6 s on the whole screen; nil in every other film.
+    public let highlight: Int?
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -119,13 +124,18 @@ public struct TripFlight: Sendable {
 
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
     /// card; Fable's idea 9 keeps the whole trip above it (`standingBand`). Nil: as low as Build 58's trip.
+    /// `legLines`: a line in each flight from the trip's own days (Fable's idea 8, `FilmLegLine`); `highlight`: the stop
+    /// of the film's high point (Fable's version 2, Ort 4). Neither in the calm version.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
-                titles: Double? = nil) {
+                titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
         self.titles = titles
+        self.legLines = legLines && !calm
+        let highlight = calm ? nil : highlight.flatMap { stops.indices.contains($0) ? $0 : nil }
+        self.highlight = highlight
         self.bloom = bloom
         self.pairs = calm ? [:] : pairs.filter { stops.indices.contains($0.key) }
         // Beginning A draws the route through the stops, seen from straight above (`overview`), and sinks to the first
@@ -134,10 +144,12 @@ public struct TripFlight: Sendable {
         let line = FilmRoute(stops.map(\.coordinate))
         let overview = calm || opening != .signature ? nil : Self.overview(stops: stops, route: line, lens: lens)
         let paper = overview.flatMap { Self.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
-        self.opening = paper == nil ? .titleCard : opening
+        // Beginning B starts in the middle of the trip's first place, never from home either.
+        let midst = opening == .midst && !calm && !stops.isEmpty
+        self.opening = paper != nil ? opening : midst ? .midst : .titleCard
         paperRoute = paper
         paperCamera = paper == nil ? nil : overview
-        let kept = paper != nil ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
+        let kept = paper != nil || midst ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)
         if let kept { points = [kept] + points + [kept] }
@@ -149,7 +161,7 @@ public struct TripFlight: Sendable {
         func planned(_ band: Band?) -> Plan {
             calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
                 : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
-                            overview: paper == nil ? nil : overview, ending: ends, band: band)
+                            overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight)
         }
         let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
         var plan = planned(band)
@@ -208,11 +220,12 @@ public struct TripFlight: Sendable {
         let line = jump.map { FilmJumpLine(jump: $0, opacity: jumps[$0].line(at: t)) }
         return FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
-                     title: opening == .signature ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
+                     title: opening != .titleCard ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
                      endCard: Self.ramp(t, from: endCardTime, seconds: ending == .lightRun ? Self.endRowFade : Self.endCardFade),
                      endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
                      veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t),
-                     opening: openingFrame(at: t), run: run(at: t), endRows: endRows(at: t))
+                     opening: openingFrame(at: t), run: run(at: t), endRows: endRows(at: t), midst: midstFrame(at: t, camera: camera),
+                     legLine: legLine(at: t))
     }
 
     /// The part of the film `time` lies in, for the measurement of how smoothly each part played.
@@ -318,7 +331,7 @@ public struct TripFlight: Sendable {
     }
 
     /// The dark cover at the start: none under beginning A's paper.
-    func cover(at t: Double) -> Double { opening == .signature ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.coverFade) }
+    func cover(at t: Double) -> Double { opening != .titleCard ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.coverFade) }
 
     func houseOpacity(_ camera: FilmCamera) -> Double {
         guard home != nil else { return 0 }

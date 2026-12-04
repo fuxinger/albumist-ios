@@ -106,7 +106,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,"))
-        #expect(view.contains("bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles)"))
+        #expect(view.contains("bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,"))
         // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is
         // worked out (blind critique 3.12.2026, finding 1).
         #expect(view.contains(".task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }"))
@@ -183,6 +183,46 @@ struct WorldMapFilmSourceTests {
         // 47196972110 at the largest text: about 125 points, over beginning A's top line).
         #expect(view.filter { !$0.isWhitespace }.contains("FilmControls(player:player,pausedEarly:pausedEarly!=nil,onEarlyPause:pauseEarly,"
                                                            + "onClose:close).dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
+    }
+
+    /// Fable's beginning B „Mitten hinein“ (version 2 „Reisemagazin“): VoiceOver hears the trip's name, time and numbers
+    /// as one, the words grow only up to the film's largest size (set where the card is shown, so its `@ScaledMetric`
+    /// reads it), they are darker with Increase Contrast, and with Reduce Motion the title card shows instead.
+    @Test func beginningBSpeaksAndStaysReadable() throws {
+        let midst = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMidstCard.swift"))
+        let card = try #require(AppSource.body(of: ["struct FilmMidstCard", "var body"], in: midst))
+        #expect(card.contains(".accessibilityElement(children: .ignore)") && card.contains(".allowsHitTesting(false)"))
+        #expect(card.contains("FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)"))
+        #expect(card.contains("increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
+        let squeezed = view.filter { !$0.isWhitespace }
+        #expect(squeezed.contains("elseifrequest.opening==.midst,!reduceMotion,(player?.flight.opening??.midst)==.midst{"
+                                  + "FilmMidstCard(request:request,player:player).dynamicTypeSize(...FilmStyle.largestType)"))
+    }
+
+    /// Fable's version 2 „Reisemagazin“ (idea 8: „Im Flug steht unten klein …“; „VoiceOver spricht dieselbe Zeile“): the
+    /// line in a flight is worded from the trip's own days and way, VoiceOver hears it, and it keeps readable with larger
+    /// text and increased contrast; at the high point the caption says why it is one.
+    @Test func theFlightLinesSpeakAndStayReadable() throws {
+        let texts = AppSource.code(try AppSource.read("App/Albumist/Map/World/FilmTexts.swift"), keepStrings: true)
+        let leg = try #require(AppSource.body(of: "static func leg(days: Int?, day: Int?, meters: Double)", in: texts)).filter { !$0.isWhitespace }
+        #expect(leg.contains("guardletdays,days>0else{returnString(localized:\"\\(distance)weiter\")}"))
+        #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
+        #expect(leg.contains("returnjump(days:days,meters:meters)"))
+        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight)"))
+        #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
+        #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
+        #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
+        let line = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLegLineView.swift"))
+        let body = try #require(AppSource.body(of: ["struct FilmLegLineView", "var body"], in: line))
+        #expect(body.contains(".accessibilityHidden(true)") && body.contains(".allowsHitTesting(false)"))
+        #expect(body.contains(".dynamicTypeSize(...FilmStyle.largestType)") && body.contains(".lineLimit(1)"))
+        #expect(body.contains("increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk"))
+        let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
+        let speak = try #require(AppSource.body(of: "fileprivate func speakLeg", in: player))
+        #expect(speak.contains("UIAccessibility.post(notification: .announcement, argument: legWords[line.from])"))
+        #expect(player.contains("speakLeg(frame.legLine)"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when

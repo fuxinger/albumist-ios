@@ -200,11 +200,11 @@ extension TripFlight {
     /// paper; else it starts under the title card.
     /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles,
-                     band: Band? = nil) -> Plan {
+                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
+                     band: Band? = nil, highlight: Int? = nil) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  ending: ending, band: band)
+                                  midst: midst, ending: ending, band: band, highlight: highlight)
         return planner.run()
     }
 
@@ -313,6 +313,10 @@ struct FilmPlanner {
     let pairs: [Int: PhotoPair]
     /// Beginning A's view over the whole route (`FilmOpening.signature`), if the film begins so.
     let overview: FilmCamera?
+    /// Whether the film begins in the middle of its first place (beginning B, `FilmOpening.midst`).
+    let midst: Bool
+    /// The stop of the film's high point (`TripFlight.highlight`), if any.
+    let highlight: Int?
     /// How the film ends (`FilmEnding`).
     let ending: FilmEnding
     var plan: TripFlight.Plan
@@ -321,7 +325,8 @@ struct FilmPlanner {
     var lastTurn: Double?
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, ending: FilmEnding = .closingTitles, band: Film.Band? = nil) {
+         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
+         band: Film.Band? = nil, highlight: Int? = nil) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -329,23 +334,26 @@ struct FilmPlanner {
         self.bloom = bloom
         self.pairs = pairs
         self.overview = overview
+        self.midst = midst && overview == nil
+        self.highlight = highlight
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
         // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
         finale = Film.finaleView(stops: stops, home: home, lens: lens,
                                  band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand))
         jumpingLegs = Film.jumpingLegs(stops)
-        plan = TripFlight.Plan(start: overview == nil ? -Film.coverSeconds : -Film.paperSeconds, duration: 0, reveals: [0], preloads: [],
-                               visits: [], shots: [], lines: [], endCard: 0, endButtons: 0)
+        let start = overview != nil ? -Film.paperSeconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
+        plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
+                               endButtons: 0)
     }
 
     mutating func run() -> TripFlight.Plan {
-        let first = overview.map { descent(from: $0) } ?? home.map { homeFlight(from: $0) } ?? approach()
+        let first = overview.map { descent(from: $0) } ?? (midst ? midstFlight() : nil) ?? home.map { homeFlight(from: $0) } ?? approach()
         // Under the title card (or beginning A's paper) the hidden map visits the first flight's views and then shows its
-        // start.
+        // start; beginning B's flight sets off under the paper, so the views from where it is as the map shows (the film's 0).
         plan.shots = [TimedShot(start: plan.start, shot: .still(first.camera(at: first.start))),
                       TimedShot(start: first.start, shot: .flight(first))]
-        plan.preloads = [FilmPreload(start: plan.start, reveal: 0, views: Film.preloadViews(first))]
+        plan.preloads = [FilmPreload(start: plan.start, reveal: 0, views: Film.preloadViews(first, from: max(first.start, 0)))]
         if overview != nil { plan.descent = first.start...first.end }
         var arriving = first
         // Beginning A: the first stop's dot stays from the paper on (`TripFlight.openingLine`).
@@ -444,17 +452,20 @@ struct FilmPlanner {
         let stop = stops[index]
         let arrival = arriving.end
         let pair = pairs[index]
+        // The high point (Fable's version 2, Ort 4): a second of calm, the photo slower, 6 s on the whole screen.
+        let high = index == highlight
         let times = bloom.times
-        let growing = arrival + times.growing, full = arrival + times.full
+        let open = Film.bloomTime(times.open, highlight: high), standing = Film.bloomTime(times.standing, highlight: high)
+        let growing = arrival + Film.bloomTime(times.growing, highlight: high), full = arrival + Film.bloomTime(times.full, highlight: high)
         // Two photos (Fable's idea 5): the first alone 2.2 s, the second glides in until 3.0 s, both stand until 5.5 s, then
         // the second goes back, the first 0.4 s later.
-        let fall = full + (pair == nil ? Film.photoSeconds(stops: stops.count) : PhotoPair.bothUntil)
+        let fall = full + (pair != nil ? PhotoPair.bothUntil : high ? Film.highlightSeconds : Film.photoSeconds(stops: stops.count))
         let shrink = fall + (pair == nil ? 0 : PhotoPair.fallGap)
         let slide = pair == nil ? shrink : full + PhotoPair.slideStart, slid = pair == nil ? shrink : full + PhotoPair.slideEnd
         // The map is dark once the photo has grown to `growthAtLogo`, in its last growth to the whole screen.
         let before = bloom.growthBeforeLastBeat
         let atLogo = Film.inverse(FlightPace.smootherstep, (Film.growthAtLogo - before) / (1 - before))
-        let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: arrival + times.open, standing: arrival + times.standing, growing: growing,
+        let visit = TripFlight.Visit(dot: dot, arrival: arrival, open: arrival + open, standing: arrival + standing, growing: growing,
                                      full: full, shrink: shrink, closed: shrink + Film.photoShrink, dark: growing + (full - growing) * atLogo,
                                      light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo),
                                      pair: pair, slide: slide, slid: slid, fall: fall)

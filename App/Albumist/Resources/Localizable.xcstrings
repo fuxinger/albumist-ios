@@ -17091,6 +17091,26 @@
         }
       }
     },
+    "%@ weiter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on"
+          }
+        }
+      }
+    },
+    "Hier hast du die meisten Fotos gemacht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You took the most photos here"
+          }
+        }
+      }
+    },
     "Album ansehen" : {
       "localizations" : {
         "en" : {

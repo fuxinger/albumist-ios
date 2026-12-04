@@ -41,6 +41,19 @@ final class FilmProofTests: XCTestCase {
         FilmPlayer.Caption(place: "San Gimignano", detail: "Tag 6 · 17. September"),
         FilmPlayer.Caption(place: "Florenz", detail: "Tag 8 · 19. September"),
     ]
+    /// Each place's day of the trip, as in its caption.
+    static let days: [Int?] = [1, 2, 3, 5, 6, 8]
+    /// Fable's version 2 „Reisemagazin“: the captions in a magazine's tone („Bildtext „Tag 1 · Freitagabend““; 12 September
+    /// 2025 was a Friday), set by hand here. Siena, the high point, shows the line about its photos instead
+    /// (`FilmRequest.shownCaptions`).
+    static let magazineCaptions = [
+        FilmPlayer.Caption(place: "Montepulciano", detail: "Tag 1 · Freitagabend"),
+        FilmPlayer.Caption(place: "San Quirico d'Orcia", detail: "Tag 2 · Samstagmorgen"),
+        FilmPlayer.Caption(place: "Montalcino", detail: "Tag 3 · Sonntagmittag"),
+        FilmPlayer.Caption(place: "Siena", detail: "Tag 5 · Dienstagnachmittag"),
+        FilmPlayer.Caption(place: "San Gimignano", detail: "Tag 6 · Mittwochabend"),
+        FilmPlayer.Caption(place: "Florenz", detail: "Tag 8 · Freitagmorgen"),
+    ]
 
     /// The first film after the app starts loses about ten seconds of the recording soon after its start (runs 47075694637
     /// and 47149867768: the simulator's screen stood still while the film went on, the first time it drew the 3D map near
@@ -120,6 +133,21 @@ final class FilmProofTests: XCTestCase {
     /// 3.12.2026: the place and its day would run over the lower photo); the caption keeps under it (`FilmCaption`).
     func testTwoPhotosLargestText() async throws {
         try await playTwoPhotos(label: "zwei-fotos-groesste-schrift", typeSize: .accessibility5)
+    }
+
+    /// Fable's version 2 „Reisemagazin“ (Schritt 6; Fuchs 3.12.2026, 18:24: „Ja“) as its own film, built step by step:
+    /// Apple's drawn map, muted and light; beginning B „Mitten hinein“; the photos in two beats; at San Quirico two
+    /// landscape photos one above the other („Ort 2: zwei Querformat-Fotos übereinander, versetzt“); a small line in each
+    /// flight from the trip's days and way („Tag 3 · 10 km“); Siena as the high point („Ruhe, großes Foto, 6 s, eine Zeile
+    /// „Hier hast du die meisten Fotos gemacht““); the light run at the end (`reisemagazin/PLAN.md` in the film demo's
+    /// folder says what comes next).
+    func testMagazine() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        let first = try XCTUnwrap(Self.photo(named: Self.photoNames[1])), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        let pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        try await playSlowly(label: "reisemagazin", bloom: .twoBeats, pairs: pairs, givenSeconds: [1: second], opening: .midst,
+                             ending: .lightRun, story: true)
     }
 
     private func playTwoPhotos(label: String, typeSize: DynamicTypeSize? = nil) async throws {
@@ -295,16 +323,19 @@ final class FilmProofTests: XCTestCase {
 
     private func playSlowly(label: String, bloom: PhotoBloom = .build58, pairs: [Int: PhotoPair] = [:],
                             givenSeconds: [Int: UIImage] = [:], opening: FilmOpening = .titleCard,
-                            ending: FilmEnding = .closingTitles, typeSize: DynamicTypeSize? = nil) async throws {
+                            ending: FilmEnding = .closingTitles, typeSize: DynamicTypeSize? = nil, story: Bool = false) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: nil,
-                                  captions: Self.captions, given: photos)
+                                  captions: story ? Self.magazineCaptions : Self.captions, given: photos, days: story ? Self.days : [])
         request.bloom = bloom
         request.pairs = pairs
         request.givenSeconds = givenSeconds
         request.opening = opening
         request.ending = ending
+        // Fable's version 2 beyond its beginning: the lines in the flights and the high point at Siena (`story`).
+        request.legLines = story
+        request.highlight = story ? 3 : nil
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true, typeSize: typeSize)

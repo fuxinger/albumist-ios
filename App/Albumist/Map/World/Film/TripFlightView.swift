@@ -35,14 +35,40 @@ struct FilmRequest: Identifiable {
     var opening: FilmOpening = .titleCard
     /// How it ends (`FilmEnding`): Build 58's closing titles until Fuchs picks Fable's idea 9.
     var ending: FilmEnding = .closingTitles
+    /// Fable's version 2 „Reisemagazin“ beyond its beginning: a small line in each flight (idea 8, `TripFlight.legLine`),
+    /// and the high point at the stop with the most photos (idea 56, `TripFlight.highlight`). Off until Fuchs picks
+    /// version 2; the Mac proof sets the high point by hand.
+    var legLines = false
+    var highlight: Int?
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
-        flight.jumps.map { jump in
-            let gap: Int? = if days.indices.contains(jump.from), days.indices.contains(jump.to), let from = days[jump.from],
-                               let to = days[jump.to] { to - from } else { nil }
-            return FilmTexts.jump(days: gap, meters: jump.meters)
+        flight.jumps.map { FilmTexts.jump(days: gap(from: $0.from, to: $0.to), meters: $0.meters) }
+    }
+
+    /// The line in each flight (`FilmTexts.leg`), by the stop the flight leaves; none without lines.
+    func legWords(_ flight: TripFlight) -> [String] {
+        guard flight.legLines else { return [] }
+        return flight.stops.indices.dropLast().map { from in
+            let day = days.indices.contains(from + 1) ? days[from + 1] : nil
+            return FilmTexts.leg(days: gap(from: from, to: from + 1), day: day,
+                                 meters: GeoMath.distance(flight.stops[from].coordinate, flight.stops[from + 1].coordinate))
         }
+    }
+
+    /// The captions as the film shows them: at the high point the line „Hier hast du die meisten Fotos gemacht“ instead
+    /// of the day (Fable's version 2, Ort 4).
+    func shownCaptions(_ flight: TripFlight) -> [FilmPlayer.Caption] {
+        guard let high = flight.highlight, captions.indices.contains(high) else { return captions }
+        var shown = captions
+        shown[high].detail = FilmTexts.mostPhotos
+        return shown
+    }
+
+    /// The days from one stop to another (`days`), nil where a stop's day is not known.
+    private func gap(from: Int, to: Int) -> Int? {
+        guard days.indices.contains(from), days.indices.contains(to), let first = days[from], let last = days[to] else { return nil }
+        return last - first
     }
 
     init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
@@ -128,9 +154,13 @@ struct TripFlightView: View {
                 FilmStage(player: player, onClose: close, onAgain: again)
             }
             // From the tap on, before the film is worked out: the trip while the map loads under it. Beginning A's paper
-            // instead (Fable's idea 7), unless Reduce Motion or the film keeps the title card (`TripFlight.opening`).
+            // instead (Fable's idea 7), or beginning B's (Fable's „Mitten hinein“), unless Reduce Motion or the film keeps
+            // the title card (`TripFlight.opening`).
             if request.opening == .signature, !reduceMotion, (player?.flight.opening ?? .signature) == .signature {
                 FilmOpeningCard(request: request, player: player)
+            } else if request.opening == .midst, !reduceMotion, (player?.flight.opening ?? .midst) == .midst {
+                FilmMidstCard(request: request, player: player)
+                    .dynamicTypeSize(...FilmStyle.largestType)
             } else {
                 FilmTitleCard(request: request, player: player)
             }
@@ -183,12 +213,13 @@ struct TripFlightView: View {
         }
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
-        let opening = request.opening, ending = request.ending
+        let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles)
+                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
+                                    highlight: highlight)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -196,7 +227,7 @@ struct TripFlightView: View {
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, secondIDs: request.seconds,
                                     givenSeconds: request.givenSeconds)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
-                              captions: request.captions, jumpWords: request.jumpWords(flight),
+                              captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
         #if DEBUG
         made.log = log
@@ -273,6 +304,7 @@ private struct FilmStage: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             FilmCaption(player: player)
+            FilmLegLineView(player: player)
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
         }
     }

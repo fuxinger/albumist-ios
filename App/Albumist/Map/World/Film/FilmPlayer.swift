@@ -34,6 +34,8 @@ final class FilmPlayer {
     let captions: [Caption]
     /// The line in each time jump's veil (`FilmTexts.jump`), by jump.
     let jumpWords: [String]
+    /// The small line in each flight (Fable's idea 8, `FilmTexts.leg`), by the stop it leaves; none without lines.
+    let legWords: [String]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
 
@@ -54,11 +56,15 @@ final class FilmPlayer {
     /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
     private(set) var veil = 0.0
     private(set) var jumpLine: FilmJumpLine?
+    /// The small line in a flight while it shows (`FilmFrame.legLine`).
+    private(set) var legLine: FilmLegLine?
     /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
     /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
     /// `FilmPaperGlide`).
     private(set) var opening: FilmOpeningFrame?
     private(set) var paperRoute: FilmPaperRoute?
+    /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmFrame.midst`).
+    private(set) var midst: FilmMidstFrame?
     @ObservationIgnored private var paperGlide = FilmPaperGlide()
     private(set) var isRunning = true
     private(set) var isFinished = false
@@ -76,6 +82,7 @@ final class FilmPlayer {
     @ObservationIgnored private var nextVisit = -1
     @ObservationIgnored private var announced = -1
     @ObservationIgnored private var announcedJump = -1
+    @ObservationIgnored private var announcedLeg = -1
     @ObservationIgnored private var recorded = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
     @ObservationIgnored private var landedStop = -1
@@ -90,7 +97,7 @@ final class FilmPlayer {
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
-                                              pops: 0, fade: false)
+                                              pops: 0, fade: false, leg: -1)
     /// Beginning A: where the paper's line lay as last noted (`FILM_PAPER_PLACED`, `FILM_PAPER_MOVED`).
     @ObservationIgnored private var loggedPaper: FilmPaperRoute?
     /// Beginning A: the farthest a stop on the paper's line lay from the map's while the paper went (`FILM_OPENING_FADE`).
@@ -111,13 +118,14 @@ final class FilmPlayer {
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
     /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`).
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
-         pictures: FilmPictures, size: CGSize, titleSince: Double) {
+         legWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double) {
         self.title = title
         self.when = when
         self.facts = facts
         self.flight = flight
         self.captions = captions
         self.jumpWords = jumpWords
+        self.legWords = legWords
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size)
         playback = FilmPlayback(flight, titleSince: titleSince)
@@ -272,6 +280,7 @@ final class FilmPlayer {
                            jump.from, jump.to, jump.meters / 1_000, jump.start, jump.cut, jump.reveal, jump.end,
                            jumpWords.indices.contains(index) ? jumpWords[index] : "-"))
             }
+            for (from, words) in legWords.enumerated() { log("FILM_LEG from=\(from) words=\(words)") }
         }
         // Beginning A: how long the light took to draw the route (Fable's 2 s; slower while the map still loads).
         if let window = flight.drawingWindow {
@@ -282,6 +291,10 @@ final class FilmPlayer {
             }
         }
         notePlaces(frame, time: time, t: t, log: log)
+        if let line = frame.legLine, line.opacity > 0.5, line.from != logged.leg {
+            logged.leg = line.from
+            log("FILM_LEGLINE t=\(t) from=\(line.from)")
+        }
         if let line = frame.jumpLine, line.jump != logged.jump {
             logged.jump = line.jump
             log(String(format: "FILM_VEIL t=%@ jump=%ld soft=%d", t, line.jump,
@@ -386,12 +399,15 @@ final class FilmPlayer {
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
         if veil != frame.veil { veil = frame.veil }
         if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
+        if legLine != frame.legLine { legLine = frame.legLine }
         if opening != frame.opening { opening = frame.opening }
+        if midst != frame.midst { midst = frame.midst }
         if frame.opening != nil, let route = map.paperRoute ?? flight.paperRoute {
             let shown = paperGlide.route(to: route, now: screenTime ?? 0)
             if shown != paperRoute { paperRoute = shown }
         }
         speakJump(frame.jumpLine)
+        speakLeg(frame.legLine)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
@@ -425,32 +441,6 @@ final class FilmPlayer {
         return (photo, second?.stop == stop ? second : nil)
     }
 
-    /// The app's memory at its largest while the film plays, twice a second (Fable's test for idea 5: two large photos
-    /// and the next one's at a time; „Speicherspitze im Diagnosebericht“).
-    private func measureMemory() {
-        let now = playback.time
-        guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
-        memoryMeasured = now
-        if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
-    }
-
-    /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
-    private func keepPictures() {
-        let time = playback.time
-        let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
-        guard next != nextVisit else { return }
-        nextVisit = next
-        pictures.keep([next, next + 1])
-    }
-
-    /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).
-    private func speakJump(_ line: FilmJumpLine?) {
-        guard let line, line.opacity > 0.5, line.jump != announcedJump, jumpWords.indices.contains(line.jump) else { return }
-        announcedJump = line.jump
-        guard UIAccessibility.isVoiceOverRunning else { return }
-        UIAccessibility.post(notification: .announcement, argument: jumpWords[line.jump])
-    }
-
     /// VoiceOver says the place and day when its photo fills the screen.
     private func announce(_ photo: FilmPhoto?) {
         guard let photo, photo.caption > 0.5, photo.stop != announced, captions.indices.contains(photo.stop) else { return }
@@ -461,6 +451,40 @@ final class FilmPlayer {
 }
 
 extension FilmPlayer {
+    /// VoiceOver says the line of a time jump's veil once it shows („Zwei Tage später · 310 km“).
+    fileprivate func speakJump(_ line: FilmJumpLine?) {
+        guard let line, line.opacity > 0.5, line.jump != announcedJump, jumpWords.indices.contains(line.jump) else { return }
+        announcedJump = line.jump
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: jumpWords[line.jump])
+    }
+
+    /// VoiceOver says the small line in a flight once it shows (Fable's idea 8: „VoiceOver spricht dieselbe Zeile“).
+    fileprivate func speakLeg(_ line: FilmLegLine?) {
+        guard let line, line.opacity > 0.5, line.from != announcedLeg, legWords.indices.contains(line.from) else { return }
+        announcedLeg = line.from
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: legWords[line.from])
+    }
+
+    /// The app's memory at its largest while the film plays, twice a second (Fable's test for idea 5: two large photos
+    /// and the next one's at a time; „Speicherspitze im Diagnosebericht“).
+    fileprivate func measureMemory() {
+        let now = playback.time
+        guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
+        memoryMeasured = now
+        if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
+    }
+
+    /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
+    fileprivate func keepPictures() {
+        let time = playback.time
+        let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
+        guard next != nextVisit else { return }
+        nextVisit = next
+        pictures.keep([next, next + 1])
+    }
+
     /// The photo grows out of its marker and goes back into it, where the map draws it. Growing, it starts at the middle,
     /// where the camera put the stop, while the map draws the marker far from it (`FilmPhoto.growthOrigin`). The report
     /// notes where each photo began and its largest step (`FilmMeasurement`).

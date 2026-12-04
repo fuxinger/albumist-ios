@@ -1334,9 +1334,10 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   neu, und sie wird neu geprüft.
 - **Grundlinie (4.12.2026, Xcode 27.2):** in der App zwei Warnungen, beide in
   `App/Albumist/Platform/SystemServices.swift` (`CLGeocoder` und `reverseGeocodeLocation`, mit Grund A79 in der
-  Liste), in den Paketen keine, UI_BASELINE. Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus noch die
-  Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus Apples
-  eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste).
+  Liste), in den Paketen und den UI-Tests keine (Rauchtest von PR #97, UI-Lauf 47351820038:
+  `DEPRECATED_COUNT 2 known 2 new 0`, der Schritt rund 1 s). Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus
+  noch die Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus
+  Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 

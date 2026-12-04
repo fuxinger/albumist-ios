@@ -27,7 +27,7 @@ on:
         description: Two recordings of the film demo at once on its branch, each in its own lane (a, b)
         default: 'a'
       role:
-        description: The simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro)
+        description: The simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro, small = a new iPhone SE)
         default: 'default'
 
 permissions:
@@ -77,7 +77,12 @@ jobs:
       - name: Pick simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          if [ "$ROLE" = small ]; then
+            # Film review 4.12.2026: the small iPhone (SE, 375 points), created as the accessibility tests create it.
+            UDID=$(python3 .github/scripts/ui_tests.py pick --device se)
+          else
+            UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Build, record and run the proof

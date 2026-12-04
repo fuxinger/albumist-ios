@@ -37,6 +37,8 @@ final class FilmPictures {
     @ObservationIgnored let pairs: [Int: PhotoPair]
     /// The stop whose photo stands whole first (Fable's version 2, Ort 1, `TripFlight.wholeFirst`): its whole photo too.
     @ObservationIgnored let wholeFirst: Int?
+    /// The side places the film passes (probe „Streiflicht“, `TripFlight.passing`): their whole photo too, for the postcard.
+    @ObservationIgnored let passing: Set<Int>
     @ObservationIgnored let secondIDs: [Int: AssetID]
     @ObservationIgnored let givenSeconds: [Int: UIImage]
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
@@ -70,8 +72,9 @@ final class FilmPictures {
     nonisolated static let roundSide: CGFloat = 34
 
     init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:], wholeFirst: Int? = nil,
-         secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:]) {
+         secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:], passing: Set<Int> = []) {
         self.ids = ids
+        self.passing = passing
         self.pixels = pixels
         self.given = given
         self.pairs = pairs
@@ -194,7 +197,7 @@ final class FilmPictures {
         asked += 1
         if isSharp { sharp += 1 }
         let pixels = pixels
-        let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst ? wholePixels : nil
+        let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil
         let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels, whole: longest) }.value
         loads[stop] = nil
         guard !Task.isCancelled else { return }

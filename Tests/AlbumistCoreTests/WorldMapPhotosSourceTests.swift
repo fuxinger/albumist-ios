@@ -230,7 +230,7 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride)"))
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -277,8 +277,14 @@ struct WorldMapFilmSourceTests {
         #expect(player.contains("pictures.keep(next == flight.visits.count && flight.lineupPhotos ? [next - 1] : [next, next + 1])"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
-        #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmLineupLayer(player:player)FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride)"))
+        #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
+                              + "FilmLineupLayer(player:player)FilmStyle.cover"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing)"))
+        // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
+        let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
+        let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))
+        #expect(card.contains(".accessibilityHidden(true)") && card.contains(".allowsHitTesting(false)"))
+        #expect(player.contains("UIAccessibility.post(notification: .announcement, argument: postcardWords[card.stop])"))
         let layer = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLineupLayer.swift"))
         for name in ["struct FilmLineupLayer", "struct FilmFinalPhotoLayer"] {
             let body = try #require(AppSource.body(of: [name, "var body"], in: layer))
@@ -291,7 +297,7 @@ struct WorldMapFilmSourceTests {
     /// filling the screen it is every other photo again; only where the film asks for it.
     @Test func theFirstPhotoStandsWholeFirst() throws {
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
-        #expect(pictures.contains("let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst ? wholePixels : nil"))
+        #expect(pictures.contains("let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let layer = try #require(AppSource.body(of: ["private struct FilmPhotoLayer", "var body"], in: view)).filter { !$0.isWhitespace }
         #expect(layer.contains("}elseifphoto.whole>0,letwhole=player.pictures.whole[photo.stop]{wholeFirst(photo,whole:whole,screen:proxy.size)}"

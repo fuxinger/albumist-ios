@@ -125,6 +125,12 @@ enum FilmTexts {
     /// gemacht““), the stop with the most photos (Fable's idea 56).
     static var mostPhotos: String { String(localized: "Hier hast du die meisten Fotos gemacht") }
 
+    /// The words under a side place's postcard (film review 4.12.2026, probe „Streiflicht“: „Montalcino · Tag 3“): the
+    /// place and its day of the trip, the place alone without one.
+    static func postcard(place: String, day: Int?) -> String {
+        day.map { place + " · " + String(localized: "Tag \($0)") } ?? place
+    }
+
     /// „310 km“, from 100 on to ten (miles where the iPhone measures in miles), never broken between number and unit.
     static func jumpDistance(_ meters: Double) -> String {
         let miles = Locale.current.measurementSystem == .us

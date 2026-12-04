@@ -48,6 +48,8 @@ public struct FilmFrame: Sendable {
     public var finalPhoto = 0.0
     /// The light the camera rides from the trip's name to the first stop (Fuchs 4.12.2026, `TripFlight.ride`).
     public var ride: FilmRideLight?
+    /// A side place's postcard while the camera passes it (film review 4.12.2026, probe „Streiflicht“, `FilmPostcard`).
+    public var postcard: FilmPostcard?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

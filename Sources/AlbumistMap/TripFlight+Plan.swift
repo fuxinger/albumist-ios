@@ -196,6 +196,8 @@ extension TripFlight {
         /// Fable's idea 9 (`FilmEnding.lightRun`): when the light runs along the line, and reaches each stop.
         var run: ClosedRange<Double>?
         var pops: [Double] = []
+        /// The side places passed (`TripFlight.passing`), each with the side its postcard stands on.
+        var passLeft: [Int: Bool] = [:]
     }
 
     // MARK: The film
@@ -205,10 +207,11 @@ extension TripFlight {
     /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
                      pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false) -> Plan {
+                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = []) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride)
+                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride,
+                                  passing: passing)
         return planner.run()
     }
 
@@ -325,6 +328,10 @@ struct FilmPlanner {
     let wholeFirst: Int?
     /// Whether the camera rides a light to the first stop (Fuchs 4.12.2026, `TripFlight.ride`).
     let ride: Bool
+    /// The side places the camera passes, by stop (`TripFlight.passing`, `FilmPass`) ...
+    let passes: [Int: FilmPass]
+    /// ... and the flight on from the one it flies to now, planned with the flight in to it.
+    var passOnward: FilmFlight?
     /// How the film ends (`FilmEnding`).
     let ending: FilmEnding
     var plan: TripFlight.Plan
@@ -334,7 +341,7 @@ struct FilmPlanner {
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
          pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-         band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false) {
+         band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = []) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -352,10 +359,13 @@ struct FilmPlanner {
         finale = Film.finaleView(stops: stops, home: home, lens: lens,
                                  band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand))
         jumpingLegs = Film.jumpingLegs(stops)
+        passes = Self.passes(passing, stops: stops, landingWidth: Film.landingDistance * FilmLens.extentPerDistance, pairs: pairs,
+                             highlight: highlight, wholeFirst: wholeFirst)
         let paper = self.ride ? Film.PaperTimes.ride.seconds : Film.paperSeconds
         let start = overview != nil ? -paper : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
         plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
                                endButtons: 0)
+        plan.passLeft = passes.mapValues(\.left)
     }
 
     mutating func run() -> TripFlight.Plan {
@@ -370,7 +380,12 @@ struct FilmPlanner {
         // Beginning A: the first stop's dot stays from the paper on (`TripFlight.openingLine`).
         var dot = overview == nil ? 0.0 : plan.start
         for index in stops.indices {
-            arriving = visit(index, arriving: arriving, dot: dot)
+            if passes[index] != nil, let onward = passOnward {
+                passOnward = nil
+                arriving = passBy(index, arriving: arriving, dot: dot, onward: onward)
+            } else {
+                arriving = visit(index, arriving: arriving, dot: dot)
+            }
             dot = plan.visits[index].shrink
         }
         // Under the closing titles the camera glides on, slower and slower, turning a little.
@@ -391,7 +406,8 @@ struct FilmPlanner {
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
         plan.duration = end + Film.endGlideSeconds
-        plan.reveals = (plan.reveals + plan.visits.map(\.fall)).sorted()
+        // A side place's postcard never hides the map: nothing to wait for there.
+        plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
     }
 
@@ -507,6 +523,17 @@ struct FilmPlanner {
             plan.reveals.append(jump.reveal)
             plan.jumps.append(jump)
             return approach
+        }
+        if index + 1 < stops.count, let pass = passes[index + 1] {
+            // A side place next (`FilmPass`): no photo there to load the flight on under, so the hidden map visits that
+            // flight's views here too, before the flight in.
+            let (into, onward) = passFlights(pass, at: index + 1, start: shrink)
+            passOnward = onward
+            plan.shots.append(TimedShot(start: visit.dark, shot: .still(into.camera(at: into.start))))
+            plan.preloads.append(FilmPreload(start: visit.dark, reveal: fall, views: Film.preloadViews(onward, most: Film.preloadMostViews / 2)
+                                                 + Film.preloadViews(into, most: Film.preloadMostViews / 2)))
+            plan.shots.append(TimedShot(start: shrink, shot: .flight(into)))
+            return into
         }
         let next = index + 1 < stops.count ? leg(from: index, start: shrink) : rise(start: shrink)
         // Once the map is dark under the photo, the hidden map visits the next flight's views (`preloads`), and last the

@@ -167,6 +167,24 @@ final class FilmProofTests: XCTestCase {
                              ending: .lightRun, story: true, ride: true, until: 10)
     }
 
+    /// Film review 4.12.2026, probe „Streiflicht“: the Reisemagazin with exactly one change, so the idea shows alone: the
+    /// side places pass without landing, each with a postcard beside the line („Ort · Tag“ under it). Which places: the
+    /// rule (`TripFlight.sidePlaces`) on test numbers of photos per place (312 in all, as on the title; Siena the most),
+    /// San Quirico (two photos) and Siena (the high point) landing in any case: Montalcino and San Gimignano.
+    func testStreiflicht() async throws {
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        let first = try XCTUnwrap(Self.photo(named: Self.photoNames[1])), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        let pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        let passing = TripFlight.sidePlaces(photos: Self.testPhotoCounts, keep: [1, 3])
+        XCTAssertEqual(passing, [2, 4])
+        try await playSlowly(label: "streiflicht", bloom: .twoBeats, pairs: pairs, givenSeconds: [1: second], opening: .midst,
+                             ending: .lightRun, story: true, passing: passing)
+    }
+
+    /// Test data, not a real trip: photos per place for the side places' rule (312 in all, as `facts` says).
+    static let testPhotoCounts = [58, 61, 24, 87, 31, 51]
+
     private func playTwoPhotos(label: String, typeSize: DynamicTypeSize? = nil) async throws {
         let seconds = [1: "san-quirico-zypressen", 3: "siena-dom", 5: "florenz-ponte-vecchio"]
         var givenSeconds: [Int: UIImage] = [:]
@@ -360,7 +378,7 @@ final class FilmProofTests: XCTestCase {
     private func playSlowly(label: String, bloom: PhotoBloom = .build58, pairs: [Int: PhotoPair] = [:],
                             givenSeconds: [Int: UIImage] = [:], opening: FilmOpening = .titleCard,
                             ending: FilmEnding = .closingTitles, typeSize: DynamicTypeSize? = nil, story: Bool = false,
-                            ride: Bool = false, until: Double? = nil) async throws {
+                            ride: Bool = false, until: Double? = nil, passing: Set<Int> = []) async throws {
         let photos = Self.photoNames.map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         var request = FilmRequest(title: Self.title, when: Self.when, facts: story ? Self.magazineFacts : Self.facts, stops: Self.stops,
@@ -378,6 +396,7 @@ final class FilmProofTests: XCTestCase {
         request.lineupPhotos = story
         request.wholeFirst = story ? 0 : nil
         request.ride = ride
+        request.passing = passing
         FilmPlayer.proofSpeed = Self.slowly
         defer { FilmPlayer.proofSpeed = 1 }
         try await play(request, label: label, clock: true, typeSize: typeSize, until: until)

@@ -51,6 +51,10 @@ struct FilmRequest: Identifiable {
     /// name down to the first stop („Quasi auf dem Lichtblitz hin zur ersten Station“, `TripFlight.ride`). Only the Mac
     /// proof sets it until Fuchs picks it.
     var ride = false
+    /// Film review 4.12.2026, probe „Streiflicht“: the side places the camera passes without landing, each with a
+    /// postcard beside the line (`TripFlight.passing`, the rule `TripFlight.sidePlaces`). Only the Mac proof sets
+    /// them until Fuchs picks the idea.
+    var passing: Set<Int> = []
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -64,6 +68,14 @@ struct FilmRequest: Identifiable {
             let day = days.indices.contains(from + 1) ? days[from + 1] : nil
             return FilmTexts.leg(days: gap(from: from, to: from + 1), day: day,
                                  meters: GeoMath.distance(flight.stops[from].coordinate, flight.stops[from + 1].coordinate))
+        }
+    }
+
+    /// The words under each side place's postcard (`FilmTexts.postcard`), by stop: the place and its day.
+    func postcardWords(_ flight: TripFlight) -> [String] {
+        flight.stops.indices.map { stop in
+            let place = captions.indices.contains(stop) ? captions[stop].place : ""
+            return FilmTexts.postcard(place: place, day: days.indices.contains(stop) ? days[stop] : nil)
         }
     }
 
@@ -226,22 +238,22 @@ struct TripFlightView: View {
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
-        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride
+        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride)
+                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, wholeFirst: flight.wholeFirst,
-                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds)
+                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds, passing: flight.passing)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
-                              pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
+                              postcardWords: request.postcardWords(flight), pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
         #if DEBUG
         made.log = log
         made.onFrame = onFrame
@@ -313,6 +325,8 @@ private struct FilmStage: View {
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
             FilmSecondLayer(player: player)
+                .ignoresSafeArea()
+            FilmPostcardLayer(player: player)
                 .ignoresSafeArea()
             FilmLineupLayer(player: player)
             FilmStyle.cover.opacity(player.cover)

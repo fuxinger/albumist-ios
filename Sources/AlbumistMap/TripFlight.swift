@@ -94,6 +94,10 @@ public struct TripFlight: Sendable {
     let lineupTurns: [Int]
     /// With `legLines`: when the line in each flight may come (`legLineStart`), by the stop it leaves; empty otherwise.
     let legLineStarts: [Double?]
+    /// Film review 4.12.2026, probe „Streiflicht“: the side places the camera passes without landing, each with a
+    /// postcard beside the line (`FilmPostcard`), and on which side of its place that stands; none in the calm version.
+    public let passing: Set<Int>
+    let passLeft: [Int: Bool]
     /// The share of the line before each stop (`runShares(route:firstLeg:stops:)`).
     let runShares: [Double]
     /// The line: from home (if any) through every stop and back home.
@@ -142,6 +146,9 @@ public struct TripFlight: Sendable {
         /// The stop whose photo stands whole first (`TripFlight.wholeFirst`): it goes from its whole place to the whole
         /// screen in this time, after standing whole from `full` on; nil at every other stop.
         public var filling: ClosedRange<Double>?
+        /// A side place the camera passes (`TripFlight.passing`): when its postcard shows; nil at every landing. Its photo
+        /// never fills the screen (all its other times are the postcard's end, where its round photo lies on the map).
+        public var pass: ClosedRange<Double>?
     }
 
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
@@ -152,7 +159,7 @@ public struct TripFlight: Sendable {
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
-                wholeFirst: Int? = nil, ride: Bool = false) {
+                wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = []) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -194,7 +201,7 @@ public struct TripFlight: Sendable {
             calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
                 : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
                             overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight,
-                            wholeFirst: whole, ride: rides)
+                            wholeFirst: whole, ride: rides, passing: passing)
         }
         let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
         var plan = planned(band)
@@ -221,6 +228,8 @@ public struct TripFlight: Sendable {
         endCardTime = plan.endCard
         endButtonsTime = plan.endButtons
         jumps = plan.jumps
+        self.passing = Set(plan.passLeft.keys)
+        passLeft = plan.passLeft
         openingDescent = plan.descent
         runTime = plan.run
         pops = plan.pops
@@ -277,6 +286,7 @@ public struct TripFlight: Sendable {
             frame.finalPhoto = finalPhoto(at: t)
         }
         frame.ride = rideLight(at: t)
+        frame.postcard = postcard(at: t)
         return frame
     }
 
@@ -477,6 +487,10 @@ struct FilmFlight: Sendable {
     var pitch: PitchPlan
     /// The turn off the way as the camera comes down to the stop it lands at (`TripFlight.landingTurn`), if any.
     var turn: HeadingTurn?
+    /// Where the camera looks at the start and at the end instead of along the way: past a side place (`FilmPass`) it
+    /// looks halfway between the legs there.
+    var startBearing: Double?
+    var endBearing: Double?
 
     var end: Double { start + duration }
 
@@ -501,14 +515,14 @@ struct FilmFlight: Sendable {
     /// (3,000 km: 20° a second), so following it there would spin the globe.
     func baseHeading(at t: Double) -> Double {
         if let heading { return heading }
-        let start = path.bearing(along: 0)
-        return FilmCamera.normalized(start + FilmCamera.turn(from: start, to: path.bearing(along: 1)) * FlightPace.smoothstep(timeShare(t)))
+        let start = startBearing ?? path.bearing(along: 0)
+        return FilmCamera.normalized(start + FilmCamera.turn(from: start, to: endBearing ?? path.bearing(along: 1)) * FlightPace.smoothstep(timeShare(t)))
     }
 
     /// The fastest the way's own direction turns the camera (`baseHeading(at:)`), in degrees a second.
     var fastestBaseTurn: Double {
         guard heading == nil, duration > 0 else { return 0 }
-        return 1.5 * abs(FilmCamera.turn(from: path.bearing(along: 0), to: path.bearing(along: 1))) / duration
+        return 1.5 * abs(FilmCamera.turn(from: startBearing ?? path.bearing(along: 0), to: endBearing ?? path.bearing(along: 1))) / duration
     }
 
     func camera(for spot: FlightPath.Spot, at t: Double) -> FilmCamera {

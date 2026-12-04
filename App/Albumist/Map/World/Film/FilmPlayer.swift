@@ -36,6 +36,8 @@ final class FilmPlayer {
     let jumpWords: [String]
     /// The small line in each flight (Fable's idea 8, `FilmTexts.leg`), by the stop it leaves; none without lines.
     let legWords: [String]
+    /// The words under each side place's postcard (probe „Streiflicht“, `FilmTexts.postcard`), by stop.
+    let postcardWords: [String]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
     /// Fable's version 2, its finale: the photos on their way into the row above the closing titles (`FilmLineup`).
@@ -60,6 +62,9 @@ final class FilmPlayer {
     private(set) var jumpLine: FilmJumpLine?
     /// The small line in a flight while it shows (`FilmFrame.legLine`).
     private(set) var legLine: FilmLegLine?
+    /// A side place's postcard while the camera passes it (`FilmFrame.postcard`), and where the map draws its place.
+    private(set) var postcard: FilmPostcard?
+    private(set) var postcardOrigin: CGPoint?
     /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
     /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
     /// `FilmPaperGlide`).
@@ -85,6 +90,7 @@ final class FilmPlayer {
     @ObservationIgnored private var announced = -1
     @ObservationIgnored private var announcedJump = -1
     @ObservationIgnored private var announcedLeg = -1
+    @ObservationIgnored private var announcedPostcard = -1
     @ObservationIgnored private var recorded = false
     /// Called once when real playback reaches `FilmTimeline.claimAfter` (E30-28: pauses, background and map waits excluded).
     @ObservationIgnored var onClaimFreeFilm: (@MainActor () -> Void)?
@@ -123,7 +129,7 @@ final class FilmPlayer {
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
     /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`).
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
-         legWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double) {
+         legWords: [String] = [], postcardWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double) {
         self.title = title
         self.when = when
         self.facts = facts
@@ -131,6 +137,7 @@ final class FilmPlayer {
         self.captions = captions
         self.jumpWords = jumpWords
         self.legWords = legWords
+        self.postcardWords = postcardWords
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size)
         playback = FilmPlayback(flight, titleSince: titleSince)
@@ -418,6 +425,7 @@ final class FilmPlayer {
         }
         speakJump(frame.jumpLine)
         speakLeg(frame.legLine)
+        showPostcard(frame.postcard)
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
@@ -467,6 +475,18 @@ extension FilmPlayer {
         announcedJump = line.jump
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: jumpWords[line.jump])
+    }
+
+    /// A side place's postcard and where the map draws its place, frame by frame; VoiceOver says the place and its day as
+    /// its words come, as at a landing (probe „Streiflicht“: „VoiceOver sagt den Ort an“).
+    fileprivate func showPostcard(_ card: FilmPostcard?) {
+        if card != postcard { postcard = card }
+        let origin = card.flatMap { map.point(ofStop: $0.stop) }
+        if origin != postcardOrigin { postcardOrigin = origin }
+        guard let card, card.caption > 0.5, card.stop != announcedPostcard, postcardWords.indices.contains(card.stop) else { return }
+        announcedPostcard = card.stop
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: postcardWords[card.stop])
     }
 
     /// VoiceOver says the small line in a flight once it shows (Fable's idea 8: „VoiceOver spricht dieselbe Zeile“).

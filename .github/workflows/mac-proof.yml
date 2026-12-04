@@ -1,10 +1,12 @@
 name: Mac proof
 
 # Diagnosis branch only, never merged (Fragen-Strang, 4.12.2026): the Release build of the release smoke test hung
-# in TestFlight run 47415575827 (main 5ee2bc0, cancelled at the 75-minute limit; Build 60, ad8ca04c, 29 minutes,
-# same Xcode and runner image). This runs exactly that build, timed, on one Mac, and a watchdog names the compile
-# job that runs longer than WATCH_CAP seconds: a sample of the compiler, then SIGABRT, so the compiler's own stack
-# dump (which pass, which function) lands in the build log. Nothing else runs here.
+# in TestFlight run 47415575827 (cancelled at the 75-minute limit). The same build alone took 7.5 minutes on a Mac
+# (proof 47430968826); inside TestFlight it took 22-29 minutes in the seven runs before, with the simulator booting
+# beside it. This repeats the release smoke job's first steps exactly (pinned Xcode with runtime, the simulator booted
+# in the background, the Release build) and records every 30 seconds what the Mac does: memory, swap, load, the
+# busiest processes and each compile job. A compile job over WATCH_CAP seconds is sampled and stopped with SIGABRT,
+# so the compiler's own stack dump (pass, function) lands in the build log. Nothing else runs here.
 on:
   push:
     branches: ['claude/mac-proof-**']
@@ -21,7 +23,7 @@ env:
 
 jobs:
   release:
-    name: Mac proof (Release build, timed)
+    name: Mac proof (Release build beside the simulator boot, timed)
     runs-on: xcode-27
     timeout-minutes: 70
     steps:
@@ -30,22 +32,34 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: |
-          python3 .github/scripts/toolchain.py xcode
-          xcrun swift --version 2>&1 | head -1 | sed 's/^/SWIFT_VERSION /'
+          python3 .github/scripts/toolchain.py xcode --runtime
           sysctl -n hw.ncpu hw.memsize | tr '\n' ' ' | sed 's/^/MAC_CPU_MEM /'; echo
+      - name: Boot simulator (in the background), as in the release smoke test
+        id: sim
+        run: |
+          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
+          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
       - name: Install XcodeGen
         run: python3 .github/scripts/toolchain.py xcodegen
-      - name: Build for testing (Release), timed
+      - name: Build for testing (Release), timed and watched
         run: |
           set +e
-          cat > ../watchdog.py <<'PY'
+          W="$RUNNER_TEMP"
+          cat > "$W/watchdog.py" <<'PY'
           import os, re, signal, subprocess, sys, time
           cap = int(os.environ.get("WATCH_CAP", "2100"))
           t0 = time.time()
           aborted = set()
+          def sh(cmd):
+              try:
+                  return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=20).stdout.strip()
+              except Exception as e:
+                  return f"({e})"
           while True:
               time.sleep(30)
-              out = subprocess.run(["ps", "-axo", "pid=,etime=,rss=,command="], capture_output=True, text=True).stdout
+              out = sh("ps -axo pid=,etime=,rss=,command=")
               rows = []
               for line in out.splitlines():
                   parts = line.split(None, 3)
@@ -61,19 +75,23 @@ jobs:
                       f.insert(0, 0)
                   secs = days * 86400 + f[0] * 3600 + f[1] * 60 + f[2]
                   m = re.search(r"-module-name (\S+)", cmd)
-                  prim = [os.path.basename(p) for p in re.findall(r"-primary-file (\S+)", cmd)]
-                  wmo = "-whole-module-optimization" in cmd or " -wmo" in cmd
-                  rows.append((int(pid), secs, int(rss) // 1024, m.group(1) if m else "?", wmo, prim[:3]))
-              print(f"WATCH {int(time.time() - t0)}s " + "; ".join(
-                  f"{p} {m} {s}s {r}MB{' wmo' if w else ''} {','.join(pr)}" for p, s, r, m, w, pr in rows), flush=True)
-              for p, s, r, m, w, pr in rows:
+                  rows.append((int(pid), secs, int(rss) // 1024, m.group(1) if m else "?"))
+              el = int(time.time() - t0)
+              mem = sh("top -l 1 -n 0 | grep -E 'PhysMem|Load Avg|CPU usage' | tr '\\n' ' '")
+              swap = sh("sysctl -n vm.swapusage")
+              busy = sh("ps -Aceo pcpu=,rss=,comm= -r | head -6 | awk '{printf \"%s%% %dMB %s | \", $1, $2/1024, $3}'")
+              print(f"WATCH {el}s compile: " + ", ".join(f"{m} {s}s {r}MB" for p, s, r, m in rows), flush=True)
+              print(f"WATCH {el}s system: {mem} swap: {swap}", flush=True)
+              print(f"WATCH {el}s busiest: {busy}", flush=True)
+              for p, s, r, m in rows:
                   if s > cap and p not in aborted:
                       aborted.add(p)
-                      subprocess.run(["sample", str(p), "5", "-file", f"sample-{p}.txt"], capture_output=True)
+                      subprocess.run(["sample", str(p), "5", "-file", os.path.join(os.environ["RUNNER_TEMP"], f"sample-{p}.txt")],
+                                     capture_output=True)
                       print(f"WATCH_ABORT {p} {m} after {s}s", flush=True)
                       os.kill(p, signal.SIGABRT)
           PY
-          python3 ../watchdog.py > ../watch.txt 2>&1 &
+          python3 "$W/watchdog.py" > "$W/watch.txt" 2>&1 &
           cd App && xcodegen generate
           start=$(date +%s)
           xcodebuild build-for-testing \
@@ -88,12 +106,15 @@ jobs:
           status=$?
           echo "RELEASE_BUILD status $status after $(( $(date +%s) - start )) s"
           cd ..
-          grep -E "WATCH_ABORT" watch.txt
-          awk 'NR % 4 == 0' watch.txt | tail -40 | cut -c1-300
+          grep -E "WATCH_ABORT" "$W/watch.txt"
+          echo "--- what the Mac did (every 30 s; compile, system, busiest)"
+          cut -c1-330 "$W/watch.txt" | head -330
+          echo "--- simulator boot"
+          grep -aE "UI_BOOT_TIMING|HOST_QUIET|isTerminal=YES|ready|failed" sim-boot.log | cut -c1-200 | tail -12
           echo "--- stack dump of the stopped compiler, if any"
           grep -n -aE "Stack dump|While |Running pass|for '|SILFunction|on function" build-log.txt | cut -c1-400 | head -60
           echo "--- sample of the stopped compiler, if any"
-          for f in sample-*.txt; do [ -f "$f" ] && sed -n '1,400p' "$f" | grep -E "swift::|llvm::" | cut -c1-220 | head -80; done
+          for f in "$W"/sample-*.txt; do [ -f "$f" ] && grep -E "swift::|llvm::" "$f" | cut -c1-220 | head -80; done
           echo "--- errors and timing"
           grep -aE "error:|\*\* " build-log.txt | grep -v "/SourcePackages/" | head -30
           grep -a -A25 "Build Timing Summary" build-log.txt | cut -c1-200

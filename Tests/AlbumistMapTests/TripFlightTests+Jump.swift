@@ -63,9 +63,9 @@ struct TripFlightJumpTests {
                 let (departure, approach) = try Self.flights(of: jump, in: flight)
                 #expect(abs(jump.start - departure.start - 2.0) < 1e-9)
                 #expect(abs(jump.cut - departure.start - 2.25) < 1e-9)
-                #expect(abs(jump.reveal - departure.start - 2.6) < 1e-9)
-                #expect(abs(jump.end - departure.start - 3.3) < 1e-9)
-                #expect(abs(approach.end - departure.start - 5.5) < 1e-9)
+                #expect(abs(jump.reveal - departure.start - 3.1) < 1e-9)
+                #expect(abs(jump.end - departure.start - 3.8) < 1e-9)
+                #expect(abs(approach.end - departure.start - 6.0) < 1e-9)
                 #expect(abs(flight.visits[jump.to].arrival - approach.end) < 1e-9)
                 // The film waits there until the map has drawn the approach (`FilmTimeline`).
                 #expect(flight.reveals.contains(jump.reveal))
@@ -100,8 +100,9 @@ struct TripFlightJumpTests {
         }
         // Soft, not a flash: at most a tenth of the way in a frame at 60 frames a second.
         #expect(steepest <= 0.105, "the veil moves \(steepest) in a frame")
-        // Within Fable's 0.6 s of veil the line stands a quarter of a second in full, over half a second clearly.
-        #expect(lineFull >= 0.25 && lineReadable >= 0.5, "the line stands \(lineFull) s in full, \(lineReadable) s clearly")
+        // With 1.1 s of veil cover the line stands over 0.75 s in full and over 0.9 s clearly, gone before the map clears.
+        #expect(lineFull >= 0.75 && lineReadable >= 0.9, "the line stands \(lineFull) s in full, \(lineReadable) s clearly")
+        #expect(flight.frame(at: jump.reveal + TripFlight.jumpLineOut).jumpLine?.opacity == 0)
         print("JUMP_LINE full=\(lineFull) readable=\(lineReadable)")
     }
 

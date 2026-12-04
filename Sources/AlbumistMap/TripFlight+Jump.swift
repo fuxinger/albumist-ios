@@ -31,11 +31,12 @@ public struct FilmJump: Hashable, Sendable {
         return min(coming, going)
     }
 
-    /// How much its line shows at `t` (0 ... 1): it comes just after the veil and goes with it (Fable: „darin die
-    /// Zeile“), never stronger than the veil, so the words never stand on the map alone.
+    /// How much its line shows at `t` (0 ... 1): it comes just after the veil and fades out before the veil opens,
+    /// never stronger than the veil, so the words never stand over the map.
     public func line(at t: Double) -> Double {
         let coming = FlightPace.smoothstep((t - start - TripFlight.jumpLineDelay) / TripFlight.jumpLineFade)
-        return min(max(coming, 0), 1, veil(at: t))
+        let going = 1 - FlightPace.smoothstep((t - reveal) / TripFlight.jumpLineOut)
+        return min(max(coming, 0), max(going, 0), 1, veil(at: t))
     }
 }
 
@@ -59,11 +60,13 @@ extension TripFlight {
     /// ... the veil covers all after this (soft, not a flash: Fable, „Ein schneller dunkler Wechsel wirkte … wie ein
     /// Blitz … Also hell, weich“) ...
     static let veilIn = 0.25
-    /// ... the map shows again this long after it began to come (Fable: „2,0 bis 2,6 s“; the film waits there until the
-    /// map has drawn the approach, at most `FilmTimeline.longestWait`) ...
-    static let jumpCover = 0.6
+    /// ... the map shows again this long after it began to come (extended from 0.6 to 1.1 s so laypeople can read the
+    /// line comfortably and the map gets extra time to draw under the veil) ...
+    static let jumpCover = 1.1
     /// ... it goes in this time ...
     static let veilOut = 0.7
+    /// The line fades out in this time once the veil begins to open, before the map shows clearly behind it.
+    static let jumpLineOut = 0.25
     /// ... and the camera lands this long after the map showed again („2,6 bis 5,5 s gibt er den Anflug frei“).
     static let jumpApproach = 2.9
     /// The departure and the approach fly as the first and last seconds of a cruise this long (Fable's idea 2): the

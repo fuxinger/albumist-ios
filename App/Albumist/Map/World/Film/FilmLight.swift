@@ -207,6 +207,8 @@ final class FilmLightView: UIView {
         if let shown = point ?? run?.head {
             head.position = shown
             head.opacity = point == nil ? Float(run?.light ?? 0) : 1
+            let scale = CGFloat(point == nil ? run?.size ?? 1 : 1)
+            head.transform = CATransform3DMakeScale(scale, scale, 1)
             head.isHidden = false
         } else {
             head.isHidden = true
@@ -319,12 +321,14 @@ final class FilmLightView: UIView {
 }
 
 /// The light running along the whole line at the end (Fable's idea 9, `FilmRun`) on the screen: the bright stretch behind
-/// it (`bright`, its older half `faint`), the light itself, and how strongly it shines.
+/// it (`bright`, its older half `faint`), the light itself, how strongly it shines and how big it is (1: as the line's
+/// light; the light the camera rides to the first stop flashes up bigger, Fuchs 4.12.2026, `FilmRideLight`).
 struct FilmLightRun {
     var bright: [[CGPoint]]
     var faint: [[CGPoint]]
     var head: CGPoint?
     var light: Double
+    var size = 1.0
 }
 
 /// Where a standing photo's stem meets the ground at the end (Fable's idea 9), and how strong its soft shadow is (0 ... 1).

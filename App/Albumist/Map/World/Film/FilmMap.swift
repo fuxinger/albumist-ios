@@ -402,10 +402,18 @@ extension FilmMap {
         }
         // Fable's idea 9: the light running along the whole line at the end, a bright stretch behind it; from then on the
         // line keeps off the stops' photos, which spring up on their stems.
-        let run = frame.run.map { going in
+        var run = frame.run.map { going in
             FilmLightRun(bright: stretch(from: going.middle, to: going.head, camera: camera, now: now).map { $0.map(cg) },
                          faint: stretch(from: going.tail, to: going.middle, camera: camera, now: now).map { $0.map(cg) },
                          head: runPoint(going.head, camera: camera, now: now).map(cg), light: going.light)
+        }
+        // Fuchs 4.12.2026: the light the camera rides from the trip's name down to the first stop, its ring where it
+        // flashed up (`TripFlight.rideLight`).
+        if run == nil, let ride = frame.ride {
+            run = rideRun(ride, camera: camera, time: time, offset: offset)
+            if ring == nil, let opened = ride.burst, let center = ridePoint(ride.origin, camera: camera) {
+                ring = (CGPoint(x: center.x + offset.x, y: center.y + offset.y), 12 + 90 * (1 - pow(1 - opened, 3)), 0.9 * (1 - opened))
+            }
         }
         let running = flight.runTime.map { time >= $0.lowerBound } == true
         light.show(solid: solid, fading: fading, fadingOpacity: fadingOpacity, head: head, ring: ring, run: run,
@@ -492,6 +500,39 @@ extension FilmMap {
             let gone = leaving.indices.contains(index) ? leaving[index] : 0
             return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity * (1 - gone))
         }
+    }
+
+    /// The light the camera rides to the first stop on the screen (`FilmRideLight`): where the film's own lens shows it,
+    /// at the height the camera looks at, its trail behind it; in its last `rideSettle` seconds before the landing it
+    /// glides by as much as the map lifted the first stop's marker off where the lens puts the stop (`point(ofStop:)`),
+    /// and stays there as it flares up and goes out.
+    private func rideRun(_ ride: FilmRideLight, camera: FilmCamera, time: Double, offset: CGPoint) -> FilmLightRun? {
+        guard let head = ridePoint(ride.head, camera: camera) else { return nil }
+        var shift = CGPoint.zero
+        if let landing = flight.openingDescent?.upperBound, let first = flight.stops.first, let marker = point(ofStop: 0),
+           let seen = flight.lens.project(first.coordinate, height: first.height, camera: camera) {
+            let x = min(max((time - landing + Self.rideSettle) / Self.rideSettle, 0), 1)
+            let k = x * x * (3 - 2 * x)
+            shift = CGPoint(x: (Double(marker.x) - seen.x) * k, y: (Double(marker.y) - seen.y) * k)
+        }
+        var points = [head]
+        for spot in ride.trail {
+            guard let point = ridePoint(spot, camera: camera) else { break }
+            points.append(point)
+        }
+        let placed = points.map { CGPoint(x: $0.x + shift.x + offset.x, y: $0.y + shift.y + offset.y) }
+        // The newer part of the trail bright, the older faint, meeting at one point.
+        let split = max(2, placed.count * 2 / 5)
+        let bright = placed.count > 1 ? [Array(placed.prefix(split))] : []
+        let faint = placed.count > split ? [Array(placed[(split - 1)...])] : []
+        return FilmLightRun(bright: bright, faint: faint, head: placed.first, light: ride.light, size: ride.size)
+    }
+
+    static let rideSettle = 0.45
+
+    /// Where the film's own lens shows `spot` through `camera`, in the map's points; nil behind the camera.
+    private func ridePoint(_ spot: FilmRideLight.Spot, camera: FilmCamera) -> CGPoint? {
+        flight.lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
     }
 
     /// Where the map draws the ground at `coordinate` now: `lift` points off where its coordinate alone lands. Nil behind

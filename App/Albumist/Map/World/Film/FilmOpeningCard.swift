@@ -25,7 +25,11 @@ struct FilmOpeningCard: View {
                 FilmPaper()
                     .opacity(paper)
                 if let frame, let route = player?.paperRoute {
-                    FilmPaperLine(route: route, frame: frame, increased: increased)
+                    // Where the trip's name flashes into light (Fuchs 4.12.2026, `TripFlight.ride`): where the map's light
+                    // sets off under the paper, in the window's points as the film's own view of the paper's route.
+                    let lens = player?.flight.lens
+                    FilmPaperLine(route: route, frame: frame, increased: increased,
+                                  flashAt: lens.map { CGPoint(x: $0.width / 2, y: $0.height * TripFlight.rideOriginShare) })
                         .ignoresSafeArea()
                 }
                 // The words, each as the frame says (`FilmOpeningFrame`: already fading with the paper).
@@ -44,7 +48,8 @@ struct FilmOpeningCard: View {
                             .padding(.top, FilmStyle.controlsClearance)
                             .opacity(frame?.top ?? 1)
                         VStack(spacing: Theme.Spacing.l) {
-                            FilmOpeningName(name: parts.name, photos: request.facts.photos, ink: ink, increased: increased)
+                            FilmOpeningName(name: parts.name, photos: request.facts.photos, ink: ink, increased: increased,
+                                            glow: frame?.flash?.light ?? 0)
                                 // „setzt groß ein“: it comes in rising a little.
                                 .opacity(frame?.name ?? 0)
                                 .offset(y: CGFloat(10 * (1 - (frame?.name ?? 0))))
@@ -85,6 +90,9 @@ private struct FilmOpeningName: View {
     let photos: Int
     let ink: Color
     let increased: Bool
+    /// How far the name has flashed into light (Fuchs 4.12.2026, `FilmOpeningFrame.flash`): it glows warm and draws in a
+    /// little towards the light in its middle.
+    var glow = 0.0
     /// Larger than the title card's; it grows with the text up to `FilmStyle.largestType` (set around it).
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 40
 
@@ -95,10 +103,12 @@ private struct FilmOpeningName: View {
                 .foregroundStyle(ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
+                .shadow(color: FilmStyle.warm.opacity(0.9 * glow), radius: CGFloat(18 * glow))
             Text(verbatim: FilmTexts.photos(photos))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
         }
+        .scaleEffect(CGFloat(1 - 0.12 * glow))
     }
 }
 
@@ -114,46 +124,114 @@ private struct FilmPaper: View {
 
 /// The route on the paper as far as the light has drawn it (`FilmPaperRoute.drawn`), a dot at each stop it has reached,
 /// and the point of light at its end. Darker than the light line on the map, so it reads on the paper; the map's line
-/// lies under it as the paper goes.
+/// lies under it as the paper goes. With the ride (Fuchs 4.12.2026: „langsamer und spektakulärer“, `FilmOpeningFrame.flares`)
+/// the light is bigger and draws a glowing tail, each stop flares up as it comes, and the trip's name flashes into light.
 private struct FilmPaperLine: View {
     let route: FilmPaperRoute
     let frame: FilmOpeningFrame
     let increased: Bool
+    /// Where the name flashes into light (`FilmOpeningFrame.flash`), in the window's points.
+    var flashAt: CGPoint?
+
+    /// A stop's flare: its ring opens in `flareSeconds`, its glow goes in `flareGlow`, its dot springs up in `flarePop`.
+    static let flareSeconds = 0.9
+    static let flareGlow = 0.45
+    static let flarePop = 0.35
+    /// The glowing tail behind the light, in points.
+    static let tail: CGFloat = 90
 
     var body: some View {
         let line = increased ? FilmStyle.paperLineIncreased : FilmStyle.paperLine
+        let riding = !frame.flares.isEmpty
         // The route is in the window's points (where the map draws it, `FilmMap.paperRoute`).
         GeometryReader { proxy in
             let origin = proxy.frame(in: .global).origin
             Canvas { context, _ in
-                guard frame.drawn > 0 || frame.light > 0 else { return }
                 func shown(_ point: FilmPaperRoute.Point) -> CGPoint { CGPoint(x: point.x - origin.x, y: point.y - origin.y) }
-                let points = route.drawn(frame.drawn).map(shown)
-                var path = Path()
-                path.addLines(points)
-                context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                // „An jeder Station bleibt ein Punkt“: as on the map, a dot with a light ring.
-                for index in route.stops.prefix(frame.reached) {
-                    let point = shown(route.points[index])
-                    let dot = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
-                    context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(FilmStyle.paper))
-                    context.fill(Path(ellipseIn: dot), with: .color(line))
+                if frame.drawn > 0 || frame.light > 0 {
+                    let points = route.drawn(frame.drawn).map(shown)
+                    var path = Path()
+                    path.addLines(points)
+                    context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    if riding, frame.light > 0 { Self.drawTail(points, light: frame.light, in: context) }
+                    // „An jeder Station bleibt ein Punkt“: as on the map, a dot with a light ring; with the ride it springs up
+                    // and flares as the light comes.
+                    for (stop, index) in route.stops.prefix(frame.reached).enumerated() {
+                        let point = shown(route.points[index])
+                        let age = frame.flares.indices.contains(stop) ? frame.flares[stop] : .infinity
+                        if age >= 0, age < Self.flareSeconds { Self.drawFlare(at: point, age: age, line: line, in: context) }
+                        let pop = age >= 0 && age < Self.flarePop ? 1 + 0.6 * sin(.pi * age / Self.flarePop) : 1
+                        let radius = 6 * CGFloat(pop)
+                        let dot = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+                        context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(FilmStyle.paper))
+                        context.fill(Path(ellipseIn: dot), with: .color(line))
+                    }
+                    // The point of light: a warm white core in a warm glow, larger with the ride.
+                    if frame.light > 0, let tip = points.last {
+                        Self.drawLight(at: tip, radius: riding ? 24 : 16, opacity: frame.light, line: line, in: context)
+                    }
                 }
-                // The point of light: a warm white core in a warm glow.
-                if frame.light > 0, let tip = points.last {
-                    var glow = context
-                    glow.opacity = frame.light
-                    let radius: CGFloat = 16
-                    let gradient = Gradient(stops: [.init(color: FilmStyle.warmWhite, location: 0), .init(color: FilmStyle.warmWhite, location: 0.2),
-                                                    .init(color: FilmStyle.warm.opacity(0.9), location: 0.38),
-                                                    .init(color: line.opacity(0.28), location: 0.62), .init(color: line.opacity(0), location: 1)])
-                    let disc = CGRect(x: tip.x - radius, y: tip.y - radius, width: radius * 2, height: radius * 2)
-                    glow.fill(Path(ellipseIn: disc), with: .radialGradient(gradient, center: tip, startRadius: 0, endRadius: radius))
+                // The name flashing into light where it stands, its ring opening; the map's light under the paper comes
+                // through as the paper goes.
+                if let flash = frame.flash, let flashAt {
+                    let at = CGPoint(x: flashAt.x - origin.x, y: flashAt.y - origin.y)
+                    if let opened = flash.burst {
+                        var ring = context
+                        ring.opacity = 0.9 * (1 - opened)
+                        let radius = CGFloat(12 + 90 * (1 - pow(1 - opened, 3)))
+                        let circle = CGRect(x: at.x - radius, y: at.y - radius, width: radius * 2, height: radius * 2)
+                        ring.stroke(Path(ellipseIn: circle), with: .color(line), lineWidth: 2.5)
+                    }
+                    Self.drawLight(at: at, radius: CGFloat(17 * flash.size), opacity: flash.light, line: line, in: context)
                 }
             }
         }
         .opacity(frame.paper)
         .accessibilityHidden(true)
+    }
+
+    /// A point of light: a warm white core in a warm glow, ringed faintly in the line's colour so it reads on the paper.
+    private static func drawLight(at point: CGPoint, radius: CGFloat, opacity: Double, line: Color, in context: GraphicsContext) {
+        var glow = context
+        glow.opacity = opacity
+        let gradient = Gradient(stops: [.init(color: FilmStyle.warmWhite, location: 0), .init(color: FilmStyle.warmWhite, location: 0.2),
+                                        .init(color: FilmStyle.warm.opacity(0.9), location: 0.38),
+                                        .init(color: line.opacity(0.28), location: 0.62), .init(color: line.opacity(0), location: 1)])
+        let disc = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+        glow.fill(Path(ellipseIn: disc), with: .radialGradient(gradient, center: point, startRadius: 0, endRadius: radius))
+    }
+
+    /// The glowing tail behind the light: the last `tail` points of the line, brighter and wider towards the light.
+    private static func drawTail(_ points: [CGPoint], light: Double, in context: GraphicsContext) {
+        guard points.count > 1 else { return }
+        var behind: CGFloat = 0
+        var index = points.count - 1
+        while index > 0, behind < tail {
+            let from = points[index - 1], to = points[index]
+            let share = Double(1 - behind / tail)
+            behind += hypot(to.x - from.x, to.y - from.y)
+            var segment = Path()
+            segment.move(to: from)
+            segment.addLine(to: to)
+            context.stroke(segment, with: .color(FilmStyle.warm.opacity(0.55 * share * light)),
+                           style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            context.stroke(segment, with: .color(FilmStyle.warmWhite.opacity(0.95 * share * light)),
+                           style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            index -= 1
+        }
+    }
+
+    /// A stop's flare `age` seconds after the light reached it: a ring opening in the line's colour and a warm glow.
+    private static func drawFlare(at point: CGPoint, age: Double, line: Color, in context: GraphicsContext) {
+        let share = age / flareSeconds
+        var ring = context
+        ring.opacity = 0.85 * (1 - share)
+        let radius = CGFloat(7 + 30 * (1 - pow(1 - share, 3)))
+        let circle = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+        ring.stroke(Path(ellipseIn: circle), with: .color(line), lineWidth: CGFloat(2.5 * (1 - 0.5 * share)))
+        if age < flareGlow {
+            drawLight(at: point, radius: 26, opacity: 1 - age / flareGlow, line: line, in: context)
+        }
     }
 }
 

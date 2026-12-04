@@ -216,7 +216,7 @@ struct WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst)"))
+        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         #expect(view.contains("shown[high].detail=FilmTexts.mostPhotos"))
@@ -264,7 +264,7 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains(".accessibilityHidden(true)FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmLineupLayer(player:player)FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst)"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride)"))
         let layer = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLineupLayer.swift"))
         for name in ["struct FilmLineupLayer", "struct FilmFinalPhotoLayer"] {
             let body = try #require(AppSource.body(of: [name, "var body"], in: layer))

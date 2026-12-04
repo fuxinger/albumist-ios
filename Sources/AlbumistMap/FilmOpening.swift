@@ -40,6 +40,12 @@ public struct FilmOpeningFrame: Hashable, Sendable {
     public var name: Double
     /// The personal line under them (`FilmFacts.busiestDay`).
     public var personal: Double
+    /// With the ride to the first stop (`TripFlight.ride`): how long ago the light reached each stop, in seconds
+    /// (negative: not yet), so each one flares up as the light comes (Fuchs 4.12.2026: „spektakulärer“); empty otherwise.
+    public var flares: [Double] = []
+    /// The light the trip's name flashes into as the paper goes (`TripFlight.rideLight`): the paper shows it too, so it
+    /// shines over the paper while the map's light under it comes through; nil otherwise.
+    public var flash: FilmRideLight?
 }
 
 /// The route as beginning A draws it on the paper, in points of the screen: where the map under the paper shows it
@@ -135,6 +141,35 @@ public struct FilmPaperRoute: Hashable, Sendable {
     public func reached(_ share: Double) -> Int {
         let length = min(max(share, 0), 1) * total
         return stops.filter { lengths[$0] <= length + 1e-9 }.count
+    }
+
+    /// With the ride to the first stop (Fuchs 4.12.2026: „Die Zeichnung auf dem Papier könnte etwas langsamer und
+    /// spektakulärer sein“): the light goes from stop to stop, quick between them and slowing into each, every leg in a
+    /// time by the square root of its length, so a short one is not a blink. When it reaches each stop, as shares of the
+    /// drawing's time (the first at 0, the last at 1).
+    public var stopTimes: [Double] {
+        guard stops.count > 1 else { return stops.map { _ in 0 } }
+        let weights = zip(stops, stops.dropFirst()).map { (lengths[$1] - lengths[$0]).squareRoot() + 1 }
+        let all = weights.reduce(0, +)
+        var times = [0.0]
+        for weight in weights { times.append(min((times.last ?? 0) + weight / all, 1)) }
+        times[times.count - 1] = 1
+        return times
+    }
+
+    /// The share of the line drawn at `time` (a share of the drawing's time) when it goes from stop to stop
+    /// (`stopTimes`): each leg eased in and out, so the light rests a moment at each stop.
+    public func paced(_ time: Double) -> Double {
+        let x = min(max(time, 0), 1)
+        let times = stopTimes
+        guard total > 0, times.count == stops.count, stops.count > 1 else { return FlightPace.smoothstep(x) }
+        for leg in 0..<(stops.count - 1) where x <= times[leg + 1] {
+            let span = times[leg + 1] - times[leg]
+            let k = span > 0 ? FlightPace.smoothstep((x - times[leg]) / span) : 1
+            let from = lengths[stops[leg]], to = lengths[stops[leg + 1]]
+            return (from + (to - from) * k) / total
+        }
+        return 1
     }
 }
 
@@ -246,6 +281,39 @@ extension TripFlight {
     /// Each leg on the paper in this many pieces: a curve, never corners.
     static let paperPieces = 48
 
+    /// Beginning A's moments on the paper, in seconds from its first frame: Fable's, or slower with the ride to the first
+    /// stop (`ride`).
+    struct PaperTimes: Hashable, Sendable {
+        /// The map shows this long after the paper's first frame (the film's 0) ...
+        var seconds: Double
+        /// ... the light draws the route from `drawFrom` to `drawUntil` (leg by leg with the ride, `FilmPaperRoute.paced`),
+        /// the name sets in at `nameFrom`, the personal line at `personalFrom`, and the paper goes in `fade` from 0.
+        var drawFrom: Double
+        var drawUntil: Double
+        var nameFrom: Double
+        var personalFrom: Double
+        var fade: Double
+
+        static let fable = PaperTimes(seconds: TripFlight.paperSeconds, drawFrom: TripFlight.drawFrom, drawUntil: TripFlight.drawUntil,
+                                      nameFrom: TripFlight.nameFrom, personalFrom: TripFlight.personalFrom, fade: TripFlight.paperFade)
+        /// Fuchs 4.12.2026, 12:43: „Die Zeichnung auf dem Papier könnte etwas langsamer und spektakulärer sein“: the light
+        /// draws in 3.5 s instead of Fable's 2, each stop flaring as it comes; the name as the light reaches the last stop,
+        /// a second each for it and the personal line as in Fable's; the paper goes a little quicker (0.9 s), and the light
+        /// flies on to the first stop (`TripFlight.rideLight`).
+        static let ride = PaperTimes(seconds: 5.6, drawFrom: 0.3, drawUntil: 3.8, nameFrom: 3.8, personalFrom: 4.6, fade: 0.9)
+    }
+
+    /// This film's moments on the paper (`PaperTimes`).
+    var paperTimes: PaperTimes { ride ? .ride : .fable }
+
+    /// How long ago the light reached each stop on the paper at `since` (seconds from the paper's first frame), with the
+    /// ride (`FilmOpeningFrame.flares`); empty otherwise.
+    func flares(_ route: FilmPaperRoute, since: Double) -> [Double] {
+        guard ride else { return [] }
+        let times = paperTimes, drawing = times.drawUntil - times.drawFrom
+        return route.stopTimes.map { since - times.drawFrom - $0 * drawing }
+    }
+
     /// The view over the whole route at the end of beginning A, from straight above, north up, the route in `paperBand`.
     static func overview(stops: [Stop], route: FilmRoute, lens: FilmLens) -> FilmCamera? {
         guard let first = stops.first else { return nil }
@@ -287,22 +355,28 @@ extension TripFlight {
     /// (Fable: „Lädt die Karte noch, zeichnet der Lichtpunkt langsamer: Die Linie ist die Ladeanzeige“,
     /// `FilmTimeline.slowWindow`). Nil in every other film.
     public var drawingWindow: ClosedRange<Double>? {
-        opening == .signature ? (Self.drawFrom - Self.paperSeconds)...(Self.drawUntil - Self.paperSeconds) : nil
+        let times = paperTimes
+        return opening == .signature ? (times.drawFrom - times.seconds)...(times.drawUntil - times.seconds) : nil
     }
 
     /// Beginning A at `t` (the film's time): nil once the paper has gone, and in every other film.
     func openingFrame(at t: Double) -> FilmOpeningFrame? {
         guard opening == .signature, let paperRoute else { return nil }
-        let paper = 1 - Self.ramp(t, from: 0, seconds: Self.paperFade)
+        let times = paperTimes
+        let paper = 1 - Self.ramp(t, from: 0, seconds: times.fade)
         guard paper > 0 else { return nil }
-        let since = t + Self.paperSeconds
-        let drawn = FlightPace.smoothstep((since - Self.drawFrom) / (Self.drawUntil - Self.drawFrom))
-        let light = Self.ramp(since, from: Self.drawFrom, seconds: Self.lightFadeIn)
-            * (1 - Self.ramp(since, from: Self.drawUntil, seconds: Self.lightFade))
-        return FilmOpeningFrame(paper: paper, drawn: drawn, light: light * paper, reached: paperRoute.reached(drawn),
-                                count: Self.ramp(since, from: Self.drawFrom, seconds: Self.countFade) * paper, top: paper,
-                                name: Self.ramp(since, from: Self.nameFrom, seconds: Self.wordsFade) * paper,
-                                personal: Self.ramp(since, from: Self.personalFrom, seconds: Self.wordsFade) * paper)
+        let since = t + times.seconds
+        let share = (since - times.drawFrom) / (times.drawUntil - times.drawFrom)
+        let drawn = ride ? paperRoute.paced(share) : FlightPace.smoothstep(share)
+        let light = Self.ramp(since, from: times.drawFrom, seconds: Self.lightFadeIn)
+            * (1 - Self.ramp(since, from: times.drawUntil, seconds: Self.lightFade))
+        var frame = FilmOpeningFrame(paper: paper, drawn: drawn, light: light * paper, reached: paperRoute.reached(drawn),
+                                     count: Self.ramp(since, from: times.drawFrom, seconds: Self.countFade) * paper, top: paper,
+                                     name: Self.ramp(since, from: times.nameFrom, seconds: Self.wordsFade) * paper,
+                                     personal: Self.ramp(since, from: times.personalFrom, seconds: Self.wordsFade) * paper)
+        frame.flares = flares(paperRoute, since: since)
+        frame.flash = rideLight(at: t)
+        return frame
     }
 
     /// How much the whole route shows on the map in beginning A: all of it from the start (under the paper), so it is

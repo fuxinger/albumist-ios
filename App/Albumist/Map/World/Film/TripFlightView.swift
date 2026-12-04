@@ -47,6 +47,10 @@ struct FilmRequest: Identifiable {
     /// And at the first stop the photo stands whole over its soft tone before it fills the screen („das Foto steht erst
     /// ganz auf seinem Farbton, dann füllt es das Bild“, `TripFlight.wholeFirst`).
     var wholeFirst: Int?
+    /// Fuchs 4.12.2026, 12:43: beginning A draws slower and more brightly, and the camera rides a light from the trip's
+    /// name down to the first stop („Quasi auf dem Lichtblitz hin zur ersten Station“, `TripFlight.ride`). Only the Mac
+    /// proof sets it until Fuchs picks it.
+    var ride = false
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -221,13 +225,13 @@ struct TripFlightView: View {
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
         let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
-        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst
+        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst)
+                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }

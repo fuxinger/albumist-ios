@@ -205,10 +205,10 @@ extension TripFlight {
     /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
                      pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil) -> Plan {
+                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst)
+                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride)
         return planner.run()
     }
 
@@ -323,6 +323,8 @@ struct FilmPlanner {
     let highlight: Int?
     /// The stop whose photo stands whole first (`TripFlight.wholeFirst`), if any.
     let wholeFirst: Int?
+    /// Whether the camera rides a light to the first stop (Fuchs 4.12.2026, `TripFlight.ride`).
+    let ride: Bool
     /// How the film ends (`FilmEnding`).
     let ending: FilmEnding
     var plan: TripFlight.Plan
@@ -332,7 +334,7 @@ struct FilmPlanner {
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
          pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-         band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil) {
+         band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -343,13 +345,15 @@ struct FilmPlanner {
         self.midst = midst && overview == nil
         self.highlight = highlight
         self.wholeFirst = wholeFirst
+        self.ride = ride && overview != nil
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
         // Fable's idea 9: the photos stand up above their places in the last picture, so the trip lies lower.
         finale = Film.finaleView(stops: stops, home: home, lens: lens,
                                  band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand))
         jumpingLegs = Film.jumpingLegs(stops)
-        let start = overview != nil ? -Film.paperSeconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
+        let paper = self.ride ? Film.PaperTimes.ride.seconds : Film.paperSeconds
+        let start = overview != nil ? -paper : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
         plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
                                endButtons: 0)
     }
@@ -443,8 +447,11 @@ struct FilmPlanner {
         // Straight down exactly at the start, where the paper's line lies on the map, also over a city.
         let pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
                               highDistance: overview.distance)
-        let time = min(max(path.pathLength / Film.descentPace, Film.descentSeconds), Film.approachSeconds)
-        var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.paperFade,
+        let sinking = min(max(path.pathLength / Film.descentPace, Film.descentSeconds), Film.approachSeconds)
+        // Riding the light (Fuchs 4.12.2026) takes a little longer, so the eye can follow it (`Film.rideSeconds`).
+        let time = ride ? max(sinking, Film.rideSeconds) : sinking
+        let times = ride ? Film.PaperTimes.ride : Film.PaperTimes.fable
+        var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: times.fade,
                                 duration: time, fromHeight: 0, toHeight: first.height, heading: 0, pitch: pitch)
         turning(&flight, at: 0)
         return flight

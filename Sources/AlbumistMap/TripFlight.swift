@@ -57,6 +57,11 @@ public struct TripFlight: Sendable {
     /// paper's line where Apple's map draws the route under it (`FilmPaperRoute.placed(_:)`).
     public let paperCamera: FilmCamera?
     public let openingDescent: ClosedRange<Double>?
+    /// Fuchs 4.12.2026, 12:43: beginning A draws slower, and the camera rides a light from the trip's name on the paper
+    /// down to the first stop (`rideLight(at:)`, `PaperTimes.ride`). Only with beginning A, and where the lens finds the
+    /// place under the name (`rideOrigin`).
+    public let ride: Bool
+    let rideOrigin: FilmRideLight.Spot?
     /// How the film ends (`FilmEnding`): the calm version always on the closing titles.
     public let ending: FilmEnding
     /// Fable's idea 9 (`FilmEnding.lightRun`): when the light runs along the whole line, when it reaches each stop (its
@@ -147,7 +152,7 @@ public struct TripFlight: Sendable {
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
-                wholeFirst: Int? = nil) {
+                wholeFirst: Int? = nil, ride: Bool = false) {
         self.stops = stops
         self.lens = lens
         self.calm = calm
@@ -171,6 +176,10 @@ public struct TripFlight: Sendable {
         self.opening = paper != nil ? opening : midst ? .midst : .titleCard
         paperRoute = paper
         paperCamera = paper == nil ? nil : overview
+        let origin = ride && paper != nil ? overview.flatMap { Self.rideOrigin(overview: $0, lens: lens) } : nil
+        rideOrigin = origin
+        self.ride = origin != nil
+        let rides = origin != nil
         let kept = paper != nil || midst ? nil : home.flatMap { Self.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         self.home = kept
         var points = stops.map(\.coordinate)
@@ -185,7 +194,7 @@ public struct TripFlight: Sendable {
             calm ? Self.calmPlan(stops: stops, home: kept, lens: lens, route: path)
                 : Self.plan(stops: stops, home: kept, lens: lens, route: path, bloom: bloom, pairs: pairs,
                             overview: paper == nil ? nil : overview, midst: midst, ending: ends, band: band, highlight: highlight,
-                            wholeFirst: whole)
+                            wholeFirst: whole, ride: rides)
         }
         let band = ends == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: titles) : nil
         var plan = planned(band)
@@ -267,6 +276,7 @@ public struct TripFlight: Sendable {
             frame.lineup = stops.indices.map { lineup($0, at: t) }
             frame.finalPhoto = finalPhoto(at: t)
         }
+        frame.ride = rideLight(at: t)
         return frame
     }
 

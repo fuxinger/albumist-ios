@@ -46,6 +46,8 @@ public struct FilmFrame: Sendable {
     /// the row above the closing titles (none in every other film), and how strongly the last photo shows behind them.
     public var lineup: [Double] = []
     public var finalPhoto = 0.0
+    /// The light the camera rides from the trip's name to the first stop (Fuchs 4.12.2026, `TripFlight.ride`).
+    public var ride: FilmRideLight?
 }
 
 /// A stop on the film's map: a dot before its visit, its photo small and round after it.

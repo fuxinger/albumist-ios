@@ -79,12 +79,13 @@ struct NoPhotoAccessView: View {
     }
 }
 
-/// The tabs (design W1, 6B): "Vorschläge · Unsortiert · Alben · Suche".
+/// The tabs (design W1, 6B; draft 1 of A95, 4.12.2026): "Reisen · Unsortiert · Alben · Suche".
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @State private var tab: MainTab = .suggestions
-    /// The stack of the tab "Vorschläge", also for Siri, Shortcuts and Spotlight (`AppScreen`).
+    /// The stack of the tab "Reisen" (the start page, `MainTab.suggestions`), also for Siri, Shortcuts and Spotlight
+    /// (`AppScreen`).
     @State private var suggestionsNavigator = Navigator()
     /// What is typed in the search field; the search page reads it (`SearchView`).
     @State private var search = SearchInput()
@@ -119,11 +120,9 @@ struct MainTabs: View {
         return .search
     }
 
-    /// Two cards for "Vorschläge", as in the draft: never sparkles, which stand for AI at Apple.
-    /// The fanned portrait cards came with iOS 17; should iOS not have them, the fanned cards
-    /// of iOS 14, so the tab never stands without a symbol.
-    static let suggestionsSymbol = UIImage(systemName: "rectangle.portrait.on.rectangle.portrait.angled") != nil
-        ? "rectangle.portrait.on.rectangle.portrait.angled" : "rectangle.on.rectangle.angled"
+    /// The globe for "Reisen", as in draft 1 of A95: the page of the user's trips and their world. Never sparkles,
+    /// which stand for AI at Apple.
+    static let travelSymbol = "globe"
 
     var body: some View {
         // Read here, in `body`, which SwiftUI tracks: read only inside the sheet's binding, a new
@@ -134,7 +133,7 @@ struct MainTabs: View {
             // Every tab shows the banner after "Anlegen" above the tab bar (decision 7B), so on
             // the tabs' stacks "Anlegen" makes the album at once (`quickCreateAtOnce`); a sheet's
             // own stack over them does not.
-            Tab("Vorschläge", systemImage: Self.suggestionsSymbol, value: MainTab.suggestions) {
+            Tab("Reisen", systemImage: Self.travelSymbol, value: MainTab.suggestions) {
                 NavigationRoot(suggestionsNavigator, quickCreate: true) { OverviewView() }
                     .showsQuickCreateBanner()
             }
@@ -169,7 +168,7 @@ struct MainTabs: View {
             QuickCreateMomentLayer(showsAlbumsTab: tab != .search || MainTabs.searchField == .page)
         }
         // Siri, Shortcuts, Spotlight and the analysis card's buttons open their target from
-        // the tab "Vorschläge": pushed onto its path, and the route is taken.
+        // the tab "Reisen": pushed onto its path, and the route is taken.
         .onChange(of: model.route, initial: true) { _, target in
             guard let target else { return }
             // Chosen here, not on the bar, which may be shrunk: the small moment's cover does not

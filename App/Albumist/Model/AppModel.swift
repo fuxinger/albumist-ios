@@ -3085,11 +3085,11 @@ final class AppModel {
         interruptedPlan?.reverts != nil
             ? String(localized: """
                 Ein früheres Rückgängigmachen wurde unterbrochen. \
-                Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach geht es hier weiter.
+                Entscheide auf der Seite „Reisen“, wie es weitergeht; danach geht es hier weiter.
                 """)
             : String(localized: """
                 Ein früheres Anlegen wurde unterbrochen. \
-                Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach geht es hier weiter.
+                Entscheide auf der Seite „Reisen“, wie es weitergeht; danach geht es hier weiter.
                 """)
     }
 

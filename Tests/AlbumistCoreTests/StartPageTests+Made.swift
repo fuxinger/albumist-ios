@@ -18,21 +18,21 @@ extension StartPageTests {
         visit.create(Self.kyoto.id)
         let running = Self.page(all, nothingMade: false, visit: visit)
         #expect(running.made.isEmpty, "no \"Angelegt\" before the album exists")
-        #expect(running.bigCards == [Self.kyoto.id, Self.split.id])
+        #expect(running.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id])
         visit.made(Self.kyoto.id, by: plan)
         let cleared = Self.page(all, nothingMade: false, visit: visit)
         #expect(cleared.made == [Self.kyoto.id])
         #expect(cleared.seenDone.isEmpty)
-        #expect(Self.row(.trips, in: cleared)?.openCount == 2, "the made card no longer counts")
+        #expect(cleared.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id], "the made card stays in its place")
         let matched = Self.page(all, open: [Self.rome, Self.split], nothingMade: false, visit: visit)
         #expect(matched.made == [Self.kyoto.id])
         #expect(matched.seenDone == [Self.kyoto.id])
-        #expect(matched.bigCards == [Self.kyoto.id, Self.split.id])
+        #expect(matched.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id])
         visit.saw(matched)
         #expect(visit.awaitingDone.isEmpty)
         let undone = Self.page(all, nothingMade: false, visit: visit)
         #expect(undone.made.isEmpty)
-        #expect(undone.bigCards == [Self.kyoto.id, Self.split.id], "\"Anlegen\" again, in its place")
+        #expect(undone.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id], "\"Anlegen\" again, in its place")
     }
 
     /// A run with gaps leaves the album short of photos, so the suggestion stays open: the card
@@ -114,8 +114,8 @@ extension StartPageTests {
     /// "Dein Startpaket" never offers more albums than are free now (review A of design wave 1,
     /// finding 2): an album made from a card outside the set uses a free one, and "10 Alben
     /// kostenlos anlegen" over 9 free albums opened a preview that asked for the purchase. The
-    /// set kept for the visit is cut to what is free, best first; with none left it goes and
-    /// "Neue Reisen" is the big part again. A set formed now is cut first and then needs three.
+    /// set kept for the visit is cut to what is free, best first; with none left it goes. A set formed now is cut first
+    /// and then needs three.
     @Test func theStarterSetOffersNoMoreThanIsFree() {
         let all = [Self.kyoto, Self.rome, Self.split, Self.italy, Self.japan]
         var visit = StartVisit()
@@ -128,7 +128,7 @@ extension StartPageTests {
         #expect(Self.page(all, starterSet: 4, freeLimit: 1, nothingMade: false, visit: visit).starterSet == [Self.kyoto.id])
         let none = Self.page(all, starterSet: 4, freeLimit: 0, nothingMade: false, visit: visit)
         #expect(none.starterSet == nil)
-        #expect(Self.names(none) == ["newTrips", "row.trips", "atlas", "row.places", "allSuggestions"])
+        #expect(Self.names(none) == ["world", "shelf", "suggestions", "row.places", "allSuggestions"])
         // Unlocked meanwhile: what was shown comes back, nothing joins.
         #expect(Self.page(all, starterSet: 5, freeLimit: 10, nothingMade: false, visit: visit).starterSet?.count == 4)
         // Formed now.
@@ -146,7 +146,7 @@ extension StartPageTests {
         visit.saw(shown)
         let beside = Self.page(all, starterSet: 3, interrupted: true)
         #expect(beside.starterSet == nil)
-        #expect(Self.names(beside) == ["newTrips", "row.trips", "atlas", "allSuggestions"])
+        #expect(Self.names(beside) == ["world", "shelf", "suggestions", "allSuggestions"])
         #expect(Self.page(all, starterSet: 3, interrupted: true, visit: visit).starterSet == nil)
     }
 
@@ -171,18 +171,18 @@ extension StartPageTests {
     // MARK: A cut-off analysis
 
     /// An analysis that ended part way ("58 von 246 Fotos analysiert", never "Analyse fertig").
-    /// The first one cut off has not gone through: the trips found so far stay big, no "Dein
-    /// Startpaket" yet (its best albums come from the whole library), nothing says "Alles
-    /// erledigt".
+    /// The first one cut off has not gone through: the trips found so far stay under "Schon gefunden", no "Dein
+    /// Startpaket" yet (its best albums come from the whole library), nothing says "Alles erledigt".
     @Test func aCutOffAnalysisSaysHowFarItGot() {
         #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, later: 0) == .partly(analyzed: 58, photos: 246))
         #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, later: 12) == .partly(analyzed: 58, photos: 246))
         #expect(AnalysisDoneLine.make(photos: 246, analyzed: 0, later: 0) == .partly(analyzed: 0, photos: 246))
         let all = [Self.kyoto, Self.rome, Self.split, Self.italy]
         let page = Self.page(all, analysedOnce: false, starterSet: 4)
-        #expect(Self.names(page) == ["earlyTrips", "row.trips", "atlas", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(page.shelf?.finding == true)
         #expect(page.starterSet == nil)
-        #expect(Self.names(Self.page(all, open: [], analysedOnce: false)) == ["atlas", "allSuggestions"])
+        #expect(Self.names(Self.page(all, open: [], analysedOnce: false)) == ["suggestions", "allSuggestions"])
     }
 
     // MARK: "Bescheid sagen, wenn fertig" (3B)

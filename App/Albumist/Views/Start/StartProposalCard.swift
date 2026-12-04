@@ -20,6 +20,10 @@ struct StartProposalCard: View {
     var style: PhotoCardStyle
     var onOpen: () -> Void
     var onAction: () -> Void
+    /// The photo's shape instead of the style's (the start page's trips: 4:3).
+    var aspect: CGFloat?
+    /// A small button on the photo's corner (`PhotoCard.coverAccessory(_:)`): "▶" on a trip that plays as a film.
+    var accessory: AnyView?
     /// For the long press's menu and the body's actions, which read the model in their own
     /// bodies, not in the card's (`SuggestionMenuItems`).
     @Environment(AppModel.self) private var model
@@ -46,11 +50,12 @@ struct StartProposalCard: View {
         }
         .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
         .menuAccessibilityActions(voiceOverItems)
+        .coverAccessory(accessory)
     }
 
-    /// Wide on a large card, 3:2 in a row.
+    /// Wide on a large card, 3:2 in a row, or as given.
     private var aspectRatio: CGFloat {
-        style == .large ? 2 : 3.0 / 2.0
+        aspect ?? (style == .large ? 2 : 3.0 / 2.0)
     }
 
     /// For UI tests: `suggestion.card.create` (`add`, `name`, `look`), `suggestion.card.made`.

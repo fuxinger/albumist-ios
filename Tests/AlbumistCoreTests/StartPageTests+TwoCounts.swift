@@ -3,23 +3,25 @@ import Testing
 @testable import AlbumistCore
 
 /// Fuchs' iPhone finding I-15 (2.12.2026): the start page's row of trips and the map named two
-/// different numbers of trips, and both were right. The row counts the open suggestions of its
-/// area, the map every trip the analysis found, made and set-aside ones too. The row shows no
-/// number since ("Alle anzeigen", `StartPageSourceTests.theHeaderShowsNoNumber`); this test
-/// holds each number to its own meaning, so neither drifts into the other.
+/// different numbers of trips, and both were right. The start page shows no number of trips since (the shelf "Deine
+/// Reisen" with "Alle anzeigen", A95), and "N Vorschläge bereit" counts the open suggestions; the map counts every trip
+/// the analysis found, made and set-aside ones too. This test holds each to its own meaning, so neither drifts into the
+/// other.
 extension StartPageTests {
     static let oslo = trip("Oslo, März 2020", daysAgo: 1_000)
     static let porto = trip("Porto, Mai 2019", daysAgo: 1_300)
 
-    @Test func theRowCountsOpenTripsTheMapEveryTripFound() {
+    @Test func theShelfShowsTheOpenTripsAndThoseWithAnAlbumTheMapEveryTripFound() {
         // Six trips found: "Kyoto" is made into an album, "Lissabon" set aside, four stay open.
         let trips = [Self.kyoto, Self.split, Self.rome, Self.lisbon, Self.oslo, Self.porto]
-        let page = Self.page(trips, open: [Self.split, Self.rome, Self.oslo, Self.porto])
-        let row = Self.row(.trips, in: page)
-        #expect(row?.openCount == 4, "the row counts the open trips, the big cards above it included")
-        #expect(row?.showsAll == true)
-        #expect(StartPage.openCount(proposals: trips, open: Set([Self.split, Self.rome, Self.oslo, Self.porto].map(\.id)),
-                                    areas: Self.areas) == 4, "\"N Vorschläge bereit\" says the same")
+        let open = [Self.split, Self.rome, Self.oslo, Self.porto]
+        let page = Self.page(trips, open: open, complete: [Self.kyoto])
+        #expect(page.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id, Self.oslo.id, Self.porto.id],
+                "the set-aside trip is not on the shelf")
+        #expect(page.shelf?.done == [Self.kyoto.id])
+        #expect(page.shelf?.showsAll == true)
+        #expect(StartPage.openCount(proposals: trips, open: Set(open.map(\.id)), areas: Self.areas) == 4,
+                "\"N Vorschläge bereit\" counts the open trips")
 
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!

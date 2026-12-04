@@ -1461,12 +1461,12 @@
         }
       }
     },
-    "Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; den neuen Stand siehst du auf der Seite „Vorschläge“." : {
+    "Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; den neuen Stand siehst du auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist just updated its suggestions. Nothing was created or changed; you’ll see the latest on the Suggestions page."
+            "value" : "Albumist just updated its suggestions. Nothing was created or changed; you’ll see the latest on the Trips page."
           }
         }
       }
@@ -1541,42 +1541,42 @@
         }
       }
     },
-    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt angelegt." : {
+    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt angelegt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creating albums was interrupted earlier. Decide on the Suggestions page how to go on. Then you can continue here, and nothing is created twice."
+            "value" : "Creating albums was interrupted earlier. Decide on the Trips page how to go on. Then you can continue here, and nothing is created twice."
           }
         }
       }
     },
-    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach kannst du dieses Album anlegen." : {
+    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht; danach kannst du dieses Album anlegen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creating albums was interrupted earlier. Decide on the Suggestions page how to go on; then you can create this album."
+            "value" : "Creating albums was interrupted earlier. Decide on the Trips page how to go on; then you can create this album."
           }
         }
       }
     },
-    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt rückgängig gemacht." : {
+    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt rückgängig gemacht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Undoing earlier changes was interrupted. Decide on the Suggestions page how to go on. Then you can continue here, and nothing is undone twice."
+            "value" : "Undoing earlier changes was interrupted. Decide on the Trips page how to go on. Then you can continue here, and nothing is undone twice."
           }
         }
       }
     },
-    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach kannst du dieses Album anlegen." : {
+    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht; danach kannst du dieses Album anlegen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Undoing earlier changes was interrupted. Decide on the Suggestions page how to go on; then you can create this album."
+            "value" : "Undoing earlier changes was interrupted. Decide on the Trips page how to go on; then you can create this album."
           }
         }
       }
@@ -1641,12 +1641,12 @@
         }
       }
     },
-    "Entscheide auf der Seite „Vorschläge“, wie es weitergeht." : {
+    "Entscheide auf der Seite „Reisen“, wie es weitergeht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decide on the Suggestions page how to go on."
+            "value" : "Decide on the Trips page how to go on."
           }
         }
       }
@@ -1661,12 +1661,12 @@
         }
       }
     },
-    "Es gibt schon einen Vorschlag dafür. Du findest ihn unter „Vorschläge“." : {
+    "Es gibt schon einen Vorschlag dafür. Du findest ihn auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is already a suggestion for it. You’ll find it under Suggestions."
+            "value" : "There is already a suggestion for it. You’ll find it on the Trips page."
           }
         }
       }
@@ -4061,12 +4061,12 @@
         }
       }
     },
-    "Deine Fotos, endlich sortiert." : {
+    "Aus deinen Fotos werden Reisen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your photos, finally sorted."
+            "value" : "Your photos become trips."
           }
         }
       }
@@ -6231,12 +6231,12 @@
         }
       }
     },
-    "Albumist sucht nach neuen Fotos. Neue Vorschläge findest du dann auf der Seite „Vorschläge“." : {
+    "Albumist sucht nach neuen Fotos. Neue Vorschläge findest du dann auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist is looking for new photos. You’ll find new suggestions on the Suggestions page."
+            "value" : "Albumist is looking for new photos. You’ll find new suggestions on the Trips page."
           }
         }
       }
@@ -6531,12 +6531,12 @@
         }
       }
     },
-    "Während des Kaufs hat Albumist die Vorschläge aktualisiert. Angelegt wurde nichts; den neuen Stand siehst du auf der Seite „Vorschläge“." : {
+    "Während des Kaufs hat Albumist die Vorschläge aktualisiert. Angelegt wurde nichts; den neuen Stand siehst du auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist updated its suggestions during the purchase. Nothing was created; you’ll see the latest on the Suggestions page."
+            "value" : "Albumist updated its suggestions during the purchase. Nothing was created; you’ll see the latest on the Trips page."
           }
         }
       }
@@ -11141,12 +11141,12 @@
         }
       }
     },
-    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach geht es hier weiter." : {
+    "Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht; danach geht es hier weiter." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creating albums was interrupted earlier. Decide on the Suggestions page how to go on; then you can continue here."
+            "value" : "Creating albums was interrupted earlier. Decide on the Trips page how to go on; then you can continue here."
           }
         }
       }
@@ -13391,12 +13391,12 @@
         }
       }
     },
-    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach geht es hier weiter." : {
+    "Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht; danach geht es hier weiter." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Undoing earlier changes was interrupted. Decide on the Suggestions page how to go on; then you can continue here."
+            "value" : "Undoing earlier changes was interrupted. Decide on the Trips page how to go on; then you can continue here."
           }
         }
       }
@@ -15441,12 +15441,12 @@
         }
       }
     },
-    "Fotos antwortet gerade nicht. Was Albumist gerade ändern wollte, gilt weder als erledigt noch als rückgängig gemacht. Sobald Fotos wieder reagiert, kannst du auf der Seite „Vorschläge“ fortsetzen." : {
+    "Fotos antwortet gerade nicht. Was Albumist gerade ändern wollte, gilt weder als erledigt noch als rückgängig gemacht. Sobald Fotos wieder reagiert, kannst du auf der Seite „Reisen“ fortsetzen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos isn’t responding right now. What Albumist was about to change counts neither as done nor as undone. As soon as Photos responds again, you can continue from the Suggestions page."
+            "value" : "Photos isn’t responding right now. What Albumist was about to change counts neither as done nor as undone. As soon as Photos responds again, you can continue from the Trips page."
           }
         }
       }
@@ -15501,12 +15501,12 @@
         }
       }
     },
-    "Albumist war gerade ausgelastet und hat diese Änderung nicht an Fotos geschickt – sie ist nicht passiert. Versuche es gleich noch einmal – bei einem Plan mit „Fortsetzen“ auf der Seite „Vorschläge“." : {
+    "Albumist war gerade ausgelastet und hat diese Änderung nicht an Fotos geschickt – sie ist nicht passiert. Versuche es gleich noch einmal – bei einem Plan mit „Fortsetzen“ auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist was busy just now and did not send this change to Photos – it did not happen. Try again in a moment – for a plan, with “Resume” on the Suggestions page."
+            "value" : "Albumist was busy just now and did not send this change to Photos – it did not happen. Try again in a moment – for a plan, with “Resume” on the Trips page."
           }
         }
       }
@@ -15551,12 +15551,12 @@
         }
       }
     },
-    "Die Rückfrage von iOS zum Löschen blieb ohne Antwort und ist vielleicht noch offen. Ob gelöscht wird, steht noch nicht fest. Sobald das geklärt ist, kannst du auf der Seite „Vorschläge“ fortsetzen." : {
+    "Die Rückfrage von iOS zum Löschen blieb ohne Antwort und ist vielleicht noch offen. Ob gelöscht wird, steht noch nicht fest. Sobald das geklärt ist, kannst du auf der Seite „Reisen“ fortsetzen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The iOS question about deleting got no answer and may still be open. Whether anything is deleted is not known yet. Once that is settled, you can continue on the Suggestions page."
+            "value" : "The iOS question about deleting got no answer and may still be open. Whether anything is deleted is not known yet. Once that is settled, you can continue on the Trips page."
           }
         }
       }
@@ -17042,6 +17042,196 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "%2$@ photos are partly sorted: they’re already in one matching album, but not yet in all of them."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Alben für alles andere: Orte, Monate, Screenshots und mehr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums for everything else: places, months, screenshots and more"
+          }
+        }
+      }
+    },
+    "Die Karte füllt sich mit deiner ersten Reise." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The map fills up with your first trip."
+          }
+        }
+      }
+    },
+    "Karte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map"
+          }
+        }
+      }
+    },
+    "Karte, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map, %@"
+          }
+        }
+      }
+    },
+    "Reise-Atlas, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel Atlas, %@"
+          }
+        }
+      }
+    },
+    "Öffnet die Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the trip"
+          }
+        }
+      }
+    },
+    "Deine Reise mit den meisten Lieblingsfotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your trip with the most favorites"
+          }
+        }
+      }
+    },
+    "Deine Reise mit den meisten Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your trip with the most photos"
+          }
+        }
+      }
+    },
+    "Neueste Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest trip"
+          }
+        }
+      }
+    },
+    "Film abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play Movie"
+          }
+        }
+      }
+    },
+    "%@ als Film abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@ as a movie"
+          }
+        }
+      }
+    },
+    "Karte und Reise-Filme gibt es mit „Orte online genauer bestimmen“ (Einstellungen › Datenschutz)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The map and trip movies come with “Refine places online” (Settings › Privacy)."
+          }
+        }
+      }
+    },
+    "Hinweis ausblenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Note"
+          }
+        }
+      }
+    },
+    "%@, %lld %@ Vorschläge" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %#@suggestions@"
+          },
+          "substitutions" : {
+            "suggestions" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%3$@ Vorschlag"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%3$@ Vorschläge"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %#@suggestions@"
+          },
+          "substitutions" : {
+            "suggestions" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%3$@ suggestion"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%3$@ suggestions"
                     }
                   }
                 }

@@ -58,6 +58,8 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var accessibilityMenuItems: MenuItems?
     /// Ticked in a list that selects (`selected(_:)`).
     private var isSelected = false
+    /// A small button on the cover's lower corner (`coverAccessory(_:)`).
+    private var coverAccessory: AnyView?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -149,6 +151,12 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                                      style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             face(cover)
+                // In front of the cover, outside `face`: a real button that takes its own touches.
+                .overlay(alignment: .bottomTrailing) {
+                    if let coverAccessory {
+                        coverAccessory.padding(Theme.Spacing.xs)
+                    }
+                }
             details
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -338,6 +346,15 @@ extension PhotoCard {
     func menuAccessibilityActions(_ items: MenuItems) -> Self {
         var card = self
         card.accessibilityMenuItems = items
+        return card
+    }
+
+    /// A small button on the cover's lower trailing corner, such as "▶" on a trip of the start page that plays its
+    /// film: a button of its own, after the card's body for assistive technologies. Cards of the `.tile` style have
+    /// none.
+    func coverAccessory(_ accessory: AnyView?) -> Self {
+        var card = self
+        card.coverAccessory = accessory
         return card
     }
 }

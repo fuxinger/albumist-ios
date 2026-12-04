@@ -434,11 +434,11 @@ struct PlanReviewView: View {
                 Label(isUndo ? LocalizedStringKey("Erst das unterbrochene Rückgängigmachen abschließen") : LocalizedStringKey("Erst das unterbrochene Anlegen abschließen"),
                       systemImage: "pause.circle").font(.headline)
                 // Where to settle it in two lines, the rest behind "Mehr erfahren" (decision 8A).
-                // The plan that was cut off is decided on the tab "Vorschläge".
-                LearnMore(short: Text("Entscheide auf der Seite „Vorschläge“, wie es weitergeht."),
+                // The plan that was cut off is decided on the tab "Reisen".
+                LearnMore(short: Text("Entscheide auf der Seite „Reisen“, wie es weitergeht."),
                           full: Text(isUndo
-                                     ? LocalizedStringKey("Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt rückgängig gemacht.")
-                                     : LocalizedStringKey("Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Vorschläge“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt angelegt.")),
+                                     ? LocalizedStringKey("Ein früheres Rückgängigmachen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt rückgängig gemacht.")
+                                     : LocalizedStringKey("Ein früheres Anlegen wurde unterbrochen. Entscheide auf der Seite „Reisen“, wie es weitergeht. Danach geht es hier weiter, und nichts wird doppelt angelegt.")),
                           title: Text(isUndo ? LocalizedStringKey("Rückgängigmachen wurde unterbrochen") : LocalizedStringKey("Anlegen wurde unterbrochen")))
             }
         case .unlock:

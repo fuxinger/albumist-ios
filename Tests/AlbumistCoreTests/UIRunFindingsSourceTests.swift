@@ -26,9 +26,9 @@ struct UIRunFindingsSourceTests {
         let start = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
         let row = try #require(AppSource.body(of: "struct StartAllSuggestionsRow", in: start), "no StartAllSuggestionsRow")
         #expect(row.contains("\"Alle Vorschläge\""), "the start page's row no longer says \"Alle Vorschläge\"")
-        // The start page itself stays "Vorschläge" (the tab's name and the UI tests' anchor).
+        // The start page is "Reisen" since draft 1 of A95 (the tab's name and the UI tests' anchor).
         let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"), keepStrings: true)
-        #expect(Self.squeezed(overview).contains(".navigationTitle(\"Vorschläge\")"), "the start page lost its title")
+        #expect(Self.squeezed(overview).contains(".navigationTitle(\"Reisen\")"), "the start page lost its title")
     }
 
     /// "Ordner für neue Alben" in the settings was cut to one line at the largest text size

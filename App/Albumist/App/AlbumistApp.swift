@@ -9,6 +9,8 @@ struct AlbumistApp: App {
     @State private var model = AppModel.shared
     @State private var purchases = Purchases.shared
     @Environment(\.scenePhase) private var scenePhase
+    /// The app went to the background: its return is an opening of the app (the film offer, `FilmOfferStore`).
+    @State private var wasInBackground = false
 
     init() {
         // UI runs only: a full console pipe held the main thread (see the function).
@@ -41,6 +43,8 @@ struct AlbumistApp: App {
                 .preferredColorScheme(UITestSupport.forcesDarkMode ? .dark : nil)
                 .uiTestAnimations()
                 .task {
+                    // An opening of the app: the film offer ends at the third one (`FilmOffer`).
+                    FilmOfferStore.shared.appOpened()
                     purchases.start()
                     await model.bootstrap()
                     if model.access.canRead { LibraryChangeWatcher.shared.start() }
@@ -62,12 +66,18 @@ struct AlbumistApp: App {
                     // one asks for background time again.
                     if phase == .active {
                         model.sceneBecameActive()
+                        // Back from the background is an opening of the app too.
+                        if wasInBackground {
+                            wasInBackground = false
+                            FilmOfferStore.shared.appOpened()
+                        }
                         // An approval or a purchase elsewhere whose update did not arrive.
                         Task { await purchases.becameActive() }
                     }
                     // The copy of the decisions for the iPhone backup is current before iOS may
                     // end the app (a background task keeps the app awake for the short write).
                     guard phase == .background else { return }
+                    wasInBackground = true
                     let assertion = BackgroundAssertion(name: "Albumist decisions copy")
                     Task {
                         await model.writeSafetyBackupNow()

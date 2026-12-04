@@ -30,6 +30,8 @@ extension WorldMapUITests {
     /// resting a moment before it lets go (Fuchs' iPhone, 18:15, with I-06's fix in the build: it moved "nur wenn ich
     /// ganz genau den kleinen Schieber erwische"; the fix of I-06 had never run here before it was merged). Then by a
     /// trip in the list: low, the list does not scroll, the sheet grows (Mac proof 46935504623: the list scrolled).
+    /// Pulled down from low it keeps only its edge with the title (`sheetKeepsItsEdge`). A pull down lets go slowly,
+    /// resting a moment, so the sheet stops low and does not fly on to its edge.
     func sheetMoves() {
         let title = page("worldmap.sheet.title")
         guard UITestWait.appears(title, "the sheet's title", timeout: 10) else { return }
@@ -40,37 +42,60 @@ extension WorldMapUITests {
             UITestOnboarding.clock("pull \(step)")
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)))
         }
-        func moves(_ how: String, up: () -> Void, down: () -> Void) {
-            print("SHEET_TITLE \(how) start y \(Int(top())) of \(Int(height))")
-            XCTAssertGreaterThan(top(), height * 0.4, "The sheet does not start low under the map (\(how))")
-            up()
-            let grew = UITestWait.holds(timeout: 3) { title.isHittable && top() < height * 0.25 }
-            print("SHEET_TITLE \(how) up y \(Int(top())) hittable \(title.isHittable)")
-            shot("w1b-sheet-up-" + how.replacingOccurrences(of: " ", with: "-"))
-            XCTAssertTrue(grew, "Pulled up \(how), the sheet did not grow to the top")
-            down()
-            let back = UITestWait.holds(timeout: 3) { top() > height * 0.4 }
-            print("SHEET_TITLE \(how) down y \(Int(top()))")
-            XCTAssertTrue(back, "Pulled down \(how), the sheet did not go back down")
-        }
-        moves("by its title", up: { pull("the sheet up", by: -height * 0.45) }, down: { pull("the sheet down", by: height * 0.45) })
         func drag(_ element: XCUIElement, _ step: String, by distance: CGFloat) {
             let from = element.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
             UITestOnboarding.clock("drag \(step)")
             from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow,
                        thenHoldForDuration: 0.2)
         }
+        func isLow() -> Bool { top() > height * 0.4 && top() < height * 0.8 }
+        func moves(_ how: String, up: () -> Void, down: () -> Void) {
+            print("SHEET_TITLE \(how) start y \(Int(top())) of \(Int(height))")
+            XCTAssertTrue(isLow(), "The sheet does not start low under the map (\(how))")
+            up()
+            let grew = UITestWait.holds(timeout: 3) { title.isHittable && top() < height * 0.25 }
+            print("SHEET_TITLE \(how) up y \(Int(top())) hittable \(title.isHittable)")
+            shot("w1b-sheet-up-" + how.replacingOccurrences(of: " ", with: "-"))
+            XCTAssertTrue(grew, "Pulled up \(how), the sheet did not grow to the top")
+            down()
+            let back = UITestWait.holds(timeout: 3) { isLow() }
+            print("SHEET_TITLE \(how) down y \(Int(top()))")
+            XCTAssertTrue(back, "Pulled down \(how), the sheet did not go back down to low")
+        }
+        moves("by its title", up: { pull("the sheet up", by: -height * 0.45) }, down: { drag(title, "the sheet down", by: height * 0.4) })
         let button = page("worldmap.countryList")
         guard UITestWait.appears(button, "the sheet's main button", timeout: 5) else { return }
         moves("by its button", up: { drag(button, "the sheet up", by: -height * 0.45) },
-              down: { drag(button, "the sheet down", by: height * 0.45) })
+              down: { drag(button, "the sheet down", by: height * 0.4) })
         // Dragged, not tapped: the map is still there with its sheet.
         XCTAssertTrue(title.exists, "A drag on \"Alle Länder als Liste\" opened the list instead of moving the sheet")
         let trip = page("worldmap.trip")
         guard UITestWait.appears(trip, "a trip in the sheet", timeout: 5) else { return }
         moves("by a trip", up: { drag(trip, "the sheet up by a trip", by: -height * 0.45) },
-              down: { pull("the sheet down", by: height * 0.45) })
+              down: { drag(title, "the sheet down", by: height * 0.4) })
         // Dragged, not tapped: still the trips, no trip's sheet with its close button.
         XCTAssertFalse(page("worldmap.sheet.close").exists, "A drag on a trip opened it instead of moving the sheet")
+        sheetKeepsItsEdge(title, height: height, top: top, drag: drag)
+    }
+
+    /// Pulled down from low, the sheet keeps only its edge: the grabber and the title, the world above it almost whole
+    /// (Fuchs' iPhone, 4.12.2026: "Deine Reisen sollte sich auch ganz runterziehen lassen, so dass man nur noch den
+    /// oberen Rand zum hochziehen hat und die Welt fast ganz sieht"). "Deine Welt" then shows all trips above the edge,
+    /// no pin under the bar or another; pulled up by its title the sheet is low again.
+    private func sheetKeepsItsEdge(_ title: XCUIElement, height: CGFloat, top: () -> CGFloat,
+                                   drag: (XCUIElement, String, CGFloat) -> Void) {
+        drag(title, "the sheet to its edge", height * 0.3)
+        let edge = UITestWait.holds(timeout: 3) { top() > height * 0.8 && title.isHittable }
+        print("SHEET_TITLE edge y \(Int(top())) of \(Int(height)) hittable \(title.isHittable)")
+        shot("w1c-sheet-edge")
+        XCTAssertTrue(edge, "Pulled down from low, the sheet did not keep its edge with the title in sight")
+        if page("worldmap.all").exists { page("worldmap.all").tap() }
+        pinsStayClear("all trips over the sheet's edge")
+        shot("w1d-sheet-edge-all")
+        XCTAssertTrue(top() > height * 0.8, "\"Deine Welt\" moved the sheet up from its edge")
+        drag(title, "the sheet up from its edge", -height * 0.3)
+        let low = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
+        print("SHEET_TITLE back from the edge y \(Int(top()))")
+        XCTAssertTrue(low, "Pulled up by its title, the sheet did not come back low from its edge")
     }
 }

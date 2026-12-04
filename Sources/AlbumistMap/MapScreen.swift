@@ -1,0 +1,227 @@
+import Foundation
+import AlbumistCore
+
+/// Apple's flat map as the screen shows it, in Web Mercator as MapKit draws `.standard` with flat elevation: the part of
+/// the world a camera shows (`Rect`, MapKit's map points over a world 1 wide), where a coordinate lands on screen, and
+/// the rect that shows coordinates between the bar over the map and the sheet under it (Fuchs' iPhone, 4.12.2026: the
+/// bar's "Deine Welt" covered a region's pin). The pins grouped where their marks would cover each other are
+/// `MapPins.onScreen`. Kept out of the app so it is tested on Linux; the app only turns the numbers into `MKMapRect`.
+public enum MapScreen {
+    /// A part of the world in Web Mercator, the world 1 wide and 1 high: x from 180° west eastwards (beyond 1 it goes
+    /// on round the world), y from the map's north edge (about 85° north) southwards; `MKMapRect` over `MKMapSize.world`.
+    public struct Rect: Hashable, Sendable {
+        public var x: Double
+        public var y: Double
+        public var width: Double
+        public var height: Double
+
+        public init(x: Double, y: Double, width: Double, height: Double) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+    }
+
+    /// The screen the map fills, in points, and what covers it: the bar at the top (with the status bar above it) and
+    /// the sheet at the bottom, each as far as it reaches into the screen.
+    public struct Frame: Hashable, Sendable {
+        public var width: Double
+        public var height: Double
+        public var top: Double
+        public var bottom: Double
+
+        public init(width: Double, height: Double, top: Double, bottom: Double) {
+            self.width = width
+            self.height = height
+            self.top = top
+            self.bottom = bottom
+        }
+
+        /// The size is a real screen.
+        var isUsable: Bool { width.isFinite && height.isFinite && width > 0 && height > 0 }
+    }
+
+    /// MapKit's map ends at this latitude north and south, where its square world ends.
+    static let maxLatitude = 85.051_128_78
+
+    /// A coordinate's point in world units (`Rect`).
+    public static func worldPoint(_ coordinate: GeoCoordinate) -> (x: Double, y: Double) {
+        let latitude = min(max(coordinate.latitude, -maxLatitude), maxLatitude) * .pi / 180
+        let x = (MapHome.normalizedLongitude(coordinate.longitude) + 180) / 360
+        let y = (1 - log(tan(.pi / 4 + latitude / 2)) / .pi) / 2
+        return (x, y)
+    }
+
+    /// The latitude at world y (`Rect`).
+    static func latitude(worldY y: Double) -> Double {
+        (2 * atan(exp((1 - 2 * y) * .pi)) - .pi / 2) * 180 / .pi
+    }
+
+    /// How wide `rect` is on the ground through its middle, in metres (for the pins' level, `MapPins.level`).
+    public static func widthMeters(of rect: Rect) -> Double {
+        let latitude = Self.latitude(worldY: rect.y + rect.height / 2)
+        let meters = rect.width * 360 * GeoMath.metersPerDegreeLatitude * cos(latitude * .pi / 180)
+        return meters.isFinite ? max(meters, 0) : .nan
+    }
+
+    /// Where `coordinate` lands on the screen, in points from its top left, with `rect` over the whole `frame`. East and
+    /// west the map repeats: the copy of the world nearest the rect's middle.
+    public static func point(of coordinate: GeoCoordinate, in rect: Rect, frame: Frame) -> (x: Double, y: Double) {
+        var world = worldPoint(coordinate)
+        world.x += (rect.x + rect.width / 2 - world.x).rounded()
+        return ((world.x - rect.x) / rect.width * frame.width, (world.y - rect.y) / rect.height * frame.height)
+    }
+
+    /// The rect that shows every one of `coordinates` in the part of `frame` between the bar and the sheet, at least
+    /// `margin` points clear of that part's edges (half a pin, so each pin shows whole and none lies under the bar or
+    /// the sheet), and at least `minimumWidthMeters` wide on the ground (a single trip is no street). It has the frame's
+    /// aspect, as MapKit shows a rect. Coordinates the library cannot have (`GeoCoordinate.isPlausible`) are left out;
+    /// around the date line they are taken from their middle (`GeoMath.centroid`). Nil without a coordinate, for a
+    /// frame that is no screen, or when the bar and the sheet leave no room.
+    public static func rect(showing coordinates: [GeoCoordinate], in frame: Frame, margin: (x: Double, y: Double),
+                            minimumWidthMeters: Double) -> Rect? {
+        let shown = coordinates.filter(\.isPlausible)
+        guard frame.isUsable, let middle = GeoMath.centroid(shown) ?? shown.first else { return nil }
+        let usableWidth = frame.width - 2 * max(margin.x, 0)
+        let top = max(frame.top, 0), bottom = max(frame.bottom, 0)
+        let usableHeight = frame.height - top - bottom - 2 * max(margin.y, 0)
+        guard usableWidth > 1, usableHeight > 1 else { return nil }
+        // Every point on the copy of the world nearest the middle.
+        let reference = worldPoint(middle).x
+        var minX = Double.infinity, maxX = -Double.infinity, minY = Double.infinity, maxY = -Double.infinity
+        for coordinate in shown {
+            var p = worldPoint(coordinate)
+            p.x += (reference - p.x).rounded()
+            minX = min(minX, p.x)
+            maxX = max(maxX, p.x)
+            minY = min(minY, p.y)
+            maxY = max(maxY, p.y)
+        }
+        // Points per world unit: the coordinates fit both ways; no closer than the minimum width at their middle; no
+        // farther than the whole world across.
+        let tiny = 1e-9
+        var scale = min(usableWidth / max(maxX - minX, tiny), usableHeight / max(maxY - minY, tiny))
+        let latitude = Self.latitude(worldY: (minY + maxY) / 2)
+        let groundPerWorld = 360 * GeoMath.metersPerDegreeLatitude * max(cos(latitude * .pi / 180), 1e-6)
+        if minimumWidthMeters > 0 { scale = min(scale, frame.width * groundPerWorld / minimumWidthMeters) }
+        scale = max(scale, frame.width)
+        // The coordinates' middle in the middle of the part between the bar and the sheet.
+        let bandMiddle = top + (frame.height - top - bottom) / 2
+        let width = frame.width / scale, height = frame.height / scale
+        var x = (minX + maxX) / 2 - width / 2
+        x -= x.rounded(.down)
+        return Rect(x: x, y: (minY + maxY) / 2 - bandMiddle / scale, width: width, height: height)
+    }
+}
+
+extension MapPins {
+    /// The size of a pin's mark on screen in points, for the pin shown and how many pins it stands for (1: itself; a
+    /// group of countries says "3 Länder", which is wider than a name).
+    public typealias MarkSize = (_ pin: MapPin, _ members: Int) -> (width: Double, height: Double)
+
+    /// The pins Apple's map shows in `rect` on `frame`: those of the level its width calls for (`level(forWidth:)`),
+    /// each where MapKit draws it (`MapScreen.point`), grouped where their marks would touch: no two marks cover each
+    /// other, however long their names (Fuchs' iPhone, 4.12.2026: "2 Weltgegenden" covered a region's pin). The globe's
+    /// `visible` groups by centres 44 points apart, which suits its round pins, not names 120 to 180 points wide, and
+    /// it projects round the view's middle, not as Apple's flat map does.
+    ///
+    /// Greedy as `visible`: pins by `count`, highest first (ties: the smaller id); each joins the first group whose mark
+    /// its own would touch (`gap` points apart at least), else starts one. A group's mark is its shown pin's with the
+    /// group's number (`size`); when a growing mark then touches another group's, the two become one, until none
+    /// touch. With more groups than `limit` the marks count half as large again and the pins are grouped anew. Pins
+    /// more than half their mark off the screen are left out, of a repeated id only the first. Groups come in the order
+    /// they were made, each group's members in the order they joined, the shown one first.
+    public static func onScreen(_ pins: [MapPin], in rect: MapScreen.Rect, frame: MapScreen.Frame, limit: Int = MapSummary.maxVisiblePins,
+                                gap: Double = 4, size: MarkSize) -> [MapPinGroup] {
+        guard limit > 0, frame.isUsable, rect.width > 0, rect.height > 0, rect.width.isFinite, rect.height.isFinite else { return [] }
+        let level = level(forWidth: MapScreen.widthMeters(of: rect))
+        var placed: [ScreenMark] = []
+        var seen = Set<String>()
+        for (index, pin) in pins.enumerated() where pin.level == level {
+            let c = pin.coordinate
+            guard c.latitude.isFinite, c.longitude.isFinite, abs(c.latitude) <= 90 else { continue }
+            let point = MapScreen.point(of: c, in: rect, frame: frame)
+            // Far off the screen it is not measured: a level can have tens of thousands of places.
+            guard point.x >= -frame.width, point.x <= 2 * frame.width, point.y >= -frame.height, point.y <= 2 * frame.height else { continue }
+            let mark = size(pin, 1)
+            guard point.x >= -mark.width / 2, point.x <= frame.width + mark.width / 2,
+                  point.y >= -mark.height / 2, point.y <= frame.height + mark.height / 2 else { continue }
+            placed.append(ScreenMark(index: index, x: point.x, y: point.y))
+        }
+        placed.sort { a, b in
+            let p = pins[a.index], q = pins[b.index]
+            if p.count != q.count { return p.count > q.count }
+            if p.id != q.id { return p.id < q.id }
+            return a.index < b.index
+        }
+        placed = placed.filter { seen.insert(pins[$0.index].id).inserted }
+        guard !placed.isEmpty else { return [] }
+        func grouped(_ grow: Double) -> [[Int]] {
+            ScreenGrouping.group(placed, pins: pins, gap: gap, stopAbove: limit * 4) { pin, members in
+                let mark = size(pin, members)
+                return (mark.width * grow, mark.height * grow)
+            }
+        }
+        var grow = 1.0
+        var groups = grouped(grow)
+        while groups.count > limit {
+            grow *= 1.5
+            groups = grouped(grow)
+        }
+        return groups.map { group in
+            MapPinGroup(pin: pins[placed[group[0]].index], memberIDs: group.map { pins[placed[$0].index].id })
+        }
+    }
+}
+
+/// A pin where it lands on screen: which one (into the pins given) and its middle in points.
+struct ScreenMark: Sendable {
+    var index: Int
+    var x: Double
+    var y: Double
+}
+
+/// The work of `MapPins.onScreen`.
+enum ScreenGrouping {
+    /// Groups of `placed` (positions into it, the shown one first), no two marks (`size`) touching. More than
+    /// `stopAbove` groups on the way: stops early, the caller groups again with larger marks.
+    static func group(_ placed: [ScreenMark], pins: [MapPin], gap: Double, stopAbove: Int, size: MapPins.MarkSize) -> [[Int]] {
+        var members: [[Int]] = []
+        var marks: [(width: Double, height: Double)] = []
+        func mark(_ shown: Int, _ count: Int) -> (width: Double, height: Double) {
+            size(pins[placed[shown].index], count)
+        }
+        func touch(_ a: Int, _ b: Int, _ sizeA: (width: Double, height: Double), _ sizeB: (width: Double, height: Double)) -> Bool {
+            abs(placed[a].x - placed[b].x) < (sizeA.width + sizeB.width) / 2 + gap
+                && abs(placed[a].y - placed[b].y) < (sizeA.height + sizeB.height) / 2 + gap
+        }
+        for position in placed.indices {
+            let own = mark(position, 1)
+            if let g = members.indices.first(where: { touch(members[$0][0], position, marks[$0], own) }) {
+                members[g].append(position)
+                marks[g] = mark(members[g][0], members[g].count)
+            } else {
+                members.append([position])
+                marks.append(own)
+                if members.count > stopAbove { return members }
+            }
+        }
+        // A mark that grew ("2 Weltgegenden" is wider than "Südeuropa") may touch another group's now: one group.
+        var merged = true
+        while merged {
+            merged = false
+            search: for a in members.indices {
+                for b in members.indices where b > a && touch(members[a][0], members[b][0], marks[a], marks[b]) {
+                    members[a] += members[b]
+                    members.remove(at: b)
+                    marks.remove(at: b)
+                    marks[a] = mark(members[a][0], members[a].count)
+                    merged = true
+                    break search
+                }
+            }
+        }
+        return members
+    }
+}

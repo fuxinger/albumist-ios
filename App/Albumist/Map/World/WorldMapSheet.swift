@@ -26,8 +26,12 @@ struct WorldMapSheet: View {
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
     @State private var viewing: PhotoViewer.Start?
     @State private var countryPhotos: CountryCode?
-    /// Whether the sheet stands at its full height: pulled up there (it starts low).
-    @State private var isUp = false
+    /// How the sheet stands (it starts low), kept by the map (`WorldMapSheet+Stand`).
+    @Binding var stand: Stand
+    /// Where the sheet's top is, measured for the map.
+    let top: Top
+    /// The title's line, as large as the text size has it: the sheet's edge shows it (`edgeHeight`).
+    @ScaledMetric(relativeTo: .title2) private var titleLine: CGFloat = 28
 
     struct CountryCode: Identifiable { let id: String }
 
@@ -52,10 +56,10 @@ struct WorldMapSheet: View {
             // A whole page with its own navigation (DS-12b, `SheetSize`).
             .sheetSize(.page)
         }
-        // The map's own heights (`SheetSizeSourceTests.mapsOwn`): it stays up at 42 % like Apple
-        // Maps' sheet, and the map above it can be used. Set here, in the sheet's own view. At the
-        // accessibility text sizes 42 % held only the title (S-38): there it stays up at 55 %.
-        .presentationDetents([lowHeight, .large], selection: height)
+        // The map's own heights (`SheetSizeSourceTests.mapsOwn`): 42 % like Apple Maps' sheet, the map above it usable,
+        // 55 % at the accessibility text sizes, where 42 % held only the title (S-38); set in the sheet's own view. Pulled
+        // down it keeps its edge with the grabber and the title (Fuchs' iPhone, 4.12.2026).
+        .presentationDetents([edgeHeight, lowHeight, .large], selection: height)
         .presentationBackgroundInteraction(.enabled(upThrough: lowHeight))
         // Apple's way for a sheet that grows before its list scrolls (Fuchs' iPhone, 2.12.2026, I-06: "lässt sich
         // nicht ziehen"). On its own it did not do it here: on the Mac (proofs 46836403166 and 46935504623) and on
@@ -84,7 +88,14 @@ struct WorldMapSheet: View {
     /// left the sheet low). With VoiceOver or Switch Control it always scrolls: they move through the list by scrolling.
     /// At the accessibility text sizes the head can be taller than the sheet's low height (S-38): there it scrolls with
     /// the list as before, and the grabber moves the sheet.
-    @ViewBuilder private var sheetContent: some View {
+    private var sheetContent: some View {
+        content
+            // From the top: at the sheet's edge its head is taller than the sheet, and its title stays in sight.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top.y = $0 }
+    }
+
+    @ViewBuilder private var content: some View {
         if typeSize.isAccessibilitySize {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -107,7 +118,7 @@ struct WorldMapSheet: View {
                         .padding(.bottom, Theme.Spacing.xl)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .scrollDisabled(!isUp && !voiceOver && !switchControl)
+                .scrollDisabled(stand != .full && !voiceOver && !switchControl)
             }
         }
     }
@@ -335,10 +346,11 @@ extension WorldMapSheet {
         let photos = data.photos(trip)
         let own = photos.photos(ofPlaces: [index])
         let count = trip.geometry.places.indices.contains(index) ? trip.geometry.places[index].photoCount : own.count
-        // A place without a name is called by the trip's name, which may say the time already.
+        // A place without a name is called by the trip's name, which may say the time already, also in other words.
         let name = WorldMapText.placeName(trip, index)
-        let subtitle = WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry),
-                                              photos: String(localized: "\(count) \(count.formatted()) Fotos"))
+        let photoCount = String(localized: "\(count) \(count.formatted()) Fotos")
+        let subtitle = trip.geometry.nameSaysWhen(name) ? photoCount
+            : WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry), photos: photoCount)
         header(name, subtitle, closable: true)
         mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
             story = WorldPhotoStory(trip: trip, photos: photos, places: [index])
@@ -364,12 +376,15 @@ extension WorldMapSheet {
 }
 
 private extension WorldMapSheet {
-    /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
-    var lowHeight: PresentationDetent { .fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42) }
+    var edgeHeight: PresentationDetent { .height(Self.edgeHeight(titleLine: titleLine)) }
 
-    /// The sheet's height as the system moves it: low or full (`isUp`), the low one as the text size has it now.
+    /// The sheet's low height: 42 %, 55 % at the accessibility text sizes (S-38).
+    var lowHeight: PresentationDetent { .fraction(CGFloat(Self.lowShare(accessibility: typeSize.isAccessibilitySize))) }
+
+    /// The sheet's height as the system moves it: at its edge, low or full (`stand`), as the text size has them now.
     var height: Binding<PresentationDetent> {
-        Binding(get: { isUp ? .large : lowHeight }, set: { isUp = $0 == .large })
+        Binding(get: { stand == .full ? .large : stand == .edge ? edgeHeight : lowHeight },
+                set: { stand = $0 == .large ? .full : $0 == edgeHeight ? .edge : .low })
     }
 
     /// The one main button of a part of the sheet.

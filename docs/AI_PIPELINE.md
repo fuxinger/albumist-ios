@@ -2,7 +2,8 @@
 
 ## Verwendete Modelle
 Ausschließlich Apples Vision-Framework auf dem Gerät (Lizenz: Teil des iOS SDK):
-- `ClassifyImageRequest` – Bildklassifikation (1303 Begriffe im iOS-26-Simulator)
+- `ClassifyImageRequest` – Bildklassifikation (1303 Begriffe, gezählt im iOS-26-Simulator; dass jeder verwendete Begriff
+  auch unter iOS 27 existiert, prüft der Test `taxonomyUsesKnownIdentifiers` auf dem Simulator der Bau-Strecke)
 - `RecognizeTextRequest` – Texterkennung (Deutsch, Englisch, Genauigkeitsstufe „accurate“)
 - `DetectBarcodesRequest` – QR- und Barcodes auf Tickets und Belegen
 Optional, nur wenn das Gerät Apple Intelligence hat und es eingeschaltet ist:

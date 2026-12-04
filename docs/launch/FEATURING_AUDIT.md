@@ -25,13 +25,13 @@ gute Produktseite) und wie Albumist dasteht.
 | Sprachen | Deutsch und Englisch, vollständig |
 | Qualität | 180+ automatische Tests, UI-Durchlauf mit Screenshots bei jedem Stand |
 
-## Offen, braucht einen Mac oder das Entwicklerkonto
+## Offen, braucht einen Mac oder das Entwicklerkonto (Stand 4.12.2026)
 
 | Was | Warum | Wer |
 |---|---|---|
-| App-Icon im Icon-Composer-Format (`.icon`, Glas-Ebenen) | iOS 26 zeigt Icons in Glas, Klar und Getönt; Apple achtet bei Empfehlungen darauf | Mac mit Xcode 26 (heutige PNG-Icons mit Dunkel/Getönt funktionieren, sind aber nicht „Glas“) |
-| Endgültiger App-Name | „Sortly“ ist vergeben; 13 freie Namen gefunden | Fuchs |
-| Test auf echten iPhones (TestFlight) | Tempo und Wärme bei 50.000+ Fotos, iCloud-Mediatheken | Entwicklerkonto |
+| App-Icon im Icon-Composer-Format (`.icon`, Glas-Ebenen) | iOS 26 und 27 zeigen Icons in Glas, Klar und Getönt; Apple achtet bei Empfehlungen darauf | erledigt: `AppIcon.icon` (DS-20, seit 21.11.2026), gebaut mit Xcode 27 auf den Macs der Bau-Strecke |
+| Endgültiger App-Name | „Sortly“ war vergeben | erledigt: „Albumist“, der Name bleibt (Fuchs, E30-17, 1.12.2026) |
+| Test auf echten iPhones (TestFlight) | Tempo und Wärme bei 50.000+ Fotos, iCloud-Mediatheken | läuft für Fuchs mit den Tagesbuilds; die Tester folgen |
 | Nominierung in App Store Connect | 6 bis 12 Wochen vor dem Start (Text liegt in `FEATURING_NOMINATION.md`) | Entwicklerkonto |
 | Barrierefreiheits-Angaben („Accessibility Nutrition Labels“) | VoiceOver, Sprachsteuerung, größerer Text, Dunkelmodus, ausreichender Kontrast, Bewegung reduzieren: alles unterstützt, nur noch eintragen | App Store Connect |
 | Produktseite | Screenshots für 6,9″ (die App gibt es nur fürs iPhone), kurzes Vorschauvideo, Werbetext | Vorlagen aus den UI-Screenshots |

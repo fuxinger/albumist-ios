@@ -259,7 +259,7 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// U-01 (decision Fuchs 29.11.2026): before the first album the first card names the open
     /// suggestions ("N Vorschläge bereit · Ansehen", `overview.suggestionsReady`), no ring at
-    /// "0 %". "Ansehen" scrolls the suggestions below it to the top of the screen; then the page
+    /// "0 %". "Ansehen" scrolls the suggestions below it up into the upper half of the screen; then the page
     /// goes back up for the steps after it.
     private func expectSuggestionsReady() {
         let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
@@ -272,7 +272,10 @@ final class AlbumistFlowUITests: XCTestCase {
         // Where they were before the tap: the scroll must bring them up, not find them up already.
         let before = suggestions.exists ? suggestions.frame.minY : .greatestFiniteMagnitude
         guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
-        let top = app.windows.firstMatch.frame.height / 3
+        // Since the start page "Reisen" (draft 1 of A95) the suggestions under the ring are the page's end: with a
+        // short list the page cannot scroll them to the very top (smoke run 47360225879: at 317 of 874 pt). Up into the
+        // upper half, and up from where they were, is where "Ansehen" brings them.
+        let top = app.windows.firstMatch.frame.height / 2
         let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < min(top, before - 40) }
         let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
         print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")

@@ -1131,12 +1131,12 @@
         }
       }
     },
-    "Alben für Städte, in denen du mehrmals warst. Länder auf Wunsch." : {
+    "Alle Fotos einer Stadt, in der du öfter warst, in einem Album. Auf Wunsch auch ganze Länder." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albums for cities you’ve visited more than once. Countries if you like."
+            "value" : "All photos of a city you’ve visited more than once in one album. Whole countries too, if you like."
           }
         }
       }
@@ -1811,12 +1811,12 @@
         }
       }
     },
-    "Für Städte, in denen du mehrmals warst. Nie für dein Zuhause." : {
+    "Alle Fotos einer Stadt, in der du öfter warst, zusätzlich in einem Album. Nicht für deinen Wohnort." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For cities you’ve visited more than once. Never for your home."
+            "value" : "All photos of a city you’ve visited more than once, also in one album. Not for where you live."
           }
         }
       }

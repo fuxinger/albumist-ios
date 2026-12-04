@@ -291,7 +291,7 @@ private struct PlaceAlbumSwitches: View {
                     Text("Städte als eigene Alben")
                     Group {
                         if online {
-                            Text("Für Städte, in denen du mehrmals warst. Nie für dein Zuhause.")
+                            Text("Alle Fotos einer Stadt, in der du öfter warst, zusätzlich in einem Album. Nicht für deinen Wohnort.")
                         } else {
                             Text("Braucht „Orte online genauer bestimmen“ unter Datenschutz.")
                         }

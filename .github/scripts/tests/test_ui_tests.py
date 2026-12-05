@@ -2841,5 +2841,48 @@ class CrashSummaryTests(unittest.TestCase):
 
 
 
+class DemoTapAtRestTests(unittest.TestCase):
+    """TestFlight run 47446098124 (release smoke): the test tapped "Beispiel-Mediathek anlegen" while
+    the analysis of the simulator's own photos grew the start page above the button (the row of
+    photos). The tap was aimed at the button's place before that, landed on the demo card's title
+    (screen recording of the test), seeded nothing, and the test waited out its 900 s. The onboarding
+    helper taps the demo button only through `tapDemoAtRest`: the analysis at rest first, then the
+    button brought clear of the tab bar, then the tap."""
+
+    PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                        "App", "AlbumistUITests", "UITestOnboarding.swift")
+
+    @staticmethod
+    def body(code: str, signature: str) -> str:
+        """The braces' content of the function that starts with `signature` in `code`."""
+        start = code.index(signature)
+        j = code.index("{", start) + 1
+        depth = 1
+        begin = j
+        while depth:
+            depth += {"{": 1, "}": -1}.get(code[j], 0)
+            j += 1
+        return code[begin:j - 1]
+
+    def code(self) -> str:
+        with open(self.PATH, encoding="utf-8") as f:
+            return ui_groups.strip_swift(f.read())
+
+    def test_the_demo_button_is_tapped_only_once_the_start_page_is_at_rest(self):
+        code = self.code()
+        self.assertEqual(code.count("demo.tap()"), 1, "the demo button is tapped outside tapDemoAtRest")
+        body = self.body(code, "static func tapDemoAtRest(")
+        rest = body.index("waitStable(timeout: 300) { analysisIdle(app) }")
+        reach = body.index("UITestScreens.Cards.reach(demo, in: app)")
+        self.assertLess(rest, reach)
+        self.assertLess(reach, body.index("demo.tap()"))
+
+    def test_both_ways_to_the_demo_library_tap_at_rest(self):
+        # The onboarding of a fresh simulator, and an app past the onboarding that still offers it.
+        body = self.body(self.code(), "static func completeIfNeeded(")
+        self.assertEqual(body.count("tapDemoAtRest(app, demo, in: test)"), 2)
+        self.assertNotIn("demo.tap()", body)
+
+
 if __name__ == "__main__":
     unittest.main()

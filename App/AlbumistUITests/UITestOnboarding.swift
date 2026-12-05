@@ -143,7 +143,7 @@ enum UITestOnboarding {
                 return false
             }
             print("UI_FACT \(test): past the onboarding without the demo library, creating it first")
-            demo.tap()
+            tapDemoAtRest(app, demo, in: test)
             XCTAssertTrue(demoLibraryCreated(app), "\(test): demo library not created")
             let idle = waitStable(timeout: 1200) { analysisIdle(app) }
             print(idle ? "UI_STEP_OK \(test) demo library" : "UI_STEP_MISSING \(test) demo library")
@@ -159,7 +159,7 @@ enum UITestOnboarding {
             return true
         }
         if demo.waitUntilExists(timeout: 30) {
-            demo.tap()
+            tapDemoAtRest(app, demo, in: test)
             XCTAssertTrue(demoLibraryCreated(app), "\(test): demo library not created")
         }
         let idle = waitStable(timeout: 1200) { analysisIdle(app) }
@@ -167,6 +167,27 @@ enum UITestOnboarding {
         XCTAssertTrue(idle, "\(test): the analysis of the demo library did not finish")
         expectCompleteAnalysis(app, in: test)
         return true
+    }
+
+    /// Taps "Beispiel-Mediathek anlegen" once the start page has come to rest. While an analysis
+    /// runs (after the onboarding: the simulator's own 6 photos) the page grows above the demo
+    /// card: the row of photos, the map card, then the card for a nearly empty library.
+    /// TestFlight run 47446098124 (release smoke, its test 6 minutes after the simulator's first
+    /// boot, load 470-560): the tap was aimed where the button stood before the row of photos came
+    /// (x 150, y 600 of 874 pt), landed on the card's title 100 pt above the button (the test's
+    /// screen recording), seeded nothing, and `demoLibraryCreated` ran out after 900 s with the
+    /// button still there. As AlbumistFlowUITests test1 waits for the empty-library hint before its tap,
+    /// this waits for the analysis at rest (three idle checks in a row; about 35 s at that load,
+    /// seconds on a calm Mac), then brings the button clear of the tab bar (`Cards.reach`). An
+    /// analysis still running after 300 s is said, and the button tapped as before.
+    static func tapDemoAtRest(_ app: XCUIApplication, _ demo: XCUIElement, in test: String) {
+        let started = Date()
+        let rest = waitStable(timeout: 300) { analysisIdle(app) }
+        print("UI_TIMING \(test) start page at rest before the demo tap \(Int(Date().timeIntervalSince(started))) s")
+        if !rest { print("UI_FACT \(test): an analysis still ran after 300 s; the demo button is tapped all the same") }
+        UITestScreens.Cards.reach(demo, in: app)
+        clock("tap \(test) demo library")
+        demo.tap()
     }
 
     /// "Wie genau sollen deine Orte sein?" on the access page (A88 (7), E30-20): "Weiter" and

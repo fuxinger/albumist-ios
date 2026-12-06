@@ -10,6 +10,11 @@ import UIKit
 /// zoom out further); K-MAP2 the sheet's edge. Set to false with the fix: the checks are hard again.
 enum WorldMapKnownFaults {
     static let reportOnly = true
+
+    /// K-MAP1 reported only, never silent: each covered pin is one line.
+    static func pinFault(_ message: String) {
+        if reportOnly { print("UI_KNOWN_FAULT K-MAP1 \(message)") } else { XCTFail(message) }
+    }
 }
 
 extension WorldMapUITests {
@@ -58,21 +63,17 @@ extension WorldMapUITests {
             print("UI_STEP_MISSING pins clear \(step) (no pin on screen)")
             return
         }
-        // K-MAP1 reported only, never silent: each covered pin is one line (`WorldMapKnownFaults`).
-        let fail: (String) -> Void = { message in
-            if WorldMapKnownFaults.reportOnly { print("UI_KNOWN_FAULT K-MAP1 \(message)") } else { XCTFail(message) }
-        }
         for (index, pin) in shown.enumerated() {
             // A point of slack: two marks may touch at their shadows.
             let mark = pin.insetBy(dx: 1, dy: 1)
             for other in shown[(index + 1)...] where mark.intersects(other.insetBy(dx: 1, dy: 1)) {
-                fail("\(step): two pins cover each other, \(pin) and \(other)")
+                WorldMapKnownFaults.pinFault("\(step): two pins cover each other, \(pin) and \(other)")
             }
             for button in bar where mark.intersects(button) {
-                fail("\(step): a pin lies under the bar's button \(button): \(pin)")
+                WorldMapKnownFaults.pinFault("\(step): a pin lies under the bar's button \(button): \(pin)")
             }
             if let sheetTop, pin.midY > sheetTop {
-                fail("\(step): a pin stands under the sheet (its top at \(Int(sheetTop))): \(pin)")
+                WorldMapKnownFaults.pinFault("\(step): a pin stands under the sheet (its top at \(Int(sheetTop))): \(pin)")
             }
         }
         print("UI_STEP_OK pins clear \(step)")

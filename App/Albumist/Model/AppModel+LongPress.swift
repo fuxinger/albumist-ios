@@ -76,7 +76,7 @@ extension AppMessage {
         AppMessage(title: String(localized: "Der Vorschlag hat sich geändert"),
                    text: String(localized: """
                        Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; \
-                       den neuen Stand siehst du auf der Seite „Vorschläge“.
+                       den neuen Stand siehst du auf der Seite „Reisen“.
                        """))
     }
 }

@@ -231,9 +231,11 @@ struct WorldMapSheetReadableSourceTests {
     @Test func theSheetIsSolidAndHigherAtTheLargestText() throws {
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
         #expect(sheet.contains(".presentationBackground(Theme.background)"))
-        #expect(sheet.contains(".presentationDetents([lowHeight, .large], selection: height)"))
+        #expect(sheet.contains(".presentationDetents([edgeHeight, lowHeight, .large], selection: height)"))
         #expect(sheet.contains(".presentationBackgroundInteraction(.enabled(upThrough: lowHeight))"))
-        #expect(sheet.contains(".fraction(typeSize.isAccessibilitySize ? 0.55 : 0.42)"))
+        let stand = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Stand.swift"))
+        #expect(stand.contains("static func lowShare(accessibility: Bool) -> Double { accessibility ? 0.55 : 0.42 }"))
+        #expect(sheet.contains(".fraction(CGFloat(Self.lowShare(accessibility: typeSize.isAccessibilitySize)))"))
         let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
         #expect(row.contains("WorldMapText.rowDetail(trip)"), "the trip's time once, not in its name and again under it")
     }

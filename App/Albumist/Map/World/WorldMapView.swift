@@ -25,6 +25,7 @@ struct WorldMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var data = WorldMapData()
     @State private var position: MapCameraPosition = .automatic
     @State private var groups: [MapPinGroup] = []
@@ -32,6 +33,18 @@ struct WorldMapView: View {
     /// The film being played, with a new identity for each start.
     @State private var playing: FilmRequest?
     @State private var size: CGSize = .zero
+    /// The map's top in the window's points, and the screen's safe area (status bar, home indicator).
+    @State private var origin: CGFloat = 0
+    @State private var insets = EdgeInsets()
+    /// Where the bar over the map ends, in the window's points: what the map shows stands below it.
+    @State private var barBottom: CGFloat = 0
+    /// How the sheet stands, and its top as last measured (`WorldMapSheet`).
+    @State private var stand: WorldMapSheet.Stand = .low
+    @State private var sheetTop = WorldMapSheet.Top()
+    /// The pins' sizes, for grouping those that would cover each other.
+    @State private var measure = WorldMapPinMeasure()
+    /// The title's line of the sheet, for its edge before the sheet has measured it.
+    @ScaledMetric(relativeTo: .title2) private var sheetTitleLine: CGFloat = 28
 
     var body: some View {
         GeometryReader { proxy in
@@ -40,8 +53,8 @@ struct WorldMapView: View {
             Group {
                 if playing == nil { map } else { Color.black }
             }
-            .onAppear { size = proxy.size }
-            .onChange(of: proxy.size) { size = proxy.size }
+            .onAppear { measured(proxy) }
+            .onChange(of: proxy.size) { measured(proxy) }
         }
         .ignoresSafeArea()
         .overlay {
@@ -68,6 +81,8 @@ struct WorldMapView: View {
                 // line down the map (screenshot w6-map-largest, 1.12.2026). Set out here, so the bar's own
                 // `@ScaledMetric` sees the cap.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                // What the map shows stands below the bar (Fuchs' iPhone, 4.12.2026: "Deine Welt" covered a pin).
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barBottom = $0 }
             }
         }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
@@ -76,7 +91,8 @@ struct WorldMapView: View {
         .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
         .sheet(isPresented: sheetShown) {
             WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play,
-                          onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() })
+                          onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() },
+                          stand: $stand, top: sheetTop)
                 .environment(model)
         }
         .task {
@@ -116,61 +132,100 @@ struct WorldMapView: View {
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onMapCameraChange(frequency: .onEnd) { context in
-            regroup(context.region)
+            regroup(WorldMapCamera.screenRect(context.rect))
         }
     }
 
     // MARK: Moving the map
 
-    private func regroup(_ region: MKCoordinateRegion) {
-        guard let pins = data.summary?.pins, size.width > 0 else { return }
-        let viewport = MapViewport(center: GeoCoordinate(latitude: region.center.latitude, longitude: region.center.longitude),
-                                   widthMeters: WorldMapCamera.widthMeters(of: region),
-                                   widthPoints: size.width, heightPoints: size.height)
-        groups = MapPins.onGlobe(pins, in: viewport)
+    private func measured(_ proxy: GeometryProxy) {
+        size = proxy.size
+        insets = proxy.safeAreaInsets
+        origin = proxy.frame(in: .global).minY
     }
 
-    private func move(to region: MKCoordinateRegion, seconds: Double = 1.1) {
-        if reduceMotion {
-            position = .region(region)
-        } else {
-            withAnimation(.easeInOut(duration: seconds)) { position = .region(region) }
+    /// The pins shown in `rect`, grouped where their marks would cover each other (`MapPins.onScreen`).
+    private func regroup(_ rect: MapScreen.Rect) {
+        guard let pins = data.summary?.pins, size.width > 0, size.height > 0 else { return }
+        let screen = MapScreen.Frame(width: size.width, height: size.height, top: 0, bottom: 0)
+        let typeSize = typeSize
+        groups = MapPins.onScreen(pins, in: rect, frame: screen) { pin, members in
+            measure.size(pin, members: members, typeSize: typeSize)
         }
-        regroup(region)
     }
 
+    /// The screen as the map frames what it shows: below the bar, above the sheet as it will stand (measured where it
+    /// stands now, else as its heights are made).
+    private func screen(sheet target: WorldMapSheet.Stand) -> MapScreen.Frame {
+        let bar = barBottom - origin
+        let top = bar > 0 && bar < size.height / 2 ? bar : insets.top + Theme.Spacing.s + WorldMapPinLayout.minimumSide
+        var bottom = WorldMapSheet.cover(target, screenHeight: size.height, insets: insets, accessibility: typeSize.isAccessibilitySize,
+                                         titleLine: sheetTitleLine)
+        if target == stand, let y = sheetTop.y, y - origin > top, y - origin < size.height {
+            bottom = size.height - (y - origin)
+        }
+        return MapScreen.Frame(width: size.width, height: size.height, top: top, bottom: bottom)
+    }
+
+    /// The sheet where the map is framed for: as it stands, full as low (the map is framed for when it comes down).
+    private var resting: WorldMapSheet.Stand { stand == .full ? .low : stand }
+
+    /// Shows `coordinates` whole between the bar and the sheet as it will stand, at least `minimumWidthMeters` wide.
+    private func show(_ coordinates: [GeoCoordinate], minimumWidthMeters: Double, sheet target: WorldMapSheet.Stand,
+                      seconds: Double = 1.1, animated: Bool = true) {
+        guard let rect = MapScreen.rect(showing: coordinates, in: screen(sheet: target), margin: WorldMapCamera.pinMargin,
+                                        minimumWidthMeters: minimumWidthMeters) else { return }
+        let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(rect))
+        if animated && !reduceMotion {
+            withAnimation(.easeInOut(duration: seconds)) { position = camera }
+        } else {
+            position = camera
+        }
+        regroup(rect)
+    }
+
+    /// All trips: every pin of the levels above the places stands between the bar and the sheet, whichever level the
+    /// width calls for (a country's or a region's pin stands at one of its trips' places).
     private func showAll(animated: Bool) {
         guard let summary = data.summary else { return }
-        let focus = summary.focus ?? WorldMapCamera.focus(on: summary.trips.map(\.geometry.destination), minimumRadiusMeters: 300_000)
-        guard let focus else { return }
-        let region = WorldMapCamera.region(focus: focus, size: size)
-        if animated { move(to: region) } else { position = .region(region); regroup(region) }
+        let pins = summary.pins.filter { $0.level != .place }.map(\.coordinate)
+        show(pins.isEmpty ? summary.trips.map(\.geometry.destination) : pins, minimumWidthMeters: WorldMapCamera.allMinimumWidthMeters,
+             sheet: resting, animated: animated)
+    }
+
+    /// A pin or a row chose something the sheet shows: a sheet at its edge comes up to show it. Its top measured at the
+    /// edge no longer holds: the map frames for the low sheet's estimate until the sheet has measured itself again
+    /// (second check 4.12.2026, M1: the map framed down to the edge, and the sheet coming up covered the south).
+    private func raiseSheet() {
+        guard stand == .edge else { return }
+        sheetTop.y = nil
+        stand = .low
     }
 
     /// What a tap on a pin or a row does.
     private func perform(_ action: MapTapAction) {
         switch action {
         case .zoom(let focus):
-            move(to: WorldMapCamera.region(focus: focus, size: size))
+            show([focus.center], minimumWidthMeters: focus.radiusMeters * 2.4, sheet: resting)
         case .showRegion(let region):
-            if let focus = WorldMapCamera.focus(on: data.coordinates(ofRegion: region), minimumRadiusMeters: 400_000) {
-                move(to: WorldMapCamera.region(focus: focus, size: size))
-            }
+            show(data.coordinates(ofRegion: region), minimumWidthMeters: WorldMapCamera.regionMinimumWidthMeters, sheet: resting)
         case .showCountry(let key):
             selection = .country(key)
-            if let focus = WorldMapCamera.focus(on: data.coordinates(ofCountry: key), minimumRadiusMeters: 120_000) {
-                move(to: WorldMapCamera.region(focus: focus, size: size))
-            }
+            raiseSheet()
+            show(data.coordinates(ofCountry: key), minimumWidthMeters: WorldMapCamera.countryMinimumWidthMeters, sheet: resting)
         case .showTrip(let id):
             selection = .trip(id)
+            raiseSheet()
             if let trip = data.trip(id) {
                 let film = data.film(trip)
-                move(to: WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size), seconds: 1.3)
+                show([film.center], minimumWidthMeters: film.viewWidthMeters, sheet: resting, seconds: 1.3)
             }
         case .showPlace(let id, let index):
             selection = .place(trip: id, placeIndex: index)
+            raiseSheet()
             if let trip = data.trip(id), trip.geometry.places.indices.contains(index) {
-                move(to: WorldMapCamera.region(center: trip.geometry.places[index].coordinate, widthMeters: 60_000, size: size), seconds: 0.9)
+                show([trip.geometry.places[index].coordinate], minimumWidthMeters: WorldMapCamera.placeWidthMeters, sheet: resting,
+                     seconds: 0.9)
             }
         }
     }
@@ -180,14 +235,18 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
+        // The sheet goes while the film plays: measured anew when it comes back.
+        sheetTop.y = nil
         playing = FilmRequest(trip: trip, film: film, photos: data.photos(trip))
     }
 
     private func stopFilm() {
         playing = nil
+        // The sheet comes back low, as it opens.
+        stand = .low
         if case .trip(let id) = selection, let trip = data.trip(id) {
             let film = data.film(trip)
-            move(to: WorldMapCamera.region(center: film.center, widthMeters: film.viewWidthMeters, size: size), seconds: 0.8)
+            show([film.center], minimumWidthMeters: film.viewWidthMeters, sheet: .low, seconds: 0.8)
         } else if selection == .home {
             // Played from the list (A69): the map goes back to all trips, as the sheet shows them.
             showAll(animated: true)
@@ -218,10 +277,7 @@ struct WorldMapPin: View {
 
     /// The name the pin shows: "3 Länder" for a group of countries or regions, else the pin's name.
     private var shownName: String {
-        switch group.pin.level {
-        case .worldRegion, .country: group.memberIDs.count > 1 ? countText : WorldMapPinText.name(of: group.pin)
-        case .trip, .place: WorldMapPinText.name(of: group.pin)
-        }
+        WorldMapPinText.shownName(of: group.pin, members: group.memberIDs.count)
     }
 
     private var levelName: String {
@@ -237,46 +293,39 @@ struct WorldMapPin: View {
     @ViewBuilder private var label: some View {
         let pin = group.pin
         switch pin.level {
+        // Its parts are `WorldMapPinLayout`'s: the map groups pins by the size they make (`WorldMapPinMeasure`).
         case .worldRegion, .country:
-            HStack(spacing: 8) {
-                cover(side: 34)
+            HStack(spacing: WorldMapPinLayout.capsuleSpacing) {
+                cover(side: WorldMapPinLayout.capsulePhoto)
                 Text(verbatim: shownName)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
-            .padding(.leading, 5).padding(.trailing, 12)
-            .frame(minHeight: 44)
+            .padding(.leading, WorldMapPinLayout.capsuleLeading).padding(.trailing, WorldMapPinLayout.capsuleTrailing)
+            .frame(minHeight: WorldMapPinLayout.minimumSide)
             .background(.regularMaterial, in: Capsule())
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         case .trip, .place:
-            VStack(spacing: 3) {
+            VStack(spacing: WorldMapPinLayout.circleSpacing) {
                 if group.memberIDs.count > 1 {
                     Text(verbatim: String(group.memberIDs.count))
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(Theme.onAccent)
-                        .frame(width: 46, height: 46)
+                        .frame(width: WorldMapPinLayout.circle, height: WorldMapPinLayout.circle)
                         .background(Theme.accent, in: Circle())
                         .overlay(Circle().stroke(.white, lineWidth: 3))
                 } else {
-                    cover(side: 46).overlay(Circle().stroke(.white, lineWidth: 3))
+                    cover(side: WorldMapPinLayout.circle).overlay(Circle().stroke(.white, lineWidth: 3))
                 }
-                Text(verbatim: WorldMapPinText.name(of: pin))
+                Text(verbatim: shownName)
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .padding(.horizontal, WorldMapPinLayout.captionHorizontal).padding(.vertical, WorldMapPinLayout.captionVertical)
                     .background(.regularMaterial, in: Capsule())
-                    .frame(maxWidth: 140)
+                    .frame(maxWidth: WorldMapPinLayout.captionMaxWidth)
             }
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }
-    }
-
-    /// "3 Länder" for a group of countries or regions.
-    private var countText: String {
-        let n = group.memberIDs.count
-        return group.pin.level == .worldRegion
-            ? String(localized: "\(n) Weltgegenden")
-            : String(localized: "\(n) Länder")
     }
 
     @ViewBuilder private func cover(side: CGFloat) -> some View {

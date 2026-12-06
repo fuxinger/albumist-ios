@@ -2,7 +2,7 @@ import Foundation
 import AlbumistCore
 import AlbumistEngine
 
-/// What the start page "Vorschläge" reads from the model (design wave 1, drafts E1, E6, E7).
+/// What the start page "Reisen" reads from the model (design wave 1, drafts E1, E6, E7; draft 1 of A95).
 /// The decisions are in the core (`StartPage`, `ProposalCardText`, `FinishNotice`,
 /// `AnalysisDoneLine`); this only hands them the model's facts. The cards' words and covers are
 /// the suggestion list's (`proposalCard(for:)`, `proposalCoverIDs(for:)`).
@@ -36,6 +36,15 @@ extension AppModel {
         return open
     }
 
+    /// The trips whose album is complete in Photos: the shelf shows them with "Angelegt" (`StartPage.Input.complete`).
+    var startCompleteTrips: Set<AlbumistID> {
+        var complete = Set<AlbumistID>()
+        for proposal in proposals where proposal.kind.area == .trips && match(for: proposal)?.status == .alreadyComplete {
+            complete.insert(proposal.id)
+        }
+        return complete
+    }
+
     /// The areas the start page shows: the app's, those the user turned on.
     var startAreas: [OrganizationArea] {
         OrganizationArea.available.filter { settings.enabledAreas.contains($0) }
@@ -50,13 +59,13 @@ extension AppModel {
     /// The sections of the start page for this visit, with what the page knows itself (`page`).
     func startPage(_ page: StartPageState) -> StartPage {
         StartPage.make(.init(
-            proposals: proposals, open: startOpenIDs,
+            proposals: proposals, open: startOpenIDs, complete: startCompleteTrips,
             areas: startAreas,
             analysedOnce: page.analysedOnce, showsMosaic: page.showsMosaic, starterSet: page.starterSet.map(\.id),
             starterSetLimit: page.starterSetLimit,
             nothingMadeYet: history.isEmpty && acceptedProposals.isEmpty, libraryHint: page.libraryHint,
             rebuilding: page.rebuilding, analysing: page.analysing, interruptedPlan: interruptedPlan != nil,
-            inYourAlbums: suggestionsInYourAlbums, visit: page.visit))
+            inYourAlbums: suggestionsInYourAlbums, tripFacts: page.tripFacts, offering: page.offering, visit: page.visit))
     }
 
     /// Suggestions whose album is one of the user's already: the same albums as the ring
@@ -66,12 +75,6 @@ extension AppModel {
         return proposals.reduce(0) { count, proposal in
             matcher.sortingAlbums(match(for: proposal), kind: proposal.kind, title: proposal.title).isEmpty ? count : count + 1
         }
-    }
-
-    /// When the last album was made or changed (undoing is not in `history`): "Neue Reisen" are
-    /// the trips that ended after it.
-    var lastAlbumsMade: Date? {
-        history.compactMap { $0.finalizedAt ?? $0.confirmedAt }.max()
     }
 }
 
@@ -92,4 +95,8 @@ struct StartPageState {
     var showsMosaic: Bool
     var rebuilding: Bool
     var analysing: Bool
+    /// Per trip its favourites and whether it plays as a film (`StartTravel.facts`); nil until worked out.
+    var tripFacts: [AlbumistID: StartPage.TripFacts]?
+    /// The film offer shows (`FilmOfferStore`).
+    var offering: Bool
 }

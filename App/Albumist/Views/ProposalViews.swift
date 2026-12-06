@@ -27,6 +27,17 @@ struct ProposalListView: View {
     /// of its drawings (`suggestionMenuFlows(_:)`; review C2 of design wave 2, N2).
     @State private var menuFlows = SuggestionMenuFlowAction()
 
+    /// The words of the start page's part that opens the list, never the start page's own title: "Vorschläge" twice read
+    /// as nothing happening (UI run 44862187776), and so would "Reisen" twice since the start page is "Reisen" (draft 1
+    /// of A95): the trips say "Deine Reisen", as the shelf above their "Alle anzeigen".
+    private var listTitle: LocalizedStringKey {
+        switch area {
+        case .trips: "Deine Reisen"
+        case let area?: area.title
+        case nil: "Alle Vorschläge"
+        }
+    }
+
     /// The suggestions shown, in the app's one suggestion order (also the start page's and the
     /// preview's), with one just made from a card while its banner shows.
     private var proposals: [AlbumProposal] {
@@ -113,9 +124,7 @@ struct ProposalListView: View {
         }
         .quickCreateMomentScrollTrail() // Design W2 H6: scroll trail
         .background(Theme.background)
-        // The words of the start page's row that opens it, never the start page's own title:
-        // "Vorschläge" twice read as nothing happening (UI run 44862187776).
-        .navigationTitle(area?.title ?? "Alle Vorschläge")
+        .navigationTitle(listTitle)
         // While ticking, "Alle auswählen" takes the place of Back, as in Photos and Files.
         .navigationBarBackButtonHidden(selecting)
         .toolbar {

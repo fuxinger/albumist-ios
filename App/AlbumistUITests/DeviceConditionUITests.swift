@@ -958,7 +958,7 @@ final class DeviceConditionUITests: XCTestCase {
             if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
             _ = UITestWait.holds(timeout: 10) { app.buttons["albums.managed"].exists }
         }
-        tap(tabButton("Vorschläge"), "start page after albums")
+        tap(tabButton(UITestScreens.StartPage.title), "start page after albums")
         return found
     }
 
@@ -1412,7 +1412,7 @@ final class DeviceConditionUITests: XCTestCase {
         viewerCountsMatchTheLibrary("large library")
         timed("scroll library", limit: 20, { for _ in 0..<6 { app.swipeUp() } }, until: { libraryPhotos.firstMatch.exists })
         shot("24-large-library")
-        timed("start page tab", limit: 10, { tabButton("Vorschläge").tap() }, until: { UITestScreens.Analysis.line(app).exists })
+        timed("start page tab", limit: 10, { tabButton(UITestScreens.StartPage.title).tap() }, until: { UITestScreens.Analysis.line(app).exists })
         let atlas = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "startPage.atlas", "Deine Welt")).firstMatch
         // Found and brought clear of the tab bar before the clock starts: the time is how long
         // the atlas takes to open, not how long XCTest takes to read the busy start page (UI run
@@ -1424,8 +1424,8 @@ final class DeviceConditionUITests: XCTestCase {
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
         // start page back at its top with the atlas under the tab bar, and nothing opened in 30 s.
-        // The entry is the last card of a long page: the swipes of `reach` carry it to the end,
-        // its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
+        // The entry was the last card of a long page (since draft 1 of A95 the tile "Karte" is near the top): the swipes
+        // of `reach` carried it to the end, its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
         // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
         // opened in 31 s. So the tap goes to the middle of the part between the bars.
         // Since A43 the card "Deine Welt" opens the map ("map"); its "Alle Länder als Liste"

@@ -165,7 +165,7 @@ extension AppModel {
             message = AppMessage(title: String(localized: "Der Vorschlag hat sich geändert"),
                                  text: String(localized: """
                                      Während des Kaufs hat Albumist die Vorschläge aktualisiert. Angelegt wurde nichts; \
-                                     den neuen Stand siehst du auf der Seite „Vorschläge“.
+                                     den neuen Stand siehst du auf der Seite „Reisen“.
                                      """))
             return
         }
@@ -311,12 +311,12 @@ extension AppModel {
             ? AppMessage(title: String(localized: "Erst das unterbrochene Rückgängigmachen abschließen"),
                          text: String(localized: """
                              Ein früheres Rückgängigmachen wurde unterbrochen. \
-                             Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach kannst du dieses Album anlegen.
+                             Entscheide auf der Seite „Reisen“, wie es weitergeht; danach kannst du dieses Album anlegen.
                              """))
             : AppMessage(title: String(localized: "Erst das unterbrochene Anlegen abschließen"),
                          text: String(localized: """
                              Ein früheres Anlegen wurde unterbrochen. \
-                             Entscheide auf der Seite „Vorschläge“, wie es weitergeht; danach kannst du dieses Album anlegen.
+                             Entscheide auf der Seite „Reisen“, wie es weitergeht; danach kannst du dieses Album anlegen.
                              """))
     }
 }

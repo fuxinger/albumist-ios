@@ -6,7 +6,7 @@ import UIKit
 /// the swipe back from the left edge; and the way to a trip's page, test2's too (`openTrip`).
 extension PhotoGridUITests {
     /// A trip's page with a row of two or more photos away from the bars (`calmRow`), from the
-    /// tab "Vorschläge": the trips' list ("Reisen · Alle N", `startPage.all.trips`), else the
+    /// tab "Reisen": the trips' list ("Deine Reisen · Alle anzeigen", `startPage.all.trips`), else the
     /// trips the start page shows itself (`tripCards`). Not any suggestion: a frequent place's
     /// days may hold one photo each, with no row to drag along (UI run 45567033486). Up to three
     /// trips are opened, the first with such a row stays open, scrolled back to where it opened
@@ -61,9 +61,9 @@ extension PhotoGridUITests {
     }
 
     /// The trips to open: the cards of the trips' list (already shown, after the control went
-    /// back to it; else "Alle N" of the trips on the start page, scrolled to), else the open
-    /// trips the start page shows itself (its row "Reisen", "Neue Reisen", "Schon gefunden"):
-    /// with at most one open trip it has no "Alle N" (the group's earlier tests make albums).
+    /// back to it; else "Alle anzeigen" of the trips on the start page, scrolled to), else the open
+    /// trips the start page shows itself (its shelf "Deine Reisen", `startPage.trips`, since draft 1 of A95):
+    /// with few trips it has no "Alle anzeigen" (the group's earlier tests make albums).
     private func tripCards(_ test: String) -> XCUIElementQuery {
         let list = UITestScreens.SuggestionList.cards(app)
         if list.firstMatch.exists, !UITestScreens.SuggestionPage.isShown(app) { return list }
@@ -85,9 +85,7 @@ extension PhotoGridUITests {
             print("UI_FACT \(test): no \"Alle N\" of the trips on the start page: the trips it shows itself")
             for _ in 0..<swipes { app.swipeDown() }
         }
-        let areas = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", [
-            "startPage.row.trips", "startPage.newTrips", "startPage.earlyTrips",
-        ]))
+        let areas = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["startPage.trips"]))
         let unmade = UITestScreens.Cards.actions.map { "suggestion.card.\($0)" }
         return areas.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", unmade))
     }

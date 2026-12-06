@@ -81,10 +81,9 @@ final class FrameUITests: XCTestCase {
 
     // MARK: 1 Tabs
 
-    /// The tabs are called as the design says (decision 6B): "Vorschläge", "Unsortiert" and
-    /// "Alben" before the search, in English "Suggestions", "Unsorted" and "Albums". None of the
-    /// names from before ("Übersicht", "Mediathek", "Overview", "Library") is left in either
-    /// language.
+    /// The tabs are called as the design says (decision 6B, the first one since draft 1 of A95): "Reisen", "Unsortiert"
+    /// and "Alben" before the search, in English "Trips", "Unsorted" and "Albums". None of the names from before
+    /// ("Übersicht", "Mediathek", "Overview", "Library", "Vorschläge", "Suggestions") is left in either language.
     func test1_TabNamesInGermanAndEnglish() {
         continueAfterFailure = true
         prepare("FrameUITests.test1")

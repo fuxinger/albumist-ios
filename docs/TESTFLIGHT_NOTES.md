@@ -19,6 +19,25 @@ Buildnummer und der Commit werden automatisch angehängt.
   meldet, nennt es auch in dessen 5-Minuten-Prüfliste (`docs/TESTFLIGHT.md`, „Prüfliste vor einem Build“). Einen Notfall-Build ohne Tests gibt es nicht mehr (Beschluss 17.11.).
 
 <!-- testflight:start -->
+Danke fürs Testen! Dieser Build bringt die neue Startseite „Reisen“: Aus deinen Fotos werden Reisen. Bitte achte besonders auf:
+
+- Startseite „Reisen“ (der erste Tab): Oben „Deine Welt“ mit deinen Ländern, darunter deine große Reise, dann „Deine Reisen“, weiter unten deine Vorschläge und am Ende „Alle Vorschläge“. Findest du dich auf Anhieb zurecht?
+- Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App ist die Einladung weg, dann steht dort deine neueste Reise. Stimmt das bei dir?
+- Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
+- „Dein Startpaket“ und die Karten der Vorschläge: Legt „Anlegen“ das Album an, und bleibt die Karte dabei an ihrem Platz?
+- Karte: Das Blatt „Deine Reisen“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
+- Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „2 Weltgegenden“ noch ein Schild? Steht der Monat einer Reise nur einmal da?
+- Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
+- Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
+- Alles andere sollte wie im letzten Build funktionieren.
+
+Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+<!-- testflight:end -->
+
+## Frühere Builds
+
+### Builds bis 60 (bis 3.12.2026, neues Aussehen)
+
 Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große Fotos statt Listen, nah an Apple Fotos. Bitte achte besonders auf:
 
 - Startseite „Vorschläge“: Deine Vorschläge sind jetzt Fotokarten. „Anlegen“ legt das Album sofort an, der Hinweis unten bietet „Widerrufen“. Fliegt das Titelbild dabei zum Tab „Alben“?
@@ -44,9 +63,6 @@ Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große F
 - Größte Schrift und VoiceOver: Ist alles lesbar und jeder Knopf erreichbar?
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
-<!-- testflight:end -->
-
-## Frühere Builds
 
 ### Build vom 27.11.2026 (Karte „Deine Welt“)
 

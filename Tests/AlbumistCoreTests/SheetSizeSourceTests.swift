@@ -138,9 +138,9 @@ struct SheetSizeSourceTests {
             }
             #expect(grounds == solid, "\(path): \(grounds)")
         }
-        // The map's sheet: 42 %, at the accessibility text sizes 55 % (`WorldMapSheet.lowHeight`, S-38), its height known to
-        // it (`WorldMapSheet.height`: the low list does not scroll, `theMapsSheetMovesByItsHead`).
-        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[lowHeight, .large], selection: height"], "\(mapsHeights)")
+        // The map's sheet: 42 %, 55 % at the accessibility text sizes (S-38), down to its edge (Fuchs' iPhone, 4.12.2026), its
+        // height known to it (`WorldMapSheet.height`: the low list does not scroll, `theMapsSheetMovesByItsHead`).
+        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[edgeHeight, lowHeight, .large], selection: height"])
     }
 
     /// The scan finds a sheet's content however it is opened (a binding with closures, an
@@ -353,15 +353,25 @@ extension SheetSizeSourceTests {
     /// themselves are `WorldMapUITests.sheetMoves` (by the title, by the main button and by a trip).
     @Test func theMapsSheetMovesByItsHead() throws {
         let code = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift")
-        let content = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "@ViewBuilder private var sheetContent"], in: code))
+        let content = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "@ViewBuilder private var content"], in: code))
         let squeezed = Self.squeezed(content)
         let ordinary = try #require(squeezed.range(of: "}else{VStack(alignment:.leading,spacing:0){VStack(alignment:.leading,spacing:Theme.Spacing.m){head}"))
         let list = "ScrollView{VStack(alignment:.leading,spacing:Theme.Spacing.m){list}"
         #expect(squeezed.range(of: list, range: ordinary.upperBound..<squeezed.endIndex) != nil, "the list under the head")
-        #expect(AppSource.calls(of: "scrollDisabled(", in: content) == ["!isUp && !voiceOver && !switchControl"], "low, the list keeps still")
+        #expect(AppSource.calls(of: "scrollDisabled(", in: content) == ["stand != .full && !voiceOver && !switchControl"],
+                "low or at its edge, the list keeps still")
         let height = try #require(AppSource.body(of: ["private extension WorldMapSheet", "var height: Binding<PresentationDetent>"], in: code))
-        #expect(Self.squeezed(height) == "{Binding(get:{isUp?.large:lowHeight},set:{isUp=$0==.large})}", "\(height)")
+        #expect(Self.squeezed(height) == "{Binding(get:{stand==.full?.large:stand==.edge?edgeHeight:lowHeight},"
+                + "set:{stand=$0==.large?.full:$0==edgeHeight?.edge:.low})}", "\(height)")
         #expect(squeezed.hasPrefix("{iftypeSize.isAccessibilitySize{ScrollView{VStack(alignment:.leading,spacing:Theme.Spacing.m){headlist}"))
+        // At its edge the head is taller than the sheet: it stands from the top, its title in sight, and the map learns
+        // where the sheet's top is (Fuchs' iPhone, 4.12.2026: pulled down only the edge stays).
+        let sheetContent = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "private var sheetContent"], in: code))
+        #expect(sheetContent.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)"), "\(sheetContent)")
+        #expect(sheetContent.contains(".onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top.y = $0 }"))
+        let stand = try Self.code("App/Albumist/Map/World/WorldMapSheet+Stand.swift")
+        let edge = try #require(AppSource.body(of: "static func edgeHeight(titleLine: CGFloat) -> CGFloat", in: stand))
+        #expect(Self.squeezed(edge) == "{Theme.Spacing.xl+titleLine+Theme.Spacing.m}", "the grabber and the title's line")
         let body = try #require(AppSource.body(of: ["struct WorldMapSheet: View", "var body: some View"], in: code))
         #expect(Self.squeezed(body).hasPrefix("{sheetContent."), "the sheet shows its head and list")
         // Each head has the title and the one main button; each list neither (the screens: an extension of the sheet).

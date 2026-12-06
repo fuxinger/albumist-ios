@@ -259,6 +259,7 @@ extension UITestSupport {
     static func prepareLaunch() {
         #if DEBUG
         if fastStart { AppModel.shared.onboardingDone = true }
+        FilmOfferStore.forgetForUITests()
         // A database set aside without the analysed library: whatever was fixed is gone with it.
         if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }
         if watchesMain || watchMainLog != nil {

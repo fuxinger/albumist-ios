@@ -2,11 +2,112 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-// The start page's cards beside the suggestions' own (`StartSections`): "Dein Startpaket", the calm card
-// when nothing is open, and the row "Alle Vorschläge" at the end.
+// The start page's cards beside the suggestions' own (`StartSections`): the title of "Vorschläge", "Dein
+// Startpaket", the areas as lines, the calm card when nothing is open, and the row "Alle Vorschläge" at the end.
 
-/// "Dein Startpaket" (draft E1): the photos of its best albums, what it is, and the one filled
-/// button of the page. Its preview shows every album before anything is made.
+/// The title of the part "Vorschläge" under the trips (draft 1 of A95): what the albums are for, since the page above
+/// is about the trips.
+struct StartSuggestionsHeader: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            StartSectionHeader(title: Text("Vorschläge"))
+            Text("Alben für alles andere: Orte, Monate, Screenshots und mehr")
+                .font(.subheadline)
+                .foregroundStyle(.noteText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("startPage.suggestions")
+    }
+}
+
+/// Every area besides the trips and "Länder und Orte" as one line of a list (draft 1 of A95, critique 1, M6): its
+/// symbol, its name, the number of its open suggestions and the chevron; a line opens the area's list, as "Alle
+/// anzeigen" of its row did. The part stays as high whatever the number of suggestions. At the accessibility text
+/// sizes the number goes under the name.
+struct StartAreaLines: View {
+    var lines: [StartPage.AreaLine]
+    var identifier: (OrganizationArea) -> String
+    var onOpen: (OrganizationArea) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.element.area) { index, line in
+                if index > 0 {
+                    Divider().padding(.leading, Theme.Spacing.l + 36 + Theme.Spacing.m)
+                }
+                row(line)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: shape)
+        .clipShape(shape)
+        // White on light grey is only 1.1:1; with Increase Contrast the list gets an edge (as `Card`).
+        .overlay {
+            if contrast == .increased {
+                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("startPage.areaLines")
+    }
+
+    private func row(_ line: StartPage.AreaLine) -> some View {
+        Button { onOpen(line.area) } label: {
+            HStack(spacing: Theme.Spacing.m) {
+                IconTile(systemName: line.area.symbol, tint: line.area.tint)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        name(line)
+                        count(line)
+                    }
+                    Spacer(minLength: Theme.Spacing.s)
+                } else {
+                    name(line)
+                    Spacer(minLength: Theme.Spacing.s)
+                    count(line)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.vertical, Theme.Spacing.s)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RingCardRowButtonStyle())
+        // "Jahre und Monate, 24 Vorschläge"; Voice Control knows the line by its name.
+        .accessibilityLabel(Text("\(Text(line.area.title)), \(line.openCount) \(line.openCount.formatted()) Vorschläge"))
+        .accessibilityInputLabels([Text(line.area.title)])
+        .accessibilityIdentifier(identifier(line.area))
+    }
+
+    private func name(_ line: StartPage.AreaLine) -> some View {
+        Text(line.area.title)
+            .font(.body)
+            .foregroundStyle(Color.primary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func count(_ line: StartPage.AreaLine) -> some View {
+        Text(line.openCount.formatted())
+            .font(.body)
+            .foregroundStyle(.noteText)
+            .monospacedDigit()
+    }
+}
+
+/// "Dein Startpaket" (draft E1): the photos of its best albums, what it is, and its button, tinted as the cards'
+/// (draft 1 of A95: the page's main button is "Film abspielen" on the big trip, or what needs the user first). Its
+/// preview shows every album before anything is made.
 struct StarterSetCard: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
@@ -37,7 +138,8 @@ struct StarterSetCard: View {
                         Text("\(set.count) Alben kostenlos anlegen")
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(CardActionButtonStyle())
+                .environment(\.cardActionFillsWidth, true)
                 .padding(.top, Theme.Spacing.s)
                 .accessibilityIdentifier("starterSet.create")
             }

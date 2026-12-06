@@ -112,33 +112,17 @@ TAKE_TURNS = {
          ("App/Albumist/Views/TripWorkshopView.swift", r"if let done \{\s*finished\(done\)")],
     )],
     "OverviewView": [
-        ({"InterruptedPlanCard.body", "StarterSetCard.body"},
-         "\"Dein Startpaket\" never shows beside an interrupted plan, whose \"Rest anlegen\" is the "
-         "page's filled button then (StartPageTests.noStarterSetBesideAnInterruptedPlan)",
-         [("Sources/AlbumistCore/Domain/StartPage.swift", r"guard input\.analysedOnce, !input\.interruptedPlan"),
-          ("App/Albumist/Model/AppModel+Start.swift", r"interruptedPlan: interruptedPlan != nil")]),
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "
          "the page's filled button then, and nothing new runs before it is settled (PlanGate)",
          [("App/Albumist/Views/EmptyLibraryCard.swift",
            r"samplesPresent: samples\.arePresent,\s*empty: state, trialYear: trialYear\)\s*&& model\.interruptedPlan == nil"),
           ("App/Albumist/Views/OverviewView.swift", r"if let interrupted = model\.interruptedPlan \{\s*InterruptedPlanCard\(")]),
-        ({"EmptyLibraryCard.body", "StarterSetCard.body"},
-         "the card for an empty library shows only when the analysis made no suggestion or saw no "
-         "photo, \"Dein Startpaket\" only with three suggestions or more",
-         [("Sources/AlbumistCore/Proposals/EmptyLibraryState.swift", r"guard input\.proposals == 0 else \{ return nil \}"),
-          ("Sources/AlbumistCore/Domain/StartPage.swift", r"offered\.count >= starterSetMinimum")]),
     ],
 }
 # A `ForEach` whose rows show a filled button once: the view and the property or function the
 # `ForEach` is written in, the button (as in `TAKE_TURNS`), why, and the code that makes it so.
-SHOWN_ONCE = {
-    ("StartSections.body", "StarterSetCard.body"): (
-        "the rows are the sections of the start page, which has one big part at most",
-        [("Sources/AlbumistCore/Domain/StartPage.swift",
-          r"\} else if !starter\.isEmpty \{\s*sections\.append\(\.starterSet\(starter\)\)")],
-    ),
-}
+SHOWN_ONCE: dict = {}
 
 PRESENTATIONS = {"sheet", "fullScreenCover", "popover", "inspector", "navigationDestination"}
 SYSTEM_PRESENTATIONS = {"alert", "confirmationDialog", "contextMenu", "swipeActions"}

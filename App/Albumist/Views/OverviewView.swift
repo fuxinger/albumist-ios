@@ -4,10 +4,11 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// The start page "Vorschläge" (design wave 1, drafts E1, E6, E7; overview draft B of 19.11.):
-/// what needs the user first (an interrupted plan, a restore, limited access …), then the ring
-/// card (how much is sorted, the analysis, "Bescheid sagen, wenn fertig"), then the suggestions
-/// as photo cards (`StartSections`, decided in `StartPage`).
+/// The start page "Reisen" (draft 1 of A95 with the film offer A92, Fuchs 4.12.2026; before it "Vorschläge", design
+/// wave 1, drafts E1, E6, E7; overview draft B of 19.11.): what needs the user first (an interrupted plan, a restore,
+/// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …), then the trips and the
+/// suggestions (`StartSections`, decided in `StartPage`), with the ring card (how much is sorted, the analysis once it
+/// is done) at the top of "Vorschläge", because it tells of the albums.
 ///
 /// The ring card shows what matters at a glance; the numbers behind the ring are in the sheet
 /// "Sortiert", what the analysis did in the sheet "Analyse": nothing of P3-03 or P3-08 is gone,
@@ -32,6 +33,10 @@ struct OverviewView: View {
     @State private var showMap = false
     /// "Alle Länder als Liste" on the map: the atlas is pushed once the map has gone.
     @State private var mapListAsked = false
+    /// The film of a trip, played from the big trip or a trip's "▶" (A92); presented here, as the map.
+    @State private var film: FilmRequest?
+    /// What the page knows of the trips beyond their suggestions: which play as a film, their favourites.
+    @State private var travel = StartTravel()
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
@@ -70,11 +75,11 @@ struct OverviewView: View {
                     if let empty {
                         EmptyLibraryCard(state: empty)
                         RingCardFrame { analysisRows(empty: empty) }
-                    } else {
+                    } else if analysisOnTop {
+                        // The analysis while it runs, waits or was stopped: on top, with "Bescheid sagen".
                         RingCardFrame {
-                            statusCard
-                            RingCardSeparator()
-                            analysisRows(empty: empty)
+                            analysisCard
+                            finishRow
                         }
                     }
                 }
@@ -83,11 +88,15 @@ struct OverviewView: View {
                 // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              openMap: openMap)
-                    .id(Self.suggestionsAnchor)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(Self.suggestionsAnchor)
-                    .accessibilityFocused($suggestionsFocused)
+                              travel: travel, openMap: openMap, playFilm: { film = $0 }, suggestionsFocus: $suggestionsFocused, ring: {
+                    // At the top of "Vorschläge": how much is sorted, then the analysis once it is done.
+                    RingCardFrame {
+                        statusCard
+                        if !analysisOnTop { RingCardSeparator() }
+                        analysisRows(empty: nil, withAnalysis: !analysisOnTop)
+                    }
+                })
+                .accessibilityElement(children: .contain)
                 #if targetEnvironment(simulator)
                 if !DemoLibrary.shared.isDone {
                     DemoLibraryCard()
@@ -98,7 +107,7 @@ struct OverviewView: View {
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.xl)
             .onChange(of: showSuggestions) {
-                withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(Self.suggestionsAnchor, anchor: .top) }
+                withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(StartPageAnchor.suggestions, anchor: .top) }
                 suggestionsFocused = true
             }
             }
@@ -111,7 +120,7 @@ struct OverviewView: View {
         // middle of all the cards (review C of design wave 2, M1).
         .suggestionMenuFlows(menuFlows)
         .background(Theme.background)
-        .navigationTitle("Vorschläge")
+        .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -138,6 +147,13 @@ struct OverviewView: View {
             WorldMapView(onCountryList: { mapListAsked = true })
                 .environment(model)
         }
+        // A trip's film over the whole screen, as from the map's sheet; "Nochmal" plays it again.
+        .fullScreenCover(item: $film) { request in
+            StartFilm(request: request, again: { travel.film($0) }, onClose: { film = nil })
+        }
+        // Which trips play as a film and their favourites: once the first analysis went through, again when the
+        // suggestions are made anew or the switch for the map changes.
+        .task(id: travelKey) { await travel.load(model, for: travelKey) }
         // What iOS knows about the notifications, for "Bescheid sagen, wenn fertig" (3B); again
         // when Albumist comes back from the Settings app.
         .task { await notifications.refresh() }
@@ -182,8 +198,24 @@ struct OverviewView: View {
             recounted: model.recountNote != nil))
     }
 
-    /// Where "Ansehen" on "16 Vorschläge bereit" scrolls to: the suggestions below the card.
-    private static let suggestionsAnchor = "overview.suggestions"
+    /// What the trips' facts are loaded for (`StartTravel`).
+    private var travelKey: StartTravel.Key {
+        StartTravel.Key(suggestions: model.snapshot?.generatedAt, online: model.settings.privacy.allowOnlineGeocoding,
+                        analysedOnce: model.analysedOnce)
+    }
+
+    /// The analysis needs the user first while it runs, waits, pauses or was ended by the device or iOS, and while it
+    /// says it is done right after such a run: on top of the page, with "Bescheid sagen, wenn fertig" (draft 1 of A95,
+    /// "Was dich zuerst braucht"). A quick check for new photos, the overnight refinement and the line of the analysis
+    /// done stay in the ring card under "Vorschläge".
+    private var analysisOnTop: Bool {
+        switch model.analysisCard {
+        case .running?, .waiting?, .pausing?: !model.analysis.refining
+        case .paused?, .finished?: true
+        case .quickCheck?: false
+        case nil: model.analysis.lastReport?.pausedBecause != nil
+        }
+    }
 
     /// The ring's numbers while there are any (the sheet "Sortiert" shows them).
     private var shownRing: SortedCountCard.Ring? {
@@ -391,12 +423,24 @@ struct OverviewView: View {
 
     /// The ring card's lower part: the analysis, then "Bescheid sagen, wenn fertig" while it may
     /// be asked (3B), then the trial year, unless the card of an empty trial year above already
-    /// says it and offers the whole library (`EmptyLibraryState.offersAllYears`).
+    /// says it and offers the whole library (`EmptyLibraryState.offersAllYears`). Without
+    /// `withAnalysis` only the trial year: the analysis is on top of the page then (`analysisOnTop`).
     @ViewBuilder
-    private func analysisRows(empty: EmptyLibraryState?) -> some View {
-        analysisCard
-        // Known only once iOS answered (`FinishNotificationAsk.refresh`), a moment after the
-        // page appears: the row fades in and the card grows smoothly, not with a jump.
+    private func analysisRows(empty: EmptyLibraryState?, withAnalysis: Bool = true) -> some View {
+        if withAnalysis {
+            analysisCard
+            finishRow
+        }
+        if case .year(let year) = model.analysisScope, empty?.offersAllYears != true {
+            RingCardSeparator()
+            trialNote(year)
+        }
+    }
+
+    /// "Bescheid sagen, wenn fertig" under the analysis while it may be asked (3B). Known only once iOS answered
+    /// (`FinishNotificationAsk.refresh`), a moment after the page appears: the row fades in and the card grows
+    /// smoothly, not with a jump.
+    private var finishRow: some View {
         VStack(spacing: 0) {
             if let notice = finishNotice {
                 RingCardSeparator()
@@ -406,10 +450,6 @@ struct OverviewView: View {
         }
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35), value: finishNotice)
-        if case .year(let year) = model.analysisScope, empty?.offersAllYears != true {
-            RingCardSeparator()
-            trialNote(year)
-        }
     }
 
     /// The analysis on the ring card: running, waiting, pausing, paused by the user and the

@@ -60,8 +60,10 @@ struct CatalogWordingTests {
         ("\\banfangen mit\\b", "Albumist arbeitet mit"),
         ("\\baufheben\\b(?<!auswahl aufheben)|\\baufgehoben\\b", "rückgängig machen („Auswahl aufheben“ stays, as in iOS)"),
         // The tab „Übersicht“ is „Vorschläge“ since design wave 1 (6B): texts still sent the user
-        // there (handoff of the frame, 20.11.).
-        ("\\bübersicht\\b", "auf der Seite „Vorschläge“"),
+        // there (handoff of the frame, 20.11.). Since the start page „Reisen“ (A95, Fuchs 4.12.2026)
+        // the tab is „Reisen“; „Vorschläge“ is only a section on it.
+        ("\\bübersicht\\b", "auf der Seite „Reisen“"),
+        ("seite „vorschläge“|tab „vorschläge“|unter „vorschläge“", "auf der Seite „Reisen“ (A95)"),
     ]
 
     static let forbiddenEnglish: [(pattern: String, instead: String)] = [
@@ -70,7 +72,8 @@ struct CatalogWordingTests {
         ("^not sorted$", "Unsorted"),
         ("\\bmain (area|areas|sorting)\\b", "Counts as Sorted, areas"),
         ("\\btest run\\b", "Albumist works with"),
-        ("\\boverview\\b", "on the Suggestions page"),
+        ("\\boverview\\b", "on the Trips page"),
+        ("\\bsuggestions (page|tab)\\b|\\bunder suggestions\\b", "on the Trips page (A95)"),
     ]
 
     /// Texts of files that other work changes at the same time: to be reworded there, then

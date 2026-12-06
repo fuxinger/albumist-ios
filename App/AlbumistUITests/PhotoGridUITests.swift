@@ -199,7 +199,7 @@ final class PhotoGridUITests: XCTestCase {
         app.staticTexts["\(count) ausgewählt"]
     }
 
-    /// Away to the tab "Vorschläge" for a moment and back to "Unsortiert": the page still finds its
+    /// Away to the tab "Reisen" for a moment and back to "Unsortiert": the page still finds its
     /// photos under the finger after it was out of sight (a tab switch hides it and shows it again
     /// without building its photos anew).
     private func leaveTabAndComeBack(_ test: String, waitingFor photo: XCUIElement) {

@@ -111,7 +111,7 @@ final class AccessibilityUITests: XCTestCase {
     /// walk finds the start page's "Alle N", "Dein Startpaket", the suggestion cards and the
     /// preview's button by their identifiers (`UITestScreens`), the same in both languages.
     private struct Words {
-        /// The tabs (decision 6B): "Vorschläge" is also the start page's title.
+        /// The tabs (decision 6B): the first one, "Reisen" since draft 1 of A95, is also the start page's title.
         var startTab: String
         var unsortedTab: String
         var albumsTab: String
@@ -144,7 +144,7 @@ final class AccessibilityUITests: XCTestCase {
         /// then says so and checks nothing.
         var allPhotos: String
 
-        static let german = Words(startTab: "Vorschläge", unsortedTab: "Unsortiert", albumsTab: "Alben",
+        static let german = Words(startTab: UITestScreens.Tabs.german.suggestions, unsortedTab: "Unsortiert", albumsTab: "Alben",
                                   settings: "Einstellungen", done: "Fertig", planTitle: "Vorschau",
                                   undo: "Rückgängig machen", atlas: "Reise-Atlas",
                                   shareAtlas: "Reise-Atlas teilen", sharePreview: "Vorschau des Teilen-Bilds", searchQuery: "Rom", country: "Italien",
@@ -152,7 +152,7 @@ final class AccessibilityUITests: XCTestCase {
                                   folderLabel: "Ordner für neue Alben", planLoading: "Plan wird erstellt",
                                   photoLoading: "Foto wird geladen", sortingShow: "Fotos werden einsortiert",
                                   shareReceipt: "Liste teilen", allPhotos: "(Alle )?[0-9.]+ Fotos? ansehen")
-        static let english = Words(startTab: "Suggestions", unsortedTab: "Unsorted", albumsTab: "Albums",
+        static let english = Words(startTab: UITestScreens.Tabs.english.suggestions, unsortedTab: "Unsorted", albumsTab: "Albums",
                                    settings: "Settings", done: "Done", planTitle: "Preview",
                                    undo: "Undo", atlas: "Travel Atlas",
                                    shareAtlas: "Share Travel Atlas", sharePreview: "Preview of the share image", searchQuery: "Rome", country: "Italy",
@@ -252,7 +252,7 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Walk
 
-    /// The start page "Vorschläge", an area's suggestions and one suggestion, the starter plan,
+    /// The start page "Reisen", an area's suggestions and one suggestion, the starter plan,
     /// atlas and share image, "Unsortiert", "Alben" with the history, search and settings;
     /// `short` leaves out the lower halves and the side screens.
     private func walk(_ tag: String, _ w: Words, english: Bool = false, applyStarter: Bool = false, short: Bool = false) {
@@ -525,7 +525,7 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.appears(startPageGear(w), "back on the start page from \(step)", timeout: 10)
     }
 
-    /// The gear of the start page ("Einstellungen") in its bar "Vorschläge": no other screen has
+    /// The gear of the start page ("Einstellungen") in its bar "Reisen": no other screen has
     /// both.
     private func startPageGear(_ w: Words) -> XCUIElement {
         app.navigationBars[w.startTab].buttons[w.settings]
@@ -1964,13 +1964,13 @@ final class AccessibilityUITests: XCTestCase {
     /// `confirmed`: the walk saw the screen open (its bar or `opened`); finding the start page
     /// instead means the screen closed by itself, which is a finding. Unconfirmed screens (only
     /// the tap is known) are left alone there. The start page is told by its title and its gear
-    /// together: the list of all suggestions can carry the same title "Vorschläge".
+    /// together: a list could carry the same title (as the list of all suggestions did with "Vorschläge").
     private func back(_ step: String, confirmed: Bool) {
         let bar = app.navigationBars.firstMatch
         let first = bar.buttons.element(boundBy: 0)
         guard first.exists else { return }
         let gear = bar.buttons.matching(NSPredicate(format: "label IN %@", ["Einstellungen", "Settings"])).firstMatch
-        if ["Vorschläge", "Suggestions"].contains(bar.identifier) && gear.exists {
+        if [UITestScreens.Tabs.german.suggestions, UITestScreens.Tabs.english.suggestions].contains(bar.identifier) && gear.exists {
             print("UI_FACT back: no back button, the start page is showing (\(step))")
             shot("a11y-x-back-on-start-page-" + slug(step))
             if confirmed { XCTFail("Closed by itself before going back: \(step)") }

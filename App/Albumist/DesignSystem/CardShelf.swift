@@ -18,6 +18,9 @@ import SwiftUI
 /// card scrolls in; give the cards of one shelf the same `aspectRatio` and the same kind of actions.
 struct CardShelf<Content: View>: View {
     var count: Int = 2
+    /// Instead of `count`: each card takes this share of the width between the margins (the start page's trips, about
+    /// 0.72: one big card and the next one peeking in, draft 1 of A95), never narrower than the minimum.
+    var share: CGFloat?
     var spacing: CGFloat = Theme.Spacing.m
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -31,7 +34,7 @@ struct CardShelf<Content: View>: View {
     @State private var watchToken = UUID()
 
     var body: some View {
-        let count = self.count, spacing = self.spacing, minimum = minimumCardWidth
+        let count = self.count, share = self.share, spacing = self.spacing, minimum = minimumCardWidth
         let shelf = shelfWidth
         let watchToken = self.watchToken // for the transform, off the main actor
         if typeSize.isAccessibilitySize {
@@ -44,12 +47,15 @@ struct CardShelf<Content: View>: View {
                 LazyHStack(alignment: .top, spacing: spacing) {
                     ForEach(subviews: content) { card in
                         if shelf > 0 {
-                            card.frame(width: CardShelfMetrics.cardWidth(shelf: shelf, margin: Theme.Spacing.l, count: count,
-                                                                         spacing: spacing, minimum: minimum))
+                            card.frame(width: share.map { CardShelfMetrics.cardWidth(shelf: shelf, margin: Theme.Spacing.l, share: $0,
+                                                                                     minimum: minimum) }
+                                       ?? CardShelfMetrics.cardWidth(shelf: shelf, margin: Theme.Spacing.l, count: count,
+                                                                     spacing: spacing, minimum: minimum))
                         } else {
                             // Before the first shelf of the app measured itself only.
                             card.containerRelativeFrame(.horizontal) { width, _ in
-                                CardShelfMetrics.cardWidth(container: width, count: count, spacing: spacing, minimum: minimum)
+                                share.map { CardShelfMetrics.cardWidth(container: width, share: $0, minimum: minimum) }
+                                    ?? CardShelfMetrics.cardWidth(container: width, count: count, spacing: spacing, minimum: minimum)
                             }
                         }
                     }
@@ -90,6 +96,17 @@ enum CardShelfMetrics {
     /// under it moved with it ("Geometry action is cycling", UI run 46166921644).
     static func cardWidth(shelf: CGFloat, margin: CGFloat, count: Int, spacing: CGFloat, minimum: CGFloat = 0) -> CGFloat {
         cardWidth(container: shelf - 2 * margin, count: count, spacing: spacing, minimum: minimum)
+    }
+
+    /// The width of each card that takes `share` of the width between the margins: whole points, at least `minimum`,
+    /// at most that width.
+    static func cardWidth(shelf: CGFloat, margin: CGFloat, share: CGFloat, minimum: CGFloat = 0) -> CGFloat {
+        cardWidth(container: shelf - 2 * margin, share: share, minimum: minimum)
+    }
+
+    static func cardWidth(container: CGFloat, share: CGFloat, minimum: CGFloat = 0) -> CGFloat {
+        guard container.isFinite, container > 0, share.isFinite, share > 0 else { return 1 }
+        return max(1, min(container, max(minimum, (container * share).rounded(.down))))
     }
 
     static func cardWidth(container: CGFloat, count: Int, spacing: CGFloat, minimum: CGFloat = 0) -> CGFloat {

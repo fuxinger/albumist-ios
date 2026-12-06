@@ -4,6 +4,14 @@ import UIKit
 /// Where the map's pins stand (Fuchs' iPhone, 4.12.2026: the bar's "Deine Welt" covered a region's pin, and the group
 /// "2 Weltgegenden" covered another region's; no test had looked where the pins stand on the screen). The numbers
 /// behind it are `MapScreenTests` on Linux; this looks at the screen Apple's map draws.
+/// The map's two faults known since #98's full run 47416295807, reported only on Fuchs' word (card 6.12.2026 „Ja, nur
+/// melden“) until the map is fixed: K-MAP1 Apple's flat map shows the world at most once high, so on the tall iPhone all
+/// trips do not fit between the bar and the sheet and pins land under the bar (`MapScreen.rect` frames as if it could
+/// zoom out further); K-MAP2 the sheet's edge. Set to false with the fix: the checks are hard again.
+enum WorldMapKnownFaults {
+    static let reportOnly = true
+}
+
 extension WorldMapUITests {
     /// Every pin answers a tap (26.11.2026): one pin of each kind on the screen is tapped, then the sheet goes back to
     /// the trips. Which kinds show depends on the demo library's trips and the camera: each is reported.
@@ -50,17 +58,21 @@ extension WorldMapUITests {
             print("UI_STEP_MISSING pins clear \(step) (no pin on screen)")
             return
         }
+        // K-MAP1 reported only, never silent: each covered pin is one line (`WorldMapKnownFaults`).
+        let fail: (String) -> Void = { message in
+            if WorldMapKnownFaults.reportOnly { print("UI_KNOWN_FAULT K-MAP1 \(message)") } else { XCTFail(message) }
+        }
         for (index, pin) in shown.enumerated() {
             // A point of slack: two marks may touch at their shadows.
             let mark = pin.insetBy(dx: 1, dy: 1)
             for other in shown[(index + 1)...] where mark.intersects(other.insetBy(dx: 1, dy: 1)) {
-                XCTFail("\(step): two pins cover each other, \(pin) and \(other)")
+                fail("\(step): two pins cover each other, \(pin) and \(other)")
             }
             for button in bar where mark.intersects(button) {
-                XCTFail("\(step): a pin lies under the bar's button \(button): \(pin)")
+                fail("\(step): a pin lies under the bar's button \(button): \(pin)")
             }
             if let sheetTop, pin.midY > sheetTop {
-                XCTFail("\(step): a pin stands under the sheet (its top at \(Int(sheetTop))): \(pin)")
+                fail("\(step): a pin stands under the sheet (its top at \(Int(sheetTop))): \(pin)")
             }
         }
         print("UI_STEP_OK pins clear \(step)")

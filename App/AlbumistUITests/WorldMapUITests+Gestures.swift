@@ -75,7 +75,14 @@ extension WorldMapUITests {
               down: { drag(title, "the sheet down", by: height * 0.4) })
         // Dragged, not tapped: still the trips, no trip's sheet with its close button.
         XCTAssertFalse(page("worldmap.sheet.close").exists, "A drag on a trip opened it instead of moving the sheet")
-        sheetKeepsItsEdge(title, height: height, top: top, drag: drag)
+        // Known fault, reported only on Fuchs' word (card 6.12.2026 „Ja, nur melden“): at its edge the sheet scrolls its
+        // title away, so a pull on the title moves nothing (#98 full run 47416295807, picture w1c-sheet-edge; K-MAP2).
+        // Hard again with the map's fix (`WorldMapKnownFaults`).
+        if WorldMapKnownFaults.reportOnly {
+            print("UI_KNOWN_FAULT K-MAP2 the sheet's edge is not checked (its title scrolls away there)")
+        } else {
+            sheetKeepsItsEdge(title, height: height, top: top, drag: drag)
+        }
     }
 
     /// Pulled down from low, the sheet keeps only its edge: the grabber and the title, the world above it almost whole

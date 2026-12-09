@@ -99,12 +99,15 @@ struct PurchasePriceSourceTests {
     }
 
     /// The locked UI tests start with the price, and each of their purchase sheets (the plan's, after "Anlegen", a film's)
-    /// checks the sheet's button with it.
+    /// checks the sheet's button with it. The film's (test9) has a file of its own since 9.12.2026.
     @Test func theLockedUITestsCheckThePrice() throws {
         let tests = try Self.code("App/AlbumistUITests/AlbumistLockedUITests.swift")
+        let films = try Self.code("App/AlbumistUITests/AlbumistLockedUITests+Films.swift")
         #expect(tests.contains("\"-AlbumistUITestPrice\", Self.price"))
-        #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 3)
-        #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 3)
+        #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
+        #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 2)
+        #expect(films.components(separatedBy: "expectOffersAndClose(").count - 1 == 1)
+        #expect(films.contains("expectOffersAndClose(app, \"purchase sheet of a film (locked)\", price: Self.price)"))
         let screens = try Self.code("App/AlbumistUITests/UITestScreens+StartPage.swift")
         #expect(screens.contains("spaced(buy.label) == spaced(says) && buy.isEnabled"))
     }

@@ -257,7 +257,9 @@ struct TravelHeroCard: View {
             .foregroundStyle(Color.black)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.white.opacity(0.9), in: Capsule())
+            // Solid: through 10 % of the photo Apple's contrast audit failed the black words once (PR #102 run 48229119738,
+            // start page, xxxl off), though they read 18:1 on white; the badge reads the same either way.
+            .background(Color.white, in: Capsule())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityHidden(true)
     }

@@ -125,9 +125,10 @@ enum UITestScreens {
             return card.exists ? card : nil
         }
 
-        /// The card's action button: any button of the card but its body.
+        /// The card's action button: any button of the card but its body and the big trip's "Film abspielen" (PR #102
+        /// run 48223517959: the trip card's first button was the film's, out of reach, and two tests failed on it).
         static func action(of card: XCUIElement) -> XCUIElement {
-            card.buttons.matching(NSPredicate(format: "identifier != %@", "photoCard.body")).firstMatch
+            card.buttons.matching(NSPredicate(format: "identifier != %@ AND identifier != %@", "photoCard.body", "startPage.trip.play")).firstMatch
         }
 
         /// The card's button says `word` ("anlegen", "ergänzen", "benennen", "ansehen" or, once

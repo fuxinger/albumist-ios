@@ -79,18 +79,12 @@ struct WorldMapSheet: View {
         if selection == .home { onCloseMap() } else { selection = .home }
     }
 
-    /// At the usual text sizes the head of the sheet (its title, its numbers and its one main button) stands above the
-    /// list, outside it: pulled there, the sheet grows and goes back down as by its grabber (Fuchs' iPhone, 2.12.2026,
-    /// 18:15: "nur wenn ich ganz genau den kleinen Schieber erwische"). Before, all of it was one list, and a pull
-    /// anywhere on it went to the list, also with `.resizes` (I-06): only the grabber above the list moved the sheet.
-    /// While the sheet is low its list does not scroll either, so a pull on a trip moves the sheet too, as in Apple Maps;
-    /// at its full height the list scrolls (Mac proof 46935504623: in the low sheet a pull on a trip scrolled the list and
-    /// left the sheet low). With VoiceOver or Switch Control it always scrolls: they move through the list by scrolling.
-    /// At the accessibility text sizes the head can be taller than the sheet's low height (S-38): there it scrolls with
-    /// the list as before, and the grabber moves the sheet.
+    /// The head (title, numbers, main button) stands above the list, so a pull on it moves the sheet as by its grabber
+    /// (Fuchs 2.12.2026, I-06); the low list does not scroll either, so a pull on a trip moves the sheet, as in Apple Maps
+    /// (Mac proof 46935504623); full, or with VoiceOver or Switch Control, it scrolls. At the accessibility sizes the
+    /// head can be taller than the low sheet (S-38): there head and list scroll together and the grabber moves the sheet.
     private var sheetContent: some View {
         content
-            // From the top: at the sheet's edge its head is taller than the sheet, and its title stays in sight.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top.y = $0 }
     }
@@ -112,13 +106,19 @@ struct WorldMapSheet: View {
                     .padding(.horizontal, Theme.Spacing.l)
                     .padding(.top, Theme.Spacing.xl)
                     .padding(.bottom, Theme.Spacing.m)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.m) { list }
-                        .padding(.horizontal, Theme.Spacing.l)
-                        .padding(.bottom, Theme.Spacing.xl)
+                    // At its edge only the title's line (`edgeHeight`), cut from the top: the taller head stood centred
+                    // and hid the title to pull on (K-MAP2, #98 full run 47416295807).
+                    .frame(height: stand == .edge ? Self.edgeHeight(titleLine: titleLine) : nil, alignment: .top)
+                    .clipped()
+                if stand != .edge {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.m) { list }
+                            .padding(.horizontal, Theme.Spacing.l)
+                            .padding(.bottom, Theme.Spacing.xl)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDisabled(stand != .full && !voiceOver && !switchControl)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollDisabled(stand != .full && !voiceOver && !switchControl)
             }
         }
     }

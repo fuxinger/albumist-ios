@@ -127,7 +127,12 @@ enum UITestAppEnd {
             defer { try? FileManager.default.removeItem(atPath: answer) }
             print("UI_HOST_TERMINATE_APP \(Int(asked.timeIntervalSince1970))" + (pid.map { " \($0)" } ?? "")
                   + (answered ? " \(answer)" : ""))
-            switch waitForEnd(app, answer: answered ? answer : nil) {
+            // Out at once (every output stream; `stdout` itself is a shared global for Swift 6): the Mac reads the
+            // request from the log.
+            fflush(nil)
+            var outcome = waitForEnd(app, answer: answered ? answer : nil)
+            if outcome == .running, answered { outcome = waitForLateAnswer(app, answer: answer, asked: asked) }
+            switch outcome {
             case .gone:
                 print("UI_TIMING app ended \(when) \(Int(Date().timeIntervalSince(asked))) s (by the Mac, ended)")
                 return
@@ -162,6 +167,9 @@ enum UITestAppEnd {
     /// After the Mac answered "ended" and the whole wait passed with XCTest still reading the app
     /// as running: the further wait before XCTest's own terminate (BEFUNDE Z22).
     static let staleExtraWait: TimeInterval = 60
+    /// After `macEndWait` without the Mac's answer: the further wait for it (`waitForLateAnswer`). Measured: UI night
+    /// 47733734432 (7.12., test11, load(1m) 630) answered 90 s after the request.
+    static let lateAnswerWait: TimeInterval = 90
 
     /// What `waitForEnd` saw.
     enum MacEnd {
@@ -196,6 +204,36 @@ enum UITestAppEnd {
             let rest = macEndWait - Date().timeIntervalSince(start)
             return app.wait(for: .notRunning, timeout: max(rest, staleStateWait)) ? .gone : .staleAfterMacEnd
         }
+    }
+
+    /// The Mac's end can come after `macEndWait`. UI night 47733734432 (7.12., test11, load(1m) 630): the Mac began
+    /// its end about 60 s after the request, needed 26 s ("ended by SIGTERM (26 s)") and answered "ended" 90 s after
+    /// it; XCTest's own terminate, begun at 60 s, failed on the process the Mac had ended meanwhile ("Failed to
+    /// terminate app.albumist.ios:14565: Failed to terminate app.albumist.ios:0"). Two ending the same app at once is
+    /// what fails, so without an answer the test waits up to `lateAnswerWait` s more for it. `.gone` once XCTest reads
+    /// the app as not running; `.staleAfterMacEnd` when the Mac answered "ended" and XCTest still reads it as running
+    /// (the Z22 case: then the further wait of `end`); `.running` for "not ended" or no answer in time (XCTest ends it).
+    private static func waitForLateAnswer(_ app: XCUIApplication, answer: String, asked: Date) -> MacEnd {
+        let start = Date()
+        while true {
+            // First the file: a "not ended" that came during `waitForEnd` ends the wait at once.
+            if let text = try? String(contentsOfFile: answer, encoding: .utf8) {
+                let reply = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if reply == "ended" || reply == "not ended" {
+                    print("UI_FACT the Mac's answer '\(reply)' read \(Int(Date().timeIntervalSince(asked))) s after the request")
+                    guard reply == "ended" else { return .running }
+                    return app.wait(for: .notRunning, timeout: staleStateWait) ? .gone : .staleAfterMacEnd
+                }
+            }
+            guard Date().timeIntervalSince(start) < lateAnswerWait else { break }
+            if app.wait(for: .notRunning, timeout: 2) {
+                print("UI_FACT the Mac's end came late: XCTest read the app as ended "
+                      + "\(Int(Date().timeIntervalSince(asked))) s after the request")
+                return .gone
+            }
+        }
+        print("UI_FACT no answer from the Mac \(Int(Date().timeIntervalSince(asked))) s after the request")
+        return .running
     }
 
     /// The process id the app of the last launch wrote first thing ("@ <pid> <start> <now>")

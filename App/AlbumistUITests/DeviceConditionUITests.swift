@@ -1420,24 +1420,29 @@ final class DeviceConditionUITests: XCTestCase {
         // came within the 5 s the search had, and the step took 36 s without opening anything).
         let found = atlas.waitUntilExists(timeout: 30)
         if found { UITestScreens.Cards.reach(atlas, in: app) }
-        print("UI_FACT large atlas entry found \(found), hittable \(found && atlas.isHittable), frame \(found ? atlas.frame : .zero)")
+        let band = UITestScreens.Cards.visibleBand(app)
+        print("UI_FACT large atlas entry found \(found), frame \(UITestScreens.Cards.frameIfThere(atlas) ?? .zero), "
+              + "page between y \(Int(band.top)) and \(Int(band.bottom))")
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
         // start page back at its top with the atlas under the tab bar, and nothing opened in 30 s.
         // The entry was the last card of a long page (since draft 1 of A95 the tile "Karte" is near the top): the swipes
         // of `reach` carried it to the end, its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
         // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
-        // opened in 31 s. So the tap goes to the middle of the part between the bars.
+        // opened in 31 s. So the tap goes to the middle of the part between the bars, and only there
+        // (`Cards.tapVisible`): UI night 47968584243 (8.12.) tapped at y -944, off the screen (the swipes of
+        // `reach` went only up then and carried the card near the page's top away), and map, sheet and atlas
+        // each ran out their 30 s; the same app opened the map in 4.3 s the night after (48210837545).
         // Since A43 the card "Deine Welt" opens the map ("map"); its "Alle Länder als Liste"
         // opens the atlas ("atlas", the list of countries the step measured before).
         let worldMap = app.buttons["worldmap.all"]
         timed("map", limit: 15, {
             guard found else { return }
             UITestScreens.Cards.reach(atlas, in: app)
-            let point = Self.visibleMiddle(of: atlas.frame, below: app.navigationBars.firstMatch, above: app.tabBars.firstMatch)
-            print("UI_FACT large atlas entry at the tap: hittable \(atlas.isHittable), frame \(atlas.frame), "
-                  + "bar ends at y \(Int(app.navigationBars.firstMatch.frame.maxY)), tap at y \(Int(point.y))")
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            let point = UITestScreens.Cards.tapVisible(atlas, in: app)
+            let band = UITestScreens.Cards.visibleBand(app)
+            print("UI_FACT large atlas entry at the tap: frame \(UITestScreens.Cards.frameIfThere(atlas) ?? .zero), page between y "
+                  + "\(Int(band.top)) and \(Int(band.bottom)), " + (point.map { "tap at y \(Int($0.y))" } ?? "not on the page: no tap"))
         }, until: { worldMap.exists })
         // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
         // "atlas" stays the time from the tap to the atlas (second review of A43).
@@ -1466,15 +1471,6 @@ final class DeviceConditionUITests: XCTestCase {
             timed("search Paris", limit: 15, { field.typeText("Paris") }, until: { libraryPhotos.count > 5 || anything("Treffer").exists })
             shot("26-large-search")
         }
-    }
-
-    /// The middle of the part of `frame` that lies between the bottom of the navigation bar and
-    /// the top of the tab bar (where a tap lands on the element, not on a bar); the frame's own
-    /// middle when no part does.
-    static func visibleMiddle(of frame: CGRect, below bar: XCUIElement, above tabs: XCUIElement) -> CGPoint {
-        let top = max(frame.minY, bar.exists ? bar.frame.maxY : frame.minY)
-        let bottom = min(frame.maxY, tabs.exists ? tabs.frame.minY : frame.maxY)
-        return CGPoint(x: frame.midX, y: top < bottom ? (top + bottom) / 2 : frame.midY)
     }
 
     // MARK: 12 Stress: 50 000 photos, iCloud-only, offline

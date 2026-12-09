@@ -1388,7 +1388,9 @@ def write_host_answer(udid: str, path: str, answer: str) -> bool:
 # gone and then ends it through XCTest and launches it again; an end from the Mac after that would
 # hit the new launch (as the late photo grant did in UI run 44355110562, test 09). So a call is
 # only started while the request is younger than TERMINATE_FRESH s, and the last one ends (its
-# timeout) well before the test stops waiting.
+# timeout) well before the test stops waiting. A test that named an answer file waits for the
+# Mac's answer up to `lateAnswerWait` s longer while none came (`UITestAppEnd.waitForLateAnswer`,
+# UI night 47733734432, 7.12.); a request this function skips is answered "not ended" at once.
 TERMINATE_TRIES = 2
 TERMINATE_TIMEOUT = 20
 TERMINATE_FRESH = 30
@@ -1570,6 +1572,10 @@ class HostGrants(threading.Thread):
                 if isinstance(detail, str):
                     self.answer(detail, "ended" if ended else "not ended")
             else:
+                # How old the request is when the Mac reads it (UI night 47733734432, 7.12.: the Mac began its end
+                # about 60 s after the test asked, so the test's own end raced it; no line said where the time went).
+                if asked is not None:
+                    print(f"UI_HOST end request read {max(0.0, time.time() - asked):.0f} s after the test asked", flush=True)
                 ended = self.terminate(asked, detail) is True
         # A failure shows in the job log at once, not only when the pass ends: a run cancelled
         # (or a runner lost) after it is still red for ui_evidence.py.

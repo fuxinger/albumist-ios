@@ -282,6 +282,10 @@
   überschrieben (`secure_delete`), der Suchindex nach dem Nachmaskieren verdichtet und das
   Protokoll geleert. Seiten, die eine ältere Version freigegeben hat, können alten Text noch
   enthalten, bis SQLite sie wiederverwendet oder die App gelöscht wird (kein `VACUUM`).
+  `secure_delete` erfasst die Hilfstabellen der Volltextsuche nicht vollständig (SQLite-Doku zu
+  `secure_delete` und FTS5): Fällt ein Foto aus der Mediathek, kann der Suchindex Reste seines
+  Textes halten, bis er das nächste Mal verdichtet wird (nach „Analyse neu aufbauen“ und nach einer
+  neuen Masken-Version). Ob und wie lange, misst ein späterer Befund (Z129).
 - Geheimnisse (Sicherheitsprüfung S-10, Masken-Version 6): Ein Text mit „Passwort“, „Kennwort“,
   „Recovery Key“, „Wiederherstellungsschlüssel“, „Backup-Codes“, „Seed Phrase“, „Private Key“, einer
   PIN, TAN oder PUK mit 4 bis 8 Ziffern dahinter, „Steuer-ID“, „Sozialversicherungsnummer“,

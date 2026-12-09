@@ -44,9 +44,10 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       „Preis wird geladen …“ (seit W7 nicht mehr tippbar) und lehnt nach 2.1 ab.
       Familienfreigabe: zum Start aus (E30-15, Punkt 5), nach den ersten Wochen neu entscheiden (die App zählt
       geteilte Käufe schon mit).
-- [ ] **Startwochenpreis** (R-07; 4,99 € statt 6,99 €, Entscheidung Fuchs 25.11.): beim In-App-Kauf
-      unter Preise (Price Schedule) den Startpreis und eine **geplante Preisänderung** mit Enddatum auf 6,99 €
-      anlegen, damit der Preis von selbst zurückgeht. Am letzten Tag des Startpreises den Werbetext
+- [ ] **Startpreis** (R-07; zum Start 6,99 €, danach 9,99 €, Entscheidungen Fuchs 1.12. E30-21 und 2.12. E30-28;
+      ersetzt 4,99 € und 6,99 € vom 25.11.): beim In-App-Kauf unter Preise (Price Schedule) den Startpreis 6,99 € und
+      eine **geplante Preisänderung** mit Enddatum auf 9,99 € anlegen, damit der Preis von selbst auf 9,99 € geht.
+      Die App zeigt „Zum Start 6,99 €“ ohne durchgestrichenen Preis und nimmt den Preis immer aus StoreKit (E30-28). Am letzten Tag des Startpreises den Werbetext
       „Startwoche“ gegen „Danach“ tauschen, deutsch und englisch („Launch week“ gegen „After“; `APP_STORE_DE.md`
       und `APP_STORE_EN.md`, „Werbetext“ / „Promotional text“; ohne neue Prüfung möglich).
       Preise erst kurz vor dem Start und nur mit dem OK von Fuchs eintragen.

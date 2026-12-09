@@ -18,15 +18,19 @@ Aufnahmedatum; was nicht passt, bleibt.
 
 ## Speicherorte
 Eine SQLite-Datenbank in *Application Support/Albumist* mit Metadaten, Analyseergebnissen,
-erkanntem Text (nur für die Suche) und Entscheidungen. Der ganze Ordner ist vom iCloud-Backup
-ausgeschlossen und mit iOS-Dateischutz verschlüsselt (`completeUntilFirstUserAuthentication`:
-nach einem Neustart unlesbar, bis das iPhone einmal entsperrt wurde; stärker geht nicht, weil
-die Analyse auch nachts bei gesperrtem Gerät läuft).
+erkanntem Text (nur für die Suche) und Entscheidungen. Albumist markiert den ganzen Ordner für iOS
+als „nicht ins iCloud-Backup“ und schützt ihn mit iOS-Dateischutz: verschlüsselt, sobald das iPhone
+einen Code hat (`completeUntilFirstUserAuthentication`: nach einem Neustart unlesbar, bis das
+iPhone einmal entsperrt wurde; stärker geht nicht, weil die Analyse auch nachts bei gesperrtem
+Gerät läuft).
 
 Bei „Ausgewählte Fotos“ behält die Datenbank, was sie über die übrigen, gerade nicht
 freigegebenen Fotos schon weiß: Metadaten, Orte, Analyseergebnisse und den erkannten Text in der
-verkleinerten, maskierten Fassung (strengere Masken gelten auch für sie). Albumist zeigt, zählt
-und durchsucht sie nicht, bis sie wieder freigegeben sind. Gelöscht wird das erst, wenn Albumist
+verkleinerten, maskierten Fassung (strengere Masken gelten auch für sie). Ab dem nächsten
+Analyse-Lauf nach der Änderung zeigt, zählt und durchsucht Albumist sie nicht, bis sie wieder
+freigegeben sind; ist die Analyse pausiert, erst nach „Fortsetzen“. Bis dahin können Zahlen, Suche
+und Spotlight noch den letzten Stand zeigen; die Fotos selbst gibt iOS nur heraus, wenn sie
+freigegeben sind. Gelöscht wird das erst, wenn Albumist
 wieder alle Fotos sieht und ein Foto dann fehlt, oder mit „Analyse neu aufbauen“ (Ergebnisse,
 Orte und Text aller Fotos).
 
@@ -62,7 +66,7 @@ nie im iCloud-Schlüsselbund. Sie bleibt dort auch, wenn du die App löschst, da
 nicht neue Gratis-Alben schenkt (Sicherheitsprüfung K4, 30.11.2026).
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
 Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
-Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse zurücksetzen“ leer.
+Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse neu aufbauen“ leer.
 
 ### Datensparsamkeit beim erkannten Text
 Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassung
@@ -71,8 +75,10 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   nur die Einordnung („Dokument, sensibel“). Sie sind deshalb nicht per Volltext suchbar.
   Erkannt werden sie an Wörtern auf Deutsch und Englisch (z. B. „Arztbrief“, „Diagnose“,
   „Diagnosis“, „Discharge summary“, ICD-Codes); Grenzen in `KNOWN_LIMITATIONS.md`.
-  Gelöschter Text wird in der Datenbankdatei mit Nullen überschrieben (`secure_delete`), nicht
-  nur als frei markiert.
+  Gelöschter Text wird in den Tabellen der Datenbankdatei mit Nullen überschrieben
+  (`secure_delete`), nicht nur als frei markiert. Der Suchindex kann Reste gelöschter Einträge
+  halten, bis Albumist ihn verdichtet (nach „Analyse neu aufbauen“ und nach jeder neuen
+  Masken-Version); Grenzen in `KNOWN_LIMITATIONS.md`.
 - Texte mit einem Geheimnis: ebenfalls **kein Text** (auch kein Betreff), nur die Einordnung
   (Sicherheitsprüfung S-10, 29.11.2026). Gemeint sind Passwörter, Wiederherstellungsschlüssel,
   Backup-Codes und Seed Phrases (auch nur als 12 nummerierte Wörter), PIN, TAN und PUK mit ihrer
@@ -200,4 +206,4 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 | Fotos | Geschlossene Operationsmenge: Alben/Ordner anlegen, ergänzen, umbenennen, verschieben; Mitgliedschaften entfernen; beim Rückgängigmachen die eigenen Alben löschen. Kein Code verändert Medien. Medien angelegt und gelöscht werden nur die eigenen Beispielfotos (`SamplePhotos`, auf Wunsch, Löschen mit der iOS-Abfrage); die allgemeine Schreib-Schnittstelle (`PhotoKitLibrary`) kann keine Medien löschen. |
 | Protokolle | Keine Logausgaben mit Fotodaten oder Texten. |
 | Demo-Mediathek | Nur im Simulator enthalten (`#if targetEnvironment(simulator)`), nie in App-Store-Builds. |
-| Datenschutz-Manifest | Keine erhobenen Daten, kein Tracking; begründete API-Nutzung: UserDefaults (CA92.1), Dateizeitstempel (C617.1: Änderungsdatum der eigenen Entscheidungs-Kopie `decisions.json` im App-Container). |
+| Datenschutz-Manifest | Keine erhobenen Daten, kein Tracking; begründete API-Nutzung: UserDefaults (CA92.1), Dateizeitstempel (C617.1: Änderungsdatum der eigenen Entscheidungs-Kopie `decisions.json` im App-Container), Systemstartzeit (35F9.1: Zeitmessung zwischen zwei Bildschirmen in der App). |

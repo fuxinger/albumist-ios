@@ -119,13 +119,15 @@ extension SafetyBackup {
     public func restoreAtLaunch(into store: AlbumistStore, belongs: @Sendable () async -> Bool?) async -> SafetyBackupRestore {
         var result = SafetyBackupRestore()
         guard let (open, due) = await dueParts(in: store) else {
-            // The database could not be asked: whether the copy is still needed is unclear, so it
-            // counts as not done (and nothing of it is written). What it holds is owed as open to the
-            // database: a value the user stores meanwhile goes in with the marks, never without them,
-            // so a later try still sees the copy as needed (second review of PRIV-14, S1).
-            if hasDecisions || hasLibraryState {
-                await store.oweOpenRestore(AlbumistStore.OpenRestore(decisions: hasDecisions, library: hasLibraryState))
-                result.failed = .decisions
+            // The database could not be asked: what of the copy it may still need counts as not done
+            // (and nothing of it is written), and is owed as open to the database: a value the user
+            // stores meanwhile goes in with the marks, never without them, so a later try still sees
+            // the copy as needed (second review of PRIV-14, S1). Not owed is a part the database was
+            // seen to hold of its own: an older copy never comes over it (round 2, N1).
+            let owed = await Self.owedWhenNotAsked(store, decisions: hasDecisions, library: hasLibraryState)
+            if !owed.isNone {
+                await store.oweOpenRestore(owed)
+                result.failed = owed.decisions ? .decisions : .albums
             }
             return result
         }
@@ -155,6 +157,7 @@ extension SafetyBackup {
             let open = try await store.openRestore()
             let hasOwnDecisions = try await store.hasSafetyData()
             let hasOwnLibrary = try await store.hasLibraryState()
+            await store.noteOwnState(open: open, decisions: hasOwnDecisions, library: hasOwnLibrary)
             let due = AlbumistStore.OpenRestore(
                 decisions: hasDecisions && (open.decisions || (open.isNone && !hasOwnDecisions)),
                 library: hasLibraryState && (open.library || open.isNone) && !hasOwnLibrary)
@@ -162,6 +165,15 @@ extension SafetyBackup {
         } catch {
             return nil
         }
+    }
+
+    /// What a try that could not ask the database owes as open: each part the copy holds (`decisions`,
+    /// `library`; both when the copy could not be read either) that the database was not seen to hold
+    /// of its own (`AlbumistStore.ownDecisionsSeen`, `ownLibrarySeen`).
+    static func owedWhenNotAsked(_ store: AlbumistStore, decisions: Bool, library: Bool) async -> AlbumistStore.OpenRestore {
+        let ownDecisions = await store.ownDecisionsSeen
+        let ownLibrary = await store.ownLibrarySeen
+        return AlbumistStore.OpenRestore(decisions: decisions && !ownDecisions, library: library && !ownLibrary)
     }
 
     /// Marks exactly what is due before anything of it is written: without its mark, a later start
@@ -268,6 +280,7 @@ extension SafetyBackup {
             let open = try await store.openRestore()
             let hasOwnDecisions = try await store.hasSafetyData()
             let hasOwnLibrary = try await store.hasLibraryState()
+            await store.noteOwnState(open: open, decisions: hasOwnDecisions, library: hasOwnLibrary)
             let decisions = open.decisions || (open.isNone && !hasOwnDecisions)
             let marks = AlbumistStore.OpenRestore(decisions: decisions, library: open.library || (decisions && open.isNone && !hasOwnLibrary))
             guard !marks.isNone else { return SafetyBackupRestore() }
@@ -278,10 +291,12 @@ extension SafetyBackup {
             }
             return SafetyBackupRestore(failed: marks.decisions ? .decisions : .albums)
         } catch {
-            // What the copy holds and what the database needs are both unknown: everything counts as
-            // still needed, owed as open (S1).
-            await store.oweOpenRestore(AlbumistStore.OpenRestore(decisions: true, library: true))
-            return SafetyBackupRestore(failed: .decisions)
+            // What the copy holds and what the database needs are both unknown: every part the
+            // database was not seen to hold of its own counts as still needed, owed as open (S1, N1).
+            let owed = await owedWhenNotAsked(store, decisions: true, library: true)
+            guard !owed.isNone else { return SafetyBackupRestore() }
+            await store.oweOpenRestore(owed)
+            return SafetyBackupRestore(failed: owed.decisions ? .decisions : .albums)
         }
     }
 

@@ -51,7 +51,8 @@ struct SafetyBackupPrivacyChoiceTests {
         #expect(try await rebuilt.openRestore().isNone)
     }
 
-    /// S4, settings that cannot be read: the copy's never replace readable ones of the database, and
+    /// S4, settings that cannot be read: the copy's never replace readable ones of the database (they
+    /// are kept aside unchanged), and
     /// readable ones of the copy come back over unreadable ones of the database (a start sets those
     /// aside, `StartValues`). Without settings in the database the copy's come back unchanged.
     @Test func unreadableSettingsNeverReplaceReadableOnes() async throws {
@@ -70,6 +71,8 @@ struct SafetyBackupPrivacyChoiceTests {
         damaged.values[index].payload = unreadable
         let kept = try await readable.keepingStricterPrivacy(damaged)
         #expect(!kept.values.contains { $0.key == "user.settings" })
+        // Kept aside unchanged, as a start keeps a value it cannot read (round 2, N6).
+        #expect(kept.values.contains { $0.key.hasPrefix("unreadable.user.settings.") && $0.payload == unreadable })
         #expect(kept.values.contains { $0.key == "user.titles" })
 
         let damagedInTheDatabase = try AlbumistStore(url: nil)

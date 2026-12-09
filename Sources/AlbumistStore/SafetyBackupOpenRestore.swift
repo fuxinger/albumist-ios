@@ -33,11 +33,21 @@ extension AlbumistStore {
     public static let userSettingsKey = "user.settings"
 
     /// What is open: marked in the database, or owed to it (`setOpenRestore`).
-    public func openRestore() throws -> OpenRestore {
+    public func openRestore() throws -> OpenRestore { try Self.openRestore(in: db) }
+
+    static func openRestore(in db: SQLiteDatabase) throws -> OpenRestore {
         let marked = Set(try db.query("SELECT key FROM settings WHERE key IN (?, ?)", [.text(Self.openDecisionsKey), .text(Self.openLibraryKey)])
             .compactMap { $0["key"]?.string })
         let keys = marked.union(db.owedSettings.keys)
         return OpenRestore(decisions: keys.contains(Self.openDecisionsKey), library: keys.contains(Self.openLibraryKey))
+    }
+
+    /// What a try of a restore or a snapshot found this database to hold of its own while the parts
+    /// in `open` waited for the copy (`ownDecisionsSeen`, `ownLibrarySeen`): a part of its own with no
+    /// restore of it open is its own for good.
+    public func noteOwnState(open: OpenRestore, decisions: Bool, library: Bool) {
+        if decisions && !open.decisions { ownDecisionsSeen = true }
+        if library && !open.library { ownLibrarySeen = true }
     }
 
     /// Marks exactly `open` (durably, before anything of the copy is written). When that cannot be
@@ -99,21 +109,24 @@ extension AlbumistStore {
                 try db.execute("DELETE FROM settings WHERE key = ?", [.text(Self.openDecisionsKey)])
             }
         }
+        ownDecisionsSeen = true
     }
 
     /// The copy, with a more private choice the user made in the settings the database holds now kept
     /// (`PrivacySettings.keepingStricterChoices`): settings stored while the restore was open hold what
     /// the user chose meanwhile, and the copy never makes such a choice less private, so nothing goes to
     /// Apple that the user said no to last (second review of PRIV-14, S4). Settings of the copy this build
-    /// cannot read never replace readable ones of the database; readable ones of the copy replace
-    /// unreadable ones (the start sets an unreadable value aside, `StartValues`).
+    /// cannot read never replace readable ones of the database, they are kept aside unchanged; readable
+    /// ones of the copy replace unreadable ones (the start sets an unreadable value aside, `StartValues`).
     func keepingStricterPrivacy(_ backup: SafetyBackup) throws -> SafetyBackup {
         guard let index = backup.values.firstIndex(where: { $0.key == Self.userSettingsKey }),
               let stored = try db.query("SELECT payload FROM settings WHERE key = ?", [.text(Self.userSettingsKey)]).first?["payload"]?.data,
               let current = Self.settings(stored, encoder: encoder, decoder: decoder) else { return backup }
         var merged = backup
         guard var settings = Self.settings(backup.values[index].payload, encoder: encoder, decoder: decoder) else {
-            merged.values.remove(at: index)
+            // Kept aside unchanged, as a start keeps a value it cannot read (`setAsideIfUnreadable`):
+            // in the database and the next copy, read by no one (round 2, N6).
+            merged.values[index].key = Self.setAsideKey(for: Self.userSettingsKey, now: Date())
             return merged
         }
         let privacy = settings.privacy.keepingStricterChoices(of: current.privacy)
@@ -137,7 +150,7 @@ extension AlbumistStore {
     /// in one transaction that also ends that mark. A database with album records or plans of its
     /// own never gets the copy's (I12): then the mark ends and false comes back.
     func bringBackLibraryState(_ backup: SafetyBackup) throws -> Bool {
-        try db.durably {
+        let added = try db.durably {
             try db.transaction {
                 let added = try !hasLibraryState()
                 if added { try insertLibraryState(backup) }
@@ -145,5 +158,7 @@ extension AlbumistStore {
                 return added
             }
         }
+        ownLibrarySeen = true
+        return added
     }
 }

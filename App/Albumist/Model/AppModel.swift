@@ -1167,10 +1167,17 @@ final class AppModel {
         } catch {
             // The database could not be asked: each read below keeps what the app holds.
         }
+        let chosen = settings
         settings = (try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? settings
+        // A more private choice the app holds and the database does not (storing it failed meanwhile)
+        // stays, before any run reads the settings, and is stored anew (second review of PRIV-14, N3).
+        let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)
+        let keepsChoice = privacy != settings.privacy
+        settings.privacy = privacy
         decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
         userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
         await pipeline?.update(settings: settings)
+        if keepsChoice { saveSettings() }
         tripCorrections = (try? await pipeline?.tripCorrections()) ?? tripCorrections
         recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? recurringPlaces
         homeSettings = (try? await pipeline?.homeSettings()) ?? homeSettings

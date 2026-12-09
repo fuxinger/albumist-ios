@@ -217,6 +217,8 @@ extension AlbumistStore {
     /// later process that has not checked the copy yet (audit 9.12.2026, PRIV-14, N-04, N-07).
     public func safetyBackupSnapshot(now: Date = Date()) throws -> (backup: SafetyBackup, sequence: Int) {
         let backup = try makeSafetyBackup(now: now, refusingOpenRestore: true)
+        // Taken with no restore open: what it holds is the database's own (`ownDecisionsSeen`).
+        noteOwnState(open: OpenRestore(), decisions: backup.hasDecisions || backup.hasLibraryState, library: backup.hasLibraryState)
         return (backup, Self.snapshotOrder.withLock { order in
             order += 1
             return order
@@ -243,7 +245,9 @@ extension AlbumistStore {
     /// never overwritten from a copy, I12): exceptions, rules, album records, history or a value of
     /// the user's. The values a run stores by itself do not count (`automaticValues`): a run after a
     /// restore that failed would otherwise refuse the restore for good (audit 9.12.2026, PRIV-14).
-    public func hasSafetyData() throws -> Bool {
+    public func hasSafetyData() throws -> Bool { try Self.hasSafetyData(in: db) }
+
+    static func hasSafetyData(in db: SQLiteDatabase) throws -> Bool {
         for table in ["overrides", "rules", "managed_albums", "plans"] {
             if try db.query("SELECT 1 AS x FROM \(table) LIMIT 1").isEmpty == false { return true }
         }
@@ -254,7 +258,9 @@ extension AlbumistStore {
 
     /// Whether the database already knows managed albums or plans (then the album records and
     /// the history of a copy are never added to it).
-    public func hasLibraryState() throws -> Bool {
+    public func hasLibraryState() throws -> Bool { try Self.hasLibraryState(in: db) }
+
+    static func hasLibraryState(in db: SQLiteDatabase) throws -> Bool {
         for table in ["managed_albums", "plans"] {
             if try db.query("SELECT 1 AS x FROM \(table) LIMIT 1").isEmpty == false { return true }
         }

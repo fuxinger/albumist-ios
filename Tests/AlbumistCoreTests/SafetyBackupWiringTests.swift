@@ -113,7 +113,8 @@ struct SafetyBackupWiringTests {
     }
 
     /// N-03: the values a start reads are checked right after the restore, before the first of them
-    /// is read; the app's keys are the checked ones.
+    /// is read; the app's keys are the checked ones. A new try reads them the same way and keeps a
+    /// more private choice the app holds.
     @Test func unreadableValuesAreSetAsideBeforeTheStartReadsThem() throws {
         let code = try Self.modelCode()
         let load = try #require(AppSource.body(of: "private func load()", in: code))
@@ -125,6 +126,13 @@ struct SafetyBackupWiringTests {
         }
         let reload = try #require(AppSource.body(of: "private func reloadRestoredState(", in: code))
         #expect(Self.order(reload, "try await setAsideUnreadableValues(store)", "store.value(OrganizationSettings.self"))
+        // A more private choice the app holds stays over the copy's, also when storing it failed, before
+        // the analysis gets the settings, and is stored anew (round 2, N3).
+        #expect(Self.order(reload, "let chosen = settings", "store.value(OrganizationSettings.self"))
+        let kept = "let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)"
+        #expect(Self.order(reload, "store.value(OrganizationSettings.self", kept))
+        #expect(Self.order(reload, kept, "await pipeline?.update(settings: settings)"))
+        #expect(Self.order(reload, "await pipeline?.update(settings: settings)", "if keepsChoice { saveSettings() }"))
     }
 
     /// The restore never swallows a failure again (`try?` in the launch code hid PRIV-14).

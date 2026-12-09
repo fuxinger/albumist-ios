@@ -54,19 +54,20 @@ Fotos ein, bis Albumist wieder alle Fotos sieht.
 Was die Kopie beim Start zurückbringen soll, aber (noch) nicht in die Datenbank kam, etwa bei vollem
 Speicher, merkt sich die Datenbank (`identity.restoreOpen.*`, nur das Merkzeichen, kein Inhalt;
 lässt sich nicht einmal das schreiben, kommt es mit dem nächsten Schreiben dazu, nie ein Wert ohne
-es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist ändert nichts in Fotos.
-Fehlen Entscheidungen oder ließ sich etwas nicht übernehmen, wartet auch jede Analyse, die
-nächtliche eingeschlossen; jeder Start, jede Rückkehr in die App und „Erneut versuchen“ auf der
-Übersicht versuchen es wieder. Warten nur die Alben-Einträge und der Verlauf darauf, dass Albumist
-alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer inzwischen eine
-Datenschutz-Einstellung strenger gestellt (etwa „Nur Länder und Regionen“), bleibt sie es, auch wenn
-die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt oder von einer
-neueren Version), legt es sie unverändert daneben ab (`decisions-unreadable-<Zeit>.json`, gleicher
-Ordner, gleicher Dateischutz, weiter Teil des Geräte-Backups), damit keine neue Kopie sie ersetzt,
-und beginnt ohne sie; brauchte die Datenbank sie, sagt es die Übersicht. Ebenso bleibt ein einzelner
-Wert dieser Daten, den diese Version nicht lesen kann, unverändert erhalten, unter eigenem Namen
-(`unreadable.<Name>.<Zeit>`) in der Datenbank und damit in der Kopie; Albumist liest ihn nicht mehr
-und arbeitet ohne ihn weiter. Andere Daten als die oben genannten kommen so nicht dazu.
+es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist legt keine Alben an,
+ändert keine und macht nichts rückgängig. Fehlen Entscheidungen oder ließ sich etwas nicht
+übernehmen, wartet auch jede Analyse, die nächtliche eingeschlossen; jeder Start, jede Rückkehr in
+die App und „Erneut versuchen“ auf der Übersicht versuchen es wieder. Warten nur die Alben-Einträge
+und der Verlauf darauf, dass Albumist alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer
+inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Nur Länder und Regionen“), bleibt
+sie es, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
+oder von einer neueren Version), legt es sie unverändert daneben ab
+(`decisions-unreadable-<Zeit>.json`, gleicher Ordner, gleicher Dateischutz, weiter Teil des
+Geräte-Backups), damit keine neue Kopie sie ersetzt, und beginnt ohne sie; brauchte die Datenbank
+sie, sagt es die Übersicht. Ebenso bleibt ein einzelner Wert dieser Daten, den diese Version nicht
+lesen kann, unverändert erhalten, unter eigenem Namen (`unreadable.<Name>.<Zeit>`) in der Datenbank
+und damit in der Kopie; Albumist liest ihn nicht mehr und arbeitet ohne ihn weiter. Andere Daten als
+die oben genannten kommen so nicht dazu.
 Es werden **keine Bildkopien** gespeichert. Wenige Werte liegen in `UserDefaults`
 (Onboarding erledigt, Zahl der verbrauchten Gratis-Alben mit den Kennungen der bekannten
 Kauf-Transaktionen, Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,

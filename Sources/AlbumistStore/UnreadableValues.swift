@@ -61,6 +61,22 @@ extension AlbumistStore {
         }
     }
 
+    /// The same for a list (the identities of the trips): the whole value is set aside unchanged,
+    /// and the elements this build can read stay under `key`, in their order.
+    @discardableResult
+    public func setAsideIfUnreadable<E: Codable & Sendable>(elementsOf type: [E].Type, forKey key: String,
+                                                            now: Date = Date()) throws -> Bool {
+        try setAside(key, now: now) { data in
+            do {
+                _ = try decoder.decode([E].self, from: data)
+                return .readable
+            } catch is DecodingError {
+                let elements = (try? decoder.decode([Lenient<E>].self, from: data))?.compactMap(\.value) ?? []
+                return .unreadable(keeping: elements.isEmpty ? nil : try json(elements))
+            }
+        }
+    }
+
     private enum Readability {
         case readable
         /// `keeping`: what stays under the key (nil: the key is removed).

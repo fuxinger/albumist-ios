@@ -667,11 +667,10 @@ struct RestoredFromBackupCard: View {
         } else if restore.notYet == .albums {
             LearnMore(short: Text("Die Alben von Albumist und der Verlauf fehlen noch. Die Analyse wartet, bis alles zurück ist."),
                       full: Text("""
-                          Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. \
-                          Die Alben von Albumist und der Verlauf ließen sich noch nicht übernehmen, zum Beispiel weil der \
-                          Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, und die Sicherung bleibt unverändert. \
-                          Die Analyse wartet, bis alles zurück ist. Albumist versucht es jedes Mal neu, wenn du die App \
-                          öffnest. Mit „Erneut versuchen“ geht es sofort.
+                          Die Alben von Albumist und der Verlauf aus der Sicherung vom \(date) ließen sich noch nicht \
+                          übernehmen, zum Beispiel weil der Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, \
+                          und die Sicherung bleibt unverändert. Die Analyse wartet, bis alles zurück ist. Albumist versucht \
+                          es jedes Mal neu, wenn du die App öffnest. Mit „Erneut versuchen“ geht es sofort.
                           """),
                       title: Text("Noch nicht alles zurückgeholt"))
         } else {

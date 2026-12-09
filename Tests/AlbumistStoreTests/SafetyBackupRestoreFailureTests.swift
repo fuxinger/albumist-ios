@@ -10,6 +10,13 @@ extension AlbumistStore {
     func refuseWrites(_ refuse: Bool) throws {
         try db.execute("PRAGMA query_only = \(refuse ? 1 : 0)")
     }
+
+    /// A database that cannot be asked whether it holds album records (a table the start reads is
+    /// gone, as when the file fails under it); `false` brings the table back.
+    func hideAlbumRecords(_ hide: Bool) throws {
+        try db.execute(hide ? "ALTER TABLE managed_albums RENAME TO managed_albums_hidden"
+                            : "ALTER TABLE managed_albums_hidden RENAME TO managed_albums")
+    }
 }
 
 /// A restore of the copy at a start that does not get through, or not yet (audit 9.12.2026,
@@ -191,21 +198,70 @@ struct SafetyBackupRestoreFailureTests {
     }
 
     /// The mark cannot be written (the database refuses writes): nothing of the copy is written
-    /// either, the outcome says so, and the next start with a writable database brings everything.
+    /// either, the outcome says so, and the marks are owed to the database. A value the user stores
+    /// then (a setting) goes in with the marks, never without them (second review of PRIV-14, S1):
+    /// before, the database then counted as one with decisions of its own, the next try brought
+    /// nothing and the next copy, with only that setting, replaced the full one. Now the copy stays
+    /// as it was, also for a new process, and the next start brings everything.
     @Test func withoutTheMarkNothingOfTheCopyIsWritten() async throws {
         let f = try files()
         defer { try? FileManager.default.removeItem(at: f.dir) }
         let (rebuilt, full) = try await backUpAndRebuild(f, overrides: 3, photos: 10)
+        let before = try f.copyBytes()
         try await rebuilt.refuseWrites(true)
         let outcome = await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }
         try await rebuilt.refuseWrites(false)
         #expect(outcome == SafetyBackupRestore(failed: .decisions, copyDate: full.createdAt))
         #expect(try await rebuilt.overrides().isEmpty)
-        #expect(try await rebuilt.openRestore().isNone)
+        #expect(try await rebuilt.rawPayload(forKey: AlbumistStore.openDecisionsKey) == nil, "not written, only owed")
+        #expect(try await rebuilt.openRestore() == AlbumistStore.OpenRestore(decisions: true, library: true))
+        await #expect(throws: SafetyBackupError.restoreOpen) { _ = try await rebuilt.safetyBackupSnapshot() }
 
-        let next = await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }
+        try await rebuilt.setValue(["language": "de"], forKey: "user.settings")
+        #expect(try await rebuilt.rawPayload(forKey: AlbumistStore.openDecisionsKey) != nil)
+        let relaunched = try AlbumistStore(url: f.database)
+        #expect(try await relaunched.openRestore() == AlbumistStore.OpenRestore(decisions: true, library: true))
+        await #expect(throws: SafetyBackupError.restoreOpen) { _ = try await relaunched.safetyBackupSnapshot() }
+        #expect(try f.copyBytes() == before)
+
+        let next = await SafetyBackup.restoreAtLaunch(from: f.copy, into: relaunched) { _ in true }
         #expect(next == SafetyBackupRestore(restored: true, albums: .included, copyDate: full.createdAt))
-        try await expectEverythingBack(in: rebuilt, from: full)
+        try await expectEverythingBack(in: relaunched, from: full)
+    }
+
+    /// S1, a database that cannot be asked at the start: whether the copy is still needed is unclear,
+    /// so it counts as needed, what the copy holds is owed as open, and a value the user stores
+    /// before the next try goes in with the marks. The same when the copy could not be read just now
+    /// either (then everything counts as needed). The next start brings everything.
+    @Test func aDatabaseThatCannotBeAskedOwesTheMarks() async throws {
+        for copyReadable in [true, false] {
+            let f = try files()
+            defer { try? FileManager.default.removeItem(at: f.dir) }
+            let (rebuilt, full) = try await backUpAndRebuild(f, overrides: 3, photos: 10)
+            let bytes = try f.copyBytes()
+            if !copyReadable {
+                try FileManager.default.removeItem(at: f.copy)
+                try FileManager.default.createDirectory(at: f.copy, withIntermediateDirectories: true)
+            }
+            try await rebuilt.hideAlbumRecords(true)
+            let outcome = await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }
+            try await rebuilt.hideAlbumRecords(false)
+            #expect(outcome.failed == .decisions && !outcome.restored, "\(copyReadable)")
+            #expect(try await rebuilt.openRestore() == AlbumistStore.OpenRestore(decisions: true, library: true))
+
+            try await rebuilt.setValue(["language": "de"], forKey: "user.settings")
+            let relaunched = try AlbumistStore(url: f.database)
+            #expect(try await relaunched.openRestore() == AlbumistStore.OpenRestore(decisions: true, library: true))
+            await #expect(throws: SafetyBackupError.restoreOpen) { _ = try await relaunched.safetyBackupSnapshot() }
+            if !copyReadable {
+                try FileManager.default.removeItem(at: f.copy)
+                try bytes.write(to: f.copy)
+            }
+            #expect(try f.copyBytes() == bytes)
+            let next = await SafetyBackup.restoreAtLaunch(from: f.copy, into: relaunched) { _ in true }
+            #expect(next == SafetyBackupRestore(restored: true, albums: .included, copyDate: full.createdAt))
+            try await expectEverythingBack(in: relaunched, from: full)
+        }
     }
 
     /// "Neu aufbauen" while a restore is open: the database with the mark is set aside, the new one
@@ -236,148 +292,5 @@ struct SafetyBackupRestoreFailureTests {
         #expect(try await rebuilt.openRestore().isNone)
         let snapshot = try await rebuilt.safetyBackupSnapshot()
         #expect(snapshot.backup.managedAlbums.isEmpty && snapshot.backup.overrides.count == 3)
-    }
-}
-
-/// The rules around the copy file and the copies of a database (audit 9.12.2026, N-03, N-08, N-09,
-/// PRIV-14): no copy, a copy that cannot be read now or never, values a run stores by itself, the
-/// order of copies after "Neu aufbauen", a damaged rule version, and when the app may write.
-@Suite("The copy file and the order of copies")
-struct SafetyBackupCopyRulesTests {
-    let base = SafetyBackupRestoreFailureTests()
-
-    /// No copy any more (the user deleted it with the app's data, say): a mark that still waited for
-    /// it ends, so the copy is written again from what the database holds.
-    @Test func withoutACopyNothingWaits() async throws {
-        let f = try base.files()
-        defer { try? FileManager.default.removeItem(at: f.dir) }
-        let store = try AlbumistStore(url: f.database)
-        try await store.setOpenRestore(AlbumistStore.OpenRestore(decisions: true, library: true))
-        #expect(await SafetyBackup.restoreAtLaunch(from: f.copy, into: store) { _ in true } == SafetyBackupRestore())
-        #expect(try await store.openRestore().isNone)
-        _ = try await store.safetyBackupSnapshot()
-    }
-
-    /// A copy that cannot be read just now (here: a folder where the file should be, which every
-    /// read fails on): whether it is needed is unclear, so the database marks it as open and the
-    /// outcome counts it as not done. Once it can be read, the next start brings everything.
-    @Test func aCopyThatCannotBeReadJustNowCountsAsNotDone() async throws {
-        let f = try base.files()
-        defer { try? FileManager.default.removeItem(at: f.dir) }
-        let (rebuilt, full) = try await base.backUpAndRebuild(f, overrides: 3, photos: 10)
-        let bytes = try f.copyBytes()
-        try FileManager.default.removeItem(at: f.copy)
-        try FileManager.default.createDirectory(at: f.copy, withIntermediateDirectories: true)
-
-        let outcome = await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }
-        #expect(outcome == SafetyBackupRestore(failed: .decisions))
-        #expect(try await rebuilt.openRestore() == AlbumistStore.OpenRestore(decisions: true, library: true))
-        await #expect(throws: SafetyBackupError.restoreOpen) { _ = try await rebuilt.safetyBackupSnapshot() }
-
-        try FileManager.default.removeItem(at: f.copy)
-        try bytes.write(to: f.copy)
-        let next = await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }
-        #expect(next == SafetyBackupRestore(restored: true, albums: .included, copyDate: full.createdAt))
-        try await base.expectEverythingBack(in: rebuilt, from: full)
-    }
-
-    /// A copy this version can never read (damaged, or written by a newer version) into a database
-    /// that would need it: set aside unchanged next to where it was, the start goes on without it
-    /// and says so, and a new copy can be written without ever replacing it. Into a database with
-    /// decisions of its own it is not needed (I12) and stays where it is.
-    @Test func aCopyThisVersionCannotReadIsSetAsideUnchanged() async throws {
-        let newer = Data(#"{"formatVersion":99,"createdAt":0,"schemaVersion":1,"overrides":[],"rules":[],"managedAlbums":[],"plans":[],"values":[]}"#.utf8)
-        for bytes in [Data("not a copy".utf8), newer] {
-            let f = try base.files()
-            defer { try? FileManager.default.removeItem(at: f.dir) }
-            try FileManager.default.createDirectory(at: f.copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try bytes.write(to: f.copy)
-            let fresh = try AlbumistStore(url: f.database)
-            let outcome = await SafetyBackup.restoreAtLaunch(from: f.copy, into: fresh, now: Date(timeIntervalSince1970: 1_790_000_000)) { _ in true }
-            let aside = try #require(outcome.setAside)
-            #expect(outcome == SafetyBackupRestore(setAside: aside))
-            #expect(aside.lastPathComponent.hasPrefix("decisions-unreadable-"))
-            #expect(aside.deletingLastPathComponent().standardizedFileURL == f.copy.deletingLastPathComponent().standardizedFileURL)
-            #expect(try Data(contentsOf: aside) == bytes)
-            #expect(!FileManager.default.fileExists(atPath: f.copy.path))
-            #expect(try await fresh.openRestore().isNone)
-
-            // A database with decisions of its own leaves such a copy where it is.
-            try bytes.write(to: f.copy)
-            try await fresh.setValue(["language": "de"], forKey: "user.settings")
-            #expect(await SafetyBackup.restoreAtLaunch(from: f.copy, into: fresh) { _ in true } == SafetyBackupRestore())
-            #expect(try Data(contentsOf: f.copy) == bytes)
-        }
-    }
-
-    /// Only the values a run stores by itself: no decisions. Such a database restores the copy, and
-    /// its snapshot never replaces a copy with decisions; a copy holding only them is empty.
-    @Test func valuesARunStoresByItselfAreNoDecisions() async throws {
-        let f = try base.files()
-        defer { try? FileManager.default.removeItem(at: f.dir) }
-        let (rebuilt, _) = try await base.backUpAndRebuild(f, overrides: 3, photos: 10)
-        let before = try f.copyBytes()
-        try await base.storeWhatARunStores(in: rebuilt)
-        #expect(try await !rebuilt.hasSafetyData())
-        let snapshot = try await rebuilt.safetyBackupSnapshot()
-        #expect(snapshot.backup.isEmpty && !snapshot.backup.hasDecisions)
-        #expect(try await SafetyBackupWriter(url: f.copy).write(snapshot.backup, sequence: snapshot.sequence) == false)
-        #expect(try f.copyBytes() == before)
-        for key in AlbumistStore.automaticValues {
-            #expect(AlbumistStore.isSafetyValue(key) && !AlbumistStore.isDecisionValue(key), "\(key)")
-        }
-        #expect(AlbumistStore.isDecisionValue("user.decisions") && AlbumistStore.isDecisionValue("user.settings"))
-        #expect(!AlbumistStore.isDecisionValue(AlbumistStore.openDecisionsKey) && !AlbumistStore.isDecisionValue("identity.database"))
-    }
-
-    /// N-08: after "Neu aufbauen" in the same process, the new database's copies come after the old
-    /// one's: the app's one writer takes them at once, not only once their count passed the old one.
-    @Test func copiesOfARebuiltDatabaseComeAfterTheOldOnes() async throws {
-        let f = try base.files()
-        defer { try? FileManager.default.removeItem(at: f.dir) }
-        let writer = SafetyBackupWriter(url: f.copy)
-        let old = try AlbumistStore(url: f.database)
-        try await base.decide(in: old, overrides: 3, photos: 10)
-        for _ in 0..<5 {
-            let snapshot = try await old.safetyBackupSnapshot()
-            #expect(try await writer.write(snapshot.backup, sequence: snapshot.sequence))
-        }
-        #expect(AlbumistStore.quarantineDatabase(at: f.database) != nil)
-        let rebuilt = try AlbumistStore(url: f.database)
-        #expect(await SafetyBackup.restoreAtLaunch(from: f.copy, into: rebuilt) { _ in true }.restored)
-        try await rebuilt.setValue([AlbumistID("trip-c"): ProposalDecision.reject], forKey: "user.decisions")
-        let first = try await rebuilt.safetyBackupSnapshot()
-        #expect(try await writer.write(first.backup, sequence: first.sequence), "the first copy of the new database was refused as older")
-        let written = try #require(try SafetyBackup.read(from: f.copy))
-        #expect(written.values.contains { $0.key == "user.decisions" && $0.payload == first.backup.values.first { $0.key == "user.decisions" }?.payload })
-    }
-
-    /// N-09: a rule version the column cannot hold (a damaged copy) counts as the first version
-    /// instead of ending every start; the restore goes through.
-    @Test func aRuleVersionTheColumnCannotHoldCountsAsTheFirst() async throws {
-        let c = try await DataSafetyTests().contents()
-        let source = try AlbumistStore(url: nil)
-        try await source.saveRule(c.rule)
-        let copy = try await source.safetyBackup()
-        for number in [1e300, -1e300, Double.nan, Double.infinity, 2.5] {
-            var damaged = copy
-            damaged.rules[0].number = number
-            let fresh = try AlbumistStore(url: nil)
-            #expect(try await fresh.restore(damaged, includingLibraryState: true))
-            #expect(try await fresh.rowCount("rules", where: "version = 1") == 1, "\(number)")
-        }
-    }
-
-    /// When the app may write the copy (`AppModel.writeSafetyBackup`): only once its start checked
-    /// the copy, never from a start that failed, not while a restore did not get through.
-    @Test func theAppWritesTheCopyOnlyAfterACheckedStart() {
-        for checked in [false, true] {
-            for failed in [false, true] {
-                for restoreFailed in [false, true] {
-                    #expect(SafetyBackupWriter.mayWrite(startChecked: checked, startFailed: failed, restoreFailed: restoreFailed)
-                            == (checked && !failed && !restoreFailed))
-                }
-            }
-        }
     }
 }

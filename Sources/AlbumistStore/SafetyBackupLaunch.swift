@@ -120,8 +120,13 @@ extension SafetyBackup {
         var result = SafetyBackupRestore()
         guard let (open, due) = await dueParts(in: store) else {
             // The database could not be asked: whether the copy is still needed is unclear, so it
-            // counts as not done (and nothing of it is written).
-            if hasDecisions || hasLibraryState { result.failed = .decisions }
+            // counts as not done (and nothing of it is written). What it holds is owed as open to the
+            // database: a value the user stores meanwhile goes in with the marks, never without them,
+            // so a later try still sees the copy as needed (second review of PRIV-14, S1).
+            if hasDecisions || hasLibraryState {
+                await store.oweOpenRestore(AlbumistStore.OpenRestore(decisions: hasDecisions, library: hasLibraryState))
+                result.failed = .decisions
+            }
             return result
         }
         if let failure = await mark(due, over: open, in: store) {
@@ -161,8 +166,9 @@ extension SafetyBackup {
 
     /// Marks exactly what is due before anything of it is written: without its mark, a later start
     /// would not know that the copy is still needed, so a part that cannot be marked is not written
-    /// and counts as failed. Only ending marks that are no longer needed may fail and wait for the
-    /// next start (until then the copy stays as it is, nothing is lost).
+    /// and counts as failed; its mark is owed to the database and goes in with the next write of
+    /// anything (`AlbumistStore.setOpenRestore`). Only ending marks that are no longer needed may
+    /// fail and wait for the next start (until then the copy stays as it is, nothing is lost).
     private func mark(_ due: AlbumistStore.OpenRestore, over open: AlbumistStore.OpenRestore,
                       in store: AlbumistStore) async -> SafetyBackupRestore.Failure? {
         guard due != open else { return nil }
@@ -202,11 +208,13 @@ extension SafetyBackup {
     /// - a readable copy as `restoreAtLaunch(into:belongs:)` says, with its date for the card;
     /// - no copy: nothing comes back, and a mark that still waited for one ends;
     /// - a copy that cannot be read just now (an error of the file system): when the database may
-    ///   still need it, that is marked and counts as not done, the copy stays for the next try;
-    /// - a copy this version can never read (damaged, or made by a newer version): when the database
-    ///   would need it, it is set aside unchanged (`setAside`, still in the device backup) and the
-    ///   app starts without it, rather than failing at every start (audit 9.12.2026, N-03). A
-    ///   database with decisions of its own never needs it (I12).
+    ///   still need it, that is marked and counts as not done, the copy stays for the next try (the
+    ///   card names the day it was last written);
+    /// - a copy this version can never read (damaged, or made by a newer version): it is set aside
+    ///   unchanged (`setAside`, still in the device backup), so no new copy ever replaces it, and the
+    ///   app starts without it, rather than failing at every start (audit 9.12.2026, N-03). The card
+    ///   says so only when the database would have needed it; a database with decisions of its own
+    ///   never needs it (I12), but its copy is kept all the same (second review of PRIV-14, K1).
     public static func restoreAtLaunch(from url: URL, into store: AlbumistStore, now: Date = Date(),
                                        belongs: @Sendable (SafetyBackup) async -> Bool?) async -> SafetyBackupRestore {
         switch find(at: url) {
@@ -218,18 +226,37 @@ extension SafetyBackup {
             await endOpenRestore(in: store)
             return SafetyBackupRestore()
         case .unavailable:
-            return await holdForUnreadCopy(in: store)
+            var result = await holdForUnreadCopy(in: store)
+            if result.failed != nil { result.copyDate = lastWritten(url) }
+            return result
         case .unreadable:
-            do {
-                let open = try await store.openRestore()
-                let hasOwnDecisions = try await store.hasSafetyData()
-                guard !open.isNone || !hasOwnDecisions else { return SafetyBackupRestore() }
-            } catch {
-                return SafetyBackupRestore(failed: .decisions)
+            let needed = await needsCopy(store)
+            guard let moved = setAside(url, now: now) else {
+                // It stays where it is; while the database needs it, nothing replaces it.
+                return needed ? SafetyBackupRestore(failed: .decisions) : SafetyBackupRestore()
             }
-            guard let moved = setAside(url, now: now) else { return SafetyBackupRestore(failed: .decisions) }
             await endOpenRestore(in: store)
-            return SafetyBackupRestore(setAside: moved)
+            return SafetyBackupRestore(setAside: needed ? moved : nil)
+        }
+    }
+
+    /// Whether the database needs a copy: a restore of one is open, or it has no decisions of its own.
+    /// True when it cannot be asked (unclear counts as needed).
+    private static func needsCopy(_ store: AlbumistStore) async -> Bool {
+        do {
+            guard try await store.openRestore().isNone else { return true }
+            return try await !store.hasSafetyData()
+        } catch {
+            return true
+        }
+    }
+
+    /// When the file at `url` was last written; nil when that cannot be read either.
+    static func lastWritten(_ url: URL) -> Date? {
+        do {
+            return try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        } catch {
+            return nil
         }
     }
 
@@ -245,11 +272,15 @@ extension SafetyBackup {
             let marks = AlbumistStore.OpenRestore(decisions: decisions, library: open.library || (decisions && open.isNone && !hasOwnLibrary))
             guard !marks.isNone else { return SafetyBackupRestore() }
             if marks != open {
-                // Failing to mark leaves the hold of this process (`failed`) as the only guard.
+                // Failing to mark leaves the marks owed to the database (`setOpenRestore`): they go in
+                // with its next write, and the hold of this process (`failed`) stands meanwhile.
                 do { try await store.setOpenRestore(marks) } catch {}
             }
             return SafetyBackupRestore(failed: marks.decisions ? .decisions : .albums)
         } catch {
+            // What the copy holds and what the database needs are both unknown: everything counts as
+            // still needed, owed as open (S1).
+            await store.oweOpenRestore(AlbumistStore.OpenRestore(decisions: true, library: true))
             return SafetyBackupRestore(failed: .decisions)
         }
     }

@@ -9,7 +9,8 @@ import AlbumistTestSupport
 /// checked it, from a start that failed or while a restore did not get through; the rule set before
 /// the outcome of a try is known; a run starting while the decisions are missing; no new try at a
 /// return to the app; the values a start reads read before unreadable ones were set aside; a
-/// failure of the restore swallowed again.
+/// failure of the restore swallowed again; the refinement or a change to Photos while the copy is not
+/// all back (second review).
 @Suite("The copy of the decisions: where the app wires it")
 struct SafetyBackupWiringTests {
     static let model = "App/Albumist/Model/AppModel.swift"
@@ -69,7 +70,9 @@ struct SafetyBackupWiringTests {
             #expect(held.contains(line), "\(line)")
         }
         let retry = try #require(AppSource.body(of: "func retryRestore()", in: code))
-        #expect(retry.contains("guard let failed = restoreFailed, !restoreRetrying else { return }"), "a tap during a try says it failed")
+        #expect(retry.contains("guard restoreFailed != nil, !restoreRetrying else { return }"), "a tap during a try says it failed")
+        // The message names what is still missing after the try, not what was missing before (K2).
+        #expect(Self.order(retry, "await restoreAgain()", "switch restoreFailed {"))
         let again = try #require(AppSource.body(of: "private func restoreAgain()", in: code))
         #expect(Self.order(again, "if outcome.restored { await reloadRestoredState(store) }", "startAnalysisAfterRestore()"))
         let load = try #require(AppSource.body(of: "private func load()", in: code))
@@ -77,6 +80,36 @@ struct SafetyBackupWiringTests {
         let active = try #require(AppSource.body(of: "func sceneBecameActive()", in: code))
         #expect(Self.order(active, "await refreshAccess()\n                if restoreFailed != nil { await restoreAgain() }", "return"))
         #expect(Self.order(active, "if restoreFailed != nil {\n            Task { await restoreAgain() }\n            return", "analysis.isRunning"))
+    }
+
+    /// Second review of PRIV-14: what else waits while the copy is not all back. The refinement at
+    /// night tries the restore first and does not run while it failed (S2: it would analyse with the
+    /// standard settings, place names online included). No change to Photos while album records of
+    /// the copy wait or a try failed (S3: a plan's own records would keep the copy's out for good):
+    /// said, and the access is read anew and a failed try made again, also at each return to the app.
+    /// "Neu aufbauen" forgets the check of the failed start before anything can write the copy (K5),
+    /// and a copy without a date keeps the day the card named (K3).
+    @Test func refinementAndChangesWaitAsWell() throws {
+        let code = try Self.modelCode()
+        let refine = try #require(AppSource.body(of: "private func refine()", in: code))
+        #expect(Self.order(refine, "if phase == .loading { await bootstrap() }", "if restoreFailed != nil { await restoreAgain() }"))
+        #expect(Self.order(refine, "if restoreFailed != nil { await restoreAgain() }", "refinePass("))
+        let pass = try #require(AppSource.body(of: "private func refinePass(", in: code))
+        #expect(Self.order(pass, "restoreFailed == nil", "pipeline.run("), "the refinement runs while the restore failed")
+        let claim = try #require(AppSource.body(of: "private func claimExecution()", in: code))
+        let gate = "if libraryRestoreWaits || restoreFailed != nil {"
+        #expect(Self.order(claim, gate, "Task { await restoreBeforeChanges() }\n            return false"))
+        #expect(Self.order(claim, gate, "executionClaimed = true"))
+        let before = try #require(AppSource.body(of: "private func restoreBeforeChanges()", in: code))
+        #expect(Self.order(before, "await refreshAccess()", "if restoreFailed != nil { await retryRestore() }"))
+        let access = try #require(AppSource.body(of: "func refreshAccess()", in: code))
+        #expect(access.contains("await restoreWaitingLibraryState()"))
+        let active = try #require(AppSource.body(of: "func sceneBecameActive()", in: code))
+        #expect(Self.order(active, "if libraryRestoreWaits { Task { await refreshAccess() } }", "analysis.isRunning"))
+        let rebuild = try #require(AppSource.body(of: "func rebuildAfterFailure()", in: code))
+        #expect(Self.order(rebuild, "restoreChecked = false", "phase = .loading"))
+        let restore = try #require(AppSource.body(of: "private func restoreFromBackupIfNeeded(", in: code))
+        #expect(restore.contains("let date = outcome.copyDate ?? restoredFromBackup?.date ?? Date()"))
     }
 
     /// N-03: the values a start reads are checked right after the restore, before the first of them
@@ -112,10 +145,16 @@ struct SafetyBackupWiringTests {
                       "LearnMore(short: Text(\"Die Alben von Albumist und der Verlauf fehlen noch. Die Analyse wartet, bis alles zurück ist.\")",
                       "Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie.",
                       "Albumist konnte deine Entscheidungen aus der Sicherung vom \\(date) noch nicht übernehmen",
-                      "Die Alben von Albumist und der Verlauf ließen sich noch nicht übernehmen",
+                      "Die Alben von Albumist und der Verlauf aus der Sicherung vom \\(date) ließen sich noch nicht",
                       "Albumist versucht es jedes Mal neu, wenn du die App öffnest."] {
             #expect(card.contains(words), "\(words)")
         }
+        // While album records are missing, the card does not say the decisions came back: they may
+        // not have been due at all (K3).
+        let albums = try #require(card.range(of: "} else if restore.notYet == .albums {"))
+        let rest = card[albums.upperBound...]
+        let missing = rest[..<(rest.range(of: "} else {")?.lowerBound ?? rest.endIndex)]
+        #expect(!missing.contains("hat deine Entscheidungen"))
         let retry = "Button(\"Erneut versuchen\") { Task { await model.retryRestore() } }"
         #expect(Self.order(card, "if restore.notYet != nil {", retry))
         #expect(Self.order(card, retry, ".accessibilityIdentifier(\"overview.restoredFromBackup.retry\")"))

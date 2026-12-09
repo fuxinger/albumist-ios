@@ -24,18 +24,22 @@ public enum StartValues {
         case home
         /// The part of the library the analysis looks at (`AnalysisPipeline.storedScope`).
         case scope
+        /// Which trip is which from run to run (every run reads them; second review of the audit
+        /// fixes, M1: one of a later version ended every run).
+        case tripIdentities
     }
 
     /// The key each value is stored under.
     public static func key(_ value: Value) -> String {
         switch value {
-        case .settings: "user.settings"
+        case .settings: AlbumistStore.userSettingsKey
         case .decisions: AnalysisPipeline.Key.decisions
         case .titles: AnalysisPipeline.Key.titles
         case .tripCorrections: AnalysisPipeline.Key.tripCorrections
         case .recurringPlaces: AnalysisPipeline.Key.recurringPlaces
         case .home: AnalysisPipeline.Key.homeSettings
         case .scope: AnalysisPipeline.Key.scope
+        case .tripIdentities: AnalysisPipeline.Key.tripIdentities
         }
     }
 
@@ -67,6 +71,8 @@ public enum StartValues {
             return try await store.setAsideIfUnreadable(HomeSettings.self, forKey: key, defaults: HomeSettings(), now: now)
         case .scope:
             return try await store.setAsideIfUnreadable(OrganizationScope.self, forKey: key, now: now)
+        case .tripIdentities:
+            return try await store.setAsideIfUnreadable(elementsOf: [TripIdentity].self, forKey: key, now: now)
         }
     }
 }

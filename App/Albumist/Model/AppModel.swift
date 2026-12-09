@@ -901,6 +901,9 @@ final class AppModel {
         // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one.
         AnalysisMarker.reset()
         bootstrapTask = nil
+        // The check of the failed start no longer counts: from here until the new start checked the
+        // copy, nothing writes it, also not the database set aside (second review of PRIV-14, K5).
+        restoreChecked = false
         phase = .loading
         await bootstrap()
         // The new database is empty: the analysis starts right away, as at a normal launch.
@@ -1087,7 +1090,10 @@ final class AppModel {
             saveSafetyBackup(immediately: true)
         }
         // What the overview's card says (AppModelRestoreCardTests).
-        restoredFromBackup = BackupRestore.after(outcome, date: outcome.copyDate ?? Date(), previous: restoredFromBackup)
+        // A copy without a date (not even the day it was last written could be read): the day the card
+        // named before, today only for a first card (second review of PRIV-14, K3).
+        let date = outcome.copyDate ?? restoredFromBackup?.date ?? Date()
+        restoredFromBackup = BackupRestore.after(outcome, date: date, previous: restoredFromBackup)
         return outcome
     }
 
@@ -1101,12 +1107,22 @@ final class AppModel {
     /// did not work again, the card stays and a message says so. While a try runs (a return to the
     /// app), its outcome counts: no second try, and no message before it ended.
     func retryRestore() async {
-        guard let failed = restoreFailed, !restoreRetrying else { return }
+        guard restoreFailed != nil, !restoreRetrying else { return }
         await restoreAgain()
-        guard restoreFailed != nil else { return }
-        message = .failure(failed == .decisions
-            ? String(localized: "Deine Entscheidungen ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal.")
-            : String(localized: "Die Alben von Albumist und der Verlauf ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal."))
+        // What is still missing after this try (second review of PRIV-14, K2).
+        switch restoreFailed {
+        case nil: return
+        case .decisions?:
+            message = .failure(String(localized: """
+                Deine Entscheidungen ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. \
+                Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal.
+                """))
+        case .albums?:
+            message = .failure(String(localized: """
+                Die Alben von Albumist und der Verlauf ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. \
+                Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal.
+                """))
+        }
     }
 
     /// A new try at what of the copy is still missing (`retryRestore`, a return to the app, the photo
@@ -1186,6 +1202,7 @@ final class AppModel {
             case .recurringPlaces: String(localized: "deine Antworten zu Orten, an denen du öfter bist")
             case .home: String(localized: "deine Angaben zu „Dein Zuhause“")
             case .scope: String(localized: "die Auswahl der Fotos für die Analyse")
+            case .tripIdentities: String(localized: "die Zuordnung deiner Reisen")
             }
         }
         let list = names.formatted(.list(type: .and))
@@ -1205,6 +1222,14 @@ final class AppModel {
             visible = Set(inventory.albums.map(\.id))
         }
         return backup.belongsToLibrary(access: access, visibleAlbums: visible)
+    }
+
+    /// A change to Photos was refused because the copy is not all back (`claimExecution`): the access
+    /// is read anew (album records waiting for it follow, `restoreWaitingLibraryState`), and a try that
+    /// failed is made again.
+    private func restoreBeforeChanges() async {
+        await refreshAccess()
+        if restoreFailed != nil { await retryRestore() }
     }
 
     /// After the photo access was granted or widened: album records waiting in the copy
@@ -2084,6 +2109,9 @@ final class AppModel {
             Task { await restoreAgain() }
             return
         }
+        // Album records of the copy that wait (no answer from Photos, or the access): read the access
+        // anew, they follow once it allows (S3).
+        if libraryRestoreWaits { Task { await refreshAccess() } }
         if analysis.isRunning {
             keepRunningInBackgroundIfLong()
             return
@@ -2139,6 +2167,10 @@ final class AppModel {
     /// the next window or when the app is opened (`needsResume`).
     private func refine() async -> (succeeded: Bool, next: AnalysisRunEnd.Next) {
         if phase == .loading { await bootstrap() }
+        // What of the copy did not come back holds the refinement like every run (second review of
+        // PRIV-14, S2): it would analyse with the standard settings, place names online included. The
+        // charging window tries the restore once more first.
+        if restoreFailed != nil { await restoreAgain() }
         // Paused by the user: nothing to do in this window (open point C).
         if refinementHeldByPause { return (true, .nothing) }
         var outcome: (succeeded: Bool, next: AnalysisRunEnd.Next) = (false, .nothing)
@@ -2165,7 +2197,7 @@ final class AppModel {
         await runsEnded()
         if let previous, analysisGeneration != previous { return nil }
         guard let pipeline, !analysis.isRunning, !analysisResetting, access.canRead, !refinementHeldByPause,
-              !Task.isCancelled else { return nil }
+              restoreFailed == nil, !Task.isCancelled else { return nil }
         // Seen in the app, the card shows the refinement as a run of its own, fed and ticked like
         // a run in the app (`RefinementCard`): its count and the countdown while it waits for
         // Apple's limit (heat or a low battery stop it, they never make it wait). Before, its reports reached no one and the card stood on
@@ -3103,6 +3135,17 @@ final class AppModel {
         // its suggestions change under it. Said, not silently ignored (apply, undo, resume).
         if homeChangeRunning {
             message = .busy
+            return false
+        }
+        // Not while what of the copy is not back yet (album records and history waiting for Photos, or
+        // a try that failed): a plan's own records would keep the copy's out for good, and the next
+        // copy would lose them (second review of PRIV-14, S3). Said, and tried again at once.
+        if libraryRestoreWaits || restoreFailed != nil {
+            message = AppMessage(title: String(localized: "Noch nicht möglich"), text: String(localized: """
+                Albumist holt zuerst zurück, was noch in der Sicherung liegt, damit nichts davon verloren geht. \
+                Versuch es gleich noch einmal.
+                """))
+            Task { await restoreBeforeChanges() }
             return false
         }
         guard !executionClaimed, !execution.isRunning else { return false }

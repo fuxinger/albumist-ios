@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist und der Verlauf ließen sich noch nicht übernehmen, zum Beispiel weil der Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, und die Sicherung bleibt unverändert. Die Analyse wartet, bis alles zurück ist. Albumist versucht es jedes Mal neu, wenn du die App öffnest. Mit „Erneut versuchen“ geht es sofort." : {
+    "Albumist holt zuerst zurück, was noch in der Sicherung liegt, damit nichts davon verloren geht. Versuch es gleich noch einmal." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist restored your decisions and settings from the backup of %@. Albumist’s albums and the history could not be restored yet, for example because storage is full. Your albums in Photos stay as they are, and the backup stays unchanged. The analysis waits until everything is back. Albumist tries again each time you open the app. “Try Again” does it right away."
+            "value" : "Albumist is first restoring what is still in the backup, so that none of it is lost. Please try again in a moment."
           }
         }
       }
@@ -121,6 +121,16 @@
         }
       }
     },
+    "Die Alben von Albumist und der Verlauf aus der Sicherung vom %@ ließen sich noch nicht übernehmen, zum Beispiel weil der Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, und die Sicherung bleibt unverändert. Die Analyse wartet, bis alles zurück ist. Albumist versucht es jedes Mal neu, wenn du die App öffnest. Mit „Erneut versuchen“ geht es sofort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist’s albums and the history from the backup of %@ could not be restored yet, for example because storage is full. Your albums in Photos stay as they are, and the backup stays unchanged. The analysis waits until everything is back. Albumist tries again each time you open the app. “Try Again” does it right away."
+          }
+        }
+      }
+    },
     "Die Alben von Albumist und der Verlauf fehlen noch. Die Analyse wartet, bis alles zurück ist." : {
       "localizations" : {
         "en" : {
@@ -161,6 +171,16 @@
         }
       }
     },
+    "die Zuordnung deiner Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "which of your trips is which"
+          }
+        }
+      }
+    },
     "Entscheidungen noch nicht zurückgeholt" : {
       "localizations" : {
         "en" : {
@@ -197,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Everything Restored Yet"
+          }
+        }
+      }
+    },
+    "Noch nicht möglich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Possible Yet"
           }
         }
       }

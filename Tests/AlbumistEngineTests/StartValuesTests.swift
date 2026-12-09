@@ -31,6 +31,7 @@ struct StartValuesTests {
         try await store.setValue([1, 2], forKey: StartValues.key(.recurringPlaces))
         try await store.setValue([1, 2], forKey: StartValues.key(.home))
         try await store.setValue(["later": [String: String]()], forKey: StartValues.key(.scope))
+        try await store.setValue(["trip": "id"], forKey: StartValues.key(.tripIdentities))
     }
 
     @Test func everyValueThisBuildCannotReadIsSetAsideAndEveryReaderGoesOn() async throws {
@@ -41,6 +42,7 @@ struct StartValuesTests {
         await #expect(throws: DecodingError.self) { _ = try await store.value([AlbumistID: ProposalDecision].self, forKey: "user.decisions") }
         await #expect(throws: DecodingError.self) { _ = try await pipeline.storedScope() }
         await #expect(throws: DecodingError.self) { _ = try await pipeline.tripCorrections() }
+        await #expect(throws: DecodingError.self) { _ = try await store.value([TripIdentity].self, forKey: AnalysisPipeline.Key.tripIdentities) }
         let before = try await store.safetyBackup().values
 
         #expect(try await StartValues.setAsideUnreadable(in: store) == StartValues.Value.allCases)
@@ -51,6 +53,7 @@ struct StartValuesTests {
         #expect(try await pipeline.recurringPlaceAnswers() == RecurringPlaceAnswers())
         #expect(try await pipeline.homeSettings() == HomeSettings())
         #expect(try await pipeline.storedScope() == .all)
+        #expect(try await store.value([TripIdentity].self, forKey: AnalysisPipeline.Key.tripIdentities) == nil)
         // Each one kept aside as it was.
         let aside = try await store.safetyBackup().values.filter { $0.key.hasPrefix(AlbumistStore.setAsidePrefix) }
         #expect(aside.count == StartValues.Value.allCases.count)
@@ -74,6 +77,7 @@ struct StartValuesTests {
         try await store.setValue(RecurringPlaceAnswers(), forKey: "user.recurringPlaces")
         try await store.setValue(HomeSettings(), forKey: "user.home")
         try await store.setValue(OrganizationScope.year(2025), forKey: "user.analysisScope")
+        try await store.setValue([TripIdentity(id: AlbumistID("trip-a"), members: [AssetID("a")])], forKey: "user.tripIdentities")
         let before = try await store.safetyBackup().values
         #expect(try await StartValues.setAsideUnreadable(in: store).isEmpty)
         #expect(try await store.safetyBackup().values == before)
@@ -88,6 +92,7 @@ struct StartValuesTests {
         #expect(StartValues.key(.recurringPlaces) == AnalysisPipeline.Key.recurringPlaces)
         #expect(StartValues.key(.home) == AnalysisPipeline.Key.homeSettings)
         #expect(StartValues.key(.scope) == AnalysisPipeline.Key.scope)
+        #expect(StartValues.key(.tripIdentities) == AnalysisPipeline.Key.tripIdentities)
         #expect(Set(StartValues.Value.allCases.map(StartValues.key)).count == StartValues.Value.allCases.count)
     }
 

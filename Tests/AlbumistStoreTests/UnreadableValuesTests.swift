@@ -52,6 +52,33 @@ struct UnreadableValuesTests {
         #expect(copy.hasDecisions)
     }
 
+    /// A list (the identities of the trips, read by every run): the elements this build reads stay,
+    /// in their order, and the whole value is kept aside as it was; a value with nothing readable
+    /// goes (second review of the audit fixes, M1: one of a later version ended every run).
+    @Test func aListKeepsTheElementsThisBuildReads() async throws {
+        let s = try AlbumistStore(url: nil)
+        let one = TripIdentity(id: AlbumistID("trip-a"), members: [AssetID("a")])
+        let two = TripIdentity(id: AlbumistID("trip-b"), members: [AssetID("b")])
+        try await s.setValue([one, two], forKey: "user.tripIdentities")
+        let readable = try #require(try await s.rawPayload(forKey: "user.tripIdentities"))
+        var list = try #require(try JSONSerialization.jsonObject(with: readable) as? [Any])
+        list.insert(["id": 5], at: 1)
+        let bytes = try JSONSerialization.data(withJSONObject: list)
+        try await s.setRawPayload(bytes, forKey: "user.tripIdentities")
+
+        #expect(try await s.setAsideIfUnreadable(elementsOf: [TripIdentity].self, forKey: "user.tripIdentities", now: Self.now))
+        #expect(try await s.value([TripIdentity].self, forKey: "user.tripIdentities") == [one, two])
+        let aside = try #require(try await s.setAsideValueKeys().first)
+        #expect(try await s.rawPayload(forKey: aside) == bytes)
+        #expect(try await !s.setAsideIfUnreadable(elementsOf: [TripIdentity].self, forKey: "user.tripIdentities", now: Self.now))
+
+        try await s.setRawPayload(Data(#"{"trip":"id"}"#.utf8), forKey: "user.tripIdentities")
+        #expect(try await s.setAsideIfUnreadable(elementsOf: [TripIdentity].self, forKey: "user.tripIdentities",
+                                                 now: Self.now.addingTimeInterval(1)))
+        #expect(try await s.rawPayload(forKey: "user.tripIdentities") == nil)
+        #expect(try await s.setAsideValueKeys().count == 2)
+    }
+
     /// Bytes that are not even JSON: nothing of them can be read, so the key goes and the bytes are
     /// kept aside.
     @Test func bytesThatAreNotJSONAreSetAsideWhole() async throws {

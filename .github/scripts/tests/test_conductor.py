@@ -16,6 +16,11 @@ def t(text):
     return conductor.parse_time(text)
 
 
+def no_testflight(now):
+    """Z128: no TestFlight run beside the night (conductor.testflight_beside would ask GitHub)."""
+    return ""
+
+
 class FakeGitHub:
     """Runs per workflow; a dispatch adds a run by github-actions[bot] at the clock's time."""
 
@@ -61,7 +66,7 @@ def hop(start, since=None, runs=None, fail=(), reader=None, hop_minutes=300):
     try:
         checked, problems = conductor.run_clock(t(since) if since else None, clock=clock, sleep=clock.sleep,
                                                 start=github.start, reader=reader or github.reader, hop_minutes=hop_minutes,
-                                                waiting=lambda now: (-1, ""))
+                                                waiting=lambda now: (-1, ""), flights=no_testflight)
     finally:
         conductor.say = old_say
     return checked, problems, github, clock, said
@@ -169,7 +174,8 @@ class ClockTests(unittest.TestCase):
                     old, conductor.say = conductor.say, said.append
                     try:
                         checked, _ = conductor.run_clock(t(since), clock=clock, sleep=clock.sleep, start=github.start,
-                                                         reader=github.reader, hop_minutes=conductor.HOP_MINUTES)
+                                                         reader=github.reader, hop_minutes=conductor.HOP_MINUTES,
+                                                         flights=no_testflight)
                     finally:
                         conductor.say = old
                     reds += sum("CONDUCTOR_MISSED daily-build.yml" in line for line in said)
@@ -422,7 +428,7 @@ def night_hop(start, since, waiting, judge=None, runs=None, hop_minutes=300):
             t(since), clock=clock, sleep=clock.sleep, start=github.start, reader=github.reader, hop_minutes=hop_minutes,
             waiting=lambda now: (conductor.PR_WAIT_SECONDS, waiting(now, github)) if waiting(now, github) else (-1, ""),
             cancel=lambda run: conductor.cancel_run(run, get=github.get),
-            judge=fake_judge)
+            judge=fake_judge, flights=no_testflight)
     finally:
         conductor.say = old_say
     return problems, github, said, judged
@@ -522,7 +528,8 @@ class YieldTests(unittest.TestCase):
                 None, clock=clock, sleep=clock.sleep, start=FakeGitHub(clock).start,
                 reader=lambda after: lambda workflow: runs.get(workflow, []),
                 hop_minutes=1, waiting=lambda now: (-1, ""), cancel=lambda run: self.fail("nothing runs"),
-                judge=lambda run: conductor.red_before_cancel(run, get=get, log_of=lambda job_id: logs.get(job_id, "")))
+                judge=lambda run: conductor.red_before_cancel(run, get=get, log_of=lambda job_id: logs.get(job_id, "")),
+                flights=no_testflight)
         finally:
             conductor.say = old_say
         text = "\n".join(said)
@@ -586,7 +593,7 @@ class YieldTests(unittest.TestCase):
             conductor.run_clock(t("2026-12-03T02:04:00Z"), clock=clock, sleep=clock.sleep, start=github.start, reader=reader,
                                 hop_minutes=120, cancel=lambda run: conductor.cancel_run(run, get=slow_get),
                                 waiting=lambda now: (conductor.PR_WAIT_SECONDS, "a pull request") if waiting(now, github) else (-1, ""),
-                                judge=lambda run: (False, "no result"))
+                                judge=lambda run: (False, "no result"), flights=no_testflight)
         finally:
             conductor.say = old_say
         self.assertEqual(github.posted, [1001])
@@ -625,7 +632,8 @@ class YieldTests(unittest.TestCase):
         try:
             conductor.run_clock(t("2026-12-03T03:19:00Z"), clock=clock, sleep=clock.sleep, start=github.start,
                                 reader=github.reader, hop_minutes=60, waiting=lambda now: (60, "a job waits 60 s"),
-                                cancel=lambda run: conductor.cancel_run(run, get=github.get), judge=lambda run: (False, ""))
+                                cancel=lambda run: conductor.cancel_run(run, get=github.get), judge=lambda run: (False, ""),
+                                flights=no_testflight)
         finally:
             conductor.say = old_say
         self.assertEqual(github.posted, [])
@@ -656,6 +664,101 @@ class YieldTests(unittest.TestCase):
         self.assertIn("CONDUCTOR_HOLD ui.yml", text)
         self.assertEqual(text.count("::error::CONDUCTOR_MISSED ui.yml slot=2026-12-03T02:10:00Z: no run in its window"), 1)
         self.assertEqual(problems, 1)
+
+
+class TestFlightTwinTests(unittest.TestCase):
+    """Z128 (audit C-FND06-03, 7.12.2026): the night stress pass of 10,000 photos waits for a TestFlight run on main's
+    current commit, whose own stress pass tests the same key; on 7.12. both ran side by side (Build 65's run 47719549258
+    from 00:00:31 to 01:44:14 UTC, the clock's 47723915218 from 00:40)."""
+
+    HEAD = "6b3646546a98bddc542591f2c8f9427b814389b4"  # main on 7.12.2026, the commit of Build 65
+
+    def flight(self, clock, ends="2026-12-07T01:44:14Z", head=HEAD, branch="main"):
+        """GitHub as testflight_beside reads it: Build 65's run, running until `ends` (None: it never ends)."""
+        def get(path, **params):
+            if path == "branches/main":
+                return {"commit": {"sha": self.HEAD}}
+            self.assertEqual(path, "actions/workflows/testflight.yml/runs")
+            done = ends is not None and clock.now >= t(ends)
+            return {"workflow_runs": [{"id": 47719549258, "head_branch": branch, "head_sha": head,
+                                       "created_at": "2026-12-07T00:00:31Z", "status": "completed" if done else "in_progress"}]}
+        return lambda now: conductor.testflight_beside(now, get=get)
+
+    def night(self, flights_of, day="2026-12-07", but=("ui-stress.yml",)):
+        clock = FakeClock(f"{day}T00:39:00Z")
+        github = FakeGitHub(clock, ClockTests.night_done(day, but=but))
+        said = []
+        old_say, conductor.say = conductor.say, said.append
+        try:
+            _, problems = conductor.run_clock(t(f"{day}T00:38:00Z"), clock=clock, sleep=clock.sleep, start=github.start,
+                                              reader=github.reader, hop_minutes=300, waiting=lambda now: (-1, ""),
+                                              flights=flights_of(clock))
+        finally:
+            conductor.say = old_say
+        return problems, github.started, "\n".join(said)
+
+    def test_the_night_of_7_12_waits_for_build_65_and_starts_after_it(self):
+        problems, started, said = self.night(self.flight)
+        self.assertEqual(problems, 0, said)
+        # The first look after the TestFlight run ended (01:44:14); ui-stress.yml then reuses its green pass.
+        self.assertEqual(started, [("ui-stress.yml", "2026-12-07T01:45:00Z", {"night": "true", "photos": "10000",
+                                                                              "minutes": "15"})])
+        self.assertEqual(said.count("CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: TestFlight run 47719549258 "
+                                    "(in_progress, since 2026-12-07T00:00:31Z) tests 6b36465; its stress pass tests the same "
+                                    "app, this one starts after it and reuses a green pass (Z128)"), 1)
+        self.assertNotIn("CONDUCTOR_MISSED", said)
+
+    def test_a_testflight_run_of_another_commit_or_branch_holds_nothing(self):
+        for kind, flights_of in (("commit", lambda clock: self.flight(clock, head="0" * 40)),
+                                 ("branch", lambda clock: self.flight(clock, branch="claude/x")),
+                                 ("ended", lambda clock: self.flight(clock, ends="2026-12-07T00:30:00Z"))):
+            with self.subTest(kind):
+                problems, started, said = self.night(flights_of)
+                self.assertEqual((problems, [when for _, when, _ in started]), (0, ["2026-12-07T00:40:00Z"]), said)
+                self.assertNotIn("CONDUCTOR_HOLD", said)
+
+    def test_the_wait_ends_before_the_window_closes(self):
+        # A TestFlight run that does not end: the pass starts TWIN_MARGIN_MINUTES before its window (180 min) closes.
+        problems, started, said = self.night(lambda clock: self.flight(clock, ends=None))
+        self.assertEqual(conductor.TWIN_MARGIN_MINUTES, 30)
+        self.assertEqual((problems, [when for _, when, _ in started]), (0, ["2026-12-07T03:10:00Z"]), said)
+        self.assertNotIn("CONDUCTOR_MISSED", said)
+        self.assertEqual(said.count("CONDUCTOR_HOLD"), 1)
+
+    def test_an_unreadable_testflight_list_holds_nothing(self):
+        def broken(clock):
+            def flights(now):
+                raise conductor.ApiError("GET actions/workflows/testflight.yml/runs: HTTP Error 502")
+            return flights
+        problems, started, said = self.night(broken)
+        self.assertEqual((problems, [when for _, when, _ in started]), (0, ["2026-12-07T00:40:00Z"]), said)
+        self.assertIn("::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE ui-stress.yml slot=2026-12-07T00:40:00Z: ApiError: "
+                      "GET actions/workflows/testflight.yml/runs: HTTP Error 502; starting all the same", said)
+
+    def test_only_the_pass_of_10000_photos_waits(self):
+        # Sunday 6.12.: the full pass of 50,000 photos is another key; the nightly run is no stress pass.
+        problems, started, said = self.night(lambda clock: (lambda now: "TestFlight run 1 (in_progress) tests 6b36465"),
+                                             day="2026-12-06", but=("ui-stress.yml", "nightly.yml"))
+        self.assertEqual((problems, [(w, when) for w, when, _ in started]),
+                         (0, [("ui-stress.yml", "2026-12-06T00:40:00Z"), ("nightly.yml", "2026-12-06T01:00:00Z")]), said)
+        self.assertEqual(started[0][2]["photos"], "50000")
+        twins = [s for s in conductor.TIMETABLE if s.twin]
+        self.assertEqual([(s.workflow, dict(s.inputs)) for s in twins],
+                         [("ui-stress.yml", {"night": "true", "photos": "10000", "minutes": "15"})])
+        # The same pass as the stress pass of every TestFlight run (job stress of testflight.yml).
+        with open(os.path.join(HERE, "..", "..", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            stress = f.read().split("\n  stress:\n", 1)[1].split("\n  tsan:\n", 1)[0]
+        self.assertIn("photos: '10000'", stress)
+        self.assertIn("minutes: '15'", stress)
+
+    def test_testflight_beside_reads_main_and_the_runs(self):
+        clock = FakeClock("2026-12-07T00:40:00Z")
+        self.assertEqual(self.flight(clock)(clock.now),
+                         "TestFlight run 47719549258 (in_progress, since 2026-12-07T00:00:31Z) tests 6b36465")
+        clock.now = t("2026-12-07T01:44:14Z")
+        self.assertEqual(self.flight(clock)(clock.now), "")
+        with self.assertRaises(conductor.ApiError):
+            conductor.testflight_beside(clock.now, get=lambda path, **params: {"commit": {}})
 
 
 if __name__ == "__main__":

@@ -2490,6 +2490,78 @@ class Build53GateTests(unittest.TestCase):
                       requeue_no_runner.WATCHED[".github/workflows/testflight.yml"].verdicts)
 
 
+class UploadGateAgainTests(unittest.TestCase):
+    """Z128 (audit C-FND06-05): the upload job runs the UI gate once more right before the upload, with the gate step's
+    own lines and inputs. Build 65 (7.12.2026, run 47719549258) uploaded nine minutes after its gate (01:29:32 UTC, upload
+    01:38:08) while the clock's stress pass of the same key (47723915218) still ran until 01:34:16."""
+
+    GATE, AGAIN = "UI groups green for this app and test code", "UI gate again right before the upload"
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+
+    def replay(self, name, **env):
+        """A step's own shell lines run with `env`; python3 is a stand-in that prints its arguments."""
+        import textwrap
+        step = self.text.split(f"      - name: {name}\n", 1)[1]
+        lines = textwrap.dedent(re.split(r"\n      - |\n  [A-Za-z0-9_-]+:\n", step.split("        run: |\n", 1)[1])[0])
+        out = subprocess.run(["bash", "-eo", "pipefail", "-c", "python3() { printf '%s|' \"$@\"; echo; }\n" + lines],
+                             env=dict({"GATE": "", "GATE_GROUPS": "", "UI_RESULT": "", "UI_FAST_RESULT": "",
+                                       "PATH": os.environ["PATH"]}, **env),
+                             capture_output=True, text=True, check=True).stdout
+        return out.strip()
+
+    def test_the_same_lines_and_inputs_as_the_gate(self):
+        gate = {n: r for n, _, r in job_steps(self.text, "ui-gate")}[self.GATE]
+        again = {n: r for n, _, r in job_steps(self.text, "release")}[self.AGAIN]
+        self.assertEqual(again, gate)
+        self.assertIn("ui_evidence.py gate", again)
+        for env in ({"GATE": "small", "GATE_GROUPS": "flow-full contrast", "UI_RESULT": "failure"},
+                    {"GATE": "small", "GATE_GROUPS": "flow-full contrast", "UI_RESULT": "success"},
+                    {"GATE": "big", "UI_RESULT": "success"}, {"GATE": "big", "UI_RESULT": "failure"},
+                    {"GATE": "fast", "UI_FAST_RESULT": "failure"}, {"GATE": "owner"}):
+            with self.subTest(**env):
+                self.assertTrue(self.replay(self.AGAIN, **env))
+                self.assertEqual(self.replay(self.AGAIN, **env), self.replay(self.GATE, **env))
+        self.assertEqual(self.replay(self.AGAIN, GATE="owner"),
+                         ".github/scripts/owner_gate.py|gate|--groups|flow-full|--stress|10000-15|")
+        if yaml is not None:
+            jobs = yaml.safe_load(self.text)["jobs"]
+            env_of = {job: next(s for s in jobs[job]["steps"] if s.get("name") == name)["env"]
+                      for job, name in (("ui-gate", self.GATE), ("release", self.AGAIN))}
+            self.assertEqual(env_of["release"], env_of["ui-gate"])
+            self.assertEqual(sorted(env_of["release"]), ["GATE", "GATE_GROUPS", "GH_TOKEN", "OWNER_ACCEPTS", "UI_FAST_RESULT",
+                                                          "UI_RESULT"])
+            # The upload job reads what the gate reads, and nothing more is written.
+            self.assertEqual(jobs["release"]["permissions"], jobs["ui-gate"]["permissions"])
+            self.assertEqual(jobs["release"]["permissions"], {"contents": "read", "actions": "read", "checks": "read"})
+        # Every result it reads is one the upload job waits for.
+        needs = [n.strip() for n in job_field(self.text, "release", "needs").split(",")]
+        self.assertTrue({"check", "ui", "ui-fast", "ui-gate"} <= set(needs), needs)
+
+    def test_right_before_the_key_and_the_upload(self):
+        steps = job_steps(self.text, "release")
+        names = [n for n, _, _ in steps]
+        order = [names.index(n) for n in ("Archive of the tested commit", self.AGAIN, "App Store Connect key",
+                                          "Upload to TestFlight")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(order[1] + 1, order[2])  # nothing between it and the key, and the key's step before the upload
+        self.assertEqual(order[2] + 1, order[3])
+        # No condition and no continue-on-error: a red or a failure stops the job before the key is on disk.
+        self.assertEqual(steps[order[1]][1], "")
+        own = self.text.split(f"      - name: {self.AGAIN}\n", 1)[1].split("\n      - name: ", 1)[0]
+        own_code = "\n".join(strip_comment(line) for line in own.splitlines())
+        self.assertNotIn("continue-on-error", own_code)
+        self.assertNotRegex(own_code, r"secrets\.")
+
+    def test_a_re_run_hides_nothing(self):
+        # Like the gate, it decides from the recorded results alone: a re-run of the upload job finds a red again.
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        self.assertIn(self.GATE, earlier_attempts.MACHINERY_STEPS)
+        self.assertIn(self.AGAIN, earlier_attempts.MACHINERY_STEPS)
+
+
 class MacProofUiTests(unittest.TestCase):
     """mac-proof.yml, mode ui (A100 plan, 2.12.2026): the Mac proof of a UI group's
     machinery. From the review of 2.12. (M1, K5-K7): its pipes fail their step, a wrong

@@ -100,7 +100,8 @@ run-name: >-
 #      reds that 3b counted as reported (no click since 19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
 #      never re-run to green, earlier_attempts.py). Then it archives
 #      exactly this commit with the pinned Xcode and this run's number as the build number,
-#      checks the app's Info.plist (commit, build number, Xcode build), signs it for the App
+#      checks the app's Info.plist (commit, build number, Xcode build), runs the UI gate of 3b once
+#      more right before the upload (a red of this app and test code since 3b stops it, Z128), signs it for the App
 #      Store during the export, uploads it and sets "Was testen" from docs/TESTFLIGHT_NOTES.md as
 #      soon as App Store Connect knows the build (at most 20 min; this is the only job with the
 #      key). Archive and export happen in the same job: nothing is handed between machines, so
@@ -725,10 +726,12 @@ jobs:
     runs-on: xcode-27
     # Archive ~10-20 min, export and upload ~3-5 min, "Was testen" mostly a few minutes (at most 20).
     timeout-minutes: 85
-    # actions: read for "Earlier attempts of this run".
+    # actions: read for "Earlier attempts of this run" and the UI gate again (runs and jobs), checks: read for the
+    # latter (the flaky warnings of reused jobs, as in the job UI gate).
     permissions:
       contents: read
       actions: read
+      checks: read
     # For the tag message: the attempt that uploaded, and what failed before it.
     outputs:
       attempt: ${{ github.run_attempt }}
@@ -834,6 +837,36 @@ jobs:
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: UI gate again right before the upload
+        # Z128 (audit C-FND06-05): the job UI gate decides before this job waits for a Mac and archives. Build 65
+        # (7.12.2026, run 47719549258) uploaded nine minutes after its gate while another run of the same key, the
+        # clock's stress pass 47723915218, still ran; a red there would have come too late. The gate's own lines again,
+        # with the same inputs (test_workflows.py checks both match): a red of this app and test code since then stops
+        # the upload; a job that still runs is no result, as in the gate. Before the key is on disk. It decides from
+        # the recorded results alone, so a re-run of this job hides nothing (earlier_attempts.py, MACHINERY_STEPS).
+        # The checkout here is shallow: the gate fetches the commits of earlier runs it needs (Verifier.prefetch).
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
+          GATE: ${{ needs.check.outputs.gate }}
+          OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
+          UI_RESULT: ${{ needs.ui.result }}
+          UI_FAST_RESULT: ${{ needs.ui-fast.result }}
+        run: |
+          red=()
+          if [ "$GATE" = owner ]; then
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+          elif [ "$GATE" = fast ]; then
+            if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
+            python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
+          else
+            if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
+            if [ -n "$GATE_GROUPS" ]; then
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            else
+              python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
+            fi
+          fi
       - name: App Store Connect key
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}

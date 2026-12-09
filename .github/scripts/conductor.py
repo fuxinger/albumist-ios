@@ -40,6 +40,13 @@ jobs and logs (a running job's log is not served, HTTP 404): a red that stood be
 (CONDUCTOR_NIGHT_RED), anything else is no result, never green. While a night run of the clock runs, it looks every
 RETRY_MINUTES.
 
+The night stress pass of 10,000 photos waits for a TestFlight run on main's current commit (Z128, audit C-FND06-03,
+7.12.2026): that run's own stress pass tests the same app and test code (key stress-10000-15), and once it ends,
+ui-stress.yml reuses its green pass without a Mac. On 7.12. Build 65's run 47719549258 (from 00:00 UTC) and the clock's
+47723915218 (00:40) tested the same key side by side: 53 Mac minutes for nothing. The wait ends TWIN_MARGIN_MINUTES before
+the slot's window closes at the latest (a missing night costs more than a doubled one); an unreadable TestFlight list
+holds nothing. The Sunday pass of 50,000 photos is another key and never waits.
+
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
 from __future__ import annotations
@@ -82,6 +89,9 @@ SKEW_MINUTES = 10
 PR_WAIT_SECONDS = 180
 # E30-22: a slot whose runs were all cancelled starts again at most this often (no endless cancel and restart).
 MAX_RESTARTS = 2
+# Z128: the night stress pass waits for a TestFlight run of the same commit at most until this long before its window
+# closes; then it starts (ui-stress.yml reuses a green pass of the same key, or tests). Several looks of RETRY_MINUTES fit.
+TWIN_MARGIN_MINUTES = 30
 # E30-31 (1): a red test in a Swift log (Swift Testing "✘ Test x() recorded an issue" or "failed after"; XCTest on
 # Linux "Test Case 'x' failed ("); a test whose name only holds "failed" ("◇ Test failedStep() started.") is none.
 SWIFT_RED = re.compile(r"✘ Test .+ (?:recorded an issue|failed after)|Test Case '[^']+' failed \(")
@@ -97,6 +107,7 @@ class Slot:
     inputs: tuple = ()  # (name, value) pairs for workflow_dispatch
     late: int = 180  # minutes after the slot in which it may still start
     yields: bool = True  # E30-22: gives way to pull requests (not the daily build, whose TestFlight run goes on)
+    twin: bool = False  # Z128: the same pass as a TestFlight run's stress pass; waits for one on the same commit
 
     def at(self, day: dt.date) -> dt.datetime:
         hour, minute = map(int, self.time.split(":"))
@@ -109,9 +120,11 @@ TIMETABLE = (
     # 23:30 UTC = 00:30 in Berlin in winter: SwiftLint and Periphery on main (code-checks.yml).
     Slot("code-checks.yml", "23:30"),
     # 00:40 UTC: the stress pass; Sunday the full 50,000 photos, the other nights 10,000 (reused
-    # when main has a green one), as the two cron lines of ui-stress.yml did.
+    # when main has a green one), as the two cron lines of ui-stress.yml did. The 10,000 pass is the
+    # one every TestFlight run of the big and small gate runs too (twin, Z128).
     Slot("ui-stress.yml", "00:40", (6,), (("night", "true"), ("photos", "50000"), ("minutes", "45"))),
-    Slot("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5), (("night", "true"), ("photos", "10000"), ("minutes", "15"))),
+    Slot("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5), (("night", "true"), ("photos", "10000"), ("minutes", "15")),
+         twin=True),
     # 01:00 UTC: clean build and all app tests on main (nightly.yml).
     Slot("nightly.yml", "01:00"),
     # 01:30 UTC: CodeQL Swift (codeql.yml).
@@ -281,6 +294,21 @@ def pr_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
     return longest
 
 
+def testflight_beside(now: dt.datetime, get=None) -> str:
+    """Z128: a TestFlight run on main that has not ended and tests main's current commit ("" when none): the commit a
+    night run started now would test. A run by hand counts as well as the daily build's. Raises when GitHub does not
+    answer (the caller then holds nothing)."""
+    get = get or api
+    head = (get("branches/main").get("commit") or {}).get("sha") or ""
+    if not head:
+        raise ApiError("branches/main: no commit")
+    runs = get("actions/workflows/testflight.yml/runs", per_page=20).get("workflow_runs", [])
+    for run in sorted(runs, key=lambda r: r.get("created_at") or ""):
+        if run.get("head_branch") == "main" and run.get("head_sha") == head and run.get("status") != "completed":
+            return f"TestFlight run {run['id']} ({run.get('status')}, since {run.get('created_at')}) tests {head[:7]}"
+    return ""
+
+
 def cancel_run(run: dict, get=None) -> bool:
     """E30-22: cancels one of this clock's own running night runs, read again just before; anything else stays."""
     get = get or api
@@ -379,7 +407,7 @@ def night_after_cancel(run: dict, now: dt.datetime, judge, warn_only: bool) -> i
 
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
               hop_minutes: int = HOP_MINUTES, waiting=pr_waiting, cancel=cancel_run,
-              judge=red_before_cancel) -> tuple[dt.datetime, int]:
+              judge=red_before_cancel, flights=testflight_beside) -> tuple[dt.datetime, int]:
     """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
     problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
@@ -426,6 +454,20 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                         told.add(("hold", key))
                         say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: a pull request needs the Macs ({pr})")
                     continue
+                if action == "start" and slot.twin and now < moment + dt.timedelta(minutes=slot.late - TWIN_MARGIN_MINUTES):
+                    try:
+                        beside = flights(now)
+                    except Exception as error:  # noqa: BLE001 - unreadable: no wait (a doubled pass costs only Macs)
+                        beside = ""
+                        say(f"::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE {slot.workflow} slot={iso(moment)}: "
+                            f"{type(error).__name__}: {error}; starting all the same")
+                    if beside:
+                        soon = True
+                        if ("twin", key) not in told:
+                            told.add(("twin", key))
+                            say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: {beside}; its stress pass tests the "
+                                f"same app, this one starts after it and reuses a green pass (Z128)")
+                        continue
                 if action == "start":
                     late = int((now - moment).total_seconds())
                     if late > STAGGER_MINUTES * 60:

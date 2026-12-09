@@ -1125,7 +1125,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | Zeit (UTC) | Ablauf | Eingaben | Fenster |
   |---|---|---|---|
   | 23:30 | `code-checks.yml` | | 3 h |
-  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 | 3 h |
+  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf TestFlight desselben Stands, Z128) | 3 h |
   | 01:00 | `nightly.yml` | | 3 h |
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
@@ -1157,6 +1157,17 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
   läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
   Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“; ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  **Kein gleicher Härtetest neben TestFlight (Z128, Prüfung C-FND06-03, 9.12.2026):** Der nächtliche Härtetest mit
+  10.000 Fotos ist derselbe Durchgang (Schlüssel `stress-10000-15`), den jeder TestFlight-Lauf mit großem und kleinem Tor
+  macht. Läuft auf `main` ein TestFlight-Lauf, der genau den heutigen Stand von `main` prüft (von Hand oder als
+  Tagesbuild), startet der Taktgeber diesen Termin erst nach dessen Ende (`CONDUCTOR_HOLD … TestFlight run N`, alle
+  5 Minuten neu geprüft); `ui-stress.yml` übernimmt dann dessen grünen Durchgang ohne Mac. Am 7.12. liefen Build 65
+  (Lauf 47719549258, ab 00:00 UTC) und der Taktgeber-Lauf 47723915218 (ab 00:40) mit demselben Schlüssel nebeneinander:
+  53 Mac-Minuten umsonst. Spätestens 30 Minuten vor dem Fensterende startet der Termin trotzdem (`TWIN_MARGIN_MINUTES`;
+  eine fehlende Nacht kostet mehr als ein doppelter Durchgang); ist die TestFlight-Liste nicht lesbar, wartet er nicht
+  (`CONDUCTOR_TESTFLIGHT_UNREADABLE`). Der Sonntagsdurchgang mit 50.000 Fotos ist ein anderer Schlüssel und wartet nie.
+  Bleibt offen: Startet ein TestFlight-Lauf erst, während der Nachtlauf schon läuft, oder liegt zwischen beiden nur ein
+  Doku-Commit, laufen beide (kostet nur Mac-Zeit, nie ein falsches Ergebnis).
   **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
   Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
   antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
@@ -1470,8 +1481,18 @@ Jobs davor brauchen sie nicht.
   Warnung im Lauf, und der Upload wartet weiter auf deinen Klick. Ob die alten Repository-Secrets
   gelöscht sind, kann kein Job prüfen, ohne sie zu lesen: das ist Schritt 5 der Anleitung.
 - Der Upload-Job prüft zuerst, dass alle vier Secrets da sind (nur ob, nie ihren Inhalt),
-  liest die früheren Versuche des Laufs, archiviert, lädt hoch und setzt „Was testen“ (höchstens
-  20 Minuten Warten, meist wenige).
+  liest die früheren Versuche des Laufs, archiviert, prüft das UI-Tor direkt vor dem Upload noch
+  einmal, lädt hoch und setzt „Was testen“ (höchstens 20 Minuten Warten, meist wenige).
+- **UI-Tor noch einmal direkt vor dem Upload** (Z128, Prüfung C-FND06-05, 9.12.2026): Zwischen dem
+  Job „UI gate“ und dem Upload liegen das Warten auf einen Mac und das Archiv (10–20 Minuten). Build 65
+  (7.12.2026) lud neun Minuten nach seinem Tor hoch, während ein anderer Lauf mit demselben Schlüssel
+  noch lief; ein Rot dort wäre zu spät gekommen. Der Schritt „UI gate again right before the upload“
+  führt dieselben Zeilen mit denselben Eingaben noch einmal aus (`test_workflows.py` prüft, dass sie
+  gleich bleiben), nach der Archiv-Prüfung und bevor der Schlüssel auf dem Mac liegt: Jedes Rot dieser
+  App und ihres Testcodes seit dem Tor stoppt den Upload; ein noch laufender Job zählt wie im Tor als
+  kein Ergebnis. Wiederholen kann nichts verdecken (er entscheidet nur aus den gespeicherten
+  Ergebnissen, `earlier_attempts.py`). Nachgestellt am 9.12. mit Build 65s Lauf aus einem flachen
+  Checkout wie im Upload-Job: grün, 39 s, 22 API-Aufrufe, 3 `git fetch`.
 - **Feedback-Abruf**: `asc-feedback.yml` hat einen eigenen Schlüssel mit Rolle Developer
   (Abschnitt „Abstürze und Feedback abholen“).
 - **Privates Repository** (GitHub-Hilfe „Managing environments for deployment“, gelesen am

@@ -15,7 +15,9 @@ eine Kopie).
   `[WEBSITE]`, `[LINK-PRESS-KIT]` (= Bilder-Link), `[QUOTE]`, `[ABOUT YOU]`, dazu `[PRICE USD]` und
   `[LAUNCH PRICE USD]`. Nichts davon wird erfunden: Zitat und Angaben zur Person schreibt Fuchs
   selbst.
-- Preise: 6,99 € einmalig, Startwoche 4,99 € (Entscheidungen Fuchs 25.11.2026). Dollarpreise erst
+- Preise: 9,99 € einmalig, zum Start 6,99 € (Entscheidungen Fuchs 1.12.2026, E30-21, und 2.12.2026, E30-28;
+  ersetzt 6,99 € und 4,99 € vom 25.11.2026). Frei sind die ersten 3 Reisen als Film und die ersten 10 Alben; der
+  Kauf schaltet alle Reisen als Film und unbegrenzt Alben frei. Dollarpreise erst
   aus App Store Connect übernehmen, nicht schätzen. Redaktionen brauchen ein festes Enddatum für
   den Startpreis, darum `[ENDDATUM]` statt „in der Startwoche“.
 - Albumist spricht als **ich** (eine Person, kein Team). Redaktionen werden auf Deutsch
@@ -54,7 +56,7 @@ Inhalt
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
 | Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reise-Atlas: alle Länder mit Fotos auf einer Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus the Travel Atlas: every country with photos on one world map, ready to share as an image. |
 | iOS | Hintergrundanalyse mit Fortschritt auf dem Sperrbildschirm, Siri-Kurzbefehl, Spotlight, VoiceOver, „Größerer Text“, Dunkelmodus, „Bewegung reduzieren“. | Background analysis with progress on the Lock Screen, Siri shortcut, Spotlight, VoiceOver, Larger Text, Dark Mode, and Reduce Motion. |
-| Preis | Download kostenlos, die ersten zehn Alben gratis, dann einmalig 6,99 € (bis einschließlich [ENDDATUM] 4,99 €). Kein Abo. | Free download, first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
+| Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as a film and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
 | System | iPhone, ab iOS 26. Deutsch und Englisch. | iPhone, iOS 26 or later. English and German. |
 | Start | [DATUM] | [DATE] |
 | Entwicklung | [DEIN NAME], unabhängig und allein, aus [ORT]. | [YOUR NAME], independent developer from [CITY], Germany. |
@@ -88,7 +90,7 @@ Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hi
 
 **Preis und Verfügbarkeit**
 
-Albumist ist ab [DATUM] im App Store erhältlich, für iPhone ab iOS 26, auf Deutsch und Englisch. Der Download und die ersten zehn Alben sind kostenlos. Danach schaltet ein einmaliger Kauf unbegrenzt viele Alben frei; er kostet 6,99 €, bis einschließlich [ENDDATUM] 4,99 €. Es gibt kein Abo, keine Werbung und kein Konto.
+Albumist ist ab [DATUM] im App Store erhältlich, für iPhone ab iOS 26, auf Deutsch und Englisch. Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos. Danach schaltet ein einmaliger Kauf alle Reisen als Film und unbegrenzt viele Alben frei; er kostet 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Es gibt kein Abo, keine Werbung und kein Konto.
 
 **Über Albumist**
 
@@ -133,7 +135,7 @@ Albumist fits right into iOS. It keeps analyzing large libraries in the backgrou
 
 **Pricing and availability**
 
-Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks unlimited albums. There is no subscription, no advertising, and no account.
+Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as a film and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks every trip as a film and unlimited albums. There is no subscription, no advertising, and no account.
 
 **About Albumist**
 
@@ -180,7 +182,7 @@ Was Albumist besonders macht:
 - Nichts passiert ohne Zustimmung: Jedes Album ist vorher zu sehen, vorhandene Alben werden ergänzt statt doppelt angelegt, und was Albumist angelegt hat, lässt sich rückgängig machen.
 - „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat; Reisen lassen sich als ruhiger Film abspielen.
 
-Albumist erscheint am [DATUM] für iPhone (ab iOS 26). Der Download und die ersten zehn Alben sind kostenlos; danach schaltet ein einmaliger Kauf unbegrenzt viele Alben frei: 6,99 €, bis einschließlich [ENDDATUM] 4,99 €. Kein Abo, keine Werbung.
+Albumist erscheint am [DATUM] für iPhone (ab iOS 26). Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos; danach schaltet ein einmaliger Kauf alle Reisen als Film und unbegrenzt viele Alben frei: 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Kein Abo, keine Werbung.
 
 Zum Ausprobieren:
 - Vorabversion über TestFlight, alle Funktionen kostenlos: [LINK-TESTFLIGHT]
@@ -356,13 +358,13 @@ warum es die Leser interessiert, und ein starkes Bild helfen am meisten.
 |---|---|
 | **T − 12 bis 8 Wochen** | Featuring-Nominierung einreichen (`FEATURING_NOMINATION.md`). Mac & i und andere Hefte kurz informieren (langer Vorlauf) |
 | **T − 3 Wochen** | Bilder-Ordner fertig (Abschnitt 10). App zur Prüfung einreichen, Veröffentlichung auf **„Manuell“**. Öffentlichen TestFlight-Link anlegen |
-| **T − 2 Wochen** | Preise planen: 4,99 € ab T − 1, 6,99 € ab T + 7 (Preisänderungen lassen sich vorab eintragen). Damit steht `[ENDDATUM]` fest: der Tag T + 6 |
+| **T − 2 Wochen** | Preise planen: 6,99 € ab T − 1, 9,99 € ab T + 7 (Preisänderungen lassen sich vorab eintragen). Damit steht `[ENDDATUM]` fest: der Tag T + 6 |
 | **T − 7 Tage** | Pressemails mit **Sperrfrist** verschicken (Deutsch Dienstag oder Mittwoch vormittags, Englisch nachmittags wegen der USA) |
 | **T − 3 Tage** | Einmal nachfassen, wer nicht geantwortet hat |
 | **T − 1, abends** | App freigeben (manuell). Prüfen, dass die Produktseite in Deutschland und den USA erreichbar ist und den Startpreis zeigt. Apple nennt bis zu 24 Stunden, bis eine App überall sichtbar ist |
 | **T, 10:00 Uhr** | **Sperrfrist endet** (10:00 MEZ = 4:00 Uhr in New York, also `[TIME-ET]` = 4:00 AM). Link zur App an alle, die geantwortet haben. Codes an Interessierte |
 | **T + 1 bis 7** | Mails schnell beantworten. Artikel sammeln (für Webseite und spätere Updates). Fragen aus Artikeln als Ideen notieren |
-| **T + 7** | Preis geht automatisch auf 6,99 €. Werbetext auf die Fassung „Danach“ umstellen |
+| **T + 7** | Preis geht automatisch auf 9,99 €. Werbetext auf die Fassung „Danach“ umstellen |
 
 **Was „Sperrfrist“ heißt:** Die Redaktion bekommt alles vorab, verspricht aber, erst ab einer
 Uhrzeit zu veröffentlichen. Dann erscheinen viele Artikel gleichzeitig am Starttag; das wirkt

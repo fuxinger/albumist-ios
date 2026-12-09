@@ -37,8 +37,14 @@ Alternative if search data after launch says "organizer" is too crowded: `Albumi
 
 **Category:** Photo & Video (primary), Travel (secondary).
 
-**Price:** €6.99 one-time (decided 25 Nov 2026); launch week €4.99 (decided 25 Nov 2026). Apple
-converts the euro price for other storefronts; the price appears only in App Store Connect.
+**Price:** €9.99 one-time, €6.99 at launch (decided 1 Dec 2026, E30-21, and 2 Dec 2026, E30-28; replaces €6.99 and
+€4.99 of 25 Nov 2026). Apple converts the euro price for other storefronts; the price appears only in App Store
+Connect.
+
+> As of 9 Dec 2026: since E30-21 the purchase unlocks every trip as a film and unlimited albums; the first 3 trips as
+> a film and the first 10 albums stay free. The promotional text, the description and the in-app purchase on this
+> page still describe today's app (albums only). They are rewritten with the new store page (A96, first as a draft
+> for the owner) and the purchase screen before they go into App Store Connect.
 
 **Promotional text (max 170). No price** (the English text shows in dozens of currencies):
 - Launch week: `Launch week special: unlock unlimited albums for less. Pay once, no subscription. Albumist finds your trips and turns them into real albums in your Photos app.` (159)
@@ -177,7 +183,8 @@ the first update, to be filled with real changes:
 
 **In-app purchase** (`app.albumist.ios.unlock`):
 - Display name (max 30): `Unlock Albumist` (15)
-- Description (max 45): `Unlimited albums. Pay once, no subscription.` (44)
+- Description (max 45): `Unlimited albums. Pay once, no subscription.` (44); does not name the films yet
+  (E30-21), rewritten with A96
 
 > Correction 26 Nov: the limits are 30 and 45 characters (App Store Connect Help, In-App Purchase
 > information), not 35 and 55. The old description (51 characters) would have been rejected.

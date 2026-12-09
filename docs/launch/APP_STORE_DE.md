@@ -62,8 +62,13 @@ Regeln für jeden Satz:
 
 **Kategorie:** Foto & Video (Haupt), Reisen (zweite).
 
-**Preis:** 6,99 € einmalig (Entscheidung Fuchs 25.11.2026); Startwoche 4,99 € (Entscheidung Fuchs
-25.11.2026). Der Preis steht nur in App Store Connect, in keinem Text und keinem Bild.
+**Preis:** 9,99 € einmalig, zum Start 6,99 € (Entscheidungen Fuchs 1.12.2026, E30-21, und 2.12.2026, E30-28;
+ersetzt 6,99 € und 4,99 € vom 25.11.2026). Der Preis steht nur in App Store Connect, in keinem Text und keinem Bild.
+
+> Stand 9.12.2026: Seit E30-21 schaltet der Kauf alle Reisen als Film und unbegrenzt Alben frei; frei bleiben die
+> ersten 3 Reisen als Film und die ersten 10 Alben. Werbetext, Beschreibung und In-App-Kauf auf dieser Seite
+> beschreiben noch das Modell der heutigen App (nur Alben). Sie werden mit der neuen Store-Seite (A96, zuerst als
+> Entwurf für Fuchs) und dem Kauf-Bildschirm neu gefasst, bevor sie in App Store Connect kommen.
 
 **Werbetext (max. 170, ohne neue Prüfung änderbar). Ohne Preis**, weil derselbe Text auch in
 Österreich und der Schweiz (Franken) erscheint und nach der Startwoche sonst falsch wäre:
@@ -227,7 +232,8 @@ version information). Vorlage für das erste Update, mit echten Änderungen fül
 
 **In-App-Kauf** (`app.albumist.ios.unlock`, Nicht-Verbrauchsartikel):
 - Anzeigename (max. 30): `Albumist freischalten` (21)
-- Beschreibung (max. 45): `Beliebig viele Alben. Einmalkauf, kein Abo.` (43)
+- Beschreibung (max. 45): `Beliebig viele Alben. Einmalkauf, kein Abo.` (43); nennt noch nicht die Filme
+  (E30-21), wird mit A96 neu gefasst
 
 > Korrektur 26.11.: Die Grenzen sind 30 und 45 Zeichen (App Store Connect Hilfe, In-App Purchase
 > information), nicht 35 und 55. Die alte Beschreibung (50 Zeichen) hätte App Store Connect

@@ -2553,6 +2553,8 @@ class UploadGateAgainTests(unittest.TestCase):
         own_code = "\n".join(strip_comment(line) for line in own.splitlines())
         self.assertNotIn("continue-on-error", own_code)
         self.assertNotRegex(own_code, r"secrets\.")
+        # Second review K1: a GitHub that does not answer holds the Mac at most 10 minutes (the gate job took 72 s).
+        self.assertIn("        timeout-minutes: 10\n", own_code + "\n")
 
     def test_a_re_run_hides_nothing(self):
         # Like the gate, it decides from the recorded results alone: a re-run of the upload job finds a red again.

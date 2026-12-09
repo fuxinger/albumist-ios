@@ -27,7 +27,9 @@ the text starts with "#", "-", " ", "|" or "`" (the excerpt's lines with "| "), 
 The UI verdict puts the groups' Kurzbefunde together (`merge --title TITLE [--jobs FILE] [--steps JSON] DIR...`, one
 annotation and the artifact kurzbefund), so one call on the verdict job says why a whole UI run is red. FILE is the
 run's job list (GET /repos/{repo}/actions/runs/{id}/jobs): a Kurzbefund whose job is green by now (a later attempt)
-is left out, and a red job without one is named with the step that failed.
+is left out, and a red job without one is named with the step that failed. A TestFlight run skips both verdicts; there
+the job "Repeats and flaky tests" merges (title "TestFlight run"; second review M2, 9.12.2026). A reader that judges a
+job by its log leaves the loud Kurzbefund out (`without`; conductor.red_before_cancel, second review M3).
 
 What it says: the kind ("test red", "no result" and "cancelled" as in flaky_history.py; "build red" when the compiler
 failed and no test ran; "red without test output" when no log shows why, then the failed step says where), the steps
@@ -321,11 +323,40 @@ def annotation(title: str, lines: list[str]) -> str:
     return f"::error title=Kurzbefund {safe}::{escape(chr(10).join(lines))}"
 
 
+BEGIN, END = "KURZBEFUND_BEGIN", "KURZBEFUND_END"
+
+
+def without(log: str) -> str:
+    """The job log without the Kurzbefund that `write` put into it: the block BEGIN ... END and, right after it, the
+    same text as the ::error annotation (GitHub's log shows it as "##[error]" with the first line, then the other lines
+    without a time; the step itself prints it on one line). For a reader that judges a job by its log
+    (conductor.red_before_cancel, second review M3, 9.12.2026): the Kurzbefund copies lines of the job's own files into
+    the log after the step that failed or was cancelled, so a red it quotes is no red of the log; it decides nothing.
+    A block without its END is left as it is."""
+    lines = log.split("\n")
+    bare = [GITHUB_STAMP.sub("", line, count=1).rstrip("\r") for line in lines]
+    kept, i = [], 0
+    while i < len(lines):
+        if bare[i] == BEGIN and END in bare[i + 1:]:
+            end = bare.index(END, i + 1)
+            text, i = bare[i + 1:end], end + 1
+            if i < len(lines) and bare[i].startswith("::error title=Kurzbefund "):
+                i += 1
+            elif text and i < len(lines) and bare[i] == "##[error]" + text[0]:
+                rest, i = set(text[1:]), i + 1
+                while i < len(lines) and bare[i] in rest:
+                    i += 1
+            continue
+        kept.append(lines[i])
+        i += 1
+    return "\n".join(kept)
+
+
 def write(finding: dict, lines: list[str], out_dir: str | None, quiet: bool = False) -> None:
     if not quiet:
-        print("KURZBEFUND_BEGIN")
+        print(BEGIN)
         print("\n".join(lines))
-        print("KURZBEFUND_END")
+        print(END)
         print(annotation(finding["title"], lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

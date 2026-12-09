@@ -579,7 +579,9 @@ jobs:
       ${{ always() && (needs.ui.result != 'skipped' || needs.ui-fast.result != 'skipped' || needs.stress.result != 'skipped'
       || needs.release-smoke.result != 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Usually 1 to 2 minutes; every step that may take long has its own limit (3 min each), so the job never runs out
+    # of time (a cancelled job would make an uploaded run red). The upload does not wait for this job.
+    timeout-minutes: 15
     # actions: read for the runs, jobs and retry records of the last days (UI history).
     permissions:
       contents: read
@@ -601,6 +603,38 @@ jobs:
         run: |
           mapfile -t records < <(find flaky -name 'flaky-*.json' 2>/dev/null | sort)
           python3 .github/scripts/ui_tests.py flaky-summary "${records[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the Kurzbefunde of the run (only when red)
+        # BAU-LISTE B2 #10, second review M2 (9.12.2026): the UI groups and the stress pass keep their Kurzbefund only
+        # as an artifact (quiet), and their verdicts, which annotate it in a PR run, are skipped in TestFlight. So this
+        # job says in one annotation why the run is red: every red job of the run so far (UI flow, stress pass, Release
+        # smoke test, tests, Thread Sanitizer) with the step that failed and its Kurzbefund. Never changes a result.
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kurzbefund-*
+          path: kurzbefunde
+      - name: Upload Kurzbefund of the run (only when red)
+        # One call reads it: GET /repos/{repo}/check-runs/{this job's id}/annotations (kurzbefund.py merge).
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p kurzbefunde
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > kurzbefunde/jobs.json || true
+          python3 .github/scripts/kurzbefund.py merge --title "TestFlight run" --jobs kurzbefunde/jobs.json \
+            --out kurzbefund-out/run kurzbefunde/kurzbefund-*
+      - name: Upload the Kurzbefund of the run as an artifact (only when red)
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kurzbefund
+          path: kurzbefund-out/run
       - name: UI history of the last 7 days
         # Every UI run's group jobs by result (test red, no result, machinery, cancelled; also
         # earlier attempts) and their repeats and flaky tests, across runs (review P5-06: 8 of 15
@@ -845,6 +879,9 @@ jobs:
         # the upload; a job that still runs is no result, as in the gate. Before the key is on disk. It decides from
         # the recorded results alone, so a re-run of this job hides nothing (earlier_attempts.py, MACHINERY_STEPS).
         # The checkout here is shallow: the gate fetches the commits of earlier runs it needs (Verifier.prefetch).
+        # Second review K1: GitHub's API that does not answer holds the Mac at most this long (the gate job takes about
+        # a minute, Build 65: 72 s); then the step is red and nothing is uploaded.
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}

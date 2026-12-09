@@ -1,0 +1,156 @@
+2026-12-09T14:18:12.7388840Z UI_PASS proof first: -only-testing:AlbumistUITests/WorldMapUITests/testMacProofKurzbefundNoSuchTest
+2026-12-09T14:19:35.3648820Z PASS_LOAD_SUMMARY proof first: no sample (pass shorter than 120 s)
+2026-12-09T14:19:40.9076900Z UI_PASS_TIME proof first 88 s (exit 0)
+2026-12-09T14:19:40.9079880Z 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+2026-12-09T14:19:40.9080660Z 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+2026-12-09T14:19:40.9089100Z 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.005) seconds
+2026-12-09T14:19:40.9089670Z ** TEST EXECUTE SUCCEEDED **
+2026-12-09T14:19:40.9090460Z UI_VERDICT proof first: fail (no test ran (a renamed test, or a selection that matches nothing))
+2026-12-09T14:19:40.9168620Z UI_RUNTIME_WARNING       1 a match for uid 501
+2026-12-09T14:19:40.9170220Z UI_RUNTIME_WARNING       1  with signal 15: Terminated
+2026-12-09T14:19:40.9177070Z UI_HANG_COUNT proof app 0
+2026-12-09T14:19:40.9183860Z UI_HANG_COUNT proof test 0
+2026-12-09T14:19:40.9184900Z UI_HANG_COUNT proof start 0
+2026-12-09T14:19:40.9185350Z UI_HANG_COUNT proof inactive 0
+2026-12-09T14:19:40.9185790Z UI_HANG_COUNT proof starved 0
+2026-12-09T14:19:40.9186260Z UI_HANG_COUNT proof system 0
+2026-12-09T14:19:40.9188170Z UI_HANG_COUNT proof unknown 0
+2026-12-09T14:19:40.9188740Z UI_MTC_STATE proof launches with the checker 0, without 0, probe reports 0, other reports 0
+2026-12-09T14:19:40.9194670Z UI_RESULT proof fail
+2026-12-09T14:19:40.9195130Z UI_BUDGET proof 4.3 min (no budget)
+2026-12-09T14:19:41.1743440Z ##[error]Process completed with exit code 1.
+2026-12-09T14:19:41.4569030Z Prepare all required actions
+2026-12-09T14:19:41.4570480Z Getting action download info
+2026-12-09T14:19:42.0185580Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-09T14:19:42.4979770Z ##[group]Run ./.github/actions/kurzbefund
+2026-12-09T14:19:42.4980140Z with:
+2026-12-09T14:19:42.4980530Z   title: Mac proof (UI machinery)
+2026-12-09T14:19:42.4980860Z   name: mac-proof-ui
+2026-12-09T14:19:42.4981190Z   logs: build/ui-tests-out.txt
+2026-12-09T14:19:42.4981510Z   no-result: build/no-test-result
+2026-12-09T14:19:42.4981910Z   status: failure
+2026-12-09T14:19:42.4983700Z   steps: {
+  "sim": {
+    "outputs": {
+      "udid": "E9A4AE21-D50D-471B-A586-FA9961A8E36C"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "products": {
+    "outputs": {
+      "download-path": "/Users/runner/work/albumist-ios/albumist-ios/products-download"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "ready": {
+    "outputs": {},
+    "outcome": "success",
+    "conclusion": "success"
+  }
+}
+2026-12-09T14:19:42.4985060Z   quiet: false
+2026-12-09T14:19:42.4985390Z env:
+2026-12-09T14:19:42.4985590Z   HOMEBREW_NO_AUTO_UPDATE: 1
+2026-12-09T14:19:42.4986110Z   ONLY_TESTING: WorldMapUITests/testMacProofKurzbefundNoSuchTest
+2026-12-09T14:19:42.4986460Z   MARKER: SCREEN_
+2026-12-09T14:19:42.4986770Z   GERMAN: true
+2026-12-09T14:19:42.4987070Z   ONLY: WorldMapUITests/testMacProofKurzbefundNoSuchTest
+2026-12-09T14:19:42.4987430Z   PRODUCTS_RUN: 48288743702
+2026-12-09T14:19:42.4987690Z   JOB_MINUTES: 45
+2026-12-09T14:19:42.4987890Z   CONTROL_MINUTES: 0
+2026-12-09T14:19:42.4988090Z   WATCH_SECONDS: 240
+2026-12-09T14:19:42.4988270Z   START: 1796825135
+2026-12-09T14:19:42.4988470Z   UI_JOB_START: 1796825135
+2026-12-09T14:19:42.4988670Z ##[endgroup]
+2026-12-09T14:19:42.5371120Z ##[start-action display=Write the Kurzbefund;id=__self.__run]
+2026-12-09T14:19:42.5448000Z ##[group]Run shopt -s nullglob
+2026-12-09T14:19:42.5448290Z [36;1mshopt -s nullglob[0m
+2026-12-09T14:19:42.5448870Z [36;1margs=()[0m
+2026-12-09T14:19:42.5454750Z [36;1mfor pattern in $KB_LOGS; do for log in $pattern; do args+=(--log "$log"); done; done[0m
+2026-12-09T14:19:42.5456000Z [36;1mif [ -n "$KB_NO_RESULT" ]; then args+=(--no-result "$KB_NO_RESULT"); fi[0m
+2026-12-09T14:19:42.5456940Z [36;1mif [ "$KB_QUIET" = "true" ]; then args+=(--quiet); fi[0m
+2026-12-09T14:19:42.5459730Z [36;1mpython3 .github/scripts/kurzbefund.py job --title "$KB_TITLE" --status "$KB_STATUS" --steps "$KB_STEPS" \[0m
+2026-12-09T14:19:42.5461160Z [36;1m  --out "$KB_OUT" "${args[@]}" || true[0m
+2026-12-09T14:19:42.5534710Z shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-09T14:19:42.5553200Z env:
+2026-12-09T14:19:42.5553970Z   HOMEBREW_NO_AUTO_UPDATE: 1
+2026-12-09T14:19:42.5554530Z   ONLY_TESTING: WorldMapUITests/testMacProofKurzbefundNoSuchTest
+2026-12-09T14:19:42.5554900Z   MARKER: SCREEN_
+2026-12-09T14:19:42.5555200Z   GERMAN: true
+2026-12-09T14:19:42.5555490Z   ONLY: WorldMapUITests/testMacProofKurzbefundNoSuchTest
+2026-12-09T14:19:42.5555770Z   PRODUCTS_RUN: 48288743702
+2026-12-09T14:19:42.5556010Z   JOB_MINUTES: 45
+2026-12-09T14:19:42.5556210Z   CONTROL_MINUTES: 0
+2026-12-09T14:19:42.5556450Z   WATCH_SECONDS: 240
+2026-12-09T14:19:42.5556630Z   START: 1796825135
+2026-12-09T14:19:42.5556810Z   UI_JOB_START: 1796825135
+2026-12-09T14:19:42.5557030Z   KB_TITLE: Mac proof (UI machinery)
+2026-12-09T14:19:42.5557320Z   KB_LOGS: build/ui-tests-out.txt
+2026-12-09T14:19:42.5557560Z   KB_NO_RESULT: build/no-test-result
+2026-12-09T14:19:42.5558030Z   KB_STATUS: failure
+2026-12-09T14:19:42.5560890Z   KB_STEPS: {
+  "sim": {
+    "outputs": {
+      "udid": "E9A4AE21-D50D-471B-A586-FA9961A8E36C"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "products": {
+    "outputs": {
+      "download-path": "/Users/runner/work/albumist-ios/albumist-ios/products-download"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "ready": {
+    "outputs": {},
+    "outcome": "success",
+    "conclusion": "success"
+  }
+}
+2026-12-09T14:19:42.5562190Z   KB_QUIET: false
+2026-12-09T14:19:42.5562390Z   KB_OUT: kurzbefund-out/mac-proof-ui
+2026-12-09T14:19:42.5562630Z ##[endgroup]
+2026-12-09T14:19:43.1147100Z KURZBEFUND_BEGIN
+2026-12-09T14:19:43.1153630Z ### Kurzbefund: Mac proof (UI machinery) (test red)
+2026-12-09T14:19:43.1154920Z - UI_VERDICT proof first: fail (no test ran (a renamed test, or a selection that matches nothing))
+2026-12-09T14:19:43.1173230Z - Crash report: no · a test hung to the deadline: no
+2026-12-09T14:19:43.1174200Z - Log around the first error (line 24 of ui-tests-out.txt):
+2026-12-09T14:19:43.1175030Z ```
+2026-12-09T14:19:43.1175630Z | Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+2026-12-09T14:19:43.1176660Z | Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+2026-12-09T14:19:43.1177740Z | Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.005) seconds
+2026-12-09T14:19:43.1178590Z | ** TEST EXECUTE SUCCEEDED **
+2026-12-09T14:19:43.1179700Z | UI_VERDICT proof first: fail (no test ran (a renamed test, or a selection that matches nothing))
+2026-12-09T14:19:43.1180730Z | UI_RUNTIME_WARNING       1 a match for uid 501
+2026-12-09T14:19:43.1181430Z | UI_RUNTIME_WARNING       1  with signal 15: Terminated
+2026-12-09T14:19:43.1182090Z | UI_HANG_COUNT proof app 0
+2026-12-09T14:19:43.1182660Z | UI_HANG_COUNT proof test 0
+2026-12-09T14:19:43.1183660Z | UI_HANG_COUNT proof start 0
+2026-12-09T14:19:43.1184250Z | UI_HANG_COUNT proof inactive 0
+2026-12-09T14:19:43.1184940Z ```
+2026-12-09T14:19:43.1185520Z KURZBEFUND_END
+2026-12-09T14:19:43.1210200Z ##[error]### Kurzbefund: Mac proof (UI machinery) (test red)
+- UI_VERDICT proof first: fail (no test ran (a renamed test, or a selection that matches nothing))
+- Crash report: no · a test hung to the deadline: no
+- Log around the first error (line 24 of ui-tests-out.txt):
+```
+| Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+| Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+| Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.005) seconds
+| ** TEST EXECUTE SUCCEEDED **
+| UI_VERDICT proof first: fail (no test ran (a renamed test, or a selection that matches nothing))
+| UI_RUNTIME_WARNING       1 a match for uid 501
+| UI_RUNTIME_WARNING       1  with signal 15: Terminated
+| UI_HANG_COUNT proof app 0
+| UI_HANG_COUNT proof test 0
+| UI_HANG_COUNT proof start 0
+| UI_HANG_COUNT proof inactive 0
+```
+2026-12-09T14:19:43.1300730Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=592]
+2026-12-09T14:19:43.1306580Z ##[start-action display=Upload the Kurzbefund;id=__self.__actions_upload-artifact]
+2026-12-09T14:19:43.1396780Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-12-09T14:19:43.1398150Z with:

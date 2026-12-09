@@ -40,12 +40,16 @@ jobs and logs (a running job's log is not served, HTTP 404): a red that stood be
 (CONDUCTOR_NIGHT_RED), anything else is no result, never green. While a night run of the clock runs, it looks every
 RETRY_MINUTES.
 
-The night stress pass of 10,000 photos waits for a TestFlight run on main's current commit (Z128, audit C-FND06-03,
-7.12.2026): that run's own stress pass tests the same app and test code (key stress-10000-15), and once it ends,
-ui-stress.yml reuses its green pass without a Mac. On 7.12. Build 65's run 47719549258 (from 00:00 UTC) and the clock's
-47723915218 (00:40) tested the same key side by side: 53 Mac minutes for nothing. The wait ends TWIN_MARGIN_MINUTES before
-the slot's window closes at the latest (a missing night costs more than a doubled one); an unreadable TestFlight list
-holds nothing. The Sunday pass of 50,000 photos is another key and never waits.
+The night stress pass of 10,000 photos is the stress pass of every TestFlight run of the big and the small gate (Z128,
+audit C-FND06-03, 7.12.2026; the fast and the owner gate run none, second review K3): the same key stress-10000-15 for
+the same commit, and ui-stress.yml reuses a green pass of its key without a Mac. On 7.12. Build 65's run 47719549258
+(from 00:00 UTC) and the clock's 47723915218 (00:40) tested the same key side by side: 53 Mac minutes for nothing. So
+the clock reads the TestFlight runs on main's current commit (testflight_beside): while the newest one's stress pass has
+not ended, the night pass waits, TWIN_MARGIN_MINUTES before its window closes at the latest (a missing night costs more
+than a doubled one); once a pass ended green, the night pass starts and reuses it. Such a start needs no Mac, so it does
+not give way to pull requests (second review M1, 9.12.2026): no hold, and no cancel while it holds no Mac and waits for
+none (a pass that runs after all is cancelled as any night run). Past that wait without a green pass it gives way as
+any night run. An unreadable TestFlight list holds nothing. The Sunday pass of 50,000 photos is another key, never waits.
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
@@ -65,6 +69,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kurzbefund  # noqa: E402
 import mac_queue  # noqa: E402
 import ui_evidence  # noqa: E402
 
@@ -92,6 +97,14 @@ MAX_RESTARTS = 2
 # Z128: the night stress pass waits for a TestFlight run of the same commit at most until this long before its window
 # closes; then it starts (ui-stress.yml reuses a green pass of the same key, or tests). Several looks of RETRY_MINUTES fit.
 TWIN_MARGIN_MINUTES = 30
+# Z128, second review K3 (9.12.2026): TestFlight runs without a stress pass, by their names (testflight.yml run-name): the
+# fast gate runs none (job stress), the owner gate no test job. A run of the big gate keeps the workflow's name.
+NO_STRESS_PASS = ("TestFlight fast build", "TestFlight owner build")
+# The stress pass of a TestFlight run as GitHub names its job (testflight.yml job stress "Stress pass" calls ui-stress.yml,
+# job stress), with the key of the night pass (ui_evidence.stress_group). A skipped job carries no key and proves nothing.
+TWIN_PASS = "Stress pass / UI stress 10000 photos [stress-10000-15 "
+TWIN_PLAN = "Stress pass / Stress plan (key, reuse)"  # its plan; ended without the pass job: this run tests none
+TWIN_RUNS = 3  # TestFlight runs of main's commit whose jobs are read, newest first (one call each)
 # E30-31 (1): a red test in a Swift log (Swift Testing "✘ Test x() recorded an issue" or "failed after"; XCTest on
 # Linux "Test Case 'x' failed ("); a test whose name only holds "failed" ("◇ Test failedStep() started.") is none.
 SWIFT_RED = re.compile(r"✘ Test .+ (?:recorded an issue|failed after)|Test Case '[^']+' failed \(")
@@ -294,19 +307,50 @@ def pr_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
     return longest
 
 
-def testflight_beside(now: dt.datetime, get=None) -> str:
-    """Z128: a TestFlight run on main that has not ended and tests main's current commit ("" when none): the commit a
-    night run started now would test. A run by hand counts as well as the daily build's. Raises when GitHub does not
-    answer (the caller then holds nothing)."""
+@dataclasses.dataclass(frozen=True)
+class Twin:
+    """Z128: what the TestFlight runs on main's current commit mean for the night stress pass of 10,000 photos."""
+    running: str = ""  # a run whose stress pass may still come: the night pass waits for it
+    green: str = ""  # a stress pass of this commit that ended green: the night pass reuses it without a Mac (M1)
+
+
+def testflight_beside(now: dt.datetime, get=None) -> Twin:
+    """Z128: the TestFlight runs on main that test main's current commit and run a stress pass (not the fast or the owner
+    gate, K3), newest first; a run by hand counts as well as the daily build's. The newest stress pass that ended decides:
+    green (its job succeeded) means the night pass of the same key reuses it (ui-stress.yml's plan, no Mac); any other end
+    leaves nothing to reuse (after a red, ui_evidence counts no green of that key). A newer run that may still test the
+    pass (running, its pass not ended or its plan not done; a plan that ended without the pass reused one or skipped it)
+    makes the night pass wait. Raises when GitHub does not answer (the caller then holds nothing)."""
     get = get or api
     head = (get("branches/main").get("commit") or {}).get("sha") or ""
     if not head:
         raise ApiError("branches/main: no commit")
-    runs = get("actions/workflows/testflight.yml/runs", per_page=20).get("workflow_runs", [])
-    for run in sorted(runs, key=lambda r: r.get("created_at") or ""):
-        if run.get("head_branch") == "main" and run.get("head_sha") == head and run.get("status") != "completed":
-            return f"TestFlight run {run['id']} ({run.get('status')}, since {run.get('created_at')}) tests {head[:7]}"
-    return ""
+    runs = [run for run in get("actions/workflows/testflight.yml/runs", per_page=20).get("workflow_runs", [])
+            if run.get("head_branch") == "main" and run.get("head_sha") == head
+            and not (run.get("name") or "").startswith(NO_STRESS_PASS)]
+    running = ""
+    for run in sorted(runs, key=lambda r: r.get("created_at") or "", reverse=True)[:TWIN_RUNS]:
+        jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
+        passes = [job for job in jobs if (job.get("name") or "").startswith(TWIN_PASS)]
+        ended = [job for job in passes if job.get("status") == "completed"]
+        if ended:
+            last = max(ended, key=lambda job: job.get("completed_at") or "")
+            if last.get("conclusion") != "success":
+                return Twin(running)
+            return Twin(running, f"TestFlight run {run['id']}: its stress pass of {head[:7]} ended green at "
+                                 f"{last.get('completed_at')}")
+        planned = any(job.get("name") == TWIN_PLAN and job.get("status") == "completed" for job in jobs)
+        if run.get("status") != "completed" and (passes or not planned) and not running:
+            running = f"TestFlight run {run['id']} ({run.get('status')}, since {run.get('created_at')}) tests {head[:7]}"
+    return Twin(running)
+
+
+def mac_jobs(run: dict, get=None) -> list[dict]:
+    """M1: the Mac jobs of a run that hold a Mac or wait for one (not ended). A job that waits for others (needs) is
+    listed only once it is queued."""
+    get = get or api
+    return [job for job in get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
+            if mac_queue.is_mac(job) and job.get("status") != "completed"]
 
 
 def cancel_run(run: dict, get=None) -> bool:
@@ -324,7 +368,9 @@ def red_before_cancel(run: dict, get=None, log_of=None) -> tuple[bool, str]:
     log of a running job is not served, so only after the cancel). Red: a job that failed before the cancel, a step
     that failed before the step the cancel stopped, or a red test in the log of a job the cancel stopped
     (ui_evidence.red_in_log, after Ü3, for its UI group; SWIFT_RED for core tests); a log that is gone is red. Else no
-    result, never green. Raises when the jobs or a log cannot be read (the caller counts that as red)."""
+    result, never green. The Kurzbefund in a log is left out (kurzbefund.without, second review M3): it quotes the job's
+    files after the cancel and decides nothing. Raises when the jobs or a log cannot be read (the caller counts that as
+    red)."""
     get = get or api
     log_of = log_of or ui_evidence.log_reader(ui_evidence.api)
     jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
@@ -347,7 +393,8 @@ def red_before_cancel(run: dict, get=None, log_of=None) -> tuple[bool, str]:
         log = log_of(job["id"])
         if log is None:
             return True, f"the log of '{name}' (job {job['id']}) is gone; a red stays red"
-        named = set(UI_GROUP_IN_LOG.findall(log or ""))
+        log = kurzbefund.without(log or "")
+        named = set(UI_GROUP_IN_LOG.findall(log))
         group = mac_queue.group_of(job) or (named.pop() if len(named) == 1 else "")
         # A UI pass: only ui_evidence decides (a pass it judged machinery is no result, Ü3); else the core tests.
         if ui_evidence.red_in_log(log, group) if group else (ui_evidence.red_in_log(log, "") or SWIFT_RED.search(log)):
@@ -407,10 +454,25 @@ def night_after_cancel(run: dict, now: dt.datetime, judge, warn_only: bool) -> i
 
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
               hop_minutes: int = HOP_MINUTES, waiting=pr_waiting, cancel=cancel_run,
-              judge=red_before_cancel, flights=testflight_beside) -> tuple[dt.datetime, int]:
+              judge=red_before_cancel, flights=testflight_beside, macs=mac_jobs) -> tuple[dt.datetime, int]:
     """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
     problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
+
+    def spared(run: dict, now: dt.datetime) -> str:
+        """Z128, second review M1: why a waiting pull request gains no Mac by cancelling this night run ('' when it does):
+        a pass of the twin slot whose TestFlight twin ended green reuses that pass and holds no Mac nor waits for one."""
+        slot = slot_of(run)[0]
+        if slot is None or not slot.twin:
+            return ""
+        try:
+            green = flights(now).green
+            busy = macs(run) if green else []
+        except Exception as error:  # noqa: BLE001 - unreadable: cancelled as any night run
+            say(f"::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE run {run['id']}: {type(error).__name__}: {error}")
+            return ""
+        return f"{green}; this pass reuses it and holds no Mac (Z128)" if green and not busy else ""
+
     begun = clock()
     # A run without since (the first run after the merge, a push or the hourly schedule after the
     # chain broke) only warns about what the last day missed: those were reported already, or were
@@ -448,26 +510,33 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                 key = (slot.workflow, moment, detail if detail.startswith("restart") else "")
                 if action == "start" and key in started:
                     continue
-                if action == "start" and slot.yields and pr:
+                # Z128: the night pass of 10,000 photos waits for a TestFlight run's pass of the same commit (until
+                # TWIN_MARGIN_MINUTES before its window closes); once one ended green, it reuses that pass without a Mac
+                # and so does not wait for a pull request either (second review M1).
+                twin, wait_until = Twin(), moment + dt.timedelta(minutes=slot.late - TWIN_MARGIN_MINUTES)
+                if action == "start" and slot.twin and (pr or now < wait_until):
+                    try:
+                        twin = flights(now)
+                    except Exception as error:  # noqa: BLE001 - unreadable: no wait (a doubled pass costs only Macs)
+                        say(f"::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE {slot.workflow} slot={iso(moment)}: "
+                            f"{type(error).__name__}: {error}; it waits for no TestFlight run")
+                    if twin.running and not twin.green and now < wait_until:
+                        soon = True
+                        if ("twin", key) not in told:
+                            told.add(("twin", key))
+                            say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: {twin.running}; its stress pass tests the "
+                                f"same app, this one starts after it and reuses a green pass (Z128)")
+                        continue
+                if action == "start" and slot.yields and pr and not twin.green:
                     soon = True
                     if ("hold", key) not in told:
                         told.add(("hold", key))
                         say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: a pull request needs the Macs ({pr})")
                     continue
-                if action == "start" and slot.twin and now < moment + dt.timedelta(minutes=slot.late - TWIN_MARGIN_MINUTES):
-                    try:
-                        beside = flights(now)
-                    except Exception as error:  # noqa: BLE001 - unreadable: no wait (a doubled pass costs only Macs)
-                        beside = ""
-                        say(f"::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE {slot.workflow} slot={iso(moment)}: "
-                            f"{type(error).__name__}: {error}; starting all the same")
-                    if beside:
-                        soon = True
-                        if ("twin", key) not in told:
-                            told.add(("twin", key))
-                            say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: {beside}; its stress pass tests the "
-                                f"same app, this one starts after it and reuses a green pass (Z128)")
-                        continue
+                if action == "start" and twin.green and pr and ("reuse", key) not in told:
+                    told.add(("reuse", key))
+                    say(f"CONDUCTOR_NO_HOLD {slot.workflow} slot={iso(moment)}: {twin.green}; this pass reuses it without "
+                        f"a Mac, so it does not wait for the pull request ({pr}) (Z128)")
                 if action == "start":
                     late = int((now - moment).total_seconds())
                     if late > STAGGER_MINUTES * 60:
@@ -499,13 +568,22 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                     told.add((key, detail))
                     say(f"CONDUCTOR_DONE {slot.workflow} slot={iso(moment)}: {detail}")
             if waited >= PR_WAIT_SECONDS and active:
-                newest = max(active, key=lambda r: r["created_at"])
-                yielded.add(newest["id"])
-                try:
-                    if cancel(newest):
-                        say(f"::warning::CONDUCTOR_YIELD {workflow_of(newest)} run {newest['id']} cancelled: {pr}")
-                except ApiError as error:  # the run goes on; its result counts as always
-                    say(f"::warning::CONDUCTOR_YIELD_FAILED {workflow_of(newest)} run {newest['id']}: {error}")
+                # One cancel a look: the newest night run whose cancel gives the pull request a Mac (M1: not a pass that
+                # reuses its TestFlight twin's green pass and holds no Mac).
+                for newest in sorted(active, key=lambda r: r["created_at"], reverse=True):
+                    why = spared(newest, now)
+                    if why:
+                        if ("spare", newest["id"]) not in told:
+                            told.add(("spare", newest["id"]))
+                            say(f"CONDUCTOR_SPARE {workflow_of(newest)} run {newest['id']}: {why}")
+                        continue
+                    yielded.add(newest["id"])
+                    try:
+                        if cancel(newest):
+                            say(f"::warning::CONDUCTOR_YIELD {workflow_of(newest)} run {newest['id']} cancelled: {pr}")
+                    except ApiError as error:  # the run goes on; its result counts as always
+                        say(f"::warning::CONDUCTOR_YIELD_FAILED {workflow_of(newest)} run {newest['id']}: {error}")
+                    break
             for run in mine:
                 if run.get("conclusion") != "cancelled" or run["id"] in judged or (run.get("updated_at") or "") <= cancels_since:
                     continue

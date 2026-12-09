@@ -1125,7 +1125,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | Zeit (UTC) | Ablauf | Eingaben | Fenster |
   |---|---|---|---|
   | 23:30 | `code-checks.yml` | | 3 h |
-  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf TestFlight desselben Stands, Z128) | 3 h |
+  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf den Härtetest von TestFlight desselben Stands, übernimmt ihn ohne Mac; Z128) | 3 h |
   | 01:00 | `nightly.yml` | | 3 h |
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
@@ -1156,18 +1156,26 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
   verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
   läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
-  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“; ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
-  **Kein gleicher Härtetest neben TestFlight (Z128, Prüfung C-FND06-03, 9.12.2026):** Der nächtliche Härtetest mit
-  10.000 Fotos ist derselbe Durchgang (Schlüssel `stress-10000-15`), den jeder TestFlight-Lauf mit großem und kleinem Tor
-  macht. Läuft auf `main` ein TestFlight-Lauf, der genau den heutigen Stand von `main` prüft (von Hand oder als
-  Tagesbuild), startet der Taktgeber diesen Termin erst nach dessen Ende (`CONDUCTOR_HOLD … TestFlight run N`, alle
-  5 Minuten neu geprüft); `ui-stress.yml` übernimmt dann dessen grünen Durchgang ohne Mac. Am 7.12. liefen Build 65
-  (Lauf 47719549258, ab 00:00 UTC) und der Taktgeber-Lauf 47723915218 (ab 00:40) mit demselben Schlüssel nebeneinander:
-  53 Mac-Minuten umsonst. Spätestens 30 Minuten vor dem Fensterende startet der Termin trotzdem (`TWIN_MARGIN_MINUTES`;
-  eine fehlende Nacht kostet mehr als ein doppelter Durchgang); ist die TestFlight-Liste nicht lesbar, wartet er nicht
-  (`CONDUCTOR_TESTFLIGHT_UNREADABLE`). Der Sonntagsdurchgang mit 50.000 Fotos ist ein anderer Schlüssel und wartet nie.
-  Bleibt offen: Startet ein TestFlight-Lauf erst, während der Nachtlauf schon läuft, oder liegt zwischen beiden nur ein
-  Doku-Commit, laufen beide (kostet nur Mac-Zeit, nie ein falsches Ergebnis).
+  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“, auch wenn der Kurzbefund es nach dem Abbruch zitiert (er zählt dabei
+  nicht mit, Zweitprüfung M3); ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  **Kein gleicher Härtetest neben TestFlight (Z128, Prüfung C-FND06-03, 9.12.2026; Zweitprüfung M1 und K3):** Der
+  nächtliche Härtetest mit 10.000 Fotos ist derselbe Durchgang (Schlüssel `stress-10000-15`), den jeder TestFlight-Lauf
+  mit großem und kleinem Tor macht (das schnelle Tor und das Tor `owner` machen keinen; der Taktgeber erkennt sie am
+  Laufnamen). Am 7.12. liefen Build 65 (Lauf 47719549258, ab 00:00 UTC) und der Taktgeber-Lauf 47723915218 (ab 00:40)
+  mit demselben Schlüssel nebeneinander: 53 Mac-Minuten umsonst. Deshalb liest der Taktgeber die TestFlight-Läufe, die
+  genau den heutigen Stand von `main` prüfen (von Hand oder als Tagesbuild), samt ihren Jobs. Kann deren Härtetest noch
+  kommen, wartet der Termin (`CONDUCTOR_HOLD … TestFlight run N`, alle 5 Minuten neu geprüft), spätestens bis 30 Minuten
+  vor dem Fensterende (`TWIN_MARGIN_MINUTES`; eine fehlende Nacht kostet mehr als ein doppelter Durchgang). Ist dessen
+  Härtetest grün zu Ende, startet der Termin, und `ui-stress.yml` übernimmt den grünen Durchgang ohne Mac (am 7.12. wäre
+  das um 01:30 gewesen, vor dem Ende des Laufs um 01:44). Weil er dafür keinen Mac braucht, wartet er auf keinen PR-Lauf
+  (`CONDUCTOR_NO_HOLD`), und für einen wartenden PR bricht der Taktgeber ihn nicht ab, solange er keinen Mac belegt und
+  auf keinen wartet (`CONDUCTOR_SPARE`; abgebrochen wird dann der nächstneuere eigene Nachtlauf). Muss er doch selbst
+  testen, weicht er wie jeder Nachtlauf. Ohne grünen Durchgang dieses Laufs (rot, abgebrochen oder von ihm selbst
+  übernommen) weicht er ebenso; wartet ein PR bis zum Fensterende, endet der Termin als `CONDUCTOR_MISSED`. Ist die
+  TestFlight-Liste nicht lesbar, wartet er nicht (`CONDUCTOR_TESTFLIGHT_UNREADABLE`). Der Sonntagsdurchgang mit 50.000
+  Fotos ist ein anderer Schlüssel und wartet nie. Bleibt offen: Startet ein TestFlight-Lauf erst, während der Nachtlauf
+  schon läuft, oder liegt zwischen beiden nur ein Doku-Commit, laufen beide (kostet nur Mac-Zeit, nie ein falsches
+  Ergebnis).
   **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
   Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
   antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
@@ -1378,18 +1386,29 @@ Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs 
   „Kurzbefund …“; dazu das Artefakt `kurzbefund-<Job>` und die Job-Zusammenfassung. Ein UI-Lauf und ein Härtetest
   erklären sich am Urteil: „UI verdict“ und „UI stress verdict“ fassen alle roten Jobs ihres Laufs in einem Hinweis
   zusammen (je Job der gescheiterte Schritt und sein Kurzbefund; der Kurzbefund eines Jobs, der in einer späteren
-  Wiederholung grün wurde, fällt weg) und legen das Artefakt `kurzbefund` ab.
+  Wiederholung grün wurde, fällt weg) und legen das Artefakt `kurzbefund` ab. Im TestFlight-Lauf sind beide Urteile
+  übersprungen; dort fasst der Job „Repeats and flaky tests“ (Linux, nach UI-Durchgang, Härtetest und Release-Rauchtest,
+  nichts wartet auf ihn) alle bis dahin roten Jobs des Laufs ebenso in einem Hinweis zusammen, sobald einer davon rot
+  ist (Zweitprüfung M2, 9.12.2026). Der Job hat dafür 15 statt 5 Minuten, jeder neue Schritt höchstens 3: Ein Job, dem
+  die Zeit ausgeht, machte einen hochgeladenen Lauf rot.
 - **Die Logs der Gruppen bleiben unberührt:** `ui_evidence.py` beurteilt eine UI-Gruppe und den Härtetest nach ihrem
   Log (ein Abbruch ohne Testergebnis ist dort „kein Ergebnis“, nicht rot; „nur melden“). Eine kopierte Logzeile nach
   den Tests könnte das ändern, und ein Hinweis steht ebenfalls im Log. Deshalb schreiben diese Jobs ihren Kurzbefund
   nur in die Zusammenfassung und das Artefakt (`--quiet`), und das Urteil gibt den Hinweis. Jede Zeile des Textes
-  beginnt mit „#“, „-“, „|“, „`“ oder einem Leerzeichen, nie wie eine Logzeile.
-- **Test-Maschinerie:** `ui.yml` nennt das Skript und die Action, beide zählen damit zum Fingerabdruck aller Gruppen
-  (`ui_groups.harness_files`): Eine Änderung daran lässt alle Gruppen neu laufen.
+  beginnt mit „#“, „-“, „|“, „`“ oder einem Leerzeichen, nie wie eine Logzeile. Die übrigen Jobs schreiben ihn laut ins
+  Log; der Taktgeber, der das Log eines abgebrochenen Nachtlaufs liest (`conductor.red_before_cancel`), lässt ihn dabei
+  weg (`kurzbefund.without`, Zweitprüfung M3): Er entsteht erst nach dem Abbruch und zitiert Dateien des Jobs, etwa die
+  Kerntests auf dem Mac, die nur in `build/core.log` schreiben; ein zitiertes Rot wäre sonst ein Rot, das das Log vor
+  dem Abbruch nie zeigte. So ändert der Kurzbefund nirgends ein Ergebnis.
+- **Test-Maschinerie:** `ui.yml` und `ui-stress.yml` nennen das Skript und die Action; beide und, was das Skript lädt
+  (`test_summary.py`), zählen damit zum Fingerabdruck aller Gruppen und des Härtetests (`ui_groups.harness_files`,
+  über alle Verweise): Eine Änderung daran lässt alle Gruppen und den Härtetest neu laufen, einen vollen Lauf lang
+  (Zweitprüfung K5).
 - **Tests:** `.github/scripts/tests/test_kurzbefund.py` gegen gespeicherte echte Ausgaben (rote UI-Nacht 47968584243,
   „Failed to terminate“ 47733734432, 50.000er-Härtetest 47588972937, Kerntests auf Linux, Nachtlauf mit Zeitgrenze,
-  Compilerfehler, kein Testergebnis, die Jobliste von Lauf 48251522500) und gegen die Abläufe selbst (jeder Test-Job hat
-  den Schritt, die Gruppen leise).
+  Compilerfehler, kein Testergebnis, die Joblisten von Lauf 48251522500 und vom roten TestFlight-Lauf 47446098124, das
+  Log des Mac-Beweises 148333595181 mit Kurzbefund) und gegen die Abläufe selbst (jeder Test-Job hat den Schritt, die
+  Gruppen leise, TestFlight fasst zusammen).
 
 ## Zahlen für Morgenbericht und Kennzahl (BAU-LISTE B2 #9, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
 

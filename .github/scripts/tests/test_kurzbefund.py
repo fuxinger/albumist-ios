@@ -213,6 +213,47 @@ class EvidenceLogTests(unittest.TestCase):
                     self.assertTrue(line[:1] in ("#", "-", " ", "|", "`"), line)
 
 
+class WithoutTests(unittest.TestCase):
+    """Second review M3 (9.12.2026): a reader that judges a job by its log (conductor.red_before_cancel) leaves the
+    Kurzbefund out: it quotes the job's own files after the cancel and decides nothing. Against the real log of the
+    Mac proof (job 148333595181, 9.12.2026), the first job log with a Kurzbefund in it."""
+
+    LOG = fixture("job-log-mac-proof-148333595181.log")
+    STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
+
+    def test_the_real_log_shows_the_text_twice_and_the_annotation_without_times(self):
+        lines = read(self.LOG).split("\n")
+        begin, end = lines.index(next(x for x in lines if x.endswith(" KURZBEFUND_BEGIN"))), \
+            lines.index(next(x for x in lines if x.endswith(" KURZBEFUND_END")))
+        text = [self.STAMP.sub("", x) for x in lines[begin + 1:end]]
+        self.assertTrue(all(self.STAMP.match(x) for x in lines[begin:end + 2]))
+        self.assertEqual(self.STAMP.sub("", lines[end + 1]), "##[error]" + text[0])
+        self.assertEqual(lines[end + 2:end + 1 + len(text)], text[1:])  # the annotation's other lines carry no time
+        self.assertTrue(lines[end + 1 + len(text)].endswith("##[end-action id=__self.__run;outcome=success;"
+                                                             "conclusion=success;duration_ms=592]"))
+
+    def test_without_leaves_exactly_the_kurzbefund_out(self):
+        log = read(self.LOG)
+        lines = log.split("\n")
+        begin = lines.index(next(x for x in lines if x.endswith(" KURZBEFUND_BEGIN")))
+        after = lines.index(next(x for x in lines if "##[end-action id=__self.__run" in x))
+        self.assertEqual(kurzbefund.without(log), "\n".join(lines[:begin] + lines[after:]))
+        self.assertEqual(len(re.findall(r"UI_VERDICT proof first: fail", log)), 5)  # its own line, twice two quotes
+        self.assertEqual(len(re.findall(r"UI_VERDICT proof first: fail", kurzbefund.without(log))), 1)
+        # Without times (a cut log), and as the step prints it (the annotation on one line, before GitHub shows it).
+        bare = "\n".join(self.STAMP.sub("", x) for x in lines)
+        self.assertEqual(kurzbefund.without(bare), "\n".join(self.STAMP.sub("", x) for x in lines[:begin] + lines[after:]))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            kurzbefund.main(["job", "--title", "UI smoke", "--log", EvidenceLogTests.CANCEL_AFTER_RETRY, "--status", "cancelled"])
+        self.assertEqual(kurzbefund.without("before\n" + printed.getvalue() + "after"), "before\nafter")
+
+    def test_anything_else_stays(self):
+        for log in ("", "KURZBEFUND_BEGIN\n- a\n", "x\nKURZBEFUND_END\n- a", "- a\nKURZBEFUND_BEGIN\nKURZBEFUND_END\n- a"):
+            with self.subTest(log=log):
+                expected = "- a\n- a" if log.endswith("KURZBEFUND_END\n- a") and log.startswith("- a") else log
+                self.assertEqual(kurzbefund.without(log), expected)
+
+
 class MergeTests(unittest.TestCase):
     def test_the_verdict_puts_the_groups_together(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -241,6 +282,21 @@ class MergeTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": attempt}):
             kurzbefund.main(["job", "--title", title, "--log", fixture(log), "--status", "failure", "--out", out])
         return out
+
+    def test_a_red_testflight_run_with_its_real_job_list(self):
+        # Second review M2: TestFlight run 47446098124 (4.12.2026, daily build), red only in "Release build smoke test
+        # (UI)", step "Run UI tests"; its 31 jobs as GitHub listed them. The job that merges ("Repeats and flaky tests")
+        # is green and not among them; a Kurzbefund of a job that is green in the list is left out.
+        jobs = fixture("jobs-testflight-47446098124.json")
+        with tempfile.TemporaryDirectory() as folder:
+            smoke = self.write_part(folder, "Release build smoke test (UI)", "ui-terminate-47733734432.txt")
+            green = self.write_part(folder, "Core tests (Linux)", "core-linux-148122818685.txt")
+            merged, lines = kurzbefund.merge("TestFlight run", [smoke, green], jobs)
+            alone, without = kurzbefund.merge("TestFlight run", [], jobs)
+        self.assertEqual(lines[0], "### Kurzbefund: TestFlight run (1 red job)")
+        self.assertEqual([p["title"] for p in merged["parts"]], ["Release build smoke test (UI)"])
+        self.assertEqual(merged["red_jobs"], ["Release build smoke test (UI)"])
+        self.assertEqual(without[-1], "- Red without a Kurzbefund: Release build smoke test (UI) (Run UI tests (failure))")
 
     def test_with_the_job_list_only_red_jobs_count(self):
         # Run 48251522500: Core tests (Linux) red with its Kurzbefund; the core job on the Mac red without one (the
@@ -361,6 +417,33 @@ class WiringTests(unittest.TestCase):
         # "kurzbefund" (it downloads kurzbefund-*, so never its own).
         names = [artifact for wired in self.WIRED.values() for artifact in wired.values()]
         self.assertEqual(len(set(names)), len(names) - 2)  # ui-late and ui-replace share the group's expression
+
+    def test_a_testflight_run_says_why_it_is_red(self):
+        # Second review M2 (9.12.2026): in TestFlight the verdicts of ui.yml and ui-stress.yml are skipped (release) and
+        # the groups and the stress pass are quiet, so "Repeats and flaky tests" (Linux, after the UI flow, the stress
+        # pass and the Release smoke test) puts the run's red jobs together, outside the upload chain.
+        jobs = self.jobs("testflight.yml")
+        flaky = jobs["flaky"]
+        steps = {s.get("name"): s for s in flaky["steps"]}
+        download = steps["Download the Kurzbefunde of the run (only when red)"]
+        merge = steps["Upload Kurzbefund of the run (only when red)"]
+        upload = steps["Upload the Kurzbefund of the run as an artifact (only when red)"]
+        for step in (download, merge, upload):
+            self.assertEqual(step["if"], "${{ !cancelled() && contains(needs.*.result, 'failure') }}")
+            self.assertIs(step["continue-on-error"], True)
+            self.assertLessEqual(step["timeout-minutes"], 3)
+        self.assertEqual(download["with"]["pattern"], "kurzbefund-*")
+        self.assertIn('kurzbefund.py merge --title "TestFlight run" --jobs kurzbefunde/jobs.json', merge["run"])
+        self.assertIn("GH_TOKEN", merge["env"])
+        self.assertEqual(upload["with"]["name"], "kurzbefund")
+        self.assertEqual(flaky["permissions"]["actions"], "read")
+        self.assertEqual(set(flaky["needs"]), {"ui", "ui-fast", "stress", "release-smoke"})
+        # A job that runs out of time would make an uploaded run red: the steps' limits and about 3 minutes for the
+        # others fit in the job's.
+        self.assertLessEqual(sum(s.get("timeout-minutes", 0) for s in flaky["steps"]) + 3, flaky["timeout-minutes"])
+        self.assertFalse([job_id for job_id, job in jobs.items() if "flaky" in (job.get("needs") or [])])  # nothing waits
+        for workflow in ("ui.yml", "ui-stress.yml"):  # so the name "kurzbefund" is free in a TestFlight run
+            self.assertIn("!inputs.release", self.jobs(workflow)["verdict"]["if"])
 
     def test_the_verdicts_put_the_red_jobs_together(self):
         for workflow, title in (("ui.yml", "UI verdict"), ("ui-stress.yml", "UI stress verdict")):

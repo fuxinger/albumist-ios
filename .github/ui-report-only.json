@@ -22,6 +22,17 @@
       "finding": "Z145 (dreimal derselbe Fehler, 4.12. und zweimal am 9.12.: UIKit fragt gestureRecognizerShouldBegin (PhotoGridRecognizers.swift:86), solange die Verschiebung noch 0,0 ist; die Auswahl startet nicht, der Wisch zurück übernimmt; ob das am iPhone vorkommt, ist offen; der Bau-Strang forscht weiter)",
       "evidence": "PR #102 Lauf 48223517959 Job 148030138497 (9.12.2026) und PR #103 Lauf 48255206604 Job 148140289535 (9.12.2026, main 142c90a mit #103); vorher derselbe Fehler 4.12.2026 in Job 145717594367",
       "since": "2026-12-09 Datenschutz (auf Bitte des Bau-Strangs)"
+    },
+    {
+      "test": "DeviceConditionUITests/test03_BackgroundExpiryAndRelaunchContinue",
+      "failure": "Albumist needed over 15 s to load after the relaunch",
+      "jobs": [
+        141145919700,
+        148277308090
+      ],
+      "finding": "Z12 (zweimal an derselben Stelle, dem Laden nach dem Neustart: 29.11. rund 80 s, 9.12. 23 s bis zu den Tabs, davon 45 s im Ladeschritt „derived“ (refreshDerived) bei freiem Hauptthread, während die Lastproben des Macs fast 6 min aussetzten; dieselbe App lud am 9.12. um 08:19 in 1,9 s; die Meldung nennt seitdem keine Sekunden; der Bau-Strang forscht weiter, welches await wartet)",
+      "evidence": "PR #39 Lauf 46194213066 Job 141145919700 (29.11.2026) und PR #103 Lauf 48290667486 Job 148277308090 (9.12.2026); grün mit derselben App: PR #103 Lauf 48255206604 Job 148140289695",
+      "since": "2026-12-09 Datenschutz (Regel 29.11., Bau-Strang informiert)"
     }
   ]
 }

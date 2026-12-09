@@ -38,6 +38,14 @@ public struct DocumentInfo: Hashable, Sendable, Codable {
     public var subject: String?
     public var keywords: [String]
     public var sensitivity: DocumentSensitivity
+
+    /// Only the classification: what kind of document it is and how sensitive. Nothing read from
+    /// its text (date, sender, numbers, amount, subject, words). What an ID, a medical document
+    /// or a text naming a secret keeps (`DocumentAnalyzer.analyze`; facts stored by an older
+    /// version are cut down to it once, `TextMinimizer.maskVersion` 7).
+    public var classificationOnly: DocumentInfo {
+        DocumentInfo(type: type, typeReliability: typeReliability, keywords: [], sensitivity: sensitivity)
+    }
 }
 
 /// Rule-based document understanding on top of on-device OCR output.
@@ -173,13 +181,16 @@ public struct DocumentAnalyzer: Sendable {
         }
         let reliability: Reliability = best.value >= 3 ? .likely : (best.value == 2 ? .plausible : .uncertain)
 
-        var sensitivity = Self.keywordSensitivity(rawText)
-        if Self.containsIBAN(rawText) { sensitivity = max(sensitivity, .financial) }
-        if sensitivity < .identity, Self.hasMachineReadableZone(rawText) { sensitivity = .identity }
-        // The subject line is stored with these facts: masked like the text, and not kept at all
-        // for an ID or a medical document (whose text is not stored either).
-        // Nor for a text naming a secret (`TextMinimizer.namesSecret`, security review S-10).
-        let subject = sensitivity >= .identity || TextMinimizer.namesSecret(rawText) ? nil : Self.subject(in: rawText).map(TextMinimizer.masked)
+        let sensitivity = Self.typedSensitivity(rawText)
+        // An ID, a medical document or a text naming a secret (`TextMinimizer.namesSecret`,
+        // security review S-10) keeps only its classification, as its text is not stored either
+        // (`TextMinimizer.withholdsText`): no date, sender, number, amount, subject or words read
+        // from it (docs/PRIVACY.md "nur die Einordnung"; audit 9.12.2026, PRIV-01: a doctor's
+        // invoice kept its number, amount and date). The type and how sensitive it is stay, so
+        // the document suggestions and the previews treat it as before.
+        if sensitivity >= .identity || TextMinimizer.namesSecret(rawText) {
+            return DocumentInfo(type: best.key, typeReliability: reliability, keywords: [], sensitivity: sensitivity)
+        }
 
         return DocumentInfo(
             type: best.key,
@@ -189,10 +200,20 @@ public struct DocumentAnalyzer: Sendable {
             orderNumber: Self.labeledNumber(in: rawText, labels: ["bestellnummer", "bestell-nr", "bestellnr", "order number", "order no", "order #", "auftragsnummer"]),
             invoiceNumber: Self.labeledNumber(in: rawText, labels: ["rechnungsnummer", "rechnungs-nr", "rechnungsnr", "invoice number", "invoice no", "invoice #"]),
             totalAmount: amount,
-            subject: subject,
+            // The subject line is stored with these facts, masked like the text.
+            subject: Self.subject(in: rawText).map(TextMinimizer.masked),
             keywords: Self.typeKeywords.flatMap(\.1).filter { text.contains($0) }.prefix(8).map { $0 },
             sensitivity: sensitivity
         )
+    }
+
+    /// How sensitive a document with a type is: its words (`keywordSensitivity`), an IBAN
+    /// (financial), the machine-readable zone of an ID or a passport (identity).
+    static func typedSensitivity(_ rawText: String) -> DocumentSensitivity {
+        var sensitivity = keywordSensitivity(rawText)
+        if containsIBAN(rawText) { sensitivity = max(sensitivity, .financial) }
+        if sensitivity < .identity, hasMachineReadableZone(rawText) { sensitivity = .identity }
+        return sensitivity
     }
 
     /// A hyphen at the end of a line between two letters: OCR's broken word.

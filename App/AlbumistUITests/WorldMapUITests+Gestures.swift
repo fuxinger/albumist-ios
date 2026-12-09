@@ -75,14 +75,7 @@ extension WorldMapUITests {
               down: { drag(title, "the sheet down", by: height * 0.4) })
         // Dragged, not tapped: still the trips, no trip's sheet with its close button.
         XCTAssertFalse(page("worldmap.sheet.close").exists, "A drag on a trip opened it instead of moving the sheet")
-        // Known fault, reported only on Fuchs' word (card 6.12.2026 „Ja, nur melden“): at its edge the sheet scrolls its
-        // title away, so a pull on the title moves nothing (#98 full run 47416295807, picture w1c-sheet-edge; K-MAP2).
-        // Hard again with the map's fix (`WorldMapKnownFaults`).
-        if WorldMapKnownFaults.reportOnly {
-            print("UI_KNOWN_FAULT K-MAP2 the sheet's edge is not checked (its title scrolls away there)")
-        } else {
-            sheetKeepsItsEdge(title, height: height, top: top, drag: drag)
-        }
+        sheetKeepsItsEdge(title, height: height, top: top, drag: drag)
     }
 
     /// Pulled down from low, the sheet keeps only its edge: the grabber and the title, the world above it almost whole
@@ -110,6 +103,10 @@ extension WorldMapUITests {
         _ = UITestWait.holds(timeout: 3) { top() > height * 0.8 }
         guard let pin = ["country", "trip", "place"].map({ page("worldmap.pin.\($0)") }).first(where: { $0.exists && $0.isHittable }) else {
             print("UI_STEP_MISSING a pin to choose at the sheet's edge (none on screen)")
+            // Back up by the title, so the next steps find the trips (PR #102 run 48223517959: only a group's pin over
+            // the edge, the sheet stayed there, "map trip row" missing).
+            drag(title, "the sheet up from its edge again", -height * 0.3)
+            _ = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
             return
         }
         pin.tap()

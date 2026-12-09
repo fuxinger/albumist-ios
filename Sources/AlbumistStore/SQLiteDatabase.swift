@@ -54,6 +54,15 @@ final class SQLiteDatabase {
     private var statementCache: [String: OpaquePointer] = [:]
 
     private var isFile = false
+    /// A transaction of `transaction` is open.
+    private var inTransaction = false
+
+    /// Rows of the `settings` table that could not be written when they were due (the marks of a
+    /// restore that is not done, `AlbumistStore.setOpenRestore`, a full disk): every later write
+    /// writes them first, in its own transaction, so nothing reaches the file without them, and
+    /// they are paid once a write commits (second review of PRIV-14, S1). Empty: writes are as
+    /// they were.
+    var owedSettings: [String: Data] = [:]
 
     /// - Parameter readOnly: opens an existing file without changing it (`verifyIntegrity(ofFileAt:)`);
     ///   no settings are written then.
@@ -121,7 +130,22 @@ final class SQLiteDatabase {
     }
 
     /// Executes one or more statements without results (multi-statement allowed when no bindings).
+    /// A change outside a transaction while rows are owed (`owedSettings`) runs in one of its own.
     func execute(_ sql: String, _ values: [SQLValue] = []) throws {
+        if !owedSettings.isEmpty, !inTransaction, Self.changesRows(sql) {
+            try transaction { try executeNow(sql, values) }
+            return
+        }
+        try executeNow(sql, values)
+    }
+
+    /// An INSERT, UPDATE, DELETE or REPLACE (no PRAGMA, no schema, no BEGIN or COMMIT).
+    static func changesRows(_ sql: String) -> Bool {
+        let head = sql.drop { $0.isWhitespace }.prefix(7).uppercased()
+        return ["INSERT", "UPDATE", "DELETE", "REPLACE"].contains { head.hasPrefix($0) }
+    }
+
+    private func executeNow(_ sql: String, _ values: [SQLValue] = []) throws {
         if values.isEmpty && sql.contains(";") {
             let rc = sqlite3_exec(handle, sql, nil, nil, nil)
             guard rc == SQLITE_OK else { throw error(rc) }
@@ -188,13 +212,22 @@ final class SQLiteDatabase {
     var securesDeletes: Bool { (try? query("PRAGMA secure_delete").first?["secure_delete"]?.int) == 1 }
 
     func transaction<T>(_ body: () throws -> T) throws -> T {
-        try execute("BEGIN IMMEDIATE")
+        try executeNow("BEGIN IMMEDIATE")
+        inTransaction = true
+        defer { inTransaction = false }
         do {
+            // What is owed goes in first, with this transaction or not at all.
+            let owed = owedSettings
+            for (key, payload) in owed.sorted(by: { $0.key < $1.key }) {
+                try executeNow("INSERT OR REPLACE INTO settings (key, payload) VALUES (?, ?)", [.text(key), .blob(payload)])
+            }
             let result = try body()
-            try execute("COMMIT")
+            try executeNow("COMMIT")
+            // Paid: what this transaction wrote (a row owed during it stays owed).
+            for (key, payload) in owed where owedSettings[key] == payload { owedSettings[key] = nil }
             return result
         } catch {
-            try? execute("ROLLBACK")
+            try? executeNow("ROLLBACK")
             throw error
         }
     }

@@ -202,4 +202,26 @@ public struct PrivacySettings: Hashable, Sendable, Codable {
     public var useAppleMaps = true
     public var excludedAlbumIDs: Set<CollectionID> = []
     public init() {}
+
+    /// These choices (the copy's), except where `meanwhile` (stored while the copy was not in yet)
+    /// holds a more private choice the user made: a switch turned off that is on by default, an album
+    /// left out. A value of `meanwhile` that is the default is no choice and changes nothing, so the
+    /// copy's own choices come back as they were (photos from iCloud allowed, say). Nothing goes to
+    /// Apple or is downloaded that the user said no to last (second review of PRIV-14, S4). Off is the
+    /// more private side of every switch here (`switches`).
+    public func keepingStricterChoices(of meanwhile: PrivacySettings) -> PrivacySettings {
+        let standard = PrivacySettings()
+        var kept = self
+        for path in Self.switches where standard[keyPath: path] && !meanwhile[keyPath: path] {
+            kept[keyPath: path] = false
+        }
+        kept.excludedAlbumIDs = excludedAlbumIDs.union(meanwhile.excludedAlbumIDs)
+        return kept
+    }
+
+    /// Every switch of these settings; off is the more private side of each (a test holds the list
+    /// to the fields, so a new one is not forgotten).
+    public static var switches: [WritableKeyPath<PrivacySettings, Bool>] {
+        [\.includeHiddenAssets, \.allowNetworkForAnalysis, \.allowCellularDownloads, \.allowOnlineGeocoding, \.useAppleMaps]
+    }
 }

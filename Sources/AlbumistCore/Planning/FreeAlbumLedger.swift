@@ -107,6 +107,15 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         return unlocked || cost <= 0 || cost <= remaining(limit: limit, reserved: reserved)
     }
 
+    /// What the free albums let a plan do (KAUF-02, audit 9.12.2026; Fable B6 for the films): it runs once the unlock
+    /// is bought or while what it costs fits into what is left; else the purchase sheet, but never while the purchase
+    /// is not read yet: right after the launch every buyer looks locked. The app waits for the read before it asks
+    /// (`Purchases.ready()`) and, if the read still does not come, says so instead of selling the unlock again.
+    public func decide(_ use: FreeAlbumUse, limit: Int, purchase: PurchaseState, reserved: [AlbumistID: Int] = [:]) -> FreeAlbumDecision {
+        if allows(use, limit: limit, unlocked: purchase == .unlocked, reserved: reserved) { return .runs }
+        return purchase == .unknown ? .waitForPurchase : .unlock
+    }
+
     /// Counts a finished plan per album (`ChangePlan.freeAlbums(applied: true)`): it now holds
     /// each album it created or extended. Once per plan: a plan given back, or counted per plan
     /// by an earlier version, is not counted again. New albums without an id (none once a plan
@@ -239,6 +248,16 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         guard let ledger = try? JSONDecoder().decode(FreeAlbumLedger.self, from: data) else { return .unreadable }
         return .readable(ledger)
     }
+}
+
+/// What tapping "Anlegen" or "Jetzt anlegen" does with the free albums (`FreeAlbumLedger.decide`).
+public enum FreeAlbumDecision: Hashable, Sendable {
+    /// The plan runs: the unlock is bought, or what it costs fits into the free albums left.
+    case runs
+    /// It costs more than is left and the unlock is not bought: the purchase sheet or the unlock card.
+    case unlock
+    /// It costs more than is left and the purchase is not read yet: never the purchase sheet (KAUF-02).
+    case waitForPurchase
 }
 
 /// The albums a plan uses from the free allowance, per album (Fable B7, 2.12.2026;

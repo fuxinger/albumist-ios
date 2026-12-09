@@ -159,15 +159,14 @@ public struct RetryPlanner: Sendable {
             resolvedKeys: [:]
         )
         plan.retries = executed.id
-        // An album that landed after its request got no answer counts like one the first run made.
-        let landed = executed.steps.compactMap { step -> CollectionID? in
-            guard let key = step.operation.plannedKey, let id = made(key), executed.resolvedKeys[key] != id else { return nil }
-            return id
-        }
         // Albums the first run made or verifiably extended were counted against the free
         // albums with it; filling them up now uses no further one (plugin review N4: an
-        // existing album the first run had partly filled was counted a second time).
-        plan.albumsFromRetriedPlan = Set(executed.resolvedKeys.values).union(executed.extendedAlbums).union(landed)
+        // existing album the first run had partly filled was counted a second time). An album
+        // that landed after its request got no answer is not among them: the first run counted
+        // it nowhere (only what Photos confirmed counts), so the retry that fills it counts it,
+        // once (KAUF-05, audit 9.12.2026: "So lassen", the album lands, "Fehlendes erneut
+        // versuchen" counted it in no plan).
+        plan.albumsFromRetriedPlan = Set(executed.resolvedKeys.values).union(executed.extendedAlbums)
         if let guards = executed.deleteGuards {
             let deleting = Set(steps.compactMap { if case .deleteCollection(let cid, _) = $0.operation { return cid }; return nil })
             plan.deleteGuards = guards.filter { deleting.contains($0.key) }

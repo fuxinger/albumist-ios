@@ -166,7 +166,7 @@ struct FullRunDisplayTests {
         sim.expectComplete(rebuilt)
         // Counted from zero again (nothing is left over from before the reset).
         #expect(rebuilt.first(.content)?.completed == 0)
-        #expect(rebuilt.first(.places)?.completed == 0)
+        #expect(rebuilt.firstCount(.places)?.completed == 0)
         sim.finish()
     }
 
@@ -712,6 +712,8 @@ final class RunLog: @unchecked Sendable {
     /// The stage's first report with a count (the places step says it begins before it has one, Z122).
     func firstCount(_ stage: Stage) -> PipelineProgress? { progress.first { $0.stage == stage && $0.total > 0 } }
     func last(_ stage: Stage) -> PipelineProgress? { progress.last { $0.stage == stage } }
+    /// The stage's last report with a count.
+    func lastCount(_ stage: Stage) -> PipelineProgress? { progress.last { $0.stage == stage && $0.total > 0 } }
     var pauseTime: Duration? {
         timeline.first { if case .pauseRequested = $0.kind { true } else { false } }?.t
     }
@@ -1118,21 +1120,28 @@ final class Sim: @unchecked Sendable {
             if run.stagesShown != expected { fail(run, 1, "complete run showed stages \(run.stagesShown)", at: run.end) }
         }
 
-        // 2. Counts within a stage; and against where the run before ended.
+        // 2. Counts within a stage; and against where the run before ended. A report without a
+        // total (0 von 0: the places step says it begins before it has a count, Z122) has no
+        // count to compare and leaves the stage's first count to the next report: taken as the
+        // stage's first, it made the start of the places count never compared with the run
+        // before (second check of Z122, a mutation that halved it went unseen).
         var lastOf: [Stage: PipelineProgress] = [:]
         var rawOverall = 0.0
         for event in timeline {
             guard case .progress(let p) = event.kind else { continue }
             if p.completed > p.total { fail(run, 2, "\(p.stage) \(p.completed) von \(p.total): above the total", at: event.t) }
-            if let last = lastOf[p.stage] {
+            if p.total == 0 {
+                if lastOf[p.stage] != nil { fail(run, 2, "\(p.stage) said 0 von 0 after its count", at: event.t) }
+            } else if let last = lastOf[p.stage] {
                 if p.completed < last.completed { fail(run, 2, "\(p.stage) went back from \(last.completed) to \(p.completed) (von \(p.total))", at: event.t) }
-                if p.total != last.total, last.total != 0 { fail(run, 2, "\(p.stage) total changed from \(last.total) to \(p.total)", at: event.t) }
+                if p.total != last.total { fail(run, 2, "\(p.stage) total changed from \(last.total) to \(p.total)", at: event.t) }
             } else if !countsStartAgain, [.places, .content, .text].contains(p.stage),
-                      let before = previous.last(where: { $0.last(p.stage) != nil })?.last(p.stage), before.total == p.total, p.completed < before.completed {
+                      let before = previous.last(where: { $0.lastCount(p.stage) != nil })?.lastCount(p.stage), before.total == p.total,
+                      p.completed < before.completed {
                 // Counts that persist across runs (the other steps are computed anew each run).
                 fail(run, 2, "\(p.stage) starts at \(p.completed) von \(p.total), below where the run before ended (\(before.completed))", at: event.t)
             }
-            lastOf[p.stage] = p
+            if p.total > 0 { lastOf[p.stage] = p }
             // 3. The bar: never back within a run, nor below the paused run's while going on.
             let overall = PipelineProgress.overall(stage: p.stage, completed: p.completed, total: p.total)
             if overall + 1e-9 < rawOverall {

@@ -17,8 +17,9 @@ import AlbumistTestSupport
 /// photos, where the catch-up is short and the number moves fast enough.
 ///
 /// Now the card names the step it checks again, with that step's own count, once the catch-up
-/// has lasted `AnalysisCardState.recheckShownAfter` ("Vorher kurz: Reisen werden erkannt ·
-/// 12.000 von 38.234 Fotos", `AnalysisText.rechecking`).
+/// has lasted `AnalysisCardState.recheckShownAfter` ("Vorher noch: Reisen werden erkannt ·
+/// 12.000 von 38.234 Fotos", `AnalysisText.rechecking`). Here the card's rules, fast; the run
+/// on 50,000 photos is part of the load test (`LoadTests+CatchUp.swift`).
 @Suite("Catching up after Fortsetzen: what moves on the card")
 struct CatchUpLineTests {
     typealias Position = AnalysisCardState.Position
@@ -54,8 +55,8 @@ struct CatchUpLineTests {
         #expect(AnalysisCardState.rechecking(warm) == Self.trips)
     }
 
-    /// Only while the card says "Macht da weiter": not once the run is at the step it goes back
-    /// to, nor in any state that is not that run working.
+    /// Only while the run works and holds where it stopped: not once it is at the step it goes
+    /// back to, nor in any state that is not that run working.
     @Test func onlyWhileTheCardSaysItGoesOn() {
         let long = Duration.seconds(30)
         let back = Position(step: .content, completed: 210, total: 50_247)
@@ -90,6 +91,38 @@ struct CatchUpLineTests {
         }
     }
 
+    /// Pause, the heat, the charger or Photos while it catches up: the card keeps saying where the
+    /// run before stopped, as while it runs and as the paused card after a restart does (from
+    /// `AnalysisMarker`). They said the step it was checking again: VoiceOver went from "Gleich
+    /// wieder bei Schritt 4 von 6" to "Schritt 2 von 6 · 12.000 von 38.234 Fotos", the paused card
+    /// said "Bei 12.000 von 38.234 Fotos" and after a restart "Bei 210 von 50.247" (second check of
+    /// Z122). A run that does not go on from further ahead says where it is, as before.
+    @Test func pauseAndWaitsKeepWhereTheRunBeforeStopped() {
+        let held = Position(step: .content, completed: 210, total: 50_247)
+        var pausing = Self.catchingUp(at: Self.trips, for: .seconds(4))
+        pausing.pausingFor = .seconds(1)
+        #expect(AnalysisCardState.resolve(pausing) == .pausing(held, longer: false))
+        var hot = Self.catchingUp(at: Self.trips, for: .seconds(4))
+        hot.waiting = .thermal
+        #expect(AnalysisCardState.resolve(hot) == .waiting(.cooling, held))
+        var battery = Self.catchingUp(at: Self.trips, for: .seconds(4))
+        battery.waiting = .batteryLow
+        #expect(AnalysisCardState.resolve(battery) == .waiting(.charging, held))
+        var photos = Self.catchingUp(at: Self.trips, for: .seconds(4))
+        photos.photosNotResponding = true
+        #expect(AnalysisCardState.resolve(photos) == .waiting(.photos, held))
+        var plain = AnalysisCardState.Inputs()
+        plain.isRunning = true
+        plain.position = Self.trips
+        plain.pausingFor = .seconds(1)
+        #expect(AnalysisCardState.resolve(plain) == .pausing(Self.trips, longer: false))
+        // The point the model keeps when such a run ends (`AppModel`, `stoppedAt`), as the marker holds it.
+        #expect(AnalysisCardState.held(stage: AnalysisPipeline.Stage.content.number, completed: 210, total: 50_247) == held)
+        #expect(AnalysisCardState.held(stage: AnalysisPipeline.Stage.content.number, completed: nil, total: nil)
+                == Position(step: .content, completed: 0, total: 0), "a marker of an older version: no count")
+        #expect(AnalysisCardState.held(stage: AnalysisPipeline.Stage.allCases.count + 1, completed: 1, total: 2) == nil)
+    }
+
     /// Photos as PhotoKit reads them (a report every 250) and no network, as in the stress test
     /// (`test12_StressManyPhotosICloudOnlyOffline`).
     static func pipeline(store: AlbumistStore, reader: InMemoryLibraryReader) throws -> AnalysisPipeline {
@@ -103,36 +136,6 @@ struct CatchUpLineTests {
     /// bound"). Measured for this catch-up: 6.5–7.1 s here, 14.2 s on the simulator of the stress
     /// run 47588972937 (the same library: 50,247 photos, nearly all with a location), about 2.2x.
     static let deviceFactor = 3.0
-
-    /// The stress test with 50,000 photos on Linux: paused in the image step, then "Fortsetzen".
-    /// Every report of the run that goes on, until it is back in the image step, as the card
-    /// shows it and the stress test reads it (the app's record of title and VoiceOver value,
-    /// `ProgressLineLog`): the held count, the step it checks again, the map pass. At the
-    /// device's pace (`deviceFactor`), that line changes at least every 10 s, as everywhere else
-    /// (limit of 15.11.); the number is left out, its move is too slow to count on here.
-    @Test func theLineMovesWhileItCatchesUpOnFiftyThousandPhotos() async throws {
-        let store = try AlbumistStore(url: nil)
-        let reader = InMemoryLibraryReader(assets: LoadTests.stressLibrary(50_000), progressEvery: 250)
-        let pipeline = try Self.pipeline(store: store, reader: reader)
-        let stop = try await Self.stopInTheImageStep(pipeline)
-        let timeline = try await Self.reportsUntilBack(pipeline)
-        let backAt = try #require(timeline.firstIndex { $0.progress.stage.number >= AnalysisPipeline.Stage.content.number },
-                                  "the run never got back to the image step")
-        let catchUp = timeline[backAt].at.seconds
-        let now = Self.longestStill(timeline, backAt: backAt, stop: stop, recheck: true)
-        let before = Self.longestStill(timeline, backAt: backAt, stop: stop, recheck: false)
-        print("CATCHUP 50,000 photos: back in the image step after \(String(format: "%.2f", catchUp)) s on Linux "
-              + "(device about \(String(format: "%.1f", catchUp * Self.deviceFactor)) s), \(backAt) reports; longest still "
-              + "\(String(format: "%.1f", now.seconds)) s at '\(now.line)' (before Z122: \(String(format: "%.1f", before.seconds)) s)")
-        for report in timeline[...backAt] {
-            print("CATCHUP +\(String(format: "%.2f", report.at.seconds)) s: \(Self.line(report, stop: stop, recheck: true))")
-        }
-        #expect(now.seconds <= 10, "the card stood still \(String(format: "%.1f", now.seconds)) s at '\(now.line)'")
-        // The step it re-reads was named, unless the whole catch-up was shorter than the wait for it.
-        let named = timeline[..<backAt].contains { Self.line($0, stop: stop, recheck: true).contains("Vorher kurz") }
-        #expect(named || catchUp * Self.deviceFactor < AnalysisCardState.recheckShownAfter.seconds,
-                "a catch-up of \(String(format: "%.1f", catchUp * Self.deviceFactor)) s never named the step it checks again")
-    }
 
     typealias Report = (at: Duration, progress: AnalysisPipeline.Progress)
 
@@ -173,7 +176,7 @@ struct CatchUpLineTests {
         var i = catchingUp(at: position, for: report.at * deviceFactor)
         i.catchingUp(stage: stop.stage.number, completed: stop.completed, total: stop.total)
         if recheck, let now = AnalysisCardState.rechecking(i) {
-            text += " | Vorher kurz: \(now.step)" + (now.hasCount ? " \(now.completed)/\(now.total)" : "")
+            text += " | Vorher noch: \(now.step)" + (now.hasCount ? " \(now.completed)/\(now.total)" : "")
         }
         if p.stage == .places, let pass = p.mapPass, pass.checked < pass.of { text += " | Karte \(pass.checked)/\(pass.of)" }
         return text

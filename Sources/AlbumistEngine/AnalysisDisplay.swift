@@ -328,6 +328,16 @@ public struct ProgressEstimator: Sendable {
             return
         }
         defer { running = r }
+        // A step that said it began before it had a count (the places step since Z122: 0 von 0,
+        // then the photos that runs before resolved) starts measuring at its first count:
+        // counted from that 0, 39,000 photos read as resolved within a second and the finish
+        // time came 24 min too early for up to a minute (second check of Z122).
+        if r.total == 0, total > 0 {
+            r = Running(step: step, completed: completed, total: total, lastAt: now,
+                        samples: [Sample(active: .zero, completed: completed)],
+                        settledFrom: Sample(active: .zero, completed: completed), waitingForApple: appleWait)
+            return
+        }
         let previous = r.completed
         r.completed = max(r.completed, completed)
         r.total = total
@@ -1006,12 +1016,19 @@ public enum AnalysisCardState: Sendable, Equatable {
         /// The run goes on from pipeline `stage` (1…7), where the run before stopped at
         /// `completed` of `total` (`AnalysisMarker`; `nil` in markers of older versions: no count).
         public mutating func catchingUp(stage: Int, completed: Int?, total: Int?) {
-            let stages = AnalysisPipeline.Stage.allCases
-            guard stages.indices.contains(stage - 1) else { return }
-            let step = AnalysisStep(stages[stage - 1])
-            catchingUpTo = step.number
-            catchingUpAt = Position(step: step, completed: completed ?? 0, total: completed == nil ? 0 : total ?? 0)
+            guard let held = AnalysisCardState.held(stage: stage, completed: completed, total: total) else { return }
+            catchingUpTo = held.step.number
+            catchingUpAt = held
         }
+    }
+
+    /// Where the run before stopped, as the card shows it: pipeline `stage` (1…7) at `completed`
+    /// of `total` (`AnalysisMarker`; `nil` in markers of older versions: no count). Nil for a stage
+    /// this version does not know.
+    public static func held(stage: Int, completed: Int?, total: Int?) -> Position? {
+        let stages = AnalysisPipeline.Stage.allCases
+        guard stages.indices.contains(stage - 1) else { return nil }
+        return Position(step: AnalysisStep(stages[stage - 1]), completed: completed ?? 0, total: completed == nil ? 0 : total ?? 0)
     }
 
     public static let pauseShownAfter: Duration = .seconds(5)
@@ -1026,11 +1043,12 @@ public enum AnalysisCardState: Sendable, Equatable {
     /// time worked: on 50,000 photos about 0.13 % in 10 s, so nothing on the card moved while
     /// the first steps ran again (stress test with 50,000 photos, three Sundays: 13.6–14.7 s,
     /// Z122). What moves meanwhile is the step it checks again, with that step's own count
-    /// ("Vorher kurz: Reisen werden erkannt · 12.000 von 38.234 Fotos"), as the map pass does in
+    /// ("Vorher noch: Reisen werden erkannt · 12.000 von 38.234 Fotos"), as the map pass does in
     /// the places step (review of d612bc0). Its count starts with each step, together with the
     /// step's name; the count above never changes meanwhile (TestFlight run 44461253154).
-    /// Shown after `recheckShownAfter`, only while the card says "Macht da weiter" and the step
-    /// is one before the step it goes back to; nil otherwise.
+    /// Shown after `recheckShownAfter`, only while the card runs and holds where it stopped
+    /// (`catchingUp`; its title then says "Macht da weiter" or the phase of new work,
+    /// `AnalysisText.newWork`) and the step is one before the step it goes back to; nil otherwise.
     public static func rechecking(_ i: Inputs) -> Position? {
         guard case .running(_, _, _, let goingBackTo?)? = resolve(i), let now = i.position, now.step.number < goingBackTo,
               i.runningFor >= recheckShownAfter else { return nil }
@@ -1048,22 +1066,24 @@ public enum AnalysisCardState: Sendable, Equatable {
 
     public static func resolve(_ i: Inputs) -> AnalysisCardState? {
         if i.isRunning {
-            if let pausing = i.pausingFor {
-                return .pausing(i.position, longer: pausing >= pausingLongerAfter)
-            }
-            // Before the quick check too: a check that waits for Photos says so.
-            if i.photosNotResponding { return .waiting(.photos, i.position) }
-            if i.isQuickCheck { return .quickCheck(showsPause: i.runningFor >= pauseShownAfter) }
-            switch i.waiting {
-            case .thermal?: return .waiting(.cooling, i.position)
-            case .batteryLow?: return .waiting(.charging, i.position)
-            default: break
-            }
             // Catching up, the card names the step it goes back to: its count is where the run
             // stopped there, not the count of the step it re-reads ("246 von 246 Fotos" from the
             // library read beside "Gleich wieder bei Schritt 4", then "36 von 246": TestFlight
-            // run 44461253154, DeviceConditionUITests.test06).
+            // run 44461253154, DeviceConditionUITests.test06). So do Pause and the waits meanwhile,
+            // as the paused card after a restart does (`AnalysisMarker`): they said the step it was
+            // checking again, VoiceOver went from step 4 to step 2 (second check of Z122).
             let shown = i.catchingUpTo != nil ? i.catchingUpAt : i.position
+            if let pausing = i.pausingFor {
+                return .pausing(shown, longer: pausing >= pausingLongerAfter)
+            }
+            // Before the quick check too: a check that waits for Photos says so.
+            if i.photosNotResponding { return .waiting(.photos, shown) }
+            if i.isQuickCheck { return .quickCheck(showsPause: i.runningFor >= pauseShownAfter) }
+            switch i.waiting {
+            case .thermal?: return .waiting(.cooling, shown)
+            case .batteryLow?: return .waiting(.charging, shown)
+            default: break
+            }
             return .running(shown, slower: i.slower, appleWait: i.appleWait, catchingUp: i.catchingUpTo)
         }
         if i.pausedByUser { return .paused(i.pausedAt) }

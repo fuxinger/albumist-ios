@@ -14871,12 +14871,12 @@
         }
       }
     },
-    "Vorher kurz: %@" : {
+    "Vorher noch: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick check first: %@"
+            "value" : "Before that: %@"
           }
         }
       }

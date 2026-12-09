@@ -1343,6 +1343,42 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
+## Kurzbefund bei jedem roten Lauf (BAU-LISTE B2 #10, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
+
+Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs liest (das kostet Limit).
+
+- **Wo:** am Ende jedes Test- und Bau-Jobs der Schritt „Upload Kurzbefund (only when red)“ (lokale Action
+  `.github/actions/kurzbefund`, Skript `.github/scripts/kurzbefund.py`): die UI-Gruppen, „UI build“, die Kerntests auf
+  Linux und macOS in `ui.yml` und `ci.yml`, die Nachtläufe (`nightly.yml`, Thread Sanitizer in `sanitize.yml`), der
+  Härtetest (`ui-stress.yml`) und der Release-Rauchtest von TestFlight. Nicht im Upload-Job von TestFlight (dessen Logs
+  und Secrets bleiben dort) und nicht im Browser-Bau von `ci.yml` (kein Test).
+- **Wann:** nur wenn der Job schon rot ist oder abgebrochen wurde (`if: failure() || cancelled()`). Der Schritt
+  entscheidet nichts: `continue-on-error`, höchstens 3 Minuten, vor dem Hochladen der Ergebnis-Bündel; als
+  „Upload “-Schritt zählt er als Maschinerie (`earlier_attempts.py`, `flaky_history.py`) und steht in
+  `MAY_FAIL_STEPS` (`ui_evidence.py`, Z76).
+- **Was drinsteht** (höchstens rund 60 Zeilen, Englisch wie die Logs): die Art (test red, build red, no result,
+  cancelled, red without test output), die Schritte mit id, die nicht bestanden, die fehlgeschlagenen Tests mit Meldung
+  und `Datei:Zeile`, Compilerfehler, gerissene Zeitgrenzen, die Urteilszeilen der Bedienungstests, die Berichte des
+  Thread Sanitizers, ob ein Absturzbericht oder ein Hänger bis zur Frist im Log steht, die Hänger der App, bekannte
+  Texte der Maschinerie (BEFUNDE Z22) und ein paar Logzeilen um den ersten Fehler. Wo das Log jeden Test nennt (swift
+  test), dazu die Zahlen nach den Regeln der Job-Zusammenfassung (`test_summary.py`).
+- **Lesen:** `gh api repos/fuxinger/albumist-ios/check-runs/<Job-Nummer>/annotations` liefert ihn als Hinweis
+  „Kurzbefund …“; dazu das Artefakt `kurzbefund-<Job>` und die Job-Zusammenfassung. Ein UI-Lauf und ein Härtetest
+  erklären sich am Urteil: „UI verdict“ und „UI stress verdict“ fassen alle roten Jobs ihres Laufs in einem Hinweis
+  zusammen (je Job der gescheiterte Schritt und sein Kurzbefund; der Kurzbefund eines Jobs, der in einer späteren
+  Wiederholung grün wurde, fällt weg) und legen das Artefakt `kurzbefund` ab.
+- **Die Logs der Gruppen bleiben unberührt:** `ui_evidence.py` beurteilt eine UI-Gruppe und den Härtetest nach ihrem
+  Log (ein Abbruch ohne Testergebnis ist dort „kein Ergebnis“, nicht rot; „nur melden“). Eine kopierte Logzeile nach
+  den Tests könnte das ändern, und ein Hinweis steht ebenfalls im Log. Deshalb schreiben diese Jobs ihren Kurzbefund
+  nur in die Zusammenfassung und das Artefakt (`--quiet`), und das Urteil gibt den Hinweis. Jede Zeile des Textes
+  beginnt mit „#“, „-“, „|“, „`“ oder einem Leerzeichen, nie wie eine Logzeile.
+- **Test-Maschinerie:** `ui.yml` nennt das Skript und die Action, beide zählen damit zum Fingerabdruck aller Gruppen
+  (`ui_groups.harness_files`): Eine Änderung daran lässt alle Gruppen neu laufen.
+- **Tests:** `.github/scripts/tests/test_kurzbefund.py` gegen gespeicherte echte Ausgaben (rote UI-Nacht 47968584243,
+  „Failed to terminate“ 47733734432, 50.000er-Härtetest 47588972937, Kerntests auf Linux, Nachtlauf mit Zeitgrenze,
+  Compilerfehler, kein Testergebnis, die Jobliste von Lauf 48251522500) und gegen die Abläufe selbst (jeder Test-Job hat
+  den Schritt, die Gruppen leise).
+
 ## Schritte für den Besitzer (18.11.2026)
 
 1. Nach dem Zusammenführen: Security > Code scanning. Die ReDoS-Warnung schließt sich beim

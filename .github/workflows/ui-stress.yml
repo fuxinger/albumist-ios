@@ -309,6 +309,21 @@ jobs:
           args=()
           for log in build/*-log.txt; do [ -f "$log" ] && args+=(--swift-log "$log"); done
           python3 .github/scripts/test_summary.py summary --title "UI stress $STRESS_PHOTOS photos, $STRESS_MINUTES min" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed, as the artifact kurzbefund-stress; the job "UI stress verdict" annotates it.
+        # Quiet: ui_evidence.py judges this job by its log (the stress pass is a group there), so nothing goes into it
+        # (kurzbefund.py --quiet). Only in a red job, never changes its result ("Upload ": machinery).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: UI stress ${{ inputs.photos || (github.event.schedule == '40 0 * * 0' && '50000' || '10000') }} photos
+          name: stress
+          logs: build/stress-log.txt build/stress-retry-log.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
+          quiet: "true"
       - name: Keep the retry record for the run summary
         # build/flaky-stress.json (ui_tests.py): a repeat after a simulator failure and whether
         # test12 passed only on it. A TestFlight run counts it with the UI groups' records
@@ -361,3 +376,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ui_evidence.py gate --stress "${STRESS_PHOTOS}-${STRESS_MINUTES}" --stress-only
+      - name: Download the Kurzbefund of the stress pass (only when red)
+        # BAU-LISTE B2 #10: the stress job's Kurzbefund (it writes none into its own log). Never changes the verdict.
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kurzbefund-*
+          path: kurzbefunde
+      - name: Upload Kurzbefund of the run (only when red)
+        # One annotation on this job (kurzbefund.py merge, as the UI verdict).
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p kurzbefunde
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > kurzbefunde/jobs.json || true
+          python3 .github/scripts/kurzbefund.py merge --title "UI stress verdict" --jobs kurzbefunde/jobs.json \
+            --out kurzbefund-out/run kurzbefunde/kurzbefund-*
+      - name: Upload the Kurzbefund of the run as an artifact (only when red)
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kurzbefund
+          path: kurzbefund-out/run
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true

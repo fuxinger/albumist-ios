@@ -140,7 +140,7 @@ TEST_STEP = "Run UI tests"
 # The steps of a group job (ui.yml: ui, ui-late, ui-replace) that may fail without failing it: continue-on-error, and the
 # retry record has its second try (test_ui_evidence.py compares them with ui.yml). Z76 does not count them (other_failed).
 MAY_FAIL_STEPS = frozenset({"Upload video of the sorting show", "Upload test output",
-                            "Keep the retry record for the run summary"})
+                            "Keep the retry record for the run summary", "Upload Kurzbefund (only when red)"})
 # The stress pass (ui-stress.yml; the owner's decision of 20.11.2026, 17:20: it runs once before
 # the merge and TestFlight takes its green by content). Its job carries the evidence key like a
 # group job, as the pseudo group "stress-<photos>-<minutes>": the app fingerprint and a stress

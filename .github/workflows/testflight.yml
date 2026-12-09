@@ -513,6 +513,21 @@ jobs:
           args=()
           for log in build/*-log.txt; do [ -f "$log" ] && args+=(--swift-log "$log"); done
           python3 .github/scripts/test_summary.py summary --title "Release build smoke test" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed, as an annotation (one REST call: check-runs/{job id}/annotations) and the
+        # artifact kurzbefund-release-smoke. Its log is no evidence (ui_evidence.py reads the groups and the stress
+        # pass only). Only in a red job, never changes its result ("Upload ": machinery); before the result bundles.
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Release build smoke test (UI)
+          name: release-smoke
+          logs: build-log.txt build/release-smoke-log.txt build/release-smoke-retry-log.txt
+          no-result: build/no-test-result
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

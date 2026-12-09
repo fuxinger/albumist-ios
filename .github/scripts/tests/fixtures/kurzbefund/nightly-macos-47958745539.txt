@@ -1,0 +1,21 @@
+✔ Test turnedOnLaterTheOlderPhotosGetLabelsOnlyOnce() passed after 216.121 seconds.
+✔ Test photosTakenInTheZoneOfTheIPhoneKeepTheirSuggestions() passed after 216.188 seconds.
+✔ Test geocodingStopsAfterConsentIsRevoked() passed after 216.712 seconds.
+P1-15-TRIAL-YEAR device Europe/Berlin, Nur 2026: Auckland 31.12.2025 22:00 false, Auckland 1.1.2026 00:30 true, New York 31.12.2026 22:00 true, New York 1.1.2027 00:30 false
+TIMING_LIMIT_FAILED labels later: 10.277348416 seconds over 10.0 seconds at AlbumistEngineTests/LabelsLaterTests.swift:269
+✘ Test pausedWhileAddingLabelsGoesOnWhereItStopped() recorded an issue at LabelsLaterTests.swift:269:9: Expectation failed: TimingLimit.holds(clock.now - start, under: .seconds(10), "labels later")
+↳ TimingLimit.holds(clock.now - start, under: .seconds(10), "labels later") → false
+↳   clock.now - start → 10.277348416 seconds
+↳     _low → 10277348416000000000
+↳     _high → 0
+↳   .seconds(10) → 10.0 seconds
+↳     _low → 10000000000000000000
+↳     _high → 0
+✘ Test pausedWhileAddingLabelsGoesOnWhereItStopped() failed after 217.759 seconds with 1 issue.
+↳ /// Pause in the middle of giving labels: stops within a photo per lane, the count goes on
+↳ /// from where it was (never back), and the rest follows in the next run.
+✘ Suite "Labels turned on later" failed after 217.811 seconds with 1 issue.
+✔ Test uninterruptedFullRun() passed after 382.083 seconds.
+✔ Suite "Full simulated run: what the analysis card shows" passed after 382.090 seconds.
+✘ Test run with 673 tests in 101 suites failed after 382.091 seconds with 1 issue.
+◇ Test run started.

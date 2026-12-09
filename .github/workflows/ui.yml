@@ -453,6 +453,19 @@ jobs:
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py core-linux.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed, as an annotation and the artifact kurzbefund-ui-core-linux (the verdict puts
+        # it together with the groups'). Only in a red job, never changes its result ("Upload ": machinery).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Core tests (Linux)
+          name: ui-core-linux
+          logs: core-linux.log
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
 
   core-macos:
     # The macOS core tests and the app's own unit tests (AlbumistTests, StoreKit included) with
@@ -675,6 +688,19 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > build/app-tests.json 2>/dev/null || true
           python3 .github/scripts/test_summary.py summary --title "Core and app tests hard (macOS)" \
             --swift-log build/core-macos.log --xcresult-json build/app-tests.json >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10, as in core-linux. Its log is no evidence (ui_evidence.py judges core-macos by its steps).
+        # Before the result bundles of "Upload logs".
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Core and app tests hard (macOS)
+          name: ui-core-macos
+          logs: build-log.txt build/core-macos.log screen-images-de.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -749,6 +775,18 @@ jobs:
           retention-days: 3
           compression-level: 0
           overwrite: true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: the compile errors of a red build, as an annotation and the artifact kurzbefund-ui-build.
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: UI build
+          name: ui-build
+          logs: build-log.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
 
   build-started:
     # The groups boot their simulators while the UI build runs (BAU-LISTE B3, A103 Nr. 6, 2.12.2026):
@@ -957,6 +995,23 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
           overwrite: true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed in this group, as the artifact kurzbefund-ui-<group>; the verdict puts the
+        # groups' together into one annotation. Quiet: ui_evidence.py judges this job by its log, so nothing goes
+        # into it (.github/actions/kurzbefund, kurzbefund.py --quiet). Only in a red job, never changes its result
+        # ("Upload ": machinery); seconds, before the result bundles (up to 15 min).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: UI ${{ matrix.title }}
+          name: ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}
+          logs: build/ui-tests-out.txt
+          no-result: build/no-test-result
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
+          quiet: "true"
       - name: Upload results
         # Crash logs, screens and attachments of a failed test are in the result bundles.
         # At most 15 min (Z24, 30.11.: in PR #49's run 46358257049 the accessibility group's upload
@@ -1147,6 +1202,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Plan ran
+        id: plan_ran
         # A Dependabot pull request has no plan: its verdict comes from the UI run by hand.
         env:
           PLAN: ${{ needs.plan.result }}
@@ -1156,6 +1212,7 @@ jobs:
           why="red Linux checks of this commit, see the plan job (A71); Dependabot: start the UI run by hand"
           [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged ($why)"; exit 1; }
       - name: macOS core tests with hard time limits
+        id: core_macos
         # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
         # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second
         # review 27.11.): from attempt 2 on, earlier_attempts.py reads that job in every earlier
@@ -1190,6 +1247,7 @@ jobs:
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"
       - name: Documentation only (no Mac job)
+        id: docs_only
         # Rebuild stage S7 (30.11.2026): the plan found a pull request with documentation only and
         # the same app and test code as its base (step "Documentation only?"). Nothing a Mac
         # tests changed, so no group is checked; the Linux core tests below still are (they read
@@ -1197,6 +1255,7 @@ jobs:
         if: ${{ needs.plan.outputs.docs_only == 'true' }}
         run: echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
       - name: Core tests (Linux) green
+        id: core_linux
         # The UI build no longer waits for them (27.11.); every verdict does, also when no group
         # had to run (greens of a commit with red core tests must not make a later run green).
         env:
@@ -1205,6 +1264,7 @@ jobs:
           echo "core-linux: $CORE_LINUX"
           [ "$CORE_LINUX" = success ] || { echo "::error title=Core tests (Linux)::$CORE_LINUX, not green"; exit 1; }
       - name: Smoke test green (draft)
+        id: smoke
         # Stage 1 (26.11.2026): a draft runs only the smoke test; the merge check is the full run
         # that starts when the pull request is marked ready for review.
         if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.plan.outputs.docs_only != 'true' }}
@@ -1225,6 +1285,7 @@ jobs:
           path: kept-logs
       - name: UI groups green for this app and test code
         if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.plan.outputs.docs_only != 'true' }}
+        id: groups
         env:
           GH_TOKEN: ${{ github.token }}
           UI_KEPT_LOGS: kept-logs
@@ -1232,6 +1293,7 @@ jobs:
         # this run, or reused for exactly its key with no red (A75).
         run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library} ${UI_LATE:+--core}
       - name: Merge content same as this commit
+        id: merge_content
         # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,
         # 26.11.2026) tests the merge commit itself (refs/pull/N/merge), so its content is the
         # merge's at run time; "Require branches to be up to date" covers a later change of main.
@@ -1243,6 +1305,42 @@ jobs:
         # Also after a red gate, so both reasons show at once.
         if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.quick && github.ref != 'refs/heads/main' }}
         run: python3 .github/scripts/ui_evidence.py merge-content --base origin/main
+      - name: Download the Kurzbefunde of the run (only when red)
+        # BAU-LISTE B2 #10: the Kurzbefunde of this run's red jobs (artifacts kurzbefund-*: the groups, the UI build,
+        # the core jobs). After every step that judges; only when one of them is red; never changes the verdict.
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kurzbefund-*
+          path: kurzbefunde
+      - name: Upload Kurzbefund of the run (only when red)
+        # One annotation on this job says why the run is red (kurzbefund.py merge): each red job of the run with the
+        # step that failed and its Kurzbefund, a Kurzbefund of a job that is green by now (a later attempt) left out.
+        # A thread reads it with one call: GET /repos/{repo}/check-runs/{this job's id}/annotations.
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT_STEPS: ${{ toJSON(steps) }}
+        run: |
+          mkdir -p kurzbefunde
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > kurzbefunde/jobs.json || true
+          python3 .github/scripts/kurzbefund.py merge --title "UI verdict" --jobs kurzbefunde/jobs.json --steps "$VERDICT_STEPS" \
+            --out kurzbefund-out/run kurzbefunde/kurzbefund-*
+      - name: Upload the Kurzbefund of the run as an artifact (only when red)
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kurzbefund
+          path: kurzbefund-out/run
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true
 
   summary:
     name: UI summary (retries and flaky tests)

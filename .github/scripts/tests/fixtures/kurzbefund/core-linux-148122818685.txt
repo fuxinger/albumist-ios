@@ -1,0 +1,45 @@
+2026-12-09T07:31:44.3524725Z ◇ Test case passing 1 argument seed → 36 to randomSequencesKeepThePromises(seed:) started.
+2026-12-09T07:31:44.3526538Z ◇ Test case passing 1 argument seed → 37 to randomSequencesKeepThePromises(seed:) started.
+2026-12-09T07:31:44.3527361Z ◇ Test case passing 1 argument seed → 38 to randomSequencesKeepThePromises(seed:) started.
+2026-12-09T07:31:44.3528162Z ◇ Test case passing 1 argument seed → 39 to randomSequencesKeepThePromises(seed:) started.
+2026-12-09T07:31:44.3529407Z ✘ Test theLargeAtlasIsTappedBetweenTheBars() recorded an issue at UITestHelperSourceTests.swift:251:9: Expectation failed: step.contains("visibleMiddle(of: atlas.frame")
+2026-12-09T07:31:44.3530418Z ↳ the atlas entry is tapped at its own middle again
+2026-12-09T07:31:44.3530925Z ↳ step.contains("visibleMiddle(of: atlas.frame") → false
+2026-12-09T07:31:44.3531383Z ↳   step → "timed("map", limit: 15, {
+2026-12-09T07:31:44.3531721Z                 guard found else { return }
+2026-12-09T07:31:44.3532088Z                 UITestScreens.Cards.reach(atlas, in: app)
+2026-12-09T07:31:44.3532555Z                 let point = UITestScreens.Cards.tapVisible(atlas, in: app)
+2026-12-09T07:31:44.3533074Z                 let band = UITestScreens.Cards.visibleBand(app)
+2026-12-09T07:31:44.3533804Z                 print("UI_FACT large atlas entry at the tap: frame \(UITestScreens.Cards.frameIfThere(atlas) ?? .zero), page between y "
+2026-12-09T07:31:44.3534759Z                       + "\(Int(band.top)) and \(Int(band.bottom)), " + (point.map { "tap at y \(Int($0.y))" } ?? "not on the page: no tap"))
+2026-12-09T07:31:44.3535357Z             }, until: { worldMap.exists })
+2026-12-09T07:31:44.3535976Z             // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
+2026-12-09T07:31:44.3556600Z             // "atlas" stays the time from the tap to the atlas (second review of A43).
+2026-12-09T07:31:44.3557376Z             let countryList = app.buttons["worldmap.countryList"]
+2026-12-09T07:31:44.3558095Z             timed("map sheet", limit: 15, {}, until: { countryList.exists })
+2026-12-09T07:31:44.3558675Z             shot("25a-large-ma"
+2026-12-09T07:31:44.3559886Z ◇ Test case passing 2 arguments german → "Nichts geändert", english → "Nothing changed" to theWordsOfNothingAreInTheCatalog(german:english:) started.
+2026-12-09T07:31:44.3561456Z ◇ Test case passing 2 arguments german → "Nichts entfernt", english → "Nothing removed" to theWordsOfNothingAreInTheCatalog(german:english:) started.
+2026-12-09T07:31:44.3563262Z ✘ Test theLargeAtlasIsTappedBetweenTheBars() recorded an issue at UITestHelperSourceTests.swift:254:26: Expectation failed: AppSource.body(of: "static func visibleMiddle(", in: source)
+2026-12-09T07:31:44.3564587Z ↳ AppSource.body(of: "static func visibleMiddle(", in: source) → nil
+2026-12-09T07:31:44.3565204Z ↳   source → "import XCTest
+2026-12-09T07:31:44.4160105Z             // boot), and the 20 s for the tap ran out on the launch screen. Wait for the tab bar
+2026-12-09T07:31:44.4160693Z             // first, as long as a slow Mac needs, and say how long it took.
+2026-12-09T07:31:44.4161308Z             // The process state needs no look at the screen; a look before the app's accessibility
+2026-12-09T07:31:44.4162065Z             // server is up failed test01 in UI run 45552393361 (kAXErrorServerNotFound, load over 300).
+2026-12-09T07:31:44.4162650Z             let settings = app.buttons["Einstellungen"]
+2026-12-09T07:31:44.4163025Z             let asked = Date()
+2026-12-09T07:31:52.3833517Z ✔ Test theWordsOfNothingAreInTheCatalog(german:english:) with 2 test cases passed after 32.801 seconds.
+2026-12-09T07:31:52.3834543Z ✔ Test aRemovalThatKeptItsAlbumSaysWhichPhotosItTookOut() passed after 32.801 seconds.
+2026-12-09T07:31:52.3835650Z ✘ Test theLargeAtlasIsTappedBetweenTheBars() failed after 32.803 seconds with 2 issues.
+2026-12-09T07:31:52.3836615Z ↳ /// The large library's atlas entry is the last card of a long start page: `reach` swipes it
+2026-12-09T07:31:52.3837492Z ↳ /// to the end of the page, its top under the bar "Vorschläge" (frame y 9), and a tap at its
+2026-12-09T07:31:52.3838381Z ↳ /// middle (y 116) met the bar's lower edge. The nightly runs 46134025743 and 46251085401 (A41)
+2026-12-09T07:31:52.4180086Z ✔ Suite "Free films in random sequences (B8)" passed after 32.947 seconds.
+2026-12-09T07:31:52.4180293Z ✔ Suite "History line" passed after 32.947 seconds.
+2026-12-09T07:31:52.4180540Z ✘ Suite "UI test helpers" failed after 32.947 seconds with 2 issues.
+2026-12-09T07:31:52.4180954Z ↳ /// The UI tests' own helpers, read as source: they build only on a Mac. Each test here comes
+2026-12-09T07:31:56.1069510Z ✔ Test atlasFillsNoSliverOfRussiaRoundTheCrimea() passed after 34.273 seconds.
+2026-12-09T07:31:56.1069886Z ✔ Suite "Disputed areas" passed after 36.590 seconds.
+2026-12-09T07:31:56.1070262Z ✘ Test run with 2130 tests in 253 suites failed after 36.597 seconds with 2 issues.
+2026-12-09T07:31:56.1070591Z Note: Some test targets reported failures:

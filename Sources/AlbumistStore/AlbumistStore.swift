@@ -5,8 +5,8 @@ import AlbumistCore
 /// data or copies of originals (prompt §13). All access is serialized by this actor.
 public actor AlbumistStore: PlanJournal {
     let db: SQLiteDatabase
-    private let encoder: JSONEncoder
-    private let decoder: JSONDecoder
+    let encoder: JSONEncoder
+    let decoder: JSONDecoder
     public private(set) var hasFullTextSearch = false
     /// Counts the writes that can change a photo's place or its location (`setPlace`,
     /// `upsertAssets`, `removeAssets`, `resetAnalysis`): what is worked out from the places of
@@ -52,8 +52,6 @@ public actor AlbumistStore: PlanJournal {
 
     // MARK: - Helpers
 
-    /// Copies of the safety data taken so far (orders them for `SafetyBackupWriter`).
-    var backupSequence = 0
     /// What the database holds of each plan saved by this store: the next save of that plan
     /// writes only what differs (see `insertPlan`).
     var journalCache: [AlbumistID: JournalEntry] = [:]

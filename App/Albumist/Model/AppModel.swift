@@ -710,9 +710,9 @@ final class AppModel {
     @ObservationIgnored private var previewPicks = PreviewPicks()
 
     private enum Key {
-        static let settings = "user.settings"
-        static let decisions = "user.decisions"
-        static let titles = "user.titles"
+        static let settings = StartValues.key(.settings)
+        static let decisions = StartValues.key(.decisions)
+        static let titles = StartValues.key(.titles)
         static let onboardingDone = "onboarding.done"
         /// Plans that started and whose results are not stored yet (finished at the next launch).
         static let pendingFinalization = AlbumistStore.pendingFinalizationKey
@@ -762,6 +762,11 @@ final class AppModel {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        // Every start checks the copy anew (also after "Neu aufbauen"): until then it is not written.
+        restoreChecked = false
+        restoreFailed = nil
+        libraryRestoreWaits = false
+        analysisAfterRestore = nil
         // Each step's end in the UI test's watch file (`MainThreadWatch.noteLoadStep`).
         let step = MainThreadWatch.shared.noteLoadStep
         step("begin")
@@ -799,6 +804,10 @@ final class AppModel {
             await restoreFromBackupIfNeeded(store)
             step("restore")
             lastSafetyBackup = Self.safetyBackupDate()
+            // A value of the user's this build cannot read is set aside unchanged before anything
+            // reads it: it never ends the start, and "Neu aufbauen" never brings it back as it was
+            // (audit 9.12.2026, N-03, BX149).
+            try await setAsideUnreadableValues(store)
             do {
                 // Fields added by an update come from the defaults (plugin review 15.11., K3).
                 settings = try await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings()) ?? OrganizationSettings()
@@ -925,9 +934,16 @@ final class AppModel {
     }
 
     struct BackupRestore: Equatable {
-        /// When the copy was made.
+        /// When the copy was made (when it was set aside, for a copy that could not be read).
         var date: Date
         var albums: Albums
+        /// Something came back at this start.
+        var restored = true
+        /// What did not come back yet (`SafetyBackupRestore.failed`): the card says so and offers
+        /// "Erneut versuchen" instead of "OK" (audit 9.12.2026, PRIV-14).
+        var notYet: SafetyBackupRestore.Failure?
+        /// The copy could not be read and was set aside unchanged; the app starts without it.
+        var setAside = false
 
         enum Albums: Equatable {
             /// The copy had no album records or history.
@@ -940,19 +956,25 @@ final class AppModel {
             case waiting
         }
 
-        /// The card after a restore at launch: shown when something came back, or still shown
-        /// from earlier in this start (album records that waited for photo access and followed).
-        /// What became of album records and history replaces what the card said before.
+        /// The card after a restore at launch or a new try: shown when something came back, when
+        /// something did not come back yet, or when the copy was set aside; still shown from earlier
+        /// in this start (album records that waited for photo access and followed). What became of
+        /// album records and history replaces what the card said before, and so does what is still
+        /// missing: a try that brought everything in turns "noch nicht" into "zurückgeholt".
         static func after(_ outcome: SafetyBackupRestore, date: Date, previous: BackupRestore?) -> BackupRestore? {
-            guard outcome.restored || previous != nil else { return previous }
-            var albums = previous?.albums ?? .noAlbums
+            if outcome.setAside != nil { return BackupRestore(date: date, albums: .noAlbums, restored: false, setAside: true) }
+            var card = previous ?? BackupRestore(date: date, albums: .noAlbums, restored: false)
+            card.date = date
+            card.restored = card.restored || outcome.restored
             switch outcome.albums {
-            case .included?: albums = .included
-            case .otherLibrary?: albums = .otherLibrary
-            case .waiting?: albums = .waiting
+            case .included?: card.albums = .included
+            case .otherLibrary?: card.albums = .otherLibrary
+            case .waiting?: card.albums = .waiting
             case nil: break
             }
-            return BackupRestore(date: date, albums: albums)
+            card.notYet = outcome.failed
+            guard card.restored || card.notYet != nil || card.setAside else { return nil }
+            return card
         }
     }
     @ObservationIgnored private var safetyBackupTask: Task<Void, Never>?
@@ -996,8 +1018,12 @@ final class AppModel {
     }
 
     private func writeSafetyBackup() async {
-        // While album records of the copy still wait for photo access, the copy stays as it is.
-        guard let store, UITestSupport.allowsSafetyBackup, pendingLibraryRestore == nil,
+        // Only once this start checked the copy, never from a start that failed, and not while what
+        // the copy holds did not come back (audit 9.12.2026, N-03, N-04, PRIV-14). The database's own
+        // mark (`AlbumistStore.OpenRestore`) holds the copy as well, also while album records of the
+        // copy wait for photo access and in a later start: the snapshot is refused then.
+        guard let store, UITestSupport.allowsSafetyBackup,
+              SafetyBackupWriter.mayWrite(startChecked: restoreChecked, startFailed: startFailed, restoreFailed: restoreFailed != nil),
               let snapshot = try? await store.safetyBackupSnapshot(), let url = try? Self.safetyBackupURL() else { return }
         // Nothing decided yet and no earlier copy: nothing to keep.
         if snapshot.backup.isEmpty && !FileManager.default.fileExists(atPath: url.path) { return }
@@ -1013,40 +1039,161 @@ final class AppModel {
     }
     @ObservationIgnored private var safetyBackupWriter: SafetyBackupWriter?
 
-    /// Album records and history from the copy that still wait for photo access (to check
-    /// that the copy belongs to this library). While they wait, the copy is not overwritten.
-    @ObservationIgnored private var pendingLibraryRestore: SafetyBackup?
+    /// This start checked the copy (`restoreFromBackupIfNeeded`). Before that the copy is never
+    /// written: a database opened a moment ago may still wait for what the copy holds (audit
+    /// 9.12.2026, N-04: going to the background right after the database opened).
+    @ObservationIgnored private var restoreChecked = false
+    /// What of the copy did not come back (`SafetyBackupRestore.failed`): no run starts and the copy
+    /// is not written until a new try brings it, at each return to the app and with "Erneut
+    /// versuchen" on the card (audit 9.12.2026, PRIV-14). Set only from the outcome of a try, never
+    /// before its awaits (N-07).
+    @ObservationIgnored private(set) var restoreFailed: SafetyBackupRestore.Failure?
+    /// Album records and history of the copy wait for photo access (`SafetyBackupRestore.Albums.waiting`).
+    /// The database marks them as open, so the copy keeps them, also for a later start.
+    @ObservationIgnored private var libraryRestoreWaits = false
+    /// An analysis asked for while what of the copy did not come back held every run: it starts once
+    /// everything is in, with what was asked for (`startAnalysisAfterRestore`).
+    @ObservationIgnored private var analysisAfterRestore: QueuedAnalysis?
+    /// A new try is running: a tap or a return to the app meanwhile starts no second one.
+    private(set) var restoreRetrying = false
 
-    /// Restores the copy into a database without decisions (rebuilt after damage, or a new
-    /// install from an iPhone backup). The decisions come back at once; album records and
-    /// history only when the copy belongs to this library, which needs photo access to check.
-    /// Returns true when something was restored.
+    /// The start ended on the error screen: the copy is never written from there (N-03).
+    private var startFailed: Bool {
+        if case .failed = phase { return true }
+        return false
+    }
+
+    /// Restores the copy into a database that lacks what it holds (rebuilt after damage, a new
+    /// install from an iPhone backup, or a start whose restore did not get through). The decisions
+    /// come back at once; album records and history only when the copy belongs to this library,
+    /// which needs photo access to check. The rules are `SafetyBackup.restoreAtLaunch`
+    /// (AlbumistStore, tested on Linux: RebuildRestoreTests, SafetyBackupRestoreFailureTests).
     @discardableResult
-    private func restoreFromBackupIfNeeded(_ store: AlbumistStore) async -> Bool {
-        pendingLibraryRestore = nil
-        guard UITestSupport.allowsSafetyBackup, let url = try? Self.safetyBackupURL(),
-              let backup = try? SafetyBackup.read(from: url), !backup.isEmpty else { return false }
-        // The order of what comes back is `SafetyBackup.restoreAtLaunch` (AlbumistStore, tested on
-        // Linux: RebuildRestoreTests); the photo access is asked only when album records wait.
-        let outcome = await backup.restoreAtLaunch(into: store) { await self.belongsToThisLibrary(backup) }
-        switch outcome.albums {
-        case .otherLibrary?:
-            // Another library (new iPhone with new album identifiers): the old album
-            // records would read as "deleted by you". The copy is renewed without them.
+    private func restoreFromBackupIfNeeded(_ store: AlbumistStore) async -> SafetyBackupRestore {
+        guard UITestSupport.allowsSafetyBackup, let url = try? Self.safetyBackupURL() else {
+            // Without a place for the copy nothing can be read or written.
+            restoreChecked = true
+            return SafetyBackupRestore()
+        }
+        let outcome = await SafetyBackup.restoreAtLaunch(from: url, into: store) { backup in await self.belongsToThisLibrary(backup) }
+        // Set only now, from the outcome: nothing between the start of the try and its end changes
+        // whether the copy may be written (N-07).
+        restoreChecked = true
+        restoreFailed = outcome.failed
+        libraryRestoreWaits = outcome.albums == .waiting
+        if outcome.albums == .otherLibrary {
+            // Another library (new iPhone with new album identifiers): the old album records
+            // would read as "deleted by you". The copy is renewed without them.
             saveSafetyBackup(immediately: true)
-        case .waiting?:
-            pendingLibraryRestore = backup
-        case .included?, nil:
-            break
         }
         // What the overview's card says (AppModelRestoreCardTests).
-        restoredFromBackup = BackupRestore.after(outcome, date: backup.createdAt, previous: restoredFromBackup)
-        return outcome.restored
+        restoredFromBackup = BackupRestore.after(outcome, date: outcome.copyDate ?? Date(), previous: restoredFromBackup)
+        return outcome
     }
 
     /// "OK" on the card "Entscheidungen zurückgeholt": it goes and does not come back at this start.
     func dismissRestoredFromBackup() {
         restoredFromBackup = nil
+    }
+
+    /// "Erneut versuchen" on the card, and a run the user asks for while what of the copy did not
+    /// come back holds it: a new try; once everything is in, the run held meanwhile starts. When it
+    /// did not work again, the card stays and a message says so. While a try runs (a return to the
+    /// app), its outcome counts: no second try, and no message before it ended.
+    func retryRestore() async {
+        guard let failed = restoreFailed, !restoreRetrying else { return }
+        await restoreAgain()
+        guard restoreFailed != nil else { return }
+        message = .failure(failed == .decisions
+            ? String(localized: "Deine Entscheidungen ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal.")
+            : String(localized: "Die Alben von Albumist und der Verlauf ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal."))
+    }
+
+    /// A new try at what of the copy is still missing (`retryRestore`, a return to the app, the photo
+    /// access granted or widened). What came back is read as a start reads it, and the run held
+    /// meanwhile starts.
+    private func restoreAgain() async {
+        switch phase {
+        case .loading, .failed: return
+        case .onboarding, .noAccess, .ready: break
+        }
+        guard let store, !restoreRetrying else { return }
+        restoreRetrying = true
+        defer { restoreRetrying = false }
+        let outcome = await restoreFromBackupIfNeeded(store)
+        if outcome.restored { await reloadRestoredState(store) }
+        startAnalysisAfterRestore()
+    }
+
+    /// A run asked for while what of the copy did not come back holds every run (PRIV-14) waits for
+    /// it, as one with any asked for before (as during a change in "Dein Zuhause": one the user asked
+    /// for keeps what it gets). One the user asks for tries the restore again at once.
+    private func holdUntilRestored(scope: OrganizationScope?, mode: AnalysisPipeline.Mode, cause: AnalysisStartCause) {
+        let queued = analysisAfterRestore
+        analysisAfterRestore = QueuedAnalysis(scope: scope ?? queued?.scope,
+                                              mode: mode == .incremental ? (queued?.mode ?? mode) : mode,
+                                              cause: cause.joined(with: queued?.cause))
+        if cause.isUserInitiated { Task { await retryRestore() } }
+    }
+
+    /// Everything of the copy is in: the run held meanwhile starts, with what was asked for.
+    private func startAnalysisAfterRestore() {
+        guard restoreFailed == nil, let queued = analysisAfterRestore else { return }
+        analysisAfterRestore = nil
+        startAnalysis(scope: queued.scope, mode: queued.mode, cause: queued.cause)
+    }
+
+    /// What a try brought back, read as a start reads it: the user's values (unreadable ones set
+    /// aside first), the plans of the copy that ran but were not finished then, the overview.
+    private func reloadRestoredState(_ store: AlbumistStore) async {
+        do {
+            try await setAsideUnreadableValues(store)
+        } catch {
+            // The database could not be asked: each read below keeps what the app holds.
+        }
+        settings = (try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? settings
+        decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
+        userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
+        await pipeline?.update(settings: settings)
+        tripCorrections = (try? await pipeline?.tripCorrections()) ?? tripCorrections
+        recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? recurringPlaces
+        homeSettings = (try? await pipeline?.homeSettings()) ?? homeSettings
+        analysisScope = (try? await pipeline?.storedScope()) ?? analysisScope
+        // Plans of the copy that ran but were not finished then are finished now (audit 2, 3.1),
+        // before the album check in `refreshDerived` compares (plugin review W2).
+        await finishPendingFinalizations()
+        await refreshDerived()
+        interruptedPlan = try? await store.openInterruptedPlan()
+        saveSafetyBackup()
+    }
+
+    /// Sets aside, unchanged, each value of the user's this build cannot read (`StartValues`) and
+    /// says which; the app goes on without it.
+    private func setAsideUnreadableValues(_ store: AlbumistStore) async throws {
+        let setAside = try await StartValues.setAsideUnreadable(in: store)
+        guard !setAside.isEmpty else { return }
+        message = Self.setAsideMessage(setAside)
+    }
+
+    /// What the app says after values were set aside (`setAsideUnreadableValues`).
+    static func setAsideMessage(_ values: [StartValues.Value]) -> AppMessage {
+        let names = values.map { value -> String in
+            switch value {
+            case .settings: String(localized: "deine Einstellungen")
+            case .decisions: String(localized: "deine Entscheidungen zu Vorschlägen")
+            case .titles: String(localized: "deine eigenen Namen für Vorschläge")
+            case .tripCorrections: String(localized: "deine Änderungen an Reisen")
+            case .recurringPlaces: String(localized: "deine Antworten zu Orten, an denen du öfter bist")
+            case .home: String(localized: "deine Angaben zu „Dein Zuhause“")
+            case .scope: String(localized: "die Auswahl der Fotos für die Analyse")
+            }
+        }
+        let list = names.formatted(.list(type: .and))
+        return AppMessage(title: String(localized: "Nicht alles lesbar"), text: String(localized: """
+            Albumist konnte \(list) nicht lesen, zum Beispiel nach dem Wechsel auf eine ältere Version. \
+            Was sich nicht lesen ließ, ist unverändert aufbewahrt; Albumist arbeitet ohne es weiter. \
+            Deine Fotos und Alben in Fotos bleiben, wie sie sind.
+            """))
     }
 
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide
@@ -1063,21 +1210,8 @@ final class AppModel {
     /// After the photo access was granted or widened: album records waiting in the copy
     /// come back now if they belong to this library.
     private func restoreWaitingLibraryState() async {
-        guard pendingLibraryRestore != nil, access.canRead, let store else { return }
-        guard await restoreFromBackupIfNeeded(store) else {
-            // Another library: the card already says so; the copy was renewed.
-            return
-        }
-        settings = (try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? settings
-        decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
-        userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
-        await pipeline?.update(settings: settings)
-        // Plans of the copy that ran but were not finished then are finished now (audit 2, 3.1),
-        // before the album check in `refreshDerived` compares (plugin review W2).
-        await finishPendingFinalizations()
-        await refreshDerived()
-        interruptedPlan = try? await store.openInterruptedPlan()
-        saveSafetyBackup()
+        guard libraryRestoreWaits, access.canRead else { return }
+        await restoreAgain()
     }
 
     /// Off the main thread (it creates and marks the folder; `load`).
@@ -1293,6 +1427,13 @@ final class AppModel {
         // A run slipped in between storing the user's change and this start (a change in Photos,
         // a retry): one more run follows it, so the change is always applied.
         if cause.asksForARunAfter(running: analysis.isRunning) { changeAfterRun = true }
+        // What of the copy did not come back holds every run (audit 9.12.2026, PRIV-14): a run
+        // would make suggestions without the user's decisions, or without Albumist's own albums.
+        // The run waits; one the user asks for tries the restore again (`holdUntilRestored`).
+        if restoreFailed != nil {
+            holdUntilRestored(scope: scope, mode: mode, cause: cause)
+            return
+        }
         guard !analysis.isRunning, !analysisResetting, let pipeline else { return }
         // Paused by the user (`AnalysisStartCause`): a tap goes on ("Fortsetzen", "Analyse neu
         // aufbauen", another part of the library), and so does a change of the user's that needs
@@ -1930,8 +2071,17 @@ final class AppModel {
         // now: Photos could not answer it meanwhile (second review of the PhotoKit limits, 3).
         PhotoKitLibrary.deadline.cameBack()
         // Back from the Settings app on the "Kein Zugriff" screen: the access may be back (W4).
+        // What of the copy did not come back is tried again at each return to the app (PRIV-14),
+        // from there too; the run it holds starts once everything is in.
         if phase == .noAccess {
-            Task { await refreshAccess() }
+            Task {
+                await refreshAccess()
+                if restoreFailed != nil { await restoreAgain() }
+            }
+            return
+        }
+        if restoreFailed != nil {
+            Task { await restoreAgain() }
             return
         }
         if analysis.isRunning {
@@ -3540,11 +3690,15 @@ final class AppModel {
         lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
         lines.append("image loads \(ImageLoadStats.summary)")
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids
-        lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(pendingLibraryRestore != nil)")
+        lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(libraryRestoreWaits), "
+                     + "restore not done \(restoreFailed.map { "\($0)" } ?? "no")")
         if let store {
             let overrides = (try? await store.overrides().count) ?? -1
             let rules = (try? await store.currentRules().count) ?? -1
             lines.append("managed albums \(managedAlbums.count), overrides \(overrides), rules \(rules)")
+            // Values of the user's set aside unreadable (`StartValues`): how many, never what.
+            let setAside = (try? await store.setAsideValueKeys().count) ?? -1
+            if setAside != 0 { lines.append("values set aside unreadable \(setAside)") }
             lines.append("")
             if let interrupted = interruptedPlan { lines.append("interrupted: " + PlanDiagnostics.describe(interrupted)) }
             let plans = (try? await store.planHistory(limit: 20)) ?? []

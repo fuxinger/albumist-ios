@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AlbumistCore
 import AlbumistEngine
+import AlbumistStore
 import AlbumistTestSupport
 @testable import Albumist
 
@@ -27,6 +28,12 @@ enum ScreenFixture {
         Trip(title: "København 2025", code: "DK", city: "København", latitude: 55.6761, longitude: 12.5683, year: 2025, month: 8, photos: 12),
         Trip(title: "Dolomiti 2025", code: "IT", city: "Cortina", latitude: 46.5405, longitude: 11.893, year: 2025, month: 2, photos: 14),
     ]
+
+    /// The card on the start page while the decisions of the copy did not come back yet, with
+    /// "Erneut versuchen" (audit 9.12.2026, PRIV-14); its other states differ only in their words
+    /// (RestoreCardWordsTests, SafetyBackupWiringTests).
+    static let restoreNotYet = AppModel.BackupRestore(date: Date(timeIntervalSince1970: 1_790_000_000), albums: .noAlbums,
+                                                      restored: false, notYet: .decisions)
 
     /// The model of the main screens: analysed, with the trips' suggestions open.
     static func model() -> AppModel {

@@ -495,6 +495,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 9.12. Sicherung der Entscheidungen (Prüfung 9.12.): Klappt das Zurückholen aus der Sicherung nicht, zum Beispiel bei
+  vollem Speicher, bleibt die Sicherung unverändert, bis ein späterer Versuch alles zurückgeholt hat, auch über
+  Neustarts und „Neu aufbauen“. Bis dahin wartet die Analyse; die Karte in der Übersicht sagt es und bietet „Erneut
+  versuchen“, Albumist versucht es auch bei jeder Rückkehr in die App. Die Sicherung wird erst geschrieben, wenn der
+  Start sie geprüft hat, nie aus „Start gescheitert“. Eine Sicherung, die diese Version nicht lesen kann, und Werte,
+  die sie nicht lesen kann, werden unverändert beiseitegelegt, statt den Start zu beenden; die Übersicht sagt es.
 - 4.12. Karte (Fuchs' iPhone): Das Blatt „Deine Reisen“ lässt sich bis auf den Rand herunterziehen, ein Tipp auf
   eine Stecknadel holt es wieder hoch. „Deine Welt“ und Gruppen wie „2 Weltgegenden“ verdecken keine Schilder mehr.
   Steht der Monat schon im Namen einer Reise, steht er darunter nicht noch einmal. Text unter „Städte als eigene

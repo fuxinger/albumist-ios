@@ -1,6 +1,216 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist und der Verlauf ließen sich noch nicht übernehmen, zum Beispiel weil der Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, und die Sicherung bleibt unverändert. Die Analyse wartet, bis alles zurück ist. Albumist versucht es jedes Mal neu, wenn du die App öffnest. Mit „Erneut versuchen“ geht es sofort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist restored your decisions and settings from the backup of %@. Albumist’s albums and the history could not be restored yet, for example because storage is full. Your albums in Photos stay as they are, and the backup stays unchanged. The analysis waits until everything is back. Albumist tries again each time you open the app. “Try Again” does it right away."
+          }
+        }
+      }
+    },
+    "Albumist konnte deine Entscheidungen aus der Sicherung vom %@ noch nicht übernehmen, zum Beispiel weil der Speicher voll ist. Die Sicherung bleibt unverändert, und die Analyse wartet, bis deine Entscheidungen zurück sind. Albumist versucht es jedes Mal neu, wenn du die App öffnest. Mit „Erneut versuchen“ geht es sofort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist could not restore your decisions from the backup of %@ yet, for example because storage is full. The backup stays unchanged, and the analysis waits until your decisions are back. Albumist tries again each time you open the app. “Try Again” does it right away."
+          }
+        }
+      }
+    },
+    "Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie. Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are."
+          }
+        }
+      }
+    },
+    "Albumist konnte %@ nicht lesen, zum Beispiel nach dem Wechsel auf eine ältere Version. Was sich nicht lesen ließ, ist unverändert aufbewahrt; Albumist arbeitet ohne es weiter. Deine Fotos und Alben in Fotos bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist could not read %@, for example after going back to an earlier version. What could not be read is kept unchanged, and Albumist carries on without it. Your photos and albums in Photos stay as they are."
+          }
+        }
+      }
+    },
+    "Albumist startet ohne die Sicherung. Sie bleibt unverändert aufbewahrt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is starting without the backup. It is kept unchanged."
+          }
+        }
+      }
+    },
+    "deine Angaben zu „Dein Zuhause“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your details in “Your home”"
+          }
+        }
+      }
+    },
+    "deine Antworten zu Orten, an denen du öfter bist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your answers about places you visit often"
+          }
+        }
+      }
+    },
+    "deine eigenen Namen für Vorschläge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your own names for suggestions"
+          }
+        }
+      }
+    },
+    "deine Einstellungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your settings"
+          }
+        }
+      }
+    },
+    "Deine Entscheidungen ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your decisions still could not be restored. The backup stays unchanged. Check that your iPhone has free storage, then try again."
+          }
+        }
+      }
+    },
+    "deine Entscheidungen zu Vorschlägen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your decisions on suggestions"
+          }
+        }
+      }
+    },
+    "deine Änderungen an Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your changes to trips"
+          }
+        }
+      }
+    },
+    "Die Alben von Albumist und der Verlauf fehlen noch. Die Analyse wartet, bis alles zurück ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist’s albums and the history are still missing. The analysis waits until everything is back."
+          }
+        }
+      }
+    },
+    "Die Alben von Albumist und der Verlauf ließen sich noch immer nicht übernehmen. Die Sicherung bleibt unverändert. Prüfe, ob auf dem iPhone Speicher frei ist, und versuch es dann noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist’s albums and the history still could not be restored. The backup stays unchanged. Check that your iPhone has free storage, then try again."
+          }
+        }
+      }
+    },
+    "die Auswahl der Fotos für die Analyse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the photos chosen for the analysis"
+          }
+        }
+      }
+    },
+    "Die Sicherung bleibt unverändert. Die Analyse wartet, bis deine Entscheidungen zurück sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup stays unchanged. The analysis waits until your decisions are back."
+          }
+        }
+      }
+    },
+    "Entscheidungen noch nicht zurückgeholt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decisions Not Restored Yet"
+          }
+        }
+      }
+    },
+    "Erneut versuchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "Nicht alles lesbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Everything Readable"
+          }
+        }
+      }
+    },
+    "Noch nicht alles zurückgeholt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Everything Restored Yet"
+          }
+        }
+      }
+    },
+    "Sicherung nicht lesbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Unreadable"
+          }
+        }
+      }
+    },
     "%@ und darin %@" : {
       "localizations" : {
         "en" : {

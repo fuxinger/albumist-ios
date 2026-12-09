@@ -441,7 +441,10 @@ struct AnalysisStartCauseTests {
             "App/Albumist/Model/AppModel.swift": [["func finishOnboarding("], ["func changeScope("], ["func runAfterSettingsChange("],
                                                 ["func restoreRejectedProposals("], ["func changeTrips("], ["func changeRecurringPlaces("],
                                                 ["func startAnalysis("], ["func changeHome("],
-                                                ["private func startAnalysisAfterHomeChange("]],
+                                                ["private func startAnalysisAfterHomeChange("],
+                                                // The run held until the copy of the decisions came back starts with
+                                                // what was asked for (audit 9.12.2026, PRIV-14), as after "Dein Zuhause".
+                                                ["private func startAnalysisAfterRestore("]],
             "App/Albumist/Views/EmptyLibraryCard.swift": [["struct EmptyLibraryCard", "var body: some View"]],
             "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "var body: some View"]],
             "App/Albumist/Views/OverviewView.swift": [["var analysisCard: some View"], ["struct LimitedAccessCard", "var body: some View"],
@@ -477,9 +480,9 @@ struct AnalysisStartCauseTests {
                 #expect(allowedHere, "\(path):\(line): a start the user did not ask for passes \"\(call.arguments)\"")
             }
         }
-        // Today: 12 automatic starts and 19 the user asks for.
+        // Today: 12 automatic starts and 20 the user asks for.
         #expect(automatic == 12, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
-        #expect(asked == 19, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
+        #expect(asked == 20, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
     }
 
     /// A run slipped in between storing the user's change and its start (a change in Photos, a

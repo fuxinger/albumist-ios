@@ -607,33 +607,94 @@ private struct TapTarget: View {
 }
 
 /// Shown once after Albumist started with an empty database (rebuilt after damage, or a new
-/// iPhone) and took the user's decisions back from the copy in the device backup.
+/// iPhone) and took the user's decisions back from the copy in the device backup. Also when what
+/// the copy holds did not come back yet (with "Erneut versuchen"; the analysis waits for it), and
+/// when the copy could not be read and was set aside (audit 9.12.2026, PRIV-14, N-03).
 struct RestoredFromBackupCard: View {
     @Environment(AppModel.self) private var model
     var restore: AppModel.BackupRestore
 
     var body: some View {
-        let date = restore.date.formatted(date: .long, time: .omitted)
         Card {
-            Label("Entscheidungen zurückgeholt", systemImage: "arrow.clockwise.circle").font(.headline)
-            Group {
-                switch restore.albums {
-                case .included:
-                    Text("Albumist hat deine Entscheidungen, Einstellungen, Alben und den Verlauf aus der Sicherung vom \(date) übernommen. Die Analyse deiner Fotos läuft neu.")
-                case .noAlbums:
-                    Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Analyse deiner Fotos läuft neu.")
-                case .waiting:
-                    Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf.")
-                case .otherLibrary:
-                    Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu. Deine Alben in Fotos bleiben, wie sie sind.")
-                }
+            heading.font(.headline)
+            note
+            if restore.notYet != nil {
+                // No "OK" meanwhile: the card stays until everything is back.
+                Button("Erneut versuchen") { Task { await model.retryRestore() } }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(model.restoreRetrying)
+                    .accessibilityIdentifier("overview.restoredFromBackup.retry")
+            } else {
+                Button("OK") { model.dismissRestoredFromBackup() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("overview.restoredFromBackup.ok")
             }
-            .font(.subheadline).foregroundStyle(.noteText)
-            .fixedSize(horizontal: false, vertical: true)
-            Button("OK") { model.dismissRestoredFromBackup() }
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityIdentifier("overview.restoredFromBackup.ok")
         }
+    }
+
+    @ViewBuilder private var heading: some View {
+        if restore.setAside {
+            Label("Sicherung nicht lesbar", systemImage: "exclamationmark.circle")
+        } else if restore.notYet == .decisions {
+            Label("Entscheidungen noch nicht zurückgeholt", systemImage: "exclamationmark.circle")
+        } else if restore.notYet == .albums {
+            Label("Noch nicht alles zurückgeholt", systemImage: "exclamationmark.circle")
+        } else {
+            Label("Entscheidungen zurückgeholt", systemImage: "arrow.clockwise.circle")
+        }
+    }
+
+    /// That the copy was set aside, or what did not come back yet (the analysis waits for it): two
+    /// lines, the rest behind "Mehr erfahren" (decision 8A). Else what came back.
+    @ViewBuilder private var note: some View {
+        let date = restore.date.formatted(date: .long, time: .omitted)
+        if restore.setAside {
+            LearnMore(short: Text("Albumist startet ohne die Sicherung. Sie bleibt unverändert aufbewahrt."),
+                      full: Text("""
+                          Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie. \
+                          Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind.
+                          """),
+                      title: Text("Sicherung nicht lesbar"))
+        } else if restore.notYet == .decisions {
+            LearnMore(short: Text("Die Sicherung bleibt unverändert. Die Analyse wartet, bis deine Entscheidungen zurück sind."),
+                      full: Text("""
+                          Albumist konnte deine Entscheidungen aus der Sicherung vom \(date) noch nicht übernehmen, \
+                          zum Beispiel weil der Speicher voll ist. Die Sicherung bleibt unverändert, und die Analyse wartet, \
+                          bis deine Entscheidungen zurück sind. Albumist versucht es jedes Mal neu, wenn du die App öffnest. \
+                          Mit „Erneut versuchen“ geht es sofort.
+                          """),
+                      title: Text("Entscheidungen noch nicht zurückgeholt"))
+        } else if restore.notYet == .albums {
+            LearnMore(short: Text("Die Alben von Albumist und der Verlauf fehlen noch. Die Analyse wartet, bis alles zurück ist."),
+                      full: Text("""
+                          Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. \
+                          Die Alben von Albumist und der Verlauf ließen sich noch nicht übernehmen, zum Beispiel weil der \
+                          Speicher voll ist. Deine Alben in Fotos bleiben, wie sie sind, und die Sicherung bleibt unverändert. \
+                          Die Analyse wartet, bis alles zurück ist. Albumist versucht es jedes Mal neu, wenn du die App \
+                          öffnest. Mit „Erneut versuchen“ geht es sofort.
+                          """),
+                      title: Text("Noch nicht alles zurückgeholt"))
+        } else {
+            restored(date: date)
+        }
+    }
+
+    /// What came back (`restore.albums`).
+    private func restored(date: String) -> some View {
+        Group {
+            switch restore.albums {
+            case .included:
+                Text("Albumist hat deine Entscheidungen, Einstellungen, Alben und den Verlauf aus der Sicherung vom \(date) übernommen. Die Analyse deiner Fotos läuft neu.")
+            case .noAlbums:
+                Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Analyse deiner Fotos läuft neu.")
+            case .waiting:
+                Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf.")
+            case .otherLibrary:
+                Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu. Deine Alben in Fotos bleiben, wie sie sind.")
+            }
+        }
+        .font(.subheadline).foregroundStyle(.noteText)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -30,9 +30,13 @@ public enum PreviewRank: Int, Comparable, Sendable {
     ///   read); a picture the image analysis took for a document (no screenshot) without any
     ///   document facts: its text is not read yet, unreadable (glare, an angle), or names no
     ///   document type (an ID or medical paper, whose text is not stored);
-    ///   any picture whose read text is empty without document facts (third review: an ID or
-    ///   medical screenshot read by an older version was stored so), and a screenshot whose
-    ///   text is not read yet or never (text reading off) and that nothing else explains.
+    ///   any picture whose read text is empty: nothing of it may be stored, so nothing says what
+    ///   else it shows. An ID or medical paper, or a text naming a secret (`TextMinimizer.
+    ///   namesSecret`), also with document facts that say an ordinary document: an invoice with
+    ///   "Kontonummer" and "BLZ" (owner's decision 9.12.2026, E30-41, finding Z136); and without
+    ///   document facts, as an older version stored ID and medical screenshots (third review);
+    ///   and a screenshot whose text is not read yet or never (text reading off) and that
+    ///   nothing else explains.
     /// - document: screenshots, and documents their text explains; and a recipe screenshot
     ///   (`isRecipeScreenshot`), which "Rezept" made a medical paper without stored text.
     /// - unknown: not looked at by the image analysis yet.
@@ -45,7 +49,7 @@ public enum PreviewRank: Int, Comparable, Sendable {
             self = .document
         } else if (facts.document?.sensitivity ?? .normal) >= .financial || facts.textLooksSensitive {
             self = .sensitive
-        } else if facts.document == nil && facts.recognizedText?.isEmpty == true {
+        } else if facts.recognizedText?.isEmpty == true {
             self = .sensitive
         } else if !explained && facts.asset.isScreenshotLike && facts.recognizedText == nil {
             self = .sensitive

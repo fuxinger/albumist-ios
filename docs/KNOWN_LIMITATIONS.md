@@ -321,7 +321,9 @@
   Fahrzeug-, Wirtschafts-Identifikationsnummer). Ein Bildschirmfoto mit einem Geheimnis behält
   seine Messenger-Zuordnung (nur die Wörter der App wie „zuletzt online“ werden dafür gespeichert),
   hat aber keine Dokumentart mehr und gilt dann wie jedes Bild ohne gespeicherten Text und ohne
-  Dokumentart als sensibel: Es erscheint nicht mehr als Vorschau oder Titelbild. Laborwerte
+  Dokumentart als sensibel: Es erscheint nicht mehr als Vorschau oder Titelbild. Ein Dokument mit
+  einem Geheimnis behält seine Dokumentart (eine Rechnung mit „Kontonummer“ bleibt im Vorschlag
+  „Rechnungen“) und erscheint ebenso nie als Vorschau oder Titelbild (E30-41, 9.12.2026). Laborwerte
   gelten nur an eindeutigen Wörtern als medizinisch („Laborwerte“, „Blutbild“, „Leukozyten“,
   „HbA1c“, „Kreatinin“); nicht an „Cholesterin“, „Eisen“, „TSH“ oder „CRP“, die auch auf
   Nährwertangaben und Schildern stehen, nicht an „Blutbildung“ oder „lab results“. Eine
@@ -335,10 +337,14 @@
   Bildanalyse für ein Dokument hielt, gilt als sensibel, solange sein Text es nicht als harmloses
   Dokument erklärt (Text noch nicht gelesen, Original nur in iCloud, unlesbar wegen Spiegelung
   oder Winkel, Kartennummer auf der Rückseite oder verlesen, Ausweis oder Arztbrief ohne
-  erkannte Dokumentart). Ebenso sensibel: jedes Bild mit leerem gelesenem Text ohne
-  Dokument-Einordnung (so speicherten ältere Versionen Ausweis- und Arzt-Screenshots; nichts wird
-  dafür neu gelesen) und ein Bildschirmfoto, dessen Text nicht gelesen ist und das kein
-  Screenshot-Thema erklärt. Was trotzdem durchrutschen kann:
+  erkannte Dokumentart). Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, mit oder ohne
+  Dokument-Einordnung: ein Dokument mit einem Geheimnis, das nur seine Einordnung behält (eine
+  Rechnung mit „Kontonummer“ und „BLZ“; Entscheidung Fuchs 9.12.2026, E30-41, Befund Z136), und
+  ein Ausweis- oder Arzt-Screenshot, wie ihn ältere Versionen ohne Einordnung speicherten (nichts
+  wird dafür neu gelesen); dazu ein Bildschirmfoto, dessen Text nicht gelesen ist und das kein
+  Screenshot-Thema erklärt. Auch ein harmloses Dokument mit einem dieser Wörter fehlt deshalb in
+  Vorschauen (etwa eine ältere Rechnung, die „Kontonummer“ und „BLZ“ nur als Bankverbindung des
+  Händlers nennt); im Album und im Vorschlag bleibt es. Was trotzdem durchrutschen kann:
   - Ein Foto, das die Bildanalyse **nicht** für ein Dokument hielt, wird nie gelesen und gilt als
     gewöhnliches Foto, auch eine Bankkarte. Welche Bildmerkmale Vision einem Kartenfoto gibt,
     ist noch nicht auf einem Gerät geprüft (Liste `ContentAnalysis.documentLabels` kennt kein

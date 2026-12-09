@@ -24,7 +24,10 @@ extension UITestScreens {
 
         /// Opens the sheet "Analyse" from the start page's line; true once its "Fertig" shows, by its
         /// identifier, in any language (test6 opens it in its English largest-text walk; the
-        /// German headline did not match there, second review of S5).
+        /// German headline did not match there, second review of S5). False when the line went away
+        /// before the tap: the line goes as soon as a run begins (a library that still grows), and a tap
+        /// on it then was a hard failure (UI night 47596792864, 6.12., test11: "Failed to get matching
+        /// snapshot … analysis.summary, analysis.finished", Z121); `Cards.tapVisible` taps it only while it is there.
         @discardableResult
         static func openSheet(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
             let done = app.buttons["analysis.summary.done"]
@@ -35,7 +38,10 @@ extension UITestScreens {
                 return false
             }
             Cards.reach(row, in: app)
-            row.tap()
+            guard Cards.tapVisible(row, in: app) != nil else {
+                print("UI_FACT the analysis line went away (or off the page) before the tap: no sheet \"Analyse\"")
+                return false
+            }
             return done.waitUntilExists(timeout: timeout)
         }
 

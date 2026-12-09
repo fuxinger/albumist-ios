@@ -198,21 +198,54 @@ enum UITestScreens {
             return true
         }
 
-        /// Swipes until `element` can be tapped and is clear of the tab bar and of a bar at the
-        /// bottom (a tap there lands on the bar), at most four times.
+        /// Swipes until `element` lies in the band where a tap lands on the page (`visibleBand`), at most four times, in
+        /// the direction that brings it there (`ReachPlan.swipe`): up while its lower edge is under the tab bar or a bar at
+        /// the bottom (a tap there lands on the bar), down while it starts under the navigation bar or off the top of the
+        /// screen with its middle close to the band's edge. Never back the other way: at a turn it is as near as swipes
+        /// bring it (an element taller than the band). Frames come from snapshots, so an element that goes away meanwhile
+        /// ends the swiping instead of failing the test. UI night 8.12. (run 47968584243, test11): the swipes only went up, while the element "could not be
+        /// tapped"; the atlas card near the page's top went to y -1059 and the tap after it landed off the screen. UI
+        /// night 6.12. (47596792864, Z121): the analysis line went away while `isHittable` and `frame` were read, a hard
+        /// failure ("Failed to get matching snapshot").
         static func reach(_ element: XCUIElement, in app: XCUIApplication) {
-            let tabs = app.tabBars.firstMatch
-            let bottom = app.toolbars.firstMatch
-            func covered() -> Bool {
-                let maxY = element.frame.maxY
-                if tabs.exists && maxY > tabs.frame.minY { return true }
-                return bottom.exists && bottom.frame.minY > app.frame.midY && maxY > bottom.frame.minY
+            var last: ReachPlan.Swipe?
+            for _ in 0..<4 {
+                guard let frame = frameIfThere(element) else { return }
+                let band = visibleBand(app)
+                guard let swipe = ReachPlan.swipe(for: frame, top: band.top, bottom: band.bottom, after: last) else { return }
+                if swipe == .up { app.swipeUp() } else { app.swipeDown() }
+                last = swipe
             }
-            var swipes = 0
-            while swipes < 4, element.exists, !element.isHittable || covered() {
-                app.swipeUp()
-                swipes += 1
-            }
+        }
+
+        /// The frame of `element` from one snapshot, nil when it is not there (no hard failure).
+        static func frameIfThere(_ element: XCUIElement) -> CGRect? {
+            (try? element.snapshot())?.frame
+        }
+
+        /// The part of the screen where a tap lands on the page, as y values: below the navigation bar, above the tab
+        /// bar and above a bar at the bottom (a toolbar in the lower half of the screen).
+        static func visibleBand(_ app: XCUIApplication) -> (top: CGFloat, bottom: CGFloat) {
+            let screen = app.frame
+            let top = frameIfThere(app.navigationBars.firstMatch)?.maxY ?? screen.minY
+            var bottom = frameIfThere(app.tabBars.firstMatch)?.minY ?? screen.maxY
+            if let bar = frameIfThere(app.toolbars.firstMatch), bar.minY > screen.midY { bottom = min(bottom, bar.minY) }
+            return (top, bottom)
+        }
+
+        /// Taps the middle of the part of `element` that lies in the band (`visibleBand`) and on the screen, by
+        /// coordinate, from one snapshot; the point tapped, or nil with nothing tapped when the element is gone or no
+        /// part of it lies there. Never a tap off the screen: the UI night of 8.12. tapped at y -944, iOS took it as a tap
+        /// on the status bar (the page went back to its top) and nothing opened.
+        @discardableResult
+        static func tapVisible(_ element: XCUIElement, in app: XCUIApplication) -> CGPoint? {
+            guard let frame = frameIfThere(element) else { return nil }
+            let band = visibleBand(app)
+            let screen = app.frame
+            guard let point = ReachPlan.tapPoint(for: frame, top: band.top, bottom: band.bottom, left: screen.minX,
+                                                 right: screen.maxX) else { return nil }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+            return point
         }
     }
 }

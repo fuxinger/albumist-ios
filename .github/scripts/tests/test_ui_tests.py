@@ -1641,6 +1641,41 @@ class HostTerminateTests(unittest.TestCase):
         self.assertEqual(done, [("terminate", 5), ("/D/a", "ended"), ("terminate", 6), ("/D/b", "not ended"),
                                 ("terminate", 7)])
 
+    def test_the_mac_says_how_old_an_end_request_is_when_it_reads_it(self):
+        # UI night 47733734432 (7.12., test11): the Mac began its end about 60 s after the test asked, and no line
+        # said whether the request reached it late or it was busy; now each read request says its age.
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "log.txt")
+            with open(path, "w") as out:
+                out.write("UI_HOST_TERMINATE_APP 1700000000 5 /D/a\nUI_HOST_TERMINATE_APP\n")
+            watcher = ui_tests.HostGrants("U", path, interval=0.01, terminate=lambda asked, pid: True,
+                                          answer=lambda answer, text: None)
+            with mock.patch.object(ui_tests.time, "time", return_value=1700000061.4), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                watcher.check()
+        lines = [line for line in out.getvalue().splitlines() if "end request read" in line]
+        # The second request has no second: no age to say.
+        self.assertEqual(lines, ["UI_HOST end request read 61 s after the test asked"])
+
+    def test_the_test_waits_for_a_late_answer_before_ending_the_app_itself(self):
+        # UI night 47733734432 (7.12.): no answer within macEndWait, XCTest's terminate began at 60 s and failed on the
+        # process the Mac ended at 86 s ("Failed to terminate app.albumist.ios:14565 ... :0"). Without an answer the
+        # test waits for it (measured: 90 s after the request), and only "not ended" or none lets XCTest end it.
+        with open(os.path.join(self.ROOT, "App", "AlbumistUITests", "UITestAppEnd.swift"), encoding="utf-8") as f:
+            swift = f.read()
+        body = swift[swift.index("static func end(_ app: XCUIApplication"):]
+        body = body[:body.index("\n    }\n")]
+        self.assertLess(body.index("waitForEnd("), body.index("waitForLateAnswer("))
+        self.assertLess(body.index("waitForLateAnswer("), body.index("app.terminate()"))
+        self.assertIn("if outcome == .running, answered { outcome = waitForLateAnswer(", body)
+        self.assertLess(body.index('print("UI_HOST_TERMINATE_APP'), body.index("fflush(nil)"))
+        self.assertLess(body.index("fflush(nil)"), body.index("waitForEnd("))
+        self.assertIn("static let lateAnswerWait: TimeInterval = 90", swift)
+        late = swift[swift.index("private static func waitForLateAnswer("):]
+        late = late[:late.index("\n    }\n")]
+        self.assertIn('reply == "ended" || reply == "not ended"', late)
+        self.assertIn('guard reply == "ended" else { return .running }', late)
+
     def test_the_watcher_says_whether_its_end_left_the_app_gone(self):
         watcher = ui_tests.HostGrants("U", "/nonexistent", grant=lambda: None)
         with mock.patch.object(ui_tests, "end_app_process", lambda udid, pid: pid == 1), \

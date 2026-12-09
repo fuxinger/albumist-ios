@@ -197,7 +197,8 @@ final class AlbumistSearchUITests: XCTestCase {
         let startPage = app.navigationBars[UITestScreens.StartPage.title]
         _ = UITestWait.holds(timeout: 10) { demo.exists || startPage.exists }
         if demo.exists {
-            tap(demo, "seed demo library")
+            // Not while the first analysis still grows the page above the button (Z119).
+            if UITestOnboarding.demoAtRest(app, demo, in: "search") { tap(demo, "seed demo library") }
             waitStable("demo library created", timeout: 600) {
                 !anything("Beispielfotos werden angelegt").exists && !button("Beispiel-Mediathek anlegen").exists
             }

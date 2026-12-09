@@ -2907,10 +2907,54 @@ class DemoTapAtRestTests(unittest.TestCase):
         code = self.code()
         self.assertEqual(code.count("demo.tap()"), 1, "the demo button is tapped outside tapDemoAtRest")
         body = self.body(code, "static func tapDemoAtRest(")
+        self.assertLess(body.index("guard demoAtRest(app, demo, in: test) else { return }"), body.index("demo.tap()"))
+        body = self.body(code, "static func demoAtRest(")
         rest = body.index("waitStable(timeout: 300) { analysisIdle(app) }")
+        gone = body.index("guard demo.exists else {")
         reach = body.index("UITestScreens.Cards.reach(demo, in: app)")
-        self.assertLess(rest, reach)
-        self.assertLess(reach, body.index("demo.tap()"))
+        self.assertLess(rest, gone)
+        self.assertLess(gone, reach)
+
+    # The first tap on the demo button in every UI test file: `tap(demo, "...")`, the flow tests'
+    # `tapDemoUnlessSeeded(demo)` and a plain `demo.tap()` (string texts are blanked by strip_swift).
+    DEMO_TAP = re.compile(r"(?<![\w.])tap\(demo, |tapDemoUnlessSeeded\(demo\)|(?<![\w.])demo\.tap\(\)")
+
+    def test_every_demo_tap_in_the_ui_tests_waits_for_the_start_page_at_rest(self):
+        # Z119, the other places (handover 9.12.): the accessibility audit's onboardAndSeed, the
+        # search tests, `prepare` of the flow and device tests and the map tests' seeding tapped the
+        # button right after the onboarding, while the analysis of the simulator's own photos could
+        # still grow the page.
+        # Each tap now follows `UITestOnboarding.demoAtRest` in the two lines above. One exception:
+        # AlbumistFlowUITests test1 taps only after the empty-library hint, which shows once the
+        # first analysis is done.
+        folder = os.path.dirname(self.PATH)
+        checked = {}
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".swift"):
+                continue
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                code = ui_groups.strip_swift(f.read())
+            skip = []
+            for helper in ("func tapDemoAtRest(", "func tapDemoUnlessSeeded("):
+                if helper in code:
+                    start = code.index(helper)
+                    skip.append((start, start + len(self.body(code, helper)) + len(helper) + 200))
+            for match in self.DEMO_TAP.finditer(code):
+                if any(a <= match.start() < b for a, b in skip):
+                    continue
+                line = code.count("\n", 0, match.start()) + 1
+                start = match.start()
+                for _ in range(3):  # the statement's own line and up to two lines above it
+                    start = max(0, code.rfind("\n", 0, start))
+                before = code[start:match.start()]
+                at_rest = "UITestOnboarding.demoAtRest(app, demo, in: " in before
+                after_hint = "hint.waitUntilExists(" in code[max(0, match.start() - 1500):match.start()]
+                self.assertTrue(at_rest or after_hint, f"{name}:{line}: the demo button is tapped without waiting for rest")
+                checked[f"{name}:{line}"] = "rest" if at_rest else "hint"
+        self.assertEqual(sorted(name.split(":")[0] for name, how in checked.items() if how == "rest"),
+                         ["AccessibilityUITests.swift", "AlbumistFlowUITests.swift", "DeviceConditionUITests.swift",
+                          "SearchUITests.swift", "WorldMapUITests.swift"], checked)
+        self.assertEqual([name.split(":")[0] for name, how in checked.items() if how == "hint"], ["AlbumistFlowUITests.swift"], checked)
 
     def test_both_ways_to_the_demo_library_tap_at_rest(self):
         # The onboarding of a fresh simulator, and an app past the onboarding that still offers it.

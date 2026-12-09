@@ -382,8 +382,12 @@ final class DeviceConditionUITests: XCTestCase {
         let ready = waitStable("demo library analysed", timeout: 900) {
             if !demoTapped, Date() < demoUntil, demo.exists, !anything("Beispielfotos werden angelegt").exists {
                 demoTapped = true
-                UITestOnboarding.clock("tap demo library")
-                demo.tap()
+                // Not while the first analysis still grows the page above the button (Z119); the
+                // library may be seeded meanwhile, then there is nothing to tap.
+                if UITestOnboarding.demoAtRest(app, demo, in: "prepare"), !anything("Beispielfotos werden angelegt").exists {
+                    UITestOnboarding.clock("tap demo library")
+                    demo.tap()
+                }
                 return false
             }
             let met = preparedLibraryReady

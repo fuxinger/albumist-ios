@@ -172,6 +172,8 @@ struct TravelHeroCard: View {
     @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
+    /// The words over the photo with their padding, measured for the veil (`TravelHeroVeil`).
+    @State private var wordsHeight: CGFloat = 0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
@@ -193,7 +195,7 @@ struct TravelHeroCard: View {
                 .background(Theme.card)
             } else {
                 photo(aspectRatio: 1.05)
-                    .overlay { veil.allowsHitTesting(false) }
+                    .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
                     .overlay(alignment: .topLeading) {
                         badgeLabel.padding(Theme.Spacing.m)
                     }
@@ -206,6 +208,10 @@ struct TravelHeroCard: View {
                             }
                         }
                         .padding(Theme.Spacing.l)
+                        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("StartTravel.heroWords", $0.size.height) } action: {
+                            GeometryCycleWatch.note("StartTravel.heroWords", $0)
+                            wordsHeight = $0
+                        }
                     }
             }
         }
@@ -231,16 +237,6 @@ struct TravelHeroCard: View {
         .accessibilityValue(badge)
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
-    }
-
-    /// A dark veil from the middle down, so the white words keep their contrast on any photo (at least 4.5:1 where the
-    /// small words stand, Apple's audit in the contrast run); darker with Increase Contrast.
-    private var veil: some View {
-        let strong = contrast == .increased
-        return LinearGradient(stops: [.init(color: .black.opacity(0), location: 0.28),
-                                      .init(color: .black.opacity(strong ? 0.82 : 0.68), location: 0.62),
-                                      .init(color: .black.opacity(strong ? 0.9 : 0.8), location: 1)],
-                              startPoint: .top, endPoint: .bottom)
     }
 
     private var badge: Text {

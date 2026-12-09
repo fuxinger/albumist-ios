@@ -1,0 +1,22 @@
+import SwiftUI
+import AlbumistCore
+
+/// The dark veil over the big trip's photo (draft 1 of A95), so its white words keep their contrast on any photo (at
+/// least 4.5:1 where the small words stand, Apple's audit in the contrast run); darker with Increase Contrast. It begins
+/// above the words, which `TravelHeroCard` measures, and goes up with a taller block of words, the free films' line or
+/// larger text (`TravelHero.veil`; second check of the purchase screens 9.12.2026, K5).
+struct TravelHeroVeil: View {
+    /// The words over the photo with their padding, as measured; 0 before the first measure (then draft 1's veil).
+    var wordsHeight: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        GeometryReader { proxy in
+            let top = proxy.size.height > 0 && wordsHeight > 0 ? Double(1 - wordsHeight / proxy.size.height) : 0.45
+            let stops = TravelHero.veil(wordsTop: top, stronger: contrast == .increased)
+            LinearGradient(stops: stops.map { Gradient.Stop(color: .black.opacity($0.opacity), location: CGFloat($0.location)) },
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .allowsHitTesting(false)
+    }
+}

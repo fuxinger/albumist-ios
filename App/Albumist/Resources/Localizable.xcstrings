@@ -17281,16 +17281,6 @@
         }
       }
     },
-    "Albumist fragt den App Store noch nach deinem Kauf. Versuch es gleich noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist is still checking your purchase with the App Store. Try again in a moment."
-          }
-        }
-      }
-    },
     "%@ als Film abspielen, mit der Vollversion" : {
       "localizations" : {
         "en" : {
@@ -17386,7 +17376,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every other trip plays as a movie with the full version."
+            "value" : "Play more trips as movies with the full version."
           }
         }
       }
@@ -17411,12 +17401,32 @@
         }
       }
     },
-    "Albumist fragt den App Store noch nach deinem Kauf." : {
+    "Albumist fragt den App Store noch, ob du die Vollversion hast. Versuch es gleich noch einmal." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist is still checking your purchase with the App Store."
+            "value" : "Albumist is still checking with the App Store whether you have the full version. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Albumist fragt den App Store noch, ob du die Vollversion hast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is still checking with the App Store whether you have the full version."
+          }
+        }
+      }
+    },
+    "Gerade nicht verfügbar – nochmal versuchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available right now – try again"
           }
         }
       }

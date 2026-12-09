@@ -74,7 +74,7 @@ struct LockedPlanSourceTests {
         let settings = AppSource.code(try AppSource.read("App/Albumist/Views/SettingsView.swift"), keepStrings: true)
         let unread = try #require(settings.components(separatedBy: "} else if !purchases.hasReadEntitlements {").dropFirst().first)
         let branch = try #require(unread.components(separatedBy: "} else {").first)
-        #expect(branch.contains("Text(\"Albumist fragt den App Store noch nach deinem Kauf.\")"))
+        #expect(branch.contains("Text(\"Albumist fragt den App Store noch, ob du die Vollversion hast.\")"))
         #expect(!branch.contains("remainingFree") && !branch.contains("UnlockButton("), "\(branch)")
 
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))

@@ -13,7 +13,18 @@ struct FilmGateSourceTests {
         try AppSource.swiftFiles(under: "App/Albumist").map { ($0, try AppSource.read($0)) }
     }
 
-    /// Every film request of the app is made with the trip as the free films count it, by the map's data.
+    /// What `name` is set to in `code` (`name = …`, also `self.name = …`; a `let` or `var` of that name sets nothing),
+    /// each up to the end of its statement.
+    static func assignments(to name: String, in code: String) throws -> [String] {
+        let regex = try NSRegularExpression(pattern: "(?<![\\w$])(?<!let )(?<!var )\(name) = ([^\\n;}]*)")
+        let text = code as NSString
+        return regex.matches(in: code, range: NSRange(location: 0, length: text.length)).map {
+            text.substring(with: $0.range(at: 1)).trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    /// Every film request of the app is made with the trip as the free films count it, by the map's data, and only as
+    /// `FilmRequest(…)`, which this finds: never by `.init`.
     @Test func everyFilmRequestCarriesItsFreeFilm() throws {
         var made: [String] = []
         for (file, source) in try Self.sources() {
@@ -22,8 +33,11 @@ struct FilmGateSourceTests {
                 #expect(arguments.hasSuffix("free: map.freeFilm(trip)") || arguments.hasSuffix("free: data.freeFilm(trip)"),
                         "\(file): FilmRequest(\(arguments))")
             }
+            let code = AppSource.code(source)
+            #expect(!code.contains("FilmRequest.init(") && !code.contains(".init(trip:"), "\(file)")
         }
         #expect(made.contains("App/Albumist/Views/Start/StartTravel.swift"))
+        #expect(made.contains("App/Albumist/Map/World/WorldMapView.swift"))
     }
 
     /// The start page plays a film only with what the gate let play: its big trip, a trip's "▶" and, in the film,
@@ -67,6 +81,39 @@ struct FilmGateSourceTests {
             asks.append(file)
         }
         #expect(asks == ["App/Albumist/Map/World/Film/FilmStart.swift"])
+    }
+
+    /// The start page's film is only what the gate let play: the overview sets it from `playFilm` and clears it on
+    /// closing; in the film only its own gate changes it ("Nochmal", the purchase sheet).
+    @Test func theStartPagesFilmIsSetOnlyByTheGate() throws {
+        let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
+        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "nil"])
+        #expect(overview.contains("playFilm: { film = $0 }"))
+        #expect(overview.contains("onClose: { film = nil }"))
+        #expect(overview.components(separatedBy: "$film").count == 2)
+        #expect(overview.contains(".fullScreenCover(item: $film) { request in"))
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let film = AppSource.code(try #require(AppSource.body(of: "struct StartFilm", in: travel)))
+        #expect(try Self.assignments(to: "request", in: film) == ["$0", "$0"])
+        #expect(!film.contains("$request"))
+    }
+
+    /// The map plays a film only with what the gate let play (KAUF-06; second check 9.12.2026, M4): the sheet's "Reise
+    /// abspielen" and the film's "Nochmal" each through their own gate (`FilmStarter`), never by setting the film.
+    @Test func theMapsFilmsAskTheGate() throws {
+        let map = try AppSource.read("App/Albumist/Map/World/WorldMapView.swift")
+        let code = AppSource.code(map)
+        let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ trip: MapTrip, through starter: FilmStarter)", in: map)))
+        #expect(play.contains("starter.start(request, purchases: purchases, play: playFilm)"))
+        #expect(AppSource.calls(of: "play(", in: map).sorted() == ["$0, through: films", "trip, through: filmsAgain"])
+        #expect(code.contains(".filmGate(films, play: playFilm)"))
+        #expect(code.contains(".filmGate(filmsAgain, play: playFilm)"))
+        // Set only by what the gate let play (`playFilm`), cleared by `stopFilm`; `playFilm` is handed only to the gates.
+        #expect(try Self.assignments(to: "playing", in: code) == ["request", "nil"])
+        let set = AppSource.code(try #require(AppSource.body(of: "private func playFilm(_ request: FilmRequest)", in: map)))
+        #expect(set.contains("playing = request"))
+        #expect(AppSource.calls(of: "playFilm(", in: map).isEmpty)
+        #expect(!code.contains("$playing"))
     }
 
     /// The lock on a trip's "Film abspielen" and the line under the big trip's are the core's (`FilmGate.badge`,

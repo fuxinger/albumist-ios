@@ -712,6 +712,6 @@ extension AppMessage {
     /// never the purchase sheet then, and never a free film or album for it.
     static var purchaseNotRead: AppMessage {
         AppMessage(title: String(localized: "Gerade nicht möglich"),
-                   text: String(localized: "Albumist fragt den App Store noch nach deinem Kauf. Versuch es gleich noch einmal."))
+                   text: String(localized: "Albumist fragt den App Store noch, ob du die Vollversion hast. Versuch es gleich noch einmal."))
     }
 }

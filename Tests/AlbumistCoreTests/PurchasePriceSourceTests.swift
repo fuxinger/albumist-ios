@@ -23,6 +23,20 @@ struct PurchasePriceSourceTests {
         #expect(purchases.contains("var displayPrice: String? { UITestSupport.price ?? product?.displayPrice }"))
     }
 
+    /// A101 I-13: with no price after `PurchaseRules.priceWaitLimit` seconds the button says the purchase is not available
+    /// right now, and a tap loads the price again instead of buying (the rule: `FreeAlbumPerAlbumTests`).
+    @Test func theButtonSaysWhenNoPriceCame() throws {
+        let button = try Self.code("App/Albumist/Views/UnlockButton.swift")
+        #expect(button.contains("waitedForPrice: waitedForPrice ? Double(PurchaseRules.priceWaitLimit) : 0)"))
+        #expect(button.contains(".task(id: waitedForPrice) {"))
+        #expect(button.contains("try? await Task.sleep(for: .seconds(PurchaseRules.priceWaitLimit))"))
+        #expect(button.contains("if !Task.isCancelled { waitedForPrice = true }"))
+        let tap = try #require(button.components(separatedBy: "if state.tapLoadsPrice {").dropFirst().first)
+        #expect(tap.components(separatedBy: "} else {").first?.contains("waitedForPrice = false") == true, "\(tap.prefix(200))")
+        #expect(button.contains("Text(\"Gerade nicht verfügbar – nochmal versuchen\")"))
+        #expect(!button.contains("case .loadingPrice, .unavailable:"), "the two say different things")
+    }
+
     /// The unlock card's button says the price once it is loaded (A56, decision Fuchs
     /// 29.11.2026: "Freischalten · 6,99 €"), "Freischalten …" until then; the same one price.
     @Test func theUnlockCardSaysThePrice() throws {

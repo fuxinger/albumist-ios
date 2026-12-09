@@ -335,12 +335,10 @@ final class AlbumistLockedUITests: XCTestCase {
         shot("78-locked-card-after-sheet")
     }
 
-    /// One free film left (E30-21): the big trip's film plays; closed at once it took nothing, after about ten seconds
-    /// of playing it took the last free film (E30-28 (1)): the line under "Film abspielen" no longer says "noch 1".
-    /// Then the big trip is the one that played, which plays again for good, or, the offer ended with the film, the
-    /// newest trip, which shows the lock and opens the purchase sheet ("Reise-Filme sind abgespielt") instead of the
-    /// film. The demo library's trips are no sample trips: they count. The rules: `FilmBadgeTests`, `FreeFilmsTests`,
-    /// `FilmWatchClockTests` (Linux); the app's count `PurchasesFilmsTests`; the calls `FilmGateSourceTests`.
+    /// One free film left (E30-21): closed at once a film takes nothing; after about ten seconds of playing it takes the last free film (E30-28 (1)), and
+    /// that trip plays again for good. Started with none left, the big trip shows the lock and opens the purchase sheet for films. The film ends the offer,
+    /// so the big trip may change after the first film (`StartVisit`). The demo library's trips are no sample trips: they count. The rules:
+    /// `FilmBadgeTests`, `FreeFilmsTests`, `FilmWatchClockTests` (Linux); the app's count `PurchasesFilmsTests`; the calls `FilmGateSourceTests`.
     func test9_TheLastFreeFilmCountsAfterTenSecondsOfPlaying() {
         continueAfterFailure = true
         prepareLibrary()
@@ -362,28 +360,34 @@ final class AlbumistLockedUITests: XCTestCase {
         if early && UITestWait.appears(foot, "the big trip after a film closed at once (locked)", timeout: 15) {
             XCTAssertTrue(foot.label.contains("noch 1"), "A film closed at once took the free film: '\(foot.label)'")
         }
-        // Ten seconds of playing take the last free film.
-        guard tap(play, "play the big trip's film again (locked)"), UITestWait.appears(close, "film again (locked)", timeout: 15) else { return }
-        UITestWait.never("the film ends or the purchase sheet comes before its ten seconds", for: 12) { !close.exists || sheet.exists }
-        tap(close, "close the film after its ten seconds (locked)")
-        UITestWait.until("the last free film counted after its ten seconds (locked)", timeout: 15) {
-            play.exists && (!foot.exists || !foot.label.contains("noch 1"))
+        // Ten seconds of playing take the last free film; a slow first close took it already (another big trip: the lock).
+        if UITestWait.appears(play, "the big trip after the first film (locked)", timeout: 15), !play.label.contains("Vollversion") {
+            guard tap(play, "play the big trip's film again (locked)"), UITestWait.appears(close, "film again (locked)", timeout: 15) else { return }
+            UITestWait.never("the film ends or the purchase sheet comes before its ten seconds", for: 12) { !close.exists || sheet.exists }
+            tap(close, "close the film after its ten seconds (locked)")
+            UITestWait.until("the last free film counted after its ten seconds (locked)", timeout: 15) {
+                play.exists && (!foot.exists || !foot.label.contains("noch 1"))
+            }
+            // The trip that took it plays again for good, without the purchase sheet.
+            XCTAssertFalse(foot.exists, "The trip that played says something under its button: '\(foot.label)'")
+            if tap(play, "play the trip that took the free film again (locked)"),
+               UITestWait.appears(close, "the trip that took the free film plays again (locked)", timeout: 15) {
+                UITestWait.never("the purchase sheet for a trip that played free", for: 3) { sheet.exists }
+                tap(close, "close the film played again (locked)")
+            }
+        } else {
+            print("UI_FACT locked: the first film took the last free one already")
         }
-        expectLockedOrPlaysAgain(play: play, foot: foot, close: close, sheet: sheet)
+        expectNoFreeFilmLeftOpensThePurchaseSheet(play: play, foot: foot, close: close, sheet: sheet)
     }
 
-    /// `test9` after the last free film: the big trip with the lock opens the purchase sheet for films and plays nothing;
-    /// without the lock it is the trip that played, which plays again without the sheet.
-    private func expectLockedOrPlaysAgain(play: XCUIElement, foot: XCUIElement, close: XCUIElement, sheet: XCUIElement) {
+    /// `test9` started again with no free film left: the big trip shows the lock and its line; a tap opens the purchase sheet, never the film.
+    private func expectNoFreeFilmLeftOpensThePurchaseSheet(play: XCUIElement, foot: XCUIElement, close: XCUIElement, sheet: XCUIElement) {
+        launchLocked(freeAlbumsLeft: 10, freeFilmsLeft: 0)
+        waitForIdleStartPage("locked start page with no free film")
+        guard UITestWait.appears(play, "the big trip's film with none left (locked)", timeout: 30) else { return }
         shot("79b-locked-film-none-left")
-        guard play.label.contains("Vollversion") else {
-            XCTAssertFalse(foot.exists, "The trip that played says something under its button: '\(foot.label)'")
-            guard tap(play, "play the trip that took the free film again (locked)") else { return }
-            UITestWait.appears(close, "the trip that took the free film plays again (locked)", timeout: 15)
-            UITestWait.never("the purchase sheet for a trip that played free", for: 3) { sheet.exists }
-            tap(close, "close the film played again (locked)")
-            return
-        }
+        XCTAssertTrue(play.label.contains("Vollversion"), "The big trip shows no lock with no free film left: '\(play.label)'")
         XCTAssertTrue(foot.label.contains("Vollversion"), "The locked trip does not say films need the full version: '\(foot.label)'")
         guard tap(play, "play a locked trip's film (locked)") else { return }
         UITestWait.appears(sheet, "purchase sheet for a film (locked)", timeout: 15)

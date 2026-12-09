@@ -372,11 +372,34 @@ final class MainThreadWatch: @unchecked Sendable {
     /// the main thread free; which await took the time was not in the log. Without the file
     /// (not a UI test) nothing is written.
     func noteLoadStep(_ step: String) {
+        writeLine("~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + "\n")
+    }
+
+    /// A step of the app's start (`AppModel.load`, the parts of `refreshDerived` in it):
+    /// "~ <seconds since 1970> <step> <CPU seconds of the process so far>". Z12 (PR #103, job
+    /// 148277308090): the step "derived" took 45 s after a relaunch with the main thread free,
+    /// while the Mac's load probes had a gap of almost 6 min. The CPU seconds between two steps say
+    /// whether the app worked in that time or waited (for Photos, the database, the Mac).
+    func noteStartStep(_ step: String) {
+        let cpu = Self.processCPUSeconds().map { " " + String(format: "%.2f", $0) } ?? ""
+        writeLine("~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + cpu + "\n")
+    }
+
+    /// User and system CPU time of this process so far (s).
+    static func processCPUSeconds() -> Double? {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
+        let user = Double(usage.ru_utime.tv_sec) + Double(usage.ru_utime.tv_usec) / 1_000_000
+        let system = Double(usage.ru_stime.tv_sec) + Double(usage.ru_stime.tv_usec) / 1_000_000
+        return user + system
+    }
+
+    /// One line into the runner's file; nothing outside UI runs (no file).
+    private func writeLine(_ line: String) {
         lock.lock()
         let file = stressFile
         lock.unlock()
         guard let file else { return }
-        let line = "~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + "\n"
         fileLock.lock()
         file.write(Data(line.utf8))
         fileLock.unlock()

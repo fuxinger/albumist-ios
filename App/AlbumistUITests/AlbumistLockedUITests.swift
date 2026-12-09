@@ -360,8 +360,9 @@ final class AlbumistLockedUITests: XCTestCase {
         if early && UITestWait.appears(foot, "the big trip after a film closed at once (locked)", timeout: 15) {
             XCTAssertTrue(foot.label.contains("noch 1"), "A film closed at once took the free film: '\(foot.label)'")
         }
-        // Ten seconds of playing take the last free film; a slow first close took it already (another big trip: the lock).
-        if UITestWait.appears(play, "the big trip after the first film (locked)", timeout: 15), !play.label.contains("Vollversion") {
+        // Ten seconds of playing take the last free film; a slow first close took it already (another big trip: the lock). Read anew after the film.
+        let hero = app.element(id: "startPage.hero.play")
+        if UITestWait.appears(hero, "the big trip after the first film (locked)", timeout: 15), !hero.label.contains("Vollversion") {
             guard tap(play, "play the big trip's film again (locked)"), UITestWait.appears(close, "film again (locked)", timeout: 15) else { return }
             UITestWait.never("the film ends or the purchase sheet comes before its ten seconds", for: 12) { !close.exists || sheet.exists }
             tap(close, "close the film after its ten seconds (locked)")

@@ -108,10 +108,12 @@ struct WorldMapFilmSourceTests {
     }
 
     /// Second check, 2.12.2026 (K11): "Nochmal" for a trip that is gone or no film any more (a new analysis meanwhile)
-    /// goes back to the map instead of leaving the film's last picture standing still.
+    /// goes back to the map instead of leaving the film's last picture standing still; a trip that plays goes through the
+    /// free films' gate again (`FilmGateSourceTests.theMapsFilmsAskTheGate`).
     @Test func againWithoutTheTripGoesBackToTheMap() throws {
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
-        #expect(world.contains("if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }"))
+        #expect(world.contains(
+            "if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip, through: filmsAgain) } else { stopFilm() }"))
     }
 
     /// Acceptance list point 14: Anhalten and Schließen are there from the tap on. In the fourth recording the pause

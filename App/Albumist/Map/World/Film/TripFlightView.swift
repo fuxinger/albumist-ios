@@ -36,6 +36,8 @@ struct TripFlightView: View {
     @State private var clock = FilmWatchClock()
     /// The film counted once (`watch`).
     @State private var watched = false
+    /// Closed: the clock stands from the tap on, while the film still fades out (second check 9.12.2026, K4).
+    @State private var closing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -104,7 +106,7 @@ struct TripFlightView: View {
     /// film itself while it runs; never with the app off screen. And whether it reached its end.
     private var watching: FilmWatching {
         let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)
-        return FilmWatching(playing: playing && scenePhase == .active, finished: player?.isFinished ?? false)
+        return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 
     /// After about ten seconds of playing, or at the film's end if that comes first, the film takes the trip's free film
@@ -138,6 +140,7 @@ struct TripFlightView: View {
     }
 
     private func close() {
+        closing = true
         player?.stop()
         onClose()
     }

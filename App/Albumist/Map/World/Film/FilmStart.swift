@@ -23,7 +23,7 @@ struct FilmRequest: Identifiable {
     /// The trip as the free films count it (`FilmStart`, E30-21); nil in the Mac proof and the screen images.
     let free: FreeFilm?
 
-    init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm? = nil) {
+    init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?) {
         self.free = free
         tripID = trip.id
         title = trip.title

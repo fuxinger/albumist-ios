@@ -152,7 +152,12 @@ struct FilmGateSourceTests {
         // Paused, in the background or before the film is worked out with the early pause: the clock stands.
         let watching = AppSource.code(try #require(AppSource.body(of: "private var watching: FilmWatching", in: flight)))
         #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)"))
-        #expect(watching.contains("return FilmWatching(playing: playing && scenePhase == .active, finished: player?.isFinished ?? false)"))
+        #expect(watching.contains("return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
+        // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).
+        let close = AppSource.code(try #require(AppSource.body(of: "private func close()", in: flight)))
+        let closing = try #require(close.range(of: "closing = true"))
+        let closed = try #require(close.range(of: "onClose()"))
+        #expect(closing.upperBound <= closed.lowerBound)
     }
 
     /// The film offer is never locked (A92, E30-21): the start page offers a film only while one is free or bought.

@@ -311,36 +311,6 @@ struct SheetSizeSourceTests {
 }
 
 extension SheetSizeSourceTests {
-    /// Every sheet of the app, sorted: the file, the view it shows and its size from the rule
-    /// (`everySheetTakesItsSizeFromTheRule`).
-    static let everySheet = [
-        "AlbumsView.swift: AddToAlbumSheet .page",
-        "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
-        "Atlas.swift: ShareCardSheet (the map's own)",
-        "FilmStart.swift: UnlockSheet .short",
-        "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
-        "LearnMore.swift: LearnMoreSheet .short",
-        "LibraryView.swift: AddToAlbumSheet .page",
-        "LibraryView.swift: SettingsView .page",
-        "OverviewView.swift: AnalysisSummarySheet .short",
-        "OverviewView.swift: SettingsView .page",
-        "OverviewView.swift: SettingsView .page",
-        "OverviewView.swift: SortedSheet .short",
-        "PhotoViewer.swift: AddToAlbumSheet .page",
-        "PhotoViewer.swift: AssetDetailView .short",
-        "PlanReviewView.swift: UnlockSheet .short",
-        "ProposalViews.swift: AdjustProposalView .short",
-        "ProposalViews.swift: TripWorkshopView .page",
-        "RootView.swift: UnlockSheet .short",
-        "SearchView.swift: AddToAlbumSheet .page",
-        "SuggestionMenuFlows.swift: AdjustProposalView .short",
-        "SuggestionMenuFlows.swift: TripWorkshopView .page",
-        "WorldMapSheet.swift: CountryPhotosView .page",
-        "WorldMapView.swift: WorldMapSheet (the map's own)",
-    ]
-}
-
-extension SheetSizeSourceTests {
     /// The map's sheet asks the system to grow before its list scrolls (Fuchs' iPhone, 2.12.2026, I-06: "lässt sich nicht
     /// ziehen"; on the Mac a pull scrolled the list inside the low sheet, which never grew, Mac proof 46836403166). On its
     /// own that did not do it (`theMapsSheetMovesByItsHead`). The pull itself is `WorldMapUITests.sheetMoves`.

@@ -47,7 +47,11 @@ final class DeviceConditionUITests: XCTestCase {
     /// for the analysis ran out in it, and the test said the analysis did not go on, which it then
     /// did. The analysis starts only after the load (`AlbumistApp`); the app's load steps are in
     /// the log (`UI_FACT app load …`). False without the tabs: the checks of the analysis would
-    /// only repeat the finding under another name (second review of 0231926).
+    /// only repeat the finding under another name (second review of 0231926). The failure text
+    /// names no seconds (they are in the `UI_TIMING` line before it): a "report only" entry matches
+    /// a failure by its exact text, and the second slow load put the test there (Z12; PR #103, job
+    /// 148277308090: 23 s, 45 s of it in the step "derived", while the Mac's load probes, every 2 min,
+    /// had a gap of almost 6 min).
     private func loadedAfterRelaunch() -> Bool {
         let loadStarted = Date()
         // The tabs, not only no spinner: right after the launch neither may be on screen yet.
@@ -59,7 +63,7 @@ final class DeviceConditionUITests: XCTestCase {
             print("UI_FACT load after the relaunch: still loading \(stillLoading), state \(app.state.rawValue)")
             shot("06-slow-load-after-relaunch")
             let how = loaded ? "" : stillLoading ? " and was still loading" : " and showed no tabs (not loading either)"
-            XCTFail("Albumist needed \(Int(loadSeconds)) s to load after the relaunch\(how)")
+            XCTFail("Albumist needed over 15 s to load after the relaunch\(how)")
         }
         return loaded
     }

@@ -1612,7 +1612,8 @@ final class AccessibilityUITests: XCTestCase {
         let seeding = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beispielfotos werden angelegt")).firstMatch
         for attempt in 1...3 {
             if attempt == 1 {
-                tap(demo, "seed demo library")
+                // Not while the first analysis still grows the page above the button (Z119).
+                if UITestOnboarding.demoAtRest(app, demo, in: "seed demo library") { tap(demo, "seed demo library") }
             } else if !tapClearOfBars(demo, "seed demo library, attempt \(attempt)") {
                 break
             }

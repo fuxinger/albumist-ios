@@ -499,7 +499,11 @@ final class AlbumistFlowUITests: XCTestCase {
         let ready = waitStable("demo library analysed", timeout: 900) {
             if !demoTapped, Date() < demoUntil, demo.exists, !anything("Beispielfotos werden angelegt").exists {
                 demoTapped = true
-                tapDemoUnlessSeeded(demo)
+                // Not while the first analysis still grows the page above the button (Z119); the
+                // fast start may seed the library meanwhile, then there is nothing to tap.
+                if UITestOnboarding.demoAtRest(app, demo, in: "prepare"), !anything("Beispielfotos werden angelegt").exists {
+                    tapDemoUnlessSeeded(demo)
+                }
                 return false
             }
             return preparedLibraryReady(demo)

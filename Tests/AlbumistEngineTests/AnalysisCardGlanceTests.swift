@@ -201,7 +201,7 @@ struct AnalysisCardGlanceTests {
         // for more than 10 s). Why it is slower or waits (decision of 15.11.: the analysis in
         // the app never ends for the device; table M4 of the progress display), and the pause.
         try expectShown([
-            "AnalysisText.finish(finish)", "AnalysisText.appleWait(", "AnalysisText.mapChecked(pass)",
+            "AnalysisText.finish(finish)", "AnalysisText.appleWait(", "AnalysisText.mapChecked(pass)", "AnalysisText.rechecking(recheck)",
             "\"Langsamer, weil dein iPhone warm ist\"", "\"Langsamer, weil der Stromsparmodus an ist\"",
             "\"Geht von selbst weiter. Du musst nichts tun.\"", "Geht weiter, sobald dein iPhone lädt.",
             "\"Macht noch fertig, was gerade läuft.\"", "\"Dauert noch einen Moment.\"", "Sie macht genau dort weiter.",
@@ -222,5 +222,32 @@ struct AnalysisCardGlanceTests {
         try expectShown(["AnalysisBar(", "statusLines"], in: "private var progress: some View", "the progress")
         try expectShown(["header", "progress", "alreadyDone", "Text(\"Details\")"], in: "private var full: some View", "the card")
         try expectShown(["AnalysisDetailsSheet()"], in: "var body: some View", "the card")
+    }
+
+    /// After "Fortsetzen" the card holds the count where the analysis stopped while it checks the
+    /// steps before that again (`ResumedRun.isCatchingUp`): at 50,000 photos nothing on the card
+    /// moved for 13.6 to 14.7 s (Z122, UI stress runs of 22.11., 29.11. and 6.12.). From 3 s on,
+    /// the short line names that step with its own count, VoiceOver says it right after the
+    /// count, both only while it runs; the model takes it from `AnalysisCardState.rechecking`
+    /// with each card update (when and what: `CatchUpLineTests`).
+    @Test func theStepItChecksAgainIsShownAndSpokenWhileItCatchesUp() throws {
+        let lines = Self.plain(try Self.code(["struct AnalysisProgressCard", "private var statusLines: some View"], keepStrings: true))
+        let running = try #require(lines.range(of: Self.plain("case .running(_, let slower, let appleWait, _):")), "\(lines)")
+        let shown = try #require(lines.range(of: Self.plain("if let recheck = model.analysisRecheck { Text(AnalysisText.rechecking(recheck)) }")),
+                                 "the short line does not show the step it checks again")
+        let nextCase = try #require(lines.range(of: "case.waiting("), "\(lines)")
+        #expect(running.upperBound <= shown.lowerBound && shown.upperBound <= nextCase.lowerBound, "not while it runs")
+
+        let spoken = Self.plain(try Self.code(["struct AnalysisProgressCard", "private var accessibilityValue: String"], keepStrings: true))
+        let count = try #require(spoken.range(of: Self.plain("parts.append(AnalysisText.count(position))")), "\(spoken)")
+        let said = try #require(spoken.range(of: Self.plain(
+            "if case .running = state, let recheck = model.analysisRecheck { parts.append(AnalysisText.rechecking(recheck)) }")),
+                                "VoiceOver does not say the step it checks again")
+        #expect(count.upperBound <= said.lowerBound, "VoiceOver says it before the count")
+
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        let update = Self.plain(try #require(AppSource.body(of: "func updateCard(", in: model), "AppModel: no updateCard (moved?)"))
+        #expect(update.contains(Self.plain("let recheck = AnalysisCardState.rechecking(i)")), "the model does not ask the state")
+        #expect(update.contains(Self.plain("if recheck != analysisRecheck { analysisRecheck = recheck }")), "the model does not keep it")
     }
 }

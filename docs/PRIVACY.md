@@ -91,6 +91,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
 (`TextMinimizer`):
 - Ausweise, Pässe, Führerscheine und medizinische Dokumente: **kein Text** wird gespeichert,
   nur die Einordnung („Dokument, sensibel“). Sie sind deshalb nicht per Volltext suchbar.
+  Auch was die Analyse daraus liest (Datum, Händler oder Absender, Bestell- und Rechnungsnummer,
+  Betrag), behält Albumist nicht (`DocumentInfo.classificationOnly`, Prüfung 9.12.2026).
   Erkannt werden sie an Wörtern auf Deutsch und Englisch (z. B. „Arztbrief“, „Diagnose“,
   „Diagnosis“, „Discharge summary“, ICD-Codes); Grenzen in `KNOWN_LIMITATIONS.md`.
   Gelöschter Text wird in den Tabellen der Datenbankdatei mit Nullen überschrieben
@@ -102,7 +104,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Backup-Codes und Seed Phrases (auch nur als 12 nummerierte Wörter), PIN, TAN und PUK mit ihrer
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
-  Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft.
+  Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
+  ebenso ihre gelesenen Angaben (Masken-Version 7).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
@@ -167,8 +170,11 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   wartet auf die Wahl; sie gilt schon für die erste Analyse. Danach steht der Schalter „Orte online
   genauer bestimmen“ in den Einstellungen unter „Datenschutz“. Wer die App vor dieser Frage
   eingerichtet hat, behält seine Einstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
-  Städte). Namen, die du Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem
-  selbst benannten Ort liest den Namen nur aus dem Suchindex im Speicher des iPhones.
+  Städte). Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
+  Wiederholung: Ist er aus, geht keine Anfrage mehr hinaus; nur eine, die schon unterwegs war, kann
+  noch eine Antwort bringen (Prüfung 9.12.2026; Grenzen in `KNOWN_LIMITATIONS.md`). Namen, die du
+  Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem selbst benannten Ort liest
+  den Namen nur aus dem Suchindex im Speicher des iPhones.
 - **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, nur für die
   Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
@@ -183,7 +189,9 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
   Offline-Karte der Länder (A43, 29.11.2026).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über
-  Apples Fotosystem geladen.
+  Apples Fotosystem geladen. Zustimmung und WLAN prüft Albumist direkt vor jedem Laden, auch nach
+  einer Pause, weil das iPhone warm ist; ein Laden, das schon läuft, bricht es nicht ab (Prüfung
+  9.12.2026).
 - **App Store (StoreKit):** einmaliger Kauf, abgewickelt von Apple.
 
 ## Datenschutzentscheidungen

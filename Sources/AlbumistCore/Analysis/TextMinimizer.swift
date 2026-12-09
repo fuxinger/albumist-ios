@@ -2,10 +2,12 @@ import Foundation
 
 /// Data minimization for recognized text before it is stored (search index and analysis
 /// results). Analysis itself still sees the full text; only what is kept on disk shrinks:
-/// - ID documents and medical papers: no text is stored at all (only the classification).
+/// - ID documents and medical papers: no text is stored at all, only the classification (no
+///   date, sender, number or amount read from it either: `DocumentInfo.classificationOnly`).
 /// - Texts naming a secret (`namesSecret`: a password, a recovery key or seed phrase, a PIN, TAN or
 ///   PUK with its number, a tax or social security number, an ID number, an account number or
-///   bank code): no text is stored either (security review S-10, 29.11.2026).
+///   bank code): no text is stored either, only the classification (security review S-10,
+///   29.11.2026; audit 9.12.2026, PRIV-01).
 /// - IBANs and valid card numbers are masked in every other text.
 public enum TextMinimizer {
     public static func sensitivity(of rawText: String) -> DocumentSensitivity {
@@ -104,7 +106,18 @@ public enum TextMinimizer {
     /// slash (second review of P2-04). 5: medical letters in English and more medical words
     /// (review G2-03, 18.11.2026): their stored text and subject are removed. 6: secrets (`namesSecret`,
     /// security review S-10, 29.11.2026) and lab values (`DocumentAnalyzer.sensitivityKeywords`).
-    public static let maskVersion = 6
+    /// 7: an ID, a medical document or a text naming a secret keeps only its classification, not
+    /// the date, sender, numbers, amount and words read from it (`DocumentInfo.classificationOnly`,
+    /// audit 9.12.2026, PRIV-01).
+    public static let maskVersion = 7
+
+    /// The last mask version that changed what a text keeps, in the database or in the search
+    /// index: 6, the secrets of security review S-10. Version 7 changed only the facts of
+    /// documents (audit 9.12.2026, PRIV-01). A database at this version or later has its texts
+    /// masked as now, so the one-time pass of a newer version reads only the rows with document
+    /// facts (`AnalysisPipeline.remaskStoredTexts`). Raise it to `maskVersion` whenever a mask of
+    /// the text itself changes.
+    public static let textMasksVersion = 6
 
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a

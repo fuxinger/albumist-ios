@@ -72,19 +72,29 @@ struct SearchPerformanceTests {
         let build = clock.measure { index = SearchIndex(facts: facts, calendar: Fixture.calendar) }
         let lab = SearchLab.build()
         let queries = SearchQuerySet.cases(lab).map(\.query) + ["Hund Strand Sonnenuntergang Italien 2019 Juli", "Zahnartz Rechnung", "xyzzy qwertz"]
-        var timings: [(String, Duration)] = []
-        for query in queries {
-            var result = SearchResult()
-            let time = clock.measure { result = index!.search(query, now: SearchLab.now) }
-            timings.append((query, time))
-            _ = result
+        // Each query's best of `rounds` looks, the queries in turn (Z154): the bounds below are for a search that scans
+        // the facts again, which is slow in every look. The core tests run side by side on a shared Mac, and one pause
+        // of the machine made a single look of "Gardasee" 659 ms (run 48288743702, 9.12.2026, every test run of that
+        // job about 1.5 times slower than the day before; the slowest query on main 169-267 ms, 4.-9.12.).
+        let rounds = 3
+        var best = [Duration](repeating: .seconds(3600), count: queries.count)
+        for _ in 0..<rounds {
+            for (i, query) in queries.enumerated() {
+                var result = SearchResult()
+                let time = clock.measure { result = index!.search(query, now: SearchLab.now) }
+                best[i] = min(best[i], time)
+                _ = result
+            }
         }
+        let timings = Array(zip(queries, best))
         func ms(_ d: Duration) -> Double { Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15 }
         let sorted = timings.map { ms($0.1) }.sorted()
         let average = sorted.reduce(0, +) / Double(sorted.count)
         let slowest = timings.max { $0.1 < $1.1 }!
-        print(String(format: "SEARCH_PERF photos 50000 index %.0f ms | %d queries: average %.1f ms, median %.1f ms, slowest %.1f ms (%@)",
-                     ms(build), sorted.count, average, sorted[sorted.count / 2], ms(slowest.1), slowest.0))
+        let next = timings.sorted { $0.1 > $1.1 }.dropFirst().prefix(2).map { String(format: "%.1f ms (%@)", ms($0.1), $0.0) }
+        print(String(format: "SEARCH_PERF photos 50000 index %.0f ms | %d queries, best of %d: average %.1f ms, median %.1f ms, slowest %.1f ms (%@)",
+                     ms(build), sorted.count, rounds, average, sorted[sorted.count / 2], ms(slowest.1), slowest.0)
+              + ", then " + next.joined(separator: ", "))
         // Debug builds on CI are several times slower than the app; the bound only catches
         // a search that scans the facts again.
         #expect(TimingLimit.holds(.milliseconds(average), under: .milliseconds(100), "search average"))

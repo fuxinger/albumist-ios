@@ -202,6 +202,10 @@ final class AppModel {
 
     /// The card's state; the view only renders it.
     var analysisCard: AnalysisCardState?
+    /// While a run that goes on catches up: the step it checks again, with that step's own
+    /// count ("Vorher noch: Reisen werden erkannt · 12.000 von 38.234 Fotos", Z122); nil
+    /// otherwise (`AnalysisCardState.rechecking`).
+    var analysisRecheck: AnalysisCardState.Position?
     /// The bar as drawn: the real value plus the glide (point 2).
     var analysisBar: Double = 0
     /// "Fertig gegen 23:40" for the whole analysis (point 1); also on the Lock Screen.
@@ -1355,12 +1359,16 @@ final class AppModel {
     func saveSettings() {
         let settings = settings
         Task {
+            // The analysis first, then the store: "Orte online genauer bestimmen" or the iCloud
+            // download switched off holds for the next request at once, not only once a busy store
+            // has written it (audit 9.12.2026, PRIV-11, second review, finding Z134).
+            let previous = await pipeline?.update(settings: settings)
             try? await store?.setValue(settings, forKey: Key.settings)
             saveSafetyBackup()
             // Compared with the settings the runs used until now: "Themen" or "Dokumente" turned
             // on (labels for the photos analysed before), the text step, finer places, online
             // lookups or hidden photos need a run.
-            if let previous = await pipeline?.update(settings: settings) {
+            if let previous {
                 runAfterSettingsChange(from: previous, to: settings)
                 // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben" and "Länder als
                 // eigene Alben" need no run, only the suggestions again (review P1-10, finding
@@ -1613,7 +1621,13 @@ final class AppModel {
             FinishAnnouncementStore.shared.runEnded(finished: end.isFinished, celebrates: celebrate) // Design W3 H14: "Analyse fertig" for VoiceOver
             // The trips it made are on screen only once its end has refreshed the overview.
             tripChangeLedger.runEnded(generation, madeSuggestions: finished.map { $0.earlyProposals || $0.completedStages.contains(.proposals) } == true)
-            analysis.stoppedAt = analysis.position
+            // Ended while it caught up (Pause in the first steps after "Fortsetzen"): where the run
+            // before stopped, as the card said meanwhile and the marker keeps it, not the count of
+            // the step it was checking again (second check of Z122).
+            let held = analysis.isCatchingUp ? analysis.resumeFrom.flatMap {
+                AnalysisCardState.held(stage: $0.stage, completed: $0.completed, total: $0.total)
+            } : nil
+            analysis.stoppedAt = held ?? analysis.position
             analysis.needsResume = end.needsResume
             analysis.isRunning = false
             analysis.pausing = false
@@ -2031,6 +2045,8 @@ final class AppModel {
             runShowedBar = true
         }
         if state != analysisCard { analysisCard = state }
+        let recheck = AnalysisCardState.rechecking(i)
+        if recheck != analysisRecheck { analysisRecheck = recheck }
     }
 
     /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`).

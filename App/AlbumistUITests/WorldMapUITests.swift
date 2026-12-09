@@ -156,7 +156,8 @@ final class WorldMapUITests: XCTestCase {
         let settled = UITestWait.holds(timeout: 900, interval: 2) {
             if !offered, Date() < offerUntil, demo.exists, !seeding.exists {
                 offered = true
-                demo.tap()
+                // Not while the first analysis still grows the page above the button (Z119).
+                if UITestOnboarding.demoAtRest(app, demo, in: "world map"), !seeding.exists { demo.tap() }
                 return false
             }
             let idle = UITestOnboarding.analysisIdle(app) && !seeding.exists && !demo.exists

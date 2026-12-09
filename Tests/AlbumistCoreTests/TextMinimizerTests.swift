@@ -112,7 +112,12 @@ struct TextMinimizerTests {
     @Test func theMaskVersionIsRaised() {
         // 4: second review of P2-04 (see below). 5: English medical letters (review G2-03).
         // 6: secrets and lab values (security review S-10, `TextMinimizerSecretTests`).
-        #expect(TextMinimizer.maskVersion == 6)
+        // 7: such documents keep only their classification (audit 9.12.2026, PRIV-01,
+        // `SensitiveFactsStorageTests`).
+        #expect(TextMinimizer.maskVersion == 7)
+        // The masks of the text itself last changed with 6: a newer version reads only the rows
+        // with document facts again. A change to a mask of the text raises both.
+        #expect(TextMinimizer.textMasksVersion == 6)
     }
 
     /// Second review of P2-04: a space or underscore after the country code and underscores

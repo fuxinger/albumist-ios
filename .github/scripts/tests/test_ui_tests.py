@@ -1641,6 +1641,41 @@ class HostTerminateTests(unittest.TestCase):
         self.assertEqual(done, [("terminate", 5), ("/D/a", "ended"), ("terminate", 6), ("/D/b", "not ended"),
                                 ("terminate", 7)])
 
+    def test_the_mac_says_how_old_an_end_request_is_when_it_reads_it(self):
+        # UI night 47733734432 (7.12., test11): the Mac began its end about 60 s after the test asked, and no line
+        # said whether the request reached it late or it was busy; now each read request says its age.
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "log.txt")
+            with open(path, "w") as out:
+                out.write("UI_HOST_TERMINATE_APP 1700000000 5 /D/a\nUI_HOST_TERMINATE_APP\n")
+            watcher = ui_tests.HostGrants("U", path, interval=0.01, terminate=lambda asked, pid: True,
+                                          answer=lambda answer, text: None)
+            with mock.patch.object(ui_tests.time, "time", return_value=1700000061.4), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                watcher.check()
+        lines = [line for line in out.getvalue().splitlines() if "end request read" in line]
+        # The second request has no second: no age to say.
+        self.assertEqual(lines, ["UI_HOST end request read 61 s after the test asked"])
+
+    def test_the_test_waits_for_a_late_answer_before_ending_the_app_itself(self):
+        # UI night 47733734432 (7.12.): no answer within macEndWait, XCTest's terminate began at 60 s and failed on the
+        # process the Mac ended at 86 s ("Failed to terminate app.albumist.ios:14565 ... :0"). Without an answer the
+        # test waits for it (measured: 90 s after the request), and only "not ended" or none lets XCTest end it.
+        with open(os.path.join(self.ROOT, "App", "AlbumistUITests", "UITestAppEnd.swift"), encoding="utf-8") as f:
+            swift = f.read()
+        body = swift[swift.index("static func end(_ app: XCUIApplication"):]
+        body = body[:body.index("\n    }\n")]
+        self.assertLess(body.index("waitForEnd("), body.index("waitForLateAnswer("))
+        self.assertLess(body.index("waitForLateAnswer("), body.index("app.terminate()"))
+        self.assertIn("if outcome == .running, answered { outcome = waitForLateAnswer(", body)
+        self.assertLess(body.index('print("UI_HOST_TERMINATE_APP'), body.index("fflush(nil)"))
+        self.assertLess(body.index("fflush(nil)"), body.index("waitForEnd("))
+        self.assertIn("static let lateAnswerWait: TimeInterval = 90", swift)
+        late = swift[swift.index("private static func waitForLateAnswer("):]
+        late = late[:late.index("\n    }\n")]
+        self.assertIn('reply == "ended" || reply == "not ended"', late)
+        self.assertIn('guard reply == "ended" else { return .running }', late)
+
     def test_the_watcher_says_whether_its_end_left_the_app_gone(self):
         watcher = ui_tests.HostGrants("U", "/nonexistent", grant=lambda: None)
         with mock.patch.object(ui_tests, "end_app_process", lambda udid, pid: pid == 1), \
@@ -2872,10 +2907,54 @@ class DemoTapAtRestTests(unittest.TestCase):
         code = self.code()
         self.assertEqual(code.count("demo.tap()"), 1, "the demo button is tapped outside tapDemoAtRest")
         body = self.body(code, "static func tapDemoAtRest(")
+        self.assertLess(body.index("guard demoAtRest(app, demo, in: test) else { return }"), body.index("demo.tap()"))
+        body = self.body(code, "static func demoAtRest(")
         rest = body.index("waitStable(timeout: 300) { analysisIdle(app) }")
+        gone = body.index("guard demo.exists else {")
         reach = body.index("UITestScreens.Cards.reach(demo, in: app)")
-        self.assertLess(rest, reach)
-        self.assertLess(reach, body.index("demo.tap()"))
+        self.assertLess(rest, gone)
+        self.assertLess(gone, reach)
+
+    # The first tap on the demo button in every UI test file: `tap(demo, "...")`, the flow tests'
+    # `tapDemoUnlessSeeded(demo)` and a plain `demo.tap()` (string texts are blanked by strip_swift).
+    DEMO_TAP = re.compile(r"(?<![\w.])tap\(demo, |tapDemoUnlessSeeded\(demo\)|(?<![\w.])demo\.tap\(\)")
+
+    def test_every_demo_tap_in_the_ui_tests_waits_for_the_start_page_at_rest(self):
+        # Z119, the other places (handover 9.12.): the accessibility audit's onboardAndSeed, the
+        # search tests, `prepare` of the flow and device tests and the map tests' seeding tapped the
+        # button right after the onboarding, while the analysis of the simulator's own photos could
+        # still grow the page.
+        # Each tap now follows `UITestOnboarding.demoAtRest` in the two lines above. One exception:
+        # AlbumistFlowUITests test1 taps only after the empty-library hint, which shows once the
+        # first analysis is done.
+        folder = os.path.dirname(self.PATH)
+        checked = {}
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".swift"):
+                continue
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                code = ui_groups.strip_swift(f.read())
+            skip = []
+            for helper in ("func tapDemoAtRest(", "func tapDemoUnlessSeeded("):
+                if helper in code:
+                    start = code.index(helper)
+                    skip.append((start, start + len(self.body(code, helper)) + len(helper) + 200))
+            for match in self.DEMO_TAP.finditer(code):
+                if any(a <= match.start() < b for a, b in skip):
+                    continue
+                line = code.count("\n", 0, match.start()) + 1
+                start = match.start()
+                for _ in range(3):  # the statement's own line and up to two lines above it
+                    start = max(0, code.rfind("\n", 0, start))
+                before = code[start:match.start()]
+                at_rest = "UITestOnboarding.demoAtRest(app, demo, in: " in before
+                after_hint = "hint.waitUntilExists(" in code[max(0, match.start() - 1500):match.start()]
+                self.assertTrue(at_rest or after_hint, f"{name}:{line}: the demo button is tapped without waiting for rest")
+                checked[f"{name}:{line}"] = "rest" if at_rest else "hint"
+        self.assertEqual(sorted(name.split(":")[0] for name, how in checked.items() if how == "rest"),
+                         ["AccessibilityUITests.swift", "AlbumistFlowUITests.swift", "DeviceConditionUITests.swift",
+                          "SearchUITests.swift", "WorldMapUITests.swift"], checked)
+        self.assertEqual([name.split(":")[0] for name, how in checked.items() if how == "hint"], ["AlbumistFlowUITests.swift"], checked)
 
     def test_both_ways_to_the_demo_library_tap_at_rest(self):
         # The onboarding of a fresh simulator, and an app past the onboarding that still offers it.

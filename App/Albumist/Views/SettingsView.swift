@@ -174,6 +174,13 @@ struct SettingsView: View {
             Section("Vollversion") {
                 if purchases.isUnlocked {
                     Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
+                } else if !purchases.hasReadEntitlements {
+                    // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
+                    Text("Albumist fragt den App Store noch nach deinem Kauf.")
+                        .foregroundStyle(.noteText)
+                        .accessibilityIdentifier("settings.purchaseNotRead")
+                    Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
+                        .disabled(purchases.isPurchasing)
                 } else {
                     // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
                     LabeledContent {

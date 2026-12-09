@@ -609,7 +609,7 @@ struct PlanReviewView: View {
     @ViewBuilder
     private func freeAlbumNote(_ facts: PlanReviewFacts) -> some View {
         let albums = purchases.cost(of: facts.freeAlbums)
-        if !purchases.isUnlocked && !Purchases.unlockedForUITests && albums > 0 && purchases.allows(facts.freeAlbums) {
+        if purchases.purchaseState == .locked && albums > 0 && purchases.allows(facts.freeAlbums) {
             Text("Kostenlos. Danach hast du noch \(purchases.remainingFreeAlbums - albums) von \(Purchases.freeAlbumLimit) kostenlosen Alben.")
                 .font(.footnote).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)

@@ -148,9 +148,9 @@ struct StartSections<Ring: View>: View {
         visit = fresh
     }
 
-    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`).
+    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`): the free ones only once read as not bought.
     private var starterSetLimit: Int {
-        StartPage.starterSetLimit(unlocked: purchases.isUnlocked || Purchases.unlockedForUITests,
+        StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked,
                                   freeAlbumsLeft: purchases.remainingFreeAlbums)
     }
 

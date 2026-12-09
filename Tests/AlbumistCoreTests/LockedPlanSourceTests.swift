@@ -58,11 +58,34 @@ struct LockedPlanSourceTests {
         #expect(limit.contains("plan = await model.keepFirst(free, in: selection)"))
     }
 
-    /// "The plan does not say \"noch N von 10 kostenlosen Alben\"": the free albums the plan leaves.
+    /// "The plan does not say \"noch N von 10 kostenlosen Alben\"": the free albums the plan leaves, once the purchase
+    /// is read as not bought (KAUF-02, Fable 9.12.2026 F3).
     @Test func thePlanSaysTheFreeAlbumsItLeaves() throws {
         let note = AppSource.code(try #require(AppSource.body(of: "private func freeAlbumNote(", in: try Self.source())), keepStrings: true)
         #expect(note.contains("let albums = purchases.cost(of: facts.freeAlbums)"))
-        #expect(note.contains("albums > 0 && purchases.allows(facts.freeAlbums)"))
+        #expect(note.contains("if purchases.purchaseState == .locked && albums > 0 && purchases.allows(facts.freeAlbums)"))
         #expect(note.contains("Danach hast du noch \\(purchases.remainingFreeAlbums - albums) von \\(Purchases.freeAlbumLimit) kostenlosen Alben."))
+    }
+
+    /// While the purchase is not read (KAUF-02) nothing says what is left or free, so a buyer never reads "noch 0 von 3"
+    /// (Fable 9.12.2026 F3): Settings › Vollversion says it asks the App Store, "Dein Startpaket" is not cut to the free
+    /// albums and its button does not say "kostenlos". The gates themselves wait (`FilmGateSourceTests`).
+    @Test func whileThePurchaseIsNotReadNothingSaysFreeOrUsedUp() throws {
+        let settings = AppSource.code(try AppSource.read("App/Albumist/Views/SettingsView.swift"), keepStrings: true)
+        let unread = try #require(settings.components(separatedBy: "} else if !purchases.hasReadEntitlements {").dropFirst().first)
+        let branch = try #require(unread.components(separatedBy: "} else {").first)
+        #expect(branch.contains("Text(\"Albumist fragt den App Store noch nach deinem Kauf.\")"))
+        #expect(!branch.contains("remainingFree") && !branch.contains("UnlockButton("), "\(branch)")
+
+        let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
+        #expect(sections.contains("StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked,"))
+        let cards = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
+        let locked = try #require(cards.components(separatedBy: "if purchases.purchaseState == .locked {").dropFirst().first)
+        let free = try #require(locked.components(separatedBy: "} else {").first)
+        #expect(free.contains("Alben kostenlos anlegen"), "\(free)")
+        for file in ["SettingsView.swift", "PlanReviewView.swift", "Start/StartSections.swift", "Start/StartPageCards.swift"] {
+            let code = AppSource.code(try AppSource.read("App/Albumist/Views/\(file)"))
+            #expect(!code.contains("Purchases.unlockedForUITests"), "\(file): the purchase state says it (`purchaseState`)")
+        }
     }
 }

@@ -17410,6 +17410,16 @@
           }
         }
       }
+    },
+    "Albumist fragt den App Store noch nach deinem Kauf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is still checking your purchase with the App Store."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

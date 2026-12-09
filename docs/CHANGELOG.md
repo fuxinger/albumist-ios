@@ -343,6 +343,10 @@
   Von Ausweisen, Gesundheitsdokumenten und Texten mit einem Geheimnis behält Albumist nur die Einordnung, auch kein
   Datum, keinen Händler, keine Nummern und keinen Betrag mehr, wie `docs/PRIVACY.md` es verspricht; was ältere
   Versionen gespeichert haben, kürzt der erste Lauf nach dem Update einmal (Masken-Version 7).
+- 9.12. Datenschutz (Entscheidung Fuchs 9.12., E30-41): Fotos von Dokumenten, deren Text ein Geheimnis nennt (etwa
+  eine Rechnung mit Kontonummer und BLZ, ein Brief mit Passwort oder PIN), erscheinen wie Ausweise und Arztpapiere nie
+  mehr als Vorschau, Titelbild oder Farbschein. Im Album und im Vorschlag bleiben sie; besteht ein Vorschlag nur aus
+  solchen Fotos, steht dort „Vorschau ausgeblendet“. Gilt sofort auch für schon analysierte Fotos, ohne neues Lesen.
 - 4.12. Bau-Strecke auf dem neuesten Stand (Fuchs 4.12.: „Die andern Sachen können gemacht werden“): Die
   Linux-Tests bauen mit Swift 6.4 wie Xcode 27.2 auf dem Mac, die Projektdatei nennt Xcode 27.2, und ein Test hält
   beides beim gepinnten Xcode. Der Wächter A81 zählt im Bau die Warnungen zu veralteten Schnittstellen und meldet

@@ -328,6 +328,8 @@ extension WorldMapUITests {
         shot("w6-map-\(look)", since: map)
         mapBarKeepsOneLine(look)
         pinsStayClear("map \(look)")
+        // The biggest sheet, at the largest text: Apple's link still above it, and no pin on it (A106).
+        if look == "largest" { mapLegalLink(look) }
         guard tap(page("worldmap.trip"), "map trip row \(look)", timeout: 15) else { return }
         let sheet = Date()
         UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)

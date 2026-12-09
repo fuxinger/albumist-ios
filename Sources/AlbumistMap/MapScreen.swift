@@ -45,6 +45,13 @@ public enum MapScreen {
     /// MapKit's map ends at this latitude north and south, where its square world ends.
     static let maxLatitude = 85.051_128_78
 
+    /// How far Apple's flat map zooms out, in points per world unit for each point of the map's height: never farther
+    /// (measured on the Mac's simulators by the map's lines of latitude, A106 9.12.2026: the iPhone SE, 667 points high,
+    /// showed 1,244 points per world, the iPhone 18 Pro, 874 high, 1,631: 1.865 and 1.866; proof run 48395560355, #102's
+    /// full run 48236641464). Asked for more of the world, MapKit zooms in round the rect's middle, which it sets in the
+    /// middle of its safe area: the pins land elsewhere than the rect put them. A little above the measure, so it never does.
+    static let flatZoomLimit = 1.875
+
     /// A coordinate's point in world units (`Rect`).
     public static func worldPoint(_ coordinate: GeoCoordinate) -> (x: Double, y: Double) {
         let latitude = min(max(coordinate.latitude, -maxLatitude), maxLatitude) * .pi / 180
@@ -75,9 +82,10 @@ public enum MapScreen {
 
     /// The rect to hand MapKit for `rect` over the whole `frame`, when the map keeps `padding` points at its bottom free
     /// for Apple's logo and its link "Rechtliches" (Z42: the sheet covered them; Apple's licence forbids that). MapKit
-    /// frames a camera's rect in the map's safe area, which then ends `padding` above the screen's bottom (the film's 3D
-    /// camera showed it: its middle is the middle above the padding, Karte 2.12.2026): the same rect cut to that height
-    /// from its top, so the whole screen still shows `rect`. Unchanged without padding or for a frame that is no screen.
+    /// frames a camera's rect in the map's safe area, which then ends `padding` above the screen's bottom (the rect's
+    /// middle in the middle above the padding: the film's 3D camera, Karte 2.12.2026, and the flat map on the Mac, proof
+    /// run 48395560355): the same rect cut to that height from its top, so the whole screen still shows `rect`, as long as
+    /// MapKit zooms out that far (`flatZoomLimit`). Unchanged without padding or for a frame that is no screen.
     public static func safeAreaRect(for rect: Rect, frame: Frame, padding: Double) -> Rect {
         guard frame.isUsable, padding.isFinite, padding > 0, padding < frame.height else { return rect }
         return Rect(x: rect.x, y: rect.y, width: rect.width, height: rect.height * (frame.height - padding) / frame.height)
@@ -100,8 +108,8 @@ public enum MapScreen {
     /// The rect that shows every one of `coordinates` in the part of `frame` between the bar and the sheet, at least
     /// `margin` points clear of that part's edges (half a pin, so each pin shows whole and none lies under the bar or
     /// the sheet), and at least `minimumWidthMeters` wide on the ground (a single trip is no street). It has the frame's
-    /// aspect, as MapKit shows a rect, and is never higher than the world nor beyond its edges, as MapKit shows no more:
-    /// trips farther apart than that (Iceland to Kyoto on a tall iPhone) do not all fit, the middle ones show.
+    /// aspect, as MapKit shows a rect, and asks no more of the world than MapKit's flat map shows (`flatZoomLimit`) nor
+    /// beyond its edges: trips farther apart than that (Iceland to Kyoto) do not all fit, the middle ones show.
     /// Coordinates the library cannot have (`GeoCoordinate.isPlausible`) are left out; around the date line they are
     /// taken from their middle (`GeoMath.centroid`). Nil without a coordinate, for a frame that is no screen, or when
     /// the bar and the sheet leave no room.
@@ -131,11 +139,11 @@ public enum MapScreen {
         let latitude = Self.latitude(worldY: (minY + maxY) / 2)
         let groundPerWorld = 360 * GeoMath.metersPerDegreeLatitude * max(cos(latitude * .pi / 180), 1e-6)
         if minimumWidthMeters > 0 { scale = min(scale, frame.width * groundPerWorld / minimumWidthMeters) }
-        // MapKit shows the world at most once high and never past its north or south edge (K-MAP1, #98 full run
-        // 47416295807: on the tall iPhone a rect for Iceland to Kyoto was 2.2 worlds high; MapKit zoomed in and moved it,
-        // and the group "2 Weltgegenden" stood under "Deine Welt"). So the rect is at most the world high and inside it;
+        // MapKit's flat map zooms out no farther than `flatZoomLimit` and never past the world's north or south edge
+        // (K-MAP1, #98 full run 47416295807: a rect for Iceland to Kyoto 2.2 worlds high; A106: asked for the world once
+        // high, MapKit zoomed in round the rect's middle, and the pins went under the sheet). So the rect asks no more;
         // what then does not fit between the bar and the sheet is left out by `MapPins.onScreen`.
-        scale = max(scale, frame.width, frame.height)
+        scale = max(scale, frame.width, flatZoomLimit * frame.height)
         // The coordinates' middle in the middle of the part between the bar and the sheet.
         let bandMiddle = top + (frame.height - top - bottom) / 2
         let width = frame.width / scale, height = frame.height / scale

@@ -44,10 +44,13 @@ extension WorldMapUITests {
         let window = app.windows.firstMatch.frame
         let shown = pins.filter { $0.intersects(window) }
         let sheetTop = title.map { $0.minY - 24 }
-        print("MAP_PINS \(step): \(shown.count) on screen \(shown.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" }), "
+        print("UI_FACT map pins \(step): \(shown.count) on screen \(shown.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" }), "
               + "bar ends \(bar.map { Int($0.maxY) }), sheet top \(sheetTop.map { Int($0) } ?? -1)")
+        // The demo library's trips always have a pin between the bar and the sheet (A106: at the largest text the map slid
+        // down and its pins went under the sheet; the step only said so, and the run stayed green).
         guard !shown.isEmpty else {
             print("UI_STEP_MISSING pins clear \(step) (no pin on screen)")
+            XCTFail("\(step): no pin of the map stands on the screen")
             return
         }
         for (index, pin) in shown.enumerated() {

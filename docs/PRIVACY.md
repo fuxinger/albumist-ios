@@ -112,7 +112,8 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
 - „Analyse neu aufbauen“ löscht den gesamten Suchindex.
 
 ### Sensible Dokumente in Vorschauen
-Fotos von Bankkarten, Kontoauszügen, Ausweisen und medizinischen Dokumenten erscheinen nicht als
+Fotos von Bankkarten, Kontoauszügen, Ausweisen und medizinischen Dokumenten und von Dokumenten,
+deren Text ein Geheimnis nennt (etwa eine Rechnung mit Kontonummer und BLZ), erscheinen nicht als
 Vorschau oder Titelbild, **wenn die Analyse sie erkannt hat** (`PreviewRank`, `PreviewPicker`;
 iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte unter seinen acht
 Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
@@ -127,8 +128,11 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); und
   jedes Foto, das die Bildanalyse für ein Dokument hielt, dessen Text es aber nicht als
   harmloses Dokument erklärt (Text noch nicht gelesen, unlesbar, keine Dokumentart erkannt).
-  Ebenso sensibel: jedes Bild, dessen gelesener Text leer ist und das keine Dokument-Einordnung
-  hat, und jedes Bildschirmfoto, dessen Text nicht gelesen ist (noch nicht, oder nie, weil das
+  Ebenso sensibel: jedes Bild, dessen gespeicherter Text leer ist, auch wenn seine
+  Dokument-Einordnung ein gewöhnliches Dokument sagt: Ein Dokument mit einem Geheimnis behält nur
+  seine Einordnung (siehe oben), eine Rechnung mit „Kontonummer“ und „BLZ“ bleibt eine Rechnung
+  und erscheint trotzdem wie ein Ausweis nie als Vorschau (Entscheidung Fuchs 9.12.2026, E30-41);
+  dazu jedes Bildschirmfoto, dessen Text nicht gelesen ist (noch nicht, oder nie, weil das
   Lesen aus ist) und das kein Screenshot-Thema erklärt. **Bildschirmaufnahmen** (Videos) werden
   nie gelesen und sind deshalb immer ausgeblendet (entschieden): ein eingeschalteter Vorschlag
   „Bildschirmaufnahmen“ zeigt „Vorschau ausgeblendet“.

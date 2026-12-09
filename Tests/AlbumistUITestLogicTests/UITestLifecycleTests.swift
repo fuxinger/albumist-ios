@@ -32,6 +32,28 @@ struct UITestLifecycleTests {
         }
     }
 
+    /// Z12 (PR #103, job 148277308090): 45 s in the step "derived" after a relaunch. Each step comes
+    /// with the CPU seconds of the app's process so far, so the log says whether the app worked or
+    /// waited between two steps; the parts of "derived" are steps of their own.
+    @Test func theStartsStepsCarryTheCPUSeconds() throws {
+        for step in ["derived-albums", "derived-matches", "derived-plans", "derived", "begin", "failed"] {
+            #expect(UITestLifecycle.loadSteps.contains(step), "\(step)")
+            let fact = try #require(UITestLifecycle.loadFact(Substring("~ 1795232587.4 \(step) 3.42")), "\(step)")
+            #expect(fact == "UI_FACT app load \(step) at 03:43:07.4 UTC, cpu 3.42 s")
+        }
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 finalize 1234.05") == "UI_FACT app load finalize at 03:43:07.4 UTC, cpu 1234.05 s")
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 finalize 0.00") == "UI_FACT app load finalize at 03:43:07.4 UTC, cpu 0.00 s")
+        // Only the app's own "%.2f"; anything else is no fact rather than a wrong number in the log.
+        for cpu in ["3.4", "3", ".42", "3.420", "-1.00", "+1.00", "nan", "inf", "1e3", "3,42", "3.4x", "3..42", "\u{0663}.42", "3.42.1"] {
+            #expect(UITestLifecycle.loadFact(Substring("~ 1795232587.4 derived \(cpu)")) == nil, "\(cpu)")
+        }
+        // A demo step never carries them (`noteLoadStep`), nor does a line with more parts.
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 demo-written 3.42") == nil)
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 derived 3.42 1.00") == nil)
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 unknown 3.42") == nil)
+        #expect(UITestLifecycle.loadFact("~ 1795232587.4 demo-written") == "UI_FACT app demo-written at 03:43:07.4 UTC")
+    }
+
     /// BEFUNDE Z44 (night run 46722226192): the seed's steps are printed with their clock, so a seed
     /// that holds up the UI test shows whether the writing, the fetch or the reading took the time.
     @Test func theDemoLibrarysStepsAreReadBack() throws {

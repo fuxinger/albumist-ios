@@ -869,10 +869,11 @@ class WiringTests(unittest.TestCase):
         self.assertEqual((accepts["type"], accepts["default"]), ("string", ""))
         for word in [word for word, _, _ in owner_gate.CHECKS] + [owner_gate.CORE_WORD, "flow-full"]:
             self.assertIn(word, accepts["description"])
-        # Read through env only, never written into a script (K1).
+        # Read through env only, never written into a script (K1). OWNER_ACCEPTS three times: the job check, the UI
+        # gate and the same gate again right before the upload (Z128).
         code = [tw.strip_comment(line).strip() for line in TEXT.splitlines()]
         lines = [line for line in code if "inputs.owner_word" in line or "inputs.owner_accepts" in line]
-        self.assertEqual(lines, ["OWNER_WORD: ${{ inputs.owner_word }}"] * 2 + ["OWNER_ACCEPTS: ${{ inputs.owner_accepts }}"] * 2)
+        self.assertEqual(lines, ["OWNER_WORD: ${{ inputs.owner_word }}"] * 2 + ["OWNER_ACCEPTS: ${{ inputs.owner_accepts }}"] * 3)
 
     def test_the_outputs_that_carry_them(self):
         jobs = FLOW["jobs"]

@@ -1,0 +1,63 @@
+# BAU-LISTE B2 #10 (Fuchs 4.12.2026, 15:05: "Ja 1 und 2 kann man machen"): the Kurzbefund of a red job
+# (.github/scripts/kurzbefund.py), kept as the artifact kurzbefund-<name>. Called by the step "Upload Kurzbefund (only
+# when red)" of the test and build jobs (`if: failure() || cancelled()`, continue-on-error, timeout-minutes 4): it runs
+# only in a job that is red already and never changes its result; an "Upload " step is machinery for
+# earlier_attempts.py and flaky_history.py. Needs the repository checked out (the script) and python3.
+# Its folder is in the workspace, not hidden (upload-artifact leaves hidden files out) and not in runner.temp (in a
+# container job that expression names the host's path).
+name: Kurzbefund
+description: What failed in a red job, in at most about 60 lines, as job summary, artifact and (unless quiet) annotation.
+inputs:
+  title:
+    description: The job's name without the evidence bracket ("UI device conditions"), so a verdict finds its job.
+    required: true
+  name:
+    description: The artifact's name after "kurzbefund-", unique in the run (a called workflow shares the run).
+    required: true
+  logs:
+    description: The job's log files, separated by spaces, patterns allowed; a missing one is left out.
+    default: ""
+  no-result:
+    description: The file ui_tests.py writes when no pass gave a test result (build/no-test-result).
+    default: ""
+  status:
+    description: job.status of the calling job.
+    default: ""
+  steps:
+    description: toJSON(steps) of the calling job (its steps with an id).
+    default: "{}"
+  quiet:
+    description: >-
+      "true" for a job whose log ui_evidence.py judges (the UI groups, the stress pass): nothing into its log, no
+      annotation; its verdict annotates instead (kurzbefund.py, --quiet).
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Write the Kurzbefund
+      shell: bash
+      env:
+        KB_TITLE: ${{ inputs.title }}
+        KB_LOGS: ${{ inputs.logs }}
+        KB_NO_RESULT: ${{ inputs.no-result }}
+        KB_STATUS: ${{ inputs.status }}
+        KB_STEPS: ${{ inputs.steps }}
+        KB_QUIET: ${{ inputs.quiet }}
+        KB_OUT: kurzbefund-out/${{ inputs.name }}
+      run: |
+        shopt -s nullglob
+        args=()
+        for pattern in $KB_LOGS; do for log in $pattern; do args+=(--log "$log"); done; done
+        if [ -n "$KB_NO_RESULT" ]; then args+=(--no-result "$KB_NO_RESULT"); fi
+        if [ "$KB_QUIET" = "true" ]; then args+=(--quiet); fi
+        python3 .github/scripts/kurzbefund.py job --title "$KB_TITLE" --status "$KB_STATUS" --steps "$KB_STEPS" \
+          --out "$KB_OUT" "${args[@]}" || true
+    - name: Upload the Kurzbefund
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: kurzbefund-${{ inputs.name }}
+        path: kurzbefund-out/${{ inputs.name }}
+        retention-days: 14
+        if-no-files-found: ignore
+        # "Re-run failed jobs" writes it again under the same name.
+        overwrite: true

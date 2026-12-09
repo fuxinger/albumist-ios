@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -14,6 +15,11 @@ UTC = dt.timezone.utc
 
 def t(text):
     return conductor.parse_time(text)
+
+
+def no_testflight(now):
+    """Z128: no TestFlight run beside the night (conductor.testflight_beside would ask GitHub)."""
+    return conductor.Twin()
 
 
 class FakeGitHub:
@@ -61,7 +67,7 @@ def hop(start, since=None, runs=None, fail=(), reader=None, hop_minutes=300):
     try:
         checked, problems = conductor.run_clock(t(since) if since else None, clock=clock, sleep=clock.sleep,
                                                 start=github.start, reader=reader or github.reader, hop_minutes=hop_minutes,
-                                                waiting=lambda now: (-1, ""))
+                                                waiting=lambda now: (-1, ""), flights=no_testflight)
     finally:
         conductor.say = old_say
     return checked, problems, github, clock, said
@@ -73,7 +79,12 @@ class TimetableTests(unittest.TestCase):
         self.assertEqual(table, {("code-checks.yml", "23:30", conductor.DAILY), ("ui-stress.yml", "00:40", (6,)),
                                  ("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5)), ("nightly.yml", "01:00", conductor.DAILY),
                                  ("codeql.yml", "01:30", conductor.DAILY), ("ui.yml", "02:10", conductor.DAILY),
-                                 ("daily-build.yml", "03:30", conductor.DAILY)})
+                                 ("daily-build.yml", "03:30", conductor.DAILY), ("kennzahl.yml", "07:00", (0, 1, 2, 4, 5, 6)),
+                                 ("kennzahl.yml", "07:00", (3,))})
+        # The numbers (BAU-LISTE B2 #9): Thursday the week of the KPI, the other days the morning's day; Linux, never
+        # held back or cancelled for a pull request.
+        numbers = {s.days: (dict(s.inputs), s.yields) for s in conductor.TIMETABLE if s.workflow == "kennzahl.yml"}
+        self.assertEqual(numbers, {(0, 1, 2, 4, 5, 6): ({"days": "1"}, False), (3,): ({"days": "7"}, False)})
         self.assertEqual(dict(next(s for s in conductor.TIMETABLE if s.workflow == "ui.yml").inputs), {"night": "true"})
 
     def test_occurrences_cross_midnight_and_know_sunday(self):
@@ -127,10 +138,11 @@ class ClockTests(unittest.TestCase):
         # The run ends at its hop's end, not earlier (else the chain would start runs back to back).
         self.assertEqual(conductor.iso(checked), "2026-12-02T03:00:00Z")
         self.assertLessEqual(max(clock.slept), 1800)
-        # The next run takes the daily build at 03:30.
+        # The next run takes the daily build at 03:30 and the morning's numbers at 07:00 (a Wednesday: one day).
         _, problems, github2, _, _ = hop("2026-12-02T03:01:00Z", since=conductor.iso(checked), runs=github.runs)
         self.assertEqual(problems, 0)
-        self.assertEqual([(w, when) for w, when, _ in github2.started], [("daily-build.yml", "2026-12-02T03:30:00Z")])
+        self.assertEqual(github2.started, [("daily-build.yml", "2026-12-02T03:30:00Z", {}),
+                                           ("kennzahl.yml", "2026-12-02T07:00:00Z", {"days": "1"})])
 
     def test_a_chain_of_days_starts_each_slot_once_on_time(self):
         # Second review R1: five days of real hops (HOP_MINUTES, hand-over a few minutes later).
@@ -163,7 +175,8 @@ class ClockTests(unittest.TestCase):
                     old, conductor.say = conductor.say, said.append
                     try:
                         checked, _ = conductor.run_clock(t(since), clock=clock, sleep=clock.sleep, start=github.start,
-                                                         reader=github.reader, hop_minutes=conductor.HOP_MINUTES)
+                                                         reader=github.reader, hop_minutes=conductor.HOP_MINUTES,
+                                                         flights=no_testflight)
                     finally:
                         conductor.say = old
                     reds += sum("CONDUCTOR_MISSED daily-build.yml" in line for line in said)
@@ -202,7 +215,10 @@ class ClockTests(unittest.TestCase):
         # Restarted by a push at 02:29 (no since) after the chain died at 00:00: the slots since
         # 23:30 are still in their windows (3 hours); they start late, one every RETRY_MINUTES (R1 (9)).
         _, problems, github, _, said = hop("2026-12-02T02:29:00Z")
-        late = [(w, when) for w, when, _ in github.started if w != "daily-build.yml"]
+        # The daily build (03:30) and the numbers (07:00) come later in this hop, each at its minute.
+        on_time = [(w, when) for w, when, _ in github.started if w in ("daily-build.yml", "kennzahl.yml")]
+        self.assertEqual(on_time, [("daily-build.yml", "2026-12-02T03:30:00Z"), ("kennzahl.yml", "2026-12-02T07:00:00Z")])
+        late = [(w, when) for w, when, _ in github.started if (w, when) not in on_time]
         self.assertEqual(sorted(w for w, _ in late), ["code-checks.yml", "codeql.yml", "nightly.yml", "ui-stress.yml", "ui.yml"])
         times = [t(when) for _, when in late]
         self.assertTrue(all(b - a >= dt.timedelta(minutes=conductor.RETRY_MINUTES) for a, b in zip(times, times[1:])), late)
@@ -291,10 +307,10 @@ class ClockTests(unittest.TestCase):
 
     @staticmethod
     def night_done(day, but=()):
-        """Runs for every slot of the night before `day` (by the clock, on time)."""
+        """Runs for every slot of the night before `day` and of its morning, 23:00 to 08:00 (by the clock, on time)."""
         runs = {}
         start = t(f"{day}T00:00:00Z") - dt.timedelta(hours=1)
-        for slot, moment in conductor.occurrences(start, start + dt.timedelta(hours=5)):
+        for slot, moment in conductor.occurrences(start, start + dt.timedelta(hours=9)):
             if slot.workflow in but:
                 continue
             runs.setdefault(slot.workflow, []).append({"id": 1, "event": "workflow_dispatch", "head_branch": "main",
@@ -413,7 +429,7 @@ def night_hop(start, since, waiting, judge=None, runs=None, hop_minutes=300):
             t(since), clock=clock, sleep=clock.sleep, start=github.start, reader=github.reader, hop_minutes=hop_minutes,
             waiting=lambda now: (conductor.PR_WAIT_SECONDS, waiting(now, github)) if waiting(now, github) else (-1, ""),
             cancel=lambda run: conductor.cancel_run(run, get=github.get),
-            judge=fake_judge)
+            judge=fake_judge, flights=no_testflight)
     finally:
         conductor.say = old_say
     return problems, github, said, judged
@@ -486,6 +502,27 @@ class YieldTests(unittest.TestCase):
         logs[143127822602] = fixture_log("142997642477")  # the red core tests of job 142997642477 (1.12.2026)
         self.assertTrue(self.judge(46783598100, NIGHT["jobs"]["46783598100"], logs)[0])
 
+    def test_a_red_the_kurzbefund_quotes_after_the_cancel_is_no_red_of_the_log(self):
+        # Second review M3 (9.12.2026): the Kurzbefund step runs after the cancel (failure() || cancelled()) and quotes
+        # the job's own files; in nightly.yml's macOS job the core tests write only into build/core.log. Here the real
+        # red of nightly run 47958745539 (8.12., labels later) in a Kurzbefund after the real cancel of 2.12., as GitHub's
+        # log shows it (kurzbefund.write; the shape of the real log of job 148333595181, test_kurzbefund.WithoutTests).
+        found = conductor.kurzbefund.job_finding("Clean build, stress, load and app tests (macOS)",
+                                                 [os.path.join(FIXTURES, "kurzbefund", "nightly-macos-47958745539.txt")],
+                                                 "cancelled", None, None)
+        lines, stamp = conductor.kurzbefund.markdown(found), "2026-12-02T01:14:41.0000000Z "
+        shown = "\n".join([stamp + "KURZBEFUND_BEGIN"] + [stamp + line for line in lines]
+                          + [stamp + "KURZBEFUND_END", stamp + "##[error]" + lines[0]] + lines[1:]) + "\n"
+        self.assertTrue(conductor.SWIFT_RED.search(shown))  # it quotes the red test lines
+        cancel = "2026-12-02T01:14:26.5650200Z ##[error]The operation was canceled.\n"
+        logs = {143127822602: fixture_log("143127822602"), 143127823014: fixture_log("143127823014") + shown,
+                143127822986: cancel, 143127823080: cancel}
+        self.assertEqual(self.judge(46783598100, NIGHT["jobs"]["46783598100"], logs),
+                         (False, "no result: the cancel came before a verdict"))
+        # A red the log itself showed before the cancel stays red, with a Kurzbefund after it or not.
+        logs[143127822602] = fixture_log("142997642477") + shown
+        self.assertTrue(self.judge(46783598100, NIGHT["jobs"]["46783598100"], logs)[0])
+
     def test_a_failure_before_the_cancel_is_red_one_after_it_is_not(self):
         jobs, logs = NIGHT["jobs"]["46792965880"], {143161634032: "2026-12-02T02:51:55Z UI_PASS large-library first: x\n"}
         self.assertFalse(self.judge(46792965880, jobs, logs)[0])
@@ -510,16 +547,20 @@ class YieldTests(unittest.TestCase):
         old_say, conductor.say = conductor.say, said.append
         try:
             _, problems = conductor.run_clock(
-                None, clock=clock, sleep=clock.sleep, start=FakeGitHub(clock).start, reader=lambda after: runs.get,
+                None, clock=clock, sleep=clock.sleep, start=FakeGitHub(clock).start,
+                reader=lambda after: lambda workflow: runs.get(workflow, []),
                 hop_minutes=1, waiting=lambda now: (-1, ""), cancel=lambda run: self.fail("nothing runs"),
-                judge=lambda run: conductor.red_before_cancel(run, get=get, log_of=lambda job_id: logs.get(job_id, "")))
+                judge=lambda run: conductor.red_before_cancel(run, get=get, log_of=lambda job_id: logs.get(job_id, "")),
+                flights=no_testflight)
         finally:
             conductor.say = old_say
         text = "\n".join(said)
         self.assertEqual(problems, 0)
         self.assertIn("::warning::CONDUCTOR_NIGHT_RED ui.yml run 46792965880 slot=2026-12-02T02:10:00Z", text)
         self.assertIn("::warning::CONDUCTOR_YIELDED nightly.yml run 46783598100", text)
-        self.assertEqual(text.count("::warning::CONDUCTOR_MISSED"), 5)  # the five slots: none finished
+        # The five night slots (none finished) and the numbers of 07:00, whose workflow came later.
+        self.assertEqual(text.count("::warning::CONDUCTOR_MISSED"), 6)
+        self.assertIn("::warning::CONDUCTOR_MISSED kennzahl.yml slot=2026-12-02T07:00:00Z", text)
         self.assertIn("CONDUCTOR_DONE daily-build.yml", text)
 
     def test_a_night_run_gives_way_and_starts_again_in_a_gap(self):
@@ -574,7 +615,7 @@ class YieldTests(unittest.TestCase):
             conductor.run_clock(t("2026-12-03T02:04:00Z"), clock=clock, sleep=clock.sleep, start=github.start, reader=reader,
                                 hop_minutes=120, cancel=lambda run: conductor.cancel_run(run, get=slow_get),
                                 waiting=lambda now: (conductor.PR_WAIT_SECONDS, "a pull request") if waiting(now, github) else (-1, ""),
-                                judge=lambda run: (False, "no result"))
+                                judge=lambda run: (False, "no result"), flights=no_testflight)
         finally:
             conductor.say = old_say
         self.assertEqual(github.posted, [1001])
@@ -613,7 +654,8 @@ class YieldTests(unittest.TestCase):
         try:
             conductor.run_clock(t("2026-12-03T03:19:00Z"), clock=clock, sleep=clock.sleep, start=github.start,
                                 reader=github.reader, hop_minutes=60, waiting=lambda now: (60, "a job waits 60 s"),
-                                cancel=lambda run: conductor.cancel_run(run, get=github.get), judge=lambda run: (False, ""))
+                                cancel=lambda run: conductor.cancel_run(run, get=github.get), judge=lambda run: (False, ""),
+                                flights=no_testflight)
         finally:
             conductor.say = old_say
         self.assertEqual(github.posted, [])
@@ -633,15 +675,264 @@ class YieldTests(unittest.TestCase):
         self.assertEqual(conductor.pr_waiting(now, get=get), (240, "run 5: UI build waits 240 s for a Mac"))
 
     def test_starts_wait_for_the_pull_requests_and_the_daily_build_does_not(self):
-        runs = ClockTests.night_done("2026-12-03", but=("ui.yml", "daily-build.yml"))
+        runs = ClockTests.night_done("2026-12-03", but=("ui.yml", "daily-build.yml", "kennzahl.yml"))
         problems, github, said, judged = night_hop("2026-12-03T02:05:00Z", "2026-12-03T02:04:00Z",
                                                    lambda now, github: "a pull request", runs=runs)
         text = "\n".join(said)
-        self.assertEqual([w for w, _, _ in github.started], ["daily-build.yml"])
+        # Neither the daily build nor the numbers (Linux; a Thursday: the week) wait for a pull request.
+        self.assertEqual(github.started, [("daily-build.yml", "2026-12-03T03:30:00Z", {}),
+                                          ("kennzahl.yml", "2026-12-03T07:00:00Z", {"days": "7"})])
         self.assertEqual(github.posted, [])  # the daily build's run is not the clock's to cancel
         self.assertIn("CONDUCTOR_HOLD ui.yml", text)
         self.assertEqual(text.count("::error::CONDUCTOR_MISSED ui.yml slot=2026-12-03T02:10:00Z: no run in its window"), 1)
         self.assertEqual(problems, 1)
+
+
+class TestFlightTwinTests(unittest.TestCase):
+    """Z128 (audit C-FND06-03, 7.12.2026): the night stress pass of 10,000 photos waits for the stress pass of a TestFlight
+    run on main's current commit (same key); on 7.12. both ran side by side (Build 65's run 47719549258 from 00:00:31 UTC,
+    its pass green at 01:28:19; the clock's 47723915218 from 00:40). Second review M1, K3 (9.12.2026): once that pass is
+    green the night pass reuses it without a Mac, so it waits for no pull request and is not cancelled for one."""
+
+    HEAD = "6b3646546a98bddc542591f2c8f9427b814389b4"  # main on 7.12.2026, the commit of Build 65
+    BUILD_65 = (47719549258, "TestFlight daily build (small gate, only for the owner)", "2026-12-07T00:00:31Z")
+    FAST = (47719425923, "TestFlight fast build (fast gate, internal only)", "2026-12-06T23:59:19Z")  # same commit, no pass
+    # Build 65's stress plan and pass as GitHub listed them: (name, created, completed, label).
+    PLAN = ("Stress pass / Stress plan (key, reuse)", "2026-12-07T00:45:27Z", "2026-12-07T00:47:11Z", "ubuntu-24.04")
+    PASS = ("Stress pass / UI stress 10000 photos [stress-10000-15 app 560071bf70d0 tests 8c60ff288259]",
+            "2026-12-07T00:47:11Z", "2026-12-07T01:28:19Z", "xcode-27")
+    PR = "run 9: UI build waits 600 s for a Mac"
+
+    def github(self, clock, ends="2026-12-07T01:44:14Z", passed="2026-12-07T01:28:19Z", conclusion="success",
+               head=HEAD, branch="main", reused=False, fast=None, more=(), calls=None):
+        """GitHub as testflight_beside reads it at the clock's time: Build 65's run until `ends` (None: never), its pass
+        ending `passed` (None: never) with `conclusion`, or only its plan (`reused`); the fast build (`fast`: its end);
+        `more`: further runs (id, name, created) of the commit, running."""
+        def job(spec, end, result):
+            name, created, done, label = spec
+            if clock.now < t(created):
+                return None
+            over = end is not None and clock.now >= t(end)
+            return {"name": name, "status": "completed" if over else "in_progress", "conclusion": result if over else None,
+                    "created_at": created, "completed_at": end if over else None, "labels": [label]}
+
+        def run(spec, end, status_head=head):
+            over = end is not None and clock.now >= t(end)
+            return {"id": spec[0], "name": spec[1], "created_at": spec[2], "head_branch": branch, "head_sha": status_head,
+                    "status": "completed" if over else "in_progress", "conclusion": "success" if over else None}
+
+        def get(path, **params):
+            if calls is not None:
+                calls.append(path)
+            if path == "branches/main":
+                return {"commit": {"sha": self.HEAD}}
+            if path == "actions/workflows/testflight.yml/runs":
+                runs = [run(self.BUILD_65, ends)] + [run(spec, None) for spec in more]
+                if fast is not None:
+                    runs.append(dict(run(self.FAST, fast), conclusion="failure"))
+                return {"workflow_runs": [r for r in runs if clock.now >= t(r["created_at"])]}
+            self.assertNotEqual(path, f"actions/runs/{self.FAST[0]}/jobs")  # K3: a fast build runs no pass
+            if path == f"actions/runs/{self.BUILD_65[0]}/jobs":
+                jobs = [job(self.PLAN, self.PLAN[2], "success")] + ([] if reused else [job(self.PASS, passed, conclusion)])
+                return {"jobs": [j for j in jobs if j]}
+            return {"jobs": []}
+        return get
+
+    def flight(self, clock, **kwargs):
+        get = self.github(clock, **kwargs)
+        return lambda now: conductor.testflight_beside(now, get=get)
+
+    def night(self, flights_of, day="2026-12-07", but=("ui-stress.yml",), pr=lambda now: "", macs=lambda run: [],
+              length=4):
+        """One night from 00:39 (a reused pass ends after about 4 minutes: 9.12.2026, run 48198050884); `pr(now)`: a
+        pull request's Mac job that waits 600 s; `macs(run)`: the Mac jobs of a night run."""
+        clock = FakeClock(f"{day}T00:39:00Z")
+        github = NightGitHub(clock, ClockTests.night_done(day, but=but), length=length)
+        said = []
+        old_say, conductor.say = conductor.say, said.append
+        try:
+            _, problems = conductor.run_clock(
+                t(f"{day}T00:38:00Z"), clock=clock, sleep=clock.sleep, start=github.start, reader=github.reader,
+                hop_minutes=300, waiting=lambda now: (600, pr(now)) if pr(now) else (-1, ""),
+                cancel=lambda run: conductor.cancel_run(run, get=github.get),
+                judge=lambda run: (False, "no result: the cancel came before a verdict"), flights=flights_of(clock),
+                macs=macs)
+        finally:
+            conductor.say = old_say
+        return problems, github, "\n".join(said)
+
+    @staticmethod
+    def when(github, workflow="ui-stress.yml"):
+        return [at for w, at, _ in github.started if w == workflow]
+
+    def test_the_night_of_7_12_waits_for_build_65_and_starts_once_its_pass_is_green(self):
+        problems, github, said = self.night(self.flight)
+        self.assertEqual(problems, 0, said)
+        # The first look after the pass ended green (01:28:19), 15 minutes before the run itself ended (01:44:14).
+        self.assertEqual(github.started, [("ui-stress.yml", "2026-12-07T01:30:00Z", {"night": "true", "photos": "10000",
+                                                                                     "minutes": "15"})])
+        self.assertEqual(said.count("CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: TestFlight run 47719549258 "
+                                    "(in_progress, since 2026-12-07T00:00:31Z) tests 6b36465; its stress pass tests the same "
+                                    "app, this one starts after it and reuses a green pass (Z128)"), 1)
+        self.assertNotIn("CONDUCTOR_MISSED", said)
+        self.assertNotIn("CONDUCTOR_NO_HOLD", said)  # no pull request waited
+
+    def test_a_green_twin_waits_for_no_pull_request_and_is_not_cancelled_for_one(self):
+        # M1: a pull request waits all night. Before, the pass held for it after the TestFlight wait until its window
+        # closed (CONDUCTOR_MISSED), and a cancel of a pass that reuses frees no Mac (9.12.: 4 minutes, Linux only).
+        problems, github, said = self.night(self.flight, pr=lambda now: self.PR, length=10)
+        self.assertEqual((problems, self.when(github)), (0, ["2026-12-07T01:30:00Z"]), said)
+        green = "TestFlight run 47719549258: its stress pass of 6b36465 ended green at 2026-12-07T01:28:19Z"
+        self.assertEqual(said.count(f"CONDUCTOR_NO_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: {green}; this pass "
+                                    f"reuses it without a Mac, so it does not wait for the pull request ({self.PR}) (Z128)"), 1)
+        self.assertEqual(said.count(f"CONDUCTOR_SPARE ui-stress.yml run 1001: {green}; this pass reuses it and holds no "
+                                    f"Mac (Z128)"), 1)
+        self.assertEqual(github.posted, [])
+        self.assertNotIn("CONDUCTOR_MISSED", said)
+        self.assertNotIn("CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: a pull request", said)
+
+    def test_a_pass_that_runs_after_all_gives_way_as_any_night_run(self):
+        # The plan found no green to reuse (a red of the key since): its Mac job waits, so the cancel frees a Mac.
+        queued = [{"name": self.PASS[0], "status": "queued", "labels": ["xcode-27"]}]
+        problems, github, said = self.night(self.flight, pr=lambda now: self.PR, macs=lambda run: queued, length=60)
+        self.assertEqual(len(self.when(github)), 1 + conductor.MAX_RESTARTS, said)
+        self.assertEqual(len(github.posted), 1 + conductor.MAX_RESTARTS)
+        self.assertNotIn("CONDUCTOR_SPARE", said)
+        self.assertEqual(said.count("::error::CONDUCTOR_MISSED ui-stress.yml slot=2026-12-07T00:40:00Z: 3 run(s) "
+                                    "cancelled, none finished"), 1)
+        self.assertEqual(problems, 1)
+
+    def test_the_spared_pass_lets_the_next_night_run_give_way(self):
+        # Build 65 green at 01:28:19; nightly.yml (01:00) holds a Mac when a pull request starts to wait at 01:32.
+        problems, github, said = self.night(self.flight, but=("ui-stress.yml", "nightly.yml"), length=60,
+                                            pr=lambda now: self.PR if t("2026-12-07T01:32:00Z") <= now < t("2026-12-07T01:50:00Z")
+                                            else "")
+        self.assertEqual([(w, at) for w, at, _ in github.started][:2],
+                         [("nightly.yml", "2026-12-07T01:00:00Z"), ("ui-stress.yml", "2026-12-07T01:30:00Z")], said)
+        self.assertEqual(github.posted, [1001])  # nightly.yml, not the pass that holds no Mac (1002)
+        self.assertIn("CONDUCTOR_SPARE ui-stress.yml run 1002", said)
+        self.assertIn("CONDUCTOR_YIELD nightly.yml run 1001 cancelled", said)
+
+    def test_a_testflight_run_of_another_commit_or_branch_or_without_a_pass_holds_nothing(self):
+        for kind, flights_of in (("commit", lambda clock: self.flight(clock, head="0" * 40)),
+                                 ("branch", lambda clock: self.flight(clock, branch="claude/x")),
+                                 ("ended", lambda clock: self.flight(clock, ends="2026-12-07T00:30:00Z", passed=None)),
+                                 ("fast", lambda clock: self.flight(clock, head="0" * 40, fast=None)),
+                                 ("reused", lambda clock: self.flight(clock, reused=True))):
+            with self.subTest(kind):
+                problems, github, said = self.night(flights_of)
+                start = "2026-12-07T00:50:00Z" if kind == "reused" else "2026-12-07T00:40:00Z"  # its plan ended 00:47:11
+                self.assertEqual((problems, self.when(github)), (0, [start]), said)
+                self.assertEqual(said.count("CONDUCTOR_HOLD"), 1 if kind == "reused" else 0)
+
+    def test_a_red_pass_leaves_nothing_to_wait_for_or_reuse(self):
+        problems, github, said = self.night(lambda clock: self.flight(clock, conclusion="failure"),
+                                            pr=lambda now: self.PR if now < t("2026-12-07T02:00:00Z") else "")
+        # The night pass tests itself: it waits for the pull request like any night run, then starts.
+        self.assertEqual((problems, self.when(github)), (0, ["2026-12-07T02:00:00Z"]), said)
+        self.assertIn("CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: a pull request needs the Macs", said)
+        self.assertNotIn("CONDUCTOR_NO_HOLD", said)
+
+    def test_the_wait_ends_before_the_window_closes(self):
+        # A TestFlight run whose pass does not end: the night pass starts TWIN_MARGIN_MINUTES before its window closes.
+        problems, github, said = self.night(lambda clock: self.flight(clock, ends=None, passed=None))
+        self.assertEqual(conductor.TWIN_MARGIN_MINUTES, 30)
+        self.assertEqual((problems, self.when(github)), (0, ["2026-12-07T03:10:00Z"]), said)
+        self.assertNotIn("CONDUCTOR_MISSED", said)
+        self.assertEqual(said.count("CONDUCTOR_HOLD"), 1)
+
+    def test_after_the_wait_without_a_green_pass_it_gives_way_as_any_night_run(self):
+        # E30-22 stands: past the wait the pass needs a Mac; a pull request that waits until the window closes wins.
+        problems, github, said = self.night(lambda clock: self.flight(clock, ends=None, passed=None), pr=lambda now: self.PR)
+        self.assertEqual((problems, self.when(github)), (1, []), said)
+        self.assertIn("CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: TestFlight run 47719549258", said)
+        self.assertIn(f"CONDUCTOR_HOLD ui-stress.yml slot=2026-12-07T00:40:00Z: a pull request needs the Macs ({self.PR})",
+                      said)
+        self.assertEqual(said.count("::error::CONDUCTOR_MISSED ui-stress.yml slot=2026-12-07T00:40:00Z: no run in its "
+                                    "window"), 1)
+
+    def test_an_unreadable_testflight_list_holds_nothing(self):
+        def broken(clock):
+            def flights(now):
+                raise conductor.ApiError("GET actions/workflows/testflight.yml/runs: HTTP Error 502")
+            return flights
+        problems, github, said = self.night(broken)
+        self.assertEqual((problems, self.when(github)), (0, ["2026-12-07T00:40:00Z"]), said)
+        self.assertIn("::warning::CONDUCTOR_TESTFLIGHT_UNREADABLE ui-stress.yml slot=2026-12-07T00:40:00Z: ApiError: "
+                      "GET actions/workflows/testflight.yml/runs: HTTP Error 502; it waits for no TestFlight run", said)
+
+    def test_only_the_pass_of_10000_photos_waits(self):
+        # Sunday 6.12.: the full pass of 50,000 photos is another key; the nightly run is no stress pass.
+        twin = conductor.Twin(running="TestFlight run 1 (in_progress) tests 6b36465")
+        problems, github, said = self.night(lambda clock: (lambda now: twin), day="2026-12-06",
+                                            but=("ui-stress.yml", "nightly.yml"))
+        self.assertEqual((problems, [(w, at) for w, at, _ in github.started]),
+                         (0, [("ui-stress.yml", "2026-12-06T00:40:00Z"), ("nightly.yml", "2026-12-06T01:00:00Z")]), said)
+        self.assertEqual(github.started[0][2]["photos"], "50000")
+        twins = [s for s in conductor.TIMETABLE if s.twin]
+        self.assertEqual([(s.workflow, dict(s.inputs)) for s in twins],
+                         [("ui-stress.yml", {"night": "true", "photos": "10000", "minutes": "15"})])
+        # The same pass as the stress pass of every TestFlight run (job stress of testflight.yml).
+        with open(os.path.join(HERE, "..", "..", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            stress = f.read().split("\n  stress:\n", 1)[1].split("\n  tsan:\n", 1)[0]
+        self.assertIn("photos: '10000'", stress)
+        self.assertIn("minutes: '15'", stress)
+
+    def test_the_names_it_reads_are_the_workflows_names(self):
+        # K3: which TestFlight runs have no pass (run-name), and how the pass and its plan are named (job names).
+        with open(os.path.join(HERE, "..", "..", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            flight = f.read()
+        with open(os.path.join(HERE, "..", "..", "workflows", "ui-stress.yml"), encoding="utf-8") as f:
+            stress = f.read()
+        run_name = flight.split("\nrun-name: >-\n", 1)[1].split("\n\n", 1)[0]
+        names = dict(re.findall(r"inputs\.gate == '(\w+)' && '([^']+)'", run_name))
+        self.assertEqual(set(names), {"small", "fast", "owner"})  # big keeps the workflow's name "TestFlight"
+        self.assertEqual([gate for gate, name in names.items() if name.startswith(conductor.NO_STRESS_PASS)],
+                         ["fast", "owner"])
+        self.assertIn("\nname: TestFlight\n", "\n" + flight)
+        self.assertFalse("TestFlight".startswith(conductor.NO_STRESS_PASS))
+        job = flight.split("\n  stress:\n", 1)[1].split("\n  tsan:\n", 1)[0]
+        self.assertIn("name: Stress pass\n", job)
+        self.assertIn("if: ${{ needs.check.outputs.gate != 'fast' }}", job)
+        self.assertIn("needs: [check, tests]", job)  # the owner gate runs no tests job, so no pass either
+        self.assertIn("if: needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'",
+                      flight.split("\n  tests:\n", 1)[1].split("\n  ui:\n", 1)[0])
+        self.assertIn("name: Stress plan (key, reuse)\n", stress)
+        self.assertIn("name: UI stress ${{ inputs.photos || ", stress)
+        self.assertEqual(conductor.TWIN_PLAN, "Stress pass / " + "Stress plan (key, reuse)")
+        self.assertTrue(conductor.TWIN_PASS.endswith(f"[{conductor.ui_evidence.stress_group('10000', '15')} "))
+        self.assertTrue(self.PASS[0].startswith(conductor.TWIN_PASS))  # Build 65's job, as GitHub named it
+
+    def test_testflight_beside_reads_main_and_the_runs(self):
+        clock, calls = FakeClock("2026-12-07T00:40:00Z"), []
+        beside = lambda **kwargs: conductor.testflight_beside(clock.now, get=self.github(clock, fast="2026-12-07T00:30:00Z",
+                                                                                         calls=calls, **kwargs))
+        waits = "TestFlight run 47719549258 (in_progress, since 2026-12-07T00:00:31Z) tests 6b36465"
+        green = "TestFlight run 47719549258: its stress pass of 6b36465 ended green at 2026-12-07T01:28:19Z"
+        for now, kwargs, twin in (("2026-12-07T00:40:00Z", {}, conductor.Twin(waits)),  # before its plan
+                                  ("2026-12-07T01:00:00Z", {}, conductor.Twin(waits)),  # its pass runs
+                                  ("2026-12-07T01:28:19Z", {}, conductor.Twin("", green)),
+                                  ("2026-12-07T02:00:00Z", {}, conductor.Twin("", green)),  # the run ended
+                                  ("2026-12-07T01:30:00Z", {"conclusion": "failure"}, conductor.Twin()),
+                                  ("2026-12-07T01:30:00Z", {"conclusion": "cancelled"}, conductor.Twin()),
+                                  ("2026-12-07T00:50:00Z", {"reused": True}, conductor.Twin()),  # its plan reused one
+                                  ("2026-12-07T00:46:00Z", {"reused": True}, conductor.Twin(waits))):  # plan runs
+            with self.subTest(now=now, **kwargs):
+                clock.now = t(now)
+                self.assertEqual(beside(**kwargs), twin)
+        # A newer run of the same commit whose pass runs: the older green pass is reused all the same.
+        clock.now = t("2026-12-07T02:00:00Z")
+        newer = (47730000001, "TestFlight", "2026-12-07T01:50:00Z")
+        self.assertEqual(beside(more=[newer]), conductor.Twin(f"TestFlight run {newer[0]} (in_progress, since "
+                                                              f"{newer[2]}) tests 6b36465", green))
+        # At most TWIN_RUNS job lists, newest first; the fast build's are never read (K3).
+        calls.clear()
+        more = [(47730000000 + i, "TestFlight", f"2026-12-07T01:5{i}:00Z") for i in range(1, 5)]
+        self.assertEqual(beside(more=more).green, "")
+        self.assertEqual([c for c in calls if c.endswith("/jobs")],
+                         [f"actions/runs/{run[0]}/jobs" for run in reversed(more)][:conductor.TWIN_RUNS])
+        with self.assertRaises(conductor.ApiError):
+            conductor.testflight_beside(clock.now, get=lambda path, **params: {"commit": {}})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+[36;1m( tail -n +1 -F "$LOG" 2>/dev/null | grep --line-buffered -ao "UI_STRESS_PHASE [a-z]*" | while read -r _ phase; do echo "$phase" > phase.txt; done ) &[0m
+[36;1m# Steps as they happen (ui_tests.py prints its report only at the end of the pass).[0m
+[36;1mtail -n +1 -F "$LOG" 2>/dev/null | grep --line-buffered -aE "error:|UI_STEP|UI_TIMING|UI_FACT|UI_STRESS|Test Case|Executed|\*\* |Testing failed|Fatal error|crashed|Restarting after" | grep --line-buffered -v "/SourcePackages/" | sed -u 's/^/STRESS_LIVE /' &[0m
+[36;1mstarted=$(date +%s)[0m
+[36;1m# Memory once a minute while it runs ("no app" when the last sample is older than 30 s).[0m
+STRESS_LIVE UI_TIMING stress slowest answer 5.5 s
+STRESS_LIVE UI_FACT stress result nil
+STRESS_LIVE UI_FACT stress measured 45 min; the analysis was not finished then (simulator speed)
+STRESS_LIVE UI_FACT stress image step counted 4275 photos while measured (all analysed: false)
+STRESS_LIVE /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/DeviceConditionUITests.swift:1647: error: -[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline] : XCTAssertLessThanOrEqual failed: ("14.239000082015991") is greater than ("10.0") - The progress line stood still 14.2 s at 'Macht da weiter, wo sie aufgehört hat 210 von 50.247 Fotos, Läuft, solange Albumist offen ist, Gleich wieder bei Schritt 4 von 6, Analyse zu 41 % fertig'
+STRESS_LIVE UI_TIMING stress unsorted tab 14.7 s (true)
+STRESS_LIVE UI_TIMING stress unsorted tab: main-thread stalls over 0.5 s ["2894 ms", "544 ms"]
+STRESS_LIVE UI_FACT clock 02:13:35.6 tap stress first photo of unorganized
+STRESS_LIVE UI_STEP_OK stress first photo of unorganized
+UI_TIMING stress step 3: 0 in 65 s (0.0/s)
+UI_TIMING stress step 4: 4275 in 1904 s (2.2/s)
+UI_TIMING stress longest still line 14.2 s (app record, 1303 lines) from 01:43:10.2 UTC: 'Macht da weiter, wo sie aufgehört hat 210 von 50.247 Fotos, Läuft, solange Albumist offen ist, Gleich wieder bei Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_TIMING stress longest still line 7.9 s (XCTest reads, cross-check): 'Bildinhalte werden erkannt 4 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +0.0 s: 'Bildinhalte werden erkannt 0 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +3.8 s: 'Bildinhalte werden erkannt 4 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +7.8 s: 'Bildinhalte werden erkannt 8 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +12.6 s: 'Bildinhalte werden erkannt 12 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +14.0 s: 'Bildinhalte werden erkannt 16 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +16.9 s: 'Bildinhalte werden erkannt 21 von 50.247 Fotos, Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_FACT stress record +15.7 s from step 4: early suggestions saved
+UI_TIMING stress slowest answer 5.5 s
+UI_FACT stress result nil
+UI_FACT stress measured 45 min; the analysis was not finished then (simulator speed)
+UI_FACT stress image step counted 4275 photos while measured (all analysed: false)
+/Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/DeviceConditionUITests.swift:1647: error: -[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline] : XCTAssertLessThanOrEqual failed: ("14.239000082015991") is greater than ("10.0") - The progress line stood still 14.2 s at 'Macht da weiter, wo sie aufgehört hat 210 von 50.247 Fotos, Läuft, solange Albumist offen ist, Gleich wieder bei Schritt 4 von 6, Analyse zu 41 % fertig'
+UI_TIMING stress unsorted tab 14.7 s (true)
+UI_TIMING stress unsorted tab: main-thread stalls over 0.5 s ["2894 ms", "544 ms"]
+	 Executed 1 test, with 1 failure (0 unexpected) in 4515.104 (4515.130) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 4515.104 (4515.140) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 4515.104 (4515.146) seconds
+** TEST EXECUTE FAILED **
+UI_VERDICT stress first: fail (an error was recorded; a test failed; a test suite failed; failures counted; result bundle: XCTAssertLessThanOrEqual failed: ("14.239000082015991") is greater than ("10.0") - The progress line stood still 14.2 s at 'Macht da weiter, wo sie aufgehört hat 210 von 50.247 Fotos, Läuft, solange A)
+UI_RUNTIME_WARNING       7 F  Albumist[32758:16bfb] [com.apple.SwiftUI:Invalid Configuration] Geometry action is cycling between duplicate values. | at 01:03 7x
+UI_GEOMETRY_BURST 01:03:00.6 to 01:03:00.6: 2x
+UI_GEOMETRY_BURST 01:03:55.7 to 01:03:55.7: 7x
+UI_HANG_COUNT stress app 14 (longest 3476 ms, total 10699 ms)
+UI_HANG_COUNT stress test 1265 (longest 2224 ms, total 375219 ms)

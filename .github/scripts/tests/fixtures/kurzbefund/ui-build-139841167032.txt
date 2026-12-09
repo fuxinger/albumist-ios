@@ -1,0 +1,33 @@
+2026-11-26T10:19:26.3267890Z [36;1m  -derivedDataPath ../build/dd \[0m
+2026-11-26T10:19:26.3268180Z [36;1m  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \[0m
+2026-11-26T10:19:26.3268480Z [36;1m  CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1[0m
+2026-11-26T10:19:26.3268850Z [36;1mstatus=$?[0m
+2026-11-26T10:19:26.3269260Z [36;1mgrep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100[0m
+2026-11-26T10:19:26.3269710Z [36;1m[ $status = 0 ] || exit $status[0m
+2026-11-26T10:19:26.3269980Z [36;1mset -e[0m
+2026-11-26T10:19:26.3270660Z [36;1m# Only what the tests run: the apps and the .xctestrun (no modules or objects).[0m
+2026-11-26T10:19:26.3271660Z [36;1mcd ../build/dd/Build/Products[0m
+2026-11-26T10:19:26.3271900Z [36;1mls[0m
+2026-11-26T10:19:26.3272400Z [36;1mtar --exclude '*.swiftmodule' --exclude '*.o' --exclude '*.a' --exclude '*.swiftdoc' -czf "$GITHUB_WORKSPACE/ui-products.tgz" .[0m
+2026-11-26T10:19:26.3272960Z [36;1mls -la "$GITHUB_WORKSPACE/ui-products.tgz"[0m
+2026-11-26T10:19:26.3313470Z shell: /bin/bash -e {0}
+2026-11-26T10:19:26.3323430Z env:
+2026-11-26T10:19:26.3323710Z   HOMEBREW_NO_AUTO_UPDATE: 1
+2026-11-26T10:19:26.3323950Z   HOMEBREW_NO_INSTALL_CLEANUP: 1
+2026-11-26T10:19:26.3324200Z   ALBUMIST_TIMING: hard
+2026-11-26T10:19:26.3324400Z   UI_QUICK: 
+2026-11-26T10:19:26.3324600Z ##[endgroup]
+2026-11-26T10:19:26.3830990Z ⚙️  Generating plists...
+2026-11-26T10:19:26.3837420Z ⚙️  Generating project...
+2026-11-26T10:19:26.4207090Z ⚙️  Writing project...
+2026-11-26T10:19:26.4402130Z Created project at /Users/runner/work/albumist-ios/albumist-ios/App/Albumist.xcodeproj
+2026-11-26T10:20:46.7273270Z /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/UITestScreenProbe.swift:18:39: error: non-Sendable 'any XCUIElementSnapshot'-typed result can not be returned from main actor-isolated instance method 'snapshot()' to nonisolated context [#RegionIsolation]
+2026-11-26T10:20:46.7276140Z    |                                       `- error: non-Sendable 'any XCUIElementSnapshot'-typed result can not be returned from main actor-isolated instance method 'snapshot()' to nonisolated context [#RegionIsolation]
+2026-11-26T10:20:46.7277880Z /Users/runner/work/albumist-ios/albumist-ios/App/AlbumistUITests/UITestScreenProbe.swift:18:39: error: non-Sendable 'any XCUIElementSnapshot'-typed result can not be returned from main actor-isolated instance method 'snapshot()' to nonisolated context [#RegionIsolation]
+2026-11-26T10:20:46.7279440Z    |                                       `- error: non-Sendable 'any XCUIElementSnapshot'-typed result can not be returned from main actor-isolated instance method 'snapshot()' to nonisolated context [#RegionIsolation]
+2026-11-26T10:20:46.7280540Z ** TEST BUILD FAILED **
+2026-11-26T10:20:46.7294710Z ##[error]Process completed with exit code 65.
+2026-11-26T10:20:46.8077240Z Post job cleanup.
+2026-11-26T10:20:47.1375780Z [command]/opt/homebrew/bin/git version
+2026-11-26T10:20:47.1575960Z git version 2.56.1
+2026-11-26T10:20:47.1598420Z Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/89734b62-35f6-4858-9316-3f06e890a08e/.gitconfig'

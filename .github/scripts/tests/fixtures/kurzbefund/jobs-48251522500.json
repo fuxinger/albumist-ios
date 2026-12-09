@@ -1,0 +1,1016 @@
+{
+ "total_count": 16,
+ "jobs": [
+  {
+   "name": "UI plan (which groups run)",
+   "status": "completed",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Documentation only?",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Plan the UI groups",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Linux checks of this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Mac queue (earlier full runs first)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Linux checks of this commit again (after the Mac queue)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    }
+   ]
+  },
+  {
+   "name": "Dependabot: UI by hand",
+   "status": "completed",
+   "conclusion": "skipped",
+   "run_attempt": 1,
+   "steps": []
+  },
+  {
+   "name": "Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Initialize containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Install SQLite headers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Build the core and its tests",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Build and test",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 6
+    },
+    {
+     "name": "Time limits reported",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Stop containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    }
+   ]
+  },
+  {
+   "name": "UI build",
+   "status": "completed",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Install XcodeGen",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Build for testing",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Deprecated APIs (A81, report only)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Upload build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    }
+   ]
+  },
+  {
+   "name": "Core and app tests hard (macOS) [core app bea434352361 tests 313a9e3f25d5]",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Install XcodeGen",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Generate Xcode project",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Pick simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Build app and its tests",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "App icon compiled",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Build the core and its tests (macOS)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Core tests (macOS), hard limits",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 10
+    },
+    {
+     "name": "Time limits reported",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11
+    },
+    {
+     "name": "Fresh simulator (erased and booted)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 12
+    },
+    {
+     "name": "Build and test app",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 13
+    },
+    {
+     "name": "Screen images in German",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 14
+    },
+    {
+     "name": "StoreKit daemon log",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16
+    },
+    {
+     "name": "Upload logs",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 34
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 35
+    }
+   ]
+  },
+  {
+   "name": "UI build has a Mac",
+   "status": "completed",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Wait until the UI build has a Mac",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    }
+   ]
+  },
+  {
+   "name": "UI known red (verdict will be red)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "run_attempt": 1,
+   "steps": []
+  },
+  {
+   "name": "UI other flows, purchase and search [flow-other app bea434352361 tests 43af67b54c11]",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Wait for the UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 11
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 12
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 14
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 16
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 19
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 38
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 39
+    }
+   ]
+  },
+  {
+   "name": "UI device conditions [device app bea434352361 tests 2ab7da435884]",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Wait for the UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 11
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 12
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 14
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 16
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 19
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 38
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 39
+    }
+   ]
+  },
+  {
+   "name": "UI full flow, video, atlas and library [flow-full app bea434352361 tests 276135d51c69]",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Wait for the UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 11
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 12
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 14
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 16
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 19
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 38
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 39
+    }
+   ]
+  },
+  {
+   "name": "UI one accessibility audit of the main screens (small iPhone) [contrast app bea434352361 tests fafc4d358c4c]",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Note when the job started",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Select pinned Xcode",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "Boot simulator (in the background)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Wait for the UI build",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Download build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    },
+    {
+     "name": "Unpack build products",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8
+    },
+    {
+     "name": "Wait for the simulator",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 9
+    },
+    {
+     "name": "Built tests present",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Run UI tests",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 11
+    },
+    {
+     "name": "No test result (simulator or XCTest failed in every pass)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 12
+    },
+    {
+     "name": "Job summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13
+    },
+    {
+     "name": "Upload video of the sorting show",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 14
+    },
+    {
+     "name": "Upload test output",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15
+    },
+    {
+     "name": "Upload results",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 16
+    },
+    {
+     "name": "Keep the retry record for the run summary",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17
+    },
+    {
+     "name": "Wait before the second try of the retry record",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 18
+    },
+    {
+     "name": "Keep the retry record for the run summary (second try)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 19
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 38
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 39
+    }
+   ]
+  },
+  {
+   "name": "UI groups without a Mac (replace once, Z28)",
+   "status": "completed",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Replace groups without a Mac (once, counted)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7
+    }
+   ]
+  },
+  {
+   "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "run_attempt": 1,
+   "steps": []
+  },
+  {
+   "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+   "status": "completed",
+   "conclusion": "skipped",
+   "run_attempt": 1,
+   "steps": []
+  },
+  {
+   "name": "UI summary (retries and flaky tests)",
+   "status": "completed",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2
+    },
+    {
+     "name": "Download retry records",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3
+    },
+    {
+     "name": "Count repeats and flaky tests",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4
+    },
+    {
+     "name": "UI history of the last 7 days",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 10
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11
+    }
+   ]
+  },
+  {
+   "name": "UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick && !inputs.night)) && 'quick') || ((((((github.event_name == 'schedule') || inputs.night)) && 'night') || 'full'))))) }})",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "steps": []
+  }
+ ]
+}

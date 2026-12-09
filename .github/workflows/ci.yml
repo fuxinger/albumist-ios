@@ -212,6 +212,19 @@ jobs:
         run: |
           python3 .github/scripts/test_summary.py summary --title "Core tests (Linux)" \
             --swift-log core-linux.log --swift-log load.log --load-log load.log >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed, as an annotation (one REST call: check-runs/{job id}/annotations) and the
+        # artifact kurzbefund-ci-core-linux. Only in a red job, never changes its result ("Upload ": machinery).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Core tests (Linux)
+          name: ci-core-linux
+          logs: core-linux.log load.log
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
 
   ios:
     name: iOS build and tests (macOS)
@@ -517,6 +530,18 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > build/app-tests.json 2>/dev/null || true
           python3 .github/scripts/test_summary.py summary --title "iOS build and tests (macOS)" \
             --swift-log build/core-macos.log --xcresult-json build/app-tests.json >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10, as in core-linux: the artifact kurzbefund-ci-ios. Before the result bundles of "Upload logs".
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: iOS build and tests (macOS)
+          name: ci-ios
+          logs: build-log.txt build-ui-log.txt build/core-macos.log screen-images-de.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload logs
         if: always() && steps.sim.outputs.udid != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

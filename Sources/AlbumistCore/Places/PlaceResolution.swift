@@ -310,8 +310,10 @@ public actor PlaceResolutionService {
             if Task.isCancelled { outcome.pendingOnline.formUnion(members.map(\.assetID)); outcome.reachedAll = false; continue }
             // Pause, heat or low battery: no more online lookups; cached cells still count.
             if !onlineDisabled, let shouldStop, await shouldStop() { onlineDisabled = true; outcome.stoppedAsking = true }
-            // The user's consent is read again before every online lookup: switching it off in
-            // the settings stops the next request, not only the next run (audit 2, 5.2).
+            // The user's consent is read for every cell, and again right before each request to
+            // Apple (`waitForSlot`), also after a wait for a free slot or after a refusal: switching
+            // it off in the settings stops the next request, not only the next run (audit 2, 5.2;
+            // a wait in the overnight refinement still sent one, audit 9.12.2026, PRIV-11).
             if !onlineDisabled, let onlineAllowed, !(await onlineAllowed()) { onlineDisabled = true; switchedOff = true }
             // The cell's answer is for this photo of it (also when it comes from the cache: the
             // members of a cell hardly move): a town from across a disputed line is not taken.
@@ -320,7 +322,7 @@ public actor PlaceResolutionService {
             if online != nil {
                 outcome.cacheHits += 1
             } else if !onlineDisabled, maxOnlineRequests.map({ outcome.onlineRequests < $0 }) ?? true, let geocoder {
-                switch await request(geocoder, representative, mayWait: mayWait, shouldStop: shouldStop) {
+                switch await request(geocoder, representative, mayWait: mayWait, shouldStop: shouldStop, allowed: onlineAllowed) {
                 case .found(let components):
                     outcome.onlineRequests += 1
                     // "Nothing here" (open sea, a lake, wilderness) is remembered as an empty
@@ -340,6 +342,11 @@ public actor PlaceResolutionService {
                 case .stopped:
                     onlineDisabled = true
                     outcome.stoppedAsking = true
+                case .switchedOff:
+                    // Switched off while the request waited: nothing was sent for the cell, which
+                    // stays open, as when the consent is off at the next cell.
+                    onlineDisabled = true
+                    switchedOff = true
                 case .noSlot:
                     // A run in the app does not wait for the throttle: the rest of the towns
                     // come with a later run, as when the run's lookup limit is used up.
@@ -481,21 +488,27 @@ public actor PlaceResolutionService {
         case throttled
         /// Pause, heat or the end of the app's time while waiting.
         case stopped
+        /// The user switched the online lookup off before the request went out (also while it
+        /// waited for a slot or after a refusal): nothing was sent.
+        case switchedOff
         /// The throttle has no free slot and the call may not wait for one (`mayWait`).
         case noSlot
         case failed
     }
 
+    /// `allowed`: the user's consent to the online lookup, read right before every request
+    /// (`waitForSlot`) and between the slices of every wait (`pause`).
     private func request(
         _ geocoder: any ReverseGeocoding, _ coordinate: GeoCoordinate,
-        mayWait: Bool, shouldStop: (@Sendable () async -> Bool)?
+        mayWait: Bool, shouldStop: (@Sendable () async -> Bool)?, allowed: (@Sendable () async -> Bool)?
     ) async -> Lookup {
         var backoff: Duration = .seconds(30)
         let attempts = 4
         for attempt in 1...attempts {
-            switch await waitForSlot(mayWait: mayWait, shouldStop) {
+            switch await waitForSlot(mayWait: mayWait, shouldStop, allowed) {
             case .taken: break
             case .stopped: return .stopped
+            case .switchedOff: return .switchedOff
             case .full: return .noSlot
             }
             do {
@@ -507,7 +520,13 @@ public actor PlaceResolutionService {
                     if attempt == attempts || !mayWait { return .throttled }
                     let wait = retryAfter.map { Duration.milliseconds(Int64($0 * 1000)) } ?? backoff
                     backoff = min(backoff * 2, .seconds(600))
-                    guard await pause(for: wait, shouldStop) else { return .stopped }
+                    // The retry takes a slot like the first request, so the consent is read again
+                    // right before it (`waitForSlot`).
+                    switch await pause(for: wait, shouldStop, allowed) {
+                    case .over: break
+                    case .stopped: return .stopped
+                    case .switchedOff: return .switchedOff
+                    }
                 case .offline:
                     return .offline
                 case .failed:
@@ -520,35 +539,58 @@ public actor PlaceResolutionService {
         return .throttled
     }
 
-    /// Sleeps in short slices and asks `shouldStop` between them. False: stopped.
+    /// How a wait for the geocoder ended.
+    enum WaitEnd: Equatable {
+        case over
+        /// Pause, heat, the end of the app's time or cancellation.
+        case stopped
+        /// The user switched the online lookup off (`allowed`).
+        case switchedOff
+    }
+
+    /// Sleeps in short slices and asks `shouldStop` and `allowed` between them: switched off,
+    /// the wait ends within a slice instead of counting down to a request that is not made.
     /// Each slice is announced with the time left, and the end of the wait too: without it the
     /// count stood still for up to a minute while the run waited (simulated full run: 48 s at
     /// the limit of 40 lookups a minute, 30 s after a refusal), and looked stuck.
-    private func pause(for duration: Duration, _ shouldStop: (@Sendable () async -> Bool)?) async -> Bool {
+    private func pause(for duration: Duration, _ shouldStop: (@Sendable () async -> Bool)?,
+                       _ allowed: (@Sendable () async -> Bool)?) async -> WaitEnd {
         var left = duration
-        var stopped = false
+        var end = WaitEnd.over
         while left > .zero {
-            if Task.isCancelled { stopped = true; break }
-            if let shouldStop, await shouldStop() { stopped = true; break }
+            if Task.isCancelled { end = .stopped; break }
+            if let shouldStop, await shouldStop() { end = .stopped; break }
+            if let allowed, !(await allowed()) { end = .switchedOff; break }
             await onWait?(left)
             let slice = min(left, Self.waitSlice)
-            do { try await time.sleep(slice) } catch { stopped = true; break }
+            do { try await time.sleep(slice) } catch { end = .stopped; break }
             left -= slice
         }
         if duration > .zero { await onWait?(nil) }
-        return !stopped && !Task.isCancelled
+        return end == .over && Task.isCancelled ? .stopped : end
     }
 
-    enum Slot { case taken, stopped, full }
+    enum Slot { case taken, stopped, switchedOff, full }
 
     /// Takes a slot of the throttle, waiting for one when all are used and `mayWait`. After a
     /// wait the slot is taken anew, not just written down: one that another caller took
     /// meanwhile is waited for again (second review of the no-wait fix, SF5).
-    private func waitForSlot(mayWait: Bool, _ shouldStop: (@Sendable () async -> Bool)?) async -> Slot {
+    ///
+    /// The consent (`allowed`) is read right before the slot is taken, also after every wait,
+    /// and the request follows the slot at once: nothing goes to Apple after the user switched
+    /// the online lookup off, and no slot is taken for a request that is not made (audit
+    /// 9.12.2026, PRIV-11: the overnight refinement asked after its wait with the consent read before it).
+    private func waitForSlot(mayWait: Bool, _ shouldStop: (@Sendable () async -> Bool)?,
+                             _ allowed: (@Sendable () async -> Bool)?) async -> Slot {
         while true {
+            if let allowed, !(await allowed()) { return .switchedOff }
             guard let wait = requestLog.take(at: time.elapsed(), throttle) else { return .taken }
             guard mayWait else { return .full }
-            guard await pause(for: wait, shouldStop) else { return .stopped }
+            switch await pause(for: wait, shouldStop, allowed) {
+            case .over: continue
+            case .stopped: return .stopped
+            case .switchedOff: return .switchedOff
+            }
         }
     }
 }

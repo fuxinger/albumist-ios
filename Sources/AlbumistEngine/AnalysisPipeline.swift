@@ -1995,9 +1995,11 @@ public actor AnalysisPipeline {
                 while outcome.paused == nil, !cancelled, photosQuiet == nil, !downloading, next < candidates.count, inFlight < width {
                     let asset = candidates[next]
                     let previous = done[asset.id]
-                    let allowNetwork = networkAllowed ? await networkAllowedNow() : false
+                    // Only the original helps it (the preview was read, or the original is in iCloud).
+                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false
+                    var allowNetwork = networkAllowed ? await networkAllowedNow() : false
                     // Needed the network and it is gone now: stays as it is for a later run.
-                    if let previous, previous.waitingForOriginal || previous.text?.source == .localPreview, !allowNetwork {
+                    if needsOriginal, !allowNetwork {
                         next += 1
                         counted()
                         continue
@@ -2007,17 +2009,29 @@ public actor AnalysisPipeline {
                     if let reason { outcome.paused = reason; break }
                     width = lanes
                     guard inFlight < width else { break }
+                    // Read again right before the read: admission may have waited (a warm iPhone), and
+                    // the consent switched off or Wi-Fi gone meanwhile downloads no original (audit
+                    // 9.12.2026, V-23: the read used the answer from before the wait).
+                    if allowNetwork, !(await networkAllowedNow()) {
+                        allowNetwork = false
+                        if needsOriginal {
+                            next += 1
+                            counted()
+                            continue
+                        }
+                    }
+                    let withNetwork = allowNetwork
                     next += 1
-                    downloading = allowNetwork
+                    downloading = withNetwork
                     inFlight += 1
                     // Cancelled at a Pause instead of finished first (review P4-07).
                     group.addTask {
                         do {
-                            return (asset, allowNetwork, .success(try await control.cancellingOnPause {
-                                try await analyzer.recognizeText(asset, allowNetwork: allowNetwork)
+                            return (asset, withNetwork, .success(try await control.cancellingOnPause {
+                                try await analyzer.recognizeText(asset, allowNetwork: withNetwork)
                             }))
                         } catch {
-                            return (asset, allowNetwork, .failure(error))
+                            return (asset, withNetwork, .failure(error))
                         }
                     }
                 }
@@ -2125,8 +2139,10 @@ public actor AnalysisPipeline {
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from
-    /// the current settings before every photo, so switching the consent off or leaving Wi-Fi
-    /// stops the next download at once, not only the next run (audit 2, 5.1).
+    /// the current settings before every photo and again right before its read, after any wait
+    /// for a cooler iPhone, so switching the consent off or leaving Wi-Fi stops the next download
+    /// at once, not only the next run (audit 2, 5.1; audit 9.12.2026, V-23). A download already
+    /// under way is not called back; it goes alone, so the photo after it is checked anew.
     private func networkAllowedNow() async -> Bool {
         guard settings.privacy.allowNetworkForAnalysis else { return false }
         if settings.privacy.allowCellularDownloads { return true }
@@ -2156,23 +2172,14 @@ public actor AnalysisPipeline {
             // Nothing of an ID, a medical paper or a secret (security review S-10) stays.
             let secret = level < .identity && !text.isEmpty && TextMinimizer.namesSecret(text)
             let masked = text.isEmpty || level >= .identity || secret ? "" : TextMinimizer.masked(text)
-            // The subject line of a letter is stored with the document facts (review P2-04). An ID
-            // or medical document keeps none: version 2 stored no text for it but its subject in
-            // full, so it is cleared here even though there is no text to mask (second review).
-            let sensitive = (result.document?.sensitivity ?? .normal) >= .identity || (!text.isEmpty && masked.isEmpty)
-            let subject = sensitive ? nil : result.document?.subject.map(TextMinimizer.masked)
-            // A document that newer words mark as sensitive (an English medical letter, review
-            // G2-03) is handled as such from now on, also by the document proposals.
-            let sensitivity = result.document.map { max($0.sensitivity, level) }
+            let document = result.document.map { Self.remasked($0, level: level, textWithheld: masked.isEmpty) }
             // A messenger screenshot stays one when its text goes for a secret (S-10, review).
             let messengerTerms = secret ? MessengerClassifier.uiTermsFound(in: text) : result.messengerTerms
             let oldIndex = indexed.removeValue(forKey: asset)
             let indexChanges = oldIndex != nil && oldIndex != masked
-            guard masked != text || subject != result.document?.subject || sensitivity != result.document?.sensitivity || indexChanges
-            else { continue }
+            guard masked != text || document != result.document || indexChanges else { continue }
             result.text?.text = masked
-            result.document?.subject = subject
-            if let sensitivity { result.document?.sensitivity = sensitivity }
+            result.document = document
             result.messengerTerms = messengerTerms
             // The search index first: a run ended between the two writes finds the old text in the
             // result next time and does the row again.
@@ -2197,6 +2204,22 @@ public actor AnalysisPipeline {
         // per mask version, also when an earlier, cut-off run changed the rows.
         try await store.purgeDeletedText()
         try await store.setValue(TextMinimizer.maskVersion, forKey: Key.textMaskVersion)
+    }
+
+    /// The document facts of a stored text as the current masks keep them (`remaskStoredTexts`).
+    /// - A document that newer words mark as sensitive (an English medical letter, review G2-03)
+    ///   is handled as such from now on, also by the document proposals.
+    /// - An ID, a medical paper or a text naming a secret, whose text is not kept (`textWithheld`),
+    ///   keeps only its classification, as `DocumentAnalyzer.analyze` gives it now: version 2 stored
+    ///   its subject in full (second review of P2-04), version 6 still its date, sender, numbers,
+    ///   amount and words (audit 9.12.2026, PRIV-01; mask version 7).
+    /// - Any other document keeps its facts, the subject line masked like the text (review P2-04).
+    static func remasked(_ document: DocumentInfo, level: DocumentSensitivity, textWithheld: Bool) -> DocumentInfo {
+        var facts = document
+        facts.sensitivity = max(facts.sensitivity, level)
+        if textWithheld || facts.sensitivity >= .identity { return facts.classificationOnly }
+        facts.subject = facts.subject.map(TextMinimizer.masked)
+        return facts
     }
 
     private func groupObservations() async throws -> [ObservationGroup] {

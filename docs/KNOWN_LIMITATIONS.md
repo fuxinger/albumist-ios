@@ -41,6 +41,14 @@
   des Fixes, 18.11.).
 - Die Karte der nächtlichen Verfeinerung (bei geöffneter App) nennt keine Fertig-Uhrzeit, und
   ihr Titel ist der Name des Schritts, nicht „Verfeinerung“.
+- Den Schalter „Orte online genauer bestimmen“ und die Erlaubnis, Originale aus iCloud zu laden,
+  liest die Analyse direkt vor jeder Ortsabfrage und jedem Laden, auch nach einer Wartezeit und
+  vor einer Wiederholung (Prüfung 9.12.2026, PRIV-11, V-23). Eine Abfrage oder ein Laden, das
+  schon unterwegs ist, ruft sie nicht zurück; eine Wartezeit endet spätestens 2 Sekunden nach dem
+  Ausschalten (`PlaceResolutionService.waitSlice`). Die Analyse erfährt eine Änderung erst, wenn
+  die App sie gespeichert hat (`AppModel.saveSettings`: zuerst die Datenbank, dann die Analyse);
+  wartet die Datenbank gerade auf einen Schreibvorgang, kann in dieser Zeit noch eine Abfrage
+  hinausgehen (meist Millisekunden, nicht gemessen; Befund Z134).
 - `CLGeocoder` ist seit iOS 26 als veraltet markiert. Albumist bleibt vorerst dabei (A79, Fuchs 30.11.2026): Apples
   Nachfolger (`MKReverseGeocodingRequest`) liefert keine Region (Bundesland), keinen Stadtteil, keinen See, kein Meer
   und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
@@ -278,6 +286,15 @@
   mit „sick leave“, „patient“ als Eigenschaftswort nach anderen Wörtern als be/so/very/more/
   stay/remain („a patient teacher“). Ein von OCR getrenntes Wort zählt nur, wenn der
   Bindestrich am Zeilenende steht („Diag-⏎nosis“), nicht mitten in der Zeile.
+- Von einem Ausweis, einem medizinischen Dokument und einem Text mit einem Geheimnis behält
+  Albumist seit Masken-Version 7 nur die Einordnung (Dokumentart, wie sicher sie ist, „sensibel“),
+  auch keine Felder, die die Analyse daraus liest: kein Datum, kein Händler oder Absender, keine
+  Bestell- oder Rechnungsnummer, kein Betrag, kein Betreff (Prüfung 9.12.2026, PRIV-01). Was
+  eine ältere Version gespeichert hat, kürzt der erste Lauf nach dem Update einmal, ohne die Fotos
+  neu zu lesen. Die Suche findet ein solches Dokument deshalb nur über seine Art („Rechnungen“),
+  nicht über den Händler oder „mit Rechnungsnummer“, auch wenn es nur fälschlich als medizinisch
+  gilt (etwa eine Rechnung über ein Buch mit „Rezepte“ im Titel). Vorschläge und Alben ändern sich
+  dadurch nicht: Sie nutzen nur die Einordnung.
 - Gelöschter Text wird seit der zweiten Prüfung von G2-03 in der Datenbankdatei mit Nullen
   überschrieben (`secure_delete`), der Suchindex nach dem Nachmaskieren verdichtet und das
   Protokoll geleert. Seiten, die eine ältere Version freigegeben hat, können alten Text noch
@@ -293,7 +310,8 @@
   gespeichert, nicht nur die Stelle nach dem Wort: Die Texterkennung liest Tabellen spaltenweise,
   der Wert steht oft Zeilen vom Wort entfernt. Dadurch sind auch harmlose Texte mit diesen Wörtern
   nicht per Volltext suchbar (ein Anmeldebildschirm mit „Passwort vergessen?“, ältere Rechnungen
-  mit „Kontonummer“ und „BLZ“, ein Kontoauszug); Dokumentart, Händler und Betrag bleiben. Nicht
+  mit „Kontonummer“ und „BLZ“, ein Kontoauszug); nur die Einordnung bleibt (seit Masken-Version 7,
+  siehe oben). Nicht
   erkannt: ein Passwort ohne Wort davor, eine Seed Phrase ohne Namen und ohne die Nummern 1–12
   (oder in Großbuchstaben), eine PIN ohne Ziffern direkt dahinter, eine PIN mit nur einem
   Leerzeichen vor der Nummer in Kleinbuchstaben („Pin 4711“, damit „Pin 80331 München“ bleibt) oder

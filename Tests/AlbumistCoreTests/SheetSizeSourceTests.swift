@@ -357,7 +357,7 @@ extension SheetSizeSourceTests {
         // Each head has the title and the one main button; each list neither (the screens: an extension of the sheet).
         let heads = ["@ViewBuilder private var home": "\"worldmap.countryList\"",
                      "@ViewBuilder private func country(": "mainButton(\"Alle Fotos ansehen\"",
-                     "@ViewBuilder private func tripView(": "mainButton(\"Reise abspielen\"",
+                     "@ViewBuilder private func tripView(": "playButton(trip, locked:",
                      "@ViewBuilder private func placeView(": "mainButton(\"Fotos ansehen\""]
         for (head, button) in heads {
             let part = try #require(AppSource.body(of: ["extension WorldMapSheet", head], in: code), "\(head)")

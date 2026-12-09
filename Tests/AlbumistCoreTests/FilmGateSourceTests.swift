@@ -131,6 +131,22 @@ struct FilmGateSourceTests {
         #expect(sections.contains("TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id))"))
     }
 
+    /// The map's "Reise abspielen" and each trip's "Abspielen" show the lock where a tap shows the purchase sheet, as the
+    /// start page does (BEFUNDE Z150): the same badge of the core, and VoiceOver says it.
+    @Test func theMapsPlayButtonsShowTheLock() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
+        #expect(sheet.contains("rowPlayButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)"))
+        #expect(sheet.contains("playButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)"))
+        #expect(AppSource.calls(of: "onPlay(", in: sheet).isEmpty, "a play button without the lock")
+        let source = try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift")
+        let main = try #require(AppSource.body(of: "func playButton(_ trip: MapTrip, locked: Bool)", in: source))
+        #expect(main.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(main.contains("locked ? Text(\"Reise abspielen, mit der Vollversion\") : Text(\"Reise abspielen\")"))
+        let row = try #require(AppSource.body(of: "func rowPlayButton(_ trip: MapTrip, locked: Bool)", in: source))
+        #expect(row.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(row.contains("locked ? Text(\"\\(trip.title) abspielen, mit der Vollversion\") : Text(\"\\(trip.title) abspielen\")"))
+    }
+
     /// The free film is taken by the film itself after its ten seconds of playing (`TripFlightView.watch`), never at the
     /// tap; decided and taken in one step (`Purchases.claimFilm`, B11) and nowhere else.
     @Test func theFreeFilmIsTakenOnlyAfterTenSecondsOfPlaying() throws {

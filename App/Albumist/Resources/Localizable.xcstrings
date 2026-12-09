@@ -17670,6 +17670,26 @@
           }
         }
       }
+    },
+    "Reise abspielen, mit der Vollversion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play Trip, with the full version"
+          }
+        }
+      }
+    },
+    "%@ abspielen, mit der Vollversion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@, with the full version"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

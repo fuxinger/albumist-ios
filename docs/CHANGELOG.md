@@ -503,6 +503,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 9.12. Analyse: Nach „Fortsetzen“ prüft die Analyse die Schritte vor dem Haltepunkt noch einmal; die Anzeige
+  stand dabei bei 50.000 Fotos bis zu 15 s still (Härtetest an drei Sonntagen, Z122). Jetzt steht nach 3 s darunter
+  „Vorher noch: <Schritt> · <Zahl>“, auch für VoiceOver, der Orte-Schritt meldet sich sofort, und Pause oder Warten
+  zeigen die Stelle, an der die Analyse steht.
 - 4.12. Karte (Fuchs' iPhone): Das Blatt „Deine Reisen“ lässt sich bis auf den Rand herunterziehen, ein Tipp auf
   eine Stecknadel holt es wieder hoch. „Deine Welt“ und Gruppen wie „2 Weltgegenden“ verdecken keine Schilder mehr.
   Steht der Monat schon im Namen einer Reise, steht er darunter nicht noch einmal. Text unter „Städte als eigene

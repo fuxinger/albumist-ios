@@ -9,6 +9,9 @@ import UIKit
 ///
 ///   Then, on the same start, a plan of an area's list: the unlock card stands in reach
 ///   without scrolling, and "Freischalten …" opens the purchase sheet.
+/// - test9, one free film left (E30-21, E30-28 (1)): a film closed at once takes nothing, one that
+///   played ten seconds takes the last free film; then a trip that never played shows the lock
+///   and opens the purchase sheet, the one that played plays again.
 ///
 /// test7 (one free album left: the unlock card instead of "Jetzt anlegen", "Die ersten 1 jetzt
 /// kostenlos anlegen" shrinks the plan, no free album left afterwards) ran here until 29.11.2026;
@@ -82,11 +85,12 @@ final class AlbumistLockedUITests: XCTestCase {
     /// the App Store's price (that one comes from App Store Connect; screenshots are no proof of it).
     static let price = "4,99\u{00A0}€"
 
-    /// Starts the locked app with `free` free albums left.
-    private func launchLocked(freeAlbumsLeft free: Int) {
+    /// Starts the locked app with `free` free albums left, and `films` free films (all three without).
+    private func launchLocked(freeAlbumsLeft free: Int, freeFilmsLeft films: Int? = nil) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
                                "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)",
-                               "-AlbumistUITestPrice", Self.price] + UITestStalls.arguments(besides: [])
+                               "-AlbumistUITestPrice", Self.price] + (films.map { ["-AlbumistUITestFreeFilmsLeft", "\($0)"] } ?? [])
+            + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
@@ -329,5 +333,63 @@ final class AlbumistLockedUITests: XCTestCase {
                           "The suggestion '\(tapped.name)' no longer offers \"Anlegen\" after the purchase sheet was closed ('\(cardButton.label)')")
         }
         shot("78-locked-card-after-sheet")
+    }
+
+    /// One free film left (E30-21): the big trip's film plays; closed at once it took nothing, after about ten seconds
+    /// of playing it took the last free film (E30-28 (1)): the line under "Film abspielen" no longer says "noch 1".
+    /// Then the big trip is the one that played, which plays again for good, or, the offer ended with the film, the
+    /// newest trip, which shows the lock and opens the purchase sheet ("Reise-Filme sind abgespielt") instead of the
+    /// film. The demo library's trips are no sample trips: they count. The rules: `FilmBadgeTests`, `FreeFilmsTests`,
+    /// `FilmWatchClockTests` (Linux); the app's count `PurchasesFilmsTests`; the calls `FilmGateSourceTests`.
+    func test9_TheLastFreeFilmCountsAfterTenSecondsOfPlaying() {
+        continueAfterFailure = true
+        prepareLibrary()
+        launchLocked(freeAlbumsLeft: 10, freeFilmsLeft: 1)
+        if !UITestOnboarding.fullFlowReachedItsEnd { UITestOnboarding.completeIfNeeded(app, in: "test9") }
+        waitForIdleStartPage("locked start page with one free film")
+        let play = app.element(id: "startPage.hero.play"), foot = app.element(id: "startPage.hero.freeFilms")
+        let close = app.element(id: "worldmap.film.close"), sheet = UITestScreens.Purchase.sheet(app)
+        // Whether a trip plays is worked out after the page shows (`StartTravel.facts`): the button may come later.
+        guard UITestWait.appears(play, "the big trip's film (locked)", timeout: 30) else { return }
+        shot("79-locked-film-one-left")
+        XCTAssertTrue(foot.exists && foot.label.contains("noch 1"), "The big trip does not say one free film is left: '\(foot.label)'")
+        // Closed at once: nothing taken (when the close came before the ten seconds on this Mac).
+        let tapped = Date()
+        guard tap(play, "play the big trip's film (locked)"), UITestWait.appears(close, "film (locked)", timeout: 15) else { return }
+        tap(close, "close the film at once (locked)")
+        let early = Date().timeIntervalSince(tapped) < 8
+        print("UI_FACT locked: film closed after \(String(format: "%.1f", Date().timeIntervalSince(tapped))) s")
+        if early && UITestWait.appears(foot, "the big trip after a film closed at once (locked)", timeout: 15) {
+            XCTAssertTrue(foot.label.contains("noch 1"), "A film closed at once took the free film: '\(foot.label)'")
+        }
+        // Ten seconds of playing take the last free film.
+        guard tap(play, "play the big trip's film again (locked)"), UITestWait.appears(close, "film again (locked)", timeout: 15) else { return }
+        UITestWait.never("the film ends or the purchase sheet comes before its ten seconds", for: 12) { !close.exists || sheet.exists }
+        tap(close, "close the film after its ten seconds (locked)")
+        UITestWait.until("the last free film counted after its ten seconds (locked)", timeout: 15) {
+            play.exists && (!foot.exists || !foot.label.contains("noch 1"))
+        }
+        expectLockedOrPlaysAgain(play: play, foot: foot, close: close, sheet: sheet)
+    }
+
+    /// `test9` after the last free film: the big trip with the lock opens the purchase sheet for films and plays nothing;
+    /// without the lock it is the trip that played, which plays again without the sheet.
+    private func expectLockedOrPlaysAgain(play: XCUIElement, foot: XCUIElement, close: XCUIElement, sheet: XCUIElement) {
+        shot("79b-locked-film-none-left")
+        guard play.label.contains("Vollversion") else {
+            XCTAssertFalse(foot.exists, "The trip that played says something under its button: '\(foot.label)'")
+            guard tap(play, "play the trip that took the free film again (locked)") else { return }
+            UITestWait.appears(close, "the trip that took the free film plays again (locked)", timeout: 15)
+            UITestWait.never("the purchase sheet for a trip that played free", for: 3) { sheet.exists }
+            tap(close, "close the film played again (locked)")
+            return
+        }
+        XCTAssertTrue(foot.label.contains("Vollversion"), "The locked trip does not say films need the full version: '\(foot.label)'")
+        guard tap(play, "play a locked trip's film (locked)") else { return }
+        UITestWait.appears(sheet, "purchase sheet for a film (locked)", timeout: 15)
+        shot("79c-locked-film-purchase-sheet")
+        XCTAssertTrue(anything("Reise-Filme sind abgespielt").exists, "The purchase sheet does not say the free films are played")
+        UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of a film (locked)", price: Self.price)
+        UITestWait.never("a film plays after the purchase sheet was closed", for: 3) { close.exists }
     }
 }

@@ -421,7 +421,7 @@ mit eingeschränkten Rechten: nur lesend.
 
 ## Kostenlose Filme und Alben (Kauf, E30-21)
 
-Gilt, sobald die App die neue Zählung nutzt (App-PR zu E30-21); bis dahin zählt sie je Plan wie bisher.
+So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 
 - Ein freier Film bleibt verbraucht, auch wenn die Fotos der Reise später gelöscht werden (Plätze werden nie frei,
   Fable B3). Fehlt eine Reise nur zeitweise (Auswahl, eingeschränkter Zugriff, abgebrochene Analyse), ist sie bei
@@ -441,6 +441,17 @@ Gilt, sobald die App die neue Zählung nutzt (App-PR zu E30-21); bis dahin zähl
 - Ein älterer Tester-Build liest die neue Alben-Zählung und schreibt sie ohne den Teil je Album zurück: Die Zählung sinkt
   um diese Alben (zugunsten des Nutzers, nur Tester). Eine Kopie, die sie behielt (Schlüsselbund oder UserDefaults),
   bringt sie beim Zusammenführen zurück.
+- Ein neues iPhone hat drei eigene Gratis-Filme (gewollt, E30-28 (3)): Jeder Platz trägt die Marke des iPhones, auf
+  dem der Film lief, und die Marke kommt mit keinem Backup mit. Schon gespielte Reisen bleiben dort frei, wenn ihre
+  Plätze mit dem Backup mitkommen (am iPhone noch ungeprüft).
+- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Bei langsamem Netz
+  kann er so zählen, bevor der Flug beginnt (Z141). Pause und Hintergrund zählen nicht; wer immer vor 10 Sekunden
+  schließt, bekommt nie einen ganzen Film (gewollt, E30-28 (1)).
+- Alben, die ein Tester-Build vor dem 9.12.2026 je Plan gezählt hat, haben keine Album-Kennung und kosten beim
+  Ergänzen noch einmal (Z143, nur Tester).
+- Kommt nach 8 Sekunden kein Preis vom App Store, sagt der Kauf-Knopf „Gerade nicht verfügbar – nochmal
+  versuchen“, ein Tipp lädt neu (A101 I-13). In TestFlight geht der Kauf erst mit dem Vertrag für kostenpflichtige
+  Apps (A86).
 
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in

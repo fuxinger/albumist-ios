@@ -69,8 +69,9 @@ lesen kann, unverändert erhalten, unter eigenem Namen (`unreadable.<Name>.<Zeit
 und damit in der Kopie; Albumist liest ihn nicht mehr und arbeitet ohne ihn weiter. Andere Daten als
 die oben genannten kommen so nicht dazu.
 Es werden **keine Bildkopien** gespeichert. Wenige Werte liegen in `UserDefaults`
-(Onboarding erledigt, Zahl der verbrauchten Gratis-Alben mit den Kennungen der bekannten
-Kauf-Transaktionen, Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,
+(Onboarding erledigt, die verbrauchten Gratis-Alben mit den Kennungen der bekannten
+Kauf-Transaktionen, die gespielten Gratis-Filme
+(wie im Schlüsselbund, siehe unten), Stand einer unterbrochenen Analyse, Stand der Bewertungsfrage,
 Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-Abschnitte der
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
@@ -78,10 +79,15 @@ keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei) und ob der Hinweis zur
 Karte ohne Ortsnamen ausgeblendet ist).
-Die Zahl der verbrauchten Gratis-Alben (je Plan eine Kennung und eine Zahl, keine Namen, keine Fotos)
-liegt zusätzlich im Schlüsselbund des iPhones, nur auf diesem Gerät und in seinem verschlüsselten Backup,
-nie im iCloud-Schlüsselbund. Sie bleibt dort auch, wenn du die App löschst, damit eine Neuinstallation
-nicht neue Gratis-Alben schenkt (Sicherheitsprüfung K4, 30.11.2026).
+Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
+oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
+(je Reise ein Prüfwert ihrer Kennung, bis zu 8 Prüfwerte von Foto-Kennungen und die Marke des iPhones, auf dem
+der Film lief) liegen zusätzlich im Schlüsselbund des iPhones, je in einem eigenen Eintrag; keine Namen, keine
+Orte, keine Fotos. Sie liegen nur auf diesem Gerät und in seinem verschlüsselten Backup, nie im
+iCloud-Schlüsselbund, und bleiben dort auch, wenn du die App löschst, damit eine Neuinstallation nicht neue
+Gratis-Alben oder Gratis-Filme schenkt (Sicherheitsprüfung K4, 30.11.2026; E30-21). Die Marke des iPhones ist
+eine Zufallskennung in einem eigenen Eintrag, der sich nie auf ein anderes iPhone übertragen lässt, auch nicht
+mit einem Backup; ein neues iPhone hat so drei eigene Gratis-Filme (E30-28).
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
 Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
 Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse neu aufbauen“ leer.
@@ -225,7 +231,7 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 | Bereich | Ergebnis |
 |---|---|
 | Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder und die Kartenbilder der Karte „Deine Welt“ und ihres Reise-Films (beide mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
-| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, wie lange die sichtbare Karte noch lud oder zeichnete, wie oft das Laden der Karte scheiterte, wie weit ein Ort beim Ankommen neben der Bildmitte lag und wie weit ein Foto in einem Bild höchstens sprang (in Bildpunkten), Zahl der Fotos, Stromsparmodus und Wärme des iPhones; `FilmMeasurement`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
+| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, wie lange die sichtbare Karte noch lud oder zeichnete, wie oft das Laden der Karte scheiterte, wie weit ein Ort beim Ankommen neben der Bildmitte lag und wie weit ein Foto in einem Bild höchstens sprang (in Bildpunkten), Zahl der Fotos, Stromsparmodus und Wärme des iPhones; `FilmMeasurement`) und zum Kauf, ob die Vollversion gekauft ist (oder noch nicht gelesen), wie viele Gratis-Filme auf diesem iPhone und wie viele Gratis-Alben verbraucht sind (`Purchases.diagnosticLine`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |
 | Käufe | Nur von Apple signierte Transaktionen (`.verified`) schalten frei; Test-Freischaltung existiert nur in Debug-Builds. |

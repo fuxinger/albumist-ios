@@ -93,19 +93,19 @@ struct SimulatedLibraryProposalTests {
 
     @Test func routineVisitsBecomeOneAlbumPerPlace() {
         let trips = Self.defaults.filter { $0.kind == .trip }
-        // Summer Sundays at the Tegernsee and the parents in Augsburg are no trips of their own …
-        #expect(!trips.contains { $0.title.hasPrefix("Tegernsee") || $0.title.hasPrefix("Augsburg") })
+        // Summer Sundays at the lake and the parents in Augsburg are no trips of their own …
+        #expect(!trips.contains { $0.title.hasPrefix("Mustersee") || $0.title.hasPrefix("Augsburg") })
         // … but one album each, with every visit, in Germany's folder: with towns on (E30-23) the
         // town's own album (I-11), without towns the album of the visits.
         for proposals in [Self.defaults, Self.before] {
-            let tegernsee = proposals.filter { $0.title == "Tegernsee" }
-            #expect(tegernsee.count == 1)
-            #expect((tegernsee.first?.assetIDs.count ?? 0) > 100)
-            #expect(tegernsee.first?.folderPath == ["Reisen", "Deutschland"])
+            let lakeVillage = proposals.filter { $0.title == "Mustersee" }
+            #expect(lakeVillage.count == 1)
+            #expect((lakeVillage.first?.assetIDs.count ?? 0) > 100)
+            #expect(lakeVillage.first?.folderPath == ["Reisen", "Deutschland"])
             #expect(proposals.contains { $0.title == "Augsburg" && $0.folderPath == ["Reisen", "Deutschland"] })
         }
-        #expect(Self.defaults.first { $0.title == "Tegernsee" }?.kind == .placeCollection(.locality))
-        let visits = Self.before.first { $0.title == "Tegernsee" }
+        #expect(Self.defaults.first { $0.title == "Mustersee" }?.kind == .placeCollection(.locality))
+        let visits = Self.before.first { $0.title == "Mustersee" }
         #expect(visits?.reasons.contains { if case .recurringPlace = $0 { true } else { false } } == true)
         // The unnamed frequent place at the parents' house is the same photos: it gives way.
         #expect(!Self.defaults.contains { $0.title == "Häufiger Ort in Augsburg" })
@@ -188,8 +188,8 @@ struct ProposalCurationRuleTests {
         let luebeck = place("DE", "Deutschland", "Schleswig-Holstein", "Lübeck")
         #expect(name([kiel, kiel, luebeck, luebeck]) == "Schleswig-Holstein")
         let augsburg = place("DE", "Deutschland", "Bayern", "Augsburg")
-        let tegernsee = place("DE", "Deutschland", "Bayern", "Tegernsee")
-        #expect(name([augsburg, augsburg, tegernsee, tegernsee], kind: .weekendTrip) == "Augsburg & Tegernsee")
+        let lakeVillage = place("DE", "Deutschland", "Bayern", "Mustersee")
+        #expect(name([augsburg, augsburg, lakeVillage, lakeVillage], kind: .weekendTrip) == "Augsburg & Mustersee")
         // Across a border: the towns; across countries far apart: the countries, the one with the
         // most photos first, which is also the trip's folder (E30-23; before, in visiting order).
         let salzburg = place("AT", "Österreich", "Salzburg", "Salzburg")
@@ -228,14 +228,14 @@ struct ProposalCurationRuleTests {
         return AnalysisSnapshot(facts: facts, trips: trips)
     }
 
-    static let tegernseeSpot = GeoCoordinate(latitude: 47.7128, longitude: 11.7584)
+    static let lakeVillageSpot = GeoCoordinate(latitude: 48.2835, longitude: 12.1992)
     static let innsbruckSpot = GeoCoordinate(latitude: 47.2692, longitude: 11.4041)
     static let marrakeshSpot = GeoCoordinate(latitude: 31.6295, longitude: -7.9811)
     static let lisbonSpot = GeoCoordinate(latitude: 38.7223, longitude: -9.1393)
     static let sevilleSpot = GeoCoordinate(latitude: 37.3891, longitude: -5.9845)
     var places: [(GeoCoordinate, PlaceComponents)] {
         [(Fixture.Places.munichHome, Self.munich),
-         (Self.tegernseeSpot, place("DE", "Deutschland", "Bayern", "Tegernsee")),
+         (Self.lakeVillageSpot, place("DE", "Deutschland", "Bayern", "Mustersee")),
          (Self.innsbruckSpot, place("AT", "Österreich", "Tirol", "Innsbruck")),
          (Self.marrakeshSpot, place("MA", "Marokko", "Marrakesch-Safi", "Marrakesch")),
          (Self.lisbonSpot, place("PT", "Portugal", "Lissabon", "Lissabon")),
@@ -286,18 +286,18 @@ struct ProposalCurationRuleTests {
     @Test func routineDayTripsBecomeOneAlbum() throws {
         var lib = everydayLibrary()
         for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
-            _ = trip(&lib, Self.tegernseeSpot, from: day, to: day, perDay: 12)
+            _ = trip(&lib, Self.lakeVillageSpot, from: day, to: day, perDay: 12)
         }
         let a = analysis(lib, places: places)
         let proposals = germanEngine().proposals(for: a)
         #expect(!proposals.contains { $0.kind == .trip })
-        let album = try #require(proposals.first { $0.title == "Tegernsee" })
+        let album = try #require(proposals.first { $0.title == "Mustersee" })
         #expect(album.assetIDs.count == 48)
         #expect(album.folderPath == ["Reisen", "Deutschland"])
         // With towns on (E30-23) the town's album is the album of the visits (I-11); without, the
         // album of the visits says so.
         #expect(album.kind == .placeCollection(.locality))
-        let visits = try #require(germanEngine { $0.places.includesCities = false }.proposals(for: a).first { $0.title == "Tegernsee" })
+        let visits = try #require(germanEngine { $0.places.includesCities = false }.proposals(for: a).first { $0.title == "Mustersee" })
         #expect(visits.folderPath == ["Reisen", "Deutschland"])
         #expect(visits.reasons.contains(.recurringPlace(count: 48, days: 4)))
         // Without place albums for repeated trips, they stay trips.
@@ -394,18 +394,18 @@ struct ProposalCurationRuleTests {
     @Test func aNamedPlaceWinsOverTheSameTownAlbum() {
         var lib = everydayLibrary()
         for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
-            _ = trip(&lib, Self.tegernseeSpot, from: day, to: day, perDay: 12)
+            _ = trip(&lib, Self.lakeVillageSpot, from: day, to: day, perDay: 12)
         }
         let a = analysis(lib, places: places)
-        let atLake = a.facts.filter { $0.place?.locality == "Tegernsee" }.map(\.id)
-        let named = FrequentPlace(id: .stable("fp", "lake"), centroid: Self.tegernseeSpot, radiusMeters: 100, assetIDs: atLake.sorted(),
+        let atLake = a.facts.filter { $0.place?.locality == "Mustersee" }.map(\.id)
+        let named = FrequentPlace(id: .stable("fp", "lake"), centroid: Self.lakeVillageSpot, radiusMeters: 100, assetIDs: atLake.sorted(),
                                   distinctDays: 4, firstDate: Fixture.date("2025-05-04"), lastDate: Fixture.date("2025-08-17"), userName: "Unser See")
         let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [named]))
         #expect(proposals.map(\.title) == ["Unser See"])
         var unnamed = named
         unnamed.userName = nil
         let other = germanEngine().proposals(for: AnalysisSnapshot(facts: a.facts, trips: a.trips, frequentPlaces: [unnamed]))
-        #expect(other.map(\.title) == ["Tegernsee"])
+        #expect(other.map(\.title) == ["Mustersee"])
     }
 }
 
@@ -491,17 +491,17 @@ extension ProposalCurationRuleTests {
 /// How a round trip is named (A70): after the country, not after the town with most photos.
 extension ProposalCurationRuleTests {
     /// Fuchs' iPhone 30.11.2026: a round trip through Morocco was named after the beach town
-    /// with most of its photos ("Mirleft"), so the map showed "Mirleft" with the whole of
+    /// with most of its photos, so the map showed the town's name with the whole of
     /// Morocco. A town names a trip only when nearly all its photos lie near that town
     /// (`townRadiusMeters`); a day out nearby stays the town's. Test gap: the names were tested
     /// by photo shares only, never by how far the other places lie.
     @Test func aRoundTripIsNotNamedAfterOneTown() {
-        let mirleft = place("MA", "Marokko", "Guelmim-Oued Noun", "Mirleft")
+        let beachTown = place("MA", "Marokko", "Souss-Massa", "Musterstrand")
         let marrakesch = place("MA", "Marokko", "Marrakesch-Safi", "Marrakesch")
         let essaouira = place("MA", "Marokko", "Marrakesch-Safi", "Essaouira")
-        let mirleftSpot = GeoCoordinate(latitude: 29.58, longitude: -10.04)
+        let beachTownSpot = GeoCoordinate(latitude: 30.20, longitude: -9.70)
         let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
-        let tour = Array(repeating: (mirleft, mirleftSpot), count: 13) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 4)
+        let tour = Array(repeating: (beachTown, beachTownSpot), count: 13) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 4)
             + Array(repeating: (essaouira, essaouiraSpot), count: 3)
         func named(_ photos: [(PlaceComponents, GeoCoordinate)]) -> String? {
             ProposalEngine.primaryPlaceName(photos.map(\.0), coordinates: photos.map(\.1), kind: .vacation, labels: labels,
@@ -509,15 +509,15 @@ extension ProposalCurationRuleTests {
         }
         #expect(named(tour) == "Marokko")
         // Without the coordinates (older callers) the shares decide, as before.
-        #expect(ProposalEngine.primaryPlaceName(tour.map(\.0), kind: .vacation, labels: labels, profile: Self.home).0 == "Mirleft")
+        #expect(ProposalEngine.primaryPlaceName(tour.map(\.0), kind: .vacation, labels: labels, profile: Self.home).0 == "Musterstrand")
         // A day out 30 km away stays the town's trip: Rom with a day in Tivoli.
         let rom = place("IT", "Italien", "Latium", "Rom"), tivoli = place("IT", "Italien", "Latium", "Tivoli")
         let tivoliSpot = GeoCoordinate(latitude: 41.96, longitude: 12.80)
         #expect(named(Array(repeating: (rom, Fixture.Places.rome), count: 7) + Array(repeating: (tivoli, tivoliSpot), count: 3)) == "Rom")
         // Nearly all photos in the town and one far trip out: still the town; exactly 80 % too.
-        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 17) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 3)) == "Mirleft")
-        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 8) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 2)) == "Mirleft")
-        #expect(named(Array(repeating: (mirleft, mirleftSpot), count: 3) + [(marrakesch, Self.marrakeshSpot)]) == "Marokko")
+        #expect(named(Array(repeating: (beachTown, beachTownSpot), count: 17) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 3)) == "Musterstrand")
+        #expect(named(Array(repeating: (beachTown, beachTownSpot), count: 8) + Array(repeating: (marrakesch, Self.marrakeshSpot), count: 2)) == "Musterstrand")
+        #expect(named(Array(repeating: (beachTown, beachTownSpot), count: 3) + [(marrakesch, Self.marrakeshSpot)]) == "Marokko")
         // Some photos without a coordinate: those with one decide.
         let partly = tour.map(\.0)
         let somewhere = tour.enumerated().map { $0.offset.isMultiple(of: 3) ? nil : $0.element.1 }
@@ -542,12 +542,12 @@ extension ProposalCurationRuleTests {
     /// test of the rule alone stayed green without them).
     @Test func aRoundTripSuggestionIsNamedAfterTheCountry() {
         var lib = everydayLibrary(away: [("2025-10-01", "2025-10-10")])
-        let mirleftSpot = GeoCoordinate(latitude: 29.58, longitude: -10.04)
+        let beachTownSpot = GeoCoordinate(latitude: 30.20, longitude: -9.70)
         let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
         _ = trip(&lib, Self.marrakeshSpot, from: "2025-10-01", to: "2025-10-02", perDay: 8)
         _ = trip(&lib, essaouiraSpot, from: "2025-10-03", to: "2025-10-03", perDay: 8)
-        _ = trip(&lib, mirleftSpot, from: "2025-10-04", to: "2025-10-10", perDay: 8)
-        let places = places + [(mirleftSpot, place("MA", "Marokko", "Guelmim-Oued Noun", "Mirleft")),
+        _ = trip(&lib, beachTownSpot, from: "2025-10-04", to: "2025-10-10", perDay: 8)
+        let places = places + [(beachTownSpot, place("MA", "Marokko", "Souss-Massa", "Musterstrand")),
                                (essaouiraSpot, place("MA", "Marokko", "Marrakesch-Safi", "Essaouira"))]
         let trips = germanEngine().proposals(for: analysis(lib, places: places)).filter { $0.kind == .trip }
         #expect(trips.count == 1)

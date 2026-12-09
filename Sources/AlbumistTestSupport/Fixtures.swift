@@ -30,7 +30,7 @@ public enum Fixture {
         public static let florence = GeoCoordinate(latitude: 43.7696, longitude: 11.2558)
         public static let naples = GeoCoordinate(latitude: 40.8518, longitude: 14.2681)
         public static let gardaLake = GeoCoordinate(latitude: 45.6389, longitude: 10.7203)
-        public static let tegernsee = GeoCoordinate(latitude: 47.7128, longitude: 11.7584)
+        public static let lakeVillage = GeoCoordinate(latitude: 48.2835, longitude: 12.1992)
         public static let sydney = GeoCoordinate(latitude: -33.8688, longitude: 151.2093)
     }
 

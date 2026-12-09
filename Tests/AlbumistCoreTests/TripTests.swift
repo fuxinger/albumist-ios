@@ -33,8 +33,8 @@ struct TripTests {
     @Test func dayTripAndWeekendClassification() {
         var lib = LibraryBuilder()
         lib.daily(from: "2026-01-01", to: "2026-12-31", at: Fixture.Places.munichHome, perDay: 2)
-        // Sunday 2026-07-12 day trip to Tegernsee (~50 km)
-        lib.daily(from: "2026-07-12", to: "2026-07-12", at: Fixture.Places.tegernsee, perDay: 8, hour: 9)
+        // Sunday 2026-07-12 day trip to a lake village (~50 km)
+        lib.daily(from: "2026-07-12", to: "2026-07-12", at: Fixture.Places.lakeVillage, perDay: 8, hour: 9)
         // Weekend Fri–Sun at Lake Garda
         lib.daily(from: "2026-09-04", to: "2026-09-06", at: Fixture.Places.gardaLake, perDay: 8, hour: 9)
         let trips = detector.detect(in: lib.assets)

@@ -151,7 +151,7 @@ let former = FormerHome(id: AlbumistID("former-testort-d"), place: HomePlace(id:
 try await pipeline.setHomeSettings(HomeSettings(mode: .confirmed, confirmed: homePlace, confirmedFrom: Date(timeIntervalSince1970: 1_690_000_000),
                                                 former: [former], changedAt: Date(timeIntervalSince1970: 1_750_000_400)))
 try await pipeline.setRecurringPlaceAnswers(RecurringPlaceAnswers(places: [
-    PlaceAnswer(id: AlbumistID("own-place-1"), center: Fixture.Places.tegernsee, oftenHere: true, name: "Testort E",
+    PlaceAnswer(id: AlbumistID("own-place-1"), center: GeoCoordinate(latitude: 47.7128, longitude: 11.7584), oftenHere: true, name: "Testort E",
                 answeredAt: Date(timeIntervalSince1970: 1_750_000_500)),
 ]))
 let split = need(trips[1].dateRange).start.addingTimeInterval(2 * 86_400)

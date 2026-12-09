@@ -108,7 +108,7 @@ struct FlightDetectionTests {
         let samples = [
             "Einstellungen\nFlugmodus\nWLAN\nBluetooth\nMobilfunk",          // Settings
             "Flugmodus  WLAN  Bluetooth  Taschenlampe  Timer",               // Control Center
-            "Unser Ausflug an den Tegernsee war super! Ankunft gegen 18 Uhr", // chat
+            "Unser Ausflug an den Mustersee war super! Ankunft gegen 18 Uhr", // chat
             "Navigate to the main gate, then turn left",                      // directions
             "Snowboarding Kurs ab 89 € – jetzt buchen",                       // offer
             "Onboarding abgeschlossen. Willkommen!",                          // app

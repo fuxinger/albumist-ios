@@ -81,7 +81,7 @@ public enum MapScreen {
     }
 
     /// The rect to hand MapKit for `rect` over the whole `frame`, when the map keeps `padding` points at its bottom free
-    /// for Apple's logo and its link "Rechtliches" (Z42: the sheet covered them; Apple's licence forbids that). MapKit
+    /// for Apple's logo and its link "Rechtl. Informationen" (Z42: the sheet covered them; Apple's licence forbids that). MapKit
     /// frames a camera's rect in the map's safe area, which then ends `padding` above the screen's bottom (the rect's
     /// middle in the middle above the padding: the film's 3D camera, Karte 2.12.2026, and the flat map on the Mac, proof
     /// run 48395560355): the same rect cut to that height from its top, so the whole screen still shows `rect`, as long as

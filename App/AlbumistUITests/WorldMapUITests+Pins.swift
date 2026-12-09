@@ -22,8 +22,9 @@ extension WorldMapUITests {
     }
 
     /// No pin covers another or a button of the bar over the map, and none stands under the sheet: each pin's middle
-    /// is above the sheet's top (the title's top less the sheet's 24 points above it). Read from one snapshot of the
-    /// app; the pins are the map's annotations, drawn with or without map tiles. Waits for the camera to settle first
+    /// is above the sheet's top (the title's top less the sheet's 24 points above it, `mapSheetTop`; before A106 the
+    /// title was looked for in the app's snapshot, which never held it, so this was never checked). The pins come from
+    /// one snapshot of the app; they are the map's annotations, drawn with or without map tiles. Waits for the camera to settle first
     /// (a move takes 1.1 s; the pins are grouped for where it goes when it starts and again where it ends).
     func pinsStayClear(_ step: String) {
         _ = UITestWait.holds(timeout: 1.5, interval: 0.5) { false }
@@ -33,17 +34,15 @@ extension WorldMapUITests {
         }
         var pins: [CGRect] = []
         var bar: [CGRect] = []
-        var title: CGRect?
         var stack = [root]
         while let node = stack.popLast() {
             if node.identifier.hasPrefix("worldmap.pin.") { pins.append(node.frame) }
             if ["worldmap.all", "worldmap.close"].contains(node.identifier) { bar.append(node.frame) }
-            if node.identifier == "worldmap.sheet.title" { title = node.frame }
             stack.append(contentsOf: node.children)
         }
         let window = app.windows.firstMatch.frame
         let shown = pins.filter { $0.intersects(window) }
-        let sheetTop = title.map { $0.minY - 24 }
+        let sheetTop = mapSheetTop()
         print("UI_FACT map pins \(step): \(shown.count) on screen \(shown.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" }), "
               + "bar ends \(bar.map { Int($0.maxY) }), sheet top \(sheetTop.map { Int($0) } ?? -1)")
         // The demo library's trips always have a pin between the bar and the sheet (A106: at the largest text the map slid

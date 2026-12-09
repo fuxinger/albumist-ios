@@ -3,7 +3,7 @@ import Testing
 import AlbumistCore
 @testable import AlbumistMap
 
-/// Z42 (R-08, Apple's licence for maps): the sheet under the map covered Apple's logo and the link "Rechtliches". The map
+/// Z42 (R-08, Apple's licence for maps): the sheet under the map covered Apple's logo and the link "Rechtl. Informationen". The map
 /// now keeps the low sheet's height free at its bottom, and MapKit sets logo and link above it; MapKit then frames a
 /// camera's rect in the part above (`MapScreen.safeAreaRect`), and says what it shows either for that part or for the
 /// whole screen (`MapScreen.screenRect(seen:)`). The pins must still land where they did on the whole screen.

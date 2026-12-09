@@ -137,7 +137,7 @@ struct WorldMapView: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        // Apple's logo and its link "Rechtliches" stand above the low sheet, where they can be seen and tapped (Z42,
+        // Apple's logo and its link "Rechtl. Informationen" ("Legal") stand above the low sheet, where they can be seen and tapped (Z42,
         // R-08: the sheet covered them, against Apple's licence for maps and a reason to reject the app). MapKit sets
         // them on the map's safe area and frames the camera there too: `show` and the camera's change make up for it.
         .safeAreaPadding(.bottom, legalPadding)

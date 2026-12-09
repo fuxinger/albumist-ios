@@ -103,8 +103,8 @@ class Slot:
         return dt.datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
 
 
-# The night runs, at the times of the cron lines they replace (all use a Mac). asc-feedback.yml
-# (Linux, 06:00) keeps its own schedule: late it costs no Mac.
+# The night runs, at the times of the cron lines they replace (all use a Mac), and the morning's
+# numbers (Linux). asc-feedback.yml (Linux, 06:00) keeps its own schedule: late it costs no Mac.
 TIMETABLE = (
     # 23:30 UTC = 00:30 in Berlin in winter: SwiftLint and Periphery on main (code-checks.yml).
     Slot("code-checks.yml", "23:30"),
@@ -122,6 +122,10 @@ TIMETABLE = (
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.
     Slot("daily-build.yml", "03:30", late=360, yields=False),
+    # 07:00 UTC: the numbers of the morning report (08:45 in Berlin) and of the weekly KPI (Thursday
+    # 07:10 UTC; BAU-LISTE B2 #9, kennzahl.yml): Linux, no Mac, so it never gives way.
+    Slot("kennzahl.yml", "07:00", (0, 1, 2, 4, 5, 6), (("days", "1"),), yields=False),
+    Slot("kennzahl.yml", "07:00", (3,), (("days", "7"),), yields=False),
 )
 
 

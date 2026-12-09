@@ -1130,6 +1130,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
   | 03:30 | `daily-build.yml` | | 6 h |
+  | 07:00 | `kennzahl.yml` (nur Linux, weicht nie) | `days`: donnerstags 7, sonst 1 | 3 h |
 
   Ein Termin gilt als erledigt, sobald sein Ablauf auf `main` einen Lauf seit dem Termin hat, den ein Zeitplan oder ein
   Ablauf (`github-actions[bot]`) gestartet hat; ein Lauf von Hand zählt nicht. Solange das Fenster offen ist und kein
@@ -1378,6 +1379,46 @@ Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs 
   „Failed to terminate“ 47733734432, 50.000er-Härtetest 47588972937, Kerntests auf Linux, Nachtlauf mit Zeitgrenze,
   Compilerfehler, kein Testergebnis, die Jobliste von Lauf 48251522500) und gegen die Abläufe selbst (jeder Test-Job hat
   den Schritt, die Gruppen leise).
+
+## Zahlen für Morgenbericht und Kennzahl (BAU-LISTE B2 #9, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
+
+Was ein Strang jeden Morgen und jeden Donnerstag Abruf für Abruf zusammensuchte, liest ein Lauf von `kennzahl.yml`
+(„Kennzahl“, Skript `.github/scripts/kennzahl.py`) in einem Zug und legt es klein ab.
+
+- **Wann:** Der Taktgeber startet ihn um 07:00 UTC (`conductor.py` `TIMETABLE`), vor dem Morgenbericht (08:45 deutscher
+  Zeit) und der wöchentlichen Kennzahl (donnerstags 07:10 UTC): donnerstags über 7 Tage, sonst über den letzten Tag. Von
+  Hand mit beliebig vielen Tagen: `gh api -X POST repos/fuxinger/albumist-ios/actions/workflows/kennzahl.yml/dispatches
+  -f ref=main -f "inputs[days]=3"`. Nur Linux, kein Mac, kein Secret, nur Leserechte; er weicht keinem PR-Lauf.
+- **Was zuerst steht:** die Grenzen der Projektvorgaben (E30-15). Jeder volle UI-Lauf eines PRs von „Ready“ (Start des
+  Laufs) bis zu seinem Urteil unter 70 Minuten; jeder Lauf ab 70 Minuten steht mit Nummer da. Höchstens 1 von 10
+  fertigen UI-Läufen (UI-Ablauf, TestFlight, Härtetest, je Versuch) rot ohne echten Fehler: Die roten Versuche werden
+  mit den Regeln von `flaky_history.py` eingeordnet (Test rot, nur Urteil, kein Ergebnis, Maschinerie, abgebrochen).
+  Sicher unecht sind „kein Ergebnis“ und Maschinerie; Test rot, nur Urteil (etwa die Sperre nach einem Rot derselben App)
+  und abgebrochen muss jemand einordnen. Darum steht der Anteil als „mindestens“ und „höchstens“: über der Grenze
+  („OVER“, Fuchs erfährt es sofort) nur, wenn schon „mindestens“ darüber liegt, sonst „to judge“.
+- **Dann:** je voller Lauf die Zeit bis zum Urteil, bis zum ersten Mac, das Warten in der Mac-Reihe (Zeile
+  `MAC_QUEUE go after … min` des Plan-Jobs), der längste Mac-Job, die Mac-Minuten und der Versuch (Median, p75 und
+  längster wie die Kennzahl seit A100); ein Urteil ohne Mac (Doku-PR) zählt nur mit. Die roten Versuche mit ihren roten
+  Jobs; `main` (neuester Lauf je Nachtlauf, Tagesbuild und TestFlight); der neueste Build-Tag mit seinem Commit; die
+  offenen PRs mit dem vollen Urteil ihres neuesten Commits und ihrem neuesten UI-Lauf; die Einträge in
+  `.github/ui-report-only.json` mit den Tagen, die sie noch gelten (ein Build für Tester braucht eine leere Liste oder
+  Fuchs' Freigabe je Eintrag). Nicht hier: der Mac-Leerlauf trotz bereiter Arbeit (A31, `mac_idle.py`) und die offenen
+  Befunde (`BEFUNDE-STATUS.md` liegt nicht im Repository).
+- **Lesen, je ein Abruf:** die Hinweise am Job (`gh api repos/fuxinger/albumist-ios/check-runs/<Job-Nummer>/annotations`:
+  die Kopfzeile und eine Warnung je Grenze darüber), das Log (Zeilen `KENNZAHL_…`) oder das Artefakt `kennzahl`
+  (`kennzahl.md`, `kennzahl.json`, 14 Tage). Die Job-Zusammenfassung zeigt dasselbe Markdown, die REST-API gibt sie aber
+  nicht heraus.
+- **Nie rot, nie im Weg:** Nichts wird ins Repository geschrieben, nichts entschieden. Das Skript endet immer mit 0, der
+  Schritt hat `continue-on-error` und 10 Minuten; das Skript hört nach 480 Sekunden oder 250 Abrufen auf und lässt 800
+  Abrufe der Stunde für Plan und Tor übrig (`flaky_history.Api`). Was es nicht lesen konnte, steht im Bericht („Stopped
+  early“), der Rest bleibt.
+- **Vorher und nachher (gemessen 9.12.2026):** Dieselben Zahlen brauchten 35 Abrufe mit 1,45 MB Antworten (ein Tag)
+  und 99 Abrufe mit 4,6 MB (eine Woche, 1,6 Minuten). Jetzt liest ein Strang einen Abruf: die Hinweise oder den
+  Bericht mit rund 5 KB.
+- **Tests:** `.github/scripts/tests/test_kennzahl.py` gegen GitHubs echte Antworten vom 9.12.2026 (roter Fall: vier volle
+  Läufe ab 70 Minuten; grüne Fälle: dieselben Antworten ohne die langsamen und ohne die roten Läufe), die Grenzen an
+  ihren Kanten, Abbruch nach Abrufen, Stundenrest und abgerissener Verbindung, ohne Token, die Liste „nur melden“ und
+  die Einbindung in Taktgeber und Ablauf; `test_conductor.py` mit dem Termin um 07:00.
 
 ## Schritte für den Besitzer (18.11.2026)
 

@@ -103,6 +103,10 @@ extension WorldMapUITests {
         _ = UITestWait.holds(timeout: 3) { top() > height * 0.8 }
         guard let pin = ["country", "trip", "place"].map({ page("worldmap.pin.\($0)") }).first(where: { $0.exists && $0.isHittable }) else {
             print("UI_STEP_MISSING a pin to choose at the sheet's edge (none on screen)")
+            // Back up by the title, so the next steps find the trips (PR #102 run 48223517959: only a group's pin over
+            // the edge, the sheet stayed there, "map trip row" missing).
+            drag(title, "the sheet up from its edge again", -height * 0.3)
+            _ = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
             return
         }
         pin.tap()

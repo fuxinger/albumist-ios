@@ -184,6 +184,13 @@ extension UITestSupport {
     /// longer, so closing the app during "Jetzt umsetzen" always lands in the middle of the plan.
     static let slowsPlan = flag("-AlbumistUITestSlowPlan")
 
+    /// `-AlbumistUITestHoldPlan`: like the slow plan, but every change after the first waits
+    /// 900 s, longer than any test takes to end the app, so a test that ends it during the plan
+    /// finds one step done and the rest open however slow the Mac is. With the 30 s, flow test 5
+    /// ended the app 43 s after its plan started (Mac load 333–494) and found the plan done
+    /// (UI run 48398130511). The sorting show test keeps the 30 s: it waits for its album to land.
+    static let holdsPlan = flag("-AlbumistUITestHoldPlan")
+
     // MARK: Services (AppModel builds its services through these)
 
     /// The database file, with a full disk prepared when a test asks for it.

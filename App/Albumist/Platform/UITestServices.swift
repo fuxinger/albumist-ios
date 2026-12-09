@@ -185,13 +185,14 @@ struct UITestPhotoLibrary: PhotoLibraryReading, PhotoLibraryWriting {
         Self.afterChange()
     }
 
-    /// The first change of a launch goes through at once and every later one waits 30 s:
-    /// a test that closes the app a few seconds after "Jetzt umsetzen" then always finds one
-    /// step done and the rest open, however slow the simulator is (a fixed 3 s per change
-    /// let a short plan finish before the app was closed in UI run 43763236960).
+    /// The first change of a launch goes through at once and every later one waits 30 s
+    /// (`slowsPlan`), or 900 s, until the test has ended the app (`holdsPlan`): a test that
+    /// closes the app a few seconds after "Jetzt umsetzen" then finds one step done and the rest
+    /// open (a fixed 3 s per change let a short plan finish before the app was closed in UI run
+    /// 43763236960, the 30 s at a Mac load of 333–494 in UI run 48398130511).
     private static func beforeChange() async throws {
-        guard UITestSupport.slowsPlan, changes.next() > 1 else { return }
-        try await Task.sleep(for: .seconds(30))
+        guard UITestSupport.slowsPlan || UITestSupport.holdsPlan, changes.next() > 1 else { return }
+        try await Task.sleep(for: .seconds(UITestSupport.holdsPlan ? 900 : 30))
     }
 
     private static func afterChange() {

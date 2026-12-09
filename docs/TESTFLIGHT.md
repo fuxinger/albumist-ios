@@ -1125,11 +1125,12 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | Zeit (UTC) | Ablauf | Eingaben | Fenster |
   |---|---|---|---|
   | 23:30 | `code-checks.yml` | | 3 h |
-  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 | 3 h |
+  | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf den Härtetest von TestFlight desselben Stands, übernimmt ihn ohne Mac; Z128) | 3 h |
   | 01:00 | `nightly.yml` | | 3 h |
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
   | 03:30 | `daily-build.yml` | | 6 h |
+  | 07:00 | `kennzahl.yml` (nur Linux, weicht nie) | `days`: donnerstags 7, sonst 1 | 3 h |
 
   Ein Termin gilt als erledigt, sobald sein Ablauf auf `main` einen Lauf seit dem Termin hat, den ein Zeitplan oder ein
   Ablauf (`github-actions[bot]`) gestartet hat; ein Lauf von Hand zählt nicht. Solange das Fenster offen ist und kein
@@ -1155,7 +1156,26 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
   verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
   läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
-  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“; ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“, auch wenn der Kurzbefund es nach dem Abbruch zitiert (er zählt dabei
+  nicht mit, Zweitprüfung M3); ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
+  **Kein gleicher Härtetest neben TestFlight (Z128, Prüfung C-FND06-03, 9.12.2026; Zweitprüfung M1 und K3):** Der
+  nächtliche Härtetest mit 10.000 Fotos ist derselbe Durchgang (Schlüssel `stress-10000-15`), den jeder TestFlight-Lauf
+  mit großem und kleinem Tor macht (das schnelle Tor und das Tor `owner` machen keinen; der Taktgeber erkennt sie am
+  Laufnamen). Am 7.12. liefen Build 65 (Lauf 47719549258, ab 00:00 UTC) und der Taktgeber-Lauf 47723915218 (ab 00:40)
+  mit demselben Schlüssel nebeneinander: 53 Mac-Minuten umsonst. Deshalb liest der Taktgeber die TestFlight-Läufe, die
+  genau den heutigen Stand von `main` prüfen (von Hand oder als Tagesbuild), samt ihren Jobs. Kann deren Härtetest noch
+  kommen, wartet der Termin (`CONDUCTOR_HOLD … TestFlight run N`, alle 5 Minuten neu geprüft), spätestens bis 30 Minuten
+  vor dem Fensterende (`TWIN_MARGIN_MINUTES`; eine fehlende Nacht kostet mehr als ein doppelter Durchgang). Ist dessen
+  Härtetest grün zu Ende, startet der Termin, und `ui-stress.yml` übernimmt den grünen Durchgang ohne Mac (am 7.12. wäre
+  das um 01:30 gewesen, vor dem Ende des Laufs um 01:44). Weil er dafür keinen Mac braucht, wartet er auf keinen PR-Lauf
+  (`CONDUCTOR_NO_HOLD`), und für einen wartenden PR bricht der Taktgeber ihn nicht ab, solange er keinen Mac belegt und
+  auf keinen wartet (`CONDUCTOR_SPARE`; abgebrochen wird dann der nächstneuere eigene Nachtlauf). Muss er doch selbst
+  testen, weicht er wie jeder Nachtlauf. Ohne grünen Durchgang dieses Laufs (rot, abgebrochen oder von ihm selbst
+  übernommen) weicht er ebenso; wartet ein PR bis zum Fensterende, endet der Termin als `CONDUCTOR_MISSED`. Ist die
+  TestFlight-Liste nicht lesbar, wartet er nicht (`CONDUCTOR_TESTFLIGHT_UNREADABLE`). Der Sonntagsdurchgang mit 50.000
+  Fotos ist ein anderer Schlüssel und wartet nie. Bleibt offen: Startet ein TestFlight-Lauf erst, während der Nachtlauf
+  schon läuft, oder liegt zwischen beiden nur ein Doku-Commit, laufen beide (kostet nur Mac-Zeit, nie ein falsches
+  Ergebnis).
   **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
   Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
   antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
@@ -1343,6 +1363,96 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
+## Kurzbefund bei jedem roten Lauf (BAU-LISTE B2 #10, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
+
+Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs liest (das kostet Limit).
+
+- **Wo:** am Ende jedes Test- und Bau-Jobs der Schritt „Upload Kurzbefund (only when red)“ (lokale Action
+  `.github/actions/kurzbefund`, Skript `.github/scripts/kurzbefund.py`): die UI-Gruppen, „UI build“, die Kerntests auf
+  Linux und macOS in `ui.yml` und `ci.yml`, die Nachtläufe (`nightly.yml`, Thread Sanitizer in `sanitize.yml`), der
+  Härtetest (`ui-stress.yml`), der Release-Rauchtest von TestFlight und beide Mac-Beweise (`mac-proof.yml`). Nicht im
+  Upload-Job von TestFlight (dessen Logs und Secrets bleiben dort) und nicht im Browser-Bau von `ci.yml` (kein Test).
+- **Wann:** nur wenn der Job schon rot ist oder abgebrochen wurde (`if: failure() || cancelled()`). Der Schritt
+  entscheidet nichts: `continue-on-error`, höchstens 3 Minuten, vor dem Hochladen der Ergebnis-Bündel; als
+  „Upload “-Schritt zählt er als Maschinerie (`earlier_attempts.py`, `flaky_history.py`) und steht in
+  `MAY_FAIL_STEPS` (`ui_evidence.py`, Z76).
+- **Was drinsteht** (höchstens rund 60 Zeilen, Englisch wie die Logs): die Art (test red, build red, no result,
+  cancelled, red without test output), die Schritte mit id, die nicht bestanden, die fehlgeschlagenen Tests mit Meldung
+  und `Datei:Zeile`, Compilerfehler, gerissene Zeitgrenzen, die Urteilszeilen der Bedienungstests, die Berichte des
+  Thread Sanitizers, ob ein Absturzbericht oder ein Hänger bis zur Frist im Log steht, die Hänger der App, bekannte
+  Texte der Maschinerie (BEFUNDE Z22) und ein paar Logzeilen um den ersten Fehler. Wo das Log jeden Test nennt (swift
+  test), dazu die Zahlen nach den Regeln der Job-Zusammenfassung (`test_summary.py`).
+- **Lesen:** `gh api repos/fuxinger/albumist-ios/check-runs/<Job-Nummer>/annotations` liefert ihn als Hinweis
+  „Kurzbefund …“; dazu das Artefakt `kurzbefund-<Job>` und die Job-Zusammenfassung. Ein UI-Lauf und ein Härtetest
+  erklären sich am Urteil: „UI verdict“ und „UI stress verdict“ fassen alle roten Jobs ihres Laufs in einem Hinweis
+  zusammen (je Job der gescheiterte Schritt und sein Kurzbefund; der Kurzbefund eines Jobs, der in einer späteren
+  Wiederholung grün wurde, fällt weg) und legen das Artefakt `kurzbefund` ab. Im TestFlight-Lauf sind beide Urteile
+  übersprungen; dort fasst der Job „Repeats and flaky tests“ (Linux, nach UI-Durchgang, Härtetest und Release-Rauchtest,
+  nichts wartet auf ihn) alle bis dahin roten Jobs des Laufs ebenso in einem Hinweis zusammen, sobald einer davon rot
+  ist (Zweitprüfung M2, 9.12.2026). Der Job hat dafür 15 statt 5 Minuten, jeder neue Schritt höchstens 3: Ein Job, dem
+  die Zeit ausgeht, machte einen hochgeladenen Lauf rot.
+- **Die Logs der Gruppen bleiben unberührt:** `ui_evidence.py` beurteilt eine UI-Gruppe und den Härtetest nach ihrem
+  Log (ein Abbruch ohne Testergebnis ist dort „kein Ergebnis“, nicht rot; „nur melden“). Eine kopierte Logzeile nach
+  den Tests könnte das ändern, und ein Hinweis steht ebenfalls im Log. Deshalb schreiben diese Jobs ihren Kurzbefund
+  nur in die Zusammenfassung und das Artefakt (`--quiet`), und das Urteil gibt den Hinweis. Jede Zeile des Textes
+  beginnt mit „#“, „-“, „|“, „`“ oder einem Leerzeichen, nie wie eine Logzeile. Die übrigen Jobs schreiben ihn laut ins
+  Log; der Taktgeber, der das Log eines abgebrochenen Nachtlaufs liest (`conductor.red_before_cancel`), lässt ihn dabei
+  weg (`kurzbefund.without`, Zweitprüfung M3): Er entsteht erst nach dem Abbruch und zitiert Dateien des Jobs, etwa die
+  Kerntests auf dem Mac, die nur in `build/core.log` schreiben; ein zitiertes Rot wäre sonst ein Rot, das das Log vor
+  dem Abbruch nie zeigte. So ändert der Kurzbefund nirgends ein Ergebnis.
+- **Test-Maschinerie:** `ui.yml` und `ui-stress.yml` nennen das Skript und die Action; beide und, was das Skript lädt
+  (`test_summary.py`), zählen damit zum Fingerabdruck aller Gruppen und des Härtetests (`ui_groups.harness_files`,
+  über alle Verweise): Eine Änderung daran lässt alle Gruppen und den Härtetest neu laufen, einen vollen Lauf lang
+  (Zweitprüfung K5).
+- **Tests:** `.github/scripts/tests/test_kurzbefund.py` gegen gespeicherte echte Ausgaben (rote UI-Nacht 47968584243,
+  „Failed to terminate“ 47733734432, 50.000er-Härtetest 47588972937, Kerntests auf Linux, Nachtlauf mit Zeitgrenze,
+  Compilerfehler, kein Testergebnis, die Joblisten von Lauf 48251522500 und vom roten TestFlight-Lauf 47446098124, das
+  Log des Mac-Beweises 148333595181 mit Kurzbefund) und gegen die Abläufe selbst (jeder Test-Job hat den Schritt, die
+  Gruppen leise, TestFlight fasst zusammen).
+
+## Zahlen für Morgenbericht und Kennzahl (BAU-LISTE B2 #9, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
+
+Was ein Strang jeden Morgen und jeden Donnerstag Abruf für Abruf zusammensuchte, liest ein Lauf von `kennzahl.yml`
+(„Kennzahl“, Skript `.github/scripts/kennzahl.py`) in einem Zug und legt es klein ab.
+
+- **Wann:** Der Taktgeber startet ihn um 07:00 UTC (`conductor.py` `TIMETABLE`), vor dem Morgenbericht (08:45 deutscher
+  Zeit) und der wöchentlichen Kennzahl (donnerstags 07:10 UTC): donnerstags über 7 Tage, sonst über den letzten Tag. Von
+  Hand mit beliebig vielen Tagen: `gh api -X POST repos/fuxinger/albumist-ios/actions/workflows/kennzahl.yml/dispatches
+  -f ref=main -f "inputs[days]=3"`. Nur Linux, kein Mac, kein Secret, nur Leserechte; er weicht keinem PR-Lauf.
+- **Was zuerst steht:** die Grenzen der Projektvorgaben (E30-15). Jeder volle UI-Lauf eines PRs von „Ready“ (Start des
+  Laufs) bis zu seinem Urteil unter 70 Minuten; jeder Lauf ab 70 Minuten steht mit Nummer da. Höchstens 1 von 10
+  fertigen UI-Läufen (UI-Ablauf, TestFlight, Härtetest, je Versuch) rot ohne echten Fehler: Die roten Versuche werden
+  mit den Regeln von `flaky_history.py` eingeordnet (Test rot, nur Urteil, kein Ergebnis, Maschinerie, abgebrochen).
+  Sicher unecht sind „kein Ergebnis“ und Maschinerie; Test rot, nur Urteil (etwa die Sperre nach einem Rot derselben App)
+  und abgebrochen muss jemand einordnen. Darum steht der Anteil als „mindestens“ und „höchstens“: über der Grenze
+  („OVER“, Fuchs erfährt es sofort) nur, wenn schon „mindestens“ darüber liegt, sonst „to judge“.
+- **Dann:** je voller Lauf die Zeit bis zum Urteil, bis zum ersten Mac, das Warten in der Mac-Reihe (Zeile
+  `MAC_QUEUE go after … min` des Plan-Jobs), der längste Mac-Job, die Mac-Minuten und der Versuch (Median, p75 und
+  längster wie die Kennzahl seit A100); ein Urteil ohne Mac (Doku-PR) zählt nur mit. Die roten Versuche mit ihren roten
+  Jobs; `main` (neuester Lauf je Nachtlauf, Tagesbuild und TestFlight); der neueste Build-Tag mit seinem Commit; die
+  offenen PRs mit dem vollen Urteil ihres neuesten Commits und ihrem neuesten UI-Lauf; die Einträge in
+  `.github/ui-report-only.json` mit den Tagen, die sie noch gelten (ein Build für Tester braucht eine leere Liste oder
+  Fuchs' Freigabe je Eintrag). Nicht hier: der Mac-Leerlauf trotz bereiter Arbeit (A31, `mac_idle.py`) und die offenen
+  Befunde (`BEFUNDE-STATUS.md` liegt nicht im Repository).
+- **Lesen aus einem Container (drei Abrufe):** den neuesten Lauf
+  (`gh api "repos/fuxinger/albumist-ios/actions/workflows/kennzahl.yml/runs?per_page=1"`), seinen Job
+  (`actions/runs/<Lauf>/jobs`) und dessen Log (`actions/jobs/<Job>/logs`, die Zeilen `KENNZAHL_…`: Fenster, Grenzen, je
+  voller Lauf, je roter Versuch, `main`, Build, PRs, „nur melden“); die Kopfzeile und je Grenze darüber eine Warnung stehen
+  auch als Hinweise am Job (`check-runs/<Job>/annotations`). Das Artefakt `kennzahl` (`kennzahl.md`, `kennzahl.json`,
+  14 Tage) und die Job-Zusammenfassung mit derselben Tabelle gibt es nur im Browser: Der Proxy der Container lässt keine
+  Artefakte durch, und die REST-API gibt Job-Zusammenfassungen nicht heraus.
+- **Nie rot, nie im Weg:** Nichts wird ins Repository geschrieben, nichts entschieden. Das Skript endet immer mit 0, der
+  Schritt hat `continue-on-error` und 10 Minuten; das Skript hört nach 480 Sekunden oder 250 Abrufen auf und lässt 800
+  Abrufe der Stunde für Plan und Tor übrig (`flaky_history.Api`). Was es nicht lesen konnte, steht im Bericht („Stopped
+  early“), der Rest bleibt.
+- **Vorher und nachher (gemessen 9.12.2026):** Dieselben Zahlen brauchten 35 Abrufe mit 1,45 MB Antworten (ein Tag)
+  und 99 Abrufe mit 4,6 MB (eine Woche, 1,6 Minuten). Jetzt liest ein Strang drei Abrufe; die Zeilen `KENNZAHL_…` eines
+  Tages sind rund 5 KB.
+- **Tests:** `.github/scripts/tests/test_kennzahl.py` gegen GitHubs echte Antworten vom 9.12.2026 (roter Fall: vier volle
+  Läufe ab 70 Minuten; grüne Fälle: dieselben Antworten ohne die langsamen und ohne die roten Läufe), die Grenzen an
+  ihren Kanten, Abbruch nach Abrufen, Stundenrest und abgerissener Verbindung, ohne Token, die Liste „nur melden“ und
+  die Einbindung in Taktgeber und Ablauf; `test_conductor.py` mit dem Termin um 07:00.
+
 ## Schritte für den Besitzer (18.11.2026)
 
 1. Nach dem Zusammenführen: Security > Code scanning. Die ReDoS-Warnung schließt sich beim
@@ -1390,8 +1500,18 @@ Jobs davor brauchen sie nicht.
   Warnung im Lauf, und der Upload wartet weiter auf deinen Klick. Ob die alten Repository-Secrets
   gelöscht sind, kann kein Job prüfen, ohne sie zu lesen: das ist Schritt 5 der Anleitung.
 - Der Upload-Job prüft zuerst, dass alle vier Secrets da sind (nur ob, nie ihren Inhalt),
-  liest die früheren Versuche des Laufs, archiviert, lädt hoch und setzt „Was testen“ (höchstens
-  20 Minuten Warten, meist wenige).
+  liest die früheren Versuche des Laufs, archiviert, prüft das UI-Tor direkt vor dem Upload noch
+  einmal, lädt hoch und setzt „Was testen“ (höchstens 20 Minuten Warten, meist wenige).
+- **UI-Tor noch einmal direkt vor dem Upload** (Z128, Prüfung C-FND06-05, 9.12.2026): Zwischen dem
+  Job „UI gate“ und dem Upload liegen das Warten auf einen Mac und das Archiv (10–20 Minuten). Build 65
+  (7.12.2026) lud neun Minuten nach seinem Tor hoch, während ein anderer Lauf mit demselben Schlüssel
+  noch lief; ein Rot dort wäre zu spät gekommen. Der Schritt „UI gate again right before the upload“
+  führt dieselben Zeilen mit denselben Eingaben noch einmal aus (`test_workflows.py` prüft, dass sie
+  gleich bleiben), nach der Archiv-Prüfung und bevor der Schlüssel auf dem Mac liegt: Jedes Rot dieser
+  App und ihres Testcodes seit dem Tor stoppt den Upload; ein noch laufender Job zählt wie im Tor als
+  kein Ergebnis. Wiederholen kann nichts verdecken (er entscheidet nur aus den gespeicherten
+  Ergebnissen, `earlier_attempts.py`). Nachgestellt am 9.12. mit Build 65s Lauf aus einem flachen
+  Checkout wie im Upload-Job: grün, 39 s, 22 API-Aufrufe, 3 `git fetch`.
 - **Feedback-Abruf**: `asc-feedback.yml` hat einen eigenen Schlüssel mit Rolle Developer
   (Abschnitt „Abstürze und Feedback abholen“).
 - **Privates Repository** (GitHub-Hilfe „Managing environments for deployment“, gelesen am

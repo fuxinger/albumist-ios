@@ -147,6 +147,19 @@ jobs:
             tail -40 proof-log.txt
           fi
           exit $status
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: a red proof explains itself in one annotation and the artifact kurzbefund-mac-proof (its
+        # own Mac proof, 9.12.2026). Only in a red job, never changes its result ("Upload ": machinery).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Mac proof (one test class)
+          name: mac-proof
+          logs: proof-log.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Minutes and result
         if: always()
         run: |
@@ -260,6 +273,19 @@ jobs:
           PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
             --only "$ONLY" --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
           exit "${PIPESTATUS[0]}"
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: as in a UI group, but with its annotation (no verdict reads this job's log).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Mac proof (UI machinery)
+          name: mac-proof-ui
+          logs: build/ui-tests-out.txt
+          no-result: build/no-test-result
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Second sample (erased, booted again, watched)
         # Not without the build products: the first sample is missing then.
         if: ${{ !cancelled() && inputs.control == 'true' && steps.sim.outputs.udid != '' && steps.products.outcome == 'success' }}

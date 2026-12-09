@@ -771,8 +771,9 @@ final class AppModel {
         restoreFailed = nil
         libraryRestoreWaits = false
         analysisAfterRestore = nil
-        // Each step's end in the UI test's watch file (`MainThreadWatch.noteLoadStep`).
-        let step = MainThreadWatch.shared.noteLoadStep
+        // Each step's end in the UI test's watch file, with the CPU seconds so far
+        // (`MainThreadWatch.noteStartStep`; the parts of "derived" in `refreshDerived`, Z12).
+        let step = MainThreadWatch.shared.noteStartStep
         step("begin")
         do {
             // The folder is made and marked off the main thread: in UI run 45589509156 its file
@@ -2367,7 +2368,15 @@ final class AppModel {
         // this call is over, whichever way it ends.
         tripChangeLedger.refreshBegan(call)
         defer { tripChangeLedger.refreshEnded(call) }
+        // In the app's start, the end of each part in the UI test's watch file, as the start's
+        // steps (`load`): Z12, the step "derived" took 45 s after a relaunch (PR #103, job
+        // 148277308090), and which await waited was not in the log. Nothing outside UI runs.
+        let starting = phase == .loading
+        let part: @Sendable (String) -> Void = { name in
+            if starting { MainThreadWatch.shared.noteStartStep(name) }
+        }
         await reconcileManagedAlbums(quiet: true)
+        part("derived-albums")
         do {
             // Everything is read and worked out off the main actor in one call and comes back as
             // one package (`DerivedRefresh`), assigned together and only when the call is newer
@@ -2387,8 +2396,14 @@ final class AppModel {
             // 150 ms at 50,000 photos off the main thread, so only then).
             let shownFacts = keepsOnDemand ? facts : []
             let once = DerivedRefresh.Once(
-                reopened: { [weak self] reopened in await self?.reopenAfterRecheck(reopened) },
-                undone: { undone in await Purchases.shared.settleUndone(undone) })
+                reopened: { [weak self] reopened in
+                    part("derived-matches")
+                    await self?.reopenAfterRecheck(reopened)
+                },
+                undone: { undone in
+                    part("derived-plans")
+                    await Purchases.shared.settleUndone(undone)
+                })
             let refreshed = try await pipeline.derivedRefresh(settings: settings, managed: managed, scope: scope,
                                                               historyLimit: historyLimit, once: once, shown: shownFacts)
             // A newer call showed its result meanwhile, or the part of the library changed: this

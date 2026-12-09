@@ -100,7 +100,8 @@ run-name: >-
 #      reds that 3b counted as reported (no click since 19.11.2026). Before the archive it reads the earlier attempts of this run (a red test is
 #      never re-run to green, earlier_attempts.py). Then it archives
 #      exactly this commit with the pinned Xcode and this run's number as the build number,
-#      checks the app's Info.plist (commit, build number, Xcode build), signs it for the App
+#      checks the app's Info.plist (commit, build number, Xcode build), runs the UI gate of 3b once
+#      more right before the upload (a red of this app and test code since 3b stops it, Z128), signs it for the App
 #      Store during the export, uploads it and sets "Was testen" from docs/TESTFLIGHT_NOTES.md as
 #      soon as App Store Connect knows the build (at most 20 min; this is the only job with the
 #      key). Archive and export happen in the same job: nothing is handed between machines, so
@@ -513,6 +514,21 @@ jobs:
           args=()
           for log in build/*-log.txt; do [ -f "$log" ] && args+=(--swift-log "$log"); done
           python3 .github/scripts/test_summary.py summary --title "Release build smoke test" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed, as an annotation (one REST call: check-runs/{job id}/annotations) and the
+        # artifact kurzbefund-release-smoke. Its log is no evidence (ui_evidence.py reads the groups and the stress
+        # pass only). Only in a red job, never changes its result ("Upload ": machinery); before the result bundles.
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Release build smoke test (UI)
+          name: release-smoke
+          logs: build-log.txt build/release-smoke-log.txt build/release-smoke-retry-log.txt
+          no-result: build/no-test-result
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -563,7 +579,9 @@ jobs:
       ${{ always() && (needs.ui.result != 'skipped' || needs.ui-fast.result != 'skipped' || needs.stress.result != 'skipped'
       || needs.release-smoke.result != 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Usually 1 to 2 minutes; every step that may take long has its own limit (3 min each), so the job never runs out
+    # of time (a cancelled job would make an uploaded run red). The upload does not wait for this job.
+    timeout-minutes: 15
     # actions: read for the runs, jobs and retry records of the last days (UI history).
     permissions:
       contents: read
@@ -585,6 +603,38 @@ jobs:
         run: |
           mapfile -t records < <(find flaky -name 'flaky-*.json' 2>/dev/null | sort)
           python3 .github/scripts/ui_tests.py flaky-summary "${records[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the Kurzbefunde of the run (only when red)
+        # BAU-LISTE B2 #10, second review M2 (9.12.2026): the UI groups and the stress pass keep their Kurzbefund only
+        # as an artifact (quiet), and their verdicts, which annotate it in a PR run, are skipped in TestFlight. So this
+        # job says in one annotation why the run is red: every red job of the run so far (UI flow, stress pass, Release
+        # smoke test, tests, Thread Sanitizer) with the step that failed and its Kurzbefund. Never changes a result.
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: kurzbefund-*
+          path: kurzbefunde
+      - name: Upload Kurzbefund of the run (only when red)
+        # One call reads it: GET /repos/{repo}/check-runs/{this job's id}/annotations (kurzbefund.py merge).
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p kurzbefunde
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > kurzbefunde/jobs.json || true
+          python3 .github/scripts/kurzbefund.py merge --title "TestFlight run" --jobs kurzbefunde/jobs.json \
+            --out kurzbefund-out/run kurzbefunde/kurzbefund-*
+      - name: Upload the Kurzbefund of the run as an artifact (only when red)
+        if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kurzbefund
+          path: kurzbefund-out/run
       - name: UI history of the last 7 days
         # Every UI run's group jobs by result (test red, no result, machinery, cancelled; also
         # earlier attempts) and their repeats and flaky tests, across runs (review P5-06: 8 of 15
@@ -710,10 +760,12 @@ jobs:
     runs-on: xcode-27
     # Archive ~10-20 min, export and upload ~3-5 min, "Was testen" mostly a few minutes (at most 20).
     timeout-minutes: 85
-    # actions: read for "Earlier attempts of this run".
+    # actions: read for "Earlier attempts of this run" and the UI gate again (runs and jobs), checks: read for the
+    # latter (the flaky warnings of reused jobs, as in the job UI gate).
     permissions:
       contents: read
       actions: read
+      checks: read
     # For the tag message: the attempt that uploaded, and what failed before it.
     outputs:
       attempt: ${{ github.run_attempt }}
@@ -819,6 +871,39 @@ jobs:
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: UI gate again right before the upload
+        # Z128 (audit C-FND06-05): the job UI gate decides before this job waits for a Mac and archives. Build 65
+        # (7.12.2026, run 47719549258) uploaded nine minutes after its gate while another run of the same key, the
+        # clock's stress pass 47723915218, still ran; a red there would have come too late. The gate's own lines again,
+        # with the same inputs (test_workflows.py checks both match): a red of this app and test code since then stops
+        # the upload; a job that still runs is no result, as in the gate. Before the key is on disk. It decides from
+        # the recorded results alone, so a re-run of this job hides nothing (earlier_attempts.py, MACHINERY_STEPS).
+        # The checkout here is shallow: the gate fetches the commits of earlier runs it needs (Verifier.prefetch).
+        # Second review K1: GitHub's API that does not answer holds the Mac at most this long (the gate job takes about
+        # a minute, Build 65: 72 s); then the step is red and nothing is uploaded.
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
+          GATE: ${{ needs.check.outputs.gate }}
+          OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
+          UI_RESULT: ${{ needs.ui.result }}
+          UI_FAST_RESULT: ${{ needs.ui-fast.result }}
+        run: |
+          red=()
+          if [ "$GATE" = owner ]; then
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+          elif [ "$GATE" = fast ]; then
+            if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
+            python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
+          else
+            if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
+            if [ -n "$GATE_GROUPS" ]; then
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            else
+              python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
+            fi
+          fi
       - name: App Store Connect key
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}

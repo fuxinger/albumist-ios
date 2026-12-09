@@ -1,0 +1,27 @@
+::warning title=UI Main Thread Checker::library of the simulator runtime not found: this group runs without the checker
+UI_MTC_DYLIB none (the app runs without the Main Thread Checker)
+Testing failed:
+	AlbumistUITests-Runner (63130) encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))
+** TEST EXECUTE FAILED **
+UI_LOG_TAIL first 2026-11-16 12:02:56.651891+0000 AlbumistUITests-Runner[63130:167102] [Default] Running tests...
+UI_LOG_TAIL first 2026-11-16 12:04:02.313288+0000 AlbumistUITests-Runner[63130:167102] [Default] Failed to initialize for UI testing: Error Domain=XCTDaemonErrorDomain Code=18 "Timed out waiting for AX loaded notification" UserInfo={NSLocalizedDescription=Timed out waiting for AX loaded notification}
+UI_LOG_TAIL first Testing failed:
+UI_LOG_TAIL first 	AlbumistUITests-Runner (63130) encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))
+UI_LOG_TAIL first 
+UI_LOG_TAIL first ** TEST EXECUTE FAILED **
+UI_VERDICT device first: retry (AX loaded notification timed out; test runner failed to initialize)
+::warning title=UI device::The simulator failed (AX loaded notification timed out; test runner failed to initialize); no test found a problem. The tests that did not pass run once more on an erased simulator.
+2026-11-16 12:48:24.530 xcodebuild[7567:28001] [MT] IDELaunchReport: 8462062ab5750b00:8462062ab5751bc0:Launching AlbumistUITests Finished with error: Error returned in reply from CoreSimulatorService: Connection interrupted
+*** If you believe this error represents a bug, please attach the result bundle at /Users/runner/work/albumist-ios/albumist-ios/build/A11yResults.xcresult
+Testing failed:
+	AlbumistUITests-Runner encountered an error (Failed to install or launch the test runner. (Underlying Error: Error returned in reply from CoreSimulatorService: Connection interrupted. Software caused connection abort))
+** TEST FAILED **
+UI_LOG_TAIL retry 2026-11-16 12:48:24.530 xcodebuild[7567:28001] [MT] IDELaunchReport: 8462062ab5750b00:8462062ab5751bc0:Launching AlbumistUITests Finished with error: Error returned in reply from CoreSimulatorService: Connection interrupted
+UI_LOG_TAIL retry *** If you believe this error represents a bug, please attach the result bundle at /Users/runner/work/albumist-ios/albumist-ios/build/A11yResults.xcresult
+UI_LOG_TAIL retry Testing failed:
+UI_LOG_TAIL retry 	AlbumistUITests-Runner encountered an error (Failed to install or launch the test runner. (Underlying Error: Error returned in reply from CoreSimulatorService: Connection interrupted. Software caused connection abort))
+UI_LOG_TAIL retry ** TEST FAILED **
+UI_VERDICT device retry: infra (CoreSimulatorService connection lost; test runner not installed or launched)
+UI_RESULT device infra
+::warning title=UI device::No test result: the simulator or XCTest failed in every pass (CoreSimulatorService connection lost; test runner not installed or launched). Neither green nor red for this group; start it again.
+UI_BUDGET device 0.0 min (no budget)

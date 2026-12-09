@@ -1,0 +1,13 @@
+PASS_TOP  20.2 Ss  sim diagnosticd
+PASS_TOP  19.9 Ss  /usr/libexec/diagnosticd
+PASS_TOP  14.9 Ss  sim apsd
+UI_HOST app process 14565 ended by SIGTERM (26 s)
+UI_HOST answer 'ended' written for the test
+PASS_LOAD large-library first load(1m)=629.80
+UI_LIVE <unknown>:0: error: -[AlbumistUITests.DeviceConditionUITests test11_LargeLibrary] : Failed to terminate app.albumist.ios:14565: Failed to terminate app.albumist.ios:0
+UI_LIVE Test Case '-[AlbumistUITests.DeviceConditionUITests test11_LargeLibrary]' failed (134.243 seconds).
+PASS_TOP  42.8 Rs  sim healthappd
+PASS_TOP  25.2 Ss  sim diagnosticd
+PASS_TOP  15.9 Ss  /usr/libexec/diagnosticd
+PASS_TOP   7.4 Ss  /System/Library/CoreServices/diagnosticservicesd
+PASS_TOP   7.3 Ss  sim apsd

@@ -84,6 +84,20 @@ jobs:
         env:
           TESTS: ${{ steps.tests.outcome }}
         run: python3 .github/scripts/sanitizer_report.py --tests "$TESTS" tsan-core.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10: what failed (the sanitizer's SUMMARY lines, failed tests), as an annotation (one REST
+        # call: check-runs/{job id}/annotations) and the artifact kurzbefund-tsan-linux. Only in a red job, never
+        # changes its result ("Upload ": machinery).
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Thread Sanitizer, core (Linux)
+          name: tsan-linux
+          logs: tsan-core.log
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,6 +153,18 @@ jobs:
           # left a line out (a report found in both is shown once, with both counted).
           xcrun xcresulttool get log --path build/tsan-app.xcresult --type console > build/tsan-app-console.log 2>/dev/null || true
           python3 .github/scripts/sanitizer_report.py --tests "$TESTS" build/tsan-app.log build/tsan-app-console.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Kurzbefund (only when red)
+        # BAU-LISTE B2 #10, as in the Linux job: the artifact kurzbefund-tsan-mac.
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Thread Sanitizer, app unit tests (macOS)
+          name: tsan-mac
+          logs: build/tsan-app.log build/tsan-app-console.log
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

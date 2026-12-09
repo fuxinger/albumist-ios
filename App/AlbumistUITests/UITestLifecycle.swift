@@ -31,8 +31,10 @@ enum UITestLifecycle {
         return "UI_FACT app lifecycle \(parts[2]) at \(clock(seconds)) UTC"
     }
 
-    /// The steps of the app's start the app writes (`MainThreadWatch.noteLoadStep`, `AppModel.load`).
-    static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize", "derived", "ready", "failed"]
+    /// The steps of the app's start the app writes (`MainThreadWatch.noteStartStep`, `AppModel.load`), with
+    /// the parts of "derived" (`AppModel.refreshDerived`: the album check, the matches, the plans; Z12).
+    static let loadSteps: Set<String> = ["begin", "store", "restore", "settings-map", "pipeline", "finalize",
+                                         "derived-albums", "derived-matches", "derived-plans", "derived", "ready", "failed"]
 
     /// The demo library's steps the app writes the same way (`DemoLibrary.seed`,
     /// `AnalysedLibraryCheck.run`): every photo written, the check of the analysed library begun,
@@ -82,17 +84,31 @@ enum UITestLifecycle {
         return nil
     }
 
-    /// `UI_FACT app load derived at 03:43:07.4 UTC` for a line "~ <seconds since 1970> <step>" of
-    /// the app's start, `UI_FACT app demo-written at 03:43:07.4 UTC` for one of the demo library,
-    /// nil for any other: where the app's start (device test03, UI run 46194213066) and the demo
-    /// library (BEFUNDE Z44) spent their time.
+    /// `UI_FACT app load derived at 03:43:07.4 UTC, cpu 3.42 s` for a line "~ <seconds since 1970> <step>
+    /// <CPU seconds>" of the app's start (the CPU seconds of the process so far; without them, as
+    /// before Z12, the line ends after "UTC"), `UI_FACT app demo-written at 03:43:07.4 UTC` for one of the
+    /// demo library, nil for any other: where the app's start (device test03, UI runs 46194213066 and
+    /// 48290667486) and the demo library (BEFUNDE Z44) spent their time, and whether the app worked or
+    /// waited in a step (its CPU seconds against its clock).
     static func loadFact(_ line: Substring) -> String? {
         let parts = line.split(separator: " ")
-        guard parts.count == 3, parts[0] == "~", let seconds = Double(parts[1]) else { return nil }
+        guard parts.count == 3 || parts.count == 4, parts[0] == "~", let seconds = Double(parts[1]) else { return nil }
         let step = String(parts[2])
-        if loadSteps.contains(step) { return "UI_FACT app load \(step) at \(clock(seconds)) UTC" }
-        if isDemoStep(step) { return "UI_FACT app \(step) at \(clock(seconds)) UTC" }
+        if loadSteps.contains(step) {
+            guard parts.count == 4 else { return "UI_FACT app load \(step) at \(clock(seconds)) UTC" }
+            guard let cpu = cpuSeconds(parts[3]) else { return nil }
+            return "UI_FACT app load \(step) at \(clock(seconds)) UTC, cpu \(cpu) s"
+        }
+        if parts.count == 3, isDemoStep(step) { return "UI_FACT app \(step) at \(clock(seconds)) UTC" }
         return nil
+    }
+
+    /// The CPU seconds as the app writes them ("%.2f": digits, a point, two digits), else nil.
+    private static func cpuSeconds(_ text: Substring) -> Substring? {
+        let pieces = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard pieces.count == 2, !pieces[0].isEmpty, pieces[1].count == 2,
+              pieces.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
+        return text
     }
 
     /// When the app last entered the background at or after `since` (seconds since 1970), from the

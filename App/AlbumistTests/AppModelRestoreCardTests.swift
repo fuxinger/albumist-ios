@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import AlbumistStore
+import AlbumistEngine
 @testable import Albumist
 
 /// What AlbumistFlowUITests.test4_DecisionsComeBackAfterRebuild saw on the screen besides the
@@ -40,6 +41,36 @@ struct AppModelRestoreCardTests {
         #expect(later == Restore(date: Self.date, albums: .included))
         // Still waiting, nothing new: the card stays as it was.
         #expect(Restore.after(SafetyBackupRestore(restored: false, albums: .waiting), date: Self.date, previous: before) == before)
+    }
+
+    /// What did not come back yet: the card says so (with "Erneut versuchen"); a try that fails again
+    /// keeps it, one that brings everything turns it into "zurückgeholt" (audit 9.12.2026, PRIV-14).
+    @Test func aRestoreThatDidNotGetThroughShowsTheCardUntilItDoes() {
+        let notYet = Restore.after(SafetyBackupRestore(failed: .decisions), date: Self.date, previous: nil)
+        #expect(notYet == Restore(date: Self.date, albums: .noAlbums, restored: false, notYet: .decisions))
+        #expect(Restore.after(SafetyBackupRestore(failed: .decisions), date: Self.date, previous: notYet) == notYet)
+        let back = Restore.after(SafetyBackupRestore(restored: true, albums: .included), date: Self.date, previous: notYet)
+        #expect(back == Restore(date: Self.date, albums: .included))
+
+        let albumsMissing = Restore.after(SafetyBackupRestore(restored: true, failed: .albums), date: Self.date, previous: nil)
+        #expect(albumsMissing == Restore(date: Self.date, albums: .noAlbums, notYet: .albums))
+        let later = Restore.after(SafetyBackupRestore(restored: true, albums: .included), date: Self.date, previous: albumsMissing)
+        #expect(later == Restore(date: Self.date, albums: .included))
+    }
+
+    /// A copy this version could not read was set aside: a card of its own, with "OK".
+    @Test func aCopySetAsideShowsItsOwnCard() {
+        let url = URL(fileURLWithPath: "/tmp/decisions-unreadable.json")
+        let aside = Restore.after(SafetyBackupRestore(setAside: url), date: Self.date, previous: nil)
+        #expect(aside == Restore(date: Self.date, albums: .noAlbums, restored: false, setAside: true))
+    }
+
+    /// Values set aside at a start: the message names each one in the run's language.
+    @Test func theMessageNamesTheValuesSetAside() {
+        let message = AppModel.setAsideMessage([.decisions, .titles])
+        #expect(message.title == String(localized: "Nicht alles lesbar"))
+        #expect(message.text.contains(String(localized: "deine Entscheidungen zu Vorschlägen")))
+        #expect(message.text.contains(String(localized: "deine eigenen Namen für Vorschläge")))
     }
 
     /// "OK" on the card: it goes.

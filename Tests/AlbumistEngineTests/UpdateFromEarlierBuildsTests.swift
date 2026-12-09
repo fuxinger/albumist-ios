@@ -150,6 +150,27 @@ struct UpdateFromEarlierBuildsTests {
         #expect(try await Self.pipeline(fresh).homeSettings().confirmed?.id == AlbumistID("home-testort-a"))
         #expect(try await Self.pipeline(fresh).tripCorrections().forcedJoins.count == 1)
         #expect(try await fresh.value([String].self, forKey: AlbumistStore.pendingFinalizationKey) == [m.planC])
+        // Every value a start reads, as the build stored it, reads: nothing is set aside, the
+        // decisions, names and the trial year come back as they were (audit 9.12.2026, BX149).
+        #expect(try await StartValues.setAsideUnreadable(in: fresh).isEmpty)
+        try await Self.expectDecisions(fresh, m)
+        #expect(try await Self.pipeline(fresh).storedScope() == .year(2025))
+    }
+
+    /// The same copy at a start of the app (`SafetyBackup.restoreAtLaunch`, the way
+    /// `AppModel.restoreFromBackupIfNeeded` restores): everything comes back, nothing stays open.
+    @Test(arguments: builds)
+    func theBackupCopyOfTheBuildComesBackAtAStart(_ build: String) async throws {
+        let m = try Self.manifest(build)
+        let dir = try Self.installed(build)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fresh = try AlbumistStore(url: dir.appendingPathComponent("rebuilt.sqlite"))
+        let outcome = await SafetyBackup.restoreAtLaunch(from: dir.appendingPathComponent("decisions.json"), into: fresh) { _ in true }
+        #expect(outcome.restored && outcome.albums == .included && outcome.failed == nil && outcome.setAside == nil)
+        #expect(try await fresh.openRestore().isNone)
+        #expect(try await StartValues.setAsideUnreadable(in: fresh).isEmpty)
+        try await Self.expectDecisions(fresh, m)
+        #expect(try await fresh.planHistory().count == m.statuses.count)
     }
 
     /// After the update the user goes on: the plan cut off in the build is continued (the app

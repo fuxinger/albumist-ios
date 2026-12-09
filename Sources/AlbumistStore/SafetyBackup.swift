@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import AlbumistCore
 
 /// What cannot be rebuilt from the photo library: the user's decisions (overrides, rules,
@@ -70,10 +71,14 @@ public struct SafetyBackup: Codable, Sendable, Equatable {
     /// next launch still finishes them (audit 2, 3.1). Missing in copies of older versions.
     public var pendingFinalization: [String]? = nil
 
-    /// Values that are not the database's own stamp count (copies made by 83db832 carried it).
+    /// Nothing of the user's own: no exceptions, rules, album records, history or values the user
+    /// set. Neither the database's own stamp counts (copies made by 83db832 carried it) nor the
+    /// values a run stores by itself (`AlbumistStore.automaticValues`; audit 9.12.2026, PRIV-14): a
+    /// snapshot holding only those never replaces a copy with decisions (`SafetyBackupWriter`), and
+    /// a copy holding only those has nothing to bring back.
     public var isEmpty: Bool {
         overrides.isEmpty && rules.isEmpty && managedAlbums.isEmpty && plans.isEmpty
-            && values.allSatisfy { !AlbumistStore.isSafetyValue($0.key) }
+            && values.allSatisfy { !AlbumistStore.isDecisionValue($0.key) }
     }
 
     /// The managed-album records in this copy (to check that it belongs to this library).
@@ -128,9 +133,15 @@ public struct SafetyBackup: Codable, Sendable, Equatable {
 
     public static func read(from url: URL) throws -> SafetyBackup? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try decode(Data(contentsOf: url))
+    }
+
+    /// A copy's bytes; nil for a copy of a newer app version, which is left alone rather than half
+    /// understood.
+    static func decode(_ bytes: Data) throws -> SafetyBackup? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .deferredToDate
-        var data = try Data(contentsOf: url)
+        var data = bytes
         if data.first != UInt8(ascii: "{") {
             #if canImport(Darwin)
             data = try (data as NSData).decompressed(using: .lzfse) as Data
@@ -139,7 +150,6 @@ public struct SafetyBackup: Codable, Sendable, Equatable {
             #endif
         }
         let backup = try decoder.decode(SafetyBackup.self, from: data)
-        // A copy from a newer app version is left alone rather than half understood.
         return backup.formatVersion <= formatVersion ? backup : nil
     }
 }
@@ -157,11 +167,23 @@ public actor SafetyBackupWriter {
         self.protect = protect
     }
 
+    /// Whether the app may write the copy now (audit 9.12.2026, N-03, N-04): not before the start
+    /// has checked the copy (a database opened a moment ago may still wait for what the copy
+    /// holds), never from a start that failed (its database may not be readable as it is), and not
+    /// while the start's restore did not get through (`SafetyBackupRestore.failed`: the copy keeps
+    /// what did not come back). The database's own mark (`AlbumistStore.OpenRestore`) guards the
+    /// copy as well, also in a later process; this rule covers the moments before that mark exists.
+    public static func mayWrite(startChecked: Bool, startFailed: Bool, restoreFailed: Bool) -> Bool {
+        startChecked && !startFailed && !restoreFailed
+    }
+
     /// Writes `backup`, taken as snapshot number `sequence` (`AlbumistStore.safetyBackupSnapshot`).
     /// Returns false, without writing, when a later snapshot is already on disk, or when an
     /// empty snapshot would replace a copy that holds decisions: an empty database next to a
     /// full copy is one whose restore did not happen (failed, full disk, a copy from a newer
-    /// version); overwriting the copy then would lose the decisions for good.
+    /// version); overwriting the copy then would lose the decisions for good. Empty means without
+    /// anything of the user's (`SafetyBackup.isEmpty`): the values a run stores by itself do not
+    /// count (audit 9.12.2026, PRIV-14).
     public func write(_ backup: SafetyBackup, sequence: Int) throws -> Bool {
         if let newest = newestWritten, newest > sequence { return false }
         if backup.isEmpty, FileManager.default.fileExists(atPath: url.path) {
@@ -176,26 +198,69 @@ public actor SafetyBackupWriter {
     }
 }
 
+/// Why no snapshot was taken for the copy.
+public enum SafetyBackupError: Error, Equatable {
+    /// A restore of the copy into this database is not done yet (`AlbumistStore.OpenRestore`): the
+    /// copy still holds what the database lacks and stays as it is.
+    case restoreOpen
+}
+
 extension AlbumistStore {
-    /// A copy together with its place in the order of copies taken from this database.
+    /// The order of every snapshot this process takes, of whichever database (audit 9.12.2026,
+    /// N-08): after "Neu aufbauen" the new database's snapshots come after the old one's, so the
+    /// writer, one per process, never refuses them as older.
+    private static let snapshotOrder = Locked(0)
+
+    /// A copy together with its place in the order of copies this process took. Throws
+    /// `SafetyBackupError.restoreOpen`, in the same transaction that reads the rows, while a restore
+    /// of the copy into this database is not done: then the copy is never written, also not by a
+    /// later process that has not checked the copy yet (audit 9.12.2026, PRIV-14, N-04, N-07).
     public func safetyBackupSnapshot(now: Date = Date()) throws -> (backup: SafetyBackup, sequence: Int) {
-        let backup = try safetyBackup(now: now)
-        backupSequence += 1
-        return (backup, backupSequence)
+        let backup = try makeSafetyBackup(now: now, refusingOpenRestore: true)
+        // Taken with no restore open: what it holds is the database's own (`ownDecisionsSeen`).
+        noteOwnState(open: OpenRestore(), decisions: backup.hasDecisions || backup.hasLibraryState, library: backup.hasLibraryState)
+        return (backup, Self.snapshotOrder.withLock { order in
+            order += 1
+            return order
+        })
     }
 
-    /// Whether the database holds anything a backup would restore (then it is never
-    /// overwritten from a copy).
-    public func hasSafetyData() throws -> Bool {
+    /// Values a run of the analysis stores by itself, also in a database without a single decision of
+    /// the user (audit 9.12.2026, PRIV-14; `AutomaticValuesTests` runs the pipeline on an empty
+    /// database to prove the list): the home time zone (`AnalysisPipeline`, the trips step of the
+    /// first run), the trip identities (every trips step), the region keys (every naming of places)
+    /// and the suggestions kept across a change in "Dein Zuhause" (every making of suggestions, an
+    /// empty list without such a change). The copy carries them and a restore brings them back, as
+    /// the decisions hang on their ids; but they are no decisions: they never make a database hold
+    /// decisions (`hasSafetyData`, which would refuse the restore for good) or a snapshot not empty
+    /// (`SafetyBackup.isEmpty`, which would let it replace a full copy).
+    public static let automaticValues: Set<String> = ["user.homeTimeZone", "user.tripIdentities", "user.regionKeys", "user.heldSuggestions"]
+
+    /// Whether a value is the user's own: kept in the copy and not one a run stores by itself.
+    public static func isDecisionValue(_ key: String) -> Bool {
+        isSafetyValue(key) && !automaticValues.contains(key)
+    }
+
+    /// Whether the database holds anything of the user's that a backup would restore (then it is
+    /// never overwritten from a copy, I12): exceptions, rules, album records, history or a value of
+    /// the user's. The values a run stores by itself do not count (`automaticValues`): a run after a
+    /// restore that failed would otherwise refuse the restore for good (audit 9.12.2026, PRIV-14).
+    public func hasSafetyData() throws -> Bool { try Self.hasSafetyData(in: db) }
+
+    static func hasSafetyData(in db: SQLiteDatabase) throws -> Bool {
         for table in ["overrides", "rules", "managed_albums", "plans"] {
             if try db.query("SELECT 1 AS x FROM \(table) LIMIT 1").isEmpty == false { return true }
         }
-        return try db.query("SELECT 1 AS x FROM settings WHERE \(Self.keptValues) LIMIT 1").isEmpty == false
+        return try db.query("SELECT key FROM settings WHERE \(Self.keptValues)").contains { row in
+            row["key"]?.string.map(Self.isDecisionValue) ?? false
+        }
     }
 
     /// Whether the database already knows managed albums or plans (then the album records and
     /// the history of a copy are never added to it).
-    public func hasLibraryState() throws -> Bool {
+    public func hasLibraryState() throws -> Bool { try Self.hasLibraryState(in: db) }
+
+    static func hasLibraryState(in db: SQLiteDatabase) throws -> Bool {
         for table in ["managed_albums", "plans"] {
             if try db.query("SELECT 1 AS x FROM \(table) LIMIT 1").isEmpty == false { return true }
         }
@@ -203,9 +268,10 @@ extension AlbumistStore {
     }
 
     /// Settings rows a copy keeps. Not the analysis results, not in-flight execution markers,
-    /// and never the database's own stamp (`identity.%`; `database.identity` in 83db832):
-    /// counted as safety data it made a fresh database refuse the restore, and its copy
-    /// replace a good one (third review of the switches branch).
+    /// and never what belongs to this database alone (`identity.%`: its stamp, and what of a copy it
+    /// still waits for, `OpenRestore`; `database.identity` in 83db832): the stamp, counted as safety
+    /// data, made a fresh database refuse the restore, and its copy replace a good one (third review
+    /// of the switches branch).
     private static let keptValues = "key NOT LIKE 'analysis.%' AND key NOT LIKE 'execution.%' AND key NOT LIKE 'identity.%' AND key <> 'database.identity'"
 
     /// The same rule for one key (a copy's rows on restore, `SafetyBackup.isEmpty`).
@@ -217,6 +283,10 @@ extension AlbumistStore {
 
     /// A copy of everything that cannot be recomputed.
     public func safetyBackup(now: Date = Date()) throws -> SafetyBackup {
+        try makeSafetyBackup(now: now, refusingOpenRestore: false)
+    }
+
+    private func makeSafetyBackup(now: Date, refusingOpenRestore: Bool) throws -> SafetyBackup {
         func rows(_ sql: String, key: String, secondary: String? = nil, number: String? = nil) throws -> [SafetyBackup.Row] {
             try db.query(sql).compactMap { r in
                 guard let k = r[key]?.string, let payload = r["payload"]?.data else { return nil }
@@ -224,7 +294,8 @@ extension AlbumistStore {
             }
         }
         return try db.transaction {
-            SafetyBackup(
+            if refusingOpenRestore, try !openRestore().isNone { throw SafetyBackupError.restoreOpen }
+            return SafetyBackup(
                 formatVersion: SafetyBackup.formatVersion,
                 createdAt: now,
                 schemaVersion: db.userVersion,
@@ -254,22 +325,29 @@ extension AlbumistStore {
         guard try !hasSafetyData() else { return false }
         try db.durably {
             try db.transaction {
-                for r in backup.overrides {
-                    try db.execute("INSERT OR REPLACE INTO overrides (id, payload, created_at) VALUES (?, ?, ?)",
-                                   [.text(r.key), .blob(r.payload), r.number.map { .real($0) } ?? .null])
-                }
-                for r in backup.rules {
-                    try db.execute("INSERT OR REPLACE INTO rules (id, version, payload, updated_at) VALUES (?, ?, ?, NULL)",
-                                   [.text(r.key), .integer(Int64(r.number ?? 1)), .blob(r.payload)])
-                }
-                // Never the old database's stamp: the new one keeps its own.
-                for r in backup.values where Self.isSafetyValue(r.key) {
-                    try db.execute("INSERT OR REPLACE INTO settings (key, payload) VALUES (?, ?)", [.text(r.key), .blob(r.payload)])
-                }
+                try insertDecisions(backup)
                 if includingLibraryState { try insertLibraryState(backup) }
             }
         }
         return true
+    }
+
+    func insertDecisions(_ backup: SafetyBackup) throws {
+        for r in backup.overrides {
+            try db.execute("INSERT OR REPLACE INTO overrides (id, payload, created_at) VALUES (?, ?, ?)",
+                           [.text(r.key), .blob(r.payload), r.number.map { .real($0) } ?? .null])
+        }
+        for r in backup.rules {
+            // A number the column cannot hold (a damaged copy) counts as the first version
+            // rather than ending every start (audit 9.12.2026, N-09).
+            let version = r.number.flatMap { Int64(exactly: $0) } ?? 1
+            try db.execute("INSERT OR REPLACE INTO rules (id, version, payload, updated_at) VALUES (?, ?, ?, NULL)",
+                           [.text(r.key), .integer(version), .blob(r.payload)])
+        }
+        // Never the old database's stamp: the new one keeps its own.
+        for r in backup.values where Self.isSafetyValue(r.key) {
+            try db.execute("INSERT OR REPLACE INTO settings (key, payload) VALUES (?, ?)", [.text(r.key), .blob(r.payload)])
+        }
     }
 
     /// Adds the managed albums and the journal of a copy whose decisions were restored
@@ -283,7 +361,7 @@ extension AlbumistStore {
         return true
     }
 
-    private func insertLibraryState(_ backup: SafetyBackup) throws {
+    func insertLibraryState(_ backup: SafetyBackup) throws {
         for r in backup.managedAlbums {
             try db.execute("INSERT OR REPLACE INTO managed_albums (album_id, source_id, payload) VALUES (?, ?, ?)",
                            [.text(r.key), .text(r.secondary ?? ""), .blob(r.payload)])

@@ -1351,8 +1351,8 @@ Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs 
 - **Wo:** am Ende jedes Test- und Bau-Jobs der Schritt „Upload Kurzbefund (only when red)“ (lokale Action
   `.github/actions/kurzbefund`, Skript `.github/scripts/kurzbefund.py`): die UI-Gruppen, „UI build“, die Kerntests auf
   Linux und macOS in `ui.yml` und `ci.yml`, die Nachtläufe (`nightly.yml`, Thread Sanitizer in `sanitize.yml`), der
-  Härtetest (`ui-stress.yml`) und der Release-Rauchtest von TestFlight. Nicht im Upload-Job von TestFlight (dessen Logs
-  und Secrets bleiben dort) und nicht im Browser-Bau von `ci.yml` (kein Test).
+  Härtetest (`ui-stress.yml`), der Release-Rauchtest von TestFlight und beide Mac-Beweise (`mac-proof.yml`). Nicht im
+  Upload-Job von TestFlight (dessen Logs und Secrets bleiben dort) und nicht im Browser-Bau von `ci.yml` (kein Test).
 - **Wann:** nur wenn der Job schon rot ist oder abgebrochen wurde (`if: failure() || cancelled()`). Der Schritt
   entscheidet nichts: `continue-on-error`, höchstens 3 Minuten, vor dem Hochladen der Ergebnis-Bündel; als
   „Upload “-Schritt zählt er als Maschinerie (`earlier_attempts.py`, `flaky_history.py`) und steht in

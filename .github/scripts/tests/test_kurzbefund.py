@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # test_sanitizer_report, also run as tests.test_kurzbefund
 import kurzbefund  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures", "kurzbefund")
@@ -310,6 +311,7 @@ class WiringTests(unittest.TestCase):
         "sanitize.yml": {"linux": "tsan-linux", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
         "testflight.yml": {"release-smoke": "release-smoke"},
+        "mac-proof.yml": {"proof": "mac-proof", "ui-proof": "mac-proof-ui"},
     }
     # ui_evidence.py judges these jobs by their logs (results: red_in_log, reported_only): quiet.
     EVIDENCE = {("ui.yml", "ui"), ("ui.yml", "ui-late"), ("ui.yml", "ui-replace"), ("ui-stress.yml", "stress")}
@@ -347,7 +349,7 @@ class WiringTests(unittest.TestCase):
 
     def test_every_test_job_is_wired_or_left_out_on_purpose(self):
         runs_tests = re.compile(r"swift test|xcodebuild (?:test|build-for-testing|archive)|ui_tests\.py run")
-        for workflow in ("ui.yml", "ci.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "testflight.yml"):
+        for workflow in ("ui.yml", "ci.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "testflight.yml", "mac-proof.yml"):
             for job_id, job in self.jobs(workflow).items():
                 text = json.dumps(job.get("steps") or [])
                 if runs_tests.search(text):

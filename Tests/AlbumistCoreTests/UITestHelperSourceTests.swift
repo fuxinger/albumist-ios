@@ -260,4 +260,32 @@ struct UITestHelperSourceTests {
         let band = try #require(AppSource.body(of: "static func visibleBand(", in: screens))
         #expect(band.contains("navigationBars.firstMatch") && band.contains("tabBars.firstMatch"), "the band is not between the bars")
     }
+
+    /// A card's action in a sideways shelf ("Deine Reisen") can stand partly beyond the screen's side: PR #103's UI run
+    /// 48255206604 (test8) tapped the button's middle at x 427 on a screen 402 pt wide, and nothing opened. `tapAction`
+    /// then taps the part on the screen (`tapVisible`, the point from `ReachPlan.tapPoint`, tested in `ReachPlanTests`
+    /// "theTapStaysOnTheScreenSideways"), and only then.
+    @Test func aCardsActionBeyondTheScreensSideIsTappedOnItsVisiblePart() throws {
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens.swift")
+        let action = try #require(AppSource.body(of: "static func tapAction(", in: screens))
+        #expect(action.contains("frame.minX < app.frame.minX || frame.maxX > app.frame.maxX"), "the side of the screen is not checked")
+        #expect(action.contains("tapVisible(button, in: app)"), "a button beyond the screen's side is tapped at its own middle")
+        let sideways = try #require(action.range(of: "tapVisible(button, in: app)"))
+        let plain = try #require(action.range(of: "button.tap()"))
+        #expect(sideways.lowerBound < plain.lowerBound, "the plain tap comes before the check of the screen's side")
+    }
+
+    /// The sheet "Analyse" opens from the start page's line also when the line is not yet where a tap lands after the
+    /// swipes of `reach`: PR #105's UI run 48256239952 gave up there in the English walk at the largest text on the
+    /// small iPhone ("the sheet "Analyse" did not open from the start page"). Then XCTest's own tap, which scrolls to
+    /// it, as before 9.12., but only while the line is there (Z121: a tap on a line that went away was a hard failure).
+    @Test func theAnalysisSheetOpensAlsoWhenItsLineIsFurtherDown() throws {
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
+        let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
+        let visible = try #require(open.range(of: "Cards.tapVisible(row, in: app) == nil"), "the line is not tapped on its visible part first")
+        let there = try #require(open.range(of: "Cards.frameIfThere(row)"), "the line is not looked for before XCTest's own tap")
+        let own = try #require(open.range(of: "row.tap()"), "no tap that scrolls to a line further down")
+        #expect(visible.lowerBound < there.lowerBound && there.lowerBound < own.lowerBound, "\(open)")
+        #expect(open.contains("UI_FACT the analysis line at y"), "the log does not say where the line was")
+    }
 }

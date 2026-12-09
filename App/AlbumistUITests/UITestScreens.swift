@@ -177,6 +177,15 @@ enum UITestScreens {
             }
             reach(button, in: app)
             print("UI_STEP_OK \(what): '\(button.label)' on \(card.identifier)")
+            // A card in a sideways shelf can stand partly beyond the screen's side, and its button with it: a tap at the
+            // button's middle lands off the screen and nothing opens (PR #103, UI run 48255206604, test8: the second card
+            // of "Deine Reisen", its button's middle at x 427 on a screen 402 pt wide). Then the middle of its part on
+            // the screen (`tapVisible`); a button within the screen's sides is tapped as before.
+            if let frame = frameIfThere(button), frame.minX < app.frame.minX || frame.maxX > app.frame.maxX,
+               let point = tapVisible(button, in: app) {
+                print("UI_FACT \(what): the button stood beyond the screen's side, tapped at \(Int(point.x)),\(Int(point.y))")
+                return true
+            }
             button.tap()
             return true
         }

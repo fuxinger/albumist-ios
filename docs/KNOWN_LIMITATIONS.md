@@ -43,12 +43,12 @@
   ihr Titel ist der Name des Schritts, nicht „Verfeinerung“.
 - Den Schalter „Orte online genauer bestimmen“ und die Erlaubnis, Originale aus iCloud zu laden,
   liest die Analyse direkt vor jeder Ortsabfrage und jedem Laden, auch nach einer Wartezeit und
-  vor einer Wiederholung (Prüfung 9.12.2026, PRIV-11, V-23). Eine Abfrage oder ein Laden, das
-  schon unterwegs ist, ruft sie nicht zurück; eine Wartezeit endet spätestens 2 Sekunden nach dem
-  Ausschalten (`PlaceResolutionService.waitSlice`). Die Analyse erfährt eine Änderung erst, wenn
-  die App sie gespeichert hat (`AppModel.saveSettings`: zuerst die Datenbank, dann die Analyse);
-  wartet die Datenbank gerade auf einen Schreibvorgang, kann in dieser Zeit noch eine Abfrage
-  hinausgehen (meist Millisekunden, nicht gemessen; Befund Z134).
+  vor einer Wiederholung (Prüfung 9.12.2026, PRIV-11, V-23). Die App gibt eine Änderung zuerst
+  der Analyse und speichert sie danach (`AppModel.saveSettings`, Befund Z134). Eine Abfrage oder
+  ein Laden, das schon unterwegs ist, ruft sie nicht zurück. Wartet die Ortsabfrage gerade auf
+  einen freien Platz oder nach einer Ablehnung, endet das Warten spätestens 2 Sekunden nach dem
+  Ausschalten (`PlaceResolutionService.waitSlice`). Wartet der Text-Schritt auf ein kühleres
+  iPhone, wartet er weiter und lädt danach nichts.
 - `CLGeocoder` ist seit iOS 26 als veraltet markiert. Albumist bleibt vorerst dabei (A79, Fuchs 30.11.2026): Apples
   Nachfolger (`MKReverseGeocodingRequest`) liefert keine Region (Bundesland), keinen Stadtteil, keinen See, kein Meer
   und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
@@ -291,7 +291,8 @@
   auch keine Felder, die die Analyse daraus liest: kein Datum, kein Händler oder Absender, keine
   Bestell- oder Rechnungsnummer, kein Betrag, kein Betreff (Prüfung 9.12.2026, PRIV-01). Was
   eine ältere Version gespeichert hat, kürzt der erste Lauf nach dem Update einmal, ohne die Fotos
-  neu zu lesen. Die Suche findet ein solches Dokument deshalb nur über seine Art („Rechnungen“),
+  neu zu lesen; ab Version 6 liest er dafür nur die Einträge mit Dokument-Angaben (20.000
+  gespeicherte Texte: 0,3 s statt 17,5 s, Debug-Bau unter Linux). Die Suche findet ein solches Dokument deshalb nur über seine Art („Rechnungen“),
   nicht über den Händler oder „mit Rechnungsnummer“, auch wenn es nur fälschlich als medizinisch
   gilt (etwa eine Rechnung über ein Buch mit „Rezepte“ im Titel). Vorschläge und Alben ändern sich
   dadurch nicht: Sie nutzen nur die Einordnung.

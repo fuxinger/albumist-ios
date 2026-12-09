@@ -2158,15 +2158,22 @@ public actor AnalysisPipeline {
     private func remaskStoredTexts() async throws {
         let done = try await store.value(Int.self, forKey: Key.textMaskVersion) ?? 1
         guard done < TextMinimizer.maskVersion else { return }
+        // Texts stored since the last change of the text masks are masked as now: only document
+        // facts can be out of date, so only rows with facts go through the masks, and the search
+        // index stays as it is (second review of mask version 7: the whole pass took 17.5 s for
+        // 20,000 stored texts in a debug build, before the run shows a step or can be paused).
+        let factsOnly = done >= TextMinimizer.textMasksVersion
         // Also the texts of photos set aside under "Ausgewählte Fotos": they come back masked.
         let current = try await store.resultAssets(kind: "text", minimumVersion: Self.textVersion)
         // The search index is checked on its own: a run ended between the two writes of a row must
         // not leave the old wording there while the result already looks done (S-10, review).
-        var indexed = try await store.indexedTexts()
+        var indexed: [AssetID: String] = [:]
+        if !factsOnly { indexed = try await store.indexedTexts() }
         for (asset, var result) in try await store.results(TextResult.self, kind: "text", includingOutOfView: true) {
             // A big library takes minutes the first time; a cut-off run keeps what it did (masked
             // rows are skipped next time) and the purge below runs when the last row is done.
             try Task.checkCancellation()
+            if factsOnly, result.document == nil { continue }
             guard let text = result.text?.text else { continue }
             let level = TextMinimizer.sensitivity(of: text)
             // Nothing of an ID, a medical paper or a secret (security review S-10) stays.

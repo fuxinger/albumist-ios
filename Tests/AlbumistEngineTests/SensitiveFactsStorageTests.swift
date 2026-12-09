@@ -145,6 +145,39 @@ struct SensitiveFactsStorageTests {
         try await check()
     }
 
+    /// Texts stored since mask version 6 are masked as now (`TextMinimizer.textMasksVersion`): the
+    /// one-time pass of version 7 reads only the rows with document facts and leaves the other
+    /// texts and the search index alone, which keeps it short on a big library (second review:
+    /// 17.5 s for 20,000 stored texts in a debug build while every text was read). A database of
+    /// version 5 still has every text masked. The probe is a text with an IBAN in print that
+    /// version 6 would have masked: whether it changes shows which rows the pass read.
+    @Test(arguments: [5, 6])
+    func fromVersionSixOnlyRowsWithFactsAreReadAgain(storedVersion: Int) async throws {
+        let (assets, ids) = IncrementalAnalysisTests().screenshots(2)
+        let store = try AlbumistStore(url: nil)
+        _ = try await store.upsertAssets(assets)
+        try await store.setValue(storedVersion, forKey: AnalysisPipeline.Key.textMaskVersion)
+        let doctor = try Self.facts(Self.versionSixRows[0].json)
+        let probe = "Überweisung an DE89 3704 0044 0532 0130 00"
+        try await store.saveResult(TextResult(text: TextAnalysis(text: "", source: .original), document: doctor),
+                                   kind: "text", asset: ids[0], version: AnalysisPipeline.textVersion)
+        try await store.saveResult(TextResult(text: TextAnalysis(text: probe, source: .original)),
+                                   kind: "text", asset: ids[1], version: AnalysisPipeline.textVersion)
+        try await store.indexText(probe, for: ids[1])
+        let pipeline = IncrementalAnalysisTests().pipeline(store: store, reader: InMemoryLibraryReader(assets: assets),
+                                                           analyzer: Scripted(), readsText: false)
+        _ = try await pipeline.run()
+        let cut = try #require(try await store.result(TextResult.self, kind: "text", asset: ids[0]))
+        #expect(cut.document == doctor.classificationOnly)
+        let masked = TextMinimizer.masked(probe)
+        #expect(masked != probe)
+        let readAgain = storedVersion < TextMinimizer.textMasksVersion
+        let other = try #require(try await store.result(TextResult.self, kind: "text", asset: ids[1]))
+        #expect(other.text?.text == (readAgain ? masked : probe))
+        #expect(try await store.searchText("DE89").isEmpty == readAgain)
+        #expect(try await store.value(Int.self, forKey: AnalysisPipeline.Key.textMaskVersion) == TextMinimizer.maskVersion)
+    }
+
     /// The rule of mask version 7 on its own (`AnalysisPipeline.remasked`).
     @Test func remaskedKeepsOnlyTheClassificationOfAWithheldText() throws {
         let full = try Self.facts(#"""

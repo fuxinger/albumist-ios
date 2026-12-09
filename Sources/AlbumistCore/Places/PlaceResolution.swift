@@ -343,8 +343,9 @@ public actor PlaceResolutionService {
                     onlineDisabled = true
                     outcome.stoppedAsking = true
                 case .switchedOff:
-                    // Switched off while the request waited: nothing was sent for the cell, which
-                    // stays open, as when the consent is off at the next cell.
+                    // Switched off while the request waited: nothing more went out for the cell (a
+                    // request Apple refused before brought no answer), which stays open, as when the
+                    // consent is off at the next cell. Not counted, like a request that was stopped.
                     onlineDisabled = true
                     switchedOff = true
                 case .noSlot:
@@ -489,7 +490,7 @@ public actor PlaceResolutionService {
         /// Pause, heat or the end of the app's time while waiting.
         case stopped
         /// The user switched the online lookup off before the request went out (also while it
-        /// waited for a slot or after a refusal): nothing was sent.
+        /// waited for a slot or after a refusal): nothing more was sent.
         case switchedOff
         /// The throttle has no free slot and the call may not wait for one (`mayWait`).
         case noSlot

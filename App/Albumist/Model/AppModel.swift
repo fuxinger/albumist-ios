@@ -1189,12 +1189,16 @@ final class AppModel {
     func saveSettings() {
         let settings = settings
         Task {
+            // The analysis first, then the store: "Orte online genauer bestimmen" or the iCloud
+            // download switched off holds for the next request at once, not only once a busy store
+            // has written it (audit 9.12.2026, PRIV-11, second review, finding Z134).
+            let previous = await pipeline?.update(settings: settings)
             try? await store?.setValue(settings, forKey: Key.settings)
             saveSafetyBackup()
             // Compared with the settings the runs used until now: "Themen" or "Dokumente" turned
             // on (labels for the photos analysed before), the text step, finer places, online
             // lookups or hidden photos need a run.
-            if let previous = await pipeline?.update(settings: settings) {
+            if let previous {
                 runAfterSettingsChange(from: previous, to: settings)
                 // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben" and "Länder als
                 // eigene Alben" need no run, only the suggestions again (review P1-10, finding

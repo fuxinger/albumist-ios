@@ -496,12 +496,12 @@
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
 - 9.12. Datenschutz (Prüfung von außen 9.12.): Ist „Orte online genauer bestimmen“ aus, fragt Albumist Apple nach
-  keinem Ortsnamen mehr, auch nicht nach einer Wartezeit oder als Wiederholung; vorher galt dort noch die Antwort
-  von vor dem Warten. Ebenso lädt die Analyse nach einer Pause wegen Wärme kein Original aus iCloud, wenn die
-  Erlaubnis inzwischen aus ist oder das WLAN fehlt. Von Ausweisen, Gesundheitsdokumenten und Texten mit einem
-  Geheimnis behält Albumist nur die Einordnung, auch kein Datum, keinen Händler, keine Nummern und keinen Betrag
-  mehr, wie `docs/PRIVACY.md` es verspricht; was ältere Versionen gespeichert haben, kürzt der erste Lauf nach dem
-  Update einmal (Masken-Version 7).
+  keinem Ortsnamen mehr, auch nicht nach einer Wartezeit oder als Wiederholung; vorher galt dort noch die Antwort von
+  vor dem Warten. Das Ausschalten gilt sofort, nicht erst, wenn die App es gespeichert hat. Ebenso lädt die Analyse
+  nach einer Pause wegen Wärme kein Original aus iCloud, wenn die Erlaubnis inzwischen aus ist oder das WLAN fehlt.
+  Von Ausweisen, Gesundheitsdokumenten und Texten mit einem Geheimnis behält Albumist nur die Einordnung, auch kein
+  Datum, keinen Händler, keine Nummern und keinen Betrag mehr, wie `docs/PRIVACY.md` es verspricht; was ältere
+  Versionen gespeichert haben, kürzt der erste Lauf nach dem Update einmal (Masken-Version 7).
 - 4.12. Karte (Fuchs' iPhone): Das Blatt „Deine Reisen“ lässt sich bis auf den Rand herunterziehen, ein Tipp auf
   eine Stecknadel holt es wieder hoch. „Deine Welt“ und Gruppen wie „2 Weltgegenden“ verdecken keine Schilder mehr.
   Steht der Monat schon im Namen einer Reise, steht er darunter nicht noch einmal. Text unter „Städte als eigene

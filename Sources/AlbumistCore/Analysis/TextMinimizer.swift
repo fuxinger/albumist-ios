@@ -111,6 +111,14 @@ public enum TextMinimizer {
     /// audit 9.12.2026, PRIV-01).
     public static let maskVersion = 7
 
+    /// The last mask version that changed what a text keeps, in the database or in the search
+    /// index: 6, the secrets of security review S-10. Version 7 changed only the facts of
+    /// documents (audit 9.12.2026, PRIV-01). A database at this version or later has its texts
+    /// masked as now, so the one-time pass of a newer version reads only the rows with document
+    /// facts (`AnalysisPipeline.remaskStoredTexts`). Raise it to `maskVersion` whenever a mask of
+    /// the text itself changes.
+    public static let textMasksVersion = 6
+
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a
     /// space on either side ("DE89.3704.…", "DE89 / 3704 / …", "DE89_3704_…"); after the

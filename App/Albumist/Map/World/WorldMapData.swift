@@ -1,5 +1,6 @@
 import Foundation
 import MapKit
+import Photos
 import AlbumistCore
 import AlbumistMap
 
@@ -22,16 +23,19 @@ final class WorldMapData {
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
+    /// The trips as the free films count them (`FilmTrips.analysed`, E30-21), from the same facts.
+    @ObservationIgnored private(set) var filmTrips = FilmTrips([])
 
     func load(_ model: AppModel) async {
         guard !loaded else { return }
         let facts = model.facts
         async let grouped = Task.detached(priority: .userInitiated) {
-            Dictionary(grouping: facts.filter { $0.tripID != nil }) { $0.tripID! }
+            (Dictionary(grouping: facts.filter { $0.tripID != nil }) { $0.tripID! },
+             FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()
         if let made { WorldMapDiagnostics.store(summary: made.summary, buildMilliseconds: made.milliseconds) }
-        factsByTrip = await grouped
+        (factsByTrip, filmTrips) = await grouped
         summary = made?.summary
         pinsByID = Dictionary((made?.summary.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         loaded = true
@@ -58,6 +62,12 @@ final class WorldMapData {
         return made
     }
 
+    /// A trip's film as the free films count it (KAUF-06): the trip with all its photos in time order (N2) and the
+    /// analysis' trips. Every film request is made with it (`FilmRequest.free`).
+    func freeFilm(_ trip: MapTrip) -> FreeFilm {
+        FreeFilm(trip: filmTrips.trip(trip.id) ?? FilmTrip(id: trip.id, assets: photos(trip).all), trips: filmTrips)
+    }
+
     /// The trips with photos in a country, newest first.
     func trips(inCountry key: String) -> [MapTrip] {
         trips.filter { ($0.geometry.countryPhotos[key] ?? 0) > 0 || $0.geometry.mainCountryKey == key }
@@ -72,6 +82,15 @@ final class WorldMapData {
 
     func coordinates(ofRegion region: WorldRegion) -> [GeoCoordinate] {
         (summary?.pins ?? []).filter { $0.level == .country && $0.region == region }.map(\.coordinate)
+    }
+}
+
+/// A photo's original file name as Photos keeps it, for the sample trips' check (`FilmTrips.analysed`): read only for a
+/// trip whose every photo has a sample photo's date and whose facts lack the name.
+enum PhotoFileName {
+    static func read(_ id: AssetID) -> String? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id.rawValue], options: nil).firstObject else { return nil }
+        return PhotoKitLibrary.snapshot(asset, withResources: true).originalFilename
     }
 }
 

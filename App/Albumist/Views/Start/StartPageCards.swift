@@ -132,10 +132,10 @@ struct StarterSetCard: View {
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(action: onStart) {
-                    if purchases.isUnlocked {
-                        Text("\(set.count) Alben anlegen")
-                    } else {
+                    if purchases.purchaseState == .locked {
                         Text("\(set.count) Alben kostenlos anlegen")
+                    } else {
+                        Text("\(set.count) Alben anlegen")
                     }
                 }
                 .buttonStyle(CardActionButtonStyle())

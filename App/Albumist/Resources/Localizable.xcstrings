@@ -1631,46 +1631,6 @@
         }
       }
     },
-    "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an, ohne Abo." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Dein kostenloses Album ist angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an, ohne Abo."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an, ohne Abo."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You’ve created your free album. A one-time purchase lets you create unlimited albums, no subscription."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You’ve created your %lld free albums. A one-time purchase lets you create unlimited albums, no subscription."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Den Rest rückgängig machen?" : {
       "localizations" : {
         "en" : {
@@ -5927,16 +5887,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No changes yet"
-          }
-        }
-      }
-    },
-    "Noch kostenlos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Still free"
           }
         }
       }
@@ -12221,106 +12171,6 @@
         }
       }
     },
-    "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt, ohne Abo." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für diese Auswahl brauchst du %#@albums@. Kostenlos %#@free@. Mit einem einmaligen Kauf sortierst du unbegrenzt, ohne Abo."
-          },
-          "substitutions" : {
-            "albums" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Album"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Alben"
-                    }
-                  }
-                }
-              }
-            },
-            "free" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ist noch %arg"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "sind noch %arg"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This selection needs %#@albums@. You have %#@free@ left. A one-time purchase lets you sort without limits, no subscription."
-          },
-          "substitutions" : {
-            "albums" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg album"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg albums"
-                    }
-                  }
-                }
-              }
-            },
-            "free" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg free album"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg free albums"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld %@ Fotos zwischen %@ und %@ in %@." : {
       "localizations" : {
         "de" : {
@@ -17487,6 +17337,366 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dein kostenloses Album ist angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve created your free album. A one-time purchase lets you create unlimited albums and play every trip as a movie, no subscription."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve created your %lld free albums. A one-time purchase lets you create unlimited albums and play every trip as a movie, no subscription."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst jede Reise als Film ab, ohne Abo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Auswahl brauchst du %#@albums@. Kostenlos %#@free@. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst jede Reise als Film ab, ohne Abo."
+          },
+          "substitutions" : {
+            "albums" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Album"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Alben"
+                    }
+                  }
+                }
+              }
+            },
+            "free" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "ist noch %arg"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "sind noch %arg"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This selection needs %#@albums@. You have %#@free@ left. A one-time purchase lets you sort without limits and play every trip as a movie, no subscription."
+          },
+          "substitutions" : {
+            "albums" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg album"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg albums"
+                    }
+                  }
+                }
+              }
+            },
+            "free" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg free album"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg free albums"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Dein kostenloser Reise-Film ist abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve played your free trip movie. A one-time purchase lets you play every trip as a movie and create unlimited albums, no subscription."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve played your %lld free trip movies. A one-time purchase lets you play every trip as a movie and create unlimited albums, no subscription."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Deine Reisen und ihre Fotos bleiben offen, auch ohne Kauf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your trips and their photos stay open, even without the purchase."
+          }
+        }
+      }
+    },
+    "%@ als Film abspielen, mit der Vollversion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@ as a movie, with the full version"
+          }
+        }
+      }
+    },
+    "Die ersten %lld Filme sind kostenlos." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Der erste Film ist kostenlos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die ersten %lld Filme sind kostenlos."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your first movie is free."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your first %lld movies are free."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Kostenlos: noch %lld Reisen als Film" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kostenlos: noch %lld Reise als Film"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kostenlos: noch %lld Reisen als Film"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Free: %lld more trip as a movie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Free: %lld more trips as movies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Jede weitere Reise als Film gibt es mit der Vollversion." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play more trips as movies with the full version."
+          }
+        }
+      }
+    },
+    "Reisen als Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trips as Movies"
+          }
+        }
+      }
+    },
+    "noch %lld von %lld kostenlos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld free left"
+          }
+        }
+      }
+    },
+    "Albumist fragt den App Store noch, ob du die Vollversion hast. Versuch es gleich noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is still checking with the App Store whether you have the full version. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Albumist fragt den App Store noch, ob du die Vollversion hast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is still checking with the App Store whether you have the full version."
+          }
+        }
+      }
+    },
+    "Gerade nicht verfügbar – nochmal versuchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available right now – try again"
+          }
+        }
+      }
+    },
+    "Reise abspielen, mit der Vollversion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play Trip, with the full version"
+          }
+        }
+      }
+    },
+    "%@ abspielen, mit der Vollversion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play %@, with the full version"
           }
         }
       }

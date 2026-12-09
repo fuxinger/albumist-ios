@@ -4,28 +4,40 @@ import StoreKit
 import AlbumistCore
 import UIKit
 
-/// One-time unlock (decision 2026-11-13): free download, the first albums are free, then
-/// a single non-consumable purchase unlocks everything. No subscription, no tracking.
-/// The price always comes from StoreKit (`product.displayPrice`), never from the code: the
-/// launch-week price and the regular price are set in App Store Connect and show as they are.
-/// Only a locked UI run of a debug build shows a price it was handed (`UITestSupport.price`,
-/// U-06), and only shows it: buying needs StoreKit's product (`purchase()`).
+/// One-time unlock (decision 2026-11-13, E30-21 on 1.12.2026): free download; the first three trips played as a film
+/// and the first ten albums are free, then a single non-consumable purchase unlocks all films and unlimited albums. No
+/// subscription, no tracking. The price always comes from StoreKit (`product.displayPrice`), never from the code: the
+/// launch-week price and the regular price are set in App Store Connect and show as they are (E30-28 (2): no strike
+/// price). Only a locked UI run of a debug build shows a price it was handed (`UITestSupport.price`, U-06), and only
+/// shows it: buying needs StoreKit's product (`purchase()`).
+///
+/// Every gate (a film's start, a plan's run, "Anlegen" on a card, the preview) first waits for `ready()`: the counts
+/// read from the keychain and StoreKit's list read once (audit 9.12.2026, KAUF-02, N-01). The rules are in the core
+/// and tested on Linux: `FilmGate` and `FreeFilmLedger` for the films, `FreeAlbumLedger` for the albums.
 @MainActor
 @Observable
 final class Purchases {
     static let shared: Purchases = {
-        // UI runs with `-AlbumistUITestLocked` count free albums in a domain of their own that
-        // starts empty at every launch, so the count never reaches the next run. The set
-        // start is used by no plan: taking back a plan of an earlier run (never counted here)
-        // gives nothing back, also when its undo is finalized again after a relaunch.
+        // UI runs with `-AlbumistUITestLocked` count free albums and films in a domain of their own that starts empty
+        // at every launch, so the count never reaches the next run. The set start is used by no plan: taking back a
+        // plan of an earlier run (never counted here) gives nothing back, also when its undo is finalized again after
+        // a relaunch. StoreKit's test session does not reach these runs (`UITestSupport.price`): their purchase
+        // counts as read and not bought, so the purchase sheet shows as in the shipped app.
         if let defaults = UITestSupport.lockedPurchaseDefaults() {
             let purchases = Purchases(defaults: defaults)
             if let left = UITestSupport.freeAlbumsLeft {
                 purchases.ledger = FreeAlbumLedger(startingWithUsed: max(0, Purchases.freeAlbumLimit - left))
             }
+            if let left = UITestSupport.freeFilmsLeft {
+                purchases.films = FreeFilmLedger(startingWithUsed: max(0, FreeFilmLedger.limit - left))
+            }
+            purchases.hasReadEntitlements = true
             return purchases
         }
-        return Purchases(keychain: .device)
+        let purchases = Purchases(keychain: .device, filmKeychain: .films, deviceMark: { DeviceMark.loadOrMake() })
+        // The unit tests' host never asks StoreKit (`start()`): its purchase counts as read, as before.
+        if hostsUnitTests { purchases.hasReadEntitlements = true }
+        return purchases
     }()
 
     /// Albums Albumist may create or extend before the unlock is needed. Change here only.
@@ -37,6 +49,8 @@ final class Purchases {
     private static let usedKey = "purchases.albumsUsed"
     private static let byPlanKey = "purchases.albumsByPlan"
     private static let returnedKey = "purchases.returnedPlans"
+    /// The free films, a value of their own (never inside the album count, Fable B10).
+    private static let filmsKey = "purchases.films"
 
     let productID: String
     private let defaults: UserDefaults
@@ -46,8 +60,14 @@ final class Purchases {
     private let keychain: LedgerKeychain.Copy?
     /// Reads the keychain copy and merges it in; `keychainRead()` waits for it.
     @ObservationIgnored private var keychainMerge: Task<Void, Never>?
+    /// False when the stored album count could not be read (damaged, or written by a later version): it is never
+    /// written over (Fable B10, KAUF-04), the keychain copy keeps counting.
+    @ObservationIgnored private var ledgerDefaultsWritable = true
 
     private(set) var isUnlocked = false
+    /// Whether StoreKit's list of entitlements was read once since launch (`PurchaseState`, KAUF-02): before that
+    /// every buyer looks locked.
+    private(set) var hasReadEntitlements = false
     private(set) var product: Product?
     /// The price the purchase button shows, from StoreKit (`product.displayPrice`); in a UI run
     /// with `-AlbumistUITestPrice` that price instead (`UITestSupport.price`, U-06).
@@ -65,18 +85,38 @@ final class Purchases {
     /// Read by nothing that buys, restores or unlocks.
     private(set) var errorEvents = 0
 
-    /// The free albums used, counted per plan (see `FreeAlbumLedger`). Kept in the user
-    /// defaults, outside the database, so rebuilding the analysis does not hand out new ones.
+    /// The free albums used, counted per album (and per plan by versions before, see `FreeAlbumLedger`). Kept in the
+    /// user defaults, outside the database, so rebuilding the analysis does not hand out new ones.
     private(set) var ledger: FreeAlbumLedger
     /// Free albums held back for a plan that started but is not counted yet.
     private(set) var reserved: [AlbumistID: Int] = [:]
 
-    /// `defaults` and `productID` are for tests; the app uses the standard ones.
-    init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keychain: LedgerKeychain.Copy? = nil) {
+    /// The free films used, one slot per trip and iPhone (`FreeFilmLedger`), in the user defaults and a copy in the
+    /// keychain of its own (`FilmKeychain`).
+    private(set) var films: FreeFilmLedger
+    /// False when the stored film count could not be read: it is never written over (B10).
+    @ObservationIgnored private var filmsDefaultsWritable = true
+    @ObservationIgnored private let filmKeychain: FilmKeychain.Copy?
+    /// This iPhone's mark (`DeviceMark`): nil until it is read, or when it cannot be read (then every slot counts).
+    private(set) var device: String?
+    /// Reads this iPhone's mark and the films' keychain copy and merges it in; `ready()` waits for it.
+    @ObservationIgnored private var filmsMerge: Task<Void, Never>?
+    /// The longest `ready()` waits for StoreKit's first answer.
+    @ObservationIgnored var readyTimeLimit: Duration = .seconds(5)
+
+    /// `defaults`, `productID`, the keychain copies and `deviceMark` are for tests; the app uses the standard ones.
+    init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keychain: LedgerKeychain.Copy? = nil,
+         filmKeychain: FilmKeychain.Copy? = nil, deviceMark: (@Sendable () -> String?)? = nil) {
         self.defaults = defaults
         self.productID = productID
         self.keychain = keychain
-        ledger = Self.loadLedger(from: defaults)
+        self.filmKeychain = filmKeychain
+        let albums = Self.loadLedger(from: defaults)
+        ledger = albums.ledger
+        ledgerDefaultsWritable = albums.writable
+        let storedFilms = FreeFilmLedger.read(defaults.data(forKey: Self.filmsKey))
+        films = storedFilms.value ?? FreeFilmLedger()
+        filmsDefaultsWritable = storedFilms.mayBeWritten
         if let keychain {
             // After a new install the defaults are empty and the keychain still knows the count.
             // Read off the main thread: in UI run 45589509156 this read held the main thread for
@@ -89,19 +129,47 @@ final class Purchases {
                 self?.merge(keychainCopy: saved)
             }
         }
+        // The films' copy and this iPhone's mark, the same way: off the main thread, the read queued before any write.
+        let filmAnswer = filmKeychain?.beginLoad()
+        if filmAnswer != nil || deviceMark != nil {
+            filmsMerge = Task { [weak self] in
+                let mark = await Task.detached(priority: .userInitiated) { deviceMark?() }.value
+                let saved = await filmAnswer?()
+                self?.merge(filmsCopy: saved, device: mark)
+            }
+        }
     }
 
     /// Waits until the keychain copy is read and merged (at once without one). Every check that
-    /// lets a plan use free albums waits for it (`AppModel.run`), so a new install never gets
+    /// lets a plan use free albums waits for it (`ready()`), so a new install never gets
     /// the albums the keychain already counted.
     func keychainRead() async {
         await keychainMerge?.value
     }
 
-    private func merge(keychainCopy saved: FreeAlbumLedger?) {
+    /// Waits until everything a gate needs is known (KAUF-02, N-01, B11): both counts merged with their keychain copies,
+    /// this iPhone's mark, and StoreKit's list read once, the list at most `readyTimeLimit`. After that a purchase still
+    /// not read stays `.unknown`, and the gates never show the purchase sheet for it.
+    func ready() async {
+        await keychainRead()
+        await filmsMerge?.value
+        let deadline = ContinuousClock.now.advanced(by: readyTimeLimit)
+        while purchaseState == .unknown, ContinuousClock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    /// What the App Store says about the unlock as the gates see it (`PurchaseState`): unknown until StoreKit's list
+    /// was read once, unless the unlock was bought or approved meanwhile.
+    var purchaseState: PurchaseState {
+        if Self.unlockedForUITests { return .unlocked }
+        return PurchaseState(isUnlocked: isUnlocked, hasRead: hasReadEntitlements)
+    }
+
+    private func merge(keychainCopy saved: StoredCopy<FreeAlbumLedger>) {
         let before = ledger
-        ledger = before.merged(with: saved ?? FreeAlbumLedger())
-        if ledger != before || saved != ledger { saveLedger() }
+        ledger = before.merged(with: saved.value ?? FreeAlbumLedger())
+        if ledger != before || saved.value != ledger { saveLedger() }
     }
 
     /// Albums created or extended so far. A completed undo gives its albums back.
@@ -109,18 +177,38 @@ final class Purchases {
 
     var remainingFreeAlbums: Int { ledger.remaining(limit: Self.freeAlbumLimit, reserved: reserved) }
 
-    /// True if a plan touching `albums` albums may run without the unlock (the rule itself is
-    /// `FreeAlbumLedger.allows`, tested on Linux).
+    /// True if a plan touching `albums` albums may run without the unlock, counted per plan as versions before the
+    /// count per album did (the unit tests' older cases; the app's gates use `decide(_:)`).
     func allows(albums: Int) -> Bool {
         ledger.allows(albums: albums, limit: Self.freeAlbumLimit, unlocked: isUnlocked || Self.unlockedForUITests, reserved: reserved)
     }
+
+    /// Free albums a plan would use now (`FreeAlbumLedger.cost(of:)`): its new albums and the albums it adds to that
+    /// are not counted yet; extending a counted album costs nothing (KAUF-03).
+    func cost(of use: FreeAlbumUse) -> Int { ledger.cost(of: use) }
+
+    /// What the free albums let a plan do now (`FreeAlbumLedger.decide`, KAUF-02): run, the purchase sheet, or wait for
+    /// the purchase read. The gates ask after `ready()`.
+    func decide(_ use: FreeAlbumUse) -> FreeAlbumDecision {
+        ledger.decide(use, limit: Self.freeAlbumLimit, purchase: purchaseState, reserved: reserved)
+    }
+
+    /// Whether a plan with this use may run now (`decide(_:)` says it runs).
+    func allows(_ use: FreeAlbumUse) -> Bool { decide(use) == .runs }
 
     /// Debug builds only: the end-to-end UI test runs without the purchase sheet, except the
     /// run that tests the locked path (`-AlbumistUITestLocked`).
     static var unlockedForUITests: Bool { UITestSupport.isRunning && !UITestSupport.locksPurchase }
 
+    /// A finished plan counted per plan, as versions before the count per album did (unit tests of the older form).
     func recordUsage(plan: AlbumistID, albums: Int) {
         if ledger.record(plan: plan, albums: albums) { saveLedger() }
+    }
+
+    /// A finished plan counted per album (`ChangePlan.freeAlbums(applied: true)`, KAUF-03): an album counts once,
+    /// however many plans add to it.
+    func recordUsage(plan: AlbumistID, use: FreeAlbumUse) {
+        if ledger.record(plan: plan, use: use) { saveLedger() }
     }
 
     /// After an undo the albums are gone again, so they do not count as used. Once per plan.
@@ -135,33 +223,104 @@ final class Purchases {
 
     /// An interrupted plan continues without a new check, so its albums are held back until
     /// it is continued (then counted), kept as it is (counted) or taken back. Undo plans never
-    /// use free albums.
+    /// use free albums. It holds what it would cost now: albums already counted cost nothing.
     func reserve(for plan: ChangePlan?) {
         guard let plan, plan.reverts == nil else {
             reserved = [:]
             return
         }
-        reserved = [plan.id: plan.freeAlbumUse(applied: false)]
+        reserved = [plan.id: ledger.cost(of: plan.freeAlbums(applied: false))]
     }
 
-    private static func loadLedger(from defaults: UserDefaults) -> FreeAlbumLedger {
-        if let data = defaults.data(forKey: ledgerKey), let ledger = try? JSONDecoder().decode(FreeAlbumLedger.self, from: data) {
-            return ledger
+    /// The stored album count and whether it may be written over: a value this version cannot read counts as none
+    /// and is kept (B10); before the count was one value it lived in three keys, read once to carry it over.
+    private static func loadLedger(from defaults: UserDefaults) -> (ledger: FreeAlbumLedger, writable: Bool) {
+        switch FreeAlbumLedger.read(defaults.data(forKey: ledgerKey)) {
+        case .readable(let ledger):
+            return (ledger, true)
+        case .unreadable:
+            return (FreeAlbumLedger(), false)
+        case .none:
+            let carried = FreeAlbumLedger(
+                legacyUsed: defaults.integer(forKey: usedKey),
+                byPlan: defaults.dictionary(forKey: byPlanKey) as? [String: Int] ?? [:],
+                returned: Set(defaults.stringArray(forKey: returnedKey) ?? [])
+            )
+            return (carried, true)
         }
-        return FreeAlbumLedger(
-            legacyUsed: defaults.integer(forKey: usedKey),
-            byPlan: defaults.dictionary(forKey: byPlanKey) as? [String: Int] ?? [:],
-            returned: Set(defaults.stringArray(forKey: returnedKey) ?? [])
-        )
     }
 
     /// One value, written at once. With three separate keys an app ended between two writes
     /// could keep a plan that is neither counted nor marked as given back, and the next
     /// finalization would give its albums back a second time.
     private func saveLedger() {
-        guard let data = try? JSONEncoder().encode(ledger) else { return }
-        defaults.set(data, forKey: Self.ledgerKey)
+        if ledgerDefaultsWritable, let data = try? JSONEncoder().encode(ledger) {
+            defaults.set(data, forKey: Self.ledgerKey)
+        }
         keychain?.save(ledger)
+    }
+
+    // MARK: Free films (E30-21, E30-28)
+
+    /// "Kostenlos: noch N Reisen als Film" on this iPhone (a new iPhone gets three of its own, E30-28 (3)).
+    var remainingFreeFilms: Int { films.remaining(on: device) }
+
+    /// What tapping "Film abspielen" does now (`FilmGate.decide`); takes nothing. The caller waited for `ready()`.
+    func filmDecision(_ trip: FilmTrip, in trips: FilmTrips) -> FilmDecision {
+        FilmGate.decide(trip, in: trips, ledger: films, device: device, purchase: purchaseState)
+    }
+
+    /// After about ten seconds of playing (`FilmWatchClock`, E30-28 (1)): takes the trip's free film if it needs one and
+    /// saves it at once, decided and taken in one step on the main actor (B11). A film that finds no free film left by
+    /// then plays on to its end without the purchase sheet; the next tap decides as usual.
+    @discardableResult
+    func claimFilm(_ trip: FilmTrip, in trips: FilmTrips) -> FilmDecision {
+        var counted = films
+        let decision = counted.admit(trip, in: trips, device: device, purchase: purchaseState)
+        if counted != films {
+            films = counted
+            saveFilms()
+        }
+        return decision
+    }
+
+    private func merge(filmsCopy saved: StoredCopy<FreeFilmLedger>?, device mark: String?) {
+        device = mark
+        guard let saved else { return }
+        switch saved {
+        case .readable(let copy):
+            let before = films
+            films = before.merged(with: copy)
+            if films != before || copy != films { saveFilms() }
+        case .none:
+            // A count from before the keychain copy (or this launch's first film): written there too.
+            if !films.slots.isEmpty { saveFilms() }
+        case .unreadable:
+            break
+        }
+    }
+
+    private func saveFilms() {
+        if filmsDefaultsWritable, let data = try? films.stored() {
+            defaults.set(data, forKey: Self.filmsKey)
+        }
+        filmKeychain?.save(films)
+    }
+
+    // MARK: Diagnosis report
+
+    /// The diagnosis report's line (E30-21): whether the purchase is read and bought, the free films used on this iPhone
+    /// and in all, whether this iPhone's mark was read, and the free albums used. Numbers only: no trip, album or mark.
+    var diagnosticLine: String {
+        let state = switch purchaseState {
+        case .unknown: "not read"
+        case .locked: "not bought"
+        case .unlocked: "unlocked"
+        }
+        return "purchase \(state), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit) "
+            + "(slots \(films.slots.count), device mark \(device != nil ? "read" : "none")), "
+            + "free albums used \(ledger.used) of \(Self.freeAlbumLimit), stored copies readable "
+            + "albums \(ledgerDefaultsWritable), films \(filmsDefaultsWritable)"
     }
 
     // MARK: StoreKit
@@ -237,6 +396,10 @@ final class Purchases {
     @ObservationIgnored var latestReader: (@MainActor () async -> PurchaseRules.Entitlement?)?
     /// Unit tests: how often StoreKit's list was read (the pending re-reads stop in time).
     @ObservationIgnored private(set) var entitlementReads = 0
+
+    /// Unit tests: StoreKit's list counts as read, as after `start()` on an iPhone that did not buy, so a gate shows
+    /// the purchase sheet instead of waiting for the read (`purchaseState`).
+    func assumeEntitlementsRead() { hasReadEntitlements = true }
     #endif
 
     // MARK: Second paths besides the listener
@@ -368,11 +531,12 @@ final class Purchases {
     func apply(update transaction: Transaction) async {
         guard transaction.productID == productID else { return }
         let revoked = transaction.revocationDate != nil
-        known.saw(transactionID: transaction.id, productID: transaction.productID, isRevoked: revoked, unlockProductID: productID)
-        if !revoked {
+        // One rule for a purchase, an update and a list read (KAUF-01): an update without the refund that comes after
+        // the refund in this run does not unlock again (Apple does not say in which order they arrive).
+        if known.saw(transactionID: transaction.id, productID: transaction.productID, isRevoked: revoked, unlockProductID: productID) {
             isUnlocked = true
             lastError = nil
-        } else {
+        } else if revoked {
             // Revoked: another entitlement (bought by the user and shared) may still unlock.
             await refreshEntitlements()
         }
@@ -395,6 +559,8 @@ final class Purchases {
 
     private func mergeList(mayLock: Bool) async {
         let listed = await listedEntitlements()
+        // From now on a locked purchase is known as locked (`purchaseState`, KAUF-02): the gates may show the sheet.
+        hasReadEntitlements = true
         let merged = known.isUnlocked(listed: listed, productID: productID)
         if mayLock {
             isUnlocked = merged
@@ -461,8 +627,8 @@ final class Purchases {
         case .success(let verification):
             switch verification {
             case .verified(let transaction):
-                if transaction.productID == productID && transaction.revocationDate == nil {
-                    known.saw(transactionID: transaction.id, productID: transaction.productID, isRevoked: false, unlockProductID: productID)
+                if transaction.productID == productID, transaction.revocationDate == nil,
+                   known.saw(transactionID: transaction.id, productID: transaction.productID, isRevoked: false, unlockProductID: productID) {
                     isUnlocked = true
                 }
                 lastError = nil
@@ -524,6 +690,9 @@ final class Purchases {
         guard !isPurchasing else { return }
         let mine = beginAttempt()
         defer { endAttempt(mine) }
+        // Asks afresh (KAUF-01): a refund Apple took back unlocks now, one still in force is StoreKit's latest
+        // transaction and locks again with the read below.
+        known.forgetRevoked()
         var syncError: (any Error)?
         do { try await AppStore.sync() } catch { syncError = error }
         await refreshEntitlements()
@@ -535,5 +704,14 @@ final class Purchases {
             // Without a word the button would seem to do nothing.
             lastError = String(localized: "Kein Kauf gefunden. Wenn du die Vollversion mit einem anderen Apple Account gekauft hast, melde dich damit im App Store an.")
         }
+    }
+}
+
+extension AppMessage {
+    /// A gate found nothing free left while the purchase was still not read after `Purchases.ready()` (KAUF-02, B6):
+    /// never the purchase sheet then, and never a free film or album for it.
+    static var purchaseNotRead: AppMessage {
+        AppMessage(title: String(localized: "Gerade nicht möglich"),
+                   text: String(localized: "Albumist fragt den App Store noch, ob du die Vollversion hast. Versuch es gleich noch einmal."))
     }
 }

@@ -37,10 +37,9 @@ struct AppModelFinalizeUsageTests {
         return plan
     }
 
-    @Test func finalizeRecordsTheFreeAlbumsThePlanUsed() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-finalize-\(UUID().uuidString)", isDirectory: true)
+    /// A model on a temporary database in `dir`, counting in a purchase state of its own.
+    func counting(in dir: URL) throws -> (model: AppModel, purchases: Purchases) {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
         let store = try AlbumistStore(url: dir.appendingPathComponent("albumist.sqlite"))
         let model = AppModel()
         let pipeline = AnalysisPipeline(store: store, reader: InMemoryLibraryReader(assets: []), analyzer: FakeContentAnalyzer(),
@@ -48,6 +47,13 @@ struct AppModelFinalizeUsageTests {
         model.attachForTesting(store: store, pipeline: pipeline)
         let purchases = Purchases(defaults: UserDefaults(suiteName: "albumist-tests-\(UUID().uuidString)")!)
         model.freeAlbums = purchases
+        return (model, purchases)
+    }
+
+    @Test func finalizeRecordsTheFreeAlbumsThePlanUsed() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-finalize-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (model, purchases) = try counting(in: dir)
         let before = purchases.remainingFreeAlbums
 
         let plan = finishedPlan()
@@ -60,5 +66,34 @@ struct AppModelFinalizeUsageTests {
         // At the next launch the same plan may be finalized again: nothing is counted twice.
         _ = await model.finalize(plan)
         #expect(purchases.remainingFreeAlbums == before - used, "a second finalize of the same plan counted again")
+    }
+
+    /// Audit 9.12.2026, KAUF-03: a later plan that only adds photos to an album the free albums counted already costs
+    /// nothing, through `finalize` (counted per album, `FreeAlbumLedger`); the rule itself is Linux `FreeAlbumPerAlbumTests`.
+    @Test func addingPhotosToACountedAlbumCostsNothing() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-finalize-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (model, purchases) = try counting(in: dir)
+        let before = purchases.remainingFreeAlbums
+        let first = finishedPlan()
+        _ = await model.finalize(first)
+        #expect(purchases.remainingFreeAlbums == before - 2)
+        let romStep = try #require(first.steps.firstIndex {
+            if case .createAlbum(_, let title, _) = $0.operation { title == "Rom" } else { false }
+        })
+        let rom = CollectionID("made-\(romStep)")
+        #expect(first.freeAlbums(applied: true).albums.contains(rom.rawValue))
+
+        // Photos added to "Rom" by a plan of its own.
+        let inventory = CollectionInventory([CollectionSnapshot(id: rom, title: "Rom", assetIDs: [AssetID("Rom-0")])])
+        var more = OrganizationPlanner(rootFolderTitle: "").makePlan(
+            from: [ConfirmedProposal(proposal: suggestion("Rom", photos: 6), decision: .extendExisting(rom))], inventory: inventory)
+        for index in more.steps.indices {
+            more.steps[index].state = .succeeded(createdID: nil, verifiedAt: Date())
+        }
+        more.status = .completed
+        #expect(more.freeAlbums(applied: true).albums == [rom.rawValue] && more.freeAlbums(applied: true).new == 0)
+        _ = await model.finalize(more)
+        #expect(purchases.remainingFreeAlbums == before - 2, "adding photos to a counted album cost a free album")
     }
 }

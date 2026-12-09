@@ -39,12 +39,12 @@ Albumist finds the trips, places, and other themes in the user’s own photo lib
 
 See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, choose “With Cities, Map and Trip Movies” (the map and trip movies need it), then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
-2. If the analysis finds nothing to suggest (for example, only a few photos, or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. Before adding anything, the app explains that the sample photos are actually added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
+2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are really added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
 4. “Undo” on the result card takes back what was created and added; Albums › “History and Undo” lists every change.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes only the app’s own sample photos (found by their stored identifiers, including edited ones and ones added to other albums) and the albums made only from them. iOS asks for confirmation; the photos then stay in Recently Deleted for 30 days. This needs full photo access and isn’t possible while albums are being created.
 
-Purchase: The first 10 albums are free. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes the limit; it is submitted together with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
+Purchase: The first 3 trips played as movies and the first 10 albums are free; sample trips never count. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes both limits; it is submitted with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
 Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (chosen at first launch, nothing is preselected), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
@@ -88,8 +88,9 @@ Entwicklers.
    danach liegen sie 30 Tage unter „Zuletzt gelöscht“. Das braucht vollen Fotozugriff und geht
    nicht, während Alben angelegt werden.
 
-**Kauf:** Die ersten 10 Alben sind kostenlos. Ein einmaliger Kauf („Albumist freischalten“,
-Nicht-Verbrauchsartikel) hebt die Grenze auf; er wird mit dieser Version eingereicht. „Kauf
+**Kauf:** Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, Beispielreisen zählen
+nie. Ein einmaliger Kauf („Albumist freischalten“, Nicht-Verbrauchsartikel) hebt beide Grenzen auf;
+er wird mit dieser Version eingereicht. „Kauf
 wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion.
 
 **Datenschutz:** Fotos werden nie hochgeladen, die Analyse läuft auf dem Gerät. Ist „Orte online

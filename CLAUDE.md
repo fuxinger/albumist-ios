@@ -72,6 +72,10 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
 5. Pull Requests als Entwurf öffnen (nur Rauchtest). Mit dem letzten Commit auf „Ready for review“:
    das startet den vollen Bedienungsdurchgang, „UI verdict (full)“ ist das Merge-Tor
    (`.github/pull_request_template.md`, `docs/TESTFLIGHT.md`). Nicht auf das Go eines anderen Strangs warten.
+   Mergebar ist ein PR, sobald „UI verdict (full)“ und die übrigen Pflichtprüfungen auf seinem Kopf-Commit grün sind,
+   auch wenn der Lauf insgesamt rot aussieht: Der rote Job eines Tests auf „nur melden, gezählt“ färbt den Lauf rot,
+   das Urteil zählt ihn nicht. Darum nach jedem Lauf die Prüfung selbst lesen, nicht die Farbe des Laufs
+   (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte).
    „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
    Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).

@@ -26,14 +26,16 @@ extension WorldMapUITests {
     }
 
     static func countries(inText text: String) -> Int? {
-        guard let range = text.range(of: #"\d+(?=\s+Länder)"#, options: .regularExpression) else { return nil }
+        guard let range = text.range(of: #"\d+(?=\s+(Länder|Land)\b)"#, options: .regularExpression) else { return nil }
         return Int(text[range])
     }
 
     /// The map's sheet says as many countries as the start page's card "Deine Welt" before it (Z41: 12 on the card and
     /// in the atlas, 11 in the sheet; limit "Dieselbe Zahl ist in allen Ansichten gleich").
     func sameCountries(asCard card: Int?) {
-        let line = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS ' Länder, '")).firstMatch // text: the number
+        // The sheet's line "12 Länder, 12 Reisen", not a grouped pin's "Westeuropa, 5 Länder, und 2 weitere" (second check).
+        let words = "\\d+ (Land|Länder), \\d+ (Reise|Reisen)"
+        let line = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", words)).firstMatch // text: the number
         let sheet = line.waitUntilExists(timeout: 15) ? Self.countries(inText: line.label) : nil
         print("MAP_COUNTRIES card \(card.map(String.init) ?? "none") sheet \(sheet.map(String.init) ?? "none")")
         XCTAssertNotNil(card, "The card Deine Welt says no number of countries")

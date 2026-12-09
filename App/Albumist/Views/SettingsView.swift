@@ -175,11 +175,19 @@ struct SettingsView: View {
                 if purchases.isUnlocked {
                     Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
                 } else {
+                    // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
                     LabeledContent {
-                        Text("\(purchases.remainingFreeAlbums) Alben")
+                        Text("noch \(purchases.remainingFreeFilms) von \(FreeFilmLedger.limit) kostenlos")
                     } label: {
-                        Text("Noch kostenlos")
+                        Text("Reisen als Film")
                     }
+                    .accessibilityIdentifier("settings.freeFilms")
+                    LabeledContent {
+                        Text("noch \(purchases.remainingFreeAlbums) von \(Purchases.freeAlbumLimit) kostenlos")
+                    } label: {
+                        Text("Alben")
+                    }
+                    .accessibilityIdentifier("settings.freeAlbums")
                     UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
                     Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
                         .disabled(purchases.isPurchasing)

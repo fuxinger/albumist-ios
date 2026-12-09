@@ -20,8 +20,11 @@ public struct PlanReviewFacts: Hashable, Sendable {
     public var conflicts: [ResolvedConflict]
     /// A conflict stops the plan until the user decides again.
     public var isBlocking: Bool
-    /// Albums the plan takes from the free allowance (`ChangePlan.freeAlbumUse(applied: false)`).
+    /// Albums the plan takes from the free allowance, counted per plan (`ChangePlan.freeAlbumUse(applied: false)`).
     public var freeAlbumUse: Int
+    /// The albums it touches, per album (`ChangePlan.freeAlbums(applied: false)`): what the free albums decide by since
+    /// the count per album (KAUF-03); an album already counted costs nothing (`FreeAlbumLedger.cost(of:)`).
+    public var freeAlbums: FreeAlbumUse
     /// The plan has no steps.
     public var hasNoSteps: Bool
     /// The albums the plan fills, for the sorting show (`ChangePlan.filledAlbums`).
@@ -37,6 +40,7 @@ public struct PlanReviewFacts: Hashable, Sendable {
         conflicts = plan.conflicts.map { ResolvedConflict($0, inventory: inventory) }
         isBlocking = plan.conflicts.contains(where: \.isBlocking)
         freeAlbumUse = plan.freeAlbumUse(applied: false)
+        freeAlbums = plan.freeAlbums(applied: false)
         hasNoSteps = plan.steps.isEmpty
         filledAlbums = plan.filledAlbums(inventory: inventory, ranks: ranks)
     }

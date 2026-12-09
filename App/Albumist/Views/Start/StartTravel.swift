@@ -22,6 +22,8 @@ final class StartTravel {
     private(set) var map: WorldMapData?
     /// Per trip: its favourites and whether it plays as a film (`StartPage.Input.tripFacts`); nil until worked out.
     private(set) var facts: [AlbumistID: StartPage.TripFacts]?
+    /// The page's taps on a film, through the gate of the free films (`FilmStarter`).
+    let films = FilmStarter()
     @ObservationIgnored private var loadedFor: Key?
 
     func load(_ model: AppModel, for key: Key) async {
@@ -62,12 +64,19 @@ final class StartTravel {
         FilmOfferStore.shared.begin(possible: worked.values.contains { $0.playsAsFilm })
     }
 
-    /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place).
+    /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place). It plays only
+    /// through the gate of the free films (`FilmStart`).
     func film(_ id: AlbumistID) -> FilmRequest? {
         guard let map, let trip = map.trip(id) else { return nil }
         let film = map.film(trip)
         guard film.kind == .film else { return nil }
-        return FilmRequest(trip: trip, film: film, photos: map.photos(trip))
+        return FilmRequest(trip: trip, film: film, photos: map.photos(trip), free: map.freeFilm(trip))
+    }
+
+    /// The trip as the free films count it (the start page's counter and lock); nil without the map.
+    func freeFilm(_ id: AlbumistID) -> FreeFilm? {
+        guard let map, let trip = map.trip(id) else { return nil }
+        return map.freeFilm(trip)
     }
 
     /// The trip plays as a film.
@@ -116,17 +125,27 @@ enum TravelText {
 // MARK: - The film
 
 /// A trip's film from the start page over the whole screen (A92), as the map plays it: "Nochmal" plays the trip as it
-/// is now again, or closes when it plays no film any more (a new analysis meanwhile).
+/// is now again, through the gate of the free films (`FilmStarter`): a trip that took its free film plays again for
+/// good; one that found none left when it counted shows the purchase sheet in the film. It closes when the trip plays
+/// no film any more (a new analysis meanwhile).
 struct StartFilm: View {
     @State var request: FilmRequest
     var again: (AlbumistID) -> FilmRequest?
     var onClose: () -> Void
+    @Environment(Purchases.self) private var purchases
+    @State private var films = FilmStarter()
 
     var body: some View {
-        TripFlightView(request: request, onClose: onClose) {
-            if let id = request.tripID, let next = again(id) { request = next } else { onClose() }
+        ZStack {
+            TripFlightView(request: request, onClose: onClose, onAgain: playAgain)
+                .id(request.id)
         }
-        .id(request.id)
+        .filmGate(films) { request = $0 }
+    }
+
+    private func playAgain() {
+        guard let id = request.tripID, let next = again(id) else { return onClose() }
+        films.start(next, purchases: purchases) { request = $0 }
     }
 }
 
@@ -145,13 +164,18 @@ struct TravelHeroCard: View {
     var covers: [AssetID]
     var hidesPreview: Bool
     var plays: Bool
+    /// The trip as the free films count it (`StartTravel.freeFilm`): the lock on "Film abspielen" while its film waits
+    /// for the full version, and the line under it (`Purchases.filmBadge`, draft 1); the trip itself opens as always.
+    var free: FreeFilm?
     var onOpen: () -> Void
     var onPlay: () -> Void
+    @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
+        let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
@@ -159,7 +183,10 @@ struct TravelHeroCard: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                         badgeLabel
                         texts(onPhoto: false)
-                        if plays { playButton(onPhoto: false) }
+                        if plays {
+                            playButton(onPhoto: false, locked: badge.isLocked)
+                            footLine(badge, onPhoto: false)
+                        }
                     }
                     .padding(Theme.Spacing.l)
                 }
@@ -173,7 +200,10 @@ struct TravelHeroCard: View {
                     .overlay(alignment: .bottomLeading) {
                         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                             texts(onPhoto: true)
-                            if plays { playButton(onPhoto: true) }
+                            if plays {
+                                playButton(onPhoto: true, locked: badge.isLocked)
+                                footLine(badge, onPhoto: true)
+                            }
                         }
                         .padding(Theme.Spacing.l)
                     }
@@ -249,12 +279,25 @@ struct TravelHeroCard: View {
         .accessibilityHidden(true)
     }
 
-    /// "Film abspielen": white on the photo, tinted under it.
+    /// The free films' line under the button (draft 1), small; on the photo white over the darkest part of the veil.
     @ViewBuilder
-    private func playButton(onPhoto: Bool) -> some View {
+    private func footLine(_ badge: FilmBadge, onPhoto: Bool) -> some View {
+        if let line = badge.line {
+            line
+                .font(.footnote)
+                .foregroundStyle(onPhoto ? Color.white : Color.noteText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("startPage.hero.freeFilms")
+        }
+    }
+
+    /// "Film abspielen": white on the photo, tinted under it; with the lock when the film waits for the full version.
+    @ViewBuilder
+    private func playButton(onPhoto: Bool, locked: Bool) -> some View {
+        let playSymbol = locked ? "lock.fill" : "play.fill"
         if onPhoto {
             Button(action: onPlay) {
-                Label("Film abspielen", systemImage: "play.fill")
+                Label("Film abspielen", systemImage: playSymbol)
                     .font(.headline)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, Theme.Spacing.l)
@@ -263,42 +306,49 @@ struct TravelHeroCard: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .modifier(PlayButtonLabels(title: title))
+            .modifier(PlayButtonLabels(title: title, locked: locked))
         } else {
             // Tinted as the cards' buttons: at most one filled button per page (design rule 3), and what needs the
             // user first keeps it.
             Button(action: onPlay) {
-                Label("Film abspielen", systemImage: "play.fill")
+                Label("Film abspielen", systemImage: playSymbol)
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)
-            .modifier(PlayButtonLabels(title: title))
+            .modifier(PlayButtonLabels(title: title, locked: locked))
         }
     }
 }
 
-/// What VoiceOver and Voice Control know "Film abspielen" by: the trip's name, and the visible words.
+/// What VoiceOver and Voice Control know "Film abspielen" by: the trip's name, and the visible words; with the lock, that
+/// it comes with the full version (draft 1).
 private struct PlayButtonLabels: ViewModifier {
     var title: String
+    var locked: Bool
 
     func body(content: Content) -> some View {
         content
-            .accessibilityLabel(Text("\(title) als Film abspielen"))
+            .accessibilityLabel(locked ? Text("\(title) als Film abspielen, mit der Vollversion") : Text("\(title) als Film abspielen"))
             .accessibilityInputLabels([Text("Film abspielen"), Text("\(title) als Film abspielen")])
             .accessibilityIdentifier("startPage.hero.play")
     }
 }
 
 /// "▶" on a trip's photo on the shelf: plays its film at once (draft 1, critique 1: the photo opens the trip, the small
-/// button plays). 44 points to tap, drawn smaller; dark glass so it shows on any photo.
+/// button plays). 44 points to tap, drawn smaller; dark glass so it shows on any photo. With the lock when the film
+/// waits for the full version (`Purchases.filmBadge`).
 struct TripPlayButton: View {
     var title: String
+    /// The trip as the free films count it (`StartTravel.freeFilm`).
+    var free: FreeFilm?
     var action: () -> Void
+    @Environment(Purchases.self) private var purchases
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 34
 
     var body: some View {
+        let locked = purchases.filmBadge(free).isLocked
         Button(action: action) {
-            Image(systemName: "play.fill")
+            Image(systemName: locked ? "lock.fill" : "play.fill")
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 48), height: min(side, 48))
@@ -309,7 +359,7 @@ struct TripPlayButton: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(Text("\(title) als Film abspielen"))
+        .accessibilityLabel(locked ? Text("\(title) als Film abspielen, mit der Vollversion") : Text("\(title) als Film abspielen"))
         .accessibilityInputLabels([Text("Abspielen"), Text("\(title) als Film abspielen")])
         .accessibilityIdentifier("startPage.trip.play")
     }

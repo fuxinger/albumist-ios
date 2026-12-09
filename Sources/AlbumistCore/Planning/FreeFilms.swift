@@ -4,8 +4,10 @@ import Foundation
 // played as a film are free, for good; the sample trips never count. The rules live here, free of
 // StoreKit and Photos, so every case is tested on Linux (plan `uebergabe/kauf.md`, second review
 // Fable 2.12.2026, B1–B11). The app keeps the count as a value of its own in the user defaults and
-// a copy in the keychain (never inside the album count, B10), asks `FreeFilmLedger.admit` at the
-// one place a film starts, and the film offer after the first analysis asks `FilmGate.offer`.
+// a copy in the keychain (never inside the album count, B10). Every way a film starts asks
+// `FilmGate.decide` first; the film takes its free one with `FreeFilmLedger.admit` only after about
+// ten seconds of playing (E30-28 (1), `FilmWatchClock`). The film offer after the first analysis
+// asks `FilmGate.offer`.
 
 /// What the App Store says about the unlock right now (Fable B6, 2.12.2026). `unknown` until
 /// StoreKit's list of entitlements was read once since launch: before that read every user looks
@@ -59,6 +61,31 @@ public struct FilmTrips: Sendable {
 
     public func trip(_ id: AlbumistID) -> FilmTrip? { places[id].map { trips[$0] } }
 
+    /// The trips of the analysis as the free films see them (round 2, N2): every trip of `facts` with all its photos in
+    /// the order they were taken (as the film has them, `TripPhotos.all`: by date, then by id, photos without a date
+    /// last), also a trip split or put together after the analysis, and a sample trip marked as one
+    /// (`SampleLibrary.isSampleTrip`, B5). A photo's file name comes from its facts (kept since its first read);
+    /// `name` asks Photos only for a trip whose every photo may be a sample photo by its date
+    /// (`SampleLibrary.mayBeSample`), and only for a photo whose facts lack it.
+    public static func analysed(_ facts: [AssetFacts], name: (AssetID) -> String? = { _ in nil }) -> FilmTrips {
+        var byTrip: [AlbumistID: [AssetFacts]] = [:]
+        for fact in facts {
+            if let trip = fact.tripID { byTrip[trip, default: []].append(fact) }
+        }
+        let trips = byTrip.keys.sorted { $0.rawValue < $1.rawValue }.map { id in
+            let own = (byTrip[id] ?? []).sorted { a, b in
+                let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)
+                return da != db ? da < db : a.asset.id.rawValue < b.asset.id.rawValue
+            }
+            let maySample = own.allSatisfy { SampleLibrary.mayBeSample(created: $0.asset.creationDate) }
+            let sample = maySample && SampleLibrary.isSampleTrip(own.map {
+                SampleLibrary.Seen(filename: $0.asset.originalFilename ?? name($0.asset.id), created: $0.asset.creationDate)
+            })
+            return FilmTrip(id: id, assets: own.map(\.asset.id), isSample: sample)
+        }
+        return FilmTrips(trips)
+    }
+
     /// The photos the count goes by: the trip's own, or, when it came without them, those of the
     /// trip with its id in this analysis (Fable K5: a trip handed over by its id alone would take
     /// a free film without anchors, lost at its next new id).
@@ -101,6 +128,13 @@ public enum FilmGate {
         // first, a buyer loses nothing by it, and nobody waits in front of a trip that may play.
         if ledger.remaining(on: device) > 0 { return .play(claims: true) }
         return purchase == .unknown ? .waitForPurchase : .unlock
+    }
+
+    /// Whether the film offer may show at all (A92; the offer is never locked): with the unlock, or while a free film is
+    /// left on this iPhone. A new install that found the three free films used in the keychain shows no offer; the big
+    /// trip is then the newest (`TravelHero`). The purchase not read yet counts as not bought.
+    public static func mayOffer(ledger: FreeFilmLedger, device: String?, purchase: PurchaseState) -> Bool {
+        purchase == .unlocked || ledger.remaining(on: device) > 0
     }
 
     /// The trip the film offer after the first analysis shows (A92): the first of `candidates`
@@ -167,6 +201,15 @@ public struct FreeFilmLedger: Hashable, Sendable {
     public init(slots: [Slot] = []) {
         self.slots = []
         for slot in slots { insert(slot) }
+    }
+
+    /// A count that starts with `used` free films taken on every iPhone (UI runs start with a set number left, in a
+    /// count of their own that begins empty at every launch). Its slots hold no anchors and a key no trip has, so
+    /// they never free a trip.
+    public init(startingWithUsed used: Int) {
+        self.init(slots: (0..<max(0, used)).map { index in
+            Slot(trip: Self.tripKey(AlbumistID("albumist.set-start.\(index)")), anchors: [], device: nil)
+        })
     }
 
     /// Free films used on this iPhone: its own slots and those without a mark. With the mark

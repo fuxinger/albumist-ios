@@ -153,4 +153,20 @@ struct FilmWatchClockTests: FilmFixtures {
         #expect(samplePlayed == .play(claims: false))
         #expect(ledger.used(on: Self.here) == 0)
     }
+
+    @Test func aSetStartUsesFilmsOnEveryIPhoneAndFreesNoTrip() {
+        // UI runs with `-AlbumistUITestFreeFilmsLeft 1` start with two free films used (`init(startingWithUsed:)`).
+        let trips = ["a", "b"].map { Self.trip($0) }
+        let shelf = FilmTrips(trips)
+        var ledger = FreeFilmLedger(startingWithUsed: 2)
+        #expect(ledger.remaining(on: Self.here) == 1)
+        #expect(ledger.remaining(on: Self.newPhone) == 1, "counted on every iPhone")
+        #expect(ledger.remaining(on: nil) == 1)
+        #expect(!ledger.frees(trips[0], in: shelf), "no anchors and a key no trip has")
+        let taps = ledger.taps(trips, in: shelf)
+        #expect(taps == [.play(claims: true), .unlock])
+        #expect(FreeFilmLedger(startingWithUsed: 0) == FreeFilmLedger())
+        #expect(FreeFilmLedger(startingWithUsed: -1) == FreeFilmLedger())
+        #expect(FreeFilmLedger(startingWithUsed: 5).remaining(on: Self.here) == 0)
+    }
 }

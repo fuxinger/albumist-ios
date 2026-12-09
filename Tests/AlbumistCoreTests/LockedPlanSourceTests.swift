@@ -18,12 +18,14 @@ struct LockedPlanSourceTests {
     static func source() throws -> String { try AppSource.read(file) }
 
     /// "A plan with N albums and M free albums left shows no unlock card" (either way): the card
-    /// stands exactly when the plan needs more albums than are free.
+    /// stands exactly when the plan needs more albums than are free, counted per album (KAUF-03:
+    /// an album already counted costs nothing), and never while the purchase is not read (KAUF-02).
     @Test func theUnlockCardStandsExactlyWhenThePlanNeedsMoreAlbumsThanAreFree() throws {
         let obstacle = AppSource.code(try #require(AppSource.body(of: "private func obstacle(for plan:", in: try Self.source())))
-        #expect(obstacle.contains("if !purchases.allows(albums: facts.freeAlbumUse) { return .unlock }"))
+        #expect(obstacle.contains("if purchases.decide(facts.freeAlbums) == .unlock { return .unlock }"))
+        #expect(!obstacle.contains("freeAlbumUse"), "the count per plan no longer decides")
         let card = AppSource.code(try #require(AppSource.body(of: "private func obstacleCard(", in: try Self.source())))
-        #expect(card.contains("UnlockCard(albumsInPlan: facts.freeAlbumUse, onLimit: limitToFreeAlbums)"))
+        #expect(card.contains("UnlockCard(albumsInPlan: purchases.cost(of: facts.freeAlbums), onLimit: limitToFreeAlbums)"))
     }
 
     /// "A plan over the free albums offered \"Jetzt anlegen\"", and the card at the top of the plan
@@ -59,7 +61,8 @@ struct LockedPlanSourceTests {
     /// "The plan does not say \"noch N von 10 kostenlosen Alben\"": the free albums the plan leaves.
     @Test func thePlanSaysTheFreeAlbumsItLeaves() throws {
         let note = AppSource.code(try #require(AppSource.body(of: "private func freeAlbumNote(", in: try Self.source())), keepStrings: true)
-        #expect(note.contains("albums > 0 && purchases.allows(albums: albums)"))
+        #expect(note.contains("let albums = purchases.cost(of: facts.freeAlbums)"))
+        #expect(note.contains("albums > 0 && purchases.allows(facts.freeAlbums)"))
         #expect(note.contains("Danach hast du noch \\(purchases.remainingFreeAlbums - albums) von \\(Purchases.freeAlbumLimit) kostenlosen Alben."))
     }
 }

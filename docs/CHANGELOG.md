@@ -328,6 +328,14 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 9.12. Sicherung der Entscheidungen (Prüfung 9.12.): Klappt das Zurückholen aus der Sicherung nicht, zum Beispiel bei
+  vollem Speicher, bleibt die Sicherung unverändert, bis ein späterer Versuch alles zurückgeholt hat, auch über
+  Neustarts und „Neu aufbauen“. Bis dahin wartet die Analyse, auch die nächtliche, und Albumist ändert nichts in
+  Fotos; die Karte in der Übersicht sagt es und bietet „Erneut versuchen“, Albumist versucht es auch bei jeder
+  Rückkehr in die App. Eine strengere Datenschutz-Wahl, die du inzwischen getroffen hast, bleibt. Die Sicherung wird
+  erst geschrieben, wenn der Start sie geprüft hat, nie aus „Start gescheitert“. Eine Sicherung, die diese Version
+  nicht lesen kann, und Werte, die sie nicht lesen kann, werden unverändert beiseitegelegt, statt den Start zu
+  beenden; die Übersicht sagt es.
 - 4.12. Bau-Strecke auf dem neuesten Stand (Fuchs 4.12.: „Die andern Sachen können gemacht werden“): Die
   Linux-Tests bauen mit Swift 6.4 wie Xcode 27.2 auf dem Mac, die Projektdatei nennt Xcode 27.2, und ein Test hält
   beides beim gepinnten Xcode. Der Wächter A81 zählt im Bau die Warnungen zu veralteten Schnittstellen und meldet

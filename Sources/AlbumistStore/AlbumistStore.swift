@@ -5,8 +5,8 @@ import AlbumistCore
 /// data or copies of originals (prompt §13). All access is serialized by this actor.
 public actor AlbumistStore: PlanJournal {
     let db: SQLiteDatabase
-    private let encoder: JSONEncoder
-    private let decoder: JSONDecoder
+    let encoder: JSONEncoder
+    let decoder: JSONDecoder
     public private(set) var hasFullTextSearch = false
     /// Counts the writes that can change a photo's place or its location (`setPlace`,
     /// `upsertAssets`, `removeAssets`, `resetAnalysis`): what is worked out from the places of
@@ -21,6 +21,14 @@ public actor AlbumistStore: PlanJournal {
     /// `saveInventory`). Tests count with it that a run without a change in the library writes
     /// nothing (review P4-03).
     public private(set) var libraryRowWrites = 0
+    /// This database was seen to hold decisions of its own with no restore of a copy's decisions
+    /// open (at its opening, by a try of a restore, by a snapshot for the copy), or a restore brought
+    /// the copy's in. From then on the copy's decisions are never due for it (I12), so a try that
+    /// cannot ask the database owes no mark for them and never brings an older copy over newer
+    /// decisions (second review of PRIV-14, round 2, N1). Not seen: such a try counts them as needed.
+    public internal(set) var ownDecisionsSeen = false
+    /// The same for album records and history.
+    public internal(set) var ownLibrarySeen = false
 
     /// - Parameter url: database file; `nil` creates an in-memory store (tests, previews).
     public init(url: URL?) throws {
@@ -46,14 +54,23 @@ public actor AlbumistStore: PlanJournal {
         if !checked { try db.verifyIntegrity() }
         try Migrations.migrate(db)
         hasFullTextSearch = (try? db.query("SELECT 1 FROM sqlite_master WHERE name = 'text_fts'").isEmpty == false) ?? false
+        // What it holds of its own at its opening (`ownDecisionsSeen`); not known when it cannot be asked.
+        do {
+            let open = try Self.openRestore(in: db)
+            let hasDecisions = try Self.hasSafetyData(in: db)
+            let hasLibrary = try Self.hasLibraryState(in: db)
+            ownDecisionsSeen = !open.decisions && hasDecisions
+            ownLibrarySeen = !open.library && hasLibrary
+        } catch {
+            ownDecisionsSeen = false
+            ownLibrarySeen = false
+        }
     }
 
     public var schemaVersion: Int { db.userVersion }
 
     // MARK: - Helpers
 
-    /// Copies of the safety data taken so far (orders them for `SafetyBackupWriter`).
-    var backupSequence = 0
     /// What the database holds of each plan saved by this store: the next save of that plan
     /// writes only what differs (see `insertPlan`).
     var journalCache: [AlbumistID: JournalEntry] = [:]
@@ -1203,6 +1220,10 @@ public actor AlbumistStore: PlanJournal {
                 journalCache = [:]
                 headerCache = [:]
             }
+        }
+        if includingDecisions {
+            ownDecisionsSeen = false
+            ownLibrarySeen = false
         }
     }
 }

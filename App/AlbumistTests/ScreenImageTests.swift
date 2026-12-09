@@ -46,8 +46,8 @@ import AlbumistTestSupport
 @MainActor
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
-        case onboarding, onboardingAccess, start, suggestions, suggestion, atlas, atlasShare, country, library, photoViewer, albums,
-             history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
+        case onboarding, onboardingAccess, start, restoreNotYet, suggestions, suggestion, atlas, atlasShare, country, library, photoViewer,
+             albums, history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
 
         /// What only this screen's own content shows (an identifier "x.y", identifiers starting
         /// "x.", or words of a label): a screen that did not draw fails, even though the tab bar
@@ -58,6 +58,7 @@ struct ScreenImageTests {
             case .onboarding: return ["onboarding.letsGo"]
             case .onboardingAccess: return ["access.continue", "access.settings", "onboarding.start"]
             case .start: return trips + ["analysis.summary", "overview.sorted", "overview.suggestionsReady"]
+            case .restoreNotYet: return ["overview.restoredFromBackup.retry"]
             case .suggestions, .suggestion: return trips
             case .atlas: return ["atlas.country"]
             case .atlasShare: return ["Vorschau des Teilen-Bilds", "Preview of the share image"]
@@ -279,7 +280,7 @@ extension ScreenImageTests {
     /// The screen's view, in the app's tabs where the app shows it in them.
     static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) throws -> AnyView {
         switch screen {
-        case .onboarding, .onboardingAccess, .start, .suggestions, .suggestion, .atlas, .atlasShare, .country:
+        case .onboarding, .onboardingAccess, .start, .restoreNotYet, .suggestions, .suggestion, .atlas, .atlasShare, .country:
             return try browsingView(screen, model: model, outlines: outlines)
         case .library, .photoViewer, .albums, .history, .settings, .search, .searchResults:
             return libraryView(screen, model: model, plans: plans)
@@ -297,7 +298,8 @@ extension ScreenImageTests {
             return AnyView(OnboardingView())
         case .onboardingAccess:
             return AnyView(OnboardingView(path: [.access]))
-        case .start:
+        case .start, .restoreNotYet:
+            if screen == .restoreNotYet { model.restoredFromBackup = ScreenFixture.restoreNotYet }
             return AnyView(ScreenTabs(selected: 0) { OverviewView() })
         case .suggestions:
             return AnyView(ScreenTabs(selected: 0) { ProposalListView(area: nil) })

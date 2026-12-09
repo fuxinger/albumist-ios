@@ -92,9 +92,38 @@ struct MapScreenTests {
         for coordinates in worlds {
             let rect = try #require(MapScreen.rect(showing: coordinates, in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
             let outside = Self.inside(coordinates, rect, frame)
-            #expect(outside.isEmpty, "\(outside) of \(coordinates.count) for \(rect)")
+            // All of them show, unless MapKit's limit holds the rect (`MapScreen.rect`): the world once high, or its edge.
+            let held = rect.height > 1 - 1e-9 || rect.y < 1e-9 || rect.y > 1 - rect.height - 1e-9
+            #expect(outside.isEmpty || held, "\(outside) of \(coordinates.count) for \(rect)")
             #expect(abs(rect.width / rect.height - frame.width / frame.height) < 1e-9, "the frame's aspect")
             #expect(rect.x >= 0 && rect.x < 1)
+            #expect(rect.height <= 1 + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9, "as MapKit can show it: \(rect)")
+        }
+        // Europe and the Pacific fit on both iPhones.
+        for coordinates in [worlds[0], worlds[3], worlds[4]] {
+            let rect = try #require(MapScreen.rect(showing: coordinates, in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
+            #expect(Self.inside(coordinates, rect, frame).isEmpty, "\(coordinates) for \(rect)")
+        }
+    }
+
+    /// K-MAP1 (#98 full run 47416295807): the tall iPhone shows the world at most once high, so the trips of Iceland and
+    /// Kyoto do not all fit. The rect stays as MapKit can show it, and no pin is put under the bar or the sheet: those
+    /// that would land there are left out until the map is moved.
+    @Test(arguments: [phone, small])
+    func farApartTripsKeepToWhatMapKitShows(_ frame: MapScreen.Frame) throws {
+        let pins = [
+            Self.region("Nordeuropa", Places.reykjavik, count: 2), Self.region("Südeuropa", Places.rome, count: 4),
+            Self.region("Ostasien", Places.tokyo, count: 1), Self.region("Nordamerika", Self.newYork, count: 1),
+            Self.region("Südliches Afrika", Self.capeTown, count: 1),
+        ]
+        let rect = try #require(MapScreen.rect(showing: pins.map(\.coordinate), in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
+        #expect(rect.height <= 1 + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9, "\(rect)")
+        let groups = MapPins.onScreen(pins, in: rect, frame: frame, size: Self.mark)
+        #expect(!groups.isEmpty)
+        for group in groups {
+            let p = MapScreen.point(of: group.pin.coordinate, in: rect, frame: frame)
+            let height = Self.mark(group.pin, group.memberIDs.count).height
+            #expect(p.y - height / 2 >= frame.top && p.y + height / 2 <= frame.height - frame.bottom, "\(group.id) at \(Int(p.y))")
         }
     }
 
@@ -126,8 +155,13 @@ struct MapScreenTests {
         let rect = try #require(MapScreen.rect(showing: pins.map(\.coordinate), in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
         let groups = MapPins.onScreen(pins, in: rect, frame: frame, size: Self.mark)
         #expect(!groups.isEmpty)
-        // Every pin in one group.
-        #expect(groups.flatMap(\.memberIDs).sorted() == pins.map(\.id).sorted())
+        // Every pin in one group, but those MapKit cannot show between the bar and the sheet (K-MAP1).
+        let grouped = Set(groups.flatMap(\.memberIDs))
+        for pin in pins where !grouped.contains(pin.id) {
+            let p = MapScreen.point(of: pin.coordinate, in: rect, frame: frame)
+            #expect(p.y - 22 < frame.top || p.y + 22 > frame.height - frame.bottom, "\(pin.id) left out at \(Int(p.y))")
+        }
+        #expect(grouped.count == groups.flatMap(\.memberIDs).count)
         let marks = groups.map { group in
             let p = MapScreen.point(of: group.pin.coordinate, in: rect, frame: frame)
             let size = Self.mark(group.pin, group.memberIDs.count)
@@ -180,12 +214,13 @@ struct MapScreenTests {
     }
 
     @Test func neverMoreThanTheLimit() {
-        let frame = Self.phone
+        // No bar and no sheet: every pin can show.
+        let frame = MapScreen.Frame(width: 402, height: 874, top: 0, bottom: 0)
         let rect = MapScreen.Rect(x: 0.4, y: 0.2, width: 0.3, height: 0.3 * 874 / 402)
         #expect(MapPins.level(forWidth: MapScreen.widthMeters(of: rect)) == .worldRegion)
         var pins: [MapPin] = []
         for i in 0..<400 {
-            let x = Double(i % 20) * 20 + 10, y = Double(i / 20) * 40 + 20
+            let x = Double(i % 20) * 20 + 10, y = Double(i / 20) * 40 + 30
             let c = MapFixture.at(MapScreen.latitude(worldY: rect.y + y / frame.height * rect.height), (rect.x + x / frame.width * rect.width) * 360 - 180)
             pins.append(Self.region("R\(i)", c, count: i % 7))
         }

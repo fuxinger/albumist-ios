@@ -76,9 +76,11 @@ public enum MapScreen {
     /// The rect that shows every one of `coordinates` in the part of `frame` between the bar and the sheet, at least
     /// `margin` points clear of that part's edges (half a pin, so each pin shows whole and none lies under the bar or
     /// the sheet), and at least `minimumWidthMeters` wide on the ground (a single trip is no street). It has the frame's
-    /// aspect, as MapKit shows a rect. Coordinates the library cannot have (`GeoCoordinate.isPlausible`) are left out;
-    /// around the date line they are taken from their middle (`GeoMath.centroid`). Nil without a coordinate, for a
-    /// frame that is no screen, or when the bar and the sheet leave no room.
+    /// aspect, as MapKit shows a rect, and is never higher than the world nor beyond its edges, as MapKit shows no more:
+    /// trips farther apart than that (Iceland to Kyoto on a tall iPhone) do not all fit, the middle ones show.
+    /// Coordinates the library cannot have (`GeoCoordinate.isPlausible`) are left out; around the date line they are
+    /// taken from their middle (`GeoMath.centroid`). Nil without a coordinate, for a frame that is no screen, or when
+    /// the bar and the sheet leave no room.
     public static func rect(showing coordinates: [GeoCoordinate], in frame: Frame, margin: (x: Double, y: Double),
                             minimumWidthMeters: Double) -> Rect? {
         let shown = coordinates.filter(\.isPlausible)
@@ -105,13 +107,18 @@ public enum MapScreen {
         let latitude = Self.latitude(worldY: (minY + maxY) / 2)
         let groundPerWorld = 360 * GeoMath.metersPerDegreeLatitude * max(cos(latitude * .pi / 180), 1e-6)
         if minimumWidthMeters > 0 { scale = min(scale, frame.width * groundPerWorld / minimumWidthMeters) }
-        scale = max(scale, frame.width)
+        // MapKit shows the world at most once high and never past its north or south edge (K-MAP1, #98 full run
+        // 47416295807: on the tall iPhone a rect for Iceland to Kyoto was 2.2 worlds high; MapKit zoomed in and moved it,
+        // and the group "2 Weltgegenden" stood under "Deine Welt"). So the rect is at most the world high and inside it;
+        // what then does not fit between the bar and the sheet is left out by `MapPins.onScreen`.
+        scale = max(scale, frame.width, frame.height)
         // The coordinates' middle in the middle of the part between the bar and the sheet.
         let bandMiddle = top + (frame.height - top - bottom) / 2
         let width = frame.width / scale, height = frame.height / scale
         var x = (minX + maxX) / 2 - width / 2
         x -= x.rounded(.down)
-        return Rect(x: x, y: (minY + maxY) / 2 - bandMiddle / scale, width: width, height: height)
+        let y = min(max((minY + maxY) / 2 - bandMiddle / scale, 0), max(1 - height, 0))
+        return Rect(x: x, y: y, width: width, height: height)
     }
 }
 
@@ -130,8 +137,8 @@ extension MapPins {
     /// its own would touch (`gap` points apart at least), else starts one. A group's mark is its shown pin's with the
     /// group's number (`size`); when a growing mark then touches another group's, the two become one, until none
     /// touch. With more groups than `limit` the marks count half as large again and the pins are grouped anew. Pins
-    /// more than half their mark off the screen are left out, of a repeated id only the first. Groups come in the order
-    /// they were made, each group's members in the order they joined, the shown one first.
+    /// more than half their mark off the screen across, or not whole between the bar and the sheet (`frame`), are left
+    /// out, of a repeated id only the first. Groups come in the order they were made, each group's members in the order they joined, the shown one first.
     public static func onScreen(_ pins: [MapPin], in rect: MapScreen.Rect, frame: MapScreen.Frame, limit: Int = MapSummary.maxVisiblePins,
                                 gap: Double = 4, size: MarkSize) -> [MapPinGroup] {
         guard limit > 0, frame.isUsable, rect.width > 0, rect.height > 0, rect.width.isFinite, rect.height.isFinite else { return [] }
@@ -145,8 +152,11 @@ extension MapPins {
             // Far off the screen it is not measured: a level can have tens of thousands of places.
             guard point.x >= -frame.width, point.x <= 2 * frame.width, point.y >= -frame.height, point.y <= 2 * frame.height else { continue }
             let mark = size(pin, 1)
+            // Across, half the mark may be off the screen; up and down the whole mark stands between the bar and the
+            // sheet: a pin under the bar or the sheet cannot be seen or tapped (K-MAP1).
             guard point.x >= -mark.width / 2, point.x <= frame.width + mark.width / 2,
-                  point.y >= -mark.height / 2, point.y <= frame.height + mark.height / 2 else { continue }
+                  point.y - mark.height / 2 >= max(frame.top, 0),
+                  point.y + mark.height / 2 <= frame.height - max(frame.bottom, 0) else { continue }
             placed.append(ScreenMark(index: index, x: point.x, y: point.y))
         }
         placed.sort { a, b in

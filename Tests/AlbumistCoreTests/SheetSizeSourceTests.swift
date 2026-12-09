@@ -360,6 +360,9 @@ extension SheetSizeSourceTests {
         #expect(squeezed.range(of: list, range: ordinary.upperBound..<squeezed.endIndex) != nil, "the list under the head")
         #expect(AppSource.calls(of: "scrollDisabled(", in: content) == ["stand != .full && !voiceOver && !switchControl"],
                 "low or at its edge, the list keeps still")
+        // K-MAP2 (#98 full run 47416295807): at the edge only the title's line, cut from the top, and no list.
+        #expect(squeezed.contains(".frame(height:stand==.edge?Self.edgeHeight(titleLine:titleLine):nil,alignment:.top).clipped()"))
+        #expect(squeezed.contains("ifstand!=.edge{ScrollView{"))
         let height = try #require(AppSource.body(of: ["private extension WorldMapSheet", "var height: Binding<PresentationDetent>"], in: code))
         #expect(Self.squeezed(height) == "{Binding(get:{stand==.full?.large:stand==.edge?edgeHeight:lowHeight},"
                 + "set:{stand=$0==.large?.full:$0==edgeHeight?.edge:.low})}", "\(height)")

@@ -145,9 +145,10 @@ struct WorldMapView: View {
     }
 
     /// The pins shown in `rect`, grouped where their marks would cover each other (`MapPins.onScreen`).
-    private func regroup(_ rect: MapScreen.Rect) {
+    /// Only pins whole between the bar and the sheet as it will stand: under them none can be seen or tapped (K-MAP1).
+    private func regroup(_ rect: MapScreen.Rect, sheet target: WorldMapSheet.Stand? = nil) {
         guard let pins = data.summary?.pins, size.width > 0, size.height > 0 else { return }
-        let screen = MapScreen.Frame(width: size.width, height: size.height, top: 0, bottom: 0)
+        let screen = self.screen(sheet: target ?? resting)
         let typeSize = typeSize
         groups = MapPins.onScreen(pins, in: rect, frame: screen) { pin, members in
             measure.size(pin, members: members, typeSize: typeSize)
@@ -181,7 +182,7 @@ struct WorldMapView: View {
         } else {
             position = camera
         }
-        regroup(rect)
+        regroup(rect, sheet: target)
     }
 
     /// All trips: every pin of the levels above the places stands between the bar and the sheet, whichever level the

@@ -60,6 +60,21 @@ extension WorldMapUITests {
         (try? page("worldmap.sheet.title").snapshot()).map { $0.frame.minY - 24 }
     }
 
+    /// The labels on the screen that could be Apple's logo or link, for the log when the link was not found.
+    private func legalCandidates() -> String {
+        guard let root = try? app.snapshot() else { return "no snapshot" }
+        var labels: [String] = []
+        var stack = [root]
+        while let node = stack.popLast() {
+            let label = node.label
+            if ["Karten", "Maps", "Apple", "Recht", "Legal", "Hinweis"].contains(where: { label.localizedCaseInsensitiveContains($0) }) {
+                labels.append("\(node.elementType.rawValue) '\(label.prefix(40))' \(node.frame)")
+            }
+            stack.append(contentsOf: node.children)
+        }
+        return labels.isEmpty ? "none" : labels.prefix(8).joined(separator: "; ")
+    }
+
     /// The number of countries an element's text says ("12 Länder"), nil without one.
     func countries(in element: XCUIElement) -> Int? {
         guard element.waitUntilExists(timeout: 30) else { return nil }

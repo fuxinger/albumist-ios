@@ -274,10 +274,25 @@ public struct OfflineWorldMap: Sendable {
         }
 
         /// A name for the map's region of `place` that no language changes ("DE|DE-BY|bavaria"),
-        /// or nil when the map does not know the region.
+        /// or nil when the map does not know the region. Reads only the parts in `RegionQuery`
+        /// (`RegionKeys.fix` asks once per query).
         public func regionIdentity(of place: PlaceComponents) -> String? {
             guard let country = country(of: place), let region = region(of: place, in: country) else { return nil }
             return "\(country.isoCode.prefix(2).uppercased())|\(region.isoCode)|\(PlaceKey.normalize(region.nameEN))"
+        }
+    }
+
+    /// The parts of a place `Renamer.regionIdentity` reads: the country (code and name) and the
+    /// region's name.
+    struct RegionQuery: Hashable {
+        var isoCountryCode: String?
+        var country: String?
+        var administrativeArea: String?
+
+        init(_ place: PlaceComponents) {
+            isoCountryCode = place.isoCountryCode
+            country = place.country
+            administrativeArea = place.administrativeArea
         }
     }
 
@@ -299,8 +314,19 @@ public struct OfflineWorldMap: Sendable {
         public mutating func fix(_ places: [AssetID: ResolvedPlace], with renamer: Renamer) -> [AssetID: ResolvedPlace] {
             var identities: [AssetID: String] = [:]
             var votes: [String: [String: Int]] = [:]
+            // Once per country and region name, not per photo: the identity reads only these
+            // three parts, and normalizes names for every candidate country (1.4 s on Linux for
+            // 50,000 stored places, in each run after the first, Z122).
+            var known: [RegionQuery: String?] = [:]
+            func identity(of components: PlaceComponents) -> String? {
+                let query = RegionQuery(components)
+                if let found = known[query] { return found }
+                let found = renamer.regionIdentity(of: components)
+                known[query] = found
+                return found
+            }
             for (id, place) in places {
-                guard let area = place.components.administrativeArea, let identity = renamer.regionIdentity(of: place.components) else { continue }
+                guard let area = place.components.administrativeArea, let identity = identity(of: place.components) else { continue }
                 identities[id] = identity
                 guard keys[identity] == nil else { continue }
                 // A key fixed before outweighs any number of names.

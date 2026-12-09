@@ -202,6 +202,10 @@ final class AppModel {
 
     /// The card's state; the view only renders it.
     var analysisCard: AnalysisCardState?
+    /// While a run that goes on catches up: the step it checks again, with that step's own
+    /// count ("Vorher kurz: Reisen werden erkannt · 12.000 von 38.234 Fotos", Z122); nil
+    /// otherwise (`AnalysisCardState.rechecking`).
+    var analysisRecheck: AnalysisCardState.Position?
     /// The bar as drawn: the real value plus the glide (point 2).
     var analysisBar: Double = 0
     /// "Fertig gegen 23:40" for the whole analysis (point 1); also on the Lock Screen.
@@ -2031,6 +2035,8 @@ final class AppModel {
             runShowedBar = true
         }
         if state != analysisCard { analysisCard = state }
+        let recheck = AnalysisCardState.rechecking(i)
+        if recheck != analysisRecheck { analysisRecheck = recheck }
     }
 
     /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`).

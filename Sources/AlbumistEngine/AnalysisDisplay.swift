@@ -1016,6 +1016,27 @@ public enum AnalysisCardState: Sendable, Equatable {
 
     public static let pauseShownAfter: Duration = .seconds(5)
 
+    /// How long a run that goes on catches up before the card names the step it checks again
+    /// (`rechecking`): most libraries are back where they stopped before that (one or two
+    /// seconds), and the line would only flash through the names of the first steps.
+    public static let recheckShownAfter: Duration = .seconds(3)
+
+    /// While a run that goes on catches up ("Macht da weiter, wo sie aufgehört hat"), the card
+    /// holds the count where it stopped, and the number moves only by the honest share of the
+    /// time worked: on 50,000 photos about 0.13 % in 10 s, so nothing on the card moved while
+    /// the first steps ran again (stress test with 50,000 photos, three Sundays: 13.6–14.7 s,
+    /// Z122). What moves meanwhile is the step it checks again, with that step's own count
+    /// ("Vorher kurz: Reisen werden erkannt · 12.000 von 38.234 Fotos"), as the map pass does in
+    /// the places step (review of d612bc0). Its count starts with each step, together with the
+    /// step's name; the count above never changes meanwhile (TestFlight run 44461253154).
+    /// Shown after `recheckShownAfter`, only while the card says "Macht da weiter" and the step
+    /// is one before the step it goes back to; nil otherwise.
+    public static func rechecking(_ i: Inputs) -> Position? {
+        guard case .running(_, _, _, let goingBackTo?)? = resolve(i), let now = i.position, now.step.number < goingBackTo,
+              i.runningFor >= recheckShownAfter else { return nil }
+        return now
+    }
+
     /// How often the overview looks again for the early suggestions during the image step
     /// while none are shown: 10 s for each full 5,000 photos, at least 10 s (5,683 photos:
     /// 10 s; 50,000: 100 s). Each look derives the status of every photo (review of d612bc0:

@@ -14871,6 +14871,16 @@
         }
       }
     },
+    "Vorher kurz: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick check first: %@"
+          }
+        }
+      }
+    },
     "Foto wird geladen" : {
       "localizations" : {
         "en" : {

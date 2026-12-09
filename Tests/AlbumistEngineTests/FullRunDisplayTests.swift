@@ -86,8 +86,12 @@ struct FullRunDisplayTests {
     }
 
     /// (h) Review of 11ef3e1: paused in the image step; nothing changed. The run that goes on
-    /// holds the value through the steps before (the count moves) and, back at the photo it
-    /// stopped at, reads the value it was paused at (invariant 10), then moves to the end.
+    /// holds the value through the steps before and, back at the photo it stopped at, reads the
+    /// value it was paused at (invariant 10), then moves to the end. Meanwhile the card holds the
+    /// count where it stopped (TestFlight run 44461253154): here, at most 5,683 photos, the number
+    /// moves often enough (invariant 8); on 50,000 photos it cannot, and the step it checks again
+    /// is what moves (`CatchUpLineTests`, Z122: this comment said "the count moves", and no test
+    /// looked at a catch-up longer than a few seconds).
     @Test func resumeIsHeldUntilWhereItStopped() async throws {
         let sim = try Sim(scale: 0.2)
         let first = await sim.run("h1 pause in content", pause: .when(stage: .content, atLeast: 0.6))
@@ -202,7 +206,7 @@ struct FullRunDisplayTests {
         sim.expectComplete(soon)
         #expect(soon.report?.onlineRequests == 0)
         #expect(sim.geocoder.calls.withLock { $0 } == asked)
-        #expect(soon.first(.places)?.completed == throttled.last(.places)?.completed)
+        #expect(soon.firstCount(.places)?.completed == throttled.last(.places)?.completed)
         sim.clock.advance(.seconds(AnalysisPipeline.foregroundOnlineCooldown))
         let budget = await sim.run("f3 after the hour, throttle full")
         sim.expectComplete(budget)
@@ -407,7 +411,7 @@ struct FullRunDisplayTests {
         let last = try #require(first.last(.places))
         #expect(last.completed < last.total)
         let second = await sim.run("places again")
-        #expect(second.first(.places)?.completed == last.completed)
+        #expect(second.firstCount(.places)?.completed == last.completed)
         sim.finish()
     }
 
@@ -705,6 +709,8 @@ final class RunLog: @unchecked Sendable {
     }
     var lastStage: Stage? { progress.last?.stage }
     func first(_ stage: Stage) -> PipelineProgress? { progress.first { $0.stage == stage } }
+    /// The stage's first report with a count (the places step says it begins before it has one, Z122).
+    func firstCount(_ stage: Stage) -> PipelineProgress? { progress.first { $0.stage == stage && $0.total > 0 } }
     func last(_ stage: Stage) -> PipelineProgress? { progress.last { $0.stage == stage } }
     var pauseTime: Duration? {
         timeline.first { if case .pauseRequested = $0.kind { true } else { false } }?.t

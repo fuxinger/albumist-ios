@@ -23,15 +23,25 @@ def code_only(swift: str) -> str:
 class LaunchMainThreadRuleTests(unittest.TestCase):
     def test_the_keychain_is_only_reached_through_its_queue(self):
         purchases = code_only(read("App", "Albumist", "Platform", "Purchases.swift"))
-        self.assertNotRegex(purchases, r"LedgerKeychain\.(load|save|loadNow|saveNow)\(")
+        self.assertNotRegex(purchases, r"(LedgerKeychain|FilmKeychain)\.(load|save|loadNow|saveNow)\(")
         self.assertIn("keychain.beginLoad()", purchases)
+        # The free films' copy (E30-21) is read the same way, and this iPhone's mark off the main thread.
+        self.assertIn("filmKeychain?.beginLoad()", purchases)
+        marks = [m.start() for m in re.finditer(r"deviceMark\?\(\)", purchases)]
+        self.assertEqual(len(marks), 1, "Purchases reads the device mark once")
+        self.assertIn("Task.detached", purchases[max(0, marks[0] - 80):marks[0]])
         keychain = code_only(read("App", "Albumist", "Platform", "LedgerKeychain.swift"))
-        # Only the copy's queue calls the keychain itself.
+        # Only the app's copies call the keychain itself, on their own serial queue: the album count and,
+        # since E30-21, the film count.
+        copies = list(re.finditer(
+            r"Self\(queue: DispatchQueue\(label: \"[^\"]+\", qos: \.userInitiated\), asksForTime: true,\s*"
+            r"read: \{ (\w+)\.loadNow\(\) \}, write: \{ \1\.saveNow\(\$0\) \}", keychain))
+        self.assertEqual(sorted(m.group(1) for m in copies), ["FilmKeychain", "LedgerKeychain"])
         for call in re.finditer(r"\b(loadNow|saveNow)\(\)?", keychain):
             line = keychain[keychain.rfind("\n", 0, call.start()) + 1:keychain.find("\n", call.end())]
             if "static func" in line:
                 continue
-            self.assertIn("Copy(asksForTime: true, read: { LedgerKeychain.loadNow() }", line, line)
+            self.assertTrue(any(m.start() <= call.start() < m.end() for m in copies), line)
 
     def test_a_plan_waits_for_the_keychain_before_it_checks_the_free_albums(self):
         model = code_only(read("App", "Albumist", "Model", "AppModel.swift"))
@@ -43,8 +53,11 @@ class LaunchMainThreadRuleTests(unittest.TestCase):
         refusal = model[model.index("private func freeAlbumsRefusal("):]
         refusal = refusal[:refusal.index("\n    }\n")]
         wait = refusal.index("await Purchases.shared.keychainRead()")
-        check = refusal.index("Purchases.shared.allows(albums:")
+        # Since E30-21 it counts per album, and only once the purchase is read (KAUF-02).
+        ready = refusal.index("await Purchases.shared.ready()")
+        check = refusal.index("Purchases.shared.decide(plan.freeAlbums(")
         self.assertLess(wait, check)
+        self.assertLess(ready, check)
 
     def test_the_database_folder_is_made_off_the_main_thread(self):
         model = code_only(read("App", "Albumist", "Model", "AppModel.swift"))

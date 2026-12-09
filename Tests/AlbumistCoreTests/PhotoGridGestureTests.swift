@@ -21,6 +21,37 @@ struct PhotoGridGestureTests {
         #expect(!PhotoGridDrag.startsSelection(dx: 0, dy: 0))
     }
 
+    /// Z145: UIKit asked whether the drag begins while its translation still read 0, 0, also on a
+    /// clear sideways drag (three red UI runs: the selection did not begin, the swipe back over the
+    /// content left the page). The recognizer's own reading of its finger decides then, else the
+    /// finger's speed; a drag nobody saw move begins, unless the page scrolls (a finger that
+    /// touches a page still moving stops it, as before).
+    @Test func aDragUIKitSawNotMoveIsDecidedByTheFingerItself() {
+        let none = GridMove.zero
+        func starts(_ uikit: GridMove, _ own: GridMove = .zero, _ speed: GridMove = .zero, scrolling: Bool = false) -> Bool {
+            PhotoGridDrag.startsSelection(translation: uikit, own: own, velocity: speed, scrolling: scrolling)
+        }
+        // UIKit's own translation decides whenever it moved, as before.
+        #expect(starts(GridMove(dx: 12, dy: 3), GridMove(dx: 1, dy: 30)))
+        #expect(!starts(GridMove(dx: 3, dy: 12), GridMove(dx: 30, dy: 1)))
+        #expect(!starts(GridMove(dx: 10, dy: 10)), "45° scrolls")
+        // The red runs: UIKit read 0, 0 (or less than a point: the mark printed whole points).
+        #expect(starts(none, GridMove(dx: 104, dy: 0)), "the test's sideways drag selects")
+        #expect(starts(GridMove(dx: 0.4, dy: 0.9), GridMove(dx: -60, dy: 4)), "a sliver is no way: the finger decides")
+        #expect(!starts(none, GridMove(dx: 2, dy: 40)), "a vertical drag still scrolls")
+        // Neither moved: the speed, then the page.
+        #expect(starts(none, GridMove(dx: 1, dy: 0.5), GridMove(dx: 400, dy: 30)))
+        #expect(!starts(none, none, GridMove(dx: 30, dy: -500)))
+        #expect(starts(none, none, GridMove(dx: 5, dy: 5)), "under 20 pt/s says nothing: nothing moved, the page is still")
+        #expect(starts(none), "nothing moved on a still page: the drag begins, the page stays")
+        #expect(!starts(none, scrolling: true), "a finger on a page still scrolling stops it")
+        #expect(starts(GridMove(dx: 14, dy: 2), scrolling: true), "a way that says sideways selects also then")
+        // Where the range begins: UIKit's translation, or the finger's own way while UIKit's reads 0, 0.
+        #expect(PhotoGridDrag.movedSinceTouch(translation: GridMove(dx: 11, dy: 1), own: GridMove(dx: 13, dy: 1)) == GridMove(dx: 11, dy: 1))
+        #expect(PhotoGridDrag.movedSinceTouch(translation: none, own: GridMove(dx: 104, dy: 0)) == GridMove(dx: 104, dy: 0))
+        #expect(PhotoGridDrag.movedSinceTouch(translation: GridMove(dx: 1, dy: 1), own: none) == none)
+    }
+
     /// The first photo touched decides: unticked, the drag ticks; ticked, it unticks. That
     /// photo changes at once.
     @Test func theFirstPhotoDecidesTickOrUntick() {

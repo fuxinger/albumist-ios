@@ -129,9 +129,10 @@ extension PhotoGridUITests {
         }
         if !ticked {
             print("UI_FACT \(test): the bottom bar says '\(remove.exists ? remove.label : "nothing")'")
-            for mark in pinchMarks(since: Date().addingTimeInterval(-20), prefix: "grid drag") ?? [] {
-                print("UI_FACT \(test): the app saw '\(mark)'")
-            }
+        }
+        // Green too (Z145): how UIKit asked whether the drag begins, beside the red runs' 0,0.
+        for mark in pinchMarks(since: Date().addingTimeInterval(-20), prefix: ticked ? "grid drag begins" : "grid drag") ?? [] {
+            print("UI_FACT \(test): the app saw '\(mark)'")
         }
         XCTAssertTrue(UITestScreens.SuggestionPage.isShown(app), "\(test): a sideways drag over the photos left the suggestion's page")
         shot("pg-05-suggestion-drag")

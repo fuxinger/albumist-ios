@@ -2,29 +2,6 @@ import Foundation
 
 // Drag to select and pinch to zoom in the photo grids (design wave 3, DS-06b): what the gestures decide.
 
-/// A rectangle of a photo grid in points (the app's `CGRect`, kept in the core as numbers).
-public struct GridRect: Equatable, Sendable {
-    public var minX: Double
-    public var minY: Double
-    public var maxX: Double
-    public var maxY: Double
-
-    public init(x: Double, y: Double, width: Double, height: Double) {
-        minX = x
-        minY = y
-        maxX = x + width
-        maxY = y + height
-    }
-
-    public var height: Double { maxY - minY }
-
-    /// Whether it and `other` lie over each other by more than a sliver (a point each way):
-    /// neighbours that touch or lie 2 pt apart do not.
-    public func overlaps(_ other: GridRect) -> Bool {
-        min(maxX, other.maxX) - max(minX, other.minX) > 1 && min(maxY, other.maxY) - max(minY, other.minY) > 1
-    }
-}
-
 /// Drag to select in a photo grid (design wave 3, DS-06b), as in Photos: while the grid
 /// selects ("Auswählen"), a finger drawn across the photos ticks every photo from the first one
 /// it touched to the one under it, in the grid's order (row by row, day after day); when the
@@ -115,6 +92,40 @@ public struct PhotoGridDrag: Equatable, Sendable {
     /// steeper) scrolls the grid as before.
     public static func startsSelection(dx: Double, dy: Double) -> Bool {
         abs(dx) > abs(dy)
+    }
+
+    /// How far a finger must have moved (pt) before its way says anything about where it goes:
+    /// UIKit's pan itself begins only after about 10 pt.
+    public static let minimumMove = 2.0
+    /// How fast a finger must move (pt/s) before its speed says where it goes.
+    public static let minimumSpeed = 20.0
+
+    /// Whether a drag starts a selection, from all UIKit and the recognizer knew when UIKit asked
+    /// (Z145): UIKit's translation, the recognizer's own reading of its finger (from where it
+    /// touched to where it is now, `PhotoGridSelectRecognizer`), the finger's speed, and whether
+    /// the page scrolls right then (a finger drags it, or it slows down after a flick).
+    ///
+    /// UIKit asks at times while its translation still reads 0, 0, also on a clear sideways drag:
+    /// in three red UI runs (jobs 145717594367, 148030138497, 148140289535) the app's only mark was
+    /// "grid drag begins false at 0,0", the selection did not begin, and the swipe back over the
+    /// content, which waits for the drag to fail, left the page with the selection. Apple's forum
+    /// (thread 660547) reports the same for a pan beside a scroll view's. So the first of the three
+    /// that moved decides, as `startsSelection(dx:dy:)`. When none moved, the selection begins
+    /// unless the page scrolls: the drag stays on its page and ticks the photo under the finger,
+    /// as a tap would, instead of the swipe back leaving the page; a finger that touches a page
+    /// still scrolling stops it, as before.
+    public static func startsSelection(translation: GridMove, own: GridMove, velocity: GridMove, scrolling: Bool) -> Bool {
+        if translation.length >= minimumMove { return startsSelection(dx: translation.dx, dy: translation.dy) }
+        if own.length >= minimumMove { return startsSelection(dx: own.dx, dy: own.dy) }
+        if velocity.length >= minimumSpeed { return startsSelection(dx: velocity.dx, dy: velocity.dy) }
+        return !scrolling
+    }
+
+    /// How far the finger moved since it touched, for the drag's start (`PhotoGridTouch.moved`, the
+    /// range begins where it touched): UIKit's translation, or the recognizer's own reading when
+    /// UIKit's still reads (nearly) 0, 0 (Z145).
+    public static func movedSinceTouch(translation: GridMove, own: GridMove) -> GridMove {
+        translation.length >= minimumMove ? translation : own
     }
 
     /// `change` applied to `selection`: the marked positions take `mode`, the restored ones go

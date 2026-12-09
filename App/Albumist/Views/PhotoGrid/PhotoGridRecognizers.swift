@@ -64,7 +64,7 @@ struct PhotoGridSelectDrag: UIGestureRecognizerRepresentable {
         }
         onTouch(PhotoGridTouch(phase: phase, inGrid: context.converter.location(in: .named(space)),
                                inScrollView: context.converter.location(in: .scrollView),
-                               moved: recognizer.translation(in: nil)))
+                               moved: recognizer.moved()))
     }
 }
 
@@ -72,20 +72,102 @@ struct PhotoGridSelectDrag: UIGestureRecognizerRepresentable {
 final class PhotoGridSelectRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
     /// Told of each finger that touches the grid (`PhotoGridLift`).
     var touchedDown: (() -> Void)?
+    /// Its finger as it reads it itself (Z145; UIKit's translation read 0, 0 at times when UIKit
+    /// asked whether the drag begins): where it touched and is now in the window, when it touched,
+    /// how often it moved, whether it lifted.
+    private weak var finger: UITouch?
+    private var touchedAt: CGPoint?, fingerAt: CGPoint?
+    private var touchedTime: TimeInterval = 0
+    private var moves = 0, lifted = false
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         touchedDown?()
         return true
     }
 
-    /// Only a sideways start selects: a vertical or diagonal one is the scroll view's.
+    // Read before UIKit's handling, which may ask `gestureRecognizerShouldBegin` at once.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if finger == nil, let touch = touches.first {
+            finger = touch
+            touchedAt = touch.location(in: nil)
+            fingerAt = touchedAt
+            touchedTime = touch.timestamp
+        }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let finger, touches.contains(finger) {
+            fingerAt = finger.location(in: nil)
+            moves += 1
+        }
+        super.touchesMoved(touches, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        lift(touches)
+        super.touchesEnded(touches, with: event)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        lift(touches)
+        super.touchesCancelled(touches, with: event)
+    }
+
+    private func lift(_ touches: Set<UITouch>) {
+        guard let finger, touches.contains(finger) else { return }
+        fingerAt = finger.location(in: nil)
+        lifted = true
+    }
+
+    override func reset() {
+        super.reset()
+        finger = nil
+        touchedAt = nil
+        fingerAt = nil
+        moves = 0
+        lifted = false
+    }
+
+    private func ownMove() -> CGPoint {
+        guard let touchedAt, let fingerAt else { return .zero }
+        return CGPoint(x: fingerAt.x - touchedAt.x, y: fingerAt.y - touchedAt.y)
+    }
+
+    /// How far the finger moved since it touched (`PhotoGridTouch.moved`, `PhotoGridDrag.movedSinceTouch`).
+    func moved() -> CGPoint {
+        let moved = PhotoGridDrag.movedSinceTouch(translation: Self.move(translation(in: nil)), own: Self.move(ownMove()))
+        return CGPoint(x: moved.dx, y: moved.dy)
+    }
+
+    /// Only a sideways start selects: a vertical or diagonal one is the scroll view's
+    /// (`PhotoGridDrag.startsSelection(translation:own:velocity:scrolling:)`, Z145).
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        let moved = translation(in: view)
-        let starts = PhotoGridDrag.startsSelection(dx: Double(moved.x), dy: Double(moved.y))
-        // For a UI run's record: how the drag began (UI run 45695824722, a sideways drag went back).
-        if ProgressLineLog.isOn { ProgressLineLog.mark("grid drag begins \(starts) at \(Int(moved.x)),\(Int(moved.y))") }
+        let moved = translation(in: nil), own = ownMove(), speed = velocity(in: nil), scrolls = pageScrolls()
+        let starts = PhotoGridDrag.startsSelection(translation: Self.move(moved), own: Self.move(own),
+                                                   velocity: Self.move(speed), scrolling: scrolls)
+        // For a UI run's record: how the drag began (UI run 45695824722; Z145: UIKit's 0, 0 and the finger).
+        if ProgressLineLog.isOn { ProgressLineLog.mark(beginLine(starts, moved: moved, own: own, speed: speed, scrolls: scrolls)) }
         return starts
     }
+
+    /// "grid drag begins true at 0.0,0.0, own 104.0,0.0 after 9 moves 840 ms lifted, speed 0.0,0.0":
+    /// UIKit's translation, the own reading, moves and time since the touch, speed, ", page scrolls".
+    private func beginLine(_ starts: Bool, moved: CGPoint, own: CGPoint, speed: CGPoint, scrolls: Bool) -> String {
+        let since = touchedAt == nil ? "untouched" : "\(Int(((ProcessInfo.processInfo.systemUptime - touchedTime) * 1000).rounded())) ms"
+        return "grid drag begins \(starts) at \(Self.text(moved)), own \(Self.text(own)) after \(moves) moves \(since)"
+            + (lifted ? " lifted" : "") + ", speed \(Self.text(speed))" + (scrolls ? ", page scrolls" : "")
+    }
+
+    /// Whether the page scrolls right now: a finger drags it, or it slows down after a flick.
+    private func pageScrolls() -> Bool {
+        guard let view, let scroll = sequence(first: view, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first else { return false }
+        return scroll.isDragging || scroll.isDecelerating
+    }
+
+    private static func move(_ point: CGPoint) -> GridMove { GridMove(dx: Double(point.x), dy: Double(point.y)) }
+
+    private static func text(_ point: CGPoint) -> String { String(format: "%.1f,%.1f", Double(point.x), Double(point.y)) }
 
     /// The scroll view's pan and the swipe back over the content (iOS 26's
     /// `interactiveContentPopGestureRecognizer`) wait until this one failed. While the grid does
@@ -311,53 +393,5 @@ final class PhotoGridPinchRecognizer: UIPinchGestureRecognizer, UIGestureRecogni
         let dx = first.x - second.x
         let dy = first.y - second.y
         return (dx * dx + dy * dy).squareRoot()
-    }
-}
-
-/// What one touch of the grid did with the pinch, for the record of a UI run that asks for it
-/// (`ProgressLineLog`, `-AlbumistUITestProgressLog`; never otherwise): one line when the fingers
-/// lift, "grid pinch: fingers 2, apart 212, began 0.96, scale 0.78, spread 0.70, stopped 2 […]".
-/// Fingers: how many touched the grid; apart: how far apart the first two were (pt); began:
-/// their own scale when the pinch began ("-": it never began); scale: UIKit's at the end,
-/// counted from where it began; spread: their own scale at the end; stopped: the gestures the
-/// fingers ended when they moved apart or together (`takeOver`; "-": they never did). The
-/// grid's UI test reads it when a pinch made no step.
-struct PhotoGridPinchRecord {
-    var fingers = 0
-    /// How far apart the first two fingers were when the second touched, and at the last move.
-    var apart: CGFloat?
-    var now: CGFloat?
-    var began: CGFloat?
-    var scale: CGFloat?
-    /// Whether the fingers took over (`takeOver`), and what they ended.
-    var tookOver = false
-    var stopped: [String] = []
-
-    mutating func touched(fingers count: Int, apart distance: CGFloat?) {
-        fingers = max(fingers, count)
-        if apart == nil { apart = distance }
-        if let distance { now = distance }
-    }
-
-    /// The fingers moved; `running`: the pinch has begun, its scale is UIKit's.
-    mutating func moved(apart distance: CGFloat?, running: Bool, scale: CGFloat) {
-        if let distance { now = distance }
-        guard running else { return }
-        if began == nil, let apart, apart > 0, let now { began = now / apart }
-        self.scale = scale
-    }
-
-    /// The record's line; nil when no finger touched.
-    var line: String? {
-        guard fingers > 0 else { return nil }
-        let spread = apart.flatMap { first in now.map { first > 0 ? $0 / first : 1 } }
-        let distance = apart.map { "\(Int($0.rounded()))" } ?? "-"
-        let ended = tookOver ? "\(stopped.count) [\(stopped.joined(separator: ", "))]" : "-"
-        return "grid pinch: fingers \(fingers), apart \(distance), began \(Self.text(began)), scale \(Self.text(scale)), "
-            + "spread \(Self.text(spread)), stopped \(ended)"
-    }
-
-    private static func text(_ value: CGFloat?) -> String {
-        value.map { String(format: "%.2f", Double($0)) } ?? "-"
     }
 }

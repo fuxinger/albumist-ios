@@ -40,6 +40,7 @@ enum UITestAppEnd {
         // SwiftUI's animations off, except in the tests that check motion or measure (A100 1b).
         app.launchArguments += UITestMotion.arguments(besides: app.launchArguments)
         mainThreadChecker(app)
+        stallProof(app)
         UITestLaunchRecord.shared.launching(app.launchArguments)
         justBefore()
         // Every test's launch clock (28.11., contrast job 141071110442: AccessibilityUITests had
@@ -78,6 +79,14 @@ enum UITestAppEnd {
         // Report and go on (no stop at a report): the test keeps running and every report counts.
         app.launchEnvironment["MTC_CRASH_ON_REPORT"] = "0"
         if environment["ALBUMIST_MTC_PROBE"] == "1" { app.launchEnvironment["ALBUMIST_MTC_PROBE"] = "1" }
+    }
+
+    /// The Mac proof of the stall sampling (Z158, `mac-proof.yml` input `stall_proof`): with
+    /// TEST_RUNNER_ALBUMIST_STALL_PROOF=1 the app stalls its main thread once per launch on
+    /// purpose (`MainThreadStallProbe`). Without the variable nothing changes.
+    static func stallProof(_ app: XCUIApplication) {
+        guard ProcessInfo.processInfo.environment["ALBUMIST_STALL_PROOF"] == "1" else { return }
+        app.launchEnvironment["ALBUMIST_STALL_PROOF"] = "1"
     }
 
     /// Seconds the last `end` took from the request until the app was gone; nil when there was

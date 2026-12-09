@@ -290,7 +290,8 @@ struct PhotoGridSourceTests {
         #expect(recognizers.contains("final class PhotoGridSelectRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDelegate {"))
         let begins = Self.squeezed(try Self.body(["final class PhotoGridSelectRecognizer", "func gestureRecognizerShouldBegin("],
                                                  in: Self.recognizers))
-        #expect(begins.contains("PhotoGridDrag.startsSelection(dx:Double(moved.x),dy:Double(moved.y))"), "\(begins)")
+        // Z145: more than UIKit's translation decides (`aDragReadsItsFingerItself`).
+        #expect(begins.contains("PhotoGridDrag.startsSelection(translation:Self.move(moved),own:Self.move(own),"), "\(begins)")
         // Which gestures wait for it, and which it waits for: `theSwipesBackAndTheDrag`.
         let made = Self.squeezed(try Self.body(["struct PhotoGridSelectDrag", "func makeUIGestureRecognizer("], in: Self.recognizers))
         #expect(made.contains("recognizer.maximumNumberOfTouches=1") && made.contains("recognizer.delegate=recognizer"), "\(made)")
@@ -300,7 +301,7 @@ struct PhotoGridSourceTests {
         #expect(state.contains("PhotoGridDrag.apply(change, mode: current.range.mode, to: &selected, base: current.base, ids: current.ids)"))
         #expect(state.contains("let touched = CGPoint(x: touch.inGrid.x - touch.moved.x, y: touch.inGrid.y - touch.moved.y)"))
         let moved = Self.squeezed(try Self.body(["struct PhotoGridSelectDrag", "func handleUIGestureRecognizerAction("], in: Self.recognizers))
-        #expect(moved.contains("moved:recognizer.translation(in:nil)"), "\(moved)")
+        #expect(moved.contains("moved:recognizer.moved()"), "\(moved)")
     }
 
     /// Near the top or bottom edge the page scrolls on by itself, frame by frame with the

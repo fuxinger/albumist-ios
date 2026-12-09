@@ -53,6 +53,7 @@ enum UITestSupport {
         close(file)
         FileHandle.standardError.write(Data("=== Albumist launch \(getpid())\n".utf8))
         MainThreadCheckerProbe.launched()
+        MainThreadStallProbe.launched()
     }
 
     /// In the app's tmp folder (`ui_tests.py` CONSOLE_FILE).
@@ -797,5 +798,51 @@ enum MainThreadCheckerProbe {
         #else
         _ = view
         #endif
+    }
+}
+
+// MARK: Stall probe
+
+/// The Mac proof of the stall sampling only (Z158): with ALBUMIST_STALL_PROOF=1 (`mac-proof.yml`
+/// input `stall_proof`, handed on by `UITestAppEnd.stallProof`) the main thread waits 12 s, once
+/// per launch and 3 s after the app first became active, for a lock that a thread named
+/// "Albumist stall proof" holds meanwhile: a main thread stuck behind another thread, as in the
+/// 53-minute stall of Z158. Once the main thread has not answered for 10 s, the Mac samples every
+/// thread of the app (`ui_tests.py`, `StallSampler`), and the proof shows both threads.
+enum MainThreadStallProbe {
+    static let seconds = 12.0
+
+    static func launched() {
+        #if DEBUG
+        guard UITestSupport.isRunning, ProcessInfo.processInfo.environment["ALBUMIST_STALL_PROOF"] == "1" else { return }
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                                   queue: .main) { _ in
+            guard !armed else { return }
+            armed = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { stall() }
+        }
+        #endif
+    }
+
+    /// Main thread only (the observer above).
+    nonisolated(unsafe) private static var armed = false
+
+    /// The main thread waits for the lock the other thread holds for `seconds`.
+    @inline(never)
+    private static func stall() {
+        let lock = NSLock()
+        let held = DispatchSemaphore(value: 0)
+        let holder = Thread {
+            lock.lock()
+            held.signal()
+            Thread.sleep(forTimeInterval: seconds)
+            lock.unlock()
+        }
+        holder.name = "Albumist stall proof"
+        holder.start()
+        held.wait()
+        MainThreadWatch.shared.report("UI_FACT stall proof: the main thread waits \(Int(seconds)) s for the lock of 'Albumist stall proof'")
+        lock.lock()
+        lock.unlock()
     }
 }

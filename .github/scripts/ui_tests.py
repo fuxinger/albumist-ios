@@ -1595,6 +1595,165 @@ class HostGrants(threading.Thread):
         self.check(last=True)
 
 
+# Z158 (9.12.2026): the app's main thread stood still for 53 min in a type metadata accessor (UI run 48337978925,
+# job 148428345360), and the app's own watch reads only the main thread's stack: nothing said what it waited for.
+STALL_REQUEST = re.compile(r"Albumist\[(\d+):[0-9a-fA-F]+\] \[app\.albumist\.ios:uitest\] "
+                           r"UI_MAIN_STALL the main thread has not answered for ([0-9.]+) s")
+STALL_SAMPLES_PER_PASS = 3
+STALL_SAMPLE_SECONDS = 2
+STALL_SAMPLE_AGAIN_AFTER = 150.0
+STALL_SAMPLE_TIMEOUT = 120.0
+STALL_MAIN_FRAMES = 40
+STALL_THREAD_FRAMES = 6
+
+
+def stall_requests(text: str) -> list[tuple[int, float]]:
+    """(process id, seconds) of each line "UI_MAIN_STALL the main thread has not answered for <s> s" of the app
+    (MainThreadWatch, at 10, 20, 40, 80 ... s of one stall) in the pass's live system log (`swiftui_stream_command`,
+    compact style: "<date> <time> F  Albumist[<pid>:<tid>] [app.albumist.ios:uitest] <line>")."""
+    return [(int(found.group(1)), float(found.group(2))) for found in STALL_REQUEST.finditer(text)]
+
+
+def sample_app(pid: int, path: str, run=sh) -> str:
+    """Apple's `sample` of the app (an app of the simulator is a process of the Mac): every thread's stack for
+    STALL_SAMPLE_SECONDS, symbolized, into `path`; with `-mayDie` it reads the symbols first. "sample" or
+    "sudo -n sample" when it wrote the file, else why not."""
+    why = "no output"
+    for prefix in ([], ["sudo", "-n"]):
+        code, output = run(prefix + ["sample", str(pid), str(STALL_SAMPLE_SECONDS), "-mayDie", "-file", path],
+                           timeout=STALL_SAMPLE_TIMEOUT, quiet=True)
+        if code == 0 and os.path.isfile(path) and os.path.getsize(path) > 0:
+            return " ".join(prefix + ["sample"])
+        lines = output.strip().splitlines()
+        why = f"exit {code}: {lines[-1][:160]}" if lines else f"exit {code}"
+    return f"failed ({why})"
+
+
+class StallSampler(threading.Thread):
+    """While a pass runs: once the app's main thread has not answered for 10 s, the Mac samples every thread of the
+    app with Apple's `sample` (Z158), and once more if the same stall lasts STALL_SAMPLE_AGAIN_AFTER s longer (did
+    anything move?), at most STALL_SAMPLES_PER_PASS times a pass. It reads the app's stall lines from the pass's
+    live system log (`stream_path`, written by `swiftui_stream_command`) from where the file ends when the pass
+    starts. Only a diagnosis: it never changes a pass's result. `stall_sample_lines` prints what it took."""
+
+    def __init__(self, stream_path: str, out: str, name: str, interval: float = 2, sample=sample_app,
+                 limit: int = STALL_SAMPLES_PER_PASS):
+        super().__init__(daemon=True)
+        self.stream_path, self.out, self.name, self.interval = stream_path, out, name, interval
+        self.sample, self.limit = sample, limit
+        self.stopped = threading.Event()
+        try:
+            self.offset = os.path.getsize(stream_path)
+        except OSError:
+            self.offset = 0
+        self.tail = ""
+        # (process id, seconds without an answer, file, how) of each sample taken.
+        self.taken: list[tuple[int, float, str, str]] = []
+        self.last: dict[int, float] = {}
+
+    def due(self, pid: int, seconds: float) -> bool:
+        """A first stall line of the process, a new stall (its line says as few seconds as the last sample's or
+        fewer), or the same stall STALL_SAMPLE_AGAIN_AFTER s after its last sample; within the limit."""
+        if len(self.taken) >= self.limit:
+            return False
+        last = self.last.get(pid)
+        return last is None or seconds <= last or seconds - last >= STALL_SAMPLE_AGAIN_AFTER
+
+    def check(self) -> None:
+        try:
+            with open(self.stream_path, encoding="utf-8", errors="replace") as stream:
+                stream.seek(self.offset)
+                chunk = stream.read()
+                self.offset = stream.tell()
+        except OSError:
+            chunk = ""
+        complete, _, self.tail = (self.tail + chunk).rpartition("\n")
+        for pid, seconds in stall_requests(complete):
+            if not self.due(pid, seconds):
+                continue
+            path = os.path.join(self.out, f"{self.name}-stall-sample-{pid}-{int(seconds)}s.txt")
+            started = time.time()
+            how = self.sample(pid, path)
+            self.last[pid] = seconds
+            self.taken.append((pid, seconds, path, how))
+            print(f"UI_STALL_SAMPLE app {pid} after {seconds:.0f} s without an answer: {how} "
+                  f"in {time.time() - started:.0f} s ({os.path.basename(path)})", flush=True)
+
+    def run(self) -> None:
+        while not self.stopped.wait(self.interval):
+            self.check()
+
+    def stop(self) -> None:
+        self.stopped.set()
+        self.join(timeout=2 * STALL_SAMPLE_TIMEOUT + 30)
+
+
+SAMPLE_THREAD = re.compile(r"^    (\d+) (Thread_\S+.*?)\s*$")
+SAMPLE_FRAME = re.compile(r"^    [+|:! ]*?(\d+) (\S.*?)\s*$")
+SAMPLE_ADDRESS = re.compile(r"\s*\[0x[0-9a-fA-F]+(,0x[0-9a-fA-F]+)*\]")
+
+
+def sample_threads(text: str) -> list[tuple[str, int, list[str]]]:
+    """(thread line, samples, frames of its heaviest path from the thread's start to its deepest frame) of each
+    thread in the "Call graph:" of a `sample` file. A thread's tree lists the heavier child first, so its
+    heaviest path is the run of lines right after the thread's line that go deeper each time; addresses go."""
+    threads: list[tuple[str, int, list[str]]] = []
+    inside = False
+    column = -1
+    for line in text.splitlines():
+        if line.startswith("Call graph:"):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.startswith("    "):
+            if threads:
+                break
+            continue
+        header = SAMPLE_THREAD.match(line)
+        if header:
+            threads.append((" ".join(header.group(2).split()), int(header.group(1)), []))
+            column = -1
+            continue
+        frame = SAMPLE_FRAME.match(line)
+        if not frame or not threads or column == -2:
+            continue
+        at = frame.start(1)
+        if at <= column:
+            column = -2
+            continue
+        column = at
+        threads[-1][2].append(" ".join(SAMPLE_ADDRESS.sub("", frame.group(2)).split()))
+    return threads
+
+
+def stall_sample_lines(pid: int, seconds: float, path: str, how: str) -> list[str]:
+    """The job log's lines of one sample: the main thread's heaviest path deepest frame first, up to
+    STALL_MAIN_FRAMES, one line a frame, and one line for each other thread with its deepest STALL_THREAD_FRAMES
+    frames: what the main thread waits for, and which thread holds it."""
+    head = f"UI_STALL_SAMPLE app {pid} after {seconds:.0f} s"
+    try:
+        with open(path, encoding="utf-8", errors="replace") as sample:
+            text = sample.read()
+    except OSError:
+        return [f"{head}: no sample ({how})"]
+    threads = sample_threads(text)
+    if not threads:
+        return [f"{head}: no thread in the sample ({how}, {len(text)} characters)"]
+    lines = [f"{head}: {len(threads)} threads ({how})"]
+    main = next((index for index, thread in enumerate(threads) if "com.apple.main-thread" in thread[0]), 0)
+    for index, (thread, count, frames) in enumerate(threads):
+        deepest = frames[::-1]
+        if index == main:
+            lines.append(f"{head} main {thread} ({count} samples), deepest first:")
+            lines += [f"{head} main   {frame}" for frame in deepest[:STALL_MAIN_FRAMES]]
+        else:
+            lines.append(f"{head} thread {thread} ({count}): " + " | ".join(deepest[:STALL_THREAD_FRAMES]))
+    if os.environ.get("UI_STALL_SAMPLE_RAW") == "1":
+        lines += [f"UI_STALL_SAMPLE_RAW {line}" for line in text.splitlines()]
+    return lines
+
+
 def device_state(udid: str) -> str:
     """"Booted", "Shutdown", ... of a simulator, or "" when simctl does not say (then unknown)."""
     code, listing = sh(["xcrun", "simctl", "list", "devices", "-j"], timeout=30, quiet=True)
@@ -1717,6 +1876,11 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
     # review 27.11.); every timing and repeat rule here assumes a single test process.
     command += ["-parallel-testing-enabled", "NO"]
     command += ["-destination", f"id={args.udid}", "-resultBundlePath", result] + chosen
+    # A Mac proof's repeats of one test (mac-proof.yml input `iterations`; Z145: a rare red needs many tries); the
+    # groups of ui.yml never pass it. Only the first pass: a repeat pass runs what failed once.
+    iterations = getattr(args, "iterations", 1) or 1
+    if label == "first" and iterations > 1:
+        command += ["-test-iterations", str(iterations)]
     settled = time.monotonic()
     settle(lambda: simulator_probe(args.udid), limit=settle_limit(getattr(args, "deadline", 0) or 0, time.time()))
     timing(f"wait for the simulator before the {label} pass", settled)
@@ -1738,12 +1902,18 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         grants.start()
         sampler = LoadSampler(f"{args.name} {label}")
         sampler.start()
+        stalls = StallSampler(os.path.join(args.out, f"{args.name}-swiftui.txt"), args.out, f"{args.name}{suffix}")
+        stalls.start()
         status, hung = wait_until(process, getattr(args, "deadline", 0) or 0)
         sampler.halt()
+        stalls.stop()
         grants.stop()
         watchdog.stop()
         watchdog.join(timeout=90)
         sampler.finish()
+    for pid, seconds, path, how in stalls.taken:
+        for line in stall_sample_lines(pid, seconds, path, how):
+            print(line, flush=True)
     if hung:
         with open(log_path, encoding="utf-8", errors="replace") as log:
             test = running_test(log.read())
@@ -2650,6 +2820,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--scheme", default="AlbumistUI")
     r.add_argument("--only", action="append", default=[])
     r.add_argument("--skip", action="append", default=[])
+    r.add_argument("--iterations", type=int, default=1, help="Mac proof only: run the first pass's tests this often")
     r.add_argument("--reduce-motion", action="store_true")
     r.add_argument("--increase-contrast", action="store_true")
     r.add_argument("--contrast-only", action="append", default=[],

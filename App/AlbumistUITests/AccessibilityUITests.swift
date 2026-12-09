@@ -1797,6 +1797,11 @@ final class AccessibilityUITests: XCTestCase {
         // of up to 4 s, flies to the first stop before its photo comes; on the cloud Mac with fewer frames: 60 s, as
         // `WorldMapUITests` waits for it (run 46940175140: no photo after 32.9 s, Z109).
         if UITestWait.appears(app.descendants(matching: .any)["worldmap.film.station"].firstMatch, "\(tag) film station", timeout: 60) {
+            // The place's name and its dark wash fade in together 0.3 to 0.8 s after the photo comes
+            // (`TripFlight.captionDelay`, `captionFade`) and stay until 0.3 s before it shrinks (4.5 s on screen). Paused
+            // at once, the audit read a half-faded name over half the wash: "Reykjavík" too light at xxxl dark (PR #102
+            // job 148030138568; 4.12. green on the same film). 1.5 s on, the name stands whole when the film pauses.
+            _ = UITestWait.holds(timeout: 1.5, interval: 0.5) { false }
             tapOverMap(app.buttons["worldmap.film.pause"].firstMatch, "\(tag) pause film", timeout: 5)
             UITestWait.screenAtRest(app, "\(tag) film paused")
             check("\(tag) film station", english: english)

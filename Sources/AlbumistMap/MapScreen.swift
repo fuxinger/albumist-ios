@@ -73,6 +73,30 @@ public enum MapScreen {
         return ((world.x - rect.x) / rect.width * frame.width, (world.y - rect.y) / rect.height * frame.height)
     }
 
+    /// The rect to hand MapKit for `rect` over the whole `frame`, when the map keeps `padding` points at its bottom free
+    /// for Apple's logo and its link "Rechtliches" (Z42: the sheet covered them; Apple's licence forbids that). MapKit
+    /// frames a camera's rect in the map's safe area, which then ends `padding` above the screen's bottom (the film's 3D
+    /// camera showed it: its middle is the middle above the padding, Karte 2.12.2026): the same rect cut to that height
+    /// from its top, so the whole screen still shows `rect`. Unchanged without padding or for a frame that is no screen.
+    public static func safeAreaRect(for rect: Rect, frame: Frame, padding: Double) -> Rect {
+        guard frame.isUsable, padding.isFinite, padding > 0, padding < frame.height else { return rect }
+        return Rect(x: rect.x, y: rect.y, width: rect.width, height: rect.height * (frame.height - padding) / frame.height)
+    }
+
+    /// The part of the world over the whole `frame` for a rect MapKit says it shows (`onMapCameraChange`), when the map
+    /// keeps `padding` points at its bottom free: a rect with the aspect of the part above the padding is that part, and
+    /// grows to the screen's height from its top; a rect with the screen's own aspect is the screen already. MapKit's
+    /// map points are as wide as they are high on the flat map, so the aspect tells the two apart: the padding is a
+    /// third of the screen and more (the low sheet, 42 % or 55 %), where the two aspects lie far apart.
+    public static func screenRect(seen rect: Rect, frame: Frame, padding: Double) -> Rect {
+        guard frame.isUsable, padding.isFinite, padding > 0, padding < frame.height,
+              rect.width > 0, rect.height > 0, rect.width.isFinite, rect.height.isFinite else { return rect }
+        let seen = rect.height / rect.width
+        let whole = frame.height / frame.width, above = (frame.height - padding) / frame.width
+        guard abs(seen - above) < abs(seen - whole) else { return rect }
+        return Rect(x: rect.x, y: rect.y, width: rect.width, height: rect.height * frame.height / (frame.height - padding))
+    }
+
     /// The rect that shows every one of `coordinates` in the part of `frame` between the bar and the sheet, at least
     /// `margin` points clear of that part's edges (half a pin, so each pin shows whole and none lies under the bar or
     /// the sheet), and at least `minimumWidthMeters` wide on the ground (a single trip is no street). It has the frame's

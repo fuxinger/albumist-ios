@@ -131,9 +131,21 @@ struct WorldMapView: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
+        // Apple's logo and its link "Rechtliches" stand above the low sheet, where they can be seen and tapped (Z42,
+        // R-08: the sheet covered them, against Apple's licence for maps and a reason to reject the app). MapKit sets
+        // them on the map's safe area and frames the camera there too: `show` and the camera's change make up for it.
+        .safeAreaPadding(.bottom, legalPadding)
         .onMapCameraChange(frequency: .onEnd) { context in
-            regroup(WorldMapCamera.screenRect(context.rect))
+            regroup(MapScreen.screenRect(seen: WorldMapCamera.screenRect(context.rect), frame: screen(sheet: resting), padding: legalPadding))
         }
+    }
+
+    /// The map's bottom kept free for Apple's logo and legal link: the low sheet as its height is made, and a gap. The
+    /// sheet at its edge leaves them higher; full, the sheet covers the map as a page (Apple Maps does the same).
+    private var legalPadding: CGFloat {
+        guard size.height > 0 else { return 0 }
+        return WorldMapSheet.cover(.low, screenHeight: size.height, insets: insets, accessibility: typeSize.isAccessibilitySize,
+                                   titleLine: sheetTitleLine) + Theme.Spacing.s
     }
 
     // MARK: Moving the map
@@ -176,7 +188,9 @@ struct WorldMapView: View {
                       seconds: Double = 1.1, animated: Bool = true) {
         guard let rect = MapScreen.rect(showing: coordinates, in: screen(sheet: target), margin: WorldMapCamera.pinMargin,
                                         minimumWidthMeters: minimumWidthMeters) else { return }
-        let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(rect))
+        // MapKit frames the rect above the logo's padding: the part of it that shows there (`MapScreen.safeAreaRect`).
+        let framed = MapScreen.safeAreaRect(for: rect, frame: screen(sheet: target), padding: legalPadding)
+        let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(framed))
         if animated && !reduceMotion {
             withAnimation(.easeInOut(duration: seconds)) { position = camera }
         } else {

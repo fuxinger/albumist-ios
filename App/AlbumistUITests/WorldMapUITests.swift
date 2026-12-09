@@ -170,22 +170,6 @@ final class WorldMapUITests: XCTestCase {
 
     // MARK: Test
 
-    /// Apple's map must show its logo and its legal link ("Rechtliches") where people can tap it
-    /// (review R-08, 30.11.2026: the sheet under the map may cover them). Reported, not yet a
-    /// failure: this run shows whether the fix is needed (CLAUDE.md, cause with evidence first).
-    private func mapLegalLink() {
-        let legal = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] 'Rechtliches' OR label CONTAINS[c] 'Legal'")).firstMatch
-        let found = legal.waitUntilExists(timeout: 5)
-        let tappable = found && legal.isHittable
-        print(tappable ? "UI_STEP_OK map legal link tappable" : "UI_STEP_MISSING map legal link tappable (R-08, found \(found))")
-        // Read from a snapshot: `frame` of a link that went away in between would fail the test,
-        // and this step only reports (second review A82).
-        if found, let snapshot = try? legal.snapshot() {
-            print("MAP_LEGAL frame \(snapshot.frame) window \(app.windows.firstMatch.frame)")
-        }
-    }
-
     func testWorldMapFromTheStartPage() {
         continueAfterFailure = true
         prepareLibrary()
@@ -195,8 +179,10 @@ final class WorldMapUITests: XCTestCase {
         if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
         // Before the map, the big trip's "Film abspielen" above it (draft 1 of A95).
         startPageFilm()
+        let cardCountries = countries(in: page("startPage.atlas"))
         guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
         guard UITestWait.appears(page("worldmap.all"), "map for laypeople", timeout: 30) else { return }
+        sameCountries(asCard: cardCountries)
         // The toolbar comes with the push (the map keeps its animations): watched for a second, as XCTest's own wait
         // gave it before A100 1c (second review of 1a-1c, M1).
         UITestWait.never("the map has no menu of the measuring page", for: 1) { page("worldmap.more").exists }

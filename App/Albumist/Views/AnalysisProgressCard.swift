@@ -340,6 +340,12 @@ struct AnalysisProgressCard: View {
                     Text(AnalysisText.finish(finish))
                         .accessibilityIdentifier("analysis.finishTime")
                 }
+                // A run that goes on, still on the steps before the one it stopped in: the count
+                // above stays where it stopped, so the step it checks again with its own count is
+                // what moves meanwhile (Z122: 14 s without a change on 50,000 photos).
+                if let recheck = model.analysisRecheck {
+                    Text(AnalysisText.rechecking(recheck))
+                }
                 // The places step's pass over the map: towns only count after their lookup, so
                 // this is what moves meanwhile (review of d612bc0: "0 von 50.233 Orten" for 60 s).
                 if let pass = model.analysis.mapPass, pass.checked < pass.of {
@@ -392,6 +398,7 @@ struct AnalysisProgressCard: View {
     private var accessibilityValue: String {
         var parts: [String] = []
         if let position, position.hasCount { parts.append(AnalysisText.count(position)) }
+        if case .running = state, let recheck = model.analysisRecheck { parts.append(AnalysisText.rechecking(recheck)) }
         if case .running = state, let pass = model.analysis.mapPass, pass.checked < pass.of {
             parts.append(AnalysisText.mapChecked(pass))
         }

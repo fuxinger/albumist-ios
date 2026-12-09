@@ -14871,6 +14871,16 @@
         }
       }
     },
+    "Vorher noch: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before that: %@"
+          }
+        }
+      }
+    },
     "Foto wird geladen" : {
       "localizations" : {
         "en" : {

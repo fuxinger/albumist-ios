@@ -29,6 +29,7 @@ Danke fürs Testen! Dieser Build bringt die neue Startseite „Reisen“: Aus de
 - Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „2 Weltgegenden“ noch ein Schild? Steht der Monat einer Reise nur einmal da?
 - Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
+- Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder? Bei vielen Fotos steht kurz „Vorher noch: …“ darunter.
 - Alles andere sollte wie im letzten Build funktionieren.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.

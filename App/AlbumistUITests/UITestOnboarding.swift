@@ -181,13 +181,28 @@ enum UITestOnboarding {
     /// seconds on a calm Mac), then brings the button clear of the tab bar (`Cards.reach`). An
     /// analysis still running after 300 s is said, and the button tapped as before.
     static func tapDemoAtRest(_ app: XCUIApplication, _ demo: XCUIElement, in test: String) {
+        guard demoAtRest(app, demo, in: test) else { return }
+        clock("tap \(test) demo library")
+        demo.tap()
+    }
+
+    /// The wait of `tapDemoAtRest` for every other test that taps "Beispiel-Mediathek anlegen"
+    /// right after the onboarding or on a fresh simulator (Z119, the other places: the
+    /// accessibility audit's `onboardAndSeed`, the search tests, `prepare` of the flow and device
+    /// tests): the start page at rest, then the button clear of the tab bar. False when the
+    /// button went meanwhile: the fast start of the flow and device tests seeds the demo library
+    /// by itself, so there is nothing to tap (the caller's wait for the library decides).
+    static func demoAtRest(_ app: XCUIApplication, _ demo: XCUIElement, in test: String) -> Bool {
         let started = Date()
         let rest = waitStable(timeout: 300) { analysisIdle(app) }
         print("UI_TIMING \(test) start page at rest before the demo tap \(Int(Date().timeIntervalSince(started))) s")
         if !rest { print("UI_FACT \(test): an analysis still ran after 300 s; the demo button is tapped all the same") }
+        guard demo.exists else {
+            print("UI_FACT \(test): the demo button went while the start page came to rest, no tap")
+            return false
+        }
         UITestScreens.Cards.reach(demo, in: app)
-        clock("tap \(test) demo library")
-        demo.tap()
+        return true
     }
 
     /// "Wie genau sollen deine Orte sein?" on the access page (A88 (7), E30-20): "Weiter" and

@@ -110,6 +110,24 @@ struct AnalysisDisplayTests {
         #expect(slow.finish(at: Self.at(40), wall: Self.wall(40)) == nil)
     }
 
+    /// A step that says it begins before it has a count (the places step since Z122: "0 von 0",
+    /// then the 39,000 photos that runs before resolved) measures from its first count. Counted
+    /// from the 0, those photos read as resolved within a second: 1 s left for the last 1,000
+    /// at 0.65 per second, the finish time 24 min too early (second check of Z122).
+    @Test func aStepThatBeganWithoutACountMeasuresFromItsFirstCount() throws {
+        var e = ProgressEstimator()
+        e.setWorkload(Self.owner)
+        e.record(step: .places, completed: 0, total: 0, at: Self.at(0))
+        Self.feed(&e, .places, total: 40_000, startAt: 39_000, perSecond: 0.65, from: 1, to: 61)
+        let left = try #require(e.stepRemaining).seconds
+        #expect(abs(left - Double(1_000 - 39) / 0.65) < 60, "\(left) s left for 961 photos at 0.65 per second")
+        // A count that stays 0 von 0 is no count: nothing is measured from it.
+        var none = ProgressEstimator()
+        none.record(step: .places, completed: 0, total: 0, at: Self.at(0))
+        none.record(step: .places, completed: 0, total: 0, at: Self.at(40))
+        #expect(none.rate == nil)
+    }
+
     /// The whole analysis: the image step at its measured speed plus the text and suggestion
     /// steps at their usual time scaled by this device (here twice as slow as usual).
     @Test func finishCoversTheWholeAnalysis() throws {

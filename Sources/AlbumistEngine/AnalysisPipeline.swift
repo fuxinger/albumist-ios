@@ -1777,6 +1777,11 @@ public actor AnalysisPipeline {
         _ all: [AssetSnapshot], trips: [Trip], frequent: [FrequentPlace], refining: Bool,
         onProgress: @escaping @Sendable (Progress) -> Void
     ) async throws -> PlaceResolutionService.Outcome {
+        // Said before the stored places are read and keyed, as the trips step says it begins:
+        // otherwise the card stood at "Reisen werden erkannt · 50.000 von 50.000" meanwhile
+        // (Z122: 2.2 s on Linux over 50,000 photos, in each run after the first). Total 0: no
+        // count yet; it comes with the photos still to resolve.
+        onProgress(Progress(stage: .places, completed: 0, total: 0))
         let policy = PlaceResolutionPolicy(settings: settings)
         // Keys first, from the names as they are, then the names in the language.
         let stored = try await store.places()

@@ -1404,17 +1404,20 @@ Was ein Strang jeden Morgen und jeden Donnerstag Abruf für Abruf zusammensuchte
   `.github/ui-report-only.json` mit den Tagen, die sie noch gelten (ein Build für Tester braucht eine leere Liste oder
   Fuchs' Freigabe je Eintrag). Nicht hier: der Mac-Leerlauf trotz bereiter Arbeit (A31, `mac_idle.py`) und die offenen
   Befunde (`BEFUNDE-STATUS.md` liegt nicht im Repository).
-- **Lesen, je ein Abruf:** die Hinweise am Job (`gh api repos/fuxinger/albumist-ios/check-runs/<Job-Nummer>/annotations`:
-  die Kopfzeile und eine Warnung je Grenze darüber), das Log (Zeilen `KENNZAHL_…`) oder das Artefakt `kennzahl`
-  (`kennzahl.md`, `kennzahl.json`, 14 Tage). Die Job-Zusammenfassung zeigt dasselbe Markdown, die REST-API gibt sie aber
-  nicht heraus.
+- **Lesen aus einem Container (drei Abrufe):** den neuesten Lauf
+  (`gh api "repos/fuxinger/albumist-ios/actions/workflows/kennzahl.yml/runs?per_page=1"`), seinen Job
+  (`actions/runs/<Lauf>/jobs`) und dessen Log (`actions/jobs/<Job>/logs`, die Zeilen `KENNZAHL_…`: Fenster, Grenzen, je
+  voller Lauf, je roter Versuch, `main`, Build, PRs, „nur melden“); die Kopfzeile und je Grenze darüber eine Warnung stehen
+  auch als Hinweise am Job (`check-runs/<Job>/annotations`). Das Artefakt `kennzahl` (`kennzahl.md`, `kennzahl.json`,
+  14 Tage) und die Job-Zusammenfassung mit derselben Tabelle gibt es nur im Browser: Der Proxy der Container lässt keine
+  Artefakte durch, und die REST-API gibt Job-Zusammenfassungen nicht heraus.
 - **Nie rot, nie im Weg:** Nichts wird ins Repository geschrieben, nichts entschieden. Das Skript endet immer mit 0, der
   Schritt hat `continue-on-error` und 10 Minuten; das Skript hört nach 480 Sekunden oder 250 Abrufen auf und lässt 800
   Abrufe der Stunde für Plan und Tor übrig (`flaky_history.Api`). Was es nicht lesen konnte, steht im Bericht („Stopped
   early“), der Rest bleibt.
 - **Vorher und nachher (gemessen 9.12.2026):** Dieselben Zahlen brauchten 35 Abrufe mit 1,45 MB Antworten (ein Tag)
-  und 99 Abrufe mit 4,6 MB (eine Woche, 1,6 Minuten). Jetzt liest ein Strang einen Abruf: die Hinweise oder den
-  Bericht mit rund 5 KB.
+  und 99 Abrufe mit 4,6 MB (eine Woche, 1,6 Minuten). Jetzt liest ein Strang drei Abrufe; die Zeilen `KENNZAHL_…` eines
+  Tages sind rund 5 KB.
 - **Tests:** `.github/scripts/tests/test_kennzahl.py` gegen GitHubs echte Antworten vom 9.12.2026 (roter Fall: vier volle
   Läufe ab 70 Minuten; grüne Fälle: dieselben Antworten ohne die langsamen und ohne die roten Läufe), die Grenzen an
   ihren Kanten, Abbruch nach Abrufen, Stundenrest und abgerissener Verbindung, ohne Token, die Liste „nur melden“ und

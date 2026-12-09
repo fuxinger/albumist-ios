@@ -5,11 +5,11 @@ name: Kennzahl
 # red attempts by kind, the limits of E30-15 first, main's night runs, the newest build tag, the
 # open pull requests and the report-only entries. .github/scripts/kennzahl.py has the rules.
 #
-# Where to read it (one REST call each): the notices on the job (check-run annotations: the
-# headline, and a warning per limit over), the job log (lines KENNZAHL_...), and the artifact
-# `kennzahl` (kennzahl.md, kennzahl.json; the job summary has the Markdown too, but the REST API
-# does not serve job summaries). Nothing is written to the repository and nothing is decided: the
-# step never fails the run.
+# Where to read it: from a container the job log (lines KENNZAHL_..., everything) and the notices on
+# the job (check-run annotations: the headline, and a warning per limit over); in a browser also
+# the artifact `kennzahl` (kennzahl.md, kennzahl.json) and the job summary (the container's proxy
+# refuses artifact downloads, the REST API does not serve job summaries). Nothing is written to the
+# repository and nothing is decided: the step never fails the run.
 #
 # When: conductor.py starts it at 07:00 UTC (TIMETABLE), before the morning report (08:45 in
 # Berlin) and the weekly KPI (Thursday 07:10 UTC): Thursdays over 7 days, the other days over 1. By

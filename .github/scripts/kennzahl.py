@@ -6,10 +6,11 @@ machen").
 A thread gathered these call by call through the API every morning and every Thursday. One run of
 kennzahl.yml now reads them (conductor.py starts it at 07:00 UTC, before the morning report and the
 weekly KPI; by hand too) and writes Markdown (the job summary and the artifact `kennzahl`) and JSON
-(the same artifact). The headline also goes to the job log as KENNZAHL_ lines and to the job as
-notices, which one REST call reads (check-run annotations; the job summary alone is not on the REST
-API). Nothing is written to the repository and nothing is decided: it never fails its run (exit 0;
-the step also has continue-on-error and its own time limit).
+(the same artifact). Everything also goes to the job log as KENNZAHL_ lines, and the headline to the
+job as notices (check-run annotations): a thread in a container reads those two (its proxy refuses
+artifact downloads, and the REST API does not serve the job summary). Nothing is written to the
+repository and nothing is decided: it never fails its run (exit 0; the step also has
+continue-on-error and its own time limit).
 
 What it reads, for the last DAYS days up to now:
   - first the limits of the project instructions (E30-15): a full UI run of a pull request from
@@ -404,6 +405,8 @@ def log_lines(report: dict) -> list[str]:
               f"mac_minutes={r['mac_minutes']} verdict={r['verdict']}" for r in full]
     lines.append(f"KENNZAHL_REDS finished={reds['finished']} red={reds['red']} cancelled={reds['cancelled']} "
                  + " ".join(f"{k.replace(' ', '_')}={n}" for k, n in reds["kinds"].items()))
+    lines += [f"KENNZAHL_RED run={r['run']} workflow={r['workflow']} branch={r['branch']} event={r['event']} attempt={r['attempt']} "
+              f"kind={r['kind'].replace(' ', '_')} jobs={'; '.join(j.split(' [')[0] for j in r['jobs']) or '-'}" for r in reds["reds"][:40]]
     lines += [f"KENNZAHL_MAIN workflow={r['workflow']} run={r.get('run')} created={r.get('created')} "
               f"result={r.get('conclusion') or r.get('status')} sha={r.get('sha')}" for r in report["main"]]
     if report["build"]:

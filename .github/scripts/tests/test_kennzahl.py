@@ -181,6 +181,12 @@ class RealDayTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith("KENNZAHL_LIMIT OVER full UI run under 70 min"), lines[1])
         self.assertTrue(lines[2].startswith("KENNZAHL_LIMIT to_judge at most 1 in 10"), lines[2])
         self.assertIn("KENNZAHL_BUILD tag=build-65 sha=6b364654", lines)
+        # Each red attempt has its line: the log is what a thread in a container can read (no artifact downloads).
+        self.assertEqual(len([line for line in lines if line.startswith("KENNZAHL_RED ")]), 6)
+        self.assertIn("KENNZAHL_RED run=48210837545 workflow=ui.yml branch=main event=workflow_dispatch attempt=1 kind=verdict_only jobs=-",
+                      lines)
+        self.assertIn("KENNZAHL_RED run=48252770437 workflow=ui.yml branch=claude/project-thread-522e4h event=workflow_dispatch "
+                      "attempt=1 kind=test_red jobs=Core and app tests hard (macOS); Core tests (Linux)", lines)
         notices = [line for line in lines if line.startswith("::")]
         self.assertEqual(len(notices), 2)
         self.assertEqual(notices[0], "::notice title=Kennzahl (1 day(s))::6 full PR run(s) with Macs, Ready to verdict median 81 min; "

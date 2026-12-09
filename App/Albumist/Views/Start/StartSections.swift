@@ -37,8 +37,8 @@ struct StartSections<Ring: View>: View {
     var travel: StartTravel
     /// Opens the map from "Deine Welt" (`OverviewView` presents it).
     var openMap: () -> Void
-    /// Plays a trip's film (`OverviewView` presents it).
-    var playFilm: (FilmRequest) -> Void
+    /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
+    var playFilm: @MainActor (FilmRequest) -> Void
     /// VoiceOver follows "Ansehen" on "16 Vorschläge bereit" to the suggestions under the ring card.
     var suggestionsFocus: AccessibilityFocusState<Bool>.Binding
     /// The ring card, under the title of "Vorschläge".
@@ -60,7 +60,7 @@ struct StartSections<Ring: View>: View {
     /// The trips' photos: 4:3 (draft 1: 268 × 200 pt).
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
-         openMap: @escaping () -> Void, playFilm: @escaping (FilmRequest) -> Void,
+         openMap: @escaping () -> Void, playFilm: @escaping @MainActor (FilmRequest) -> Void,
          suggestionsFocus: AccessibilityFocusState<Bool>.Binding, @ViewBuilder ring: () -> Ring) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce
@@ -137,6 +137,7 @@ struct StartSections<Ring: View>: View {
         .onChange(of: model.quickCreateBanner?.id) { _, _ in
             if let banner = model.quickCreateBanner { visit.announced(banner.proposalID, by: banner.plan.id) }
         }
+        .filmGate(travel.films, play: playFilm)
     }
 
     /// A new visit (`StartVisit`), which remembers at once what it shows (whatever runs first,
@@ -147,9 +148,9 @@ struct StartSections<Ring: View>: View {
         visit = fresh
     }
 
-    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`).
+    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`): the free ones only once read as not bought.
     private var starterSetLimit: Int {
-        StartPage.starterSetLimit(unlocked: purchases.isUnlocked || Purchases.unlockedForUITests,
+        StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked,
                                   freeAlbumsLeft: purchases.remainingFreeAlbums)
     }
 
@@ -158,7 +159,7 @@ struct StartSections<Ring: View>: View {
         return model.startPage(StartPageState(visit: visit, libraryHint: libraryHint, starterSet: model.starterSet(limit: limit),
                                               starterSetLimit: limit, analysedOnce: analysedOnce, showsMosaic: showsMosaic,
                                               rebuilding: rebuilding, analysing: analysing, tripFacts: travel.facts,
-                                              offering: FilmOfferStore.shared.isShowing))
+                                              offering: FilmOfferStore.shared.isShowing && purchases.mayOfferFilm))
     }
 
     /// "Dein Startpaket": the preview of the set, each album picked for the preview only.
@@ -329,7 +330,7 @@ extension StartSections {
             let text = model.proposalCard(for: proposal)
             let covers = text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal, favorites: model.proposalFavorites(for: proposal))
             TravelHeroCard(hero: hero, proposal: proposal, title: text.title, line: travel.line(for: proposal, title: text.title),
-                           covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip),
+                           covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),
                            onOpen: { open(proposal) }, onPlay: { play(hero.trip) })
                 .padding(.horizontal, Theme.Spacing.l)
         }
@@ -371,7 +372,7 @@ extension StartSections {
     private func trip(_ proposal: AlbumProposal, page: StartPage, done: Bool) -> some View {
         let text = model.proposalCard(for: proposal)
         let accessory = travel.plays(proposal.id)
-            ? AnyView(TripPlayButton(title: text.title) { play(proposal.id) }) : nil
+            ? AnyView(TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id)) { play(proposal.id) }) : nil
         return card(proposal, page: page, style: .compact, done: done, aspect: Self.tripAspect, accessory: accessory)
     }
 
@@ -385,10 +386,10 @@ extension StartSections {
             .accessibilityIdentifier("startPage.trip.found")
     }
 
-    /// Plays the trip's film as the map plays it; the film offer ends with it (`FilmOfferStore`).
+    /// Plays the trip's film as the map plays it, through the free films' gate (`FilmStarter`); the offer ends with it.
     private func play(_ id: AlbumistID) {
         guard let request = travel.film(id) else { return }
-        playFilm(request)
+        travel.films.start(request, purchases: purchases, play: playFilm)
     }
 
     /// The card itself opens the suggestion, as "Benennen …" and "Ansehen …" do.

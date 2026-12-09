@@ -1,0 +1,221 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// Audit 9.12.2026, KAUF-06: every way a film starts goes through the one gate of the free films (`FilmStart`), and a
+/// film takes its free film only after about ten seconds of playing (E30-28 (1)); KAUF-02, KAUF-03 and N-01: the album
+/// gates count per album and decide only once the counts and the purchase are read. The app does not build on Linux:
+/// its code is read here (`AppSource`). The rules are `FreeFilmsTests`, `FilmWatchClockTests` and
+/// `FreeAlbumGateAndLateAlbumTests`; the app's counts `PurchasesFilmsTests` (Mac).
+@Suite("Free films and albums: every start goes through its gate")
+struct FilmGateSourceTests {
+    static func sources() throws -> [(file: String, source: String)] {
+        try AppSource.swiftFiles(under: "App/Albumist").map { ($0, try AppSource.read($0)) }
+    }
+
+    /// What `name` is set to in `code` (`name = …`, also `self.name = …`; a `let` or `var` of that name sets nothing),
+    /// each up to the end of its statement.
+    static func assignments(to name: String, in code: String) throws -> [String] {
+        let regex = try NSRegularExpression(pattern: "(?<![\\w$])(?<!let )(?<!var )\(name) = ([^\\n;}]*)")
+        let text = code as NSString
+        return regex.matches(in: code, range: NSRange(location: 0, length: text.length)).map {
+            text.substring(with: $0.range(at: 1)).trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    /// Every film request of the app is made with the trip as the free films count it, by the map's data, and only as
+    /// `FilmRequest(…)`, which this finds: never by `.init`.
+    @Test func everyFilmRequestCarriesItsFreeFilm() throws {
+        var made: [String] = []
+        for (file, source) in try Self.sources() {
+            for arguments in AppSource.calls(of: "FilmRequest(", in: source) {
+                made.append(file)
+                #expect(arguments.hasSuffix("free: map.freeFilm(trip)") || arguments.hasSuffix("free: data.freeFilm(trip)"),
+                        "\(file): FilmRequest(\(arguments))")
+            }
+            let code = AppSource.code(source)
+            #expect(!code.contains("FilmRequest.init(") && !code.contains(".init(trip:"), "\(file)")
+        }
+        #expect(made.contains("App/Albumist/Views/Start/StartTravel.swift"))
+        #expect(made.contains("App/Albumist/Map/World/WorldMapView.swift"))
+    }
+
+    /// The start page plays a film only with what the gate let play: its big trip, a trip's "▶" and, in the film,
+    /// "Nochmal". The purchase sheet plays the film it was shown for, once bought; while the purchase is not read a note
+    /// comes instead, in the film too.
+    @Test func theStartPagesFilmsAskTheGate() throws {
+        let sections = try AppSource.read("App/Albumist/Views/Start/StartSections.swift")
+        let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ id: AlbumistID)", in: sections)))
+        #expect(play.contains("guard let request = travel.film(id) else { return }"))
+        #expect(play.contains("travel.films.start(request, purchases: purchases, play: playFilm)"))
+        #expect(AppSource.code(sections).contains(".filmGate(travel.films, play: playFilm)"))
+        // `playFilm` is handed only to the gate, never called on its own.
+        #expect(AppSource.calls(of: "playFilm(", in: sections).isEmpty)
+        // Both the hero card and the shelf's "▶" call `play(_:)`.
+        #expect(AppSource.calls(of: "play(", in: sections).filter { $0 == "hero.trip" || $0 == "proposal.id" }.count == 2)
+
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let again = AppSource.code(try #require(AppSource.body(of: "private func playAgain()", in: travel)))
+        #expect(again.contains("films.start(next, purchases: purchases) { request = $0 }"))
+        let film = AppSource.code(try #require(AppSource.body(of: ["struct StartFilm", "var body: some View"], in: travel)))
+        #expect(film.contains("TripFlightView(request: request, onClose: onClose, onAgain: playAgain)"))
+        #expect(film.contains(".filmGate(films) { request = $0 }"))
+
+        let gate = try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift")
+        let start = AppSource.code(try #require(AppSource.body(of: "func start(_ request: FilmRequest, purchases: Purchases,", in: gate)))
+        #expect(start.contains("guard !starting else { return }"))
+        #expect(start.contains("switch await FilmStart.decide(request, purchases: purchases) {"))
+        #expect(start.contains("case .play(let request): play(request)"))
+        #expect(start.contains("case .unlock(let request): unlock = request"))
+        #expect(start.contains("case .wait: waitNote = true"))
+        let sheets = AppSource.code(try #require(AppSource.body(of: ["struct FilmGateSheets", "func body(content: Content)"], in: gate)))
+        #expect(sheets.contains(".sheet(item: $starter.unlock, onDismiss: playBought) { request in"))
+        #expect(sheets.contains("UnlockSheet(reason: .film) { starter.afterUnlock = request }"))
+        #expect(sheets.contains(".alert(AppMessage.purchaseNotRead.title, isPresented: $starter.waitNote) {"))
+        let bought = AppSource.code(try #require(AppSource.body(of: "private func playBought()", in: gate)))
+        #expect(bought.contains("guard let request = starter.afterUnlock else { return }"))
+        #expect(bought.contains("play(request)"))
+        // The gate is asked only there.
+        var asks: [String] = []
+        for (file, source) in try Self.sources() where !AppSource.calls(of: "FilmStart.decide(", in: source).isEmpty {
+            asks.append(file)
+        }
+        #expect(asks == ["App/Albumist/Map/World/Film/FilmStart.swift"])
+    }
+
+    /// The start page's film is only what the gate let play: the overview sets it from `playFilm` and clears it on
+    /// closing; in the film only its own gate changes it ("Nochmal", the purchase sheet).
+    @Test func theStartPagesFilmIsSetOnlyByTheGate() throws {
+        let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
+        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "nil"])
+        #expect(overview.contains("playFilm: { film = $0 }"))
+        #expect(overview.contains("onClose: { film = nil }"))
+        #expect(overview.components(separatedBy: "$film").count == 2)
+        #expect(overview.contains(".fullScreenCover(item: $film) { request in"))
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let film = AppSource.code(try #require(AppSource.body(of: "struct StartFilm", in: travel)))
+        #expect(try Self.assignments(to: "request", in: film) == ["$0", "$0"])
+        #expect(!film.contains("$request"))
+    }
+
+    /// The map plays a film only with what the gate let play (KAUF-06; second check 9.12.2026, M4): the sheet's "Reise
+    /// abspielen" and the film's "Nochmal" each through their own gate (`FilmStarter`), never by setting the film.
+    @Test func theMapsFilmsAskTheGate() throws {
+        let map = try AppSource.read("App/Albumist/Map/World/WorldMapView.swift")
+        let code = AppSource.code(map)
+        let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ trip: MapTrip, through starter: FilmStarter)", in: map)))
+        #expect(play.contains("starter.start(request, purchases: purchases, play: playFilm)"))
+        #expect(AppSource.calls(of: "play(", in: map).sorted() == ["$0, through: films", "trip, through: filmsAgain"])
+        #expect(code.contains(".filmGate(films, play: playFilm)"))
+        #expect(code.contains(".filmGate(filmsAgain, play: playFilm)"))
+        // Set only by what the gate let play (`playFilm`), cleared by `stopFilm`; `playFilm` is handed only to the gates.
+        #expect(try Self.assignments(to: "playing", in: code) == ["request", "nil"])
+        let set = AppSource.code(try #require(AppSource.body(of: "private func playFilm(_ request: FilmRequest)", in: map)))
+        #expect(set.contains("playing = request"))
+        #expect(AppSource.calls(of: "playFilm(", in: map).isEmpty)
+        #expect(!code.contains("$playing"))
+    }
+
+    /// The lock on a trip's "Film abspielen" and the line under the big trip's are the core's (`FilmGate.badge`,
+    /// `FilmBadgeTests`), read with the trip as the free films count it.
+    @Test func theLockAndTheLineAreTheCoresBadge() throws {
+        let gate = try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift")
+        let badge = AppSource.code(try #require(AppSource.body(of: "func filmBadge(_ free: FreeFilm?, offer: Bool = false)", in: gate)))
+        #expect(badge.contains("guard let free else { return .nothing }"))
+        #expect(badge.contains("FilmGate.badge(free.trip, in: free.trips, ledger: films, device: device, purchase: purchaseState, offer: offer)"))
+        let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
+        #expect(travel.contains("let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)"))
+        #expect(travel.contains("let locked = purchases.filmBadge(free).isLocked"))
+        let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
+        #expect(sections.contains("free: travel.freeFilm(hero.trip)"))
+        #expect(sections.contains("TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id))"))
+    }
+
+    /// The map's "Reise abspielen" and each trip's "Abspielen" show the lock where a tap shows the purchase sheet, as the
+    /// start page does (BEFUNDE Z150): the same badge of the core, and VoiceOver says it.
+    @Test func theMapsPlayButtonsShowTheLock() throws {
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
+        #expect(sheet.contains("rowPlayButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)"))
+        #expect(sheet.contains("playButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)"))
+        #expect(AppSource.calls(of: "onPlay(", in: sheet).isEmpty, "a play button without the lock")
+        let source = try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift")
+        let main = try #require(AppSource.body(of: "func playButton(_ trip: MapTrip, locked: Bool)", in: source))
+        #expect(main.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(main.contains("locked ? Text(\"Reise abspielen, mit der Vollversion\") : Text(\"Reise abspielen\")"))
+        let row = try #require(AppSource.body(of: "func rowPlayButton(_ trip: MapTrip, locked: Bool)", in: source))
+        #expect(row.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(row.contains("locked ? Text(\"\\(trip.title) abspielen, mit der Vollversion\") : Text(\"\\(trip.title) abspielen\")"))
+    }
+
+    /// The free film is taken by the film itself after its ten seconds of playing (`TripFlightView.watch`), never at the
+    /// tap; decided and taken in one step (`Purchases.claimFilm`, B11) and nowhere else.
+    @Test func theFreeFilmIsTakenOnlyAfterTenSecondsOfPlaying() throws {
+        var claims: [String] = []
+        var admits: [String] = []
+        for (file, source) in try Self.sources() {
+            claims += AppSource.calls(of: "claimFilm(", in: source).map { "\(file): \($0)" }
+            if !AppSource.calls(of: "admit(", in: source).isEmpty { admits.append(file) }
+        }
+        #expect(claims == ["App/Albumist/Map/World/Film/TripFlightView.swift: free.trip, in: free.trips"])
+        #expect(admits == ["App/Albumist/Platform/Purchases.swift"])
+        let flight = try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")
+        let watch = AppSource.code(try #require(AppSource.body(of: "private func watch(_ state: FilmWatching)", in: flight)))
+        let due = try #require(watch.range(of: "if clock.isDue(at: CACurrentMediaTime(), finished: state.finished) {"))
+        let claim = try #require(watch.range(of: "Purchases.shared.claimFilm(free.trip, in: free.trips)"))
+        #expect(due.upperBound <= claim.lowerBound)
+        #expect(watch.contains("guard let free = request.free, !watched else { return }"))
+        #expect(AppSource.code(flight).contains(".task(id: watching) { await watch(watching) }"))
+        // Paused, in the background or before the film is worked out with the early pause: the clock stands.
+        let watching = AppSource.code(try #require(AppSource.body(of: "private var watching: FilmWatching", in: flight)))
+        #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)"))
+        #expect(watching.contains("return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
+        // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).
+        let close = AppSource.code(try #require(AppSource.body(of: "private func close()", in: flight)))
+        let closing = try #require(close.range(of: "closing = true"))
+        let closed = try #require(close.range(of: "onClose()"))
+        #expect(closing.upperBound <= closed.lowerBound)
+    }
+
+    /// The film offer is never locked (A92, E30-21): the start page offers a film only while one is free or bought.
+    @Test func theOfferShowsOnlyWhileAFilmIsFree() throws {
+        let sections = try AppSource.read("App/Albumist/Views/Start/StartSections.swift")
+        let page = AppSource.code(try #require(AppSource.body(of: "private func makePage(for visit: StartVisit)", in: sections)))
+        #expect(page.contains("offering: FilmOfferStore.shared.isShowing && purchases.mayOfferFilm))"))
+        let gate = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
+        #expect(gate.contains("var mayOfferFilm: Bool { FilmGate.mayOffer(ledger: films, device: device, purchase: purchaseState) }"))
+    }
+
+    /// "Anlegen" on a card waits for the counts and the purchase (N-01) and decides per album (KAUF-03): the purchase
+    /// sheet only for a purchase read and not bought (KAUF-02), a message while it is not read.
+    @Test func quickCreateCountsPerAlbumAfterTheRead() throws {
+        let quick = try AppSource.read("App/Albumist/Model/AppModel+QuickCreate.swift")
+        let create = AppSource.code(try #require(AppSource.body(of: "func createNow(_ proposal: AlbumProposal)", in: quick)))
+        let ready = try #require(create.range(of: "await Purchases.shared.ready()"))
+        let hold = try #require(create.range(of: "if let held = quickCreateHold(made, for: proposal) { return held }"))
+        #expect(ready.upperBound <= hold.lowerBound)
+        let gate = AppSource.code(try #require(AppSource.body(of: "private func quickCreateHold(", in: quick)))
+        #expect(gate.contains("switch Purchases.shared.decide(made.freeAlbums(applied: false)) {"))
+        #expect(gate.contains("case .waitForPurchase:\n            message = .purchaseNotRead\n            return .notNow"))
+        #expect(!gate.contains("allows(albums:"))
+    }
+
+    /// A plan's run waits for the counts; a new plan also for the purchase (KAUF-02, N-01), an undo and a continuation
+    /// never for the App Store (second check 9.12.2026, F5). Then it decides per album (KAUF-03): "Schalte Albumist frei"
+    /// only for a purchase read and not bought, a note while it is not read (second check, F2).
+    @Test func aPlanCountsPerAlbumAfterTheRead() throws {
+        let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
+        let refusal = AppSource.code(try #require(AppSource.body(of: "private func freeAlbumsRefusal(", in: model)))
+        let steps = try ["await Purchases.shared.keychainRead()", "guard plan.reverts == nil, !resume else { return nil }",
+                         "await Purchases.shared.ready()", "switch Purchases.shared.decide(plan.freeAlbums(applied: false)) {"]
+            .map { try #require(refusal.range(of: $0), "\($0)") }
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound })
+        #expect(refusal.contains("case .runs:\n            return nil"))
+        #expect(refusal.contains("case .waitForPurchase:\n            return AppMessage.purchaseNotRead.text"))
+        // The count per plan (`Purchases.allows(albums:)`, kept for older unit tests) is asked nowhere else in the app.
+        var perPlan: [String] = []
+        for (file, source) in try Self.sources() where file != "App/Albumist/Platform/Purchases.swift" {
+            if AppSource.calls(of: "allows(", in: source).contains(where: { $0.hasPrefix("albums:") }) { perPlan.append(file) }
+        }
+        #expect(perPlan.isEmpty, "\(perPlan)")
+    }
+}

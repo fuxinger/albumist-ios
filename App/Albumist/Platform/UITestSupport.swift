@@ -93,6 +93,15 @@ extension UITestSupport {
         return Int(arguments[index + 1])
     }()
 
+    /// `-AlbumistUITestFreeFilmsLeft N` (with `-AlbumistUITestLocked`): the run starts with N free films left on this
+    /// iPhone (`FreeFilmLedger(startingWithUsed:)`); without it all three are left.
+    static let freeFilmsLeft: Int? = {
+        guard locksPurchase else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-AlbumistUITestFreeFilmsLeft"), index + 1 < arguments.count else { return nil }
+        return Int(arguments[index + 1])
+    }()
+
     private static let lockedPurchaseSuite = "app.albumist.uitest.purchases"
 
     /// The free-album count of a locked UI run: its own domain, emptied at every launch, so

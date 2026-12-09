@@ -308,7 +308,9 @@ struct PlanReviewView: View {
     private func obstacle(for plan: ChangePlan, _ facts: PlanReviewFacts) -> Obstacle? {
         if model.access == .limited && !UITestSupport.isRunning { return .fullAccess }
         if PlanGate.refusal(for: plan, interrupted: model.interruptedPlan) != nil { return .interruptedPlan }
-        if !purchases.allows(albums: facts.freeAlbumUse) { return .unlock }
+        // Per album (KAUF-03). While the purchase is not read the card never shows; the run waits
+        // for the read (`AppModel.run`, KAUF-02).
+        if purchases.decide(facts.freeAlbums) == .unlock { return .unlock }
         return nil
     }
 
@@ -442,7 +444,7 @@ struct PlanReviewView: View {
                           title: Text(isUndo ? LocalizedStringKey("Rückgängigmachen wurde unterbrochen") : LocalizedStringKey("Anlegen wurde unterbrochen")))
             }
         case .unlock:
-            UnlockCard(albumsInPlan: facts.freeAlbumUse, onLimit: limitToFreeAlbums)
+            UnlockCard(albumsInPlan: purchases.cost(of: facts.freeAlbums), onLimit: limitToFreeAlbums)
         }
     }
 
@@ -606,8 +608,8 @@ struct PlanReviewView: View {
     /// room is short (`compactBar`).
     @ViewBuilder
     private func freeAlbumNote(_ facts: PlanReviewFacts) -> some View {
-        let albums = facts.freeAlbumUse
-        if !purchases.isUnlocked && !Purchases.unlockedForUITests && albums > 0 && purchases.allows(albums: albums) {
+        let albums = purchases.cost(of: facts.freeAlbums)
+        if purchases.purchaseState == .locked && albums > 0 && purchases.allows(facts.freeAlbums) {
             Text("Kostenlos. Danach hast du noch \(purchases.remainingFreeAlbums - albums) von \(Purchases.freeAlbumLimit) kostenlosen Alben.")
                 .font(.footnote).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)

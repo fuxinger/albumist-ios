@@ -2,6 +2,16 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 9.12. Vollversion (E30-21, E30-28, A98): Kostenlos bleiben die ersten 3 Reisen, die man als Film abspielt, und die
+  ersten 10 Alben; ein einmaliger Kauf schaltet alle Filme und unbegrenzt Alben frei, ohne Abo. Ein Film zählt erst
+  nach etwa 10 Sekunden Abspielen; eine abgespielte Reise spielt immer wieder, Beispielreisen zählen nie, ein neues
+  iPhone hat drei eigene Gratis-Filme. Unter der großen Reise steht, wie viele Filme noch frei sind, danach ein
+  Schloss, auch an den Knöpfen der Reisen und auf der Karte; ein Tipp öffnet das Kauf-Blatt „Film“, nach dem Kauf
+  spielt der Film. Jeder Weg zu einem Film (Startseite, Karte, „Nochmal“) geht durch dieselbe Prüfung. Gratis-Alben
+  zählen je Album: Fotos zu einem schon gezählten Album kosten nichts. Solange Albumist nicht weiß, ob gekauft ist,
+  zeigt es nie das Kauf-Blatt und sagt nie „aufgebraucht“. Einstellungen › Vollversion zeigt die freien Filme und
+  Alben; ohne Preis vom App Store sagt der Kauf-Knopf nach 8 Sekunden „Gerade nicht verfügbar – nochmal versuchen“
+  (A101 I-13). Der Diagnosebericht nennt den Stand des Kaufs, ohne Kennungen.
 - 4.12. Startseite „Reisen“ (A95 Entwurf 1 mit dem Film-Angebot A92, Fuchs 4.12.: „erstmal so auf Main“): Der
   erste Tab heißt „Reisen“. Oben „Deine Welt“, darunter die große Reise mit „Film abspielen“ und das Regal „Deine
   Reisen“, dann die Vorschläge (Ring, „Dein Startpaket“, „Länder und Orte“ als Karten, die übrigen Bereiche als

@@ -128,6 +128,9 @@ extension AppModel {
             if message == nil { route = .suggestion(proposal.id) }
             return .notNow
         }
+        // The free albums are decided on both counts and the purchase read, as before a plan's
+        // run (audit 9.12.2026, N-01, KAUF-02).
+        await Purchases.shared.ready()
         if let held = quickCreateHold(made, for: proposal) { return held }
         // A preview open on another tab keeps its own plan (`PlanReviewView`).
         await execute(made)
@@ -148,13 +151,19 @@ extension AppModel {
             message = quickCreateInterruptedFirst
             return .notNow
         }
-        // The free albums: used up, the purchase sheet instead of the album. The suggestion
-        // stays open.
-        guard Purchases.shared.allows(albums: made.freeAlbumUse(applied: false)) else {
+        // The free albums, counted per album (KAUF-03: adding to an album already counted costs
+        // nothing): used up, the purchase sheet instead of the album; with the purchase still
+        // not read, a message, never the sheet (KAUF-02). The suggestion stays open.
+        switch Purchases.shared.decide(made.freeAlbums(applied: false)) {
+        case .runs:
+            return nil
+        case .unlock:
             QuickCreateState.shared.purchase = QuickCreatePurchase(id: proposal.id)
             return .needsPurchase
+        case .waitForPurchase:
+            message = .purchaseNotRead
+            return .notNow
         }
-        return nil
     }
 
     /// After the purchase the sheet asked for: the suggestion is made as tapped, in its state

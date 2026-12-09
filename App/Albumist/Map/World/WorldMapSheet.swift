@@ -13,6 +13,7 @@ struct WorldMapSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(Purchases.self) private var purchases
     let data: WorldMapData
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
@@ -203,16 +204,7 @@ struct WorldMapSheet: View {
         return layout {
             open
             if plays {
-                Button {
-                    onPlay(trip)
-                } label: {
-                    Label("Abspielen", systemImage: "play.fill").font(.subheadline.weight(.semibold)).frame(minHeight: 30)
-                }
-                // Bordered: one filled button per screen (the trip's own "Reise abspielen").
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .accessibilityLabel(Text("\(trip.title) abspielen"))
-                .accessibilityIdentifier("worldmap.trip.play")
+                rowPlayButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)
             }
         }
         .padding(Theme.Spacing.s)
@@ -302,7 +294,7 @@ extension WorldMapSheet {
         header(trip.title, WorldMapText.rowDetail(trip), closable: true)
         switch film.kind {
         case .film:
-            mainButton("Reise abspielen", systemImage: "play.fill", identifier: "worldmap.play") { onPlay(trip) }
+            playButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)
         case .photoStory:
             mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
                 story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
@@ -385,16 +377,5 @@ private extension WorldMapSheet {
     var height: Binding<PresentationDetent> {
         Binding(get: { stand == .full ? .large : stand == .edge ? edgeHeight : lowHeight },
                 set: { stand = $0 == .large ? .full : $0 == edgeHeight ? .edge : .low })
-    }
-
-    /// The one main button of a part of the sheet.
-    func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .accessibilityIdentifier(identifier)
     }
 }

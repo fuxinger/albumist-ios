@@ -1,0 +1,38 @@
+import SwiftUI
+import AlbumistMap
+
+/// The sheet's main button and the buttons that play a trip, in a file of their own for the length of
+/// `WorldMapSheet.swift`. While a trip's film waits for the full version they show the lock, as the start page does
+/// (`Purchases.filmBadge`, BEFUNDE Z150); a tap then shows the purchase sheet "Film" (`FilmStarter`, `WorldMapView`).
+extension WorldMapSheet {
+    /// The one main button of a part of the sheet.
+    func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// "Reise abspielen" of a chosen trip; `locked`: its film waits for the full version.
+    func playButton(_ trip: MapTrip, locked: Bool) -> some View {
+        mainButton("Reise abspielen", systemImage: locked ? "lock.fill" : "play.fill", identifier: "worldmap.play") { onPlay(trip) }
+            .accessibilityLabel(locked ? Text("Reise abspielen, mit der Vollversion") : Text("Reise abspielen"))
+    }
+
+    /// "Abspielen" next to a trip of the list (A69, Fuchs 30.11.2026); `locked`: its film waits for the full version.
+    func rowPlayButton(_ trip: MapTrip, locked: Bool) -> some View {
+        Button {
+            onPlay(trip)
+        } label: {
+            Label("Abspielen", systemImage: locked ? "lock.fill" : "play.fill").font(.subheadline.weight(.semibold)).frame(minHeight: 30)
+        }
+        // Bordered: one filled button per screen (the trip's own "Reise abspielen").
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .accessibilityLabel(locked ? Text("\(trip.title) abspielen, mit der Vollversion") : Text("\(trip.title) abspielen"))
+        .accessibilityIdentifier("worldmap.trip.play")
+    }
+}

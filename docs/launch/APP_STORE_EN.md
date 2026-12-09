@@ -43,8 +43,9 @@ Connect.
 
 > As of 9 Dec 2026: since E30-21 the purchase unlocks every trip as a film and unlimited albums; the first 3 trips as
 > a film and the first 10 albums stay free. The promotional text, the description and the in-app purchase on this
-> page still describe today's app (albums only). They are rewritten with the new store page (A96, first as a draft
-> for the owner) and the purchase screen before they go into App Store Connect.
+> page still describe the old model (albums only); since the purchase screens (9 Dec 2026) the app counts films and
+> albums. They are rewritten with the new store page (A96, first as a draft for the owner) before they go into App
+> Store Connect.
 
 **Promotional text (max 170). No price** (the English text shows in dozens of currencies):
 - Launch week: `Launch week special: unlock unlimited albums for less. Pay once, no subscription. Albumist finds your trips and turns them into real albums in your Photos app.` (159)

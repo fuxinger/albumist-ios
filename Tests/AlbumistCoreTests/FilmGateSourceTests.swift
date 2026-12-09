@@ -182,4 +182,24 @@ struct FilmGateSourceTests {
         #expect(gate.contains("case .waitForPurchase:\n            message = .purchaseNotRead\n            return .notNow"))
         #expect(!gate.contains("allows(albums:"))
     }
+
+    /// A plan's run waits for the counts; a new plan also for the purchase (KAUF-02, N-01), an undo and a continuation
+    /// never for the App Store (second check 9.12.2026, F5). Then it decides per album (KAUF-03): "Schalte Albumist frei"
+    /// only for a purchase read and not bought, a note while it is not read (second check, F2).
+    @Test func aPlanCountsPerAlbumAfterTheRead() throws {
+        let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
+        let refusal = AppSource.code(try #require(AppSource.body(of: "private func freeAlbumsRefusal(", in: model)))
+        let steps = try ["await Purchases.shared.keychainRead()", "guard plan.reverts == nil, !resume else { return nil }",
+                         "await Purchases.shared.ready()", "switch Purchases.shared.decide(plan.freeAlbums(applied: false)) {"]
+            .map { try #require(refusal.range(of: $0), "\($0)") }
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound })
+        #expect(refusal.contains("case .runs:\n            return nil"))
+        #expect(refusal.contains("case .waitForPurchase:\n            return AppMessage.purchaseNotRead.text"))
+        // The count per plan (`Purchases.allows(albums:)`, kept for older unit tests) is asked nowhere else in the app.
+        var perPlan: [String] = []
+        for (file, source) in try Self.sources() where file != "App/Albumist/Platform/Purchases.swift" {
+            if AppSource.calls(of: "allows(", in: source).contains(where: { $0.hasPrefix("albums:") }) { perPlan.append(file) }
+        }
+        #expect(perPlan.isEmpty, "\(perPlan)")
+    }
 }

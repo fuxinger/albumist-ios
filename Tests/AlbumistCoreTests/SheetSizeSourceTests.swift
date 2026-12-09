@@ -54,7 +54,7 @@ struct SheetSizeSourceTests {
 
     /// Every sheet of the App goes through the rule in the closure that makes its content, so
     /// each sheet says where it opens how tall it is; the same content has the same size
-    /// wherever it opens. A new sheet joins this list with its size.
+    /// wherever it opens. A new sheet joins `everySheet` with its size.
     @Test func everySheetTakesItsSizeFromTheRule() throws {
         var sheets: [String] = []
         for path in Self.files {
@@ -70,30 +70,7 @@ struct SheetSizeSourceTests {
                 sheets.append("\(URL(fileURLWithPath: path).lastPathComponent): \(shown) \(size)")
             }
         }
-        #expect(sheets.sorted() == [
-            "AlbumsView.swift: AddToAlbumSheet .page",
-            "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
-            "Atlas.swift: ShareCardSheet (the map's own)",
-            "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
-            "LearnMore.swift: LearnMoreSheet .short",
-            "LibraryView.swift: AddToAlbumSheet .page",
-            "LibraryView.swift: SettingsView .page",
-            "OverviewView.swift: AnalysisSummarySheet .short",
-            "OverviewView.swift: SettingsView .page",
-            "OverviewView.swift: SettingsView .page",
-            "OverviewView.swift: SortedSheet .short",
-            "PhotoViewer.swift: AddToAlbumSheet .page",
-            "PhotoViewer.swift: AssetDetailView .short",
-            "PlanReviewView.swift: UnlockSheet .short",
-            "ProposalViews.swift: AdjustProposalView .short",
-            "ProposalViews.swift: TripWorkshopView .page",
-            "RootView.swift: UnlockSheet .short",
-            "SearchView.swift: AddToAlbumSheet .page",
-            "SuggestionMenuFlows.swift: AdjustProposalView .short",
-            "SuggestionMenuFlows.swift: TripWorkshopView .page",
-            "WorldMapSheet.swift: CountryPhotosView .page",
-            "WorldMapView.swift: WorldMapSheet (the map's own)",
-        ], "\(sheets.sorted())")
+        #expect(sheets.sorted() == Self.everySheet, "\(sheets.sorted())")
     }
 
     /// A sheet at half height scrolls its content, so nothing is cut there: the view of every
@@ -331,6 +308,36 @@ struct SheetSizeSourceTests {
         }
         return nil
     }
+}
+
+extension SheetSizeSourceTests {
+    /// Every sheet of the app, sorted: the file, the view it shows and its size from the rule
+    /// (`everySheetTakesItsSizeFromTheRule`).
+    static let everySheet = [
+        "AlbumsView.swift: AddToAlbumSheet .page",
+        "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
+        "Atlas.swift: ShareCardSheet (the map's own)",
+        "FilmStart.swift: UnlockSheet .short",
+        "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
+        "LearnMore.swift: LearnMoreSheet .short",
+        "LibraryView.swift: AddToAlbumSheet .page",
+        "LibraryView.swift: SettingsView .page",
+        "OverviewView.swift: AnalysisSummarySheet .short",
+        "OverviewView.swift: SettingsView .page",
+        "OverviewView.swift: SettingsView .page",
+        "OverviewView.swift: SortedSheet .short",
+        "PhotoViewer.swift: AddToAlbumSheet .page",
+        "PhotoViewer.swift: AssetDetailView .short",
+        "PlanReviewView.swift: UnlockSheet .short",
+        "ProposalViews.swift: AdjustProposalView .short",
+        "ProposalViews.swift: TripWorkshopView .page",
+        "RootView.swift: UnlockSheet .short",
+        "SearchView.swift: AddToAlbumSheet .page",
+        "SuggestionMenuFlows.swift: AdjustProposalView .short",
+        "SuggestionMenuFlows.swift: TripWorkshopView .page",
+        "WorldMapSheet.swift: CountryPhotosView .page",
+        "WorldMapView.swift: WorldMapSheet (the map's own)",
+    ]
 }
 
 extension SheetSizeSourceTests {

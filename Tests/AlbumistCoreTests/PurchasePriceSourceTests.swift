@@ -84,12 +84,13 @@ struct PurchasePriceSourceTests {
         #expect(handed.contains("price.isEmpty || price.hasPrefix(\"-\") ? nil : price"), "\(handed)")
     }
 
-    /// Both locked UI tests start with the price and check the sheet's button with it.
+    /// The locked UI tests start with the price, and each of their purchase sheets (the plan's, after "Anlegen", a film's)
+    /// checks the sheet's button with it.
     @Test func theLockedUITestsCheckThePrice() throws {
         let tests = try Self.code("App/AlbumistUITests/AlbumistLockedUITests.swift")
         #expect(tests.contains("\"-AlbumistUITestPrice\", Self.price"))
-        #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
-        #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 2)
+        #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 3)
+        #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 3)
         let screens = try Self.code("App/AlbumistUITests/UITestScreens+StartPage.swift")
         #expect(screens.contains("spaced(buy.label) == spaced(says) && buy.isEnabled"))
     }

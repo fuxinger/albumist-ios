@@ -11,10 +11,12 @@ import AlbumistTestSupport
 @Suite("World map photos")
 struct WorldMapPhotosSourceTests {
     @Test func theFilmAndTheListShowTheBestPhotos() throws {
+        // The film's request picks them (`FilmRequest`, with the free films' gate in FilmStart.swift); the film shows them.
+        let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // The best first; the next when Photos no longer has one on the iPhone (second check 2.12.2026, K1).
-        #expect(film.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
-        #expect(!film.contains("photos(ofPlaces:"))
+        #expect(request.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
+        #expect(!request.contains("photos(ofPlaces:") && !film.contains("photos(ofPlaces:"))
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
         let load = try #require(AppSource.body(of: "private func load", in: pictures))
         #expect(load.contains("self.choice[stop] = index + 1") && load.contains("self.unanswered.insert(stop)"))

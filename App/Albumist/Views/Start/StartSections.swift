@@ -37,8 +37,8 @@ struct StartSections<Ring: View>: View {
     var travel: StartTravel
     /// Opens the map from "Deine Welt" (`OverviewView` presents it).
     var openMap: () -> Void
-    /// Plays a trip's film (`OverviewView` presents it).
-    var playFilm: (FilmRequest) -> Void
+    /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
+    var playFilm: @MainActor (FilmRequest) -> Void
     /// VoiceOver follows "Ansehen" on "16 Vorschläge bereit" to the suggestions under the ring card.
     var suggestionsFocus: AccessibilityFocusState<Bool>.Binding
     /// The ring card, under the title of "Vorschläge".
@@ -60,7 +60,7 @@ struct StartSections<Ring: View>: View {
     /// The trips' photos: 4:3 (draft 1: 268 × 200 pt).
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
-         openMap: @escaping () -> Void, playFilm: @escaping (FilmRequest) -> Void,
+         openMap: @escaping () -> Void, playFilm: @escaping @MainActor (FilmRequest) -> Void,
          suggestionsFocus: AccessibilityFocusState<Bool>.Binding, @ViewBuilder ring: () -> Ring) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce

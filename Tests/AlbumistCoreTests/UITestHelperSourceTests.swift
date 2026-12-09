@@ -245,13 +245,19 @@ struct UITestHelperSourceTests {
     /// failed "atlas took 31 s" without the atlas ever opening. The tap goes to the middle of the
     /// part between the navigation bar and the tab bar, and the log says where that was. Since A43
     /// the card "Deine Welt" opens the map first (step "map"), the atlas follows from its list.
+    /// Since 9.12.2026 through `Cards.tapVisible`, never off the screen: UI night 47968584243 (8.12.)
+    /// tapped at y -944 after the swipes of `reach` went only up (the decision is
+    /// `ReachPlan.tapPoint`, tested on Linux in `ReachPlanTests`).
     @Test func theLargeAtlasIsTappedBetweenTheBars() throws {
         let source = try AppSource.read("App/AlbumistUITests/DeviceConditionUITests.swift")
         let step = try #require(source.range(of: "timed(\"map\"").map { String(source[$0.lowerBound...].prefix(900)) })
-        #expect(step.contains("visibleMiddle(of: atlas.frame"), "the atlas entry is tapped at its own middle again")
+        #expect(step.contains("UITestScreens.Cards.tapVisible(atlas, in: app)"), "the atlas entry is not tapped on its visible part")
         #expect(!step.contains("atlas.tap()"), "the atlas entry is tapped at its own middle again")
         #expect(step.contains("tap at y"), "the log does not say where the tap went")
-        let helper = try #require(AppSource.body(of: "static func visibleMiddle(", in: source))
-        #expect(helper.contains("bar.frame.maxY") && helper.contains("tabs.frame.minY"), "the tap is not kept between the bars")
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens.swift")
+        let tap = try #require(AppSource.body(of: "static func tapVisible(", in: screens))
+        #expect(tap.contains("ReachPlan.tapPoint(") && tap.contains("visibleBand(app)"), "the tap is not kept between the bars")
+        let band = try #require(AppSource.body(of: "static func visibleBand(", in: screens))
+        #expect(band.contains("navigationBars.firstMatch") && band.contains("tabBars.firstMatch"), "the band is not between the bars")
     }
 }

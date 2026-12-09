@@ -1602,7 +1602,11 @@ STALL_REQUEST = re.compile(r"Albumist\[(\d+):[0-9a-fA-F]+\] \[app\.albumist\.ios
 STALL_SAMPLES_PER_PASS = 3
 STALL_SAMPLE_SECONDS = 2
 STALL_SAMPLE_AGAIN_AFTER = 150.0
-STALL_SAMPLE_TIMEOUT = 120.0
+# The Mac proof of 9.12. (mac-proof 48411928218): `sample` of the simulator's app symbolizes for minutes on a busy Mac
+# (stopped at the old limit of 120 s, then `sudo -n sample` 100 s). A refusal (no right to read the process) comes at
+# once: only then `sudo -n`.
+STALL_SAMPLE_TIMEOUT = 300.0
+STALL_SAMPLE_REFUSED_WITHIN = 30.0
 STALL_MAIN_FRAMES = 40
 STALL_THREAD_FRAMES = 6
 
@@ -1614,19 +1618,24 @@ def stall_requests(text: str) -> list[tuple[int, float]]:
     return [(int(found.group(1)), float(found.group(2))) for found in STALL_REQUEST.finditer(text)]
 
 
-def sample_app(pid: int, path: str, run=sh) -> str:
+def sample_app(pid: int, path: str, run=sh, clock=time.monotonic) -> str:
     """Apple's `sample` of the app (an app of the simulator is a process of the Mac): every thread's stack for
-    STALL_SAMPLE_SECONDS, symbolized, into `path`; with `-mayDie` it reads the symbols first. "sample" or
-    "sudo -n sample" when it wrote the file, else why not."""
-    why = "no output"
+    STALL_SAMPLE_SECONDS, symbolized, into `path`; with `-mayDie` it reads the symbols first. What each try did and
+    how long it took: "sample in 95 s", or "sample failed after 0 s (exit 1: ...); sudo -n sample in 98 s"."""
+    tries = []
     for prefix in ([], ["sudo", "-n"]):
+        name = " ".join(prefix + ["sample"])
+        started = clock()
         code, output = run(prefix + ["sample", str(pid), str(STALL_SAMPLE_SECONDS), "-mayDie", "-file", path],
                            timeout=STALL_SAMPLE_TIMEOUT, quiet=True)
+        took = clock() - started
         if code == 0 and os.path.isfile(path) and os.path.getsize(path) > 0:
-            return " ".join(prefix + ["sample"])
+            return "; ".join(tries + [f"{name} in {took:.0f} s"])
         lines = output.strip().splitlines()
-        why = f"exit {code}: {lines[-1][:160]}" if lines else f"exit {code}"
-    return f"failed ({why})"
+        tries.append(f"{name} failed after {took:.0f} s (exit {code}" + (f": {lines[-1][:160]})" if lines else ")"))
+        if took >= STALL_SAMPLE_REFUSED_WITHIN:
+            break
+    return "; ".join(tries)
 
 
 class StallSampler(threading.Thread):
@@ -1672,12 +1681,11 @@ class StallSampler(threading.Thread):
             if not self.due(pid, seconds):
                 continue
             path = os.path.join(self.out, f"{self.name}-stall-sample-{pid}-{int(seconds)}s.txt")
-            started = time.time()
             how = self.sample(pid, path)
             self.last[pid] = seconds
             self.taken.append((pid, seconds, path, how))
             print(f"UI_STALL_SAMPLE app {pid} after {seconds:.0f} s without an answer: {how} "
-                  f"in {time.time() - started:.0f} s ({os.path.basename(path)})", flush=True)
+                  f"({os.path.basename(path)})", flush=True)
 
     def run(self) -> None:
         while not self.stopped.wait(self.interval):
@@ -1685,11 +1693,11 @@ class StallSampler(threading.Thread):
 
     def stop(self) -> None:
         self.stopped.set()
-        self.join(timeout=2 * STALL_SAMPLE_TIMEOUT + 30)
+        self.join(timeout=STALL_SAMPLE_TIMEOUT + STALL_SAMPLE_REFUSED_WITHIN + 30)
 
 
-SAMPLE_THREAD = re.compile(r"^    (\d+) (Thread_\S+.*?)\s*$")
-SAMPLE_FRAME = re.compile(r"^    [+|:! ]*?(\d+) (\S.*?)\s*$")
+SAMPLE_THREAD = re.compile(r"^\s+(\d+)\s+(Thread_\S.*?)\s*$")
+SAMPLE_FRAME = re.compile(r"^\s+[+|:! ]*?(\d+)\s+(\S.*?)\s*$")
 SAMPLE_ADDRESS = re.compile(r"\s*\[0x[0-9a-fA-F]+(,0x[0-9a-fA-F]+)*\]")
 
 
@@ -1701,12 +1709,12 @@ def sample_threads(text: str) -> list[tuple[str, int, list[str]]]:
     inside = False
     column = -1
     for line in text.splitlines():
-        if line.startswith("Call graph:"):
+        if line.strip().startswith("Call graph:"):
             inside = True
             continue
         if not inside:
             continue
-        if not line.startswith("    "):
+        if not line[:1].isspace() or not line.strip():
             if threads:
                 break
             continue
@@ -1738,8 +1746,15 @@ def stall_sample_lines(pid: int, seconds: float, path: str, how: str) -> list[st
     except OSError:
         return [f"{head}: no sample ({how})"]
     threads = sample_threads(text)
+    # The whole file when asked (Mac proof) or when the parser read no thread in it: a UI group keeps only its log
+    # (artifact ui-out-*), so nothing of a sample is lost.
+    raw = [f"UI_STALL_SAMPLE_RAW {line}" for line in text.splitlines()]
     if not threads:
-        return [f"{head}: no thread in the sample ({how}, {len(text)} characters)"]
+        graph = text.find("Call graph:")
+        shown = [line.strip()[:80] for line in text[max(graph, 0):].splitlines() if line.strip()][:4]
+        return [f"{head}: no thread in the sample ({how}, {len(text)} characters): {' / '.join(shown)}"] + raw
+    if os.environ.get("UI_STALL_SAMPLE_RAW") != "1":
+        raw = []
     lines = [f"{head}: {len(threads)} threads ({how})"]
     main = next((index for index, thread in enumerate(threads) if "com.apple.main-thread" in thread[0]), 0)
     for index, (thread, count, frames) in enumerate(threads):
@@ -1749,9 +1764,7 @@ def stall_sample_lines(pid: int, seconds: float, path: str, how: str) -> list[st
             lines += [f"{head} main   {frame}" for frame in deepest[:STALL_MAIN_FRAMES]]
         else:
             lines.append(f"{head} thread {thread} ({count}): " + " | ".join(deepest[:STALL_THREAD_FRAMES]))
-    if os.environ.get("UI_STALL_SAMPLE_RAW") == "1":
-        lines += [f"UI_STALL_SAMPLE_RAW {line}" for line in text.splitlines()]
-    return lines
+    return lines + raw
 
 
 def device_state(udid: str) -> str:

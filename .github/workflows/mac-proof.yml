@@ -46,7 +46,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-proof-${{ github.ref }}
+  # A new dispatch of the same proof replaces the old one; another proof of the same branch runs beside it
+  # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604).
+  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}
   cancel-in-progress: true
 
 env:
@@ -284,6 +286,18 @@ jobs:
             --only "$ONLY" --iterations "$ITERATIONS" \
             --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
           exit "${PIPESTATUS[0]}"
+      - name: Upload stall samples
+        # Z158: the samples of the Mac (build/<name>-stall-sample-<pid>-<s>s.txt) as they are, for the parser's
+        # test against real output (.github/scripts/tests/test_stall_sampler.py).
+        if: ${{ !cancelled() && inputs.stall_proof == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-stall-samples
+          path: build/*-stall-sample-*.txt
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: as in a UI group, but with its annotation (no verdict reads this job's log).
         if: failure() || cancelled()
@@ -321,7 +335,8 @@ jobs:
             echo "Whole job $(( (END - START) / 60 )) min."
             echo "MAC_PROOF_SECONDS total $((END - START))"
             echo '```'
-            grep -hE "HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)|UI_STALL_SAMPLE |app saw 'grid drag" \
+            keep="HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT"
+            grep -hE "$keep|Test Case .*(passed|failed)|UI_STALL_SAMPLE |app saw 'grid drag" \
               sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
               | cut -c1-220 | head -100 || true
             echo '```'

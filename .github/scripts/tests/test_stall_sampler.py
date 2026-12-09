@@ -73,23 +73,81 @@ class Sampler(unittest.TestCase):
 
 
 class SampleApp(unittest.TestCase):
-    def test_without_rights_it_tries_sudo_and_says_why_not(self):
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "s.txt")
-        calls = []
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.path = os.path.join(self.folder, "s.txt")
+        self.calls = []
+        self.now = 0.0
 
+    def clock(self):
+        return self.now
+
+    def test_refused_at_once_it_tries_sudo_and_says_how_long_each_took(self):
         def run(command, timeout, quiet):
-            calls.append(command[:2])
+            self.calls.append(command[:2])
+            self.assertEqual(timeout, ui_tests.STALL_SAMPLE_TIMEOUT)
             if command[0] == "sudo":
-                with open(path, "w") as sample:
+                self.now += 98.4
+                with open(self.path, "w") as sample:
                     sample.write("Call graph:\n")
                 return 0, ""
+            self.now += 0.3
             return 1, "sample cannot examine process 7 because you do not have appropriate privileges"
 
-        self.assertEqual(ui_tests.sample_app(7, path, run=run), "sudo -n sample")
-        self.assertEqual(calls, [["sample", "7"], ["sudo", "-n"]])
-        self.assertTrue(ui_tests.sample_app(8, os.path.join(folder, "none.txt"),
-                                            run=lambda *a, **k: (1, "no\nprivileges")).startswith("failed (exit 1: privileges"))
+        self.assertEqual(ui_tests.sample_app(7, self.path, run=run, clock=self.clock),
+                         "sample failed after 0 s (exit 1: sample cannot examine process 7 because you do not have "
+                         "appropriate privileges); sudo -n sample in 98 s")
+        self.assertEqual(self.calls, [["sample", "7"], ["sudo", "-n"]])
+
+    def test_a_slow_sample_is_not_tried_again_with_sudo(self):
+        # 9.12. (mac-proof 48411928218): `sample` still symbolized at the old limit of 120 s and was stopped.
+        def run(command, timeout, quiet):
+            self.calls.append(command[0])
+            self.now += timeout
+            return 124, f"timed out after {int(timeout)} s: sample 7 2 -mayDie"
+
+        self.assertEqual(ui_tests.sample_app(7, self.path, run=run, clock=self.clock),
+                         "sample failed after 300 s (exit 124: timed out after 300 s: sample 7 2 -mayDie)")
+        self.assertEqual(self.calls, ["sample"])
+
+    def test_in_time_it_says_so(self):
+        def run(command, timeout, quiet):
+            self.now += 95
+            with open(self.path, "w") as sample:
+                sample.write("Call graph:\n")
+            return 0, ""
+
+        self.assertEqual(ui_tests.sample_app(7, self.path, run=run, clock=self.clock), "sample in 95 s")
+        self.assertEqual(ui_tests.sample_app(8, os.path.join(self.folder, "none.txt"), run=lambda *a, **k: (1, "no\nrights"),
+                                             clock=self.clock),
+                         "sample failed after 0 s (exit 1: rights); sudo -n sample failed after 0 s (exit 1: rights)")
+
+
+class SampleLines(unittest.TestCase):
+    def setUp(self):
+        self.path = os.path.join(tempfile.mkdtemp(), "s.txt")
+        os.environ.pop("UI_STALL_SAMPLE_RAW", None)
+
+    def tearDown(self):
+        os.environ.pop("UI_STALL_SAMPLE_RAW", None)
+
+    def test_a_sample_it_cannot_read_shows_its_call_graph_start_and_the_whole_text(self):
+        with open(self.path, "w") as sample:
+            sample.write("Analysis of sampling Albumist (pid 7)\n\nCall graph:\n  9 Something new\n  + 9 frame\n")
+        lines = ui_tests.stall_sample_lines(7, 10.0, self.path, "sample in 95 s")
+        self.assertEqual(lines[0], "UI_STALL_SAMPLE app 7 after 10 s: no thread in the sample (sample in 95 s, 81 characters): "
+                                   "Call graph: / 9 Something new / + 9 frame")
+        self.assertEqual(lines[1:], ["UI_STALL_SAMPLE_RAW Analysis of sampling Albumist (pid 7)", "UI_STALL_SAMPLE_RAW ",
+                                     "UI_STALL_SAMPLE_RAW Call graph:", "UI_STALL_SAMPLE_RAW   9 Something new",
+                                     "UI_STALL_SAMPLE_RAW   + 9 frame"])
+
+    def test_a_readable_sample_is_printed_whole_only_when_asked(self):
+        with open(self.path, "w") as sample:
+            sample.write("Call graph:\n    9 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)\n"
+                         "    + 9 start  (in dyld) + 1  [0x1]\n")
+        self.assertFalse([line for line in ui_tests.stall_sample_lines(7, 10.0, self.path, "x") if "_RAW" in line])
+        os.environ["UI_STALL_SAMPLE_RAW"] = "1"
+        self.assertEqual(len([line for line in ui_tests.stall_sample_lines(7, 10.0, self.path, "x") if "_RAW" in line]), 3)
 
 
 if __name__ == "__main__":

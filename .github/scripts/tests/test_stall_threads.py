@@ -60,5 +60,66 @@ class StallThreadLines(unittest.TestCase):
         self.assertNotIn("UI_STALL_THREAD", out.getvalue())
 
 
+# Mac proof 48447656250 (10.12.2026, PR #114, products of UI run 48444519357): with stall_proof the main thread waited
+# 12 s for a lock that the thread 'Albumist stall proof' held while asleep. The proof's job log printed these 18 lines
+# (its own timestamps taken off); the proof kept no artifact, so the pass's raw system log is rebuilt here with the
+# prefix the same app (pid 13745) wrote in that pass (`UI_RUNTIME_WARNING ... F  Albumist[13745:bd77]
+# [app.albumist.ios:uitest] UI_MAIN_STALL the main thread has not answered for 10.1 s ...`).
+REAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "z158", "proof-48447656250-threads.txt")
+REAL_PREFIX = "2026-12-10 01:40:11.{:03d} F  Albumist[13745:bd77] [app.albumist.ios:uitest] "
+# Lines of the same pass that are no thread readings: hangs under 10 s, the proof's own fact, the stall's end.
+REAL_OTHERS = ["UI_MAIN_STALL 1-2 s in unmarked",
+               "UI_MAIN_STALL 4.5 s from 01:39:52.9 UTC in unmarked",
+               "UI_FACT stall proof: the main thread waits 12 s for the lock of 'Albumist stall proof'",
+               "UI_MAIN_STALL the main thread has not answered for 10.1 s, since 01:40:01.0 UTC, in unmarked (now no marked section)",
+               "UI_MAIN_STALL 12.5 s from 01:40:01.0 UTC in unmarked"]
+
+
+def real_lines() -> list[str]:
+    with open(REAL, encoding="utf-8") as fixture:
+        return fixture.read().splitlines()
+
+
+class RealMacProof(unittest.TestCase):
+    def setUp(self):
+        self.path = os.path.join(tempfile.mkdtemp(), "proof-swiftui.txt")
+
+    def write(self, lines):
+        with open(self.path, "w", encoding="utf-8") as log:
+            log.write("Filtering the log data using \"process == 'Albumist'\"\n")
+            log.write("\n".join(REAL_PREFIX.format(n) + line for n, line in enumerate(lines)) + "\n")
+
+    def test_the_proofs_lines_come_back_whole_and_in_order(self):
+        real = real_lines()
+        self.write(REAL_OTHERS[:4] + real + REAL_OTHERS[4:])
+        self.assertEqual(ui_tests.stall_thread_lines(self.path), real)
+
+    def test_without_a_reading_nothing_is_printed(self):
+        # The same pass without the reading: hangs under 10 s and the stall lines themselves are no thread lines.
+        self.write(REAL_OTHERS)
+        self.assertEqual(ui_tests.stall_thread_lines(self.path), [])
+
+    def test_the_reading_names_the_waiting_main_thread_and_the_thread_it_waits_for(self):
+        real = real_lines()
+        self.assertTrue(real[0].startswith("UI_STALL_THREADS after 10.1 s of the stall from 01:40:01.0 UTC: 17 threads"))
+        self.assertEqual([line.split()[1] for line in real[1:]], [f"{n}/17" for n in range(1, 18)])
+        main = real[1]
+        self.assertIn("'main' qos user-interactive waiting", main)
+        self.assertIn("_pthread_mutex_firstfit_lock_slow", main)
+        self.assertIn("MainThreadStallP", main)
+        holder = [line for line in real if "'Albumist stall proof'" in line]
+        self.assertEqual(len(holder), 1)
+        self.assertIn("+[NSThread sleepForTimeInterval:]", holder[0])
+        self.assertTrue(all(len(line) <= 1000 for line in real))
+
+    def test_the_proofs_lines_are_no_runtime_warnings(self):
+        self.write(REAL_OTHERS + real_lines())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ui_tests.swiftui_warnings(self.path)
+        self.assertIn("UI_MAIN_STALL 12.5 s from 01:40:01.0 UTC in unmarked", out.getvalue())
+        self.assertNotIn("UI_STALL_THREAD", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

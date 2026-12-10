@@ -309,7 +309,7 @@ final class FrameUITests: XCTestCase {
         continueAfterFailure = true
         // The photo opened from its menu closes by a pull while the app is busy (Z118, `pullDownWhileBusy`).
         try? FileManager.default.removeItem(atPath: Self.pullRecord)
-        prepare("FrameUITests.test4", ["-AlbumistUITestBusyPull", "1", "-AlbumistUITestProgressLog", Self.pullRecord])
+        prepare("FrameUITests.test4", ["-AlbumistUITestBusyPull", "3", "-AlbumistUITestProgressLog", Self.pullRecord])
         longPressACard()
         longPressAnUnsortedPhoto()
         longPressWhileSelecting()

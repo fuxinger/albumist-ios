@@ -63,14 +63,38 @@ struct PullToCloseTests {
     }
 
     /// A lift where the pan last followed the finger (the usual case, and a flick lifted where it
-    /// last moved) keeps UIKit's way and smoothed speed: the own speed of such a lift could read 0.
-    @Test func aLiftThePanFollowedKeepsUIKitsWayAndSpeed() {
+    /// last moved) keeps UIKit's smoothed speed and its way sideways: the own speed of such a lift
+    /// could read 0. Down counts the farther of the two ways.
+    @Test func aLiftThePanFollowedKeepsUIKitsSpeed() {
         let own = PullLift(x: 1, y: 62, unfollowed: 2, speed: 0)
         let lift = PullToClose.atLift(uikit: (-3, 60), uikitSpeed: 900, own: own)
-        #expect(lift.down == 60 && lift.sideways == 3 && lift.speed == 900)
+        #expect(lift.down == 62 && lift.sideways == 3 && lift.speed == 900)
         #expect(PullToClose.closes(down: lift.down, sideways: lift.sideways, speed: lift.speed))
+        // UIKit's way when it is the farther one (its view's points), and without a reading.
+        let farther = PullToClose.atLift(uikit: (0, 140), uikitSpeed: 300, own: PullLift(x: 0, y: 115, unfollowed: 0, speed: nil))
+        #expect(farther.down == 140 && farther.speed == 300)
         let unread = PullToClose.atLift(uikit: (0, -20), uikitSpeed: -300, own: nil)
         #expect(unread.down == 0 && unread.sideways == 0 && unread.speed == -300)
+    }
+
+    /// Mac proof 48483943069 (main thread held 1 s as the pull began): UIKit asked and began at
+    /// 0,0 and ended at 0,105, following every move, while the finger had gone 115 pt from where
+    /// it touched; UIKit's way missed the first 10 pt, which the lead cannot see when UIKit asks
+    /// at 0,0. The finger's own way counts: a pull of 105 pt that UIKit counted as 95 closes, and
+    /// so does a flick of 45 pt that UIKit counted as 35.
+    @Test func aWayUIKitBeganLateCountsHowFarTheFingerWent() {
+        let proof = PullToClose.atLift(uikit: (0, 105), uikitSpeed: 204, own: PullLift(x: 0, y: 115, unfollowed: 0, speed: nil))
+        #expect(proof.down == 115 && proof.sideways == 0 && proof.speed == 204)
+        let calm = PullToClose.atLift(uikit: (0, 95), uikitSpeed: 150, own: PullLift(x: 0, y: 105, unfollowed: 0, speed: 0))
+        #expect(PullToClose.closes(down: calm.down, sideways: calm.sideways, speed: calm.speed))
+        #expect(!PullToClose.closes(down: 95, sideways: 0, speed: 150))
+        let flick = PullToClose.atLift(uikit: (0, 35), uikitSpeed: 900, own: PullLift(x: 0, y: 45, unfollowed: 1, speed: 0))
+        #expect(flick.down == 45 && flick.speed == 900)
+        #expect(PullToClose.closes(down: flick.down, sideways: flick.sideways, speed: flick.speed))
+        #expect(!PullToClose.closes(down: 35, sideways: 0, speed: 900))
+        // A pull that stays short stays short: 90 pt of the finger's own way springs back.
+        let short = PullToClose.atLift(uikit: (0, 80), uikitSpeed: 100, own: PullLift(x: 0, y: 90, unfollowed: 0, speed: 0))
+        #expect(!PullToClose.closes(down: short.down, sideways: short.sideways, speed: short.speed))
     }
 
     /// A finger pushed back up while the pan did not follow springs back: its own last speed is up,

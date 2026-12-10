@@ -34,7 +34,7 @@ public enum PullToClose {
     }
 
     /// Within this many points of where the pan last followed the finger, the finger lifted where
-    /// UIKit last saw it: UIKit's way and its smoothed speed count (`atLift`).
+    /// UIKit last saw it: UIKit's smoothed speed counts (`atLift`).
     public static let followedWithin: Double = 4
     /// The lift's own speed is taken over at least this long before the lift (seconds; `liftSpeed`).
     public static let speedSpan: Double = 0.05
@@ -45,9 +45,16 @@ public enum PullToClose {
     /// 115 pt and rested 0.3 s (UI run 48431996662; 4.12.: 96 of the 115 pt, UI run 47361529544).
     /// The touch that lifted knows where it lifted: when that is more than `followedWithin` from
     /// where the pan last followed it, its own way since it touched and its own last speed count.
-    /// Otherwise, and without a reading of the lift, UIKit's way and speed, as before.
+    /// Otherwise UIKit's speed and way sideways count, and the farther of the two ways down: UIKit's
+    /// way misses the first points the finger moved when UIKit asks before it saw a move, which the
+    /// lead cannot see (Mac proof 48483943069, main thread held 1 s as the pull began: asked and
+    /// began at 0,0, ended at 0,105 with nothing unfollowed, while the finger lifted at 115).
+    /// Without a reading of the lift, UIKit's way and speed, as before.
     public static func atLift(uikit: (x: Double, y: Double), uikitSpeed: Double, own: PullLift?) -> PullEnd {
-        guard let own, own.unfollowed > followedWithin else { return PullEnd(down: max(uikit.y, 0), sideways: abs(uikit.x), speed: uikitSpeed) }
+        guard let own else { return PullEnd(down: max(uikit.y, 0), sideways: abs(uikit.x), speed: uikitSpeed) }
+        guard own.unfollowed > followedWithin else {
+            return PullEnd(down: max(uikit.y, own.y, 0), sideways: abs(uikit.x), speed: uikitSpeed)
+        }
         return PullEnd(down: max(own.y, 0), sideways: abs(own.x), speed: own.speed ?? uikitSpeed)
     }
 

@@ -147,9 +147,11 @@ extension FrameUITests {
     static var pullRecord: String { NSTemporaryDirectory() + "frame-pull-record.txt" }
 
     /// Z118: a calm pull of 115 pt that rests 0.3 s before it lifts closes the photo, also when the
-    /// app's main thread is busy for a second as the pull begins (`-AlbumistUITestBusyPull 1` in
-    /// test4's launch), so the rest of the pull and the lift reach it together, as under Mac load
-    /// (UI run 48431996662: UIKit's pan ended at 0,50 at 232 pt/s). Prints what the app saw.
+    /// app's main thread is busy for 3 s as the pull begins (`-AlbumistUITestBusyPull 3` in test4's
+    /// launch), longer than the whole pull, so the rest of the pull and the lift reach it together,
+    /// as under Mac load (UI run 48431996662: UIKit's pan ended at 0,50 at 232 pt/s). Held 1 s
+    /// (Mac proof 48483943069), the lift came after the hold and UIKit followed every move, but its
+    /// way missed the first 10 pt (105 of 115). Prints what the app saw.
     func pullDownWhileBusy(_ close: XCUIElement) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         let pulledAt = Date()

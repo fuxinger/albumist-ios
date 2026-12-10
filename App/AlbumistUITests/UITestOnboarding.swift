@@ -129,8 +129,17 @@ enum UITestOnboarding {
         // by the welcome screen. Waiting 10 s for the welcome screen alone ran out in every test
         // that found the app onboarded: in CI test 1 runs in its own group, so flow tests 3-7
         // and the locked test came here each time (UI run 44630953220).
-        _ = UITestWait.holds(timeout: 10) {
-            welcome.exists || app.tabBars.firstMatch.exists || app.buttons["access.continue"].exists
+        let launched = Date()
+        let first = { welcome.exists || app.tabBars.firstMatch.exists || app.buttons["access.continue"].exists }
+        let loading = { app.activityIndicators["Albumist wird geladen"].exists || app.activityIndicators["Loading Albumist"].exists }
+        _ = UITestWait.holds(timeout: 10, first)
+        // A load waiting off the main thread lets XCTest's launch return early: in Mac proof 48483946464 (Z12) the 10 s ran out,
+        // the onboarding was passed by, and the test failed 2 min later ("does not come to rest"). So it waits while loading, up to 120 s.
+        if !first(), loading() {
+            _ = UITestWait.holds(timeout: 110) { first() || !loading() }
+            _ = UITestWait.holds(timeout: 10, first)
+            let seconds = String(format: "%.1f", Date().timeIntervalSince(launched))
+            print("UI_TIMING \(test): the first screen after the launch \(seconds) s (still loading after 10 s)")
         }
         guard welcome.exists else {
             // The demo card is drawn in the same body as the start page's title (OverviewView, a

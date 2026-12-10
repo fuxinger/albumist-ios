@@ -329,7 +329,7 @@ public struct ProposalEngine: Sendable {
             drafts.append(Draft(trip: trip, name: placeLabel, key: key, country: country, places: places, formatter: formatter, path: path,
                                 title: renderTripTitle(placeLabel, country: country, places: places, trip: trip, formatter: formatter, precise: false)))
         }
-        // Two trips with the same title in the same folder ("Tegernsee, Juli 2025" twice) name
+        // Two trips with the same title in the same folder ("Mustersee, Juli 2025" twice) name
         // their days; the planner would refuse two new albums of the same name anyway.
         let clashes = Dictionary(grouping: drafts.indices) { drafts[$0].path + [drafts[$0].title] }.values.filter { $0.count > 1 }
         for group in clashes {
@@ -441,7 +441,7 @@ public struct ProposalEngine: Sendable {
         key?.level != .country || settings.places.includesCountries
     }
 
-    /// The album of a place visited on several trips: "Tegernsee", with when and how often, in
+    /// The album of a place visited on several trips: "Mustersee", with when and how often, in
     /// the folder of its country under "Reisen" (E30-23).
     private func collection(id: AlbumistID, name: String, key: PlaceKey?, members: [AssetID], facts: [AssetID: AssetFacts]) -> AlbumProposal {
         let assets = Set(members)
@@ -557,7 +557,7 @@ public struct ProposalEngine: Sendable {
     static let oneCountryShare = 0.8
 
     /// A town names a trip only when this share of its photos lies within `townRadiusMeters` of
-    /// the town (Fuchs' iPhone 30.11.2026: a round trip through Morocco was "Mirleft", the beach
+    /// the town (Fuchs' iPhone 30.11.2026: a round trip through Morocco was named after the beach
     /// town with most of its photos). A day out nearby (Rom and Tivoli, 30 km) stays the town's.
     static let townShare = 0.8
     static let townRadiusMeters = 50_000.0

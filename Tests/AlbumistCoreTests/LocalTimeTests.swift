@@ -306,7 +306,7 @@ struct LocalTimeTests {
             }
         }
         let takenOut = TripCorrections(excludedAssets: Set(lib.assets.prefix(30).map(\.id)))
-        let oftenThere = RecurringPlaceAnswers().answering(true, at: Fixture.Places.tegernsee, name: "Tegernsee", date: Fixture.date("2025-06-01"))
+        let oftenThere = RecurringPlaceAnswers().answering(true, at: Fixture.Places.lakeVillage, name: "Mustersee", date: Fixture.date("2025-06-01"))
         var found: [String: String] = [:]
         for zone in ["Europe/Berlin", "Pacific/Auckland"] {
             let detector = TripDetector(calendar: Self.calendar(zone))

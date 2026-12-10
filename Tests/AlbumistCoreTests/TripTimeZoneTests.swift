@@ -219,12 +219,12 @@ struct UnseenReturnTests {
         detector.detect(in: lib.assets).map { Set($0.geotaggedAssetIDs) }
     }
 
-    /// Parents in Augsburg on Saturday, the Tegernsee on Sunday: two day trips, not a weekend
+    /// Parents in Augsburg on Saturday, the lake on Sunday: two day trips, not a weekend
     /// trip (home lies on the way between them).
     @Test func saturdayAtTheParentsSundayAtTheLake() {
         let (lib, stays) = library([
             .init(start: "2025-06-14", days: 1, place: P.augsburg, perDay: 6, hour: 12),
-            .init(start: "2025-06-15", days: 1, place: P.tegernsee, perDay: 10, hour: 10),
+            .init(start: "2025-06-15", days: 1, place: P.lakeVillage, perDay: 10, hour: 10),
         ])
         #expect(trips(lib) == stays.map(Set.init))
     }

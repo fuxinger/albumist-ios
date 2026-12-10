@@ -2471,9 +2471,12 @@ final class AlbumistFlowUITests: XCTestCase {
     /// (Fortsetzen and Rückgängig: DeviceConditionUITests.test07.)
     func test5_InterruptedPlanCanBeLeftAndRetried() {
         continueAfterFailure = true
-        // The first change in Photos goes through at once, every later one waits 30 s, so the
-        // app is always closed half way.
-        prepare("test5", then: ["-AlbumistUITestSlowPlan"])
+        // The first change in Photos goes through at once, every later one waits until the app
+        // is ended (`-AlbumistUITestHoldPlan`, 900 s), so the app is always closed half way. With
+        // 30 s (`-AlbumistUITestSlowPlan`) the end came 43 s after the plan started on a Mac at
+        // load 333–494, the plan was done and no card came (UI run 48398130511). The relaunch
+        // below has no switch: "Fehlendes erneut versuchen" runs at full speed.
+        prepare("test5", then: ["-AlbumistUITestHoldPlan"])
         _ = waitStable("analysis idle before interruption", timeout: 120) { analysisIdle }
         // Something to apply: the selection of earlier runs, else the recommended ones, else a
         // new album of two photos. Tests 1c and 4 apply the recommended suggestions on this

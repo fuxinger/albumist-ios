@@ -1,0 +1,292 @@
+"""The hang gate from 10 s (A110, S-27, 10.12.2026): ui_tests.py gate_fail_ms, hang_report and
+quality_gates with .github/hang-gate.json in mode "fail" and fail_ms 10000. Every app hang from
+limit_ms (250 ms) on is still reported; only app hangs of fail_ms or more that are not in 'known'
+make a group red. Checked against saved real Mac output (rule of 30.11.2026, Befund Z26): the job-log
+lines of full UI runs, a night run and a Mac proof (fixtures/hang_gate/), green and red.
+Run: python3 -m unittest discover -s .github/scripts/tests -v
+"""
+import contextlib
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ui_tests  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hang_gate")
+PREFIX = "2026-12-10 07:58:01.123 F  Albumist[4321:9876] [app.albumist.ios:uitest] "
+# What ui_tests.hang_report printed for each place of Albumist's code (one line per place).
+HANG_APP = re.compile(r"^UI_HANG_APP (?P<group>\S+) (?P<count>\d+)x longest (?P<ms>\d+) ms \((?P<label>[^)]*)\) "
+                      r"in \[(?P<sections>.*?)\]: (?P<stack>.*)$")
+HANG_COUNT_APP = re.compile(r"^UI_HANG_COUNT (?P<group>\S+) app (?P<count>\d+)(?: \(longest (?P<ms>\d+) ms)?")
+
+
+def shipped_gate() -> dict:
+    with contextlib.redirect_stdout(io.StringIO()):
+        return ui_tests.load_gate(os.path.join(ROOT, ui_tests.GATE_FILE))
+
+
+def gate(mode="fail", fail_ms=None, known=()):
+    hangs = {"mode": mode, "limit_ms": 250, "known": list(known)}
+    if fail_ms is not None:
+        hangs["fail_ms"] = fail_ms
+    return {"hangs": hangs, "main_thread_checker": {"mode": "fail", "probe": True, "known": []}}
+
+
+def real_groups(name: str) -> dict[str, list[str]]:
+    """The app's UI_MAIN_HANG lines of each group, rebuilt from a saved job log: the system log of a pass is no
+    artifact, but the job log keeps one UI_HANG_APP line per place with its longest hang, sections and frames as the
+    app wrote them. So every place comes back as one line at its longest (the shorter hangs of a place with more
+    than one are left out: they are shorter still and change nothing here)."""
+    groups: dict[str, list[str]] = {}
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as fixture:
+        for line in fixture.read().splitlines():
+            match = HANG_APP.match(line)
+            if match:
+                groups.setdefault(match["group"], []).append(
+                    PREFIX + f"UI_MAIN_HANG {match['ms']} ms app in [{match['sections']}]: {match['stack']}")
+    return groups
+
+
+def longest_by_count_line(name: str) -> dict[str, int]:
+    """Each group's longest app hang as its UI_HANG_COUNT line says (the fixture holds every place)."""
+    longest = {}
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as fixture:
+        for line in fixture.read().splitlines():
+            match = HANG_COUNT_APP.match(line)
+            if match:
+                longest[match["group"]] = int(match["ms"] or 0)
+    return longest
+
+
+class Report:
+    """hang_report and quality_gates on lines written as the app writes them into a pass's system log."""
+
+    def __init__(self, lines: list[str]):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.log = os.path.join(self.tmp.name, "g-swiftui.txt")
+        self.summary = os.path.join(self.tmp.name, "summary.md")
+        with open(self.log, "w", encoding="utf-8") as f:
+            f.write("Filtering the log data using \"process == 'Albumist'\"\n" + "\n".join(lines) + "\n")
+
+    def hangs(self, name: str, settings: dict) -> tuple[tuple[int, int], str, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = ui_tests.hang_report(name, self.log, settings, summary=self.summary)
+        with open(self.summary, encoding="utf-8") as f:
+            return result, out.getvalue(), f.read()
+
+    def red(self, name: str, settings: dict) -> tuple[bool, str]:
+        out = io.StringIO()
+        old, env = ui_tests.MTC_DYLIB, dict(os.environ)
+        os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        try:
+            ui_tests.MTC_DYLIB = "/R/usr/lib/libMainThreadChecker.dylib"
+            with contextlib.redirect_stdout(out):
+                # No checker reports at all (an empty console): only the hangs can make the group red.
+                return ui_tests.quality_gates(name, self.log, "", settings), out.getvalue()
+        finally:
+            ui_tests.MTC_DYLIB = old
+            os.environ.clear()
+            os.environ.update(env)
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+class ShippedGateTests(unittest.TestCase):
+    def test_the_gate_fails_from_ten_seconds_and_lists_nothing(self):
+        with open(os.path.join(ROOT, ui_tests.GATE_FILE), encoding="utf-8") as f:
+            hangs = json.load(f)["hangs"]
+        self.assertEqual(hangs["mode"], "fail")
+        self.assertEqual(hangs["limit_ms"], 250)
+        # The project's limit: no screen stands still over 10 seconds while work goes on.
+        self.assertIs(type(hangs["fail_ms"]), int)
+        self.assertEqual(hangs["fail_ms"], 10000)
+        self.assertEqual(ui_tests.gate_fail_ms(hangs), 10000)
+        # Z158 is not listed on purpose (A110 plan, 10.12.2026): when it comes again it is red.
+        self.assertEqual(hangs["known"], [])
+
+    def test_the_shipped_comment_names_the_baseline_and_what_a_red_means(self):
+        with open(os.path.join(ROOT, ui_tests.GATE_FILE), encoding="utf-8") as f:
+            comment = " ".join(json.load(f)["_comment"])
+        for text in ("fail_ms", "48497961201", "48468407347", "Z158", "UI_STALL_THREADS", "UI_HANG_GATE"):
+            self.assertIn(text, comment)
+
+
+class FailMsTests(unittest.TestCase):
+    def fail_ms(self, value):
+        settings = {"limit_ms": 250} if value is None else {"limit_ms": 250, "fail_ms": value}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            return ui_tests.gate_fail_ms(settings), out.getvalue()
+
+    def test_without_fail_ms_every_reported_hang_counts_as_before(self):
+        self.assertEqual(self.fail_ms(None), (250, ""))
+
+    def test_a_whole_number_of_ms_is_taken_never_below_the_reporting_limit(self):
+        self.assertEqual(self.fail_ms(10000), (10000, ""))
+        self.assertEqual(self.fail_ms(100), (250, ""))
+
+    def test_anything_else_counts_from_the_reporting_limit_with_a_warning(self):
+        # A typo must not make the gate weaker: the strictest limit, said in the log.
+        for value in ("10000", "10 s", 10000.5, 0, -1, True, [10000]):
+            limit, out = self.fail_ms(value)
+            self.assertEqual(limit, 250, value)
+            self.assertIn("::warning::.github/hang-gate.json: fail_ms", out)
+
+
+class ThresholdTests(unittest.TestCase):
+    """Made-up lines around the limit; the real ones are below (RealMacOutputTests)."""
+
+    LINES = [PREFIX + "UI_MAIN_HANG 9949 ms app in [unmarked]: Albumist.debug.dylib Just.under()",
+             PREFIX + "UI_MAIN_HANG 9950 ms app in [plan review]: Albumist.debug.dylib Just.at()",
+             PREFIX + "UI_MAIN_HANG 12541 ms app in [unmarked]: Albumist.debug.dylib Long.stall()",
+             PREFIX + "UI_MAIN_HANG 3100 ms app in [unmarked]: Albumist.debug.dylib Long.stall()",
+             PREFIX + "UI_MAIN_HANG 905 ms app in [overview body]: Albumist.debug.dylib Short.work()",
+             # Not Albumist's own code: never counted, however long (flow-full of 48497961201 had a system hang of
+             # 15,559 ms, XCTest's screen readings and the start have their own kinds).
+             PREFIX + "UI_MAIN_HANG 15559 ms system in [unmarked]: UIKitCore x | libdispatch.dylib y",
+             PREFIX + "UI_MAIN_HANG 30000 ms test in [unmarked]: XCTAutomationSupport x | Albumist.debug.dylib V.body",
+             PREFIX + "UI_MAIN_HANG 20000 ms start in [unmarked]: libsystem_kernel.dylib mach_msg2_trap",
+             PREFIX + "UI_MAIN_HANG 25000 ms starved in [unmarked]: Albumist.debug.dylib V.body",
+             PREFIX + "UI_MAIN_HANG 11000 ms inactive in [unmarked]: Albumist.debug.dylib V.body"]
+
+    def setUp(self):
+        self.report = Report(self.LINES)
+
+    def tearDown(self):
+        self.report.close()
+
+    def test_app_hangs_count_from_fail_ms_less_the_watch_tick(self):
+        # The watch measures a wait up to 50 ms short (MAIN_HANG_SLACK_MS), so 9,950 ms counts and 9,949 ms does not.
+        (new, total), out, summary = self.report.hangs("g", gate(fail_ms=10000))
+        self.assertEqual((new, total), (2, 5))
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 2 new, 0 known (longest app hang 12541 ms)", out)
+        self.assertIn("UI_HANG_APP g 2x longest 12541 ms (new, 1x 10000 ms or more) in [unmarked]: "
+                      "Albumist.debug.dylib Long.stall()", out)
+        self.assertIn("UI_HANG_APP g 1x longest 9950 ms (new, 1x 10000 ms or more) in [plan review]", out)
+        self.assertIn("UI_HANG_APP g 1x longest 9949 ms (new, under 10000 ms) in [unmarked]", out)
+        self.assertIn("UI_HANG_APP g 1x longest 905 ms (new, under 10000 ms)", out)
+        self.assertIn("::error title=UI g hangs::2 hang(s) of 10000 ms or more in Albumist's own code, not in 'known'", out)
+        # Every kind is still counted as before; only app hangs can count for the gate.
+        self.assertIn("UI_HANG_COUNT g app 5 (longest 12541 ms", out)
+        self.assertIn("UI_HANG_COUNT g system 1 (longest 15559 ms", out)
+        self.assertIn("app hangs count from 10000 ms", summary)
+        self.assertIn("| 2 | 12541 ms | new, 1x 10000 ms or more |", summary)
+
+    def test_red_only_in_fail_mode_and_only_from_fail_ms(self):
+        self.assertEqual(self.report.red("g", gate(fail_ms=10000))[0], True)
+        self.assertIn("UI_QUALITY_GATE g red (hangs 2, Main Thread Checker 0)", self.report.red("g", gate(fail_ms=10000))[1])
+        self.assertEqual(self.report.red("g", gate(fail_ms=13000))[0], False)
+        self.assertEqual(self.report.red("g", gate(mode="report", fail_ms=10000))[0], False)
+
+    def test_report_mode_warns_about_what_would_count(self):
+        (new, _), out, _ = self.report.hangs("g", gate(mode="report", fail_ms=10000))
+        self.assertEqual(new, 2)
+        self.assertIn("::warning title=UI g hangs::2 hang(s) of 10000 ms or more in Albumist's own code (report only", out)
+        self.assertNotIn("::error", out)
+
+    def test_shorter_hangs_alone_are_a_warning_never_red(self):
+        (new, total), out, _ = self.report.hangs("g", gate(fail_ms=13000))
+        self.assertEqual((new, total), (0, 5))
+        self.assertIn("::warning title=UI g hangs::5 hang(s) of 250 ms or more in Albumist's own code "
+                      "(reported only, under the gate's 13000 ms", out)
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 13000 ms: 0 new, 0 known (longest app hang 12541 ms)", out)
+        self.assertNotIn("::error", out)
+
+    def test_a_known_place_counts_as_known_not_new(self):
+        (new, _), out, _ = self.report.hangs("g", gate(fail_ms=10000, known=[{"stack": "Long.stall()", "why": "Z999"}]))
+        self.assertEqual(new, 1)
+        self.assertIn("(known: Z999)", out)
+        self.assertIn("1 new, 1 known", out)
+
+    def test_without_fail_ms_the_gate_counts_from_limit_ms_as_before(self):
+        (new, total), out, _ = self.report.hangs("g", gate())
+        self.assertEqual((new, total), (5, 5))
+        self.assertIn("UI_HANG_APP g 1x longest 905 ms (new) in [overview body]", out)
+        self.assertIn("counts from 250 ms: 5 new", out)
+
+    def test_no_hang_at_all(self):
+        empty = Report([])
+        try:
+            (new, total), out, _ = empty.hangs("g", gate(fail_ms=10000))
+        finally:
+            empty.close()
+        self.assertEqual((new, total), (0, 0))
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 0 new, 0 known (no app hang)", out)
+        self.assertNotIn("::warning", out)
+        self.assertNotIn("::error", out)
+
+
+class RealMacOutputTests(unittest.TestCase):
+    """The shipped gate on what real UI runs on GitHub's Macs reported (fixtures/hang_gate/, rule of 30.11.2026)."""
+
+    GREEN = ("green-pr115-full-48497961201.txt", "green-night-48473046176.txt", "green-flow-full-48337978925.txt")
+
+    def check(self, name: str) -> dict[str, tuple[int, int, bool]]:
+        groups = real_groups(name)
+        self.assertTrue(groups, name)
+        # The fixture holds every place: its longest is the group's longest app hang.
+        longest = longest_by_count_line(name)
+        found = {}
+        for group, lines in groups.items():
+            self.assertEqual(max(int(line.split("UI_MAIN_HANG ", 1)[1].split(" ", 1)[0]) for line in lines),
+                             longest[group], (name, group))
+            report = Report(lines)
+            try:
+                (new, total), _, _ = report.hangs(group, shipped_gate())
+                red, out = report.red(group, shipped_gate())
+            finally:
+                report.close()
+            found[group] = (new, total, red)
+            self.assertEqual(red, "UI_QUALITY_GATE" in out)
+        return found
+
+    def test_the_baseline_runs_stay_green(self):
+        # Full UI run of #115 (longest app hang 3.1 s), the night of 10.12. (5.8 s) and flow-full of #107 on a heavily
+        # loaded Mac (8.1 s, the longest app hang without a real stall): many app hangs, none of 10 s.
+        for name in self.GREEN:
+            for group, (new, total, red) in self.check(name).items():
+                self.assertGreater(total, 0, (name, group))
+                self.assertEqual((new, red), (0, False), (name, group))
+        self.assertEqual(sorted(self.check(self.GREEN[0])), ["contrast", "device", "flow-full", "flow-other"])
+
+    def test_the_same_runs_were_red_from_250_ms(self):
+        # Why the gate needs fail_ms (plan 9.12.): with "fail" from limit_ms every one of them would be red.
+        for name in self.GREEN:
+            for group, lines in real_groups(name).items():
+                report = Report(lines)
+                try:
+                    self.assertTrue(report.red(group, gate())[0], (name, group))
+                finally:
+                    report.close()
+
+    def test_z158_makes_the_device_group_red(self):
+        # 53 minutes in AnalysisText.finish (job 148428345360): the only one of the group's places that counts.
+        found = self.check("red-z158-device-148428345360.txt")
+        self.assertEqual(found, {"device": (1, len(real_groups("red-z158-device-148428345360.txt")["device"]), True)})
+        report = Report(real_groups("red-z158-device-148428345360.txt")["device"])
+        try:
+            _, out, _ = report.hangs("device", shipped_gate())
+        finally:
+            report.close()
+        self.assertIn("UI_HANG_APP device 1x longest 3196980 ms (new, 1x 10000 ms or more) in [unmarked]: Foundation "
+                      "type metadata accessor for Foundation.Date.FormatStyle.Symbol.Month | Albumist.debug.dylib static "
+                      "Albumist.AnalysisText.finish(", out)
+        self.assertIn("UI_HANG_GATE device mode fail, counts from 10000 ms: 1 new, 0 known (longest app hang 3196980 ms)",
+                      out)
+
+    def test_the_deliberate_stall_of_the_mac_proof_is_red(self):
+        # stall_proof (mac-proof.yml): the main thread waits 12 s for a lock another thread holds; 12,541 ms measured.
+        found = self.check("red-stall-proof-48447656250.txt")
+        self.assertEqual(found, {"proof": (1, 4, True)})
+
+
+if __name__ == "__main__":
+    unittest.main()

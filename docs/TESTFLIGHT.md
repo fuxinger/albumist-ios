@@ -1363,6 +1363,45 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
+## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
+
+Der Hänger-Wächter der UI-Läufe (Fuchs 16.11.2026, „Hänger-Wächter 250 ms“) meldet seit dem 21.11. jeden Stillstand
+des Hauptfadens der App ab 250 ms. Seit A110 macht ein Stillstand im eigenen Code der App ab 10 Sekunden seine Gruppe
+rot: Das ist die Grenze aus den Projektvorgaben („Keine Anzeige steht über 10 Sekunden still, solange gearbeitet
+wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und trotzdem bestand jeder Test der Gruppe.
+
+- **Wo:** in jeder Gruppe, die `ui_tests.py run` startet (volle Läufe, Rauchtest, Nacht, Härtetest, TestFlight,
+  Mac-Beweis „ui“), nach dem letzten Durchgang (`quality_gates`). Einstellungen in `.github/hang-gate.json`:
+  `hangs.mode` „fail“, `limit_ms` 250 (ab da gemeldet), `fail_ms` 10000 (ab da gezählt). Wie bei `limit_ms` zählt ein
+  Stillstand ab 50 ms darunter, weil der Wächter bis zu einem Takt zu kurz misst.
+- **Was zählt:** nur die Art `app` (eigener Code auf dem Stapel, `HangKind`), nicht in `known`. XCTests eigenes
+  Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
+  Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
+  vollen Lauf von #115 ein Stillstand `system` von 15,6 s).
+- **Was im Log steht:** wie bisher `UI_HANG_COUNT` je Art und `UI_HANG_APP` je Stelle, jetzt mit „new, 1x 10000 ms or
+  more“ (zählt) oder „new, under 10000 ms“ (nur gemeldet); dazu je Gruppe eine Zeile `UI_HANG_GATE <Gruppe> mode fail,
+  counts from 10000 ms: <neu> new, <bekannt> known (longest app hang … ms)`. Rot heißt: `::error` „hang(s) of 10000 ms or
+  more“ und `UI_QUALITY_GATE <Gruppe> red`; das Urteil zählt die Gruppe rot, „nur melden“ deckt das nie
+  (Abschnitt „Nur melden, gezählt“). Ein fehlerhafter Wert von `fail_ms` zählt ab 250 ms (mit Warnung), nie milder.
+- **Grundlinie:** kein App-Stillstand ab 10 s in den vollen Läufen 48468407347 (#114) und 48497961201 (#115, je Gruppe
+  höchstens 1,7 bis 3,5 s), in der Nacht 48473046176 (large-library, 5,8 s) und in den Härtetests vom 4. bis 9.12.
+  (10.000 und 50.000 Fotos, höchstens 4,8 s); der längste davor 8,1 s (flow-full in 48337978925 auf einem stark
+  belasteten Mac). Der dritte volle Lauf der Grundlinie ist der Lauf des Tor-PRs selbst. Die Tests
+  (`.github/scripts/tests/test_hang_gate.py`) prüfen das Tor gegen diese echten Mac-Zeilen: grün für die Grundlinie,
+  rot für Z158 (3.196.980 ms) und den gewollten Stillstand des Mac-Beweises (`stall_proof`, 12.541 ms).
+- **Ist eine Gruppe rot:** die Zeilen `UI_STALL_THREADS` und `UI_STALL_THREAD` desselben Durchgangs lesen (seit #114
+  liest die App nach 10 s Stillstand die Stapel aller Fäden). Wartet der Hauptfaden auf einen anderen Faden oder eine
+  Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
+  Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird
+  mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
+  er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
+  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test).
+- **Grenze:** Gezählt wird ein Stillstand, sobald er endet. Wird die App mitten im Stillstand beendet, fehlt seine
+  Zeile `UI_MAIN_HANG`; dann zeigen nur `UI_MAIN_STALL … has not answered for …` und meist ein roter Test den Fall.
+- **Stufe 2 (später, eigener Befund):** die häufigen kurzen Stellen beheben oder begründet eintragen und die Grenze
+  in Schritten senken, jeder Schritt mit drei vollen Läufen als Grundlinie und eigenem Tor-PR
+  (`sortly-review/bau-strecke/haenger-tor-plan-2026-12-09.md` auf dem Projektlaufwerk).
+
 ## Kurzbefund bei jedem roten Lauf (BAU-LISTE B2 #10, Fuchs 4.12.2026: „Ja 1 und 2 kann man machen“)
 
 Ein roter Lauf soll sich mit einem Abruf erklären, ohne dass jemand lange Logs liest (das kostet Limit).

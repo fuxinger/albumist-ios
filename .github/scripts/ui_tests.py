@@ -2256,15 +2256,35 @@ def parse_hangs(text: str, limit_ms: int) -> list[dict]:
     return hangs
 
 
+def gate_fail_ms(settings: dict) -> int:
+    """From how many ms an app hang counts for the gate (A110, 10.12.2026): the gate's 'fail_ms',
+    never below 'limit_ms'. Without it every reported app hang counts (as before A110). A value
+    that is no whole number of ms counts from 'limit_ms' too, with a warning: a typo must not make
+    the gate weaker (test_quality_gates.py checks the shipped file)."""
+    limit = int(settings["limit_ms"])
+    value = settings.get("fail_ms")
+    if value is None:
+        return limit
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        print(f"::warning::{GATE_FILE}: fail_ms {value!r} is no whole number of ms: hangs count from {limit} ms",
+              flush=True)
+        return limit
+    return max(value, limit)
+
+
 def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None) -> tuple[int, int]:
     """The group's hangs of 250 ms or more (UI_MAIN_HANG lines of the app, from the system log of
     every pass): UI_HANG_COUNT per kind, UI_HANG_APP per place of Albumist's code (count, longest,
-    sections), a table in the job summary. Returns (new app hangs, all app hangs); new = not in
-    the gate's 'known' list."""
+    sections), UI_HANG_GATE, a table in the job summary. Returns (new app hangs, all app hangs);
+    new = of the gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short,
+    as limit_ms) and not in the gate's 'known' list. Shorter app hangs are reported the same way,
+    but never count."""
     settings = gate["hangs"]
+    limit = int(settings["limit_ms"])
+    fail = gate_fail_ms(settings)
     try:
         with open(log_path, encoding="utf-8", errors="replace") as f:
-            hangs = parse_hangs(f.read(), int(settings["limit_ms"]) - MAIN_HANG_SLACK_MS)
+            hangs = parse_hangs(f.read(), limit - MAIN_HANG_SLACK_MS)
     except OSError:
         hangs = []
     kinds: dict[str, list[int]] = {}
@@ -2278,34 +2298,52 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     for hang in hangs:
         if hang["kind"] != "app":
             continue
-        place = places.setdefault(hang["stack"], {"count": 0, "longest": 0, "sections": set()})
+        place = places.setdefault(hang["stack"], {"count": 0, "counts": 0, "longest": 0, "sections": set()})
         place["count"] += 1
+        place["counts"] += 1 if hang["ms"] >= fail - MAIN_HANG_SLACK_MS else 0
         place["longest"] = max(place["longest"], hang["ms"])
         place["sections"].add(hang["sections"])
-    new = 0
+    new = known = shorter = 0
     rows = []
     for stack, place in sorted(places.items(), key=lambda kv: (-kv[1]["longest"], -kv[1]["count"])):
         entry = known_entry(settings["known"], stack)
         if entry is None:
-            new += place["count"]
-        label = f"known: {entry.get('why', '')}" if entry else "new"
+            new += place["counts"]
+            shorter += place["count"] - place["counts"]
+        else:
+            known += place["counts"]
+        if entry:
+            label = f"known: {entry.get('why', '')}"
+        elif fail == limit:
+            label = "new"
+        elif place["counts"]:
+            label = f"new, {place['counts']}x {fail} ms or more"
+        else:
+            label = f"new, under {fail} ms"
         print(f"UI_HANG_APP {name} {place['count']}x longest {place['longest']} ms ({label}) "
               f"in [{', '.join(sorted(place['sections']))}]: {stack}", flush=True)
         rows.append(f"| {place['count']} | {place['longest']} ms | {label} | "
                     f"{', '.join(sorted(place['sections']))} | `{stack.replace('|', '¦')}` |")
     total = len(kinds.get("app", []))
-    if total and settings["mode"] == "fail" and new:
-        print(f"::error title=UI {name} hangs::{new} hang(s) of {settings['limit_ms']} ms or more in Albumist's own "
-              "code (UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
+    longest = f"longest app hang {max(kinds['app'])} ms" if kinds.get("app") else "no app hang"
+    print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known ({longest})",
+          flush=True)
+    if settings["mode"] == "fail" and new:
+        print(f"::error title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own code, not in "
+              "'known' (UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
     elif new:
-        print(f"::warning title=UI {name} hangs::{new} hang(s) of {settings['limit_ms']} ms or more in Albumist's own "
+        print(f"::warning title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own "
               "code (report only; UI_HANG_APP lines)", flush=True)
+    elif shorter:
+        print(f"::warning title=UI {name} hangs::{shorter} hang(s) of {limit} ms or more in Albumist's own code "
+              f"(reported only, under the gate's {fail} ms; UI_HANG_APP lines)", flush=True)
     path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         counts = ", ".join(f"{k} {len(kinds.get(k, []))}" for k in HANG_KINDS)
         with open(path, "a", encoding="utf-8") as out:
-            out.write(f"\n**Hangs ≥ {settings['limit_ms']} ms ({name}, mode {settings['mode']}; measured up to "
-                      f"{MAIN_HANG_SLACK_MS} ms short, so counted from {settings['limit_ms'] - MAIN_HANG_SLACK_MS} ms):** {counts}\n")
+            out.write(f"\n**Hangs ≥ {limit} ms ({name}, mode {settings['mode']}, app hangs count from {fail} ms; "
+                      f"measured up to {MAIN_HANG_SLACK_MS} ms short, so counted from {limit - MAIN_HANG_SLACK_MS} ms):** "
+                      f"{counts}\n")
             if rows:
                 out.write("\n| Count | Longest | Status | Sections | Albumist frames |\n|---|---|---|---|---|\n")
                 out.write("\n".join(rows[:25]) + "\n")

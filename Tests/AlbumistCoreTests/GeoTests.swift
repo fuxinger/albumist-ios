@@ -96,7 +96,7 @@ struct GeoTests {
         var coords: [GeoCoordinate] = []
         for i in 0..<30 { coords.append(Fixture.jitter(Fixture.Places.munichHome, seed: i, meters: 80)) }
         for i in 0..<20 { coords.append(Fixture.jitter(Fixture.Places.rome, seed: i + 100, meters: 80)) }
-        coords.append(Fixture.Places.tegernsee)
+        coords.append(Fixture.Places.lakeVillage)
         let result = GeoClusterer(epsilonMeters: 100, minPoints: 4).cluster(coords)
         #expect(result.clusters.count == 2)
         #expect(result.clusters[0].memberIndices.count == 30)

@@ -100,7 +100,7 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
     /// Personal places and groups must be named by the user before an album is created (§4.3, §4.4).
     public var requiresUserName: Bool
     /// A place album: whether it is made of trips (`ProposalEngine.collection`: the place of
-    /// repeated trips or of routine visits, "Tegernsee") or of the photos taken at the place
+    /// repeated trips or of routine visits, "Mustersee") or of the photos taken at the place
     /// (`ProposalEngine.placeProposals`). Both lie in "Reisen" since 2.12.2026 (E30-23), so the
     /// folder no longer tells them apart. Nil for other suggestions and for place albums stored
     /// before (`isMadeOfTrips(legacyTripFolder:)`).

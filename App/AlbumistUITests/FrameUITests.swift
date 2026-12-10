@@ -24,10 +24,10 @@ final class FrameUITests: XCTestCase {
     }
 
     /// An onboarded demo library whose analysis is done (made here when no test before made
-    /// it), in German, with the start page at rest.
-    private func prepare(_ test: String) {
+    /// it), in German, with the start page at rest; `extra` for the launch.
+    private func prepare(_ test: String, _ extra: [String] = []) {
         // The analysed library (rebuild stage S4): these tests do not test the analysis.
-        launch([UITestOnboarding.analysedLibrary])
+        launch([UITestOnboarding.analysedLibrary] + extra)
         UITestOnboarding.completeIfNeeded(app, in: test)
         let idle = UITestWait.holds(timeout: 120) { UITestScreens.Analysis.isIdle(app) }
         print(idle ? "UI_STEP_OK \(test): start page at rest" : "UI_STEP_MISSING \(test): start page at rest")
@@ -307,7 +307,9 @@ final class FrameUITests: XCTestCase {
     /// Vorschlag entfernen", which asks first, as "Auswählen" does, and then takes it out.
     func test4_LongPressMenus() {
         continueAfterFailure = true
-        prepare("FrameUITests.test4")
+        // The photo opened from its menu closes by a pull while the app is busy (Z118, `pullDownWhileBusy`).
+        try? FileManager.default.removeItem(atPath: Self.pullRecord)
+        prepare("FrameUITests.test4", ["-AlbumistUITestBusyPull", "1", "-AlbumistUITestProgressLog", Self.pullRecord])
         longPressACard()
         longPressAnUnsortedPhoto()
         longPressWhileSelecting()

@@ -139,8 +139,29 @@ extension FrameUITests {
         guard tap(view, "Ansehen in the photo's menu") else { return }
         let close = app.buttons["viewer.close"]
         guard UITestWait.appears(close, "the photo opened from its menu", timeout: 10) else { return }
-        close.tap()
-        UITestWait.disappears(close, "the photo closed again", timeout: 10)
+        pullDownWhileBusy(close)
+    }
+
+    /// The app's record of test4's launch (`-AlbumistUITestProgressLog`): in the runner's temporary
+    /// folder, which the simulator's app reaches on the Mac.
+    static var pullRecord: String { NSTemporaryDirectory() + "frame-pull-record.txt" }
+
+    /// Z118: a calm pull of 115 pt that rests 0.3 s before it lifts closes the photo, also when the
+    /// app's main thread is busy for a second as the pull begins (`-AlbumistUITestBusyPull 1` in
+    /// test4's launch), so the rest of the pull and the lift reach it together, as under Mac load
+    /// (UI run 48431996662: UIKit's pan ended at 0,50 at 232 pt/s). Prints what the app saw.
+    func pullDownWhileBusy(_ close: XCUIElement) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let pulledAt = Date()
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 115)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        let closed = UITestWait.disappears(close, "a pull of 115 pt while the app is busy closes the photo", timeout: 10)
+        let marks = UITestAppRecord.marks(at: Self.pullRecord, since: pulledAt.addingTimeInterval(-2), prefix: "viewer gesture pull") ?? []
+        if marks.isEmpty { print("UI_FACT busy pull: the app recorded nothing of the pull at \(Self.pullRecord)") }
+        for mark in marks {
+            print("UI_FACT busy pull: the app saw '\(mark.text)' at " + String(format: "%+.2f", mark.time - pulledAt.timeIntervalSince1970) + " s")
+        }
+        if !closed, close.exists { close.tap() }
     }
 
     /// While "Auswählen" a long press is a tap: it ticks the photo, and no menu opens and

@@ -33,11 +33,76 @@ public enum PullToClose {
         (asked.x - atBegin.x, asked.y - atBegin.y)
     }
 
+    /// Within this many points of where the pan last followed the finger, the finger lifted where
+    /// UIKit last saw it: UIKit's way and its smoothed speed count (`atLift`).
+    public static let followedWithin: Double = 4
+    /// The lift's own speed is taken over at least this long before the lift (seconds; `liftSpeed`).
+    public static let speedSpan: Double = 0.05
+
+    /// What the pull counts when the finger lifts (Z118): down, sideways (never negative) and the
+    /// downward speed. UIKit's pan can end on a lift that reached the app together with moves the
+    /// pan never followed: under Mac load it ended at 0,50 at 232 pt/s, while the finger had pulled
+    /// 115 pt and rested 0.3 s (UI run 48431996662; 4.12.: 96 of the 115 pt, UI run 47361529544).
+    /// The touch that lifted knows where it lifted: when that is more than `followedWithin` from
+    /// where the pan last followed it, its own way since it touched and its own last speed count.
+    /// Otherwise, and without a reading of the lift, UIKit's way and speed, as before.
+    public static func atLift(uikit: (x: Double, y: Double), uikitSpeed: Double, own: PullLift?) -> PullEnd {
+        guard let own, own.unfollowed > followedWithin else { return PullEnd(down: max(uikit.y, 0), sideways: abs(uikit.x), speed: uikitSpeed) }
+        return PullEnd(down: max(own.y, 0), sideways: abs(own.x), speed: own.speed ?? uikitSpeed)
+    }
+
+    /// The downward speed at the lift from the finger's own samples (`y` down since it touched,
+    /// `time` in seconds), the lift last (UIKit's coalesced touches, Z118): from the latest sample
+    /// at least `speedSpan` before the lift, else from the first one. A finger that rested before
+    /// lifting has the speed 0. Nil with fewer than two samples or no time between them.
+    public static func liftSpeed(samples: [(y: Double, time: Double)]) -> Double? {
+        guard let lift = samples.last, samples.count >= 2 else { return nil }
+        let earlier = samples.dropLast()
+        let from = earlier.last { lift.time - $0.time >= speedSpan } ?? earlier[earlier.startIndex]
+        let span = lift.time - from.time
+        guard span > 0 else { return nil }
+        return (lift.y - from.y) / span
+    }
+
     /// Whether the pull closes. `down` is the distance down (never below 0), `sideways` the
     /// distance sideways (never negative), `speed` the downward speed at the lift (negative is
     /// up). A pull more sideways than down was a swipe to the next photo and never closes.
     public static func closes(down: Double, sideways: Double, speed: Double) -> Bool {
         guard down > sideways, speed > -backUpSpeed else { return false }
         return down >= distance || (down >= flickDistance && speed >= flickSpeed)
+    }
+}
+
+/// The finger at the lift, as the pull's own pan read it from the touch that lifted (Z118).
+public struct PullLift: Equatable, Sendable {
+    /// From where the finger touched to where it lifted, in points (down is positive).
+    public var x: Double
+    public var y: Double
+    /// How far it lifted from where the pan last followed it (its last move before the lift).
+    public var unfollowed: Double
+    /// Its downward speed over its last samples (`PullToClose.liftSpeed`), nil without any.
+    public var speed: Double?
+
+    public init(x: Double, y: Double, unfollowed: Double, speed: Double?) {
+        self.x = x
+        self.y = y
+        self.unfollowed = unfollowed
+        self.speed = speed
+    }
+}
+
+/// A pull as it decides when the finger lifts (`PullToClose.atLift`, then `closes`).
+public struct PullEnd: Equatable, Sendable {
+    /// The distance down, never below 0.
+    public var down: Double
+    /// The distance sideways, never negative.
+    public var sideways: Double
+    /// The downward speed (points per second, negative is up).
+    public var speed: Double
+
+    public init(down: Double, sideways: Double, speed: Double) {
+        self.down = down
+        self.sideways = sideways
+        self.speed = speed
     }
 }

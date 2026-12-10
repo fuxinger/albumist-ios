@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -58,6 +59,52 @@ class StallThreadLines(unittest.TestCase):
             ui_tests.swiftui_warnings(self.path)
         self.assertIn("UI_FACT something else", out.getvalue())
         self.assertNotIn("UI_STALL_THREAD", out.getvalue())
+
+
+class EchoWhileThePassRuns(unittest.TestCase):
+    """Z67 (10.12.2026): a pass whose Mac is lost never ends; what it echoed before stays in the job log."""
+
+    def setUp(self):
+        self.path = os.path.join(tempfile.mkdtemp(), "device-swiftui.txt")
+        self.seen: list[str] = []
+        self.echo = ui_tests.StallThreadEcho(self.path, out=self.seen.append)
+
+    def append(self, text: str):
+        with open(self.path, "a", encoding="utf-8") as log:
+            log.write(text)
+
+    def test_complete_lines_are_echoed_at_once_and_only_once(self):
+        self.echo.check()  # no log yet
+        self.append(PREFIX + HEAD + "\n" + PREFIX + MAIN + "\n" + PREFIX + OTHER)
+        self.echo.check()
+        self.assertEqual(self.seen, [HEAD, MAIN])  # the third line has no end yet
+        self.append("\n" + PREFIX + "UI_FACT something else\n")
+        self.echo.check()
+        self.echo.check()
+        self.assertEqual(self.seen, [HEAD, MAIN, OTHER])
+
+    def test_the_last_look_takes_a_line_without_its_end_and_counts_what_is_over(self):
+        self.append("".join(PREFIX + MAIN.replace("1/2", f"{n}/201") + "\n" for n in range(1, 202)))
+        self.echo.check()
+        self.assertEqual(len(self.seen), ui_tests.STALL_THREAD_LINES)
+        self.append(PREFIX + OTHER)
+        self.echo.check(last=True)
+        self.assertEqual(self.seen[-1], "UI_STALL_THREAD ... 2 more in device-swiftui.txt")
+        self.assertEqual(len(self.seen), ui_tests.STALL_THREAD_LINES + 1)
+
+    def test_the_thread_echoes_until_it_is_stopped(self):
+        echo = ui_tests.StallThreadEcho(self.path, interval=0.01, out=self.seen.append)
+        echo.start()
+        self.append(PREFIX + HEAD + "\n")
+        for _ in range(500):
+            if self.seen:
+                break
+            threading.Event().wait(0.01)
+        self.assertEqual(self.seen, [HEAD])
+        self.append(PREFIX + MAIN)  # the pass ends before the line does
+        echo.stop()
+        self.assertFalse(echo.is_alive())
+        self.assertEqual(self.seen, [HEAD, MAIN])
 
 
 # Mac proof 48447656250 (10.12.2026, PR #114, products of UI run 48444519357): with stall_proof the main thread waited

@@ -1600,24 +1600,70 @@ class HostGrants(threading.Thread):
 # (an empty call graph with and without sudo, Mac proofs 48411928218 and 48432122568), so the app's hang watch reads
 # every thread itself once its main thread has not answered for 10 s, and once more from 150 s on
 # (MainThreadWatch+Threads.swift; StallThreads in the core): "UI_STALL_THREADS ..." and one "UI_STALL_THREAD ..."
-# line per thread in the pass's live system log, printed after the pass.
+# line per thread in the pass's live system log, echoed into the job log while the pass runs (StallThreadEcho).
 STALL_THREAD = re.compile(r"\[app\.albumist\.ios:uitest\] (UI_STALL_THREADS? .*?)\s*$")
 STALL_THREAD_LINES = 200
 
 
+class StallThreadEcho(threading.Thread):
+    """During a pass: the app's UI_STALL_THREADS and UI_STALL_THREAD lines from the pass's live system log
+    (`<name>-swiftui.txt`, compact style: "<date> <time> F  Albumist[<pid>:<tid>] [app.albumist.ios:uitest] <line>"),
+    from byte `offset` (where the file ended when the pass began) on, echoed into the job log every `interval` s, at
+    most STALL_THREAD_LINES (three readings of a few dozen threads). As they come, not after the pass: a pass that never
+    ends keeps them too (Z67, 10.12.2026: the device group of PR #114 lost its Mac after 65 min in "Run UI tests", with
+    no log and no artifact; lines printed after the pass would have gone with it). `stop` takes a last look."""
+
+    def __init__(self, path: str, offset: int = 0, interval: float = 5, out=None):
+        super().__init__(daemon=True)
+        self.path, self.offset, self.interval = path, offset, interval
+        self.out = out or (lambda line: print(line, flush=True))
+        self.stopped = threading.Event()
+        # Guards the reading (offset, tail): the last look in `stop` may come while the thread still reads.
+        self.reading = threading.Lock()
+        self.tail = b""
+        self.echoed = 0
+        self.more = 0
+
+    def check(self, last: bool = False) -> None:
+        """Echoes the lines completed since the last look; `last`: the pass has ended, so a line without its line end is
+        whole too, and the lines over the limit are counted in one line."""
+        with self.reading:
+            try:
+                with open(self.path, "rb") as log:
+                    log.seek(self.offset)
+                    chunk = log.read()
+                    self.offset = log.tell()
+            except OSError:
+                chunk = b""
+            complete, _, self.tail = (self.tail + chunk).rpartition(b"\n")
+            if last:
+                complete, self.tail = complete + b"\n" + self.tail, b""
+            for found in map(STALL_THREAD.search, complete.decode("utf-8", errors="replace").splitlines()):
+                if not found:
+                    continue
+                if self.echoed < STALL_THREAD_LINES:
+                    self.out(found.group(1))
+                    self.echoed += 1
+                else:
+                    self.more += 1
+            if last and self.more:
+                self.out(f"UI_STALL_THREAD ... {self.more} more in {os.path.basename(self.path)}")
+                self.more = 0
+
+    def run(self) -> None:
+        while not self.stopped.wait(self.interval):
+            self.check()
+
+    def stop(self) -> None:
+        self.stopped.set()
+        self.join(timeout=30)
+        self.check(last=True)
+
+
 def stall_thread_lines(path: str, offset: int = 0) -> list[str]:
-    """The app's UI_STALL_THREADS and UI_STALL_THREAD lines in the pass's live system log (`<name>-swiftui.txt`,
-    compact style: "<date> <time> F  Albumist[<pid>:<tid>] [app.albumist.ios:uitest] <line>") from byte `offset`
-    (where the file ended when the pass began) on, at most STALL_THREAD_LINES (three readings of a few dozen threads)."""
-    try:
-        with open(path, "rb") as log:
-            log.seek(offset)
-            text = log.read().decode("utf-8", errors="replace")
-    except OSError:
-        return []
-    lines = [found.group(1) for found in map(STALL_THREAD.search, text.splitlines()) if found]
-    if len(lines) > STALL_THREAD_LINES:
-        lines = lines[:STALL_THREAD_LINES] + [f"UI_STALL_THREAD ... {len(lines) - STALL_THREAD_LINES} more in {os.path.basename(path)}"]
+    """What StallThreadEcho echoes of the pass from byte `offset` on, read at once (its tests)."""
+    lines: list[str] = []
+    StallThreadEcho(path, offset, out=lines.append).check(last=True)
     return lines
 
 
@@ -1771,14 +1817,15 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         grants.start()
         sampler = LoadSampler(f"{args.name} {label}")
         sampler.start()
+        echo = StallThreadEcho(swiftui_path, stall_offset)
+        echo.start()
         status, hung = wait_until(process, getattr(args, "deadline", 0) or 0)
         sampler.halt()
         grants.stop()
+        echo.stop()
         watchdog.stop()
         watchdog.join(timeout=90)
         sampler.finish()
-    for line in stall_thread_lines(swiftui_path, stall_offset):
-        print(line, flush=True)
     if hung:
         with open(log_path, encoding="utf-8", errors="replace") as log:
             test = running_test(log.read())

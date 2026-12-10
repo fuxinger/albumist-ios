@@ -1127,7 +1127,12 @@ final class AccessibilityUITests: XCTestCase {
                 abs($0.minX - frame.minX) < 1 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1
             }
             let frames = [frame] + before
-            if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
+            if issue.detailedDescription.contains("MKAttributionLabel") {
+                // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
+                // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
+                // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
+                reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+            } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {
                 reason = "disabled control (WCAG exempt)"

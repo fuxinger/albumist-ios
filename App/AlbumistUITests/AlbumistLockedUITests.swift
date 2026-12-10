@@ -9,6 +9,10 @@ import UIKit
 ///
 ///   Then, on the same start, a plan of an area's list: the unlock card stands in reach
 ///   without scrolling, and "Freischalten …" opens the purchase sheet.
+/// - test9, one free film left (E30-21, E30-28 (1)), in `AlbumistLockedUITests+Films.swift`: a film
+///   closed at once takes nothing, one that played ten seconds takes the last free film (Settings ›
+///   Vollversion counts it), and that trip plays again; started with none left, its "▶" shows the
+///   lock and opens the purchase sheet.
 ///
 /// test7 (one free album left: the unlock card instead of "Jetzt anlegen", "Die ersten 1 jetzt
 /// kostenlos anlegen" shrinks the plan, no free album left afterwards) ran here until 29.11.2026;
@@ -82,11 +86,12 @@ final class AlbumistLockedUITests: XCTestCase {
     /// the App Store's price (that one comes from App Store Connect; screenshots are no proof of it).
     static let price = "4,99\u{00A0}€"
 
-    /// Starts the locked app with `free` free albums left.
-    private func launchLocked(freeAlbumsLeft free: Int) {
+    /// Starts the locked app with `free` free albums left, and `films` free films (all three without).
+    func launchLocked(freeAlbumsLeft free: Int, freeFilmsLeft films: Int? = nil) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked",
                                "-AlbumistUITestLocked", "-AlbumistUITestFreeAlbumsLeft", "\(free)",
-                               "-AlbumistUITestPrice", Self.price] + UITestStalls.arguments(besides: [])
+                               "-AlbumistUITestPrice", Self.price] + (films.map { ["-AlbumistUITestFreeFilmsLeft", "\($0)"] } ?? [])
+            + UITestStalls.arguments(besides: [])
         UITestAppEnd.launch(app)
     }
 
@@ -105,7 +110,7 @@ final class AlbumistLockedUITests: XCTestCase {
 
     /// The start page with nothing running (its line about the analysis, no "Pause").
     @discardableResult
-    private func waitForIdleStartPage(_ step: String) -> Bool {
+    func waitForIdleStartPage(_ step: String) -> Bool {
         let idle = UITestWait.holds(timeout: 120) { UITestScreens.Analysis.isIdle(app) }
         print(idle ? "UI_STEP_OK \(step)" : "UI_STEP_MISSING \(step)")
         return idle
@@ -118,7 +123,7 @@ final class AlbumistLockedUITests: XCTestCase {
 
     /// CI runs groups of UI tests on separate simulators: when this test runs without the flow
     /// before it, the demo library is created and analysed first (fast start, no onboarding).
-    private func prepareLibrary() {
+    func prepareLibrary() {
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
         // The analysed library (rebuild stage S4): the locked path does not test the analysis.
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked", "-AlbumistUITestFastStart",

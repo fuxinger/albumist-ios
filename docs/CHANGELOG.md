@@ -2,6 +2,16 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 9.12. Vollversion (E30-21, E30-28, A98): Kostenlos bleiben die ersten 3 Reisen, die man als Film abspielt, und die
+  ersten 10 Alben; ein einmaliger Kauf schaltet alle Filme und unbegrenzt Alben frei, ohne Abo. Ein Film zählt erst
+  nach etwa 10 Sekunden Abspielen; eine abgespielte Reise spielt immer wieder, Beispielreisen zählen nie, ein neues
+  iPhone hat drei eigene Gratis-Filme. Unter der großen Reise steht, wie viele Filme noch frei sind, danach ein
+  Schloss, auch an den Knöpfen der Reisen und auf der Karte; ein Tipp öffnet das Kauf-Blatt „Film“, nach dem Kauf
+  spielt der Film. Jeder Weg zu einem Film (Startseite, Karte, „Nochmal“) geht durch dieselbe Prüfung. Gratis-Alben
+  zählen je Album: Fotos zu einem schon gezählten Album kosten nichts. Solange Albumist nicht weiß, ob gekauft ist,
+  zeigt es nie das Kauf-Blatt und sagt nie „aufgebraucht“. Einstellungen › Vollversion zeigt die freien Filme und
+  Alben; ohne Preis vom App Store sagt der Kauf-Knopf nach 8 Sekunden „Gerade nicht verfügbar – nochmal versuchen“
+  (A101 I-13). Der Diagnosebericht nennt den Stand des Kaufs, ohne Kennungen.
 - 4.12. Startseite „Reisen“ (A95 Entwurf 1 mit dem Film-Angebot A92, Fuchs 4.12.: „erstmal so auf Main“): Der
   erste Tab heißt „Reisen“. Oben „Deine Welt“, darunter die große Reise mit „Film abspielen“ und das Regal „Deine
   Reisen“, dann die Vorschläge (Ring, „Dein Startpaket“, „Länder und Orte“ als Karten, die übrigen Bereiche als
@@ -518,6 +528,12 @@
   fragte iOS die Geste manchmal, bevor es eine Bewegung kannte; dann übernahm das Zurück-Wischen den Wisch und schloss
   die Seite des Vorschlags (Bedienungstest auf dem Mac, dreimal gleich, Z145). Die Geste liest jetzt ihren Finger
   selbst und entscheidet nach seiner Richtung; vom linken Rand geht es weiter zurück.
+- 9.12. Karte (A106, Lückenprüfung 9.12.): Das Blatt „Deine Reisen“ verdeckte unten links Apples Logo und den Link
+  „Rechtl. Informationen“ (Z42, gegen Apples Kartenlizenz). Jetzt hält die Karte unten die Höhe des niedrigen Blatts
+  frei, Apple zeigt beides darüber, antippbar auch bei größter Schrift. Die Orte stehen weiter zwischen Leiste und
+  Blatt: Albumist rechnet mit Apples echter Grenze, wie weit die flache Karte herauszoomt (gemessen auf iPhone SE und
+  iPhone 18 Pro). Das Blatt nennt so viele Länder wie „Deine Welt“ und der Atlas (Z41; vorher zählte es nur die Länder
+  der Reisen).
 - 9.12. Analyse: Nach „Fortsetzen“ prüft die Analyse die Schritte vor dem Haltepunkt noch einmal; die Anzeige
   stand dabei bei 50.000 Fotos bis zu 15 s still (Härtetest an drei Sonntagen, Z122). Jetzt steht nach 3 s darunter
   „Vorher noch: <Schritt> · <Zahl>“, auch für VoiceOver, der Orte-Schritt meldet sich sofort, und Pause oder Warten

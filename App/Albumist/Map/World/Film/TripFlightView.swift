@@ -5,52 +5,6 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// What a trip film needs from the map's data, worked out once when it starts (`WorldMapView.play`).
-struct FilmRequest: Identifiable {
-    let id = UUID()
-    /// The trip it plays ("Nochmal" plays it again); nil in the Mac proof.
-    let tripID: AlbumistID?
-    let title: String
-    let when: String
-    /// The trip's numbers on the title card and under the closing titles, the same as everywhere in the app.
-    let facts: FilmFacts
-    let stops: [TripFlight.Stop]
-    /// Home of the trip's time, rounded (`MapTrip.home`): the film starts and ends there when it is near enough.
-    let home: GeoCoordinate?
-    let captions: [FilmPlayer.Caption]
-    /// Each stop's best photos, best first (`TripPhotos.best`): the next when Photos no longer has one on the iPhone.
-    let photos: [[AssetID]]
-    /// Photos given instead of the library's (the Mac proof).
-    var given: [UIImage?]?
-
-    init(trip: MapTrip, film: TripFilm, photos: TripPhotos) {
-        tripID = trip.id
-        title = trip.title
-        when = WorldMapText.when(trip.geometry)
-        facts = FilmFacts(trip: trip, film: film)
-        stops = TripFlight.stops(of: film, geometry: trip.geometry)
-        home = trip.home?.coordinate
-        captions = FilmTexts.captions(trip, film)
-        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
-    }
-
-    #if DEBUG
-    /// The Mac proof's film and the screen images' cards (`ScreenImageTests`), with photos given; not in the release build.
-    init(title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption],
-         given: [UIImage?]) {
-        tripID = nil
-        self.title = title
-        self.when = when
-        self.facts = facts
-        self.stops = stops
-        self.home = home
-        self.captions = captions
-        photos = Array(repeating: [], count: stops.count)
-        self.given = given
-    }
-    #endif
-}
-
 /// "Reise abspielen" as the film "Durch deine Augen" (Fuchs picked it on 1.12.2026, the second version "Viel besser"
 /// on 2.12.2026, and then: "Am besten dann gleich in die App"): Apple's 3D satellite map flying from stop to stop of
 /// the trip with the line growing behind the camera, each stop's best photo growing out of its place until it fills
@@ -78,6 +32,12 @@ struct TripFlightView: View {
     @State private var pausedEarly: Double?
     @State private var pausedEarlyFor = 0.0
     @State private var screen: CGSize = .zero
+    /// The free film's ten seconds (E30-28 (1)): pauses and the background do not count.
+    @State private var clock = FilmWatchClock()
+    /// The film counted once (`watch`).
+    @State private var watched = false
+    /// Closed: the clock stands from the tap on, while the film still fades out (second check 9.12.2026, K4).
+    @State private var closing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -106,6 +66,7 @@ struct TripFlightView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .task(id: screen) { await prepare() }
+        .task(id: watching) { await watch(watching) }
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
         }
@@ -141,6 +102,32 @@ struct TripFlightView: View {
         }
     }
 
+    /// Whether the film plays now: from the tap on (the title card too, until paused with the early button), then the
+    /// film itself while it runs; never with the app off screen. And whether it reached its end.
+    private var watching: FilmWatching {
+        let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)
+        return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
+    }
+
+    /// After about ten seconds of playing, or at the film's end if that comes first, the film takes the trip's free film
+    /// (`Purchases.claimFilm`, decided and taken in one step, E30-28 (1)): once. Closed, left, locked or ended by a
+    /// crash before, it takes nothing; playing it again takes nothing more. A film whose free film is gone by then
+    /// plays on to its end without the purchase sheet.
+    private func watch(_ state: FilmWatching) async {
+        guard let free = request.free, !watched else { return }
+        let now = CACurrentMediaTime()
+        if state.playing { clock.play(at: now) } else { clock.stop(at: now) }
+        while !Task.isCancelled {
+            if clock.isDue(at: CACurrentMediaTime(), finished: state.finished) {
+                watched = true
+                Purchases.shared.claimFilm(free.trip, in: free.trips)
+                return
+            }
+            guard state.playing else { return }
+            try? await Task.sleep(for: .seconds(clock.remaining(at: CACurrentMediaTime()) + 0.05))
+        }
+    }
+
     /// The pause button before the film is worked out (Anhalten is there from the tap on).
     private func pauseEarly() {
         let now = CACurrentMediaTime()
@@ -153,6 +140,7 @@ struct TripFlightView: View {
     }
 
     private func close() {
+        closing = true
         player?.stop()
         onClose()
     }

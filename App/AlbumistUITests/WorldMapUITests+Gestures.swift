@@ -88,6 +88,8 @@ extension WorldMapUITests {
         let edge = UITestWait.holds(timeout: 3) { top() > height * 0.8 && title.isHittable }
         print("SHEET_TITLE edge y \(Int(top())) of \(Int(height)) hittable \(title.isHittable)")
         shot("w1c-sheet-edge")
+        // With nothing near Apple's link: does XCTest call it hittable here (A106, `mapLegalLink`)? Only for the log.
+        mapLegalLinkFact("sheet at its edge")
         XCTAssertTrue(edge, "Pulled down from low, the sheet did not keep its edge with the title in sight")
         if page("worldmap.all").exists { page("worldmap.all").tap() }
         pinsStayClear("all trips over the sheet's edge")

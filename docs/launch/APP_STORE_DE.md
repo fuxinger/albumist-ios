@@ -67,8 +67,9 @@ ersetzt 6,99 € und 4,99 € vom 25.11.2026). Der Preis steht nur in App Store 
 
 > Stand 9.12.2026: Seit E30-21 schaltet der Kauf alle Reisen als Film und unbegrenzt Alben frei; frei bleiben die
 > ersten 3 Reisen als Film und die ersten 10 Alben. Werbetext, Beschreibung und In-App-Kauf auf dieser Seite
-> beschreiben noch das Modell der heutigen App (nur Alben). Sie werden mit der neuen Store-Seite (A96, zuerst als
-> Entwurf für Fuchs) und dem Kauf-Bildschirm neu gefasst, bevor sie in App Store Connect kommen.
+> beschreiben noch das alte Modell (nur Alben); die App zählt seit der Kauf-Oberfläche (9.12.2026) Filme und Alben.
+> Sie werden mit der neuen Store-Seite (A96, zuerst als Entwurf für Fuchs) neu gefasst, bevor sie in App Store
+> Connect kommen.
 
 **Werbetext (max. 170, ohne neue Prüfung änderbar). Ohne Preis**, weil derselbe Text auch in
 Österreich und der Schweiz (Franken) erscheint und nach der Startwoche sonst falsch wäre:

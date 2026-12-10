@@ -18,13 +18,16 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
     var bottom: CGFloat = 0
     var dark = false
     var largest = false
+    /// The largest size that is no accessibility size (xxxLarge): the last one at which the start page's big trip keeps
+    /// its words on its photo (second check of the purchase screens 9.12.2026, K5). Only in the purchase's images.
+    var largestNormal = false
     var english = false
     var increaseContrast = false
 
     var description: String { name }
 
-    var sizeCategory: UIContentSizeCategory { largest ? .accessibilityExtraExtraExtraLarge : .large }
-    var typeSize: DynamicTypeSize { largest ? .accessibility5 : .large }
+    var sizeCategory: UIContentSizeCategory { largest ? .accessibilityExtraExtraExtraLarge : largestNormal ? .extraExtraExtraLarge : .large }
+    var typeSize: DynamicTypeSize { largest ? .accessibility5 : largestNormal ? .xxxLarge : .large }
     var locale: Locale { Locale(identifier: english ? "en_US" : "de_DE") }
 
     /// The variants of the accessibility walk on the small iPhone (light, dark at the largest

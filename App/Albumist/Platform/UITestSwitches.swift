@@ -168,6 +168,11 @@ extension UITestSupport {
     /// analysis ran (stress run 44116350940).
     static let progressLog = value("-AlbumistUITestProgressLog")
 
+    /// `-AlbumistUITestBusyPull <seconds>`: the first pull down to close of a launch holds the
+    /// main thread that long as it begins (`PullDownBusyHold`, Z118), so the rest of the pull and
+    /// the lift reach the app together, as under Mac load.
+    static let busyPull = value("-AlbumistUITestBusyPull")
+
     // MARK: Writing
 
     /// `-AlbumistUITestDeletionFault declined|ignored`: the first deletion of albums in this

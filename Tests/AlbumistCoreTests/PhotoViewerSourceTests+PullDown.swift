@@ -26,13 +26,41 @@ extension PhotoViewerSourceTests {
         #expect(action.contains("PullToClose.travel(lead:"), "the first points of the pull are lost")
     }
 
+    /// Z118 (UI run 48431996662): UIKit's pan ended at 0,50 at 232 pt/s on a lift that came with
+    /// moves it never followed; the finger had pulled 115 pt. The pull's own pan reads its finger
+    /// (`PullDownRecognizer`), the lift from the touch that lifted before UIKit ends the pan, and
+    /// the lift decides by `PullToClose.atLift` (PullToCloseTests). The busy main thread that
+    /// shows it on the Mac exists only in debug builds.
+    @Test func theLiftCountsWhereTheFingerLifted() throws {
+        let pull = AppSource.code(try Self.file("PullDownToClose.swift"))
+        #expect(pull.contains("func makeUIGestureRecognizer(context: Context) -> PullDownRecognizer {"))
+        let action = try #require(AppSource.body(of: "func handleUIGestureRecognizerAction(", in: pull))
+        let ended = try #require(action.range(of: "case .ended:"), "\(action)").upperBound
+        let next = try #require(action.range(of: "case .cancelled", range: ended..<action.endIndex), "\(action)").lowerBound
+        let decided = action[ended..<next]
+        #expect(decided.contains("PullToClose.atLift(uikit:") && decided.contains("own: recognizer.lift)"), "\(decided)")
+        let held = try #require(action.range(of: "PullDownBusyHold.holdOnce()"), "\(action)").lowerBound
+        #expect(action[..<held].hasSuffix("#if DEBUG\n        if recognizer.state == .began { "), "the busy hold outside a debug build")
+        let recognizer = AppSource.code(try Self.file("PullDownRecognizer.swift"))
+        let lifted = try #require(AppSource.body(of: "override func touchesEnded(", in: recognizer))
+        let read = try #require(lifted.range(of: "readLift(touches, event)")).lowerBound
+        let handed = try #require(lifted.range(of: "super.touchesEnded(touches, with: event)")).lowerBound
+        #expect(read < handed, "the lift is read after UIKit ended the pan")
+        let reading = try #require(AppSource.body(of: "private func readLift(", in: recognizer))
+        #expect(reading.contains("event.coalescedTouches(for: finger)") && reading.contains("PullToClose.liftSpeed(samples:"), "\(reading)")
+        let hold = try #require(recognizer.range(of: "enum PullDownBusyHold"), "the busy hold").lowerBound
+        let debug = try #require(recognizer.range(of: "#if DEBUG", options: .backwards, range: recognizer.startIndex..<hold)).upperBound
+        #expect(!recognizer[debug..<hold].contains("#endif") && recognizer[hold...].contains("#endif"), "the busy hold outside a debug build")
+    }
+
     /// Z9 (full UI run 46179044148: the first flick left photo 1 on screen, the next ones went
     /// through; cause not known): in a UI run that asks (`-AlbumistUITestProgressLog`) the photo
     /// view marks when it appeared and closed, the pull down asked to begin, began and ended, the
     /// Live Photo press began and ended, the pages held still, and each page change. Every mark
     /// asks first whether a UI run wants it: otherwise nothing runs but that question.
     @Test func theViewersGesturesAreRecordedOnlyWhenAUIRunAsks() throws {
-        let paths = PhotoViewerSource.views + ["\(Self.folder)/PullDownToClose.swift", "\(Self.folder)/LivePress.swift"]
+        let paths = PhotoViewerSource.views + ["\(Self.folder)/PullDownToClose.swift", "\(Self.folder)/PullDownRecognizer.swift",
+                                               "\(Self.folder)/LivePress.swift"]
         var all = 0
         for path in paths {
             let source = try AppSource.read(path)

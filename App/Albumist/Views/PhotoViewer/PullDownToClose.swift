@@ -15,19 +15,19 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
     /// (points per second) when the finger lifts.
     var ended: (CGFloat, _ sideways: CGFloat, _ speed: CGFloat) -> Void
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> PullDownRecognizer {
+        let pan = PullDownRecognizer()
         pan.delegate = context.coordinator
         pan.maximumNumberOfTouches = 1
         pan.isEnabled = isEnabled
         return pan
     }
 
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ recognizer: PullDownRecognizer, context: Context) {
         recognizer.isEnabled = isEnabled
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: PullDownRecognizer, context: Context) {
         // UIKit takes the way moved before the pull began out of the translation; the finger
         // moved it all the same (Z9, UI run 46245906671: 23 pt of a 140 pt pull were lost).
         // Measured at the beginning, not assumed (`PullToClose.lead`).
@@ -41,14 +41,23 @@ struct PullDownToClose: UIGestureRecognizerRepresentable {
         let travel = PullToClose.travel(lead: (Double(lead.x), Double(lead.y)), sinceBegan: (Double(since.x), Double(since.y)))
         let moved = CGPoint(x: travel.x, y: travel.y)
         let distance = max(moved.y, 0)
+        let speed = recognizer.state == .ended ? recognizer.velocity(in: recognizer.view).y : 0
         // For a UI run's record (Z9, a first swipe without effect): when the pull began and how
-        // it ended, with the way moved; never each move.
+        // it ended, with the way moved; never each move. At the lift also the finger's own
+        // reading of it (Z118: UIKit's pan ended at 0,50, the finger had pulled 115 pt).
         if ProgressLineLog.isOn, recognizer.state != .changed {
-            ProgressLineLog.mark("viewer gesture pull \(recognizer.state.recordName) at \(Int(moved.x)),\(Int(moved.y))")
+            ProgressLineLog.mark("viewer gesture pull \(recognizer.state.recordName) at \(Int(moved.x)),\(Int(moved.y))"
+                                 + (recognizer.state == .ended ? ", speed \(Int(speed)), \(recognizer.liftRecord)" : ""))
         }
+        #if DEBUG
+        if recognizer.state == .began { PullDownBusyHold.holdOnce() }
+        #endif
         switch recognizer.state {
         case .began, .changed: changed(distance)
-        case .ended: ended(distance, abs(moved.x), recognizer.velocity(in: recognizer.view).y)
+        case .ended:
+            // Where the finger lifted, also when UIKit's pan did not follow it there (Z118).
+            let lift = PullToClose.atLift(uikit: (Double(moved.x), Double(moved.y)), uikitSpeed: Double(speed), own: recognizer.lift)
+            ended(CGFloat(lift.down), CGFloat(lift.sideways), CGFloat(lift.speed))
         case .cancelled, .failed: ended(0, 0, 0)
         default: break
         }

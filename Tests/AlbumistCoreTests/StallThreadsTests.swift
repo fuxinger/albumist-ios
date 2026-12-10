@@ -69,4 +69,19 @@ struct StallThreadsTests {
         // `main` is the entry point at the bottom of every main-thread stack, not Albumist's work.
         #expect(StallThreads.shown(frames) == (1...8).map { "libsystem_kernel.dylib f\($0)" })
     }
+
+    /// Z12 (job 148277308090): the start's step "derived" took 45 s after a relaunch with the main thread free. A
+    /// step of the start that runs 10 s gets a reading of its own, said as such; none once the start is over.
+    @Test func aLongStartStepIsReadAndSaidAsSuch() {
+        #expect(StallThreads.startStepAfter == 10)
+        #expect(StallThreads.watchesStart(after: "finalize") && StallThreads.watchesStart(after: "derived-albums"))
+        #expect(StallThreads.watchesStart(after: "begin"))
+        #expect(!StallThreads.watchesStart(after: "ready") && !StallThreads.watchesStart(after: "failed"))
+        #expect(!StallThreads.startStepDue(since: 100, now: 109.9, taken: false))
+        #expect(StallThreads.startStepDue(since: 100, now: 110, taken: false))
+        #expect(!StallThreads.startStepDue(since: 100, now: 160, taken: true), "one reading a launch")
+        let head = StallThreads.startHead(after: "derived-albums", waited: 10.04, since: "12:33:17.6", threads: 22)
+        #expect(head == "UI_STALL_THREADS after 10.0 s of the start step after derived-albums from 12:33:17.6 UTC: 22 threads besides the reader")
+        #expect(head.hasPrefix("UI_STALL_THREADS ") && head.count < StallThreads.lineLimit)
+    }
 }

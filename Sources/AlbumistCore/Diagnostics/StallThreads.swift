@@ -33,6 +33,28 @@ public enum StallThreads {
         "UI_STALL_THREADS after \(seconds(waited)) s of the stall from \(since) UTC: \(threads) threads besides the watch"
     }
 
+    /// A step of the app's start that has run this long without the next one gets one reading of every thread, once
+    /// a launch (Z12: after a relaunch the step "derived" took 45 s with the main thread free, job 148277308090, and
+    /// nothing said what it waited for; `MainThreadWatch.watchStartStep`).
+    public static let startStepAfter = 10.0
+
+    /// Whether a start step that began at `since` is read at `now`: once it has run `startStepAfter` s, and only
+    /// one reading a launch (`taken`).
+    public static func startStepDue(since: Double, now: Double, taken: Bool) -> Bool {
+        !taken && now - since >= startStepAfter
+    }
+
+    /// Whether the start goes on after `step` (`AppModel.load`): not once it is "ready" or "failed".
+    public static func watchesStart(after step: String) -> Bool {
+        step != "ready" && step != "failed"
+    }
+
+    /// "UI_STALL_THREADS after 10.0 s of the start step after derived-albums from 12:33:17.6 UTC: 22 threads besides
+    /// the reader": a reading because a step of the start ran long, with the main thread free or not.
+    public static func startHead(after step: String, waited: Double, since: String, threads: Int) -> String {
+        "UI_STALL_THREADS after \(seconds(waited)) s of the start step after \(step) from \(since) UTC: \(threads) threads besides the reader"
+    }
+
     /// "'Albumist stall proof' qos user-initiated waiting cpu 0.0 %" (`main` for the main thread, `-` for a thread
     /// without a name).
     public static func describe(name: String, qos: String, state: String, cpuPercent: Double) -> String {

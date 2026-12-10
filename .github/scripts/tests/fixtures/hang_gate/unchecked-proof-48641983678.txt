@@ -1,0 +1,22 @@
+# Real job-log lines (time stamps taken off) of the Mac proof 48641983678 without stall_proof (PR #117, 10.12.2026,
+# job 149493732608): after the Main Thread Checker's preflight the simulator was not booted, the pass's log stream
+# (started once, before xcodebuild booted it again) recorded only simctl's error, and no line of the app came in.
+UI_MTC_PREFLIGHT com.apple.Preferences with the checker ended at once
+UI_MTC_DYLIB none (the app runs without the Main Thread Checker)
+SIM_SETTLE probe failed (exit 149): An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405): Process spawn via launchd failed because device is not boot
+UI_PASS_TIME proof first 447 s (exit 0)
+Test Case '-[AlbumistUITests.PhotoGridUITests test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting]' passed (165.813 seconds).
+UI_RUNTIME_WARNING       1  processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+UI_RUNTIME_WARNING       1 d failed because device is not booted.
+UI_RUNTIME_WARNING       1 =com.apple.SimLaunchHostService.RequestError, code=3):
+UI_RUNTIME_WARNING       1  com.apple.CoreSimulator.SimDevice.E9A4AE21-D50D-471B-A586-FA9961A8E36C
+UI_HANG_COUNT proof app 0
+UI_HANG_COUNT proof test 0
+UI_HANG_COUNT proof start 0
+UI_HANG_COUNT proof inactive 0
+UI_HANG_COUNT proof starved 0
+UI_HANG_COUNT proof system 0
+UI_HANG_COUNT proof unknown 0
+UI_MTC_STATE proof launches with the checker 0, without 0, probe reports 0, other reports 0
+UI_MTC_UNCHECKED proof
+UI_RESULT proof pass

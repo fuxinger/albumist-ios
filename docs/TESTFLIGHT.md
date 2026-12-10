@@ -1396,6 +1396,12 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
   er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
   (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test).
+- **Blinder Durchgang:** Steht im Systemlog eines Durchgangs kein Start der App (jeder Start schreibt seine Zeile
+  `UI_FACT main thread checker …`) und keine Hänger-Zeile, hat der Log-Mitschnitt nichts von der App aufgenommen: Im
+  Mac-Beweis 48641983678 war der Simulator nach der Vorprüfung des Main-Thread-Prüfers nicht gestartet, als der
+  Mitschnitt begann (er startet einmal je Durchgang). Dann steht `UI_HANG_UNCHECKED <Gruppe>` im Log, mit Warnung,
+  aber nicht rot, wie eine Gruppe ohne Main-Thread-Prüfer (`UI_MTC_UNCHECKED`). Ziel: Die Wochenkennzahl zählt
+  solche Durchgänge (bis dahin die Warnung am Lauf und die Zeile im Log).
 - **Grenze:** Gezählt wird ein Stillstand, sobald er endet. Wird die App mitten im Stillstand beendet, fehlt seine
   Zeile `UI_MAIN_HANG`; dann zeigen nur `UI_MAIN_STALL … has not answered for …` und meist ein roter Test den Fall.
 - **Stufe 2 (später, eigener Befund):** die häufigen kurzen Stellen beheben oder begründet eintragen und die Grenze

@@ -2275,18 +2275,30 @@ def gate_fail_ms(settings: dict) -> int:
 def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None) -> tuple[int, int]:
     """The group's hangs of 250 ms or more (UI_MAIN_HANG lines of the app, from the system log of
     every pass): UI_HANG_COUNT per kind, UI_HANG_APP per place of Albumist's code (count, longest,
-    sections), UI_HANG_GATE, a table in the job summary. Returns (new app hangs, all app hangs);
-    new = of the gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short,
-    as limit_ms) and not in the gate's 'known' list. Shorter app hangs are reported the same way,
-    but never count."""
+    sections), UI_HANG_GATE, a table in the job summary; UI_HANG_UNCHECKED when the log holds no
+    launch of the app. Returns (new app hangs, all app hangs); new = of the gate's fail_ms or more
+    (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and not in the gate's
+    'known' list. Shorter app hangs are reported the same way, but never count."""
     settings = gate["hangs"]
     limit = int(settings["limit_ms"])
     fail = gate_fail_ms(settings)
     try:
         with open(log_path, encoding="utf-8", errors="replace") as f:
-            hangs = parse_hangs(f.read(), limit - MAIN_HANG_SLACK_MS)
+            text = f.read()
     except OSError:
-        hangs = []
+        text = ""
+    hangs = parse_hangs(text, limit - MAIN_HANG_SLACK_MS)
+    # Every launch of the app in a UI run writes its Main Thread Checker line (MainThreadCheckerProbe.launched).
+    # Without one, and without any hang line, the pass's log stream recorded nothing of the app: in Mac proof
+    # 48641983678 (10.12.2026) the simulator was not booted when the stream started ("Process spawn via launchd
+    # failed because device is not booted"), and the stream is started once per pass. The hangs were not checked
+    # then: said loudly and counted, but not red, as a group without the Main Thread Checker (UI_MTC_UNCHECKED).
+    unchecked = not MTC_STATE.search(text) and "UI_MAIN_HANG " not in text
+    if unchecked:
+        print(f"UI_HANG_UNCHECKED {name}: no launch of the app in its system log ({os.path.basename(log_path)}): its "
+              "hangs were not checked", flush=True)
+        print(f"::warning title=UI {name} hangs::the hang watch saw no launch of the app (UI_HANG_UNCHECKED): its "
+              "hangs were not checked", flush=True)
     kinds: dict[str, list[int]] = {}
     for hang in hangs:
         kinds.setdefault(hang["kind"], []).append(hang["ms"])
@@ -2325,7 +2337,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         rows.append(f"| {place['count']} | {place['longest']} ms | {label} | "
                     f"{', '.join(sorted(place['sections']))} | `{stack.replace('|', '¦')}` |")
     total = len(kinds.get("app", []))
-    longest = f"longest app hang {max(kinds['app'])} ms" if kinds.get("app") else "no app hang"
+    longest = (f"longest app hang {max(kinds['app'])} ms" if kinds.get("app")
+               else "unchecked: no launch of the app in its system log" if unchecked else "no app hang")
     print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known ({longest})",
           flush=True)
     if settings["mode"] == "fail" and new:

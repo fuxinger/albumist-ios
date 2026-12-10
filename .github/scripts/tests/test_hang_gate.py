@@ -212,16 +212,71 @@ class ThresholdTests(unittest.TestCase):
         self.assertIn("UI_HANG_APP g 1x longest 905 ms (new) in [overview body]", out)
         self.assertIn("counts from 250 ms: 5 new", out)
 
-    def test_no_hang_at_all(self):
-        empty = Report([])
+    def test_a_pass_without_hangs(self):
+        # The app's launch line is there (every launch in a UI run writes it): checked, nothing found.
+        calm = Report([PREFIX + "UI_FACT main thread checker active"])
         try:
-            (new, total), out, _ = empty.hangs("g", gate(fail_ms=10000))
+            (new, total), out, _ = calm.hangs("g", gate(fail_ms=10000))
         finally:
-            empty.close()
+            calm.close()
         self.assertEqual((new, total), (0, 0))
         self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 0 new, 0 known (no app hang)", out)
+        self.assertNotIn("UI_HANG_UNCHECKED", out)
         self.assertNotIn("::warning", out)
         self.assertNotIn("::error", out)
+
+
+class UncheckedPassTests(unittest.TestCase):
+    """A pass whose log stream recorded nothing of the app (Mac proof 48641983678): its hangs were not checked."""
+
+    WARNING = re.compile(r"^UI_RUNTIME_WARNING (?P<count>[ \d]{7}) (?P<key>.*?)(?: \| at .*)?$")
+
+    def blind_pass(self) -> list[str]:
+        """The pass's system log rebuilt from its UI_RUNTIME_WARNING lines (swiftui_warnings prints each distinct
+        line without its first 24 characters, here filled with '#'): simctl's error, no line of the app."""
+        lines = []
+        with open(os.path.join(FIXTURES, "unchecked-proof-48641983678.txt"), encoding="utf-8") as fixture:
+            for line in fixture.read().splitlines():
+                match = self.WARNING.match(line)
+                if match:
+                    lines += ["#" * 24 + match["key"]] * int(match["count"])
+        return lines
+
+    def test_the_real_blind_pass_is_said_and_counted_but_not_red(self):
+        lines = self.blind_pass()
+        self.assertEqual(len(lines), 4)
+        self.assertIn("failed because device is not booted.", "\n".join(lines))
+        report = Report(lines)
+        try:
+            (new, total), out, _ = report.hangs("proof", shipped_gate())
+            red, gate_out = report.red("proof", shipped_gate())
+        finally:
+            report.close()
+        self.assertEqual((new, total), (0, 0))
+        self.assertIn("UI_HANG_UNCHECKED proof: no launch of the app in its system log (g-swiftui.txt): its hangs were "
+                      "not checked", out)
+        self.assertIn("::warning title=UI proof hangs::the hang watch saw no launch of the app (UI_HANG_UNCHECKED)", out)
+        self.assertIn("UI_HANG_GATE proof mode fail, counts from 10000 ms: 0 new, 0 known (unchecked: no launch of the "
+                      "app in its system log)", out)
+        # As a group without the Main Thread Checker (UI_MTC_UNCHECKED): loud, counted, not red.
+        self.assertFalse(red)
+        self.assertIn("UI_HANG_UNCHECKED proof", gate_out)
+
+    def test_a_missing_log_is_unchecked_too(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ui_tests.hang_report("g", "/nonexistent/g-swiftui.txt", gate(fail_ms=10000), summary=""),
+                             (0, 0))
+        self.assertIn("UI_HANG_UNCHECKED g", out.getvalue())
+
+    def test_a_log_with_hang_lines_but_no_launch_line_was_recorded(self):
+        # Lines of the app came in (an older app, or the stream started after the launch line): checked.
+        report = Report([PREFIX + "UI_MAIN_HANG 300 ms test in [unmarked]: XCTAutomationSupport x"])
+        try:
+            _, out, _ = report.hangs("g", gate(fail_ms=10000))
+        finally:
+            report.close()
+        self.assertNotIn("UI_HANG_UNCHECKED", out)
 
 
 class RealMacOutputTests(unittest.TestCase):

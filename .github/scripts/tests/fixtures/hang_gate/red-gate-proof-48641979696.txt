@@ -1,0 +1,21 @@
+# Real job-log lines (time stamps taken off) of the Mac proof 48641979696 with stall_proof (PR #117 at 9799524,
+# 10.12.2026, job 149493719629): the gate of this PR on a Mac. The deliberate 12 s stall of MainThreadStallProbe
+# counted (12,111 ms), the three shorter places did not; the test itself passed, the group was red.
+UI_PASS proof first: -only-testing:AlbumistUITests/PhotoGridUITests/test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting
+UI_PASS_TIME proof first 302 s (exit 0)
+Test Case '-[AlbumistUITests.PhotoGridUITests test3_FromTheLeftEdgeASuggestionsPageGoesBackWhileSelecting]' passed (173.420 seconds).
+UI_HANG_COUNT proof app 4 (longest 12111 ms, total 15176 ms)
+UI_HANG_COUNT proof test 10 (longest 663 ms, total 3298 ms)
+UI_HANG_COUNT proof start 1 (longest 1873 ms, total 1873 ms)
+UI_HANG_COUNT proof inactive 0
+UI_HANG_COUNT proof starved 0
+UI_HANG_COUNT proof system 9 (longest 1539 ms, total 4862 ms)
+UI_HANG_COUNT proof unknown 0
+UI_HANG_APP proof 1x longest 12111 ms (new, 1x 10000 ms or more) in [unmarked]: libRPAC.dylib interposed_dispatch_semaphore_wait | Albumist.debug.dylib static Albumist.MainThreadStallProbe.(stall in _547E1DD4C18617A8FC6BC8963AB71CCF)() -> () | Albumist.debug.dylib closure #1 @Swift.MainActor @Sendable () -> () in closure #1 @Sendable (Foundation… in static Albumist.MainThreadStallProbe.launched() -> () | Albumist.debug.dylib reabstraction thunk helper from @escaping @callee_guaranteed @Sendable () -> () to @escaping @callee_unowned @convention(block) @Sendable ()…
+UI_HANG_APP proof 1x longest 1305 ms (new, under 10000 ms) in [unmarked]: _StoreKit_SwiftUI __swift_memcpy8_8 | Albumist.debug.dylib key path getter for (extension in _StoreKit_SwiftUI):SwiftUI.EnvironmentValues.requestReview : _StoreKit_SwiftUI.RequestReviewAction : Swift…
+UI_HANG_APP proof 1x longest 1283 ms (new, under 10000 ms) in [unmarked]: SwiftUICore static (extension in SwiftUI):SwiftUI.View._makeViewList(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewListInputs) -> SwiftUI._ViewList… | Albumist.debug.dylib protocol witness for static SwiftUI.View._makeViewList(view: SwiftUI.… in conformance Albumist.ProposalPhotosView : SwiftUI.View in Albumist
+UI_HANG_APP proof 1x longest 477 ms (new, under 10000 ms) in [unmarked]: libsystem_trace.dylib _os_log_impl | Albumist.debug.dylib static Albumist.GeometryCycleWatch.(noteRepeat in _4AA44A0FBF4C066E403AA073F7D99352)(_: Swift.String, value: Swift.String) -> () | Albumist.debug.dylib static Albumist.GeometryCycleWatch.note<A, B where A: Swift.Hashable, B: Swift.Equatable>(_: Swift.StaticString, of: A, _: B) -> () | Albumist.debug.dylib static Albumist.GeometryCycleWatch.note<A where A: Swift.Equatable>(Swift.StaticString, A) -> () | Albumist.debug.dylib closure #3 (CoreGraphics.CGFloat) -> () in Albumist.PhotoGrid.body.getter : some
+UI_HANG_GATE proof mode fail, counts from 10000 ms: 1 new, 0 known (longest app hang 12111 ms)
+UI_MTC_STATE proof launches with the checker 1, without 0, probe reports 2, other reports 0
+UI_QUALITY_GATE proof red (hangs 1, Main Thread Checker 0)
+UI_RESULT proof fail

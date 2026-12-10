@@ -1749,6 +1749,24 @@ def runner_env(base: dict | None = None) -> dict:
 MTC_DYLIB = ""
 MTC_PROBE_ON = False
 CONSOLES: list[str] = []
+# The passes of the group whose system log stream ended before the pass did (syslog_ended; the hang gate's
+# UI_HANG_UNCHECKED), as "<label> (exit <status>)".
+SYSLOG_ENDED: list[str] = []
+
+
+def syslog_ended(stream, name: str, label: str) -> bool:
+    """Whether the pass's system log stream ended by itself before the pass did; then the pass is noted in
+    SYSLOG_ENDED and said in the log (UI_SYSLOG_ENDED). The stream is started once per pass, before xcodebuild: in Mac
+    proof 48641983678 (10.12.2026) the simulator was not booted then, the stream ended at once ("device is not
+    booted"), and no line of the app came in while the test ran (Z167); the same when the simulator shuts down during
+    the pass. The app's hang lines after that were never recorded (second check of PR #117, M3)."""
+    status = stream.poll()
+    if status is None:
+        return False
+    SYSLOG_ENDED.append(f"{label} (exit {status})")
+    print(f"UI_SYSLOG_ENDED {name} {label}: the system log stream ended by itself (exit {status}) before the pass did; "
+          "the app's lines after that were not recorded", flush=True)
+    return True
 
 
 def swiftui_stream_command(udid: str) -> list[str]:
@@ -1844,6 +1862,7 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         BOOT_RETRIES.append(f"simulator left Booted (state {watchdog.fired}) before the first test of the {label} pass; "
                             "stopped by the watchdog")
         status = status or 1
+    syslog_ended(stream, args.name, label)
     stream.terminate()
     if recorder:
         recorder.stop()
@@ -2146,6 +2165,7 @@ def run_group(args) -> int:
     MTC_PROBE_ON = bool(gate["main_thread_checker"].get("probe"))
     print(f"UI_MTC_DYLIB {MTC_DYLIB or 'none (the app runs without the Main Thread Checker)'}", flush=True)
     CONSOLES.clear()
+    SYSLOG_ENDED.clear()
     if args.increase_contrast:
         prepare(args.udid, increase_contrast=True, basics=False)
     phases = [run_phase(args, args.only, args.skip, args.increase_contrast)]
@@ -2172,8 +2192,13 @@ def run_group(args) -> int:
     # from the log's end (a tail of 350 lines held only video in UI run 44870948643).
     if args.video:
         video_to_log(args.video)
-    if quality_gates(args.name, system_log_path, "\n".join(CONSOLES), gate) and not infra_only:
-        failed = True
+    # A red of the hang or Main Thread Checker gate is a measurement of the app itself (a hang of fail_ms or more in
+    # its own code, a report of UI work off the main thread): it stays red when every pass also failed on the
+    # simulator or XCTest, as the SwiftUI warnings above. Until A110 it became "no result" then, and a green re-run
+    # of the job dropped the measured hang (second check of PR #117, M1).
+    if quality_gates(args.name, system_log_path, "\n".join(CONSOLES), gate,
+                     watch=not getattr(args, "no_hang_watch", False), ended=SYSLOG_ENDED):
+        failed, infra_only = True, False
     try:
         perf_report(args.name, "\n".join(p[4] for p in passes))
     except Exception as error:  # noqa: BLE001 - a report must not hide the test result
@@ -2272,13 +2297,16 @@ def gate_fail_ms(settings: dict) -> int:
     return max(value, limit)
 
 
-def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None) -> tuple[int, int]:
+def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None, watch: bool = True,
+                ended: list[str] | tuple = ()) -> tuple[int, int]:
     """The group's hangs of 250 ms or more (UI_MAIN_HANG lines of the app, from the system log of
     every pass): UI_HANG_COUNT per kind, UI_HANG_APP per place of Albumist's code (count, longest,
     sections), UI_HANG_GATE, a table in the job summary; UI_HANG_UNCHECKED when the log holds no
-    launch of the app. Returns (new app hangs, all app hangs); new = of the gate's fail_ms or more
-    (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and not in the gate's
-    'known' list. Shorter app hangs are reported the same way, but never count."""
+    launch of the app or the log stream of a pass ended before the pass (`ended`, from syslog_ended).
+    `watch` False: the app under test has no hang watch (the Release build of release-smoke), so a
+    log without its lines is no blind pass. Returns (new app hangs, all app hangs); new = of the
+    gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and
+    not in the gate's 'known' list. Shorter app hangs are reported the same way, but never count."""
     settings = gate["hangs"]
     limit = int(settings["limit_ms"])
     fail = gate_fail_ms(settings)
@@ -2289,16 +2317,20 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         text = ""
     hangs = parse_hangs(text, limit - MAIN_HANG_SLACK_MS)
     # Every launch of the app in a UI run writes its Main Thread Checker line (MainThreadCheckerProbe.launched).
-    # Without one, and without any hang line, the pass's log stream recorded nothing of the app: in Mac proof
-    # 48641983678 (10.12.2026) the simulator was not booted when the stream started ("Process spawn via launchd
-    # failed because device is not booted"), and the stream is started once per pass. The hangs were not checked
-    # then: said loudly and counted, but not red, as a group without the Main Thread Checker (UI_MTC_UNCHECKED).
-    unchecked = not MTC_STATE.search(text) and "UI_MAIN_HANG " not in text
-    if unchecked:
-        print(f"UI_HANG_UNCHECKED {name}: no launch of the app in its system log ({os.path.basename(log_path)}): its "
-              "hangs were not checked", flush=True)
-        print(f"::warning title=UI {name} hangs::the hang watch saw no launch of the app (UI_HANG_UNCHECKED): its "
-              "hangs were not checked", flush=True)
+    # Without one, and without any hang line, the log stream recorded nothing of the app: in Mac proof 48641983678
+    # (10.12.2026) the simulator was not booted when the stream started ("Process spawn via launchd failed because
+    # device is not booted"), and the stream is started once per pass. A pass whose stream ended early beside a pass
+    # that recorded is caught by syslog_ended (second check of PR #117, M3). The hangs there were not checked: said
+    # loudly and counted, but not red, as a group without the Main Thread Checker (UI_MTC_UNCHECKED). A Release build
+    # has no watch (UITestSupport.isRunning is false there): nothing to check, no warning (second check, M2).
+    no_launch = watch and not MTC_STATE.search(text) and "UI_MAIN_HANG " not in text
+    blind = [f"no launch of the app in its system log ({os.path.basename(log_path)})"] if no_launch else []
+    if watch and ended:
+        blind.append(f"the system log stream ended before the pass did in pass {', '.join(ended)} (UI_SYSLOG_ENDED)")
+    if blind:
+        print(f"UI_HANG_UNCHECKED {name}: {'; '.join(blind)}: hangs there were not checked", flush=True)
+        print(f"::warning title=UI {name} hangs::the hang watch's lines were not recorded (UI_HANG_UNCHECKED: "
+              f"{'; '.join(blind)}): hangs there were not checked", flush=True)
     kinds: dict[str, list[int]] = {}
     for hang in hangs:
         kinds.setdefault(hang["kind"], []).append(hang["ms"])
@@ -2317,11 +2349,17 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         place["sections"].add(hang["sections"])
     new = known = shorter = 0
     rows = []
+    worst = ""
     for stack, place in sorted(places.items(), key=lambda kv: (-kv[1]["longest"], -kv[1]["count"])):
         entry = known_entry(settings["known"], stack)
         if entry is None:
             new += place["counts"]
             shorter += place["count"] - place["counts"]
+            # The longest place that counts goes into the error itself: the Kurzbefund shows the lines before the
+            # first error, and the UI_HANG_APP line of that place, printed first, fell out of it (second check, K2).
+            if place["counts"] and not worst:
+                cut = stack if len(stack) <= 200 else stack[:200] + "..."
+                worst = f"longest {place['longest']} ms in [{', '.join(sorted(place['sections']))}]: {cut}; "
         else:
             known += place["counts"]
         if entry:
@@ -2338,12 +2376,16 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
                     f"{', '.join(sorted(place['sections']))} | `{stack.replace('|', '¦')}` |")
     total = len(kinds.get("app", []))
     longest = (f"longest app hang {max(kinds['app'])} ms" if kinds.get("app")
-               else "unchecked: no launch of the app in its system log" if unchecked else "no app hang")
+               else "unchecked: no launch of the app in its system log" if no_launch
+               else "not checked: the app under test has no hang watch (Release build)" if not watch
+               else "no app hang")
+    if watch and ended:
+        longest += f"; unchecked: pass {', '.join(ended)}"
     print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known ({longest})",
           flush=True)
     if settings["mode"] == "fail" and new:
         print(f"::error title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own code, not in "
-              "'known' (UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
+              f"'known' ({worst}UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
     elif new:
         print(f"::warning title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own "
               "code (report only; UI_HANG_APP lines)", flush=True)
@@ -2654,11 +2696,13 @@ def perf_report(name: str, text: str, summary: str | None = None) -> list[dict]:
     return values
 
 
-def quality_gates(name: str, system_log_path: str, console: str, gate: dict) -> bool:
+def quality_gates(name: str, system_log_path: str, console: str, gate: dict, watch: bool = True,
+                  ended: list[str] | tuple = ()) -> bool:
     """Hang watch and Main Thread Checker for the group; True when a gate in mode 'fail' found
-    something new. Never raises: a report that cannot be made is a warning, not a red run."""
+    something new. Never raises: a report that cannot be made is a warning, not a red run.
+    `watch` and `ended`: hang_report."""
     try:
-        new_hangs, _ = hang_report(name, system_log_path, gate)
+        new_hangs, _ = hang_report(name, system_log_path, gate, watch=watch, ended=ended)
         try:
             with open(system_log_path, encoding="utf-8", errors="replace") as f:
                 system_log = f.read()
@@ -2791,6 +2835,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="tests of a second phase after the first: erased simulator, Increase Contrast on")
     r.add_argument("--video")
     r.add_argument("--a11y-summary", action="store_true")
+    r.add_argument("--no-hang-watch", action="store_true",
+                   help="the app under test has no hang watch (the Release build of release-smoke): a system log "
+                        "without its lines is no blind pass (UI_HANG_UNCHECKED)")
     r.add_argument("--budget-min", type=float, default=0,
                    help="the group's time budget in minutes (.github/ui-groups.json); over it: a warning, not red")
     r.add_argument("--out", default="build")

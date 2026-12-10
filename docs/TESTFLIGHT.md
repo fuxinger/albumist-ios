@@ -1370,10 +1370,13 @@ des Hauptfadens der App ab 250 ms. Seit A110 macht ein Stillstand im eigenen Cod
 rot: Das ist die Grenze aus den Projektvorgaben („Keine Anzeige steht über 10 Sekunden still, solange gearbeitet
 wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und trotzdem bestand jeder Test der Gruppe.
 
-- **Wo:** in jeder Gruppe, die `ui_tests.py run` startet (volle Läufe, Rauchtest, Nacht, Härtetest, TestFlight,
-  Mac-Beweis „ui“), nach dem letzten Durchgang (`quality_gates`). Einstellungen in `.github/hang-gate.json`:
-  `hangs.mode` „fail“, `limit_ms` 250 (ab da gemeldet), `fail_ms` 10000 (ab da gezählt). Wie bei `limit_ms` zählt ein
-  Stillstand ab 50 ms darunter, weil der Wächter bis zu einem Takt zu kurz misst.
+- **Wo:** in jeder Gruppe, die `ui_tests.py run` startet (volle Läufe, Rauchtest, Nacht, Härtetest, die UI-Gruppen
+  im TestFlight-Lauf, Mac-Beweis „ui“), nach dem letzten Durchgang (`quality_gates`). Einstellungen in
+  `.github/hang-gate.json`: `hangs.mode` „fail“, `limit_ms` 250 (ab da gemeldet), `fail_ms` 10000 (ab da gezählt). Wie
+  bei `limit_ms` zählt ein Stillstand ab 50 ms darunter, weil der Wächter bis zu einem Takt zu kurz misst. Der
+  Release-Kurztest im TestFlight-Lauf prüft keine Hänger: Der Release-Build hat keinen Wächter
+  (`UITestSupport.isRunning` ist dort immer falsch); `testflight.yml` sagt das mit `--no-hang-watch`, und im Log steht
+  „not checked: the app under test has no hang watch (Release build)“.
 - **Was zählt:** nur die Art `app` (eigener Code auf dem Stapel, `HangKind`), nicht in `known`. XCTests eigenes
   Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
   Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
@@ -1381,27 +1384,36 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
 - **Was im Log steht:** wie bisher `UI_HANG_COUNT` je Art und `UI_HANG_APP` je Stelle, jetzt mit „new, 1x 10000 ms or
   more“ (zählt) oder „new, under 10000 ms“ (nur gemeldet); dazu je Gruppe eine Zeile `UI_HANG_GATE <Gruppe> mode fail,
   counts from 10000 ms: <neu> new, <bekannt> known (longest app hang … ms)`. Rot heißt: `::error` „hang(s) of 10000 ms or
-  more“ und `UI_QUALITY_GATE <Gruppe> red`; das Urteil zählt die Gruppe rot, „nur melden“ deckt das nie
-  (Abschnitt „Nur melden, gezählt“). Ein fehlerhafter Wert von `fail_ms` zählt ab 250 ms (mit Warnung), nie milder.
-- **Grundlinie:** kein App-Stillstand ab 10 s in den vollen Läufen 48468407347 (#114) und 48497961201 (#115, je Gruppe
-  höchstens 1,7 bis 3,5 s), in der Nacht 48473046176 (large-library, 5,8 s) und in den Härtetests vom 4. bis 9.12.
-  (10.000 und 50.000 Fotos, höchstens 4,8 s); der längste davor 8,1 s (flow-full in 48337978925 auf einem stark
-  belasteten Mac). Der dritte volle Lauf der Grundlinie ist der Lauf des Tor-PRs selbst. Die Tests
+  more“ mit der längsten zählenden Stelle (Dauer, Abschnitt, Stapel; so steht sie auch im Kurzbefund) und
+  `UI_QUALITY_GATE <Gruppe> red`; das Urteil zählt die Gruppe rot, „nur melden“ deckt das nie (Abschnitt „Nur melden,
+  gezählt“). Ein fehlerhafter Wert von `fail_ms` zählt ab 250 ms (mit Warnung), nie milder.
+- **Grundlinie:** kein App-Stillstand ab 10 s in den vollen Läufen 48468407347 (#114, höchstens 3,5 s) und 48497961201
+  (#115, je Gruppe höchstens 1,7 bis 3,1 s), in der Nacht 48473046176 (large-library, 5,8 s) und in den Härtetests
+  vom 4. bis 9.12. (10.000 und 50.000 Fotos, höchstens 4,8 s); der längste davor 8,1 s (flow-full in 48337978925 auf
+  einem stark belasteten Mac). Der dritte volle Lauf der Grundlinie ist der Lauf des Tor-PRs selbst. Die Tests
   (`.github/scripts/tests/test_hang_gate.py`) prüfen das Tor gegen diese echten Mac-Zeilen: grün für die Grundlinie,
-  rot für Z158 (3.196.980 ms) und den gewollten Stillstand des Mac-Beweises (`stall_proof`, 12.541 ms).
+  rot für Z158 (3.196.980 ms) und den gewollten Stillstand der Mac-Beweise (`stall_proof`: 12.541 ms, und 12.111 ms im
+  Mac-Beweis 48641979696 mit diesem Tor).
 - **Ist eine Gruppe rot:** die Zeilen `UI_STALL_THREADS` und `UI_STALL_THREAD` desselben Durchgangs lesen (seit #114
   liest die App nach 10 s Stillstand die Stapel aller Fäden). Wartet der Hauptfaden auf einen anderen Faden oder eine
   Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
   Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
   er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
-  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test).
-- **Blinder Durchgang:** Steht im Systemlog eines Durchgangs kein Start der App (jeder Start schreibt seine Zeile
-  `UI_FACT main thread checker …`) und keine Hänger-Zeile, hat der Log-Mitschnitt nichts von der App aufgenommen: Im
-  Mac-Beweis 48641983678 war der Simulator nach der Vorprüfung des Main-Thread-Prüfers nicht gestartet, als der
-  Mitschnitt begann (er startet einmal je Durchgang). Dann steht `UI_HANG_UNCHECKED <Gruppe>` im Log, mit Warnung,
-  aber nicht rot, wie eine Gruppe ohne Main-Thread-Prüfer (`UI_MTC_UNCHECKED`). Ziel: Die Wochenkennzahl zählt
-  solche Durchgänge (bis dahin die Warnung am Lauf und die Zeile im Log).
+  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt für jede Länge, auch
+  für 53 Minuten (Befund Z169): Er kommt nur mit Beleg aus `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet.
+- **Rot bleibt rot, auch bei Technik-Fehlern:** Scheitert zusätzlich jeder Durchgang der Gruppe am Simulator oder an
+  XCTest, ist die Gruppe trotzdem rot und nicht „kein Ergebnis“: Der gemessene Hänger ist ein Messwert der App, wie die
+  SwiftUI-Warnungen aus demselben Log. Vorher hätte ein grüner zweiter Versuch per „Re-run failed jobs“ ihn verloren
+  (Zweitprüfung von PR #117, M1). Dasselbe gilt für einen neuen Fund des Main-Thread-Prüfers.
+- **Blinder Durchgang:** Der Log-Mitschnitt startet einmal je Durchgang, vor xcodebuild (Befund Z167). Im Mac-Beweis
+  48641983678 lief der Simulator nach der Vorprüfung des Main-Thread-Prüfers nicht, als der Mitschnitt begann; er
+  endete sofort und nahm nichts von der App auf. Zwei Fälle werden darum gemeldet: Steht im Systemlog der Gruppe kein
+  Start der App (jeder Start schreibt seine Zeile `UI_FACT main thread checker …`) und keine Hänger-Zeile, oder endet
+  der Mitschnitt eines Durchgangs vor dem Durchgang (`UI_SYSLOG_ENDED <Gruppe> <Durchgang>`, auch wenn ein anderer
+  Durchgang der Gruppe aufnahm), steht `UI_HANG_UNCHECKED <Gruppe>: <Grund>` im Log, mit Warnung, aber nicht rot, wie
+  eine Gruppe ohne Main-Thread-Prüfer (`UI_MTC_UNCHECKED`). Ziel: Die Wochenkennzahl zählt solche Durchgänge (bis
+  dahin die Warnung am Lauf und die Zeile im Log).
 - **Grenze:** Gezählt wird ein Stillstand, sobald er endet. Wird die App mitten im Stillstand beendet, fehlt seine
   Zeile `UI_MAIN_HANG`; dann zeigen nur `UI_MAIN_STALL … has not answered for …` und meist ein roter Test den Fall.
 - **Stufe 2 (später, eigener Befund):** die häufigen kurzen Stellen beheben oder begründet eintragen und die Grenze

@@ -599,7 +599,7 @@ class SelectionTests(unittest.TestCase):
                  "write_flaky": lambda args, record: None,
                  # The hang and checker gates have their own tests (test_quality_gates.py); the
                  # faked passes run no app, so a checker in fail mode would find no launch.
-                 "quality_gates": lambda *a: False}
+                 "quality_gates": lambda *a, **k: False}
         saved = {k: getattr(ui_tests, k) for k in fakes}
         for k, v in fakes.items():
             setattr(ui_tests, k, v)

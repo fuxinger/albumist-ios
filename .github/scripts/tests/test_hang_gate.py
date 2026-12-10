@@ -5,17 +5,22 @@ make a group red. Checked against saved real Mac output (rule of 30.11.2026, Bef
 lines of full UI runs, a night run and a Mac proof (fixtures/hang_gate/), green and red.
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
+import argparse
 import contextlib
+import inspect
 import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import ui_evidence  # noqa: E402
 import ui_tests  # noqa: E402
+from test_ui_tests import AX_TIMEOUT, PASSED_ONE, SERVICE_INTERRUPTED  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hang_gate")
@@ -74,14 +79,14 @@ class Report:
         with open(self.log, "w", encoding="utf-8") as f:
             f.write("Filtering the log data using \"process == 'Albumist'\"\n" + "\n".join(lines) + "\n")
 
-    def hangs(self, name: str, settings: dict) -> tuple[tuple[int, int], str, str]:
+    def hangs(self, name: str, settings: dict, **kwargs) -> tuple[tuple[int, int], str, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            result = ui_tests.hang_report(name, self.log, settings, summary=self.summary)
+            result = ui_tests.hang_report(name, self.log, settings, summary=self.summary, **kwargs)
         with open(self.summary, encoding="utf-8") as f:
             return result, out.getvalue(), f.read()
 
-    def red(self, name: str, settings: dict) -> tuple[bool, str]:
+    def red(self, name: str, settings: dict, **kwargs) -> tuple[bool, str]:
         out = io.StringIO()
         old, env = ui_tests.MTC_DYLIB, dict(os.environ)
         os.environ.pop("GITHUB_STEP_SUMMARY", None)
@@ -89,7 +94,7 @@ class Report:
             ui_tests.MTC_DYLIB = "/R/usr/lib/libMainThreadChecker.dylib"
             with contextlib.redirect_stdout(out):
                 # No checker reports at all (an empty console): only the hangs can make the group red.
-                return ui_tests.quality_gates(name, self.log, "", settings), out.getvalue()
+                return ui_tests.quality_gates(name, self.log, "", settings, **kwargs), out.getvalue()
         finally:
             ui_tests.MTC_DYLIB = old
             os.environ.clear()
@@ -226,21 +231,27 @@ class ThresholdTests(unittest.TestCase):
         self.assertNotIn("::error", out)
 
 
+WARNING = re.compile(r"^UI_RUNTIME_WARNING (?P<count>[ \d]{7}) (?P<key>.*?)(?: \| at .*)?$")
+
+
+def syslog_from_warnings(name: str) -> list[str]:
+    """A pass's system log rebuilt from its UI_RUNTIME_WARNING lines in a saved job log (swiftui_warnings prints each
+    distinct line without its first 24 characters, here filled with '#', and how often it came)."""
+    lines = []
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as fixture:
+        for line in fixture.read().splitlines():
+            match = WARNING.match(line)
+            if match:
+                lines += ["#" * 24 + match["key"]] * int(match["count"])
+    return lines
+
+
 class UncheckedPassTests(unittest.TestCase):
     """A pass whose log stream recorded nothing of the app (Mac proof 48641983678): its hangs were not checked."""
 
-    WARNING = re.compile(r"^UI_RUNTIME_WARNING (?P<count>[ \d]{7}) (?P<key>.*?)(?: \| at .*)?$")
-
     def blind_pass(self) -> list[str]:
-        """The pass's system log rebuilt from its UI_RUNTIME_WARNING lines (swiftui_warnings prints each distinct
-        line without its first 24 characters, here filled with '#'): simctl's error, no line of the app."""
-        lines = []
-        with open(os.path.join(FIXTURES, "unchecked-proof-48641983678.txt"), encoding="utf-8") as fixture:
-            for line in fixture.read().splitlines():
-                match = self.WARNING.match(line)
-                if match:
-                    lines += ["#" * 24 + match["key"]] * int(match["count"])
-        return lines
+        """simctl's error, no line of the app."""
+        return syslog_from_warnings("unchecked-proof-48641983678.txt")
 
     def test_the_real_blind_pass_is_said_and_counted_but_not_red(self):
         lines = self.blind_pass()
@@ -253,9 +264,10 @@ class UncheckedPassTests(unittest.TestCase):
         finally:
             report.close()
         self.assertEqual((new, total), (0, 0))
-        self.assertIn("UI_HANG_UNCHECKED proof: no launch of the app in its system log (g-swiftui.txt): its hangs were "
+        self.assertIn("UI_HANG_UNCHECKED proof: no launch of the app in its system log (g-swiftui.txt): hangs there were "
                       "not checked", out)
-        self.assertIn("::warning title=UI proof hangs::the hang watch saw no launch of the app (UI_HANG_UNCHECKED)", out)
+        self.assertIn("::warning title=UI proof hangs::the hang watch's lines were not recorded (UI_HANG_UNCHECKED: no "
+                      "launch of the app in its system log (g-swiftui.txt)): hangs there were not checked", out)
         self.assertIn("UI_HANG_GATE proof mode fail, counts from 10000 ms: 0 new, 0 known (unchecked: no launch of the "
                       "app in its system log)", out)
         # As a group without the Main Thread Checker (UI_MTC_UNCHECKED): loud, counted, not red.
@@ -277,6 +289,212 @@ class UncheckedPassTests(unittest.TestCase):
         finally:
             report.close()
         self.assertNotIn("UI_HANG_UNCHECKED", out)
+
+
+class PassStreamEndedTests(unittest.TestCase):
+    """A pass whose log stream ended before the pass did, beside a pass that recorded (second check of PR #117, M3):
+    the group's log then holds the other pass's launch line, so only syslog_ended can tell."""
+
+    def test_a_blind_first_pass_beside_a_seeing_repeat_is_said(self):
+        # The real blind pass of Mac proof 48641983678, then a repeat whose stream recorded the app's launch.
+        lines = syslog_from_warnings("unchecked-proof-48641983678.txt") + [PREFIX + "UI_FACT main thread checker active"]
+        report = Report(lines)
+        try:
+            _, without, _ = report.hangs("g", shipped_gate())
+            (new, total), out, _ = report.hangs("g", shipped_gate(), ended=["first (exit 149)"])
+            red, _ = report.red("g", shipped_gate(), ended=["first (exit 149)"])
+        finally:
+            report.close()
+        # From the group's log alone the blind pass went unsaid.
+        self.assertNotIn("UI_HANG_UNCHECKED", without)
+        self.assertEqual((new, total, red), (0, 0, False))
+        self.assertIn("UI_HANG_UNCHECKED g: the system log stream ended before the pass did in pass first (exit 149) "
+                      "(UI_SYSLOG_ENDED): hangs there were not checked", out)
+        self.assertIn("::warning title=UI g hangs::the hang watch's lines were not recorded (UI_HANG_UNCHECKED: the "
+                      "system log stream ended", out)
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 0 new, 0 known (no app hang; unchecked: pass "
+                      "first (exit 149))", out)
+
+    def test_a_red_stays_red_beside_a_blind_pass(self):
+        lines = [PREFIX + "UI_FACT main thread checker active"] + real_groups("red-gate-proof-48641979696.txt")["proof"]
+        report = Report(lines)
+        try:
+            red, out = report.red("proof", shipped_gate(), ended=["retry (exit 149)"])
+        finally:
+            report.close()
+        self.assertTrue(red)
+        self.assertIn("UI_HANG_UNCHECKED proof: the system log stream ended before the pass did in pass retry", out)
+        self.assertIn("1 new, 0 known (longest app hang 12111 ms; unchecked: pass retry (exit 149))", out)
+
+    def test_syslog_ended_notes_a_stream_that_ended_and_not_one_that_runs(self):
+        # Real processes. 149 was simctl's exit for "device is not booted" (SIM_SETTLE probe of Mac proof 48641983678).
+        ended = subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(149)"])
+        ended.wait()
+        running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        saved = list(ui_tests.SYSLOG_ENDED)
+        ui_tests.SYSLOG_ENDED.clear()
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                self.assertFalse(ui_tests.syslog_ended(running, "g", "first"))
+                self.assertTrue(ui_tests.syslog_ended(ended, "g", "retry"))
+            self.assertEqual(ui_tests.SYSLOG_ENDED, ["retry (exit 149)"])
+        finally:
+            running.kill()
+            running.wait()
+            ui_tests.SYSLOG_ENDED[:] = saved
+        self.assertIn("UI_SYSLOG_ENDED g retry: the system log stream ended by itself (exit 149) before the pass did",
+                      out.getvalue())
+        self.assertNotIn("UI_SYSLOG_ENDED g first", out.getvalue())
+
+    def test_every_pass_asks_before_it_stops_its_stream(self):
+        # After stream.terminate() every stream has ended: the question comes first, once.
+        source = inspect.getsource(ui_tests.run_pass)
+        self.assertEqual(source.count("syslog_ended(stream, args.name, label)"), 1)
+        self.assertLess(source.index("syslog_ended(stream, args.name, label)"), source.index("stream.terminate()"))
+
+
+class ReleaseBuildTests(unittest.TestCase):
+    """The Release build of release-smoke has no hang watch (second check of PR #117, M2): its pass is not blind."""
+
+    def test_the_real_release_pass_is_not_checked_and_not_called_blind(self):
+        lines = syslog_from_warnings("release-smoke-48464980142.txt")
+        self.assertIn("Albumist[38364:1ac8c] [com.apple.Foundation:general] NSPredicate", "\n".join(lines))
+        report = Report(lines)
+        try:
+            _, watched, _ = report.hangs("release-smoke", shipped_gate())
+            (new, total), out, _ = report.hangs("release-smoke", shipped_gate(), watch=False)
+            red, _ = report.red("release-smoke", shipped_gate(), watch=False)
+        finally:
+            report.close()
+        # Where a watch belongs, a line of the app without its launch line is a blind pass.
+        self.assertIn("UI_HANG_UNCHECKED release-smoke: no launch of the app", watched)
+        self.assertEqual((new, total, red), (0, 0, False))
+        self.assertNotIn("UI_HANG_UNCHECKED", out)
+        self.assertNotIn("::warning", out)
+        self.assertIn("UI_HANG_GATE release-smoke mode fail, counts from 10000 ms: 0 new, 0 known (not checked: the app "
+                      "under test has no hang watch (Release build))", out)
+
+    def test_only_the_release_smoke_test_says_its_app_has_no_watch(self):
+        workflows = os.path.join(ROOT, ".github", "workflows")
+        found: dict[str, list[str]] = {}
+        for name in sorted(os.listdir(workflows)):
+            with open(os.path.join(workflows, name), encoding="utf-8") as f:
+                for line in f:
+                    if "--no-hang-watch" in line and not line.lstrip().startswith("#"):
+                        found.setdefault(name, []).append(line.strip())
+        self.assertEqual({name: len(lines) for name, lines in found.items()}, {"testflight.yml": 1})
+        with open(os.path.join(workflows, "testflight.yml"), encoding="utf-8") as f:
+            text = f.read()
+        # On the continuation line of the release-smoke run (its command spans two lines).
+        self.assertRegex(text, r"ui_tests\.py run [^\n]*--name release-smoke[^\n]*\\\n[^\n]*--no-hang-watch\n")
+
+
+class RunGroupTests(unittest.TestCase):
+    """command_run with faked passes and the real gate (second check of PR #117, M1 and K1): what the gate finds
+    reaches UI_RESULT, the line ui_evidence.py judges the group by."""
+
+    GREEN = "** TEST SUCCEEDED **\n" + PASSED_ONE
+    CALM = [PREFIX + "UI_FACT main thread checker active",
+            PREFIX + "UI_MAIN_HANG 3100 ms app in [unmarked]: Albumist.debug.dylib Short.work()"]
+
+    @staticmethod
+    def stalled() -> list[str]:
+        """The real lines of the red Mac proof 48641979696: 12,111 ms in MainThreadStallProbe and three shorter."""
+        return [PREFIX + "UI_FACT main thread checker active"] + real_groups("red-gate-proof-48641979696.txt")["proof"]
+
+    def run_group(self, logs, system_log, no_hang_watch=False, ended=None):
+        """(exit code, whether the 'no test result' marker was written, log). `ended`: {pass label: exit status} of
+        passes whose log stream ended by itself."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, "device-swiftui.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(system_log) + "\n")
+        queue, ended = list(logs), ended or {}
+        settings = shipped_gate()
+
+        class Stream:
+            def __init__(self, status):
+                self.status = status
+
+            def poll(self):
+                return self.status
+
+        def fake_pass(args, label, chosen, build):
+            ui_tests.syslog_ended(Stream(ended.get(label)), args.name, label)
+            text = queue.pop(0)
+            return (0 if "** TEST SUCCEEDED **" in text else 65), text, "none.xcresult", 0.0, False
+        fakes = {"run_pass": fake_pass, "crash_reports": lambda since: [], "other_crash_reports": lambda since: [],
+                 "sh": lambda *a, **k: (0, "/Users/runner"), "read_bundle": lambda path: [],
+                 "reset": lambda udid, reduce_motion, increase_contrast: True, "boot_retries": lambda out: [],
+                 "write_flaky": lambda args, record: None, "load_gate": lambda *a: settings,
+                 "mtc_dylib": lambda *a, **k: ""}
+        saved = {k: getattr(ui_tests, k) for k in fakes}
+        env = dict(os.environ)
+        os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        for k, v in fakes.items():
+            setattr(ui_tests, k, v)
+        try:
+            args = argparse.Namespace(
+                out=folder.name, only=[], skip=[], increase_contrast=False, reduce_motion=False, video=None,
+                a11y_summary=False, name="device", udid="X", deadline=0, contrast_only=[], no_hang_watch=no_hang_watch)
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = ui_tests.command_run(args)
+        finally:
+            for k, v in saved.items():
+                setattr(ui_tests, k, v)
+            os.environ.clear()
+            os.environ.update(env)
+        return code, os.path.exists(os.path.join(folder.name, ui_tests.NO_TEST_RESULT)), log.getvalue()
+
+    def test_a_hang_of_ten_seconds_makes_the_group_red(self):
+        code, marker, log = self.run_group([self.GREEN], self.stalled())
+        self.assertEqual((code, marker), (1, False), log)
+        self.assertIn("UI_QUALITY_GATE device red (hangs 1, Main Thread Checker 0)", log)
+        self.assertIn("UI_RESULT device fail", log)
+        self.assertTrue(ui_evidence.red_in_log(log, "device"))
+        # K2: the error names the place that counted, so the Kurzbefund shows it.
+        self.assertIn("::error title=UI device hangs::1 hang(s) of 10000 ms or more in Albumist's own code, not in 'known' "
+                      "(longest 12111 ms in [unmarked]: libRPAC.dylib interposed_dispatch_semaphore_wait | "
+                      "Albumist.debug.dylib static Albumist.MainThreadStallProbe.(stall in", log)
+
+    def test_shorter_hangs_leave_the_group_green(self):
+        code, marker, log = self.run_group([self.GREEN], self.CALM)
+        self.assertEqual((code, marker), (0, False), log)
+        self.assertIn("UI_HANG_GATE device mode fail, counts from 10000 ms: 0 new, 0 known (longest app hang 3100 ms)", log)
+        self.assertIn("UI_RESULT device pass", log)
+        self.assertNotIn("UI_HANG_UNCHECKED", log)
+
+    def test_the_gate_stays_red_when_every_pass_also_failed_on_the_simulator(self):
+        # M1: both passes lost the simulator (no test result on their own), but the app hung 12 s meanwhile.
+        code, marker, log = self.run_group([AX_TIMEOUT, SERVICE_INTERRUPTED], self.stalled())
+        self.assertEqual((code, marker), (1, False), log)
+        self.assertIn("UI_RESULT device fail", log)
+        self.assertNotIn("UI_RESULT device infra", log)
+        self.assertTrue(ui_evidence.red_in_log(log, "device"))
+        # Without the hang it is no result, as before.
+        code, marker, log = self.run_group([AX_TIMEOUT, SERVICE_INTERRUPTED], self.CALM)
+        self.assertEqual((code, marker), (ui_tests.NO_TEST_EXIT, True), log)
+        self.assertIn("UI_RESULT device infra", log)
+        self.assertFalse(ui_evidence.red_in_log(log, "device"))
+
+    def test_a_pass_whose_stream_ended_is_said_and_the_next_group_starts_clean(self):
+        code, marker, log = self.run_group([AX_TIMEOUT, self.GREEN], self.CALM, ended={"first": 149})
+        self.assertEqual((code, marker), (0, False), log)
+        self.assertIn("UI_SYSLOG_ENDED device first: the system log stream ended by itself (exit 149)", log)
+        self.assertIn("UI_HANG_UNCHECKED device: the system log stream ended before the pass did in pass first (exit 149)",
+                      log)
+        self.assertIn("UI_RESULT device pass", log)
+        code, marker, log = self.run_group([self.GREEN], self.CALM)
+        self.assertNotIn("UI_HANG_UNCHECKED", log)
+
+    def test_the_release_build_without_a_watch_is_not_blind(self):
+        release = syslog_from_warnings("release-smoke-48464980142.txt")
+        code, marker, log = self.run_group([self.GREEN], release, no_hang_watch=True)
+        self.assertEqual((code, marker), (0, False), log)
+        self.assertNotIn("UI_HANG_UNCHECKED", log)
+        self.assertIn("not checked: the app under test has no hang watch (Release build)", log)
+        self.assertIn("UI_HANG_UNCHECKED device: no launch of the app", self.run_group([self.GREEN], release)[2])
 
 
 class RealMacOutputTests(unittest.TestCase):

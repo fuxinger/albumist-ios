@@ -1,0 +1,18 @@
+# Real job-log lines (time stamps taken off) of the Release build smoke test in TestFlight run 48464980142 (job
+# 148874665128, 9.12.2026): the app ran (one line of it came into the system log), but the Release build has no
+# hang watch (UITestSupport.isRunning is false there), so no launch line and no hang line.
+UI_PASS release-smoke first: -only-testing:AlbumistUITests/ReleaseSmokeUITests
+UI_PASS_TIME release-smoke first 460 s (exit 0)
+Test Case '-[AlbumistUITests.ReleaseSmokeUITests test1_ReleaseBuildOnboardsAnalysesAndApplies]' passed (343.638 seconds).
+UI_RUNTIME_WARNING       1 a match for uid 501
+UI_RUNTIME_WARNING       1 F  Albumist[38364:1ac8c] [com.apple.Foundation:general] NSPredicate: -[NSPredicate copy] called on a predicate that has _evaluationBlocked set. The resulting copy will drop _evaluationBlocked. | at 04:06 1x
+UI_RUNTIME_WARNING       1  with signal 15: Terminated
+UI_HANG_COUNT release-smoke app 0
+UI_HANG_COUNT release-smoke test 0
+UI_HANG_COUNT release-smoke start 0
+UI_HANG_COUNT release-smoke inactive 0
+UI_HANG_COUNT release-smoke starved 0
+UI_HANG_COUNT release-smoke system 0
+UI_HANG_COUNT release-smoke unknown 0
+UI_MTC_STATE release-smoke launches with the checker 0, without 0, probe reports 0, other reports 0
+UI_RESULT release-smoke pass

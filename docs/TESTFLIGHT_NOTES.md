@@ -30,6 +30,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - „Dein Startpaket“ und die Karten der Vorschläge: Legt „Anlegen“ das Album an, und bleibt die Karte dabei an ihrem Platz?
 - Karte: Das Blatt „Deine Reisen“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
 - Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „2 Weltgegenden“ noch ein Schild? Steht der Monat einer Reise nur einmal da?
+- Karte: Unten links über dem Blatt stehen jetzt Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie „Deine Welt“ auf der Startseite?
 - Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
 - Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder? Bei vielen Fotos steht kurz „Vorher noch: …“ darunter.

@@ -92,12 +92,13 @@ struct MapScreenTests {
         for coordinates in worlds {
             let rect = try #require(MapScreen.rect(showing: coordinates, in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
             let outside = Self.inside(coordinates, rect, frame)
-            // All of them show, unless MapKit's limit holds the rect (`MapScreen.rect`): the world once high, or its edge.
-            let held = rect.height > 1 - 1e-9 || rect.y < 1e-9 || rect.y > 1 - rect.height - 1e-9
+            // All of them show, unless MapKit's limit holds the rect (`MapScreen.rect`): as far out as it zooms, or the edge.
+            let held = rect.height > 1 / MapScreen.flatZoomLimit - 1e-9 || rect.y < 1e-9 || rect.y > 1 - rect.height - 1e-9
             #expect(outside.isEmpty || held, "\(outside) of \(coordinates.count) for \(rect)")
             #expect(abs(rect.width / rect.height - frame.width / frame.height) < 1e-9, "the frame's aspect")
             #expect(rect.x >= 0 && rect.x < 1)
-            #expect(rect.height <= 1 + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9, "as MapKit can show it: \(rect)")
+            #expect(rect.height <= 1 / MapScreen.flatZoomLimit + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9,
+                    "as MapKit can show it: \(rect)")
         }
         // Europe and the Pacific fit on both iPhones.
         for coordinates in [worlds[0], worlds[3], worlds[4]] {
@@ -106,9 +107,9 @@ struct MapScreenTests {
         }
     }
 
-    /// K-MAP1 (#98 full run 47416295807): the tall iPhone shows the world at most once high, so the trips of Iceland and
-    /// Kyoto do not all fit. The rect stays as MapKit can show it, and no pin is put under the bar or the sheet: those
-    /// that would land there are left out until the map is moved.
+    /// K-MAP1 (#98 full run 47416295807) and A106: the flat map zooms out only so far (`MapScreen.flatZoomLimit`), so the
+    /// trips of Iceland and Kyoto do not all fit. The rect stays as MapKit can show it, and no pin is put under the bar or
+    /// the sheet: those that would land there are left out until the map is moved.
     @Test(arguments: [phone, small])
     func farApartTripsKeepToWhatMapKitShows(_ frame: MapScreen.Frame) throws {
         let pins = [
@@ -117,7 +118,7 @@ struct MapScreenTests {
             Self.region("Südliches Afrika", Self.capeTown, count: 1),
         ]
         let rect = try #require(MapScreen.rect(showing: pins.map(\.coordinate), in: frame, margin: Self.margin, minimumWidthMeters: 600_000))
-        #expect(rect.height <= 1 + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9, "\(rect)")
+        #expect(rect.height <= 1 / MapScreen.flatZoomLimit + 1e-9 && rect.y >= 0 && rect.y <= 1 - rect.height + 1e-9, "\(rect)")
         let groups = MapPins.onScreen(pins, in: rect, frame: frame, size: Self.mark)
         #expect(!groups.isEmpty)
         for group in groups {

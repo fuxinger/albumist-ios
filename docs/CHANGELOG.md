@@ -524,6 +524,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 9.12. Karte (A106, Lückenprüfung 9.12.): Das Blatt „Deine Reisen“ verdeckte unten links Apples Logo und den Link
+  „Rechtl. Informationen“ (Z42, gegen Apples Kartenlizenz). Jetzt hält die Karte unten die Höhe des niedrigen Blatts
+  frei, Apple zeigt beides darüber, antippbar auch bei größter Schrift. Die Orte stehen weiter zwischen Leiste und
+  Blatt: Albumist rechnet mit Apples echter Grenze, wie weit die flache Karte herauszoomt (gemessen auf iPhone SE und
+  iPhone 18 Pro). Das Blatt nennt so viele Länder wie „Deine Welt“ und der Atlas (Z41; vorher zählte es nur die Länder
+  der Reisen).
 - 9.12. Analyse: Nach „Fortsetzen“ prüft die Analyse die Schritte vor dem Haltepunkt noch einmal; die Anzeige
   stand dabei bei 50.000 Fotos bis zu 15 s still (Härtetest an drei Sonntagen, Z122). Jetzt steht nach 3 s darunter
   „Vorher noch: <Schritt> · <Zahl>“, auch für VoiceOver, der Orte-Schritt meldet sich sofort, und Pause oder Warten

@@ -3,11 +3,14 @@
 Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergänzt.
 
 ## Code und GitHub
-- [ ] **Projekt auf privat stellen** (Entscheidung Fuchs, 15.11.2026: bis kurz vor dem Start
-      öffentlich, weil die Mac-Läufe dann kostenlos sind). Danach seltener auf Macs testen
-      (Nachtlauf und vor jeder TestFlight-Version), da Mac-Minuten bei privaten Projekten kosten.
+- [ ] **Repository privat oder öffentlich: Fuchs entscheidet vor dem Start** (E30-8, A115). Am 15.11.2026 plante
+      Fuchs „bis kurz vor dem Start öffentlich, weil die Mac-Läufe dann kostenlos sind“. Privat reichen die freien
+      Mac-Minuten nicht (rund 190 im Monat gegen rund 4.550 je Tag heute), und Xcode Cloud fällt weg wie jeder
+      bezahlte Mac (E30-15, Punkt 10). Empfehlung (E30-8): öffentlich lassen. Wird es privat, ziehen vorher
+      Datenschutz-Seite und Webseite in ein eigenes öffentliches Repository um (S-04, K4).
 - [ ] Dependabot-Warnungen und Sicherheits-Updates eingeschaltet (nur in den GitHub-Einstellungen möglich).
-- [ ] Schutzregel für `main`: kein Löschen, kein Überschreiben, Änderungen nur über geprüfte Pull Requests.
+- [x] Schutzregel für `main`: kein Löschen, kein Überschreiben, Änderungen nur über geprüfte Pull Requests
+      (Ruleset „main schützen“, aktiv seit 30.11.2026, zuletzt geprüft 10.12.2026).
 - [ ] Zwei-Schritt-Anmeldung (2FA) für das GitHub-Konto.
 
 ## Qualität
@@ -20,6 +23,11 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       45 Minuten gemessen; Regel Fuchs 17.11.2026): Actions > **UI stress** > Run workflow mit
       `photos` 50000 und `minutes` 45 (oder `gh workflow run ui-stress.yml --ref main -f photos=50000 -f minutes=45`);
       Abstürze, Stillstand, Antwortzeiten und Speicher im Lauf ansehen.
+- [ ] **Freigabe-Zahlen F1–F13** für genau den Stand erfüllt, der eingereicht wird (Umfang 1.0 und Zahlen freigegeben
+      29.11.2026, `docs/DECISIONS.md`); eingereicht wird erst, wenn alle erfüllt sind und Fuchs es sagt
+      (`docs/TESTFLIGHT.md`, „Kandidaten-Stopp“).
+- [ ] **Liste „nur melden“ leer** (`.github/ui-report-only.json`) vor dem Build, der eingereicht wird, sonst Fuchs'
+      Freigabe je Eintrag (E30-15, Punkt 13); `ui_evidence.py` prüft es.
 
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.
@@ -30,6 +38,14 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Telefonnummer und E-Mail auf der EU-Produktseite; sie müssen zum Impressum passen (welche
       Anschrift öffentlich steht, entscheidet Fuchs, gleiche Frage wie beim Impressum A25; der Schritt selbst ist A86;
       Hintergrund in `website/ANLEITUNG.md`, „Händler-Angaben bei Apple“).
+- [ ] **`SECURITY.md`**: die App-Store-Version als unterstützt eintragen (heute nennt die Datei nur den neuesten
+      TestFlight-Build und `main`); ab dem Starttag täglich Support, Bewertungen und Sicherheitsmeldungen ansehen
+      (E30-15, Punkt 16).
+- [ ] **Pressemappe** (`docs/launch/PRESS_KIT.md`) fertig, sobald Design und Karte stehen, mit Fuchs' eigenen
+      Sätzen für Zitat und „Über dich“ (A19).
+- [ ] **Bilder der Erde nur frei:** Der Globus nutzt NASAs gemeinfreies „Blue Marble“
+      (`App/Albumist/Map/Resources/EarthImageSource.txt`); vor dem Einreichen prüfen, dass kein anderes Erdbild im
+      App-Paket steckt.
 
 ## App Store Connect: Pflichtangaben beim Einreichen (Plugin-Prüfung 15.11., W7, W8, K6)
 - [ ] **Version 1.0.0** im Projekt setzen: `App/project.yml` steht noch auf `MARKETING_VERSION: 0.1.0`
@@ -93,7 +109,14 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Seite „Screenshot specifications“ (gelesen in der Featuring-Prüfung 30.11.2026) sind sie ab April
       2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.2
       (`.github/toolchain.json`). Vor dem Einreichen die Seite erneut lesen. Albumist ist nur für
-      iPhone hochkant gebaut und nie auf Duo geprüft; die Anpassung steht auf „Später / 1.1“.
+      iPhone hochkant gebaut, läuft aber seit Build 63 (Xcode 27.2) auf dem Duo schon über das ganze Display,
+      und geprüft hat das noch niemand. Ob, was dort kaputt aussieht, als Fehler von 1.0 gilt (Empfehlung, nach
+      einem kurzen Blick im Duo-Simulator) und nur die volle Duo-Anpassung auf „Später / 1.1“ bleibt, entscheidet
+      Fuchs (A115).
+- [ ] **Geräte und Länder** (E30-15, Punkte 2 und 3): Mac und Apple Vision Pro in App Store Connect abwählen; auf
+      dem iPad läuft Albumist als iPhone-App, dafür vorher ein Testlauf. Verfügbar in allen Ländern außer China,
+      Englisch als Rückfallsprache.
+- [ ] **Vorbestellung** beim Festlegen des Starts entscheiden (E30-15, Punkt 18; den Start bestimmt Fuchs).
 - [ ] **Notiz für App Review** aus `docs/launch/APP_REVIEW_NOTES.md` einfügen, **nur den englischen
       Block** (R-07), kein Login nötig. Unter „Contact Information“ Name, Telefon und E-Mail für
       Rückfragen von App Review eintragen (R-07).

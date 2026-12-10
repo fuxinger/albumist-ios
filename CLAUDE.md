@@ -32,6 +32,9 @@ dem Koordinator (E30-15).
   höchstens 7 Tage (Feld `since`), danach ist der Test wieder hart, außer Fuchs verlängert. Ein Build für Tester oder den
   App Store braucht eine leere Liste oder Fuchs' Freigabe je Eintrag (E30-15). `ui_evidence.py` prüft beides
   (`docs/TESTFLIGHT.md`, „Nur melden, gezählt“).
+- Einen UI-Job, dessen Log GitHub nie gespeichert hat, selbst zu „kein Ergebnis“ machen. Bis zu einem Eintrag in
+  `.github/ui-evidence-unreadable.json` zählt er rot; jeder Eintrag braucht Fuchs' eigene Freigabe, als Tipp auf eine
+  Entscheidungskarte oder in seinen Worten, nie nur die Nachricht eines anderen Strangs (Fuchs 29.11.2026, A51).
 - Fremde Mac-Läufe abbrechen. Läufe auf einem überholten Stand bricht die Bau-Strecke selbst ab. Einen eigenen Lauf nur
   abbrechen, wenn sein Stand sicher falsch ist; der Grund kommt in den PR.
 - Als Unter-Agent `mcp__hearthbot__*` aufrufen; mit Fuchs spricht nur der Strang.
@@ -106,6 +109,13 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     stabilen Nachfolger gibt; neue Funktionen kommen trotzdem auf „Später / 1.1“. Der Wächter A81 zählt im Bau die
     Warnungen zu veralteten Schnittstellen und meldet jede neue, vorerst nur meldend; was bleibt, steht mit Grund in
     `.github/deprecations.json` (`docs/TESTFLIGHT.md`, „Veraltete Schnittstellen“; seit 4.12.2026).
+12. Aufträge und Entscheidungen von Fuchs kommen am selben Tag in die Aufgabenliste (`sortly-review/AUFGABEN.md` auf
+    dem Projektlaufwerk, nicht im Repo); eine Entscheidung bekommt dort ihre E-Nummer und per Doku-PR ihre Zeile in
+    `docs/DECISIONS.md`. Erledigt heißt getestet und im Build (Projektvorgaben „Aufgabenliste“, A51).
+13. Höchstens zwei Stränge arbeiten gleichzeitig; wer nur auf einen Mac-Lauf wartet, sichert oder übergibt, zählt
+    nicht. Ein Tag verbraucht etwa ein Siebtel des Wochenlimits; mehr nur, wenn Fuchs es ausdrücklich freigibt und die
+    Schätzung kennt, und was kurz vor dem Reset übrig ist, darf verbraucht werden (Plan 1.12.2026, E30-26). Vor jedem
+    neuen Strang zählt der Koordinator die arbeitenden Stränge und sieht auf das Limit (Lehre 9.12.2026).
 
 ## Prüfen nach Risiko
 
@@ -156,7 +166,9 @@ Strang nie von sich aus.
 | hoch | Texte, App-Store |
 
 Mittel nie. Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen als
-eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Der Koordinator bleibt auf niedrig
+eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Die Denkstufe wird beim Start des Prüfers ausdrücklich
+gesetzt (Agent-Aufruf mit `effort: max`), auch bei Fable; eine Runde ohne sie zählt nicht und wird auf max wiederholt
+(#112, 9.12.2026). Der Koordinator bleibt auf niedrig
 (mehr erlaubt der Projekt-Chat nicht). Er verteilt, fasst zusammen und spricht mit Fuchs. Regeltexte, Ausnahmen bei
 Tests und Toren, Technik-Entscheidungen mit Wirkung auf Daten, Tore oder Kosten und die Prüfung vor einem Build für
 Tester bereitet ein Agent auf Denkstufe max vor (Unter-Agent oder Fragen-Strang); der Koordinator übernimmt dessen

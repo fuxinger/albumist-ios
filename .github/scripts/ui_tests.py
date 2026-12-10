@@ -1595,6 +1595,78 @@ class HostGrants(threading.Thread):
         self.check(last=True)
 
 
+# Z158 (9.12.2026): the app's main thread stood still for 53 min in a type metadata accessor (UI run 48337978925,
+# job 148428345360), and only its own stack was known. Apple's `sample` from the Mac read no stack on GitHub's Macs
+# (an empty call graph with and without sudo, Mac proofs 48411928218 and 48432122568), so the app's hang watch reads
+# every thread itself once its main thread has not answered for 10 s, and once more from 150 s on
+# (MainThreadWatch+Threads.swift; StallThreads in the core): "UI_STALL_THREADS ..." and one "UI_STALL_THREAD ..."
+# line per thread in the pass's live system log, echoed into the job log while the pass runs (StallThreadEcho).
+STALL_THREAD = re.compile(r"\[app\.albumist\.ios:uitest\] (UI_STALL_THREADS? .*?)\s*$")
+STALL_THREAD_LINES = 200
+
+
+class StallThreadEcho(threading.Thread):
+    """During a pass: the app's UI_STALL_THREADS and UI_STALL_THREAD lines from the pass's live system log
+    (`<name>-swiftui.txt`, compact style: "<date> <time> F  Albumist[<pid>:<tid>] [app.albumist.ios:uitest] <line>"),
+    from byte `offset` (where the file ended when the pass began) on, echoed into the job log every `interval` s, at
+    most STALL_THREAD_LINES (three readings of a few dozen threads). As they come, not after the pass: a pass that never
+    ends keeps them too (Z67, 10.12.2026: the device group of PR #114 lost its Mac after 65 min in "Run UI tests", with
+    no log and no artifact; lines printed after the pass would have gone with it). `stop` takes a last look."""
+
+    def __init__(self, path: str, offset: int = 0, interval: float = 5, out=None):
+        super().__init__(daemon=True)
+        self.path, self.offset, self.interval = path, offset, interval
+        self.out = out or (lambda line: print(line, flush=True))
+        self.stopped = threading.Event()
+        # Guards the reading (offset, tail): the last look in `stop` may come while the thread still reads.
+        self.reading = threading.Lock()
+        self.tail = b""
+        self.echoed = 0
+        self.more = 0
+
+    def check(self, last: bool = False) -> None:
+        """Echoes the lines completed since the last look; `last`: the pass has ended, so a line without its line end is
+        whole too, and the lines over the limit are counted in one line."""
+        with self.reading:
+            try:
+                with open(self.path, "rb") as log:
+                    log.seek(self.offset)
+                    chunk = log.read()
+                    self.offset = log.tell()
+            except OSError:
+                chunk = b""
+            complete, _, self.tail = (self.tail + chunk).rpartition(b"\n")
+            if last:
+                complete, self.tail = complete + b"\n" + self.tail, b""
+            for found in map(STALL_THREAD.search, complete.decode("utf-8", errors="replace").splitlines()):
+                if not found:
+                    continue
+                if self.echoed < STALL_THREAD_LINES:
+                    self.out(found.group(1))
+                    self.echoed += 1
+                else:
+                    self.more += 1
+            if last and self.more:
+                self.out(f"UI_STALL_THREAD ... {self.more} more in {os.path.basename(self.path)}")
+                self.more = 0
+
+    def run(self) -> None:
+        while not self.stopped.wait(self.interval):
+            self.check()
+
+    def stop(self) -> None:
+        self.stopped.set()
+        self.join(timeout=30)
+        self.check(last=True)
+
+
+def stall_thread_lines(path: str, offset: int = 0) -> list[str]:
+    """What StallThreadEcho echoes of the pass from byte `offset` on, read at once (its tests)."""
+    lines: list[str] = []
+    StallThreadEcho(path, offset, out=lines.append).check(last=True)
+    return lines
+
+
 def device_state(udid: str) -> str:
     """"Booted", "Shutdown", ... of a simulator, or "" when simctl does not say (then unknown)."""
     code, listing = sh(["xcrun", "simctl", "list", "devices", "-j"], timeout=30, quiet=True)
@@ -1717,13 +1789,20 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
     # review 27.11.); every timing and repeat rule here assumes a single test process.
     command += ["-parallel-testing-enabled", "NO"]
     command += ["-destination", f"id={args.udid}", "-resultBundlePath", result] + chosen
+    # A Mac proof's repeats of one test (mac-proof.yml input `iterations`; Z145: a rare red needs many tries); the
+    # groups of ui.yml never pass it. Only the first pass: a repeat pass runs what failed once.
+    iterations = getattr(args, "iterations", 1) or 1
+    if label == "first" and iterations > 1:
+        command += ["-test-iterations", str(iterations)]
     settled = time.monotonic()
     settle(lambda: simulator_probe(args.udid), limit=settle_limit(getattr(args, "deadline", 0) or 0, time.time()))
     timing(f"wait for the simulator before the {label} pass", settled)
     print(f"UI_PASS {args.name} {label}: {' '.join(chosen) or 'all tests'}", flush=True)
     # SwiftUI reports broken navigation (link without destination) and similar runtime problems
     # only in the system log, so it is recorded during the whole pass.
-    with open(os.path.join(args.out, f"{args.name}-swiftui.txt"), "a") as swiftui:
+    swiftui_path = os.path.join(args.out, f"{args.name}-swiftui.txt")
+    stall_offset = os.path.getsize(swiftui_path) if os.path.isfile(swiftui_path) else 0
+    with open(swiftui_path, "a") as swiftui:
         stream = subprocess.Popen(swiftui_stream_command(args.udid), stdout=swiftui, stderr=subprocess.STDOUT)
     recorder = None
     if args.video and not os.path.exists(args.video):
@@ -1738,9 +1817,12 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         grants.start()
         sampler = LoadSampler(f"{args.name} {label}")
         sampler.start()
+        echo = StallThreadEcho(swiftui_path, stall_offset)
+        echo.start()
         status, hung = wait_until(process, getattr(args, "deadline", 0) or 0)
         sampler.halt()
         grants.stop()
+        echo.stop()
         watchdog.stop()
         watchdog.join(timeout=90)
         sampler.finish()
@@ -2435,7 +2517,8 @@ def swiftui_warnings(path: str) -> int:
     counts: dict[str, int] = {}
     minutes: dict[str, dict[str, int]] = {}
     for line in lines:
-        if re.search(r"^Filtering|^Timestamp|SwiftUI:Scenes|_UIHostingView|renderbox|UI_MAIN_HANG|UI_FACT main thread checker", line):
+        if re.search(r"^Filtering|^Timestamp|SwiftUI:Scenes|_UIHostingView|renderbox|UI_MAIN_HANG|UI_FACT main thread checker|UI_STALL_THREAD",
+                     line):
             continue
         key = line[24:]
         counts[key] = counts.get(key, 0) + 1
@@ -2650,6 +2733,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--scheme", default="AlbumistUI")
     r.add_argument("--only", action="append", default=[])
     r.add_argument("--skip", action="append", default=[])
+    r.add_argument("--iterations", type=int, default=1, help="Mac proof only: run the first pass's tests this often")
     r.add_argument("--reduce-motion", action="store_true")
     r.add_argument("--increase-contrast", action="store_true")
     r.add_argument("--contrast-only", action="append", default=[],

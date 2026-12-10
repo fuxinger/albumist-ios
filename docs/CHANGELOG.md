@@ -524,6 +524,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 9.12. Fotos auswählen: Im Auswahlmodus hakt ein Wisch seitwärts über die Fotos sie jetzt zuverlässig ab. Vorher
+  fragte iOS die Geste manchmal, bevor es eine Bewegung kannte; dann übernahm das Zurück-Wischen den Wisch und schloss
+  die Seite des Vorschlags (Bedienungstest auf dem Mac, dreimal gleich, Z145). Die Geste liest jetzt ihren Finger
+  selbst und entscheidet nach seiner Richtung; vom linken Rand geht es weiter zurück.
 - 9.12. Karte (A106, Lückenprüfung 9.12.): Das Blatt „Deine Reisen“ verdeckte unten links Apples Logo und den Link
   „Rechtl. Informationen“ (Z42, gegen Apples Kartenlizenz). Jetzt hält die Karte unten die Höhe des niedrigen Blatts
   frei, Apple zeigt beides darüber, antippbar auch bei größter Schrift. Die Orte stehen weiter zwischen Leiste und

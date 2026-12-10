@@ -53,6 +53,7 @@ enum UITestSupport {
         close(file)
         FileHandle.standardError.write(Data("=== Albumist launch \(getpid())\n".utf8))
         MainThreadCheckerProbe.launched()
+        MainThreadStallProbe.launched()
     }
 
     /// In the app's tmp folder (`ui_tests.py` CONSOLE_FILE).
@@ -212,6 +213,8 @@ extension UIGestureRecognizer.State {
 ///   that took that long (`section(_:_:)`), shorter ones counted per section
 /// - `UI_MAIN_STALL the main thread has not answered for 10.0 s ...`: a hang, again at 20, 40,
 ///   80 s ..., with the section it hangs in and how long that section has been running
+/// - `UI_STALL_THREADS ...` and one `UI_STALL_THREAD ...` line per thread: every thread's stack at
+///   the first of those lines and once more from 150 s on (Z158, `MainThreadWatch+Threads.swift`)
 /// - `UI_MAIN_HANG 312 ms <kind> in [<sections>]: <frames>`: every hang of 250 ms or more (Apple's own
 ///   limit for a hang, owner's decision 16.11.2026: "Hänger-Wächter 250 ms"), with the main
 ///   thread's stack taken 200 ms into it. `<kind>` (`HangKind`): `app` (Albumist's own code on
@@ -257,16 +260,19 @@ final class MainThreadWatch: @unchecked Sendable {
     // Main-thread stacks: taken by the watch thread while a ping waits (at 2 s, then every
     // 5 s, at most `maxStacks`), so a long stall says where the main thread was, not only how long.
     /// The main thread's port and stack bounds, set in `start()` before the watch thread runs.
-    private var mainPort: mach_port_t = 0
+    var mainPort: mach_port_t = 0
     private var stackLow: UInt = 0
     private var stackHigh: UInt = 0
-    private static let maxFrames = 64
+    static let maxFrames = 64
     private static let maxStacks = 14
     /// Watch thread only: stacks taken for the current ping.
     private var stacksInPing = 0
+    /// Watch thread only: readings of every thread in the current ping and in this launch (`StallThreads.due`).
+    private var threadsInPing = 0
+    private var threadReports = 0
     /// Filled while the main thread is suspended: nothing may be allocated then (the main thread
     /// may hold the allocator's lock), so the buffer is made once.
-    private let frameBuffer = UnsafeMutablePointer<UInt>.allocate(capacity: MainThreadWatch.maxFrames)
+    let frameBuffer = UnsafeMutablePointer<UInt>.allocate(capacity: MainThreadWatch.maxFrames)
     /// Watch thread only: when the current ping's next stack is taken (seconds waited).
     private var nextStackAt: Double = 2
     /// The main thread's return addresses 150 ms into the current ping's wait, for the
@@ -481,6 +487,14 @@ final class MainThreadWatch: @unchecked Sendable {
             if ping.stuck {
                 note("UI_MAIN_STALL the main thread has not answered for \(Self.text(ping.waited)) s, since "
                     + "\(Self.clock(ping.since)) UTC, in \(ping.names) (now \(ping.current))\(Self.tag(ping.inactive))")
+                #if DEBUG
+                // Z158: every thread's stack (MainThreadWatch+Threads.swift).
+                if StallThreads.due(waited: ping.waited, takenInStall: threadsInPing, takenInLaunch: threadReports) {
+                    threadsInPing += 1
+                    threadReports += 1
+                    reportThreads(waited: ping.waited, since: ping.since)
+                }
+                #endif
             }
             if ping.pending == nil {
                 DispatchQueue.main.async { [self] in answered() }
@@ -534,6 +548,7 @@ final class MainThreadWatch: @unchecked Sendable {
         nextStuckReport = 10
         nextStackAt = 2
         stacksInPing = 0
+        threadsInPing = 0
         workInPing = [:]
         inactiveInStall = !active
         hangStack = nil
@@ -552,7 +567,7 @@ final class MainThreadWatch: @unchecked Sendable {
     }
 
     /// Where a hang's stack is named and logged (see `answered`); serial, so the lines keep their order.
-    private static let hangNaming = DispatchQueue(label: "app.albumist.uitest.hang-naming", qos: .utility)
+    static let hangNaming = DispatchQueue(label: "app.albumist.uitest.hang-naming", qos: .utility)
 
     private func answered() {
         let now = DispatchTime.now().uptimeNanoseconds
@@ -698,10 +713,10 @@ final class MainThreadWatch: @unchecked Sendable {
     }
 
     /// Pointer-authentication bits off a code address (none on the simulator; harmless).
-    private static func strip(_ address: UInt) -> UInt { address & 0x0000_7FFF_FFFF_FFFF }
+    static func strip(_ address: UInt) -> UInt { address & 0x0000_7FFF_FFFF_FFFF }
 
     /// "Albumist.debug.dylib AppModel.tick(run:) + 120", Swift names demangled.
-    private static func symbol(_ address: UInt, isReturnAddress: Bool) -> String {
+    static func symbol(_ address: UInt, isReturnAddress: Bool) -> String {
         // A return address points after the call; the call is one byte before.
         let lookup = isReturnAddress && address > 0 ? address - 1 : address
         var info = Dl_info()
@@ -806,5 +821,52 @@ enum MainThreadCheckerProbe {
         #else
         _ = view
         #endif
+    }
+}
+
+// MARK: Stall probe
+
+/// The Mac proof of the stall readings only (Z158): with ALBUMIST_STALL_PROOF=1 (`mac-proof.yml`
+/// input `stall_proof`, handed on by `UITestAppEnd.stallProof`) the main thread waits 12 s, once
+/// per launch and 3 s after the app first became active, for a lock that a thread named
+/// "Albumist stall proof" holds meanwhile: a main thread stuck behind another thread, as in the
+/// 53-minute stall of Z158. Once the main thread has not answered for 10 s, the watch reads every
+/// thread (`MainThreadWatch.reportThreads`), and the proof shows both: the main thread waiting
+/// for the lock, the other one asleep with it.
+enum MainThreadStallProbe {
+    static let seconds = 12.0
+
+    static func launched() {
+        #if DEBUG
+        guard UITestSupport.isRunning, ProcessInfo.processInfo.environment["ALBUMIST_STALL_PROOF"] == "1" else { return }
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                                   queue: .main) { _ in
+            guard !armed else { return }
+            armed = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { stall() }
+        }
+        #endif
+    }
+
+    /// Main thread only (the observer above).
+    nonisolated(unsafe) private static var armed = false
+
+    /// The main thread waits for the lock the other thread holds for `seconds`.
+    @inline(never)
+    private static func stall() {
+        let lock = NSLock()
+        let held = DispatchSemaphore(value: 0)
+        let holder = Thread {
+            lock.lock()
+            held.signal()
+            Thread.sleep(forTimeInterval: seconds)
+            lock.unlock()
+        }
+        holder.name = "Albumist stall proof"
+        holder.start()
+        held.wait()
+        MainThreadWatch.shared.report("UI_FACT stall proof: the main thread waits \(Int(seconds)) s for the lock of 'Albumist stall proof'")
+        lock.lock()
+        lock.unlock()
     }
 }

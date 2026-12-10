@@ -524,6 +524,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 10.12. Foto-Ansicht: Ein Foto nach unten ziehen schließt es jetzt auch, wenn die App in dem Moment kurz beschäftigt
+  ist. Vorher kamen die letzten Bewegungen des Fingers dann zusammen mit dem Loslassen an; iOS zählte nur den Weg bis
+  davor (einmal 50, einmal 96 von 115 Punkten), und das Foto blieb offen (Bedienungstest auf dem Mac, zweimal, Z118).
+  Die Geste liest jetzt selbst, wo der Finger abhebt und wie schnell er zuletzt war.
 - 9.12. Fotos auswählen: Im Auswahlmodus hakt ein Wisch seitwärts über die Fotos sie jetzt zuverlässig ab. Vorher
   fragte iOS die Geste manchmal, bevor es eine Bewegung kannte; dann übernahm das Zurück-Wischen den Wisch und schloss
   die Seite des Vorschlags (Bedienungstest auf dem Mac, dreimal gleich, Z145). Die Geste liest jetzt ihren Finger

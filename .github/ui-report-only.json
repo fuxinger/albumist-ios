@@ -33,6 +33,17 @@
       "finding": "Z12 (zweimal an derselben Stelle, dem Laden nach dem Neustart: 29.11. rund 80 s, 9.12. 23 s bis zu den Tabs, davon 45 s im Ladeschritt „derived“ (refreshDerived) bei freiem Hauptthread, während die Lastproben des Macs fast 6 min aussetzten; dieselbe App lud am 9.12. um 08:19 in 1,9 s; die Meldung nennt seitdem keine Sekunden; der Bau-Strang forscht weiter, welches await wartet)",
       "evidence": "PR #39 Lauf 46194213066 Job 141145919700 (29.11.2026) und PR #103 Lauf 48290667486 Job 148277308090 (9.12.2026); grün mit derselben App: PR #103 Lauf 48255206604 Job 148140289695",
       "since": "2026-12-09 Datenschutz (Regel 29.11., Bau-Strang informiert)"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "XCTAssertTrue failed - Pulling the photo down 115 pt did not close it",
+      "jobs": [
+        145142017256,
+        148789103554
+      ],
+      "finding": "Z118 (zweimal an derselben Stelle, dem ruhigen Zug nach unten um 115 pt in der Foto-Ansicht: am 4.12. kamen bei der App nur 96 pt an, am 10.12. nur 50 pt (`pull ended at 0,50`, XCTests Zug kehrte erst nach 10,1 s zurück, Mac-Last Median 506, Spitze 778); die App federte nach ihrer Regel (ab 100 pt) richtig zurück; die Ruhe von 0,3 s am Ende aus #99 reicht unter dieser Last nicht; weiter untersuchen, wo die Bewegung verloren geht)",
+      "evidence": "PR #97 Lauf 47361529544 Job 145142017256 (4.12.2026) und PR #113 Lauf 48431996662 Job 148789103554 (10.12.2026); grün mit derselben App und demselben Test: PR #97 Lauf 47361529544 Versuch 2 Job 145249800260",
+      "since": "2026-12-10 Reiseorte (Regel 29.11., Bau-Strang informiert)"
     }
   ]
 }

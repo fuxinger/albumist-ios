@@ -514,6 +514,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 9.12. Fotos auswählen: Im Auswahlmodus hakt ein Wisch seitwärts über die Fotos sie jetzt zuverlässig ab. Vorher
+  fragte iOS die Geste manchmal, bevor es eine Bewegung kannte; dann übernahm das Zurück-Wischen den Wisch und schloss
+  die Seite des Vorschlags (Bedienungstest auf dem Mac, dreimal gleich, Z145). Die Geste liest jetzt ihren Finger
+  selbst und entscheidet nach seiner Richtung; vom linken Rand geht es weiter zurück.
 - 9.12. Analyse: Nach „Fortsetzen“ prüft die Analyse die Schritte vor dem Haltepunkt noch einmal; die Anzeige
   stand dabei bei 50.000 Fotos bis zu 15 s still (Härtetest an drei Sonntagen, Z122). Jetzt steht nach 3 s darunter
   „Vorher noch: <Schritt> · <Zahl>“, auch für VoiceOver, der Orte-Schritt meldet sich sofort, und Pause oder Warten

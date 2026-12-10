@@ -36,7 +36,7 @@ on:
         description: "mode ui: run the tests this often in one pass (-test-iterations; a rare red, Z145)"
         default: '1'
       stall_proof:
-        description: "mode ui: the app stalls its main thread 12 s once per launch, and the Mac samples every thread (Z158)"
+        description: "mode ui: the app stalls its main thread 12 s once per launch, and its watch reads every thread (Z158)"
         default: 'false'
       project_diff:
         description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
@@ -275,9 +275,8 @@ jobs:
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           ITERATIONS: ${{ inputs.iterations || '1' }}
-          # Z158: the app's deliberate stall (MainThreadStallProbe), and the whole sample in the log.
+          # Z158: the app's deliberate stall (MainThreadStallProbe); its watch then reads every thread.
           TEST_RUNNER_ALBUMIST_STALL_PROOF: ${{ inputs.stall_proof == 'true' && '1' || '' }}
-          UI_STALL_SAMPLE_RAW: ${{ inputs.stall_proof == 'true' && '1' || '' }}
         run: |
           set +e
           XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
@@ -286,18 +285,6 @@ jobs:
             --only "$ONLY" --iterations "$ITERATIONS" \
             --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
           exit "${PIPESTATUS[0]}"
-      - name: Upload stall samples
-        # Z158: the samples of the Mac (build/<name>-stall-sample-<pid>-<s>s.txt) as they are, for the parser's
-        # test against real output (.github/scripts/tests/test_stall_sampler.py).
-        if: ${{ !cancelled() && inputs.stall_proof == 'true' }}
-        continue-on-error: true
-        timeout-minutes: 3
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: proof-stall-samples
-          path: build/*-stall-sample-*.txt
-          retention-days: 14
-          if-no-files-found: warn
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: as in a UI group, but with its annotation (no verdict reads this job's log).
         if: failure() || cancelled()
@@ -336,7 +323,7 @@ jobs:
             echo "MAC_PROOF_SECONDS total $((END - START))"
             echo '```'
             keep="HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT"
-            grep -hE "$keep|Test Case .*(passed|failed)|UI_STALL_SAMPLE |app saw 'grid drag" \
+            grep -hE "$keep|Test Case .*(passed|failed)|UI_STALL_THREAD|app saw 'grid drag" \
               sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
               | cut -c1-220 | head -100 || true
             echo '```'

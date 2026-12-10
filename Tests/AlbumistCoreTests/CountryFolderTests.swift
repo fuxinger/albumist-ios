@@ -214,7 +214,7 @@ extension ProposalCurationRuleTests {
     @Test(arguments: [false, true])
     func routineOutingsNamedByTheirCountryKeepTheirAlbum(atHome: Bool) throws {
         var lib = everydayLibrary()
-        let spot = atHome ? Self.tegernseeSpot : Self.innsbruckSpot
+        let spot = atHome ? Self.lakeVillageSpot : Self.innsbruckSpot
         var outings = Set<AssetID>()
         for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
             outings.formUnion(trip(&lib, spot, from: day, to: day, perDay: 12))
@@ -243,7 +243,7 @@ extension ProposalCurationRuleTests {
     @Test(arguments: [false, true])
     func routineDestinationsOnlyTheSameCountryNamesShareOneAlbum(atHome: Bool) throws {
         var lib = everydayLibrary()
-        let spots = atHome ? [Self.tegernseeSpot, Self.chiemseeSpot] : [Self.innsbruckSpot, Self.salzburgSpot]
+        let spots = atHome ? [Self.lakeVillageSpot, Self.chiemseeSpot] : [Self.innsbruckSpot, Self.salzburgSpot]
         let sundays = [["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"], ["2025-05-11", "2025-06-15", "2025-07-20", "2025-08-24"]]
         var outings = Set<AssetID>()
         for (spot, days) in zip(spots, sundays) {

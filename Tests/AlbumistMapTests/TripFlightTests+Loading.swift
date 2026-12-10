@@ -206,14 +206,14 @@ struct FilmFactsTests {
     }
 
     @Test("The trip's name and time: the time once, under the name",
-          arguments: [("Tortoreto, September 2026", "September 2026", "Tortoreto", "September 2026"),
-                      ("Tegernsee & Bad Wiessee, Juni 2026", "Juni 2026", "Tegernsee & Bad Wiessee", "Juni 2026"),
+          arguments: [("Musterort, September 2026", "September 2026", "Musterort", "September 2026"),
+                      ("Mustersee & Musterbad, Juni 2026", "Juni 2026", "Mustersee & Musterbad", "Juni 2026"),
                       ("Kyoto, Oktober – November 2024", "Oktober – November 2024", "Kyoto", "Oktober – November 2024"),
                       ("Thailand 2018", "Oktober 2018", "Thailand 2018", "Oktober 2018"),
                       ("Sommer mit Oma", "Juli 2025", "Sommer mit Oma", "Juli 2025"),
                       ("Rom im September 2026 mit Freunden", "September 2026", "Rom im September 2026 mit Freunden", ""),
                       ("September 2026", "September 2026", "September 2026", ""),
-                      ("Tortoreto, september 2026", "September 2026", "Tortoreto", "September 2026")])
+                      ("Musterort, september 2026", "September 2026", "Musterort", "September 2026")])
     func titleAndTime(title: String, when: String, name: String, under: String) {
         let parts = FilmTitleText.parts(title: title, when: when)
         #expect(parts.name == name)

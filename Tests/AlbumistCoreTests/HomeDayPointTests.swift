@@ -18,17 +18,17 @@ struct HomeDayPointTests {
             let day = cal.date(byAdding: .day, value: d, to: Fixture.date("2026-01-01"))!
             for p in 0..<morning {
                 _ = lib.photo(at: cal.date(byAdding: .minute, value: 8 * 60 + p, to: day)!,
-                              morningAtHome ? Fixture.Places.munichHome : Fixture.Places.tegernsee, jitterMeters: 0)
+                              morningAtHome ? Fixture.Places.munichHome : Fixture.Places.lakeVillage, jitterMeters: 0)
             }
             for p in 0..<evening {
                 _ = lib.photo(at: cal.date(byAdding: .minute, value: 17 * 60 + p, to: day)!,
-                              morningAtHome ? Fixture.Places.tegernsee : Fixture.Places.munichHome, jitterMeters: 0)
+                              morningAtHome ? Fixture.Places.lakeVillage : Fixture.Places.munichHome, jitterMeters: 0)
             }
         }
         return lib.assets
     }
 
-    /// Prüfer A, g102_majorityOfTheDayDecidesHome: 15 photos at the Tegernsee (49 km) every
+    /// Prüfer A, g102_majorityOfTheDayDecidesHome: 15 photos at a lake (49 km) every
     /// morning, 25 in Munich every evening. Before: home 49,110 m from Munich.
     @Test func fifteenMorningPhotosElsewhereDoNotMoveHome() throws {
         let a = TripDetector(calendar: Fixture.calendar).analyse(in: dayLibrary(morningAtHome: false))
@@ -51,8 +51,8 @@ struct HomeDayPointTests {
         }
     }
 
-    /// Fable blind review, claim 5: 40 days, a few early photos at the Tegernsee, then many in
-    /// Munich. Before: from 8 early photos on, the Tegernsee was home and the 1,600 (4,000)
+    /// Fable blind review, claim 5: 40 days, a few early photos at the lake, then many in
+    /// Munich. Before: from 8 early photos on, the lake was home and the 1,600 (4,000)
     /// Munich photos became one trip.
     @Test func earlyPhotosAwayOnManyDaysDoNotTurnHomeIntoATrip() throws {
         for (away, home) in [(7, 40), (8, 40), (16, 100)] {
@@ -61,7 +61,7 @@ struct HomeDayPointTests {
             let start = Fixture.date("2025-01-01")
             for d in 0..<40 {
                 let day = start.addingTimeInterval(Double(d * 3) * 86_400)
-                for i in 0..<away { _ = b.photo(at: day.addingTimeInterval(8 * 3600 + Double(i) * 60), Fixture.Places.tegernsee) }
+                for i in 0..<away { _ = b.photo(at: day.addingTimeInterval(8 * 3600 + Double(i) * 60), Fixture.Places.lakeVillage) }
                 for i in 0..<home { homeIDs.append(b.photo(at: day.addingTimeInterval(12 * 3600 + Double(i) * 60), Fixture.Places.munichHome)) }
             }
             let a = TripDetector(calendar: Fixture.calendar).analyse(in: b.assets)
@@ -99,14 +99,14 @@ struct HomeDayPointTests {
     @Test func dayPointSamplesTheWholeDay() throws {
         let n = GeoMath.daySample
         // Up to the sample size every photo counts, as before.
-        let few = Array(repeating: Fixture.Places.tegernsee, count: n / 2 + 1) + Array(repeating: Fixture.Places.munichHome, count: n / 2)
-        #expect(GeoMath.dayPoint(few) == Fixture.Places.tegernsee)
+        let few = Array(repeating: Fixture.Places.lakeVillage, count: n / 2 + 1) + Array(repeating: Fixture.Places.munichHome, count: n / 2)
+        #expect(GeoMath.dayPoint(few) == Fixture.Places.lakeVillage)
         // 1 photo away, 10,000 at home, and the other way round.
-        let large = [Fixture.Places.tegernsee] + Array(repeating: Fixture.Places.munichHome, count: 10_000)
+        let large = [Fixture.Places.lakeVillage] + Array(repeating: Fixture.Places.munichHome, count: 10_000)
         #expect(GeoMath.dayPoint(large) == Fixture.Places.munichHome)
         #expect(GeoMath.dayPoint(large.reversed()) == Fixture.Places.munichHome)
         // 45 % of a large day at one place, 55 % at the other: the 55 % win.
-        let split = Array(repeating: Fixture.Places.tegernsee, count: 450) + Array(repeating: Fixture.Places.munichHome, count: 550)
+        let split = Array(repeating: Fixture.Places.lakeVillage, count: 450) + Array(repeating: Fixture.Places.munichHome, count: 550)
         #expect(GeoMath.dayPoint(split) == Fixture.Places.munichHome)
         #expect(GeoMath.daySampleIndices(count: 10_000).count == n)
         #expect(GeoMath.dayPoint([]) == nil)

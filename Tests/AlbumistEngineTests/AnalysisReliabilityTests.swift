@@ -217,7 +217,7 @@ struct AnalysisReliabilityTests {
 
         // Only the place of one photo changed (no edit of the image): its labels stay valid.
         var assets = await s.reader.assets
-        assets[3].location = Fixture.Places.tegernsee
+        assets[3].location = Fixture.Places.lakeVillage
         await s.reader.set(assets: assets)
         let reads = s.analyzer.contentCalls.withLock { $0 }.count
         let second = try await s.pipeline.run()

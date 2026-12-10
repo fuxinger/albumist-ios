@@ -58,7 +58,7 @@ public struct FilmFacts: Hashable, Sendable {
 }
 
 /// The trip's name and time on the film's title card and closing titles, the time once (as in the map's list, I-14:
-/// "Tortoreto, September 2026" stood over "September 2026"): a name that ends in the time loses it, and the time stands
+/// "Musterort, September 2026" stood over "September 2026"): a name that ends in the time loses it, and the time stands
 /// under it; a name that says the time anywhere else keeps it, and nothing stands under it.
 public enum FilmTitleText {
     public static func parts(title: String, when: String) -> (name: String, when: String?) {

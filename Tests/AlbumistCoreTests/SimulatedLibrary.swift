@@ -43,7 +43,7 @@ struct SimulatedLibrary {
     static let arena = Spot(coordinate: .init(latitude: 48.2188, longitude: 11.6247), place: de("Bayern", "München"), scene: .stadium)
     static let parents = Spot(coordinate: .init(latitude: 48.3705, longitude: 10.8978), place: de("Bayern", "Augsburg"), scene: .home)
     static let starnberg = Spot(coordinate: .init(latitude: 47.9990, longitude: 11.3400), place: de("Bayern", "Starnberg", water: "Starnberger See"), scene: .lake)
-    static let tegernsee = Spot(coordinate: .init(latitude: 47.7128, longitude: 11.7584), place: de("Bayern", "Tegernsee", water: "Tegernsee"), scene: .lake)
+    static let lakeVillage = Spot(coordinate: .init(latitude: 48.2835, longitude: 12.1992), place: de("Bayern", "Mustersee", water: "Mustersee"), scene: .lake)
     static let berlin = Spot(coordinate: .init(latitude: 52.5200, longitude: 13.4050), place: de("Berlin", "Berlin"), scene: .cityTrip)
     static let hamburg = Spot(coordinate: .init(latitude: 53.5511, longitude: 9.9937), place: de("Hamburg", "Hamburg"), scene: .cityTrip)
     static let cologne = Spot(coordinate: .init(latitude: 50.9375, longitude: 6.9603), place: de("Nordrhein-Westfalen", "Köln"), scene: .wedding)
@@ -347,10 +347,10 @@ struct SimulatedLibrary {
                 lib.burst(parents, on: date, count: lib.rng.int(2, 9), from: 12, to: 20, spread: 150)
                 continue
             }
-            // Summer Sundays at the Tegernsee now and then (day trips).
+            // Summer Sundays at the lake now and then (day trips).
             let month = cal.component(.month, from: date)
             if weekday == 1 && (5...9).contains(month) && lib.rng.chance(0.18) {
-                lib.burst(tegernsee, on: date, count: lib.rng.int(6, 16), from: 10, to: 19, spread: 1_500)
+                lib.burst(lakeVillage, on: date, count: lib.rng.int(6, 16), from: 10, to: 19, spread: 1_500)
                 continue
             }
             // Friends in Nürnberg, a few weekends over the years.

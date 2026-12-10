@@ -173,7 +173,7 @@ struct HomeSettingsStorageTests {
         #expect(named.places[0].kind == .other)
         #expect(named.places[0].label == "Oma")
         #expect(named.places[0].name == "Malcesine")
-        let parents = RecurringPlaceAnswers().addingPersonalPlace(at: Fixture.Places.tegernsee, name: "Tegernsee", kind: .parents, label: "", date: date)
+        let parents = RecurringPlaceAnswers().addingPersonalPlace(at: Fixture.Places.lakeVillage, name: "Mustersee", kind: .parents, label: "", date: date)
         #expect(parents.oftenHere.first?.kind == .parents)
         #expect(parents.oftenHere.first?.label == nil)
     }
@@ -314,8 +314,8 @@ struct HomeNamingTests {
     /// A weekend at two towns of one region: named after the region, except where that region
     /// is home at the trip's date.
     @Test func tripNamesUseTheHomeOfTheTripsTime() {
-        let augsburg = place("Bayern", "Augsburg"), tegernsee = place("Bayern", "Tegernsee")
-        let trip = [augsburg, augsburg, tegernsee, tegernsee]
+        let augsburg = place("Bayern", "Augsburg"), lakeVillage = place("Bayern", "Mustersee")
+        let trip = [augsburg, augsburg, lakeVillage, lakeVillage]
         let settings = HomeSettings()
             .choosing(HomeAtDateTests.munich, from: nil, date: now)
             .addingFormer(FormerHome(place: HomeAtDateTests.hamburgHome, until: Fixture.date("2019-01-01")), date: now)
@@ -326,11 +326,11 @@ struct HomeNamingTests {
         // Living in Hamburg: Bavaria is somewhere else.
         #expect(name(at: "2018-06-01") == "Bayern")
         // Living in Munich: "Bayern" says nothing.
-        #expect(name(at: "2020-06-01") == "Augsburg & Tegernsee")
+        #expect(name(at: "2020-06-01") == "Augsburg & Mustersee")
         // Nothing set: the everyday places decide, as before.
         let everyday = LibraryProfile(everydayPlaces: [PlaceKey(level: .country, path: "de"), PlaceKey(level: .administrativeArea, path: "de/bayern")])
-        #expect(ProposalEngine.primaryPlaceName(trip, kind: .weekendTrip, labels: labels,
-                                                isHome: { HomeContext(profile: everyday).isHome($0, at: Fixture.date("2018-06-01")) }).0 == "Augsburg & Tegernsee")
+        let everydayHome: (PlaceKey) -> Bool = { HomeContext(profile: everyday).isHome($0, at: Fixture.date("2018-06-01")) }
+        #expect(ProposalEngine.primaryPlaceName(trip, kind: .weekendTrip, labels: labels, isHome: everydayHome).0 == "Augsburg & Mustersee")
         // "Kein Zuhause": no region is home.
         let none = HomeContext(settings: HomeSettings().withoutHome(date: now), profile: everyday)
         #expect(ProposalEngine.primaryPlaceName(trip, kind: .weekendTrip, labels: labels, isHome: { none.isHome($0, at: Fixture.date("2020-06-01")) }).0 == "Bayern")

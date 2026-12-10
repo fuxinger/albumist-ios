@@ -48,7 +48,7 @@ enum LifePatterns {
         static let rome = Fixture.Places.rome
         static let salzburg = GeoCoordinate(latitude: 47.8095, longitude: 13.0550)
         static let innsbruck = GeoCoordinate(latitude: 47.2692, longitude: 11.4041)
-        static let tegernsee = Fixture.Places.tegernsee
+        static let lakeVillage = Fixture.Places.lakeVillage
         static let cagliari = GeoCoordinate(latitude: 39.2238, longitude: 9.1217)
         static let alghero = GeoCoordinate(latitude: 40.5580, longitude: 8.3190)
         static let soelden = GeoCoordinate(latitude: 46.9655, longitude: 11.0076)
@@ -103,7 +103,7 @@ enum LifePatterns {
             p(Places.rome, "IT", "Italien", "Rom", "Europe/Rome"),
             p(Places.salzburg, "AT", "Österreich", "Salzburg", "Europe/Vienna", region: "Salzburg"),
             p(Places.innsbruck, "AT", "Österreich", "Innsbruck", "Europe/Vienna", region: "Tirol"),
-            p(Places.tegernsee, "DE", "Deutschland", "Tegernsee", "Europe/Berlin", region: "Bayern"),
+            p(Places.lakeVillage, "DE", "Deutschland", "Mustersee", "Europe/Berlin", region: "Bayern"),
             p(Places.cagliari, "IT", "Italien", "Cagliari", "Europe/Rome", region: "Sardinien"),
             p(Places.alghero, "IT", "Italien", "Alghero", "Europe/Rome", region: "Sardinien"),
             p(Places.soelden, "AT", "Österreich", "Sölden", "Europe/Vienna", region: "Tirol"),

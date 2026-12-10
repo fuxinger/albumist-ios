@@ -489,8 +489,10 @@ jobs:
           TEST_RUNNER_ALBUMIST_RELEASE_SMOKE: '1'
         run: |
           set +e
+          # --no-hang-watch: the Release build has no hang watch (UITestSupport.isRunning is false there), so the hang
+          # gate does not call the pass blind (UI_HANG_UNCHECKED; second check of PR #117, M2).
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name release-smoke --xctestrun "$XCTESTRUN" \
-            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (75 - 12) * 60))" --budget-min 30
+            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (75 - 12) * 60))" --budget-min 30 --no-hang-watch
           status=$?
           # 75: every pass failed on the simulator or XCTest alone; the next step fails the job.
           [ "$status" = 75 ] && exit 0

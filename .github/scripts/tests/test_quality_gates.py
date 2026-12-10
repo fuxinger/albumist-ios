@@ -149,7 +149,8 @@ class MainThreadCheckerTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    def test_the_shipped_gate_file_is_valid_and_starts_in_report_mode(self):
+    def test_the_shipped_gate_file_is_valid(self):
+        # Since A110 (10.12.2026) hangs fail from fail_ms: test_hang_gate.py.
         with open(os.path.join(ROOT, ui_tests.GATE_FILE)) as f:
             data = json.load(f)
         self.assertEqual(data["hangs"]["limit_ms"], 250)

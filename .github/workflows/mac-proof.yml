@@ -36,7 +36,7 @@ on:
         description: "mode ui: run the tests this often in one pass (-test-iterations; a rare red, Z145)"
         default: '1'
       stall_proof:
-        description: "mode ui: the app stalls its main thread 12 s once per launch, and its watch reads every thread (Z158)"
+        description: "mode ui: the app stalls its main thread 12 s once per launch, and its start 12 s off the main thread (Z12); its watch reads every thread in both (Z158)"
         default: 'false'
       project_diff:
         description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"

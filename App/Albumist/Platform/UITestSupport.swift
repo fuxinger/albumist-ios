@@ -397,7 +397,13 @@ final class MainThreadWatch: @unchecked Sendable {
     /// whether the app worked in that time or waited (for Photos, the database, the Mac).
     func noteStartStep(_ step: String) {
         let cpu = Self.processCPUSeconds().map { " " + String(format: "%.2f", $0) } ?? ""
-        writeLine("~ " + String(format: "%.1f", Date().timeIntervalSince1970) + " " + step + cpu + "\n")
+        let now = Date().timeIntervalSince1970
+        writeLine("~ " + String(format: "%.1f", now) + " " + step + cpu + "\n")
+        #if DEBUG
+        // Z12: a step that runs long gets a reading of every thread (`watchStart`).
+        Self.startSteps.noted(step, at: now)
+        MainThreadStallProbe.slowStart(after: step)
+        #endif
     }
 
     /// User and system CPU time of this process so far (s).
@@ -496,6 +502,10 @@ final class MainThreadWatch: @unchecked Sendable {
                 }
                 #endif
             }
+            #if DEBUG
+            // Z12: a step of the start that runs long, the main thread free or not.
+            watchStart(now: Date().timeIntervalSince1970)
+            #endif
             if ping.pending == nil {
                 DispatchQueue.main.async { [self] in answered() }
             }
@@ -832,9 +842,31 @@ enum MainThreadCheckerProbe {
 /// "Albumist stall proof" holds meanwhile: a main thread stuck behind another thread, as in the
 /// 53-minute stall of Z158. Once the main thread has not answered for 10 s, the watch reads every
 /// thread (`MainThreadWatch.reportThreads`), and the proof shows both: the main thread waiting
-/// for the lock, the other one asleep with it.
+/// for the lock, the other one asleep with it. With the same switch the start's step after
+/// "derived-matches" waits as long off the main thread, once per launch, as "derived" did for 45 s
+/// after a relaunch (Z12), and after 10 s of it the watch reads every thread (`watchStart`).
 enum MainThreadStallProbe {
     static let seconds = 12.0
+
+    /// Z12's proof: the start waits off the main thread in the step after "derived-matches"
+    /// (noted from the derived refresh's own task, `AppModel.refreshDerived`).
+    static func slowStart(after step: String) {
+        #if DEBUG
+        guard step == "derived-matches", !Thread.isMainThread, UITestSupport.isRunning,
+              ProcessInfo.processInfo.environment["ALBUMIST_STALL_PROOF"] == "1" else { return }
+        slowLock.lock()
+        let first = !slowed
+        slowed = true
+        slowLock.unlock()
+        guard first else { return }
+        MainThreadWatch.shared.report("UI_FACT stall proof: the start's step after derived-matches waits \(Int(seconds)) s off the main thread")
+        Thread.sleep(forTimeInterval: seconds)
+        #endif
+    }
+
+    private static let slowLock = NSLock()
+    /// Under `slowLock` (the start's step is noted off the main thread).
+    nonisolated(unsafe) private static var slowed = false
 
     static func launched() {
         #if DEBUG

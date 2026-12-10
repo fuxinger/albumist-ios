@@ -5,7 +5,8 @@ import AlbumistCore
 #if DEBUG
 // MARK: Every thread's stack in a stall (Z158)
 
-/// Every thread's stack when the main thread stalls (Z158), read by the watch itself at 10 s and again from 150 s.
+/// Every thread's stack when the main thread stalls (Z158) or a step of the start runs long (Z12), read by the watch.
+/// A stall is read at 10 s and again from 150 s, a start step once a launch after 10 s.
 /// In UI run 48337978925 the main thread stood 53 minutes in a type metadata accessor of Foundation, and only its
 /// own stack was known. Apple's `sample` from the Mac read no stack on GitHub's Macs (Mac proofs 48411928218 and
 /// 48432122568), so the watch reads every thread itself once the main thread has not answered for 10 s, and once
@@ -28,7 +29,24 @@ extension MainThreadWatch {
     /// are slow when cold), so the watch keeps its tick.
     func reportThreads(waited: Double, since: Double) {
         let readings = readThreads()
-        let head = StallThreads.head(waited: waited, since: Self.clock(since), threads: readings.count)
+        reportReadings(readings, head: StallThreads.head(waited: waited, since: Self.clock(since), threads: readings.count))
+    }
+
+    /// Z12 (job 148277308090): after a relaunch the start's step "derived" took 45 s with the main thread free, and
+    /// nothing said what it waited for. A step of the start that runs `StallThreads.startStepAfter` s without the
+    /// next one gets one reading of every thread, once a launch, on the watch thread as the stall's
+    /// (`noteStartStep` notes when each step began).
+    func watchStart(now: Double) {
+        guard let step = Self.startSteps.due(now: now) else { return }
+        let readings = readThreads()
+        reportReadings(readings, head: StallThreads.startHead(after: step.after, waited: now - step.since,
+                                                              since: Self.clock(step.since), threads: readings.count))
+    }
+
+    /// The step of the start that runs now (`StartStepWatch`).
+    static let startSteps = StartStepWatch()
+
+    private func reportReadings(_ readings: [ThreadReading], head: String) {
         Self.hangNaming.async { [self] in
             report(head)
             for (index, reading) in readings.enumerated() {
@@ -139,6 +157,29 @@ extension MainThreadWatch {
         var buffer = [CChar](repeating: 0, count: 64)
         guard pthread_getname_np(thread, &buffer, buffer.count) == 0 else { return "" }
         return buffer.withUnsafeBufferPointer { $0.baseAddress.map { String(cString: $0) } ?? "" }
+    }
+}
+
+/// The step of the app's start that runs now, as `MainThreadWatch.noteStartStep` notes each one (Z12): the step it
+/// follows and since when, until the start is over; read once a launch (`StallThreads.startStepDue`).
+final class StartStepWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running: (after: String, since: Double)?
+    private var taken = false
+
+    func noted(_ step: String, at time: Double) {
+        lock.lock()
+        defer { lock.unlock() }
+        running = StallThreads.watchesStart(after: step) ? (step, time) : nil
+    }
+
+    /// The step to read for, once it has run long enough; then none for the rest of the launch.
+    func due(now: Double) -> (after: String, since: Double)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let running, StallThreads.startStepDue(since: running.since, now: now, taken: taken) else { return nil }
+        taken = true
+        return running
     }
 }
 #endif

@@ -1,12 +1,12 @@
 import AlbumistCore
 import UIKit.UIGestureRecognizerSubclass
 
-/// The pan of pull down to close, reading its own finger (Z118): where it touched, where the pan
-/// last followed it, and where it lifted, in the window. UIKit's pan ended on a lift that reached
-/// the app together with moves it never followed (UI run 48431996662: ended at 0,50 at 232 pt/s,
-/// the finger had pulled 115 pt and rested 0.3 s); the touch that lifted still knows where it
-/// lifted, and the event the moves it carried (`UIEvent.coalescedTouches`). What counts is
-/// `PullToClose.atLift`.
+/// The pan of pull down to close, which reads its own finger at the lift (Z118).
+/// Where the finger touched, where the pan last followed it, and where it lifted, in the window:
+/// UIKit's pan ended on a lift that reached the app together with moves it never followed (UI run
+/// 48431996662: ended at 0,50 at 232 pt/s, the finger had pulled 115 pt and rested 0.3 s); the
+/// touch that lifted still knows where it lifted, and the event the moves it carried
+/// (`UIEvent.coalescedTouches`). What counts is `PullToClose.atLift`.
 final class PullDownRecognizer: UIPanGestureRecognizer {
     private weak var finger: UITouch?
     private var touchedAt: CGPoint?

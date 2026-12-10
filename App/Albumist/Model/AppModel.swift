@@ -3214,14 +3214,25 @@ final class AppModel {
     /// Runs a plan; the caller holds the execution claim. `resume`: an interrupted plan that
     /// was confirmed before (its free albums were checked then).
     /// Why `plan` may not run on the free albums left (nil: it may): an undo and a continuation
-    /// always run. After a new install the count comes from the keychain, read off the main thread.
+    /// always run, without waiting for the App Store (Fable 9.12.2026 F5); every plan waits for the
+    /// keychain's count (after a new install it comes from there, read off the main thread). A new plan
+    /// also waits until the purchase is read (`Purchases.ready()`, KAUF-02, N-01), then counts per album
+    /// (KAUF-03: adding to an album already counted costs nothing). With the purchase still not read it
+    /// says so, never that the free albums are used up.
     private func freeAlbumsRefusal(_ plan: ChangePlan, resume: Bool) async -> String? {
         await Purchases.shared.keychainRead()
         guard plan.reverts == nil, !resume else { return nil }
-        guard !Purchases.shared.allows(albums: plan.freeAlbumUse(applied: false)) else { return nil }
-        return String(localized: """
-            Die Gratis-Alben reichen für diese Änderungen nicht. Schalte Albumist frei, um weiterzumachen.
-            """)
+        await Purchases.shared.ready()
+        switch Purchases.shared.decide(plan.freeAlbums(applied: false)) {
+        case .runs:
+            return nil
+        case .unlock:
+            return String(localized: """
+                Die Gratis-Alben reichen für diese Änderungen nicht. Schalte Albumist frei, um weiterzumachen.
+                """)
+        case .waitForPurchase:
+            return AppMessage.purchaseNotRead.text
+        }
     }
 
     private func run(_ plan: ChangePlan, resume: Bool = false) async {
@@ -3424,7 +3435,7 @@ final class AppModel {
     /// again after a crash, at launch or from `finalize` changes nothing.
     private func settleFreeAlbums(_ result: ChangePlan) async throws {
         if result.reverts == nil {
-            freeAlbums.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))
+            freeAlbums.recordUsage(plan: result.id, use: result.freeAlbums(applied: true))
         } else if let original = result.reverts, result.status == .completed, let executed = try await store?.plan(original) {
             freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
         }
@@ -3770,6 +3781,7 @@ final class AppModel {
         }
         lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
         lines.append("image loads \(ImageLoadStats.summary)")
+        lines.append(Purchases.shared.diagnosticLine)
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids
         lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(libraryRestoreWaits), "
                      + "restore not done \(restoreFailed.map { "\($0)" } ?? "no")")

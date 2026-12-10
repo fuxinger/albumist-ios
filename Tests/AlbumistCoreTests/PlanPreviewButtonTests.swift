@@ -175,9 +175,10 @@ struct PlanPreviewButtonTests {
         let cards = try #require(AppSource.body(of: "func obstacleCard(", in: code))
         #expect(cards.contains(/FullAccessCard\(\s*\)/), "\(cards)")
         #expect(cards.contains("\"Erst das unterbrochene Anlegen abschließen\""), "\(cards)")
-        #expect(cards.contains(/UnlockCard\(\s*albumsInPlan:\s*facts\.freeAlbumUse\b/), "\(cards)")
+        // Per album (KAUF-03): what the plan would cost now, not its albums per plan.
+        #expect(cards.contains(/UnlockCard\(\s*albumsInPlan:\s*purchases\.cost\(of:\s*facts\.freeAlbums\)/), "\(cards)")
         let decision = try #require(AppSource.body(of: "func obstacle(for", in: code))
-        let order = [/model\.access\s*==\s*\.limited/, /PlanGate\.refusal\(\s*for:\s*plan\b/, /purchases\.allows\(\s*albums:\s*facts\.freeAlbumUse\s*\)/]
+        let order = [/model\.access\s*==\s*\.limited/, /PlanGate\.refusal\(\s*for:\s*plan\b/, /purchases\.decide\(\s*facts\.freeAlbums\s*\)\s*==\s*\.unlock/]
             .map { decision.firstRange(of: $0)?.lowerBound }
         #expect(!order.contains(nil), "\(decision)")
         #expect(order.compactMap { $0 } == order.compactMap { $0 }.sorted(), "\(decision)")

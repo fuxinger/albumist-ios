@@ -32,6 +32,12 @@ on:
       control:
         description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
         default: 'false'
+      iterations:
+        description: "mode ui: run the tests this often in one pass (-test-iterations; a rare red, Z145)"
+        default: '1'
+      stall_proof:
+        description: "mode ui: the app stalls its main thread 12 s once per launch, and its watch reads every thread (Z158)"
+        default: 'false'
       project_diff:
         description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
         default: 'false'
@@ -40,7 +46,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-proof-${{ github.ref }}
+  # A new dispatch of the same proof replaces the old one; another proof of the same branch runs beside it
+  # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604).
+  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}
   cancel-in-progress: true
 
 env:
@@ -266,12 +274,16 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          ITERATIONS: ${{ inputs.iterations || '1' }}
+          # Z158: the app's deliberate stall (MainThreadStallProbe); its watch then reads every thread.
+          TEST_RUNNER_ALBUMIST_STALL_PROOF: ${{ inputs.stall_proof == 'true' && '1' || '' }}
         run: |
           set +e
           XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
           mkdir -p build
           PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
-            --only "$ONLY" --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
+            --only "$ONLY" --iterations "$ITERATIONS" \
+            --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
           exit "${PIPESTATUS[0]}"
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: as in a UI group, but with its annotation (no verdict reads this job's log).
@@ -310,7 +322,8 @@ jobs:
             echo "Whole job $(( (END - START) / 60 )) min."
             echo "MAC_PROOF_SECONDS total $((END - START))"
             echo '```'
-            grep -hE "HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT|Test Case .*(passed|failed)" \
+            keep="HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT"
+            grep -hE "$keep|Test Case .*(passed|failed)|UI_STALL_THREAD|app saw 'grid drag" \
               sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
               | cut -c1-220 | head -100 || true
             echo '```'

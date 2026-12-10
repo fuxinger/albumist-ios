@@ -23,6 +23,7 @@ struct WorldMapView: View {
     var onCountryList: (() -> Void)?
     var start: Start = .home
     @Environment(AppModel.self) private var model
+    @Environment(Purchases.self) private var purchases
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,6 +33,9 @@ struct WorldMapView: View {
     @State private var selection: WorldMapSelection = .home
     /// The film being played, with a new identity for each start.
     @State private var playing: FilmRequest?
+    /// The free films' gate (`FilmStarter`) of the sheet's "Reise abspielen" and of the film's "Nochmal", each over its own.
+    @State private var films = FilmStarter()
+    @State private var filmsAgain = FilmStarter()
     @State private var size: CGSize = .zero
     /// The map's top in the window's points, and the screen's safe area (status bar, home indicator).
     @State private var origin: CGFloat = 0
@@ -64,9 +68,10 @@ struct WorldMapView: View {
                 } onAgain: {
                     // Gone or no film any more (a new analysis meanwhile): back to the map, never the film's last picture
                     // standing still (second check 2.12.2026, K11).
-                    if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }
+                    if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip, through: filmsAgain) } else { stopFilm() }
                 }
                 .id(playing.id)
+                .filmGate(filmsAgain, play: playFilm)
             }
         }
         .overlay(alignment: .top) {
@@ -90,10 +95,11 @@ struct WorldMapView: View {
         // sheet the sheet's own escape does it (`WorldMapSheet`).
         .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
         .sheet(isPresented: sheetShown) {
-            WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: play,
+            WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: { play($0, through: films) },
                           onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() },
                           stand: $stand, top: sheetTop)
                 .environment(model)
+                .filmGate(films, play: playFilm)
         }
         .task {
             await data.load(model)
@@ -131,9 +137,21 @@ struct WorldMapView: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
+        // Apple's logo and its link "Rechtl. Informationen" ("Legal") stand above the low sheet, where they can be seen and tapped (Z42,
+        // R-08: the sheet covered them, against Apple's licence for maps and a reason to reject the app). MapKit sets
+        // them on the map's safe area and frames the camera there too: `show` and the camera's change make up for it.
+        .safeAreaPadding(.bottom, legalPadding)
         .onMapCameraChange(frequency: .onEnd) { context in
-            regroup(WorldMapCamera.screenRect(context.rect))
+            regroup(MapScreen.screenRect(seen: WorldMapCamera.screenRect(context.rect), frame: screen(sheet: resting), padding: legalPadding))
         }
+    }
+
+    /// The map's bottom kept free for Apple's logo and legal link: the low sheet as its height is made, and a gap. The
+    /// sheet at its edge leaves them higher; full, the sheet covers the map as a page (Apple Maps does the same).
+    private var legalPadding: CGFloat {
+        guard size.height > 0 else { return 0 }
+        return WorldMapSheet.cover(.low, screenHeight: size.height, insets: insets, accessibility: typeSize.isAccessibilitySize,
+                                   titleLine: sheetTitleLine) + Theme.Spacing.s
     }
 
     // MARK: Moving the map
@@ -176,7 +194,9 @@ struct WorldMapView: View {
                       seconds: Double = 1.1, animated: Bool = true) {
         guard let rect = MapScreen.rect(showing: coordinates, in: screen(sheet: target), margin: WorldMapCamera.pinMargin,
                                         minimumWidthMeters: minimumWidthMeters) else { return }
-        let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(rect))
+        // MapKit frames the rect above the logo's padding: the part of it that shows there (`MapScreen.safeAreaRect`).
+        let framed = MapScreen.safeAreaRect(for: rect, frame: screen(sheet: target), padding: legalPadding)
+        let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(framed))
         if animated && !reduceMotion {
             withAnimation(.easeInOut(duration: seconds)) { position = camera }
         } else {
@@ -233,12 +253,19 @@ struct WorldMapView: View {
 
     // MARK: The film
 
-    private func play(_ trip: MapTrip) {
+    /// Plays the trip's film through the free films' gate (`FilmStarter`, KAUF-06), as the free films count the trip.
+    private func play(_ trip: MapTrip, through starter: FilmStarter) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
+        let request = FilmRequest(trip: trip, film: film, photos: data.photos(trip), free: data.freeFilm(trip))
+        starter.start(request, purchases: purchases, play: playFilm)
+    }
+
+    /// What the gate let play.
+    private func playFilm(_ request: FilmRequest) {
         // The sheet goes while the film plays: measured anew when it comes back.
         sheetTop.y = nil
-        playing = FilmRequest(trip: trip, film: film, photos: data.photos(trip))
+        playing = request
     }
 
     private func stopFilm() {
@@ -340,46 +367,5 @@ struct WorldMapPin: View {
                 .frame(width: side, height: side)
                 .background(Theme.accent, in: Circle())
         }
-    }
-}
-
-/// The bar over the map: close on the left, "Deine Welt" (all trips) in the middle. The map caps its text size.
-private struct WorldMapTopBar: View {
-    let onClose: () -> Void
-    let onAll: () -> Void
-    /// Round buttons grow with the text size (their size at the default text size), up to the map's cap.
-    @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
-
-    var body: some View {
-        HStack {
-            // The whole circle takes the tap, not only the xmark: a plain button reacts only where its label draws, and
-            // the circle is put on outside it (Fuchs' iPhone, 2.12.2026, I-05: "das X muss einige Male geklickt
-            // werden, bis es schließt"; `ButtonHitAreaSourceTests`).
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: buttonSide, height: buttonSide)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Circle())
-            .accessibilityLabel(Text("Schließen"))
-            .accessibilityIdentifier("worldmap.close")
-            .accessibilityShowsLargeContentViewer { Label("Schließen", systemImage: "xmark") }
-            Spacer()
-            Button(action: onAll) {
-                Label("Deine Welt", systemImage: "globe.europe.africa").font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .background(.regularMaterial, in: Capsule())
-            .accessibilityIdentifier("worldmap.all")
-            .accessibilityShowsLargeContentViewer { Label("Deine Welt", systemImage: "globe.europe.africa") }
-            Spacer()
-            // Keeps "Deine Welt" in the middle, as wide as the close button.
-            Color.clear.frame(width: buttonSide, height: buttonSide).accessibilityHidden(true)
-        }
-        .padding(.horizontal, Theme.Spacing.l)
-        .padding(.top, Theme.Spacing.s)
     }
 }

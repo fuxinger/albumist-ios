@@ -11,10 +11,12 @@ import AlbumistTestSupport
 @Suite("World map photos")
 struct WorldMapPhotosSourceTests {
     @Test func theFilmAndTheListShowTheBestPhotos() throws {
+        // The film's request picks them (`FilmRequest`, with the free films' gate in FilmStart.swift); the film shows them.
+        let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // The best first; the next when Photos no longer has one on the iPhone (second check 2.12.2026, K1).
-        #expect(film.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
-        #expect(!film.contains("photos(ofPlaces:"))
+        #expect(request.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
+        #expect(!request.contains("photos(ofPlaces:") && !film.contains("photos(ofPlaces:"))
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
         let load = try #require(AppSource.body(of: "private func load", in: pictures))
         #expect(load.contains("self.choice[stop] = index + 1") && load.contains("self.unanswered.insert(stop)"))
@@ -106,10 +108,12 @@ struct WorldMapFilmSourceTests {
     }
 
     /// Second check, 2.12.2026 (K11): "Nochmal" for a trip that is gone or no film any more (a new analysis meanwhile)
-    /// goes back to the map instead of leaving the film's last picture standing still.
+    /// goes back to the map instead of leaving the film's last picture standing still; a trip that plays goes through the
+    /// free films' gate again (`FilmGateSourceTests.theMapsFilmsAskTheGate`).
     @Test func againWithoutTheTripGoesBackToTheMap() throws {
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
-        #expect(world.contains("if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip) } else { stopFilm() }"))
+        #expect(world.contains(
+            "if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip, through: filmsAgain) } else { stopFilm() }"))
     }
 
     /// Acceptance list point 14: Anhalten and Schließen are there from the tap on. In the fourth recording the pause
@@ -269,10 +273,14 @@ struct WorldMapPlayFromListSourceTests {
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
         let row = try #require(AppSource.body(of: "private func tripRow", in: sheet))
         #expect(row.contains("let plays = data.film(trip).kind == .film"))
-        #expect(row.contains("onPlay(trip)"))
-        #expect(row.contains("Label(\"Abspielen\", systemImage: \"play.fill\")"))
-        #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
+        #expect(row.contains("if plays {\n                rowPlayButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)"))
         #expect(row.contains(".accessibilityIdentifier(\"worldmap.trip\")"))
+        // The button itself, with the lock while the film waits for the full version (BEFUNDE Z150).
+        let buttons = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift"), keepStrings: true)
+        let play = try #require(AppSource.body(of: "func rowPlayButton(_ trip: MapTrip, locked: Bool)", in: buttons))
+        #expect(play.contains("onPlay(trip)"))
+        #expect(play.contains("Label(\"Abspielen\", systemImage: locked ? \"lock.fill\" : \"play.fill\")"))
+        #expect(play.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
         // Two buttons side by side, not one inside the other; under each other at the large sizes.
         #expect(row.contains("typeSize.isAccessibilitySize ? AnyLayout(VStackLayout"))
         #expect(!row.contains("play.circle.fill"))

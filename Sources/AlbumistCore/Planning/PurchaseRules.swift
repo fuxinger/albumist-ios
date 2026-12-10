@@ -41,15 +41,29 @@ public enum PurchaseRules {
 
         public init() {}
 
-        /// A verified transaction the app was handed. Others than the unlock are ignored.
-        public mutating func saw(transactionID id: UInt64, productID: String, isRevoked: Bool, unlockProductID: String) {
-            guard productID == unlockProductID else { return }
+        /// A verified transaction the app was handed. Others than the unlock are ignored. Returns whether it unlocks:
+        /// the one rule for a purchase, an update and a list read (KAUF-01, audit 9.12.2026). A transaction known as
+        /// refunded in this run does not unlock again when an update without the refund comes after it (Apple does
+        /// not say in which order they arrive); "Kauf wiederherstellen" asks afresh (`forgetRevoked`).
+        @discardableResult
+        public mutating func saw(transactionID id: UInt64, productID: String, isRevoked: Bool, unlockProductID: String) -> Bool {
+            guard productID == unlockProductID else { return false }
             if isRevoked {
                 unlocking.remove(id)
                 revoked.insert(id)
-            } else if !revoked.contains(id) {
-                unlocking.insert(id)
+                return false
             }
+            guard !revoked.contains(id) else { return false }
+            unlocking.insert(id)
+            return true
+        }
+
+        /// "Kauf wiederherstellen" asks the App Store afresh (KAUF-01): the refunds this run saw are forgotten, so a
+        /// refund Apple took back unlocks with the read that follows. The read that follows the restore may lock:
+        /// a refund still in force is missing from StoreKit's list and is StoreKit's latest transaction, revoked, so
+        /// it is known again at once (`saw(latest:)`).
+        public mutating func forgetRevoked() {
+            revoked.removeAll()
         }
 
         /// StoreKit's latest transaction of the unlock (`Transaction.latest(for:)`), read with

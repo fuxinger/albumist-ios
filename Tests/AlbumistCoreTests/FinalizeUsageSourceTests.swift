@@ -25,7 +25,8 @@ struct FinalizeUsageSourceTests {
     @Test func settlingRecordsAnAppliedPlanAndGivesBackAnUndo() throws {
         let source = AppSource.code(try AppSource.read(Self.file))
         let settle = try #require(AppSource.body(of: "private func settleFreeAlbums(", in: source), "no settleFreeAlbums")
-        #expect(settle.contains("freeAlbums.recordUsage(plan: result.id, albums: result.freeAlbumUse(applied: true))"))
+        // Counted per album (audit 9.12.2026, KAUF-03): adding photos to an album counted already costs nothing.
+        #expect(settle.contains("freeAlbums.recordUsage(plan: result.id, use: result.freeAlbums(applied: true))"))
         #expect(settle.contains("freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))"))
         #expect(source.contains("var freeAlbums: Purchases = .shared"), "the app counts in another purchase state than Purchases.shared")
     }

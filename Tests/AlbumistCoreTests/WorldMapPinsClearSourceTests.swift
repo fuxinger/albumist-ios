@@ -22,10 +22,14 @@ struct WorldMapPinsClearSourceTests {
         #expect(regroup.contains("let screen = self.screen(sheet: target ?? resting)"), "\(regroup)")
         #expect(!view.contains("onGlobe("), "the globe groups by middles 44 points apart, not by names 120 to 180 wide")
         #expect(!view.contains(".region("), "a region's middle latitude is not the middle of what MapKit draws")
-        #expect(view.contains("regroup(WorldMapCamera.screenRect(context.rect))"))
+        // Z42: the map keeps the low sheet's height free for Apple's logo and legal link; MapKit frames above it and
+        // says what it shows for either part, made the whole screen again (`MapLegalPaddingTests`).
+        #expect(view.contains(".safeAreaPadding(.bottom, legalPadding)"))
+        #expect(view.contains("MapScreen.screenRect(seen: WorldMapCamera.screenRect(context.rect), frame: screen(sheet: resting), padding: legalPadding)"))
         let show = try #require(AppSource.body(of: "private func show(", in: view))
         #expect(show.contains("MapScreen.rect(showing: coordinates, in: screen(sheet: target), margin: WorldMapCamera.pinMargin,"))
-        #expect(show.contains("MapCameraPosition.rect(WorldMapCamera.mapRect(rect))"))
+        #expect(show.contains("MapScreen.safeAreaRect(for: rect, frame: screen(sheet: target), padding: legalPadding)"))
+        #expect(show.contains("MapCameraPosition.rect(WorldMapCamera.mapRect(framed))"))
         // The bar's end is measured; the sheet's top too, where it stands.
         #expect(view.contains(".onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { barBottom = $0 }"))
         let screen = try #require(AppSource.body(of: "private func screen(sheet target: WorldMapSheet.Stand)", in: view))

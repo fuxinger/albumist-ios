@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 12.12. Reisefilm ohne Bildschirmfotos und Dokumente (A70, Fuchs 4.12.2026, E30-42): Der Film und die
+  Fotogeschichte zeigen von selbst nur gewöhnliche Fotos, danach Fotos, die die Analyse noch nicht angesehen hat; nie
+  einen Screenshot oder ein Dokument, auch keinen harmlosen, auch nicht an einem Ort ohne anderes Foto (dort kommt
+  dann kein Foto). Im Blatt der Reise stehen sie weiter hinter den Fotos. Bis 12.12. zeigte der Film einen Screenshot
+  oder ein harmloses Dokument, wenn ein Ort sonst zu wenige Fotos hatte, entgegen dem Eintrag vom 30.11.
 - 9.12. Vollversion (E30-21, E30-28, A98): Kostenlos bleiben die ersten 3 Reisen, die man als Film abspielt, und die
   ersten 10 Alben; ein einmaliger Kauf schaltet alle Filme und unbegrenzt Alben frei, ohne Abo. Ein Film zählt erst
   nach etwa 10 Sekunden Abspielen; eine abgespielte Reise spielt immer wieder, Beispielreisen zählen nie, ein neues
@@ -82,7 +87,8 @@
   bleibt eine Zahl (1.1). Der Diagnosebericht zählt, wie viele Reisen als Film und wie viele als Geschichte laufen.
 - 30.11. „Reise abspielen“ nach Fuchs' iPhone-Test (A70, Entwurf Variante B und „Ja, alles für 1.0“ von Fuchs am
   30.11.2026): Die Kamera wandert mit (`TripFilmCamera`), jede Station zeigt ihr bestes Foto groß mit langsamem Zoom
-  (Favoriten, dann Apples Schönheitswert, nie Screenshots oder Dokumente), die Route bleibt gezeichnet. Ein Film schon ab
+  (Favoriten, dann Apples Schönheitswert, nie sensible Dokumente; Screenshots und harmlose Dokumente erst seit 12.12.
+  nie), die Route bleibt gezeichnet. Ein Film schon ab
   2 Stationen; kleine Reisen halten ihre Orte auseinander (Radius 8–25 km), lange fassen sie auf höchstens 14 Stationen
   zusammen. Eine Rundreise heißt nach dem Land, eine Stadt nennt sie nur mit 80 % der Fotos im Umkreis von 50 km.
 - 29.11. Karte für alle (A43, Entwurf „Deine Welt“ von Fuchs freigegeben am 29.11.2026, noch in keinem Build): Die Karte

@@ -16,11 +16,18 @@ public struct TripPhotos: Hashable, Sendable {
     /// are not in it, as in every other preview of the app (Fuchs' iPhone 30.11.2026: the film showed the first three photos
     /// by time, whatever they were). Opening a photo still shows all of the trip's photos (`all`).
     public var preview: [AssetID]
+    /// What the trip film and its photo story show by themselves (`best`, `PhotoStoryView`), best first like `preview` but
+    /// never a screenshot or a document, harmless or not (Fuchs 4.12.2026, E30-42: "Erkannte Bildschirmfotos und Dokumente
+    /// grundsätzlich nicht automatisch im Film zeigen", A70): ordinary photos, then photos the image analysis has not looked
+    /// at yet (`filmRanks`), so a trip found before the analysis reached its photos still shows them. A stop with none of
+    /// them shows no photo (`FilmPictures.missing`); the trip's sheet still shows them all (`preview`, `all`).
+    public var film: [AssetID]
 
-    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil) {
+    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil) {
         self.all = all
         self.byPlace = byPlace
         self.preview = preview ?? all
+        self.film = film ?? preview ?? all
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
@@ -42,18 +49,29 @@ public struct TripPhotos: Hashable, Sendable {
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
-        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted))
+        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
+                          film: showingOrder(sorted, rankOrder: filmOrder))
+    }
+
+    /// The ranks the film takes its photos from, best first (A70, `film`): screenshots, documents and sensitive documents
+    /// never.
+    static let filmRanks: [PreviewRank] = [.photo, .unknown]
+
+    /// Where a rank comes among those the film shows (`filmRanks`), best first; `nil`: never in the film.
+    static func filmOrder(_ rank: PreviewRank) -> Int? {
+        filmRanks.firstIndex(of: rank)
     }
 
     /// `facts` in time order, best to show first; sensitive documents left out: by `PreviewRank`
     /// (a picture Vision calls a utility one is a document there), favourites first,
     /// then the most beautiful (`AssetFacts.aestheticsScore`, unknown counts as 0, the middle).
-    /// Ties keep time order.
-    static func showingOrder(_ facts: [AssetFacts]) -> [AssetID] {
+    /// Ties keep time order. `rankOrder` says which ranks come and in which order (`nil`: left out); the film leaves
+    /// screenshots and documents out too (`filmOrder`).
+    static func showingOrder(_ facts: [AssetFacts], rankOrder: (PreviewRank) -> Int? = PreviewRank.shownOrder) -> [AssetID] {
         struct Ranked { var rank: Int, favorite: Bool, score: Double, index: Int, id: AssetID }
         var ranked: [Ranked] = []
         for (index, fact) in facts.enumerated() {
-            guard let rank = PreviewRank.shownOrder(PreviewRank(fact)) else { continue }
+            guard let rank = rankOrder(PreviewRank(fact)) else { continue }
             ranked.append(Ranked(rank: rank, favorite: fact.asset.isFavorite, score: fact.aestheticsScore ?? 0, index: index, id: fact.asset.id))
         }
         ranked.sort { a, b in
@@ -65,10 +83,10 @@ public struct TripPhotos: Hashable, Sendable {
         return ranked.map(\.id)
     }
 
-    /// The best `limit` photos of these places to show (`preview`).
+    /// The best `limit` photos of these places for the film (`film`: never a screenshot or a document).
     public func best(ofPlaces indices: [Int], limit: Int) -> [AssetID] {
         let wanted = Set(indices.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
-        return Array(preview.lazy.filter { wanted.contains($0) }.prefix(limit))
+        return Array(film.lazy.filter { wanted.contains($0) }.prefix(limit))
     }
 
     /// The trip's photos to show of these places, best first (`preview`); all places: the whole trip.

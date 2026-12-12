@@ -188,6 +188,10 @@
   Flugs sind nicht beide Enden im Bild; die Kamera fliegt in größter Höhe über die Erde, bis das Ziel kommt.
   Polnahe Reisen über einige tausend Kilometer (etwa von Kapstadt in die Antarktis) passen früher nicht
   über den Abspann; Reisen wie Oslo–Spitzbergen oder Ushuaia–Antarktis passen.
+- Fotos, die die Analyse noch nicht angesehen hat, zeigt der Film nach den angesehenen, damit eine frisch gefundene
+  Reise Fotos hat (A70). Ist darunter ein abfotografiertes Papier, kann es im Film erscheinen, bis die Analyse das
+  Foto erreicht; Screenshots erkennt Albumist auch ohne Analyse und zeigt sie nie. Ziel: solche Fotos vor dem Film
+  gezielt auf dem iPhone prüfen (Fuchs 4.12.2026, E30-42, „möglichst“).
 - Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
   Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
   ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt

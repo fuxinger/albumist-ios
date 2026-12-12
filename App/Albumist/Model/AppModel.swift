@@ -204,16 +204,23 @@ final class AppModel {
     var analysisCard: AnalysisCardState?
     /// A run in the app shows as ended, and its end has not refreshed the overview yet (Z181):
     /// the counts, suggestions and the sorted count are still those of before. Until then the
-    /// card keeps what the run showed last (`AnalysisCardState.settling`), and the overview reads
-    /// the analysis as running (`analysisRunsOrSettles`).
+    /// card keeps what the run showed last (`AnalysisCardState.settling`).
     private(set) var analysisSettling = false
-    /// The card is that held card: its Pause is dimmed.
+    /// The card is that held card: its Pause is dimmed, and the overview reads the analysis as
+    /// running (`analysisRunsOrSettles`).
     private(set) var analysisCardHeld = false
     /// The runs (`analysisGeneration`) whose end has not refreshed the overview yet.
-    @ObservationIgnored private var unsettledRuns: Set<Int> = []
-    /// The analysis runs, or the end of a run is still refreshing the overview (Z181): what the
-    /// overview's cards read as "the analysis runs" (`SortedCountCard`, `EmptyLibraryState`).
-    var analysisRunsOrSettles: Bool { analysis.isRunning || analysisSettling }
+    @ObservationIgnored private var unsettledRuns = AnalysisCardState.UnsettledEnds()
+    /// Since when ends refresh the overview, and how long the last such wait took: in the
+    /// diagnosis report, to measure the held card on an iPhone (review of Z181, M1).
+    @ObservationIgnored private var settlingSince: ContinuousClock.Instant?
+    @ObservationIgnored private var lastEndSettled: Duration?
+    /// The analysis runs, or its card still shows a run whose end refreshes the overview (Z181):
+    /// what the overview's cards read as "the analysis runs" (`SortedCountCard`,
+    /// `EmptyLibraryState`, the end of the start page). Not after a run ended for a reason (the
+    /// device, iOS, the photo access): the card says that reason at once, so do they (review of
+    /// Z181, M2: the sorted count kept its spinner beside "Fortsetzen").
+    var analysisRunsOrSettles: Bool { analysis.isRunning || analysisCardHeld }
     /// While a run that goes on catches up: the step it checks again, with that step's own
     /// count ("Vorher noch: Reisen werden erkannt · 12.000 von 38.234 Fotos", Z122); nil
     /// otherwise (`AnalysisCardState.rechecking`).
@@ -1881,15 +1888,20 @@ final class AppModel {
 
     /// Run `run` is about to show as ended; its end refreshes the overview next (Z181).
     private func runEndBegins(_ run: Int) {
-        unsettledRuns.insert(run)
+        if !unsettledRuns.any { settlingSince = ContinuousClock.now }
+        unsettledRuns.began(run)
         if !analysisSettling { analysisSettling = true }
     }
 
     /// The end of run `run` has refreshed the overview, or did what it could (Z181): the card
     /// leaves what the run showed last once no other end is still refreshing.
     private func runEndSettled(_ run: Int) {
-        unsettledRuns.remove(run)
-        let settling = !unsettledRuns.isEmpty
+        unsettledRuns.settled(run)
+        let settling = unsettledRuns.any
+        if !settling, let since = settlingSince {
+            lastEndSettled = ContinuousClock.now - since
+            settlingSince = nil
+        }
         if settling != analysisSettling { analysisSettling = settling }
         updateCard()
     }
@@ -3818,6 +3830,9 @@ final class AppModel {
         case .album: scopeText = "album"
         }
         lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        // How long the card waited for the end of the last run to refresh the overview (Z181).
+        let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
+        lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")
         lines.append("image loads \(ImageLoadStats.summary)")
         lines.append(Purchases.shared.diagnosticLine)
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids

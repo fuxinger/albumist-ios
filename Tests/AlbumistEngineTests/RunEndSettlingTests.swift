@@ -111,6 +111,54 @@ struct RunEndSettlingTests {
         }
     }
 
+    /// Two ends can overlap: a run that follows at once, "Neu prüfen" during the refresh of an
+    /// end. The card is free only once each of them has refreshed; an end that settles twice or
+    /// without a beginning changes nothing (review of Z181, K4).
+    @Test func overlappingEndsFreeTheCardOnlyOnceEachRefreshed() {
+        var ends = AnalysisCardState.UnsettledEnds()
+        #expect(!ends.any)
+        ends.began(7)
+        ends.began(8)
+        ends.settled(7)
+        #expect(ends.any, "the newer end still refreshes")
+        ends.settled(8)
+        #expect(!ends.any)
+        ends.began(9)
+        ends.began(10)
+        ends.settled(10)
+        #expect(ends.any, "the older end still refreshes")
+        ends.settled(10)
+        ends.settled(11)
+        #expect(ends.any, "a second or a strange settle freed the card")
+        ends.settled(9)
+        #expect(!ends.any)
+    }
+
+    /// The overview's cards read the analysis as running exactly while the card is held
+    /// (`AppModel.analysisRunsOrSettles`: it runs, or the card is held). After a run that ended
+    /// without a reason the sorted count keeps turning until the refresh; after one the device,
+    /// iOS or the photo access ended, it stands still at once beside "Fortsetzen", as before the
+    /// fix (review of Z181, M2: it kept turning there until the refresh).
+    @Test func theSortedCountTurnsOnlyWhileTheCardIsHeld() {
+        let heldCount = RecountState(fully: 100, total: 247)
+        for reason in [false, true] {
+            let resolved = AnalysisCardState.resolve(Self.ended())
+            let card = AnalysisCardState.settling(resolved, shown: Self.running, endPending: true, endedForAReason: reason)
+            let isHeld = card != resolved
+            #expect(isHeld == !reason)
+            for recount in [nil, heldCount] {
+                // Not running any more: running for the overview only while held.
+                let shown = SortedCountCard.make(.init(
+                    progress: .init(), recount: recount, settings: OverviewNumbersTests.germanSettings(), hasSuggestions: false,
+                    analysisRunning: isHeld, analysisPaused: reason, analysedOnce: false, analysisCard: card))
+                let expected: SortedCountCard = recount == nil
+                    ? (reason ? .notCountedYet : .counting)
+                    : (reason ? .recountWaiting(heldCount) : .recounting(heldCount))
+                #expect(shown == expected, "ended for a reason: \(reason), held count: \(recount != nil), shown \(shown)")
+            }
+        }
+    }
+
     /// The App holds the card by this rule (it does not build on Linux, so its code is read
     /// without comments and strings, `AppSource.code`): the end of a run in the app marks itself
     /// before it shows as ended and settles after its refresh and "Analyse fertig"; the card takes
@@ -132,6 +180,15 @@ struct RunEndSettlingTests {
         if let settles, let finish { #expect(finish < settles, "the line shows before \"Analyse fertig\" is decided") }
         if let settles, let follows { #expect(settles < follows, "a run that follows starts before this end settled") }
         #expect(run.components(separatedBy: "runEndBegins(").count == 2 && run.components(separatedBy: "runEndSettled(").count == 2)
+        // Nothing between the two leaves the end early: the card would stay held, and the overview
+        // would read the analysis as running, for good (review of Z181, K4).
+        if let begins, let settles, begins < settles {
+            let between = String(run[begins..<settles])
+            let words = between.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "?") }.map(String.init)
+            for leaves in ["return", "throw", "try", "break", "continue", "fatalError"] {
+                #expect(!words.contains(leaves), "the end of a run can leave before it settles: \(leaves)")
+            }
+        }
 
         let update = try code("func updateCard(", in: model, file: "AppModel.swift")
         let rule = AppSource.calls(of: "AnalysisCardState.settling(", in: update)
@@ -158,5 +215,16 @@ struct RunEndSettlingTests {
         #expect(OverviewNumbersTests.labelled(made.first ?? "")["analysisRunning"] == "model.analysisRunsOrSettles")
         let notice = try code("private var finishNotice: FinishNotice?", in: overview, file: "OverviewView.swift")
         #expect(notice.contains("!model.analysisCardHeld"), "\"Bescheid sagen\" stays on a run that has ended")
+        // Running for the overview exactly while the card is held (M2), the end of the start page
+        // too (K1), and the diagnosis report says how long the last end refreshed (M1, K5).
+        let runsOrSettles = try code("var analysisRunsOrSettles: Bool", in: model, file: "AppModel.swift")
+        let runsOrSettlesCode = runsOrSettles.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(runsOrSettlesCode.contains("analysis.isRunning || analysisCardHeld") && !runsOrSettlesCode.contains("analysisSettling"),
+                "\(runsOrSettlesCode)")
+        let start = try AppSource.read("App/Albumist/Model/AppModel+Start.swift")
+        let bringsSuggestions = try code("var analysisMayBringSuggestions: Bool", in: start, file: "AppModel+Start.swift")
+        #expect(bringsSuggestions.contains("analysisRunsOrSettles &&"), "\(bringsSuggestions)")
+        let report = AppSource.code(try #require(AppSource.body(of: "func diagnosticReport(", in: model)), keepStrings: true)
+        #expect(report.contains("last end refreshed in"), "the diagnosis report does not say how long the end refreshed")
     }
 }

@@ -1118,6 +1118,20 @@ public enum AnalysisCardState: Sendable, Equatable {
         }
     }
 
+    /// The runs in the app whose end has not refreshed the overview yet (`AppModel`, Z181), told
+    /// apart by `AppModel.analysisGeneration`: the card is held while any is (`settling`). Two
+    /// ends can overlap (a run that follows at once, "Neu prüfen" during the refresh of an end):
+    /// the card is free once every one of them has refreshed (review of Z181, K4).
+    public struct UnsettledEnds: Sendable, Equatable {
+        private var runs: Set<Int> = []
+        public init() {}
+        /// Run `run` is about to show as ended; its end refreshes the overview next.
+        public mutating func began(_ run: Int) { runs.insert(run) }
+        /// The end of run `run` has refreshed the overview, or did what it could.
+        public mutating func settled(_ run: Int) { runs.remove(run) }
+        public var any: Bool { !runs.isEmpty }
+    }
+
     /// The finish moment (point 4: check mark, light haptic, "Analyse fertig" card, or the
     /// notification when the app is not open): only for a run that really finished (not paused,
     /// stopped, failed or cut off by Vision errors), was not a quick check, and ran long enough

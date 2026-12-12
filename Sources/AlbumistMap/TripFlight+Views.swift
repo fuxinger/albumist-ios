@@ -20,25 +20,26 @@ extension TripFlight {
         var fits = true
     }
 
-    /// The whole trip north up in the upper part of the screen, tilted in 3D, big: home only when the trip with home is
-    /// at most `finaleHomeFactor` farther away (else the way home leaves the picture).
-    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens) -> Finale {
-        let points = stops.map(\.coordinate)
-        let trip = finaleFraming(points, lens: lens)
+    /// The whole trip north up in the upper part of the screen (`band`), tilted in 3D, big: home only when the trip with
+    /// home is at most `finaleHomeFactor` farther away (else the way home leaves the picture).
+    static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, band: Band = finaleBand, vias: [GeoCoordinate] = []) -> Finale {
+        // The big trip: also the places its legs run through (`FilmRoute.Leg.vias`), so the whole line shows.
+        let points = stops.map(\.coordinate) + vias
+        let trip = finaleFraming(points, lens: lens, band: band)
         if let home {
-            var withHome = finaleFraming(points + [home], lens: lens)
+            var withHome = finaleFraming(points + [home], lens: lens, band: band)
             withHome.showsHome = true
             if withHome.fits, withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
         }
         return trip
     }
 
-    /// `points` in `finaleBand`, with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
+    /// `points` in `band` (`finaleBand`), with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
     /// trip's middle when no picture up to `farthestFinaleDistance` has them all in the band.
-    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens) -> Finale {
+    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens, band: Band = finaleBand) -> Finale {
         let center = GeoMath.centroid(points) ?? points[0]
         func framed(_ pitch: Double) -> View? {
-            framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: finaleBand, smallest: smallestFinaleDistance,
+            framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: band, smallest: smallestFinaleDistance,
                             farthest: farthestFinaleDistance), lens: lens)
         }
         var pitch = finalePitchNear
@@ -150,7 +151,8 @@ extension TripFlight {
     /// The flight from `a` to `b`, rising until both show at its top with `topMargin` (blind check 6, S1), never as far
     /// as Apple's map stops (`FilmLens.farthestDistance`; across nearly half the globe an end may then be off the
     /// picture at the top), and its heading: along the way (`nil`), or north all the way when its top lies beyond Apple's
-    /// globe border (`FilmLens.headingLimit`), where Apple keeps the picture north up.
+    /// globe border (`FilmLens.headingLimit`), where Apple keeps the picture north up. Since Fable's idea 2 only the flight
+    /// from home and a leg of `cruiseLongest` or more (`cruisePath`).
     static func legPath(from a: Stop, to b: Stop, widths: (from: Double, to: Double), lens: FilmLens,
                         pitch: PitchPlan) -> (path: FlightPath, heading: Double?) {
         func made(_ rho: Double) -> FlightPath { FlightPath(from: a.coordinate, width: widths.from, to: b.coordinate, width: widths.to, rho: rho) }
@@ -170,6 +172,55 @@ extension TripFlight {
             }
             rho += rhoStep
         }
+    }
+
+    /// The cruise from `a` to `b` (Fable 2.12.2026, idea 2 „Reiseflug: Strecke machen, dann näher“): the camera rises
+    /// only to `cruiseHeight` times the leg, glides there along the line while the land runs under it and the target
+    /// comes into view ahead, and comes down to it (`FlightPath`, `cruise`). `nil` for a leg too short to glide (the
+    /// camera only zooms) or of `cruiseLongest` or more: those keep Build 58's arc (`legPath`).
+    /// `way`: on the big trip, the length of the leg's way through its places (`FilmRoute.Leg.length`): the camera cruises
+    /// as over a straight leg that long (`FlightPath`, `way`), as high and at its pace, so the way through them shows and
+    /// the ground runs no faster. As high as the way reached (its two farthest points), it needed 25 s for the test
+    /// trip's first leg (204 km through nine places) at that ground speed (`FilmBigTripTests`, 12.12.2026).
+    static func cruisePath(from a: Stop, to b: Stop, width: Double, way: Double? = nil) -> FlightPath? {
+        let distance = GeoMath.distance(a.coordinate, b.coordinate)
+        guard distance < cruiseLongest else { return nil }
+        let path = FlightPath(from: a.coordinate, width: width, to: b.coordinate, width: width, rho: cruiseRho,
+                              cruise: cruiseHeight * max(distance, way ?? 0) * FilmLens.extentPerDistance, way: way)
+        return path.glideShares == nil ? nil : path
+    }
+}
+
+extension FilmFlight {
+    /// The fastest the camera zooms on this flight: d ln(distance) a second, looked at `rate` times a second.
+    func fastestZoom(rate: Double = 60) -> Double {
+        let step = 1 / rate
+        var fastest = 0.0
+        var t = start
+        var before = camera(at: t).distance
+        while t < end {
+            t += step
+            let now = camera(at: min(t, end)).distance
+            fastest = max(fastest, abs(log(now / before)) * rate)
+            before = now
+        }
+        return fastest
+    }
+
+    /// The fastest the ground in the middle of the picture runs over the screen on this flight, in screen heights a
+    /// second (Fable, Schritt 7: „Tempo am Boden gedeckelt“), looked at `rate` times a second.
+    func fastestGround(lens: FilmLens, rate: Double = 30) -> Double {
+        let step = 1 / rate
+        var fastest = 0.0
+        var t = start
+        while t < end {
+            let now = camera(at: t), next = camera(at: t + step)
+            if let spot = lens.project(now.center, height: now.aim, camera: next) {
+                fastest = max(fastest, hypot(spot.x - lens.width / 2, spot.y - lens.height / 2) / step / lens.height)
+            }
+            t += step
+        }
+        return fastest
     }
 }
 
@@ -191,7 +242,12 @@ extension TripFlight {
 
     /// The film's stops: each station's main place (the one it is named after), at its photos' altitude.
     public static func stops(of film: TripFilm, geometry: TripGeometry) -> [Stop] {
-        film.stations.map { station in
+        stops(of: film.stations, geometry: geometry)
+    }
+
+    /// The stops of `stations` (the new film's, `FilmJourney`), as `stops(of:geometry:)` makes them.
+    public static func stops(of stations: [TripFilmStation], geometry: TripGeometry) -> [Stop] {
+        stations.map { station in
             guard geometry.places.indices.contains(station.mainPlaceIndex) else { return Stop(coordinate: station.coordinate) }
             let place = geometry.places[station.mainPlaceIndex]
             return Stop(coordinate: place.coordinate, height: place.altitude ?? 0)

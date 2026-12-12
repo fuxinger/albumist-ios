@@ -26,6 +26,8 @@ struct TripFlightView: View {
     #if DEBUG
     /// What the film notes while it plays (the Mac proof); nil in the app, not in its release build.
     var log: (@MainActor (String) -> Void)?
+    /// The film's time after each frame it showed (the Mac proof's film clock); nil in the app.
+    var onFrame: (@MainActor (Double) -> Void)?
     #endif
     @State private var player: FilmPlayer?
     /// Paused before the film was worked out: since when (the screen's clock), and how long such pauses took so far.
@@ -38,9 +40,15 @@ struct TripFlightView: View {
     @State private var watched = false
     /// Closed: the clock stands from the tap on, while the film still fades out (second check 9.12.2026, K4).
     @State private var closing = false
+    /// Where the screen begins, and where the closing titles' dark band begins on it (`.global` points): Fable's idea 9
+    /// lays the whole trip above them (`TripFlight`, `titles`), measured on a hidden copy of them before the film is
+    /// worked out (blind critique 3.12.2026, finding 1).
+    @State private var screenTop: CGFloat = 0
+    @State private var titlesTop: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ZStack {
@@ -48,15 +56,50 @@ struct TripFlightView: View {
             if let player {
                 FilmStage(player: player, onClose: close, onAgain: again)
             }
-            // From the tap on, before the film is worked out: the trip while the map loads under it.
-            FilmTitleCard(request: request, player: player)
-            FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            // From the tap on, before the film is worked out: the trip while the map loads under it. Beginning A's paper
+            // instead (Fable's idea 7), or beginning B's (Fable's „Mitten hinein“), unless Reduce Motion or the film keeps
+            // the title card (`TripFlight.opening`).
+            if request.opening == .signature, !reduceMotion, (player?.flight.opening ?? .signature) == .signature {
+                FilmOpeningCard(request: request, player: player)
+            } else if request.opening == .midst, !reduceMotion, (player?.flight.opening ?? .midst) == .midst {
+                FilmMidstCard(request: request, player: player)
+                    .dynamicTypeSize(...FilmStyle.largestType)
+            } else {
+                FilmTitleCard(request: request, player: player)
+            }
+            // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
+            if request.combined, request.beginning != .tightRide, request.opening == .signature, !reduceMotion,
+               player?.flight.opensOnPhoto ?? true {
+                FilmColdOpenLayer(player: player)
+            }
+            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            if (player?.flight.edition ?? edition) == .journey {
+                // The new film (E30-42): around the buttons, not only in them: their side (`@ScaledMetric`) reads the size
+                // they are given (Mac run 47196972110 at the largest text: about 125 points, over beginning A's top line;
+                // blind check of beginning A). Today's film keeps main's buttons.
+                controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            } else {
+                controls
+            }
+            if request.ending == .lightRun, !reduceMotion, player == nil {
+                FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
+                            onAgain: {}, onBand: { titlesTop = $0 })
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear { screen = proxy.size }
-                    .onChange(of: proxy.size) { screen = proxy.size }
+                    .onAppear {
+                        screen = proxy.size
+                        screenTop = proxy.frame(in: .global).minY
+                    }
+                    .onChange(of: proxy.size) {
+                        screen = proxy.size
+                        screenTop = proxy.frame(in: .global).minY
+                    }
             }
             .ignoresSafeArea()
         }
@@ -65,33 +108,63 @@ struct TripFlightView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
-        .task(id: screen) { await prepare() }
+        .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
+            if scenePhase != .active, player == nil, pausedEarly == nil { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
         .onDisappear { player?.stop() }
     }
 
+    /// The film that plays (E30-42): the request's; with Reduce Motion always today's calm version, of the request's places
+    /// (the new film has no calm version of its own).
+    private var edition: FilmEdition { reduceMotion ? .today : request.edition }
+
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
-        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
-        // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
-        let flight = await Task.detached(priority: .userInitiated) {
-            TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm)
+        // Fable's idea 9: the hidden closing titles are measured with the first layout; without them, Build 58's place.
+        if request.ending == .lightRun, !reduceMotion, titlesTop == nil {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, player == nil else { return }
+        }
+        let titles = titlesTop.map { Double($0 - screenTop) }
+        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
+        let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
+        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
+        // The combined film's captions stand a second longer at the accessibility sizes (film review 4.12.2026).
+        let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize, beginning = request.beginning
+        // The big trip (film review 4.12.2026, probe 5): the places each leg runs through.
+        let vias = request.vias
+        // Today's film takes none of the options above (`FilmAsk.asToday`): exactly main's (E30-42).
+        let edition = edition, journey = edition == .journey
+        // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights. The new film's
+        // light line only: where its markers stand (`TripFlight.lightSupports`), the whole film, every tenth of a second.
+        let (flight, supports) = await Task.detached(priority: .userInitiated) {
+            let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
+                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
+                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
+                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning, vias: vias, edition: edition)
+            return (flight, journey ? flight.lightSupports() : [])
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given)
-        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, captions: request.captions,
-                              pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
+        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, wholeFirst: flight.wholeFirst,
+                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds, passing: flight.passing,
+                                    readsTones: journey && request.lineTones)
+        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
+                              captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
+                              postcardWords: journey ? request.postcardWords(flight) : [], pictures: pictures, size: size,
+                              titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: journey ? request.mapLook : .satellite)
         #if DEBUG
         made.log = log
+        made.onFrame = onFrame
         #endif
+        made.map.tonesLine = journey && request.lineTones
         player = made
         made.start()
         // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.
@@ -151,6 +224,12 @@ struct TripFlightView: View {
     }
 }
 
+/// What the film is worked out for: the screen's size, and where the closing titles' band begins (Fable's idea 9).
+private struct FilmScreen: Equatable {
+    var size: CGSize
+    var titles: CGFloat?
+}
+
 /// The map and the layers over it: the map hidden under a photo by a soft wash of the photo's colours, the photo, the
 /// cover, then (inside the safe area) the photo's words and the closing titles with their buttons.
 private struct FilmStage: View {
@@ -163,18 +242,43 @@ private struct FilmStage: View {
             FilmMapView(map: player.map)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            // The new film's layers (E30-42) only: today's film shows main's layers alone.
+            let journey = player.flight.edition == .journey
+            if journey {
+                FilmLightLayer(map: player.map)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                FilmVeil(player: player)
+            }
             FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
                 .opacity(player.mapDim)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            if journey {
+                FilmFinalPhotoLayer(player: player)
+                FilmNameScrim(player: player)
+                    .ignoresSafeArea()
+            }
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
+            if journey {
+                FilmSecondLayer(player: player)
+                    .ignoresSafeArea()
+                FilmPostcardLayer(player: player)
+                    .ignoresSafeArea()
+                FilmLineupLayer(player: player)
+            }
             FilmStyle.cover.opacity(player.cover)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             FilmCaption(player: player)
+            if journey {
+                FilmLegLineView(player: player)
+                FilmApproachLayer(player: player)
+            }
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
         }
     }
@@ -186,6 +290,15 @@ private struct FilmMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView { map.view }
 
     func updateUIView(_ view: MKMapView, context: Context) {}
+}
+
+/// The light line over the map (`FilmLightView`, Fable's idea 1), under the photo and the titles.
+private struct FilmLightLayer: UIViewRepresentable {
+    let map: FilmMap
+
+    func makeUIView(context: Context) -> FilmLightView { map.light }
+
+    func updateUIView(_ view: FilmLightView, context: Context) {}
 }
 
 /// What hides the map while a photo fills the screen, faded in before the photo reaches Apple's logo and out after it
@@ -209,118 +322,6 @@ private struct FilmBackdrop: View {
     }
 }
 
-/// The stop's photo, from its round marker on the map to the whole screen and back (`FilmPhoto.growth`).
-private struct FilmPhotoLayer: View {
-    let player: FilmPlayer
-
-    var body: some View {
-        GeometryReader { proxy in
-            if let photo = player.photo {
-                let rect = Self.rect(photo.growth, origin: player.photoOrigin, screen: proxy.size)
-                let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
-                FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption)
-                    .clipShape(shape)
-                    .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
-                    .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4, y: 1)
-                    .position(x: rect.midX, y: rect.midY)
-                    .opacity(photo.opacity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Foto"))
-                    .accessibilityValue(Text(verbatim: caption(photo.stop)))
-                    .accessibilityIdentifier("worldmap.film.station")
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func caption(_ stop: Int) -> String {
-        player.captions.indices.contains(stop) ? player.captions[stop].spoken : ""
-    }
-
-    /// The photo's frame at `growth`: the round marker's square at `origin`, the whole screen at 1.
-    static func rect(_ growth: Double, origin: CGPoint?, screen: CGSize) -> CGRect {
-        let side = FilmPictures.roundSide
-        let point = origin ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
-        let g = CGFloat(min(max(growth, 0), 1))
-        return CGRect(x: (point.x - side / 2) * (1 - g), y: (point.y - side / 2) * (1 - g),
-                      width: side + (screen.width - side) * g, height: side + (screen.height - side) * g)
-    }
-}
-
-private struct FilmPhotoContent: View {
-    let image: UIImage?
-    let size: CGSize
-    let scale: Double
-    /// How much of the dark wash under the place's name shows (0 ... 1). Over a white photo the name keeps at least 3:1
-    /// where it starts (large text) and the day under it 7:1; with Increase Contrast the name 5:1 (second check
-    /// 2.12.2026, K10). At the accessibility sizes the name takes up to three lines and starts near the middle (the
-    /// largest size on a small iPhone: from about 42 % of the height), so the wash starts higher and is darker: at
-    /// least 4.5:1 over a white photo from 40 % of the height down (contrast audit 4.12.2026: "Reykjavík" at 64 % of
-    /// the height had 0.49 of the wash over bright leaves and failed twice).
-    let scrim: Double
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .scaleEffect(scale)
-            } else {
-                Rectangle().fill(Color(white: 0.16))
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .clipped()
-        .overlay {
-            let increased = contrast == .increased
-            let stops = typeSize.isAccessibilitySize
-                ? [Gradient.Stop(color: .clear, location: 0.1),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.7 : 0.55), location: 0.35),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.85 : 0.75), location: 0.6)]
-                : [Gradient.Stop(color: .clear, location: 0.35),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.6 : 0.45), location: 0.6),
-                   Gradient.Stop(color: .black.opacity(increased ? 0.8 : 0.7), location: 0.85)]
-            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-                .opacity(scrim)
-        }
-    }
-}
-
-/// The place and its day on the photo, bottom left; large text wraps and shrinks a little, never cut (S-39).
-private struct FilmCaption: View {
-    let player: FilmPlayer
-
-    var body: some View {
-        if let photo = player.photo, photo.caption > 0, player.captions.indices.contains(photo.stop) {
-            let caption = player.captions[photo.stop]
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: caption.place)
-                    .font(.largeTitle.weight(.semibold))
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.6)
-                if !caption.detail.isEmpty {
-                    Text(verbatim: caption.detail)
-                        .font(.body)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
-                }
-            }
-            .foregroundStyle(FilmStyle.warmWhite)
-            .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.horizontal, Theme.Spacing.xl)
-            .padding(.bottom, 40)
-            .opacity(photo.caption)
-            // The photo's element says it (`FilmPhotoLayer`).
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-        }
-    }
-}
-
 /// Pause and close, top right all the time, from the tap on (blind check 6: the buttons must not move). Like the
 /// map's bar, they grow with the text up to the largest normal size, and a long press shows them in the large content
 /// viewer. The whole round button answers a tap, not only its symbol (I-05).
@@ -335,7 +336,8 @@ private struct FilmControls: View {
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
             if let player {
-                if !player.isFinished {
+                // Gone once „Nochmal“ and „Fertig“ show (review 4.12.2026, P36): pausing there stopped nothing one could see.
+                if !player.isFinished && player.endButtons < 0.5 {
                     pause(running: player.isRunning) { if player.isRunning { player.pause() } else { player.resume() } }
                 }
             } else {

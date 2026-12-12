@@ -18,9 +18,12 @@ final class FilmPlayer {
     struct Caption: Hashable, Sendable {
         var place: String
         var detail: String
+        /// The combined film's lines under the place instead of its day (film review 4.12.2026, „Gesamtfilm“: at the high
+        /// point „Hier hast du die meisten Fotos gemacht“, and „Dein längster Tag: 87 Fotos“ where that day was).
+        var note: [String] = []
 
         /// What VoiceOver says: the place and its day, or the place alone (second check 2.12.2026, K2: not "Ort, ").
-        var spoken: String { detail.isEmpty ? place : "\(place), \(detail)" }
+        var spoken: String { ([place, detail] + note).filter { !$0.isEmpty }.joined(separator: ", ") }
     }
 
     /// Under the title card the line that shows how far the map is comes after the film has waited this long.
@@ -32,19 +35,53 @@ final class FilmPlayer {
     let facts: FilmFacts
     let flight: TripFlight
     let captions: [Caption]
+    /// The line in each time jump's veil (`FilmTexts.jump`), by jump.
+    let jumpWords: [String]
+    /// The small line in each flight (Fable's idea 8, `FilmTexts.leg`), by the stop it leaves; none without lines.
+    let legWords: [String]
+    /// The words under each side place's postcard (probe „Streiflicht“, `FilmTexts.postcard`), by stop.
+    let postcardWords: [String]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
+    /// Fable's version 2, its finale: the photos on their way into the row above the closing titles (`FilmLineup`).
+    @ObservationIgnored let lineup = FilmLineup()
 
     // What the layers over the map show; each is set only when it changes.
     private(set) var photo: FilmPhoto?
+    /// The second photo of a stop with two (Fable's idea 5, `PhotoPair`), while it shows.
+    private(set) var second: FilmSecondPhoto?
     /// Where the photo grows out of and goes back into: its stop's marker on the map (growing, the middle while the map
     /// draws the marker far from it), in the map's points.
-    private(set) var photoOrigin: CGPoint?
+    var photoOrigin: CGPoint?
     private(set) var cover = 1.0
     private(set) var titleShown = 1.0
     private(set) var endCard = 0.0
     private(set) var endButtons = 0.0
+    /// The closing titles' three lines (`FilmFrame.endRows`): one after the other at the end of Fable's idea 9.
+    private(set) var endRows: [Double] = [1, 1, 1]
     private(set) var mapDim = 0.0
+    /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
+    private(set) var veil = 0.0
+    private(set) var jumpLine: FilmJumpLine?
+    /// The small line in a flight while it shows (`FilmFrame.legLine`).
+    private(set) var legLine: FilmLegLine?
+    /// A side place's postcard while the camera passes it (`FilmFrame.postcard`), and where the map draws its place.
+    var postcard: FilmPostcard?
+    var postcardOrigin: CGPoint?
+    /// The combined film's name of the place it flies to (`FilmFrame.approach`), and where the map draws that place.
+    var approach: FilmApproach?
+    var approachOrigin: CGPoint?
+    /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
+    /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
+    /// `FilmPaperGlide`).
+    private(set) var opening: FilmOpeningFrame?
+    /// The combined film's first seconds (film review 4.12.2026, `FilmFrame.coldOpen`): its first photo, drawing back into
+    /// the paper.
+    private(set) var coldOpen: FilmColdOpen?
+    private(set) var paperRoute: FilmPaperRoute?
+    /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmFrame.midst`).
+    private(set) var midst: FilmMidstFrame?
+    @ObservationIgnored private var paperGlide = FilmPaperGlide()
     private(set) var isRunning = true
     private(set) var isFinished = false
     /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
@@ -55,36 +92,73 @@ final class FilmPlayer {
     private(set) var waitsForMap = false
     private(set) var loaded = 0.0
 
-    @ObservationIgnored private var playback: FilmPlayback
-    @ObservationIgnored private var measurement: FilmMeasurement
+    @ObservationIgnored private(set) var playback: FilmPlayback
+    @ObservationIgnored var measurement: FilmMeasurement
     @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var nextVisit = -1
+    @ObservationIgnored var nextVisit = -1
     @ObservationIgnored private var announced = -1
+    @ObservationIgnored var announcedJump = -1
+    @ObservationIgnored var announcedLeg = -1
+    @ObservationIgnored var announcedPostcard = -1
     @ObservationIgnored private var recorded = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
-    @ObservationIgnored private var landedStop = -1
+    @ObservationIgnored var landedStop = -1
+    /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
+    /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
+    @ObservationIgnored var pairShows: [Int: Bool] = [:]
+    /// When the memory was last measured (`FilmMemory`).
+    @ObservationIgnored var memoryMeasured = -1.0
+    /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
+    @ObservationIgnored let newFilm: Bool
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
     /// it writes places, which must never reach a report).
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
-    @ObservationIgnored private var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1)
+    @ObservationIgnored var logged = (frames: 0, waits: 0, photo: -1, window: -1, view: -1, jump: -1, second: -1, opening: false, drawing: false,
+                                              pops: 0, fade: false, leg: -1)
+    /// Beginning A: where the paper's line lay as last noted (`FILM_PAPER_PLACED`, `FILM_PAPER_MOVED`).
+    @ObservationIgnored var loggedPaper: FilmPaperRoute?
+    /// Beginning A: the farthest a stop on the paper's line lay from the map's while the paper went (`FILM_OPENING_FADE`).
+    @ObservationIgnored var fadeMost: FilmFadeMost?
+    /// Beginning A: the film clock's `now` of the last frame, and when the light began to draw (`FILM_DRAWING`).
+    @ObservationIgnored private(set) var noteNow = 0.0
+    @ObservationIgnored var drawingSince: Double?
+    /// The Mac proof plays the film at this share of the screen's pace, so the simulator's recording keeps up (it left out
+    /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
+    /// picture, by which the recording is set back to the film's own pace.
+    static var proofSpeed = 1.0
+    @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
+    @ObservationIgnored var proofEpoch: Double?
     /// The marker the Mac proof follows (`noteMarker`).
-    @ObservationIgnored private var marking: FilmMarking?
+    @ObservationIgnored var marking: FilmMarking?
     #endif
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
-    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, captions: [Caption], pictures: FilmPictures, size: CGSize,
-         titleSince: Double) {
+    /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`). `asked`: the film
+    /// the switch asked for (E30-42; with Reduce Motion the new film plays today's calm version, `flight.edition`), and
+    /// `mapLook` the map it plays on: the report names both for the new film only.
+    init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
+         legWords: [String] = [], postcardWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double,
+         asked: FilmEdition = .today, mapLook: FilmMapLook = .satellite) {
         self.title = title
         self.when = when
         self.facts = facts
         self.flight = flight
         self.captions = captions
+        self.jumpWords = jumpWords
+        self.legWords = legWords
+        self.postcardWords = postcardWords
         self.pictures = pictures
-        map = FilmMap(flight: flight, pictures: pictures, size: size)
+        map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
         playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
+        // The new film only: which film and map (today's film's report stays as main's).
+        newFilm = asked == .journey
+        if asked == .journey {
+            measurement.edition = asked
+            measurement.mapLook = mapLook
+        }
         // Both slow the screen down: the report names them (second check 2.12.2026, M1).
         measurement.lowPowerAtStart = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtStart = Self.warmth()
@@ -130,7 +204,12 @@ final class FilmPlayer {
     }
 
     fileprivate func tick(_ link: CADisplayLink) {
-        let now = link.targetTimestamp
+        let screen = link.targetTimestamp
+        #if DEBUG
+        let now = proofTime(screen)
+        #else
+        let now = screen
+        #endif
         var drawn = map.isDrawnForView
         #if DEBUG
         if let log { noteMarker(drawn: drawn, now: now, log: log) }
@@ -152,7 +231,8 @@ final class FilmPlayer {
         // arrived 368 points above the middle).
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
-        let frame = playback.frame(at: now, drawn: drawn)
+        // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -160,11 +240,13 @@ final class FilmPlayer {
                 log?(String(format: "FILM_WARM warmUp=%.2f title=%.2f", playback.timeline.warmUp, playback.timeline.titleSeconds))
                 #endif
             }
-            measurement.frame(at: now, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
-            measurement.map(at: now, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
+            measurement.frame(at: screen, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
+            measurement.map(at: screen, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
         }
         show(frame, screenTime: now)
         #if DEBUG
+        onFrame?(playback.time)
+        noteNow = now
         if let log {
             note(frame, time: playback.time, log: log)
             noteFollow(focus, log: log)
@@ -172,81 +254,6 @@ final class FilmPlayer {
         #endif
         if playback.isFinished { finish() }
     }
-
-    #if DEBUG
-
-    /// The Mac proof's note of a fine-tuned aim: which stop, by how many metres.
-    private func noteAim(_ before: [Double], log: @MainActor (String) -> Void) {
-        for (index, lift) in playback.aim.lifts.enumerated() where index < before.count && lift != before[index] {
-            log(String(format: "FILM_AIM t=%.2f stop=%ld lift=%.0f was=%.0f measurements=%ld", playback.time, index, lift, before[index],
-                       playback.aim.measurements[index]))
-        }
-    }
-
-    /// The Mac proof's notes of the marker of the stop the hidden map looks at, for a second from when the map has drawn
-    /// the view: at first, whenever it moves by half a point, and at the end (second check 2.12.2026, N2: whether the
-    /// map keeps a marker at sea level after it has drawn, and how long).
-    private func noteMarker(drawn: Bool, now: Double, log: @MainActor (String) -> Void) {
-        guard let stop = playback.stopToAim else {
-            marking = nil
-            return
-        }
-        if marking?.stop != stop || marking?.move != map.shownMoves {
-            marking = nil
-            guard drawn else { return }
-        }
-        guard let below = map.below(ofStop: stop) else { return }
-        var mark = marking ?? FilmMarking(stop: stop, since: now, move: map.shownMoves)
-        let after = now - mark.since
-        guard !mark.ended else { return }
-        if mark.below == nil || abs(below - (mark.below ?? below)) >= 0.5 || after >= 1 {
-            log(String(format: "FILM_MARK t=%.2f stop=%ld after=%.3f below=%.1f height=%.0f drawn=%d", playback.time, stop, after, below,
-                       flight.stops[stop].height, drawn ? 1 : 0))
-            mark.below = below
-            mark.ended = after >= 1
-        }
-        marking = mark
-    }
-
-    /// The Mac proof's notes (`log`).
-    private func note(_ frame: FilmFrame, time: Double, log: @MainActor (String) -> Void) {
-        logged.frames += 1
-        let t = String(format: "%.2f", time)
-        if logged.frames % 6 == 1 {
-            let plan = frame.camera, apple = map.view.camera
-            log(String(format: "FILM_CAM t=%@ plan=%.5f,%.5f,%.0f,%.1f,%.1f apple=%.5f,%.5f,%.0f,%.1f,%.1f drawn=%d", t,
-                       plan.center.latitude, plan.center.longitude, plan.distance, plan.pitch, plan.heading,
-                       apple.centerCoordinate.latitude, apple.centerCoordinate.longitude, apple.centerCoordinateDistance,
-                       Double(apple.pitch), apple.heading, map.isDrawn ? 1 : 0))
-        }
-        let waits = playback.timeline.waits
-        if waits.count > logged.waits, let wait = waits.last {
-            logged.waits = waits.count
-            log(String(format: "FILM_WAIT t=%@ seconds=%.2f drawn=%d", t, wait.seconds, wait.mapDrawn ? 1 : 0))
-        }
-        // Each step of the hidden map: which view of which window, and whether the map had drawn the one before.
-        let preloader = playback.preloader
-        if let position = preloader.position, position.window != logged.window || position.visit != logged.view {
-            logged.window = position.window
-            logged.view = position.visit
-            let views = flight.preloads[position.window].views.count
-            log("FILM_PRELOAD t=\(t) window=\(position.window) view=\(position.view + 1)/\(views) visit=\(position.visit + 1)/\(position.visits) "
-                + "mapDrawn=\(map.isDrawn ? 1 : 0) drawn=\(preloader.drawn) undrawn=\(preloader.timedOut) skipped=\(preloader.skipped)")
-        }
-        if let photo = frame.photo, photo.stop != logged.photo {
-            logged.photo = photo.stop
-            let marker = map.point(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-            let ground = map.groundPoint(ofStop: photo.stop).map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-            let origin = photoOrigin.map { String(format: "%.1f,%.1f", $0.x, $0.y) } ?? "none"
-            log("FILM_PHOTO t=\(t) stop=\(photo.stop) marker=\(marker) ground=\(ground) origin=\(origin) "
-                + "growth=\(String(format: "%.3f", photo.growth)) mapDrawn=\(map.isDrawn ? 1 : 0) loading=\(map.isLoading ? 1 : 0)")
-        }
-        if frame.endCard > 0, logged.frames % 30 == 0 {
-            log("FILM_LOGO t=\(t) \(map.logoFrames())")
-        }
-    }
-
-    #endif
 
     private func finish() {
         isFinished = true
@@ -263,6 +270,10 @@ final class FilmPlayer {
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
+        if newFilm {
+            measurement.pairs = flight.pairs.count
+            measurement.pairsShown = pairShows.values.filter { $0 }.count
+        }
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
         measurement.loadFailures = map.loadFailures
@@ -270,6 +281,9 @@ final class FilmPlayer {
         measurement.warmthAtEnd = Self.warmth()
         WorldMapDiagnostics.store(film: measurement)
         #if DEBUG
+        let notes = map.lightNotes
+        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld underMarker=%ld slowest=%.1f largestLiftStep=%.1f misread=%ld",
+                    notes.growing, notes.missing, notes.underMarker, notes.slowest, map.largestLiftStep, map.misreadLifts))
         for line in measurement.lines { log?("FILM_REPORT \(line)") }
         #endif
     }
@@ -284,20 +298,23 @@ final class FilmPlayer {
         @unknown default: "unknown"
         }
     }
+}
 
-    // MARK: Each frame
+// MARK: - Each frame
 
+extension FilmPlayer {
     private func show(_ frame: FilmFrame, screenTime: Double?) {
-        map.show(frame, camera: playback.appleCamera)
-        if cover != frame.cover { cover = frame.cover }
-        if titleShown != frame.title { titleShown = frame.title }
-        if endCard != frame.endCard { endCard = frame.endCard }
-        if endButtons != frame.endButtons { endButtons = frame.endButtons }
-        if mapDim != frame.mapDim { mapDim = frame.mapDim }
+        map.show(frame, camera: playback.appleCamera, time: playback.time)
+        showCards(frame)
+        // The new film's parts (E30-42); today's film has none of them, as main.
+        if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
-        if frame.photo != photo { photo = frame.photo }
+        let (first, next) = paired(frame.photo, frame.second)
+        if first != photo { photo = first }
+        if next != second { second = next }
+        if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
@@ -306,13 +323,41 @@ final class FilmPlayer {
         if share != loaded { loaded = share }
     }
 
-    /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
-    private func keepPictures() {
-        let time = playback.time
-        let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
-        guard next != nextVisit else { return }
-        nextVisit = next
-        pictures.keep([next, next + 1])
+    /// The cover, the title card, the closing titles and how far the map is hidden in `frame`, each set only when it
+    /// changes.
+    private func showCards(_ frame: FilmFrame) {
+        if cover != frame.cover { cover = frame.cover }
+        if titleShown != frame.title { titleShown = frame.title }
+        if endCard != frame.endCard { endCard = frame.endCard }
+        if endButtons != frame.endButtons { endButtons = frame.endButtons }
+        if endRows != frame.endRows { endRows = frame.endRows }
+        if mapDim != frame.mapDim { mapDim = frame.mapDim }
+    }
+
+    /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
+    /// postcards and the names on the way in, and what VoiceOver says of them.
+    private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
+        lineup.update(frame, flight: flight, map: map)
+        showLines(frame)
+        if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
+            let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
+            if shown != paperRoute { paperRoute = shown }
+        }
+        speakJump(frame.jumpLine)
+        speakLeg(frame.legLine)
+        showPostcard(frame.postcard)
+        showApproach(frame.approach)
+    }
+
+    /// A time jump's veil and its line, the small line in a flight and the beginnings' cards in `frame`, each set only
+    /// when it changes.
+    private func showLines(_ frame: FilmFrame) {
+        if veil != frame.veil { veil = frame.veil }
+        if jumpLine != frame.jumpLine { jumpLine = frame.jumpLine }
+        if legLine != frame.legLine { legLine = frame.legLine }
+        if opening != frame.opening { opening = frame.opening }
+        if coldOpen != frame.coldOpen { coldOpen = frame.coldOpen }
+        if midst != frame.midst { midst = frame.midst }
     }
 
     /// VoiceOver says the place and day when its photo fills the screen.
@@ -321,31 +366,6 @@ final class FilmPlayer {
         announced = photo.stop
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
-    }
-}
-
-extension FilmPlayer {
-    /// The photo grows out of its marker and goes back into it, where the map draws it. Growing, it starts at the middle,
-    /// where the camera put the stop, while the map draws the marker far from it (`FilmPhoto.growthOrigin`). The report
-    /// notes where each photo began and its largest step (`FilmMeasurement`).
-    fileprivate func follow(_ shown: FilmPhoto) {
-        let marker = map.point(ofStop: shown.stop)
-        let size = map.view.bounds.size
-        let growing = flight.visits.indices.contains(shown.stop) && playback.time < flight.visits[shown.stop].full
-        var origin = marker
-        if growing {
-            let start = FilmPhoto.growthOrigin(marker: marker.map { (x: Double($0.x), y: Double($0.y)) }, width: Double(size.width),
-                                               height: Double(size.height))
-            origin = CGPoint(x: start.x, y: start.y)
-        }
-        if shown.stop != landedStop {
-            landedStop = shown.stop
-            let offset = marker.map { hypot(Double($0.x - size.width / 2), Double($0.y - size.height / 2)) }
-            if growing { measurement.landed(offset: offset, height: Double(size.height), drawing: !map.isDrawn) }
-        } else if let origin, let before = photoOrigin {
-            measurement.photoMoved(by: hypot(Double(origin.x - before.x), Double(origin.y - before.y)) * (1 - shown.growth))
-        }
-        if origin != photoOrigin { photoOrigin = origin }
     }
 }
 
@@ -367,29 +387,3 @@ extension FilmPlayer {
         player.tick(link)
     }
 }
-
-#if DEBUG
-extension FilmPlayer {
-    /// The Mac proof's notes of the camera following the point it looks at (`FilmFollow`), every sixth frame it follows:
-    /// where the map drew that point (points under the middle), the lift given beyond `FilmAim`'s now, the camera given
-    /// (the third wow draft's notes had no tilt), and the readings left out as too coarse and the times it let go.
-    fileprivate func noteFollow(_ focus: Double?, log: @MainActor (String) -> Void) {
-        let follow = playback.follow
-        guard follow.isFollowing, logged.frames % 6 == 1 else { return }
-        let below = focus.map { String(format: "%.1f", $0) } ?? "none"
-        log(String(format: "FILM_FOLLOW t=%.2f below=%@ extra=%.0f readings=%ld farthest=%.0f distance=%.0f pitch=%.1f coarse=%ld released=%ld",
-                   playback.time, below, follow.extra, follow.readings, follow.farthestOff, playback.appleCamera.distance,
-                   playback.appleCamera.pitch, follow.coarse, follow.releases))
-    }
-}
-
-/// A stop's marker as the Mac proof follows it for a second (`FilmPlayer.noteMarker`): from when the map had drawn the
-/// view looking at it, for which move of the camera, and the offset noted last.
-private struct FilmMarking {
-    let stop: Int
-    let since: Double
-    let move: Int
-    var below: Double?
-    var ended = false
-}
-#endif

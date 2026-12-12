@@ -69,8 +69,11 @@ struct FilmTitleCard: View {
 private struct FilmTitleLines: View {
     let name: String
     let when: String?
+    /// The time's and the name's share shown (the closing titles of Fable's idea 9 bring them one after the other).
+    var rows: [Double] = [1, 1]
 
     var body: some View {
+        let time = rows.first ?? 1, named = rows.count > 1 ? rows[1] : 1
         VStack(alignment: .leading, spacing: 6) {
             if let when {
                 Text(verbatim: when)
@@ -79,12 +82,16 @@ private struct FilmTitleLines: View {
                     .tracking(1.2)
                     .foregroundStyle(FilmStyle.warm)
                     .lineLimit(2)
+                    .opacity(time)
+                    .offset(y: FilmEndCard.rising(time))
             }
             Text(verbatim: name)
                 .font(.largeTitle.weight(.bold))
                 .foregroundStyle(FilmStyle.warmWhite)
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
+                .opacity(named)
+                .offset(y: FilmEndCard.rising(named))
         }
     }
 }
@@ -179,8 +186,8 @@ struct FilmClosingTitles: View {
 
     var body: some View {
         if player.endCard > 0 {
-            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, onClose: onClose,
-                        onAgain: onAgain)
+            FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, rows: player.endRows,
+                        album: player.flight.ending == .lightRun, cover: player.lineup.finalPhoto, onClose: onClose, onAgain: onAgain)
                 .opacity(player.endCard)
         }
     }
@@ -198,8 +205,22 @@ struct FilmEndCard: View {
     let when: String
     let facts: FilmFacts
     let buttons: Double
+    /// The three lines (the time, the name, the numbers), each 0 ... 1: one after the other in Fable's idea 9 (`FilmEnding`).
+    var rows: [Double] = [1, 1, 1]
+    /// Fable's idea 9: „Album ansehen“ over „Nochmal“ and „Fertig“. In the film demo it only shows; it opens the trip's
+    /// album once A97 (Album am Filmende) is drafted and decided.
+    var album = false
+    /// How fully the last photo covers the map behind it (Fable's version 2, `FilmLineup.finalPhoto`): the band then
+    /// reaches down to the screen's edge, as there is no logo of Apple's to keep free there (blind critique 4.12.2026:
+    /// a bright strip with a hard edge stayed under the band and the buttons).
+    var cover = 0.0
     let onClose: () -> Void
     let onAgain: () -> Void
+    /// Action for „Album ansehen“ (A97). Nil hides the button so no placeholder button shows (App Review 2.1).
+    var onAlbum: (() -> Void)?
+    /// Where its dark band begins on the screen (`.global` points), as soon as it is laid out: the film measures a hidden
+    /// copy before it is worked out, to lay the whole trip above it (Fable's idea 9, `TripFlightView`).
+    var onBand: ((CGFloat) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
     /// VoiceOver moves to the closing titles when "Nochmal" and "Fertig" come, before the pause button goes: it reads the
@@ -213,8 +234,10 @@ struct FilmEndCard: View {
         // down, so the words never stand under them, even when the card fills the screen.
         let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120
         let words = VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-            FilmTitleLines(name: parts.name, when: parts.when)
+            FilmTitleLines(name: parts.name, when: parts.when, rows: Array(rows.prefix(2)))
             FilmFactsRow(facts: facts, counted: true)
+                .opacity(rows.count > 2 ? rows[2] : 1)
+                .offset(y: Self.rising(rows.count > 2 ? rows[2] : 1))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -228,14 +251,17 @@ struct FilmEndCard: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(onAppear: true)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Spacing.s) {
-                    again
-                    done
-                }
-                VStack(spacing: Theme.Spacing.s) {
-                    again
-                    done
+            VStack(spacing: Theme.Spacing.s) {
+                if album, let onAlbum { albumButton(onAlbum) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
+                    VStack(spacing: Theme.Spacing.s) {
+                        again
+                        done
+                    }
                 }
             }
             .padding(.top, Theme.Spacing.s)
@@ -248,10 +274,11 @@ struct FilmEndCard: View {
         .padding(.top, fade)
         .padding(.bottom, FilmEndBand.ending)
         .background {
-            FilmEndBand(fade: fade, opacity: band)
+            FilmEndBand(fade: fade, opacity: band, cover: cover)
                 .ignoresSafeArea(edges: .horizontal)
                 .allowsHitTesting(false)
         }
+        .modifier(FilmBandWatch(onBand: onBand))
         // Above Apple's logo and legal link, which the map keeps at its bottom.
         .padding(.bottom, 44)
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -272,13 +299,56 @@ struct FilmEndCard: View {
         .accessibilityIdentifier("worldmap.film.again")
     }
 
-    private var done: some View {
-        Button(action: onClose) {
-            Text("Fertig").foregroundStyle(.black).frame(maxWidth: .infinity)
+    private var showsAlbum: Bool { album && onAlbum != nil }
+
+    @ViewBuilder private var done: some View {
+        // With „Album ansehen“ above it, that is the one prominent button.
+        if showsAlbum {
+            Button(action: onClose) {
+                Text("Fertig").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityIdentifier("worldmap.film.done")
+        } else {
+            Button(action: onClose) {
+                Text("Fertig").foregroundStyle(.black).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityIdentifier("worldmap.film.done")
+        }
+    }
+
+    /// Fable's idea 9: the trip's album as the next step, shown only once wired to a real action (A97).
+    private func albumButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("Album ansehen").foregroundStyle(.black).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         .tint(FilmStyle.warmWhite)
-        .accessibilityIdentifier("worldmap.film.done")
+        .accessibilityIdentifier("worldmap.film.album")
+    }
+
+    /// Each line of the closing titles comes in rising a little, as the trip's name does in beginning A.
+    static func rising(_ shown: Double) -> CGFloat { CGFloat(8 * (1 - shown)) }
+}
+
+/// Tells the end card's `onBand` where its band begins, as soon as it is laid out (`.global` points); without one, the
+/// card is not measured at all, as in today's film (the new film measures a hidden copy, `TripFlightView`).
+private struct FilmBandWatch: ViewModifier {
+    let onBand: ((CGFloat) -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let onBand {
+            content.onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("FilmEndCard.band", $0.frame(in: .global).minY) } action: {
+                GeometryCycleWatch.note("FilmEndCard.band", $0)
+                onBand($0)
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -286,8 +356,12 @@ struct FilmEndCard: View {
 /// the buttons, and fades out over its last `ending` points.
 private struct FilmEndBand: View {
     static let ending: CGFloat = Theme.Spacing.m
+    /// Below the card down past the screen's edge: the room kept free for Apple's logo, and the home indicator's.
+    static let below: CGFloat = 200
     let fade: CGFloat
     let opacity: Double
+    /// `FilmEndCard.cover`: below the card as dark as the band, as far as the last photo covers the map.
+    var cover = 0.0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -297,8 +371,15 @@ private struct FilmEndBand: View {
             }, startPoint: .top, endPoint: .bottom)
             .frame(height: fade)
             Color.black.opacity(opacity)
-            LinearGradient(colors: [.black.opacity(opacity), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(opacity), .black.opacity(opacity * cover)], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.ending)
+        }
+        .overlay(alignment: .bottom) {
+            if cover > 0 {
+                Color.black.opacity(opacity * cover)
+                    .frame(height: Self.below)
+                    .offset(y: Self.below)
+            }
         }
     }
 }

@@ -22,22 +22,29 @@ public struct TripPhotos: Hashable, Sendable {
     /// at yet (`filmRanks`), so a trip found before the analysis reached its photos still shows them. A stop with none of
     /// them shows no photo (`FilmPictures.missing`); the trip's sheet still shows them all (`preview`, `all`).
     public var film: [AssetID]
+    /// What the new film's direction needs of each photo (`FilmDirection`, `PhotoPair.choose`): when it was taken, what
+    /// the analysis saw in it, its shape, favourite and beauty. Only from what is on the iPhone, only in its memory, and
+    /// only for the new film (`collect(geometry:ownFacts:looks:)`); empty for today's film.
+    public var looks: [AssetID: PhotoPair.Look]
 
-    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil) {
+    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil,
+                looks: [AssetID: PhotoPair.Look] = [:]) {
         self.all = all
         self.byPlace = byPlace
         self.preview = preview ?? all
         self.film = film ?? preview ?? all
+        self.looks = looks
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
-    public static func collect(geometry: TripGeometry, facts: [AssetFacts]) -> TripPhotos {
+    public static func collect(geometry: TripGeometry, facts: [AssetFacts], looks: Bool = false) -> TripPhotos {
         let own = facts.filter { $0.tripID == geometry.id }
-        return collect(geometry: geometry, ownFacts: own)
+        return collect(geometry: geometry, ownFacts: own, looks: looks)
     }
 
-    /// `ownFacts`: the trip's photos only (say, grouped once for all trips).
-    public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts]) -> TripPhotos {
+    /// `ownFacts`: the trip's photos only (say, grouped once for all trips). `looks`: with each photo's look, for the new
+    /// film (E30-42); today's film needs none.
+    public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts], looks withLooks: Bool = false) -> TripPhotos {
         let sorted = ownFacts.sorted { a, b in
             let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)
             return da != db ? da < db : a.asset.id.rawValue < b.asset.id.rawValue
@@ -49,8 +56,15 @@ public struct TripPhotos: Hashable, Sendable {
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
+        var looks: [AssetID: PhotoPair.Look] = [:]
+        for fact in sorted where withLooks {
+            let width = Double(fact.asset.pixelWidth), height = Double(fact.asset.pixelHeight)
+            looks[fact.asset.id] = PhotoPair.Look(taken: fact.asset.creationDate, keywords: fact.keywords,
+                                                  aspect: width > 0 && height > 0 ? width / height : 1,
+                                                  favorite: fact.asset.isFavorite, beauty: fact.aestheticsScore)
+        }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder))
+                          film: showingOrder(sorted, rankOrder: filmOrder), looks: looks)
     }
 
     /// The ranks the film takes its photos from, best first (A70, `film`): screenshots, documents and sensitive documents
@@ -60,6 +74,17 @@ public struct TripPhotos: Hashable, Sendable {
     /// Where a rank comes among those the film shows (`filmRanks`), best first; `nil`: never in the film.
     static func filmOrder(_ rank: PreviewRank) -> Int? {
         filmRanks.firstIndex(of: rank)
+    }
+
+    /// The film's stations for the rule of two photos (`PhotoPair.Station`): each one's photo count, stay, and the looks of
+    /// `best` (its best photos as the film asks for them, best first).
+    public func pairStations(places: [[Int]], best: [[AssetID]]) -> [PhotoPair.Station] {
+        zip(places, best).map { indices, ids in
+            let own = photos(ofPlaces: indices)
+            let dates = own.compactMap { looks[$0]?.taken }
+            let stay = dates.max().map { last in dates.min().map { last.timeIntervalSince($0) } ?? 0 } ?? 0
+            return PhotoPair.Station(photos: own.count, stay: stay, looks: ids.map { looks[$0] })
+        }
     }
 
     /// `facts` in time order, best to show first; sensitive documents left out: by `PreviewRank`

@@ -6,8 +6,11 @@ import AlbumistCore
 import AlbumistMap
 
 /// Apple's 3D satellite map of the trip film (`FilmPlayer`), moved frame by frame as the film says (`FilmFrame`): its
-/// camera, the line of each leg (drawn by the map on the ground, up to the film's share of it), the stops' dots and
-/// round photos, the pen at the line's end and the house. Nobody else moves it: it takes no touches.
+/// camera, the stops' dots and round photos and the house. Today's film (E30-42, exactly main's) has the map draw the
+/// line of each leg on its ground, with the pen at its end (`ground`, `FilmGroundLine`). The new film lays it as a layer
+/// of its own over the map (`light`, Fable's idea 1 „Lichtlinie über der Karte“), on the map's ground through invisible
+/// markers along the way (`FilmLightSupports`), on Apple's drawn map or its satellite map (`FilmMapLook`). Nobody else
+/// moves the map: it takes no touches.
 ///
 /// Apple's logo and legal link stay where the map puts them and are never covered while the map shows (blind
 /// check 6, M5): the film darkens the map before a photo reaches them.
@@ -17,30 +20,55 @@ import AlbumistMap
 @MainActor
 final class FilmMap: NSObject {
     let view: MKMapView
-    private let flight: TripFlight
-    private let pictures: FilmPictures
-    /// The line's two polylines per leg (its dark edge under it, then the line), by object.
-    private var roles: [ObjectIdentifier: (leg: Int, edge: Bool)] = [:]
-    private var renderers: [ObjectIdentifier: MKPolylineRenderer] = [:]
-    private var stops: [FilmStopAnnotation] = []
-    private let pen = FilmPenAnnotation()
+    let flight: TripFlight
+    let pictures: FilmPictures
+    /// The new film's light line over the map, and the markers along the way that lay it on the map's ground.
+    let light = FilmLightView(frame: .zero)
+    let supports: FilmLightSupports
+    /// Today's line, drawn by the map itself (main's); nil in the new film.
+    private let ground: FilmGroundLine?
+    private(set) var stops: [FilmStopAnnotation] = []
     /// The point the film's camera looks at, on the map's ground (`focusBelow`).
-    private let focus = FilmFocusAnnotation()
+    let focus = FilmFocusAnnotation()
     private var house: FilmHouseAnnotation?
     /// The camera last given to Apple's map: the film's, moved where Apple aims above or below its ground (`FilmAim`,
     /// `FilmFollow`).
-    private var shownCamera: FilmCamera?
+    private(set) var shownCamera: FilmCamera?
     #if DEBUG
     /// How often the camera moved (the Mac proof notes a marker anew after each move).
     private(set) var shownMoves = 0
     #endif
-    private var tips: [Double]
-    private var opacities: [Double]
-    private var markers: [FilmMarker]
-    private var penShown = false
-    private var houseOpacity = 0.0
+    private(set) var markers: [FilmMarker]
+    /// Fable's version 2, its finale: how far each stop's photo has gone from its stem into the row above the closing
+    /// titles (`FilmFrame.lineup`; none in every other film).
+    private(set) var leaving: [Double] = []
+    private(set) var houseOpacity = 0.0
+    /// Frames since the start: Apple's logo and legal link are looked up anew every half second (`keepClear`).
+    private var frames = 0
+    #if DEBUG
+    /// The Mac proof's numbers of the light line (`FilmPlayer`): frames a growing leg's end was on the screen, and of
+    /// those without a line; the markers read and the milliseconds the line took, last frame and at most.
+    var lightNotes = (growing: 0, missing: 0, underMarker: 0, read: 0, points: 0, milliseconds: 0.0, slowest: 0.0)
+    var lightHead: CGPoint?
+    /// The Mac proof's comparison with Apple's drawn map (Fable, Schritt 8, point 7): set before the film starts.
+    static var drawnForProof = false
+    var largestLiftStep: Double { supports.largestStep }
+    var misreadLifts: Int { supports.misread }
+    #endif
+    /// Whether the map is Apple's light drawn map (Fable's version 2 „Reisemagazin“): words over it are dark.
+    var isLight: Bool { view.overrideUserInterfaceStyle == .light }
+    /// Fable's version 2 („die Linie nimmt den Farbton des nächsten Fotos an“): the line's glow in the tone of the photos
+    /// it goes between (`TripFlight.lineTone`), set where the film is worked out (`FilmRequest.lineTones`).
+    var tonesLine = false
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
+    /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
+    /// the window's points: nil until the map has shown that camera a moment, then where it draws it now (`placePaper`).
+    var paperRoute: FilmPaperRoute? { paperFollow.route }
+    /// Where the frames found it, which two in a row must agree on (`FilmPaperFollow`, tested on Linux).
+    private var paperFollow = FilmPaperFollow()
+    /// The paper's route counts once the map has had the paper's camera this long (seconds).
+    static let paperAfterMove = 0.1
     /// Whether the map is loading its data (from `mapViewWillStartLoadingMap` until it finished or failed), and how
     /// often loading failed: for the diagnostic report (`FilmMeasurement`), what may show grey on the iPhone.
     private(set) var isLoading = false
@@ -51,15 +79,36 @@ final class FilmMap: NSObject {
     /// A map that begins no new picture this long after the camera moved has nothing new to draw.
     static let quietAfterMove = 0.5
 
-    init(flight: TripFlight, pictures: FilmPictures, size: CGSize) {
+    /// `supports`: per leg, the shares of the way the markers stand at (`TripFlight.lightSupports`, worked out with the
+    /// film, off the main thread; none in today's film). `mapLook`: the new film's map; today's film plays on the
+    /// satellite map.
+    init(flight: TripFlight, supports: [[Double]], pictures: FilmPictures, size: CGSize, mapLook: FilmMapLook = .satellite) {
         self.flight = flight
         self.pictures = pictures
-        tips = Array(repeating: 0, count: flight.route.legs.count)
-        opacities = Array(repeating: 1, count: flight.route.legs.count)
+        self.supports = FilmLightSupports(flight: flight, shares: supports)
+        ground = flight.edition == .today ? FilmGroundLine(flight: flight) : nil
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
         view = MKMapView(frame: CGRect(origin: .zero, size: size))
+        light.frame = CGRect(origin: .zero, size: size)
         super.init()
         view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
+        // The new film on the map the switch chose (E30-42); the Mac proof's comparison may draw any film on Apple's
+        // drawn map.
+        #if DEBUG
+        let drawn = (flight.edition == .journey && mapLook == .drawn) || Self.drawnForProof
+        #else
+        let drawn = flight.edition == .journey && mapLook == .drawn
+        #endif
+        if drawn {
+            // Apple's drawn map, muted and light, without places of interest (Fable's version 2 „Reisemagazin“: „die
+            // hellere: Apples gezeichnete Karte in gedämpfter Darstellung“); the film itself is dark.
+            let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
+            look.pointOfInterestFilter = .excludingAll
+            view.preferredConfiguration = look
+            view.overrideUserInterfaceStyle = .light
+            // The combined film: a warm dark core, darker still with Increase Contrast.
+            if flight.combined { light.darkCore = UIAccessibility.isDarkerSystemColorsEnabled ? FilmStyle.darkCoreIncreased : FilmStyle.darkCore }
+        }
         view.delegate = self
         view.isUserInteractionEnabled = false
         view.showsCompass = false
@@ -67,13 +116,13 @@ final class FilmMap: NSObject {
         view.showsUserLocation = false
         // VoiceOver hears the film (`FilmStage`), not the map's own elements.
         view.accessibilityElementsHidden = true
-        for (index, leg) in flight.route.legs.enumerated() {
-            let coordinates = leg.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            for edge in [true, false] {
-                let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
-                roles[ObjectIdentifier(polyline)] = (index, edge)
-                view.addOverlay(polyline, level: .aboveLabels)
-            }
+        if let ground {
+            // Today's film: the line the map draws itself.
+            ground.add(to: view)
+        } else {
+            // All markers along the way from the start: the map lifts a marker onto its ground only a while after it
+            // draws it (Fable: „Die Stützmarken müssen also vor dem Flug gesetzt sein, sonst zuckt die Linie“).
+            view.addAnnotations(self.supports.annotations.flatMap { $0 })
         }
         stops = flight.stops.indices.map { FilmStopAnnotation(index: $0, coordinate: flight.stops[$0].coordinate) }
         view.addAnnotations(stops)
@@ -91,65 +140,53 @@ final class FilmMap: NSObject {
     // MARK: Each frame
 
     /// Shows `frame` on the map, through `camera` (the frame's, as Apple's map is to take it: `FilmPlayback.appleCamera`);
-    /// only what changed.
-    func show(_ frame: FilmFrame, camera: FilmCamera) {
+    /// only what changed. `time`: the film's time of the frame.
+    func show(_ frame: FilmFrame, camera: FilmCamera, time: Double) {
+        if let ground { return showToday(frame, camera: camera, ground: ground) }
+        // The markers along the drawn legs and the next one, as the map draws them under the camera it had so far.
+        let now = CACurrentMediaTime()
+        let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
+        if next >= 0 { supports.read(legs: Array(0...next), in: view, now: now) }
+        // Fable's beginning A: „Die Linie bleibt stehen und liegt genau auf der Karte“. The paper draws the route where
+        // this map draws its own line under the paper's camera, which it has from the film's first picture on: measured
+        // under the camera it has now, before it moves, and again while the paper shows (Mac run 47196972110: placed
+        // at the first picture, the map drew its places 6 to 11 points off that by the time the paper began to go).
+        if frame.opening != nil { placePaper(now: now) }
         show(camera)
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
-        for index in tips.indices where index < frame.lineTips.count {
-            let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
-            guard tip != tips[index] || opacity != opacities[index] else { continue }
-            let leg = flight.route.legs[index]
-            // Only the piece the line grew by is drawn again (blind check of the fifth recording, M2: drawn again whole
-            // each frame, MapKit's line fell up to 0.7 s behind the pen); a fade changes all of it.
-            let changed = opacity == opacities[index] ? Self.grown(leg, from: tips[index], to: tip, distance: frame.camera.distance) : nil
-            tips[index] = tip
-            opacities[index] = opacity
-            let share = leg.drawnShare(along: tip)
-            for (id, role) in roles where role.leg == index {
-                guard let renderer = renderers[id] else { continue }
-                renderer.strokeEnd = CGFloat(share)
-                renderer.alpha = CGFloat(opacity)
-                if let changed { renderer.setNeedsDisplay(changed) } else { renderer.setNeedsDisplay() }
-            }
-        }
-        for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
+        let leftBefore = stops.indices.map { isAway($0) }
+        leaving = frame.lineup
+        for (index, marker) in frame.markers.enumerated() where index < markers.count
+            && (marker != markers[index] || isAway(index) != leftBefore[index]) {
             markers[index] = marker
-            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index])
-        }
-        if let point = frame.pen {
-            pen.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-            if !penShown {
-                penShown = true
-                view.addAnnotation(pen)
-            }
-        } else if penShown {
-            penShown = false
-            view.removeAnnotation(pen)
+            showStop(index)
         }
         if let house, frame.house != houseOpacity {
             houseOpacity = frame.house
             view.view(for: house)?.alpha = CGFloat(frame.house)
         }
+        if frames % 30 == 0 { light.keepClear(of: attributionFrames().map { light.convert($0, from: view) }) }
+        frames += 1
+        showLight(frame, camera: camera, time: time, now: now)
     }
 
-    /// The part of the map where `leg`'s line changes as its end moves from `from` to `to` (shares of the way), with room
-    /// for the line's width and round end seen from `distance` metres. Worked out from the same points as the line, with
-    /// their longitudes beyond 180° across the date line (`FilmRoute.Leg.stretch`): it lies where the line lies. Nil
-    /// where that would span half the flat map: the whole line is drawn again.
-    static func grown(_ leg: FilmRoute.Leg, from: Double, to: Double, distance: Double) -> MKMapRect? {
-        let points = leg.stretch(from: from, to: to)
-        var low = (x: Double.infinity, y: Double.infinity), high = (x: -Double.infinity, y: -Double.infinity)
-        for point in points {
-            let mapPoint = MKMapPoint(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-            low = (min(low.x, mapPoint.x), min(low.y, mapPoint.y))
-            high = (max(high.x, mapPoint.x), max(high.y, mapPoint.y))
+    /// Today's film (E30-42, exactly main's frame): the camera, the point it looks at, the line the map draws, the
+    /// markers, the pen and the house.
+    private func showToday(_ frame: FilmFrame, camera: FilmCamera, ground: FilmGroundLine) {
+        show(camera)
+        let center = frame.camera.center
+        focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
+        ground.showLine(frame)
+        for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
+            markers[index] = marker
+            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index])
         }
-        guard high.x >= low.x, high.y >= low.y, high.x - low.x < MKMapRect.world.size.width / 2 else { return nil }
-        // The line is 7 points wide with its edge; the camera sees about half its distance from the top of the screen
-        // to the bottom: 3 % of the distance is far more than the line's width anywhere on the screen.
-        let margin = max(0.03 * distance, 30) * MKMapPointsPerMeterAtLatitude(points[0].latitude)
-        return MKMapRect(x: low.x - margin, y: low.y - margin, width: high.x - low.x + 2 * margin, height: high.y - low.y + 2 * margin)
+        ground.showPen(frame, on: view)
+        if let house, frame.house != houseOpacity {
+            houseOpacity = frame.house
+            view.view(for: house)?.alpha = CGFloat(frame.house)
+        }
     }
 
     /// Moves the camera, unless it stands where it is: a camera set again and again would keep the map from ever saying
@@ -179,73 +216,77 @@ final class FilmMap: NSObject {
             && abs(a.distance - b.distance) < 1e-3 && abs(a.pitch - b.pitch) < 1e-6 && abs(a.heading - b.heading) < 1e-6
     }
 
-    /// Where the map draws stop `index` now, in the map's points: the middle of its marker, so the photo grows out of
-    /// exactly where the line ends (the map lifts it onto the mountain; a point worked out from the coordinate alone
-    /// would lie in the valley under it).
-    func point(ofStop index: Int) -> CGPoint? {
-        guard stops.indices.contains(index) else { return nil }
-        if let marker = view.view(for: stops[index]), marker.superview != nil {
-            return view.convert(marker.center, from: marker.superview)
+    /// The same view within what a picture can show (a thousandth of the distance; Apple's map rounds what it is given).
+    private static func near(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
+        abs(a.center.latitude - b.center.latitude) < 1e-6 && abs(a.center.longitude - b.center.longitude) < 1e-6
+            && abs(a.distance - b.distance) <= 1e-3 * max(b.distance, 1) && abs(a.pitch - b.pitch) < 0.01
+            && abs(FilmCamera.turn(from: a.heading, to: b.heading)) < 0.01
+    }
+
+    /// Places beginning A's route where this map draws it (`paperRoute`), once the map has shown the paper's camera
+    /// `paperAfterMove`, drawn all of it, and the frame before found the same, and anew whenever two frames in a row find
+    /// it elsewhere (`FilmPaperFollow`; the paper glides there, `FilmPaperGlide`). Where the map draws a coordinate is not
+    /// where it says it does (`MKMapView.convert`): its markers stood 6 points lower in Tuscany and 25 points off at
+    /// Copenhagen (Mac run 47172980121, FILM_OPENING), on its ground; its own line goes through them (`spot`), and so does
+    /// the paper's. Only from a drawn picture and markers that stood `FilmLight.settle`, as the map's own line reads them:
+    /// placed from the first picture, before the map had lifted its markers, the line moved 6.7 points as the light drew it
+    /// (Mac run 47211920293); the film starts once the line has its place (`FilmTimeline.longestReady`).
+    private func placePaper(now: Double) {
+        guard let paper = flight.paperRoute, let overview = flight.paperCamera, let shown = shownCamera, Self.near(shown, overview),
+              now - movedAt >= Self.paperAfterMove, isDrawnForView else {
+            paperFollow.find(nil)
+            return
         }
-        let point = view.convert(stops[index].coordinate, toPointTo: view)
-        return point.x.isFinite && point.y.isFinite ? point : nil
+        paperFollow.find(place(paper, camera: shown, now: now))
     }
 
-    /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points
-    /// (`FilmFollow`): the invisible marker on it, lifted onto the map's ground; nil while the map shows none.
-    func focusBelow() -> Double? {
-        guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }
-        let point = view.convert(marker.center, from: marker.superview)
-        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
-        let middle = view.convert(center, toPointTo: view)
-        guard point.y.isFinite, middle.y.isFinite, view.bounds.contains(point) else { return nil }
-        return Double(point.y - middle.y)
-    }
-
-    /// How far below the point the camera looks at the map draws stop `index`'s marker, in points (`FilmAim`); nil
-    /// without a marker on the map.
-    func below(ofStop index: Int) -> Double? {
-        guard let shownCamera, stops.indices.contains(index), let marker = view.view(for: stops[index]), marker.superview != nil else {
-            return nil
-        }
-        let point = view.convert(marker.center, from: marker.superview)
-        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
-        let middle = view.convert(center, toPointTo: view)
-        guard point.y.isFinite, middle.y.isFinite else { return nil }
-        return Double(point.y - middle.y)
-    }
-
-    #if DEBUG
-    /// Where MapKit puts stop `index` on the screen by its coordinate alone, not its marker (the Mac proof compares it
-    /// with `point(ofStop:)`).
-    func groundPoint(ofStop index: Int) -> CGPoint? {
-        guard stops.indices.contains(index) else { return nil }
-        let point = view.convert(stops[index].coordinate, toPointTo: view)
-        return point.x.isFinite && point.y.isFinite ? point : nil
-    }
-
-    /// The frames of Apple's logo and legal link in the map (the Mac proof checks that nothing covers them).
-    func logoFrames() -> String {
-        var found: [String] = []
-        func walk(_ view: UIView) {
-            let name = String(describing: type(of: view))
-            if name.localizedCaseInsensitiveContains("logo") || name.localizedCaseInsensitiveContains("attribution")
-                || name.localizedCaseInsensitiveContains("legal") {
-                let frame = view.convert(view.bounds, to: self.view)
-                found.append("\(name)=\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width))x\(Int(frame.height)) hidden=\(view.isHidden)")
+    /// `route` where this map draws its line under `camera` (the one it has now), in the window's points (the paper
+    /// covers the window): each place's lift drawn out between the markers along its leg, read at `now` as for the map's
+    /// own line (`showLight`, `spot`). Nil until every marker of the route stood `FilmLight.settle` and was read.
+    private func place(_ route: FilmPaperRoute, camera: FilmCamera, now: Double) -> FilmPaperRoute? {
+        var lifts: [Int: [FilmLight.Lift]] = [:]
+        var points: [FilmPaperRoute.Point] = []
+        points.reserveCapacity(route.spots.count)
+        for at in route.spots {
+            guard flight.route.legs.indices.contains(at.leg), supports.shares.indices.contains(at.leg) else { return nil }
+            if lifts[at.leg] == nil {
+                let fresh = supports.freshLifts(at.leg, now: now)
+                guard !fresh.isEmpty, fresh.allSatisfy({ $0 != nil }) else { return nil }
+                lifts[at.leg] = FilmLight.lifted(fresh, shares: supports.shares[at.leg])
             }
-            view.subviews.forEach(walk)
+            guard let legLifts = lifts[at.leg] else { return nil }
+            let lift = FilmLight.lift(at: at.along, lifts: legLifts, shares: supports.shares[at.leg])
+            guard let point = spot(flight.route.legs[at.leg].point(along: at.along), lift: lift, share: at.along, camera: camera) else {
+                return nil
+            }
+            let window = view.convert(CGPoint(x: point.x, y: point.y), to: nil)
+            points.append(FilmPaperRoute.Point(x: Double(window.x), y: Double(window.y)))
         }
-        walk(view)
-        return found.isEmpty ? "none" : found.joined(separator: " ")
+        return route.placed(points)
     }
-    #endif
 
     /// The round photo of a stop came (`FilmPictures`): its marker shows it from now on.
     func photoArrived(_ index: Int) {
         guard stops.indices.contains(index) else { return }
-        (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index])
+        showStop(index)
     }
+
+    /// Stop `index`'s marker as it is now: its photo standing on its stem at the end, gone from it once it left for the
+    /// row above the closing titles (Fable's version 2, `leaving`).
+    private func showStop(_ index: Int) {
+        guard ground == nil else {
+            // Today's film: main's marker, its photo in its place.
+            (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index])
+            return
+        }
+        let stem = flight.lineupFades && leaving.indices.contains(index) ? TripFlight.fadeLook(leaving[index]).stem : 0
+        (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
+                                                              standing: flight.standing(index, lift: markers[index].lift), away: isAway(index),
+                                                              stemShows: stem)
+    }
+
+    /// Whether stop `index`'s photo has left its stem (`FilmFrame.lineup`).
+    func isAway(_ index: Int) -> Bool { leaving.indices.contains(index) && leaving[index] > 0 }
 
     func end() {
         view.delegate = nil
@@ -255,25 +296,9 @@ final class FilmMap: NSObject {
 }
 
 extension FilmMap: @preconcurrency MKMapViewDelegate {
+    /// Today's line (`FilmGroundLine`); the new film has no overlay.
     func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
-        guard let polyline = overlay as? MKPolyline, let role = roles[ObjectIdentifier(polyline)] else {
-            return MKOverlayRenderer(overlay: overlay)
-        }
-        let renderer = MKPolylineRenderer(polyline: polyline)
-        renderer.lineCap = .round
-        renderer.lineJoin = .round
-        if role.edge {
-            // A dark edge under the line: it stays visible over snow, sand and clouds.
-            renderer.strokeColor = UIColor.black.withAlphaComponent(0.35)
-            renderer.lineWidth = 7
-        } else {
-            renderer.strokeColor = FilmStyle.warmLine
-            renderer.lineWidth = 4
-        }
-        renderer.strokeEnd = CGFloat(flight.route.legs[role.leg].drawnShare(along: tips[role.leg]))
-        renderer.alpha = CGFloat(opacities[role.leg])
-        renderers[ObjectIdentifier(polyline)] = renderer
-        return renderer
+        ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
@@ -282,11 +307,22 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmStopView.reuse) as? FilmStopView
                 ?? FilmStopView(annotation: stop, reuseIdentifier: FilmStopView.reuse)
             view.annotation = stop
-            view.show(markers[stop.index], photo: pictures.round[stop.index])
+            if ground != nil {
+                // Today's film: main's marker.
+                view.show(markers[stop.index], photo: pictures.round[stop.index])
+            } else {
+                view.show(markers[stop.index], photo: pictures.round[stop.index],
+                          standing: flight.standing(stop.index, lift: markers[stop.index].lift), away: isAway(stop.index))
+            }
             return view
         case is FilmPenAnnotation:
             return mapView.dequeueReusableAnnotationView(withIdentifier: FilmPenView.reuse)
                 ?? FilmPenView(annotation: annotation, reuseIdentifier: FilmPenView.reuse)
+        case is FilmSupportAnnotation:
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmSupportView.reuse)
+                ?? FilmSupportView(annotation: annotation, reuseIdentifier: FilmSupportView.reuse)
+            view.annotation = annotation
+            return view
         case is FilmHouseAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmHouseView.reuse)
                 ?? FilmHouseView(annotation: annotation, reuseIdentifier: FilmHouseView.reuse)
@@ -321,22 +357,4 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
         isLoading = false
         loadFailures += 1
     }
-}
-
-// MARK: - Markers
-
-/// The film's colours (the second film, "Viel besser", 2.12.2026): a warm line and warm white type over the photos.
-@MainActor
-enum FilmStyle {
-    static let warmLine = UIColor(red: 1.0, green: 0.80, blue: 0.52, alpha: 1)
-    static let warm = Color(red: 1.0, green: 0.80, blue: 0.52)
-    static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)
-    static let warmWhiteLine = UIColor(red: 1.0, green: 0.95, blue: 0.88, alpha: 1)
-    /// Under the map while it draws its first picture.
-    static let cover = Color(white: 0.07)
-    /// The title card and the closing titles grow with the text up to this size: both still fit under the film's buttons
-    /// on the smallest iPhone (second check 2.12.2026, N1: at the second size the closing titles were taller than it).
-    static let largestType = DynamicTypeSize.accessibility1
-    /// How far the film's buttons reach down, at most (`FilmControls`: 8 pt, then 44 pt grown to about 60): words below.
-    static let controlsClearance: CGFloat = 72
 }

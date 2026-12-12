@@ -207,6 +207,8 @@ final class WorldMapUITests: XCTestCase {
             shot("w5-card-\(look)")
             mapTripAndFilm(card, look)
         }
+        // The new film behind the hidden switch (E30-42), a short pass.
+        newFilm()
     }
 
     /// The bar over the map keeps one line at the largest text (before 1.12.2026 "Deine Welt" broke into one letter per
@@ -344,5 +346,37 @@ extension WorldMapUITests {
             }
         }
         atlasShot(look)
+    }
+
+    /// The new film behind the hidden switch (E30-42, Fuchs 4.12.2026: a build for Fuchs only; the film everyone sees
+    /// stays today's): `-AlbumistUITestNewFilm` plays it for this launch only, on Apple's drawn map, and nothing is kept
+    /// (`FilmSwitchStore`). A short pass: a trip's film opens on the new film's paper (`worldmap.film.paper`, which today's
+    /// film never shows), runs a few seconds, and closing it brings the trip's sheet back. What it plays is
+    /// `FilmDirection` and `FilmJourney` on Linux, the app's switch `FilmSwitchSourceTests`.
+    func newFilm() {
+        launch(looks: ["-AlbumistUITestNewFilm"])
+        if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
+        let card = page("startPage.atlas")
+        guard card.waitUntilExists(timeout: 60) else {
+            XCTFail("No card Deine Welt (new film)")
+            return
+        }
+        UITestScreens.Cards.reach(card, in: app)
+        guard tap(card, "open Deine Welt (new film)"), UITestWait.appears(page("worldmap.all"), "map (new film)", timeout: 30),
+              tap(page("worldmap.trip"), "map trip row (new film)", timeout: 15),
+              UITestWait.appears(page("worldmap.sheet.close"), "trip sheet (new film)", timeout: 10) else { return }
+        guard page("worldmap.play").exists else {
+            print("UI_STEP_MISSING new film (the trip plays no film)")
+            return
+        }
+        guard tap(page("worldmap.play"), "play the new film") else { return }
+        let film = Date()
+        // The paper comes with the tap, before the film is worked out (`FilmOpeningCard`).
+        guard UITestWait.appears(page("worldmap.film.paper"), "the new film's paper", timeout: 15) else { return }
+        // A few seconds of it: the route drawn on the paper, then the paper going and the light on the drawn map.
+        _ = UITestWait.holds(timeout: 8, interval: 0.5) { false }
+        shot("w10-new-film", since: film)
+        tapOffTheSymbol(page("worldmap.film.close"), "close the new film")
+        UITestWait.appears(page("worldmap.sheet.close"), "trip sheet after the new film", timeout: 15)
     }
 }

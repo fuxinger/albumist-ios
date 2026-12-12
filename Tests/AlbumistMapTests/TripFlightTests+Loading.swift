@@ -32,9 +32,13 @@ extension TripFlightTests {
     func hiddenMapVisitsTheNextFlight(km: Double) throws {
         let flight = Self.film(km)
         let flights = Self.flights(flight)
-        #expect(flight.preloads.count == flight.reveals.count)
+        // A time jump's reveal has none: under its veil the map draws the film's own camera (`TripFlightTests+Jump`).
+        #expect(flight.preloads.count == flight.reveals.count - flight.jumps.count)
         #expect(flights.count == flight.reveals.count)
-        for (window, next) in zip(flight.preloads, flights) {
+        let afterWindows = flights.indices.filter { flights[$0].role != .approach }
+        #expect(afterWindows.count == flight.preloads.count)
+        for (window, index) in zip(flight.preloads, afterWindows) {
+            let next = flights[index]
             #expect(flight.reveals.contains(window.reveal))
             #expect(window.views.count >= 2 && window.views.count <= TripFlight.preloadMostViews)
             #expect(window.views.last == flight.camera(at: window.reveal), "\(km) km: the map shows another view at the reveal")
@@ -45,15 +49,22 @@ extension TripFlightTests {
                 #expect(frame.cover >= 0.999 || frame.mapDim >= 0.999, "\(km) km: the map shows while it loads at \(t) s")
             }
             // Every picture of the flight lies near a visited view: at most 3.3 times nearer or farther, and less than a
-            // view's width along (each window may thin its views to `preloadMostViews`).
+            // view's width along (each window may thin its views to `preloadMostViews`). Before a time jump: the
+            // departure until the veil covers all, and the approach from where the map shows again.
+            var shown = [(flight: next, from: next.start, to: next.end)]
+            if next.role == .departure, let jump = flight.jumps.first(where: { abs($0.start - next.start - TripFlight.jumpDeparture) < 1e-9 }) {
+                shown = [(next, next.start, jump.cut), (flights[index + 1], jump.reveal, flights[index + 1].end)]
+            }
             var near = 0, all = 0
-            for t in stride(from: next.start, through: next.end, by: 1.0 / 30) {
-                let camera = next.camera(at: t)
-                all += 1
-                if window.views.contains(where: { view in
-                    abs(log(camera.distance / view.distance)) <= log(3.3)
-                        && GeoMath.distance(camera.center, view.center) <= view.distance * FilmLens.extentPerDistance
-                }) { near += 1 }
+            for part in shown {
+                for t in stride(from: part.from, through: part.to, by: 1.0 / 30) {
+                    let camera = part.flight.camera(at: t)
+                    all += 1
+                    if window.views.contains(where: { view in
+                        abs(log(camera.distance / view.distance)) <= log(3.3)
+                            && GeoMath.distance(camera.center, view.center) <= view.distance * FilmLens.extentPerDistance
+                    }) { near += 1 }
+                }
             }
             #expect(Double(near) >= 0.97 * Double(all), "\(km) km: \(all - near) of \(all) pictures far from every visited view")
         }

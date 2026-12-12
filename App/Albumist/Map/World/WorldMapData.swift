@@ -22,6 +22,8 @@ final class WorldMapData {
     @ObservationIgnored private var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
+    /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.
+    @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
     /// The trips as the free films count them (`FilmTrips.analysed`, E30-21), from the same facts.
     @ObservationIgnored private(set) var filmTrips = FilmTrips([])
@@ -59,6 +61,14 @@ final class WorldMapData {
         if let made = photos[trip.id] { return made }
         let made = TripPhotos.collect(geometry: trip.geometry, ownFacts: factsByTrip[trip.id] ?? [])
         photos[trip.id] = made
+        return made
+    }
+
+    /// The trip's photos with what the new film's direction needs of each (`TripPhotos.looks`): only for the new film.
+    func lookedPhotos(_ trip: MapTrip) -> TripPhotos {
+        if let made = looked[trip.id] { return made }
+        let made = TripPhotos.collect(geometry: trip.geometry, ownFacts: factsByTrip[trip.id] ?? [], looks: true)
+        looked[trip.id] = made
         return made
     }
 

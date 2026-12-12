@@ -133,6 +133,8 @@ extension TripFlightTests {
         var corrected = 0
         /// Times the camera given to the map jumped, or tilted beyond Apple's cap, while the map showed.
         var jumps: [Double] = []
+        /// The film's waits at its reveals, each with the film time it waited at.
+        var waits: [(at: Double, wait: FilmTimeline.Wait)] = []
     }
 
     /// Plays `flight` against `apple` at 60 frames a second, the map drawing each new picture in `seconds`
@@ -142,7 +144,11 @@ extension TripFlightTests {
     /// time) the map draws the point the camera looks at still at sea level.
     static func playFlying(_ flight: TripFlight, apple: FlyingMap, follows: Bool = true, seconds: Double = 0.4,
                            atSea: (Double) -> Bool = { _ in false }) -> Flown {
-        let lens = flight.lens, descending = flights(flight).filter { $0.role != .rise }
+        // Coming down: the last 40 % of each flight to a stop (a time jump's approach from where the map shows again).
+        let descending = flights(flight).filter { $0.role != .rise && $0.role != .departure }.map { leg in
+            (leg.role == .approach ? max(leg.start + 0.6 * leg.duration, leg.end - TripFlight.jumpApproach) : leg.start + 0.6 * leg.duration)...leg.end
+        }
+        let lens = flight.lens
         var flown = Flown(playback: FilmPlayback(flight))
         var map = FilmPlaybackTests.SlowMap(seconds: seconds)
         let first = flight.camera(at: flight.start)
@@ -161,29 +167,27 @@ extension TripFlightTests {
                 if abs(below) <= lens.height / 2 { flown.playback.measureFocus(below: below, height: lens.height) }
             }
             let before = flown.playback.time, extra = flown.playback.follow.extra, wasFollowing = flown.playback.follow.isFollowing
+            let waited = flown.playback.timeline.waits.count
             let frame = flown.playback.frame(at: now, drawn: drawn)
+            if let wait = flown.playback.timeline.waits.last, flown.playback.timeline.waits.count > waited {
+                flown.waits.append((flown.playback.time, wait))
+            }
             let given = flown.playback.appleCamera, following = flown.playback.follow.isFollowing
             flyingSince = following ? flyingSince ?? now : nil
             let seen = apple.taken(given, flying: flyingSince.map { now - $0 })
             if given != flown.playback.aim.apple(frame.camera) { flown.corrected += 1 }
             for (index, visit) in flight.visits.enumerated() where before < visit.arrival && flown.playback.time >= visit.arrival {
-                flown.landings[index] = lens.project(flight.stops[index].coordinate, height: apple.ground(flight.stops[index].coordinate),
-                                                     camera: seen)
+                flown.landings[index] = lens.project(flight.stops[index].coordinate, height: apple.ground(flight.stops[index].coordinate), camera: seen)
             }
-            if following, descending.contains(where: { $0.start + 0.6 * $0.duration <= flown.playback.time && flown.playback.time <= $0.end }),
+            if following, descending.contains(where: { $0.contains(flown.playback.time) }),
                let below = apple.below(frame.camera.center, camera: seen) {
                 flown.descents.append((flown.playback.time, below))
             }
             if following, wasFollowing {
-                let perMetre = FilmFollow.focal(lens.height) * sin(frame.camera.pitch * .pi / 180) / frame.camera.distance
-                flown.steepest = max(flown.steepest, abs(flown.playback.follow.extra - extra) * perMetre)
+                flown.steepest = max(flown.steepest, Self.moved(flown.playback.follow.extra - extra, camera: frame.camera, lens: lens))
             }
-            if mapShows(frame), let before = previous, !flown.playback.isVisiting {
-                let view = given.distance * FilmLens.extentPerDistance
-                if GeoMath.distance(before.center, given.center) >= 0.05 * view || abs(log(given.distance / before.distance)) * 60 > 2.45
-                    || given.pitch > FilmLens.maximumPitch(at: given.distance) - 1 {
-                    flown.jumps.append(flown.playback.time)
-                }
+            if mapShows(frame), let before = previous, !flown.playback.isVisiting, Self.jumped(from: before, to: given) {
+                flown.jumps.append(flown.playback.time)
             }
             previous = mapShows(frame) && !flown.playback.isVisiting ? given : nil
             film = frame.camera
@@ -193,33 +197,54 @@ extension TripFlightTests {
         return flown
     }
 
+    /// How far (points) a change of the correction by `change` metres moves the picture through `camera`.
+    static func moved(_ change: Double, camera: FilmCamera, lens: FilmLens) -> Double {
+        abs(change) * FilmFollow.focal(lens.height) * sin(camera.pitch * .pi / 180) / camera.distance
+    }
+
+    /// Whether the camera given to the map jumped from `before` to `given` (by a twentieth of the view, or zooming faster
+    /// than 2.45 a second at 60 frames a second) or tilted beyond Apple's cap.
+    static func jumped(from before: FilmCamera, to given: FilmCamera) -> Bool {
+        let view = given.distance * FilmLens.extentPerDistance
+        return GeoMath.distance(before.center, given.center) >= 0.05 * view || abs(log(given.distance / before.distance)) * 60 > 2.45
+            || given.pitch > FilmLens.maximumPitch(at: given.distance) - 1
+    }
+
     /// The film as the Mac proof plays it (three places in the Dolomites, at their heights, with home up to 300 km), and
     /// from 30 km on also the tests' trip without home. (Its first stop stands 2,200 m above the next: 2 km apart that is
     /// a cliff, `followsAtACliff`.)
-    static func followed(_ km: Double) -> [TripFlight] {
-        let proof = TripFlight(stops: proofPlaces(km), home: km <= 300 ? home : nil)
-        return km < 30 ? [proof] : [proof, TripFlight(stops: stops(km), home: nil)]
+    static func followed(_ km: Double, edition: FilmEdition = .today) -> [TripFlight] {
+        let proof = TripFlight(stops: proofPlaces(km), home: km <= 300 ? home : nil, edition: edition)
+        return km < 30 ? [proof] : [proof, TripFlight(stops: stops(km), home: nil, edition: edition)]
     }
 
     static let offs: [Off] = [.steady(-1_000), .growing(-1_200), .byDistance(0.27), .steady(300), .swinging(-700), .step(-800)]
 
     @Test("Each stop lands in the middle, and the line's end stays near it, while Apple's map aims off as the camera flies; smoothly",
-          arguments: lengths)
-    func followsWhereAppleAims(km: Double) {
-        for flight in Self.followed(km) {
+          arguments: lengths, editions)
+    func followsWhereAppleAims(km: Double, edition: FilmEdition) {
+        // Legs shorter than any a film has (places closer than `TripFilm.smallestStationRadiusMeters` are one station):
+        // the new film landing at 2 km (Fable 2.12.2026, idea 2) on the Mac proof's places 2 km apart, 1,000 m above and
+        // under each other, Apple's height under the camera changes faster than the correction may slide
+        // (`FilmFollow.fastestSlide`), and the stop between them lands up to 5 % off, its line's end up to 11 % on the way
+        // down (Linux, 3.12.2026). From 8 km on, with the same places, each stop lands within the hundredth again; today's
+        // film, landing at 3.8 km, everywhere.
+        let shorterThanAny = edition == .journey && km * 1_000 < TripFilm.smallestStationRadiusMeters
+        for flight in Self.followed(km, edition: edition) {
             let lens = flight.lens
             for off in Self.offs {
                 let flown = Self.playFlying(flight, apple: FlyingMap(flight: flight, off: off, still: [0, 160, -353]))
                 let label = "\(km) km, \(flight.stops.map { Int($0.height) }), \(off)"
+                let landing = shorterThanAny ? 0.06 : off.landing, coming = shorterThanAny ? 0.12 : 0.06
                 #expect(flown.playback.isFinished && flown.landings.count == flight.visits.count && flown.corrected > 0, "\(label)")
                 for (index, spot) in flown.landings.sorted(by: { $0.key < $1.key }) {
-                    #expect(abs(spot.x - lens.width / 2) < 0.01 * lens.width && abs(spot.y - lens.height / 2) < off.landing * lens.height,
+                    #expect(abs(spot.x - lens.width / 2) < 0.01 * lens.width && abs(spot.y - lens.height / 2) < landing * lens.height,
                             "\(label): stop \(index) lands at \(Int(spot.x)),\(Int(spot.y))")
                 }
                 // Coming down, the line's end within 6 % of the middle (after a sudden change of Apple's the correction
                 // takes a moment).
                 let worst = flown.descents.max { abs($0.below) < abs($1.below) }
-                #expect(off.isSudden || flown.descents.count > 100 && worst.map { abs($0.below) < 0.06 * lens.height } ?? false,
+                #expect(off.isSudden || flown.descents.count > 100 && worst.map { abs($0.below) < coming * lens.height } ?? false,
                         "\(label): \(Int(worst?.below ?? 0)) points off at \(worst?.t ?? 0) s")
                 // Never faster than a quarter of the screen a second (second check 2.12.2026, K2: not the constant against
                 // itself), never a jump, never beyond Apple's tilt.

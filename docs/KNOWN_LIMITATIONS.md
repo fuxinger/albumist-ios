@@ -212,6 +212,11 @@
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
 - Beim schnellen Herabfliegen kann die Linie hinter dem Stift kurz breit und eckig aussehen, solange
   Apples Karte noch Kacheln lädt (auf dem Cloud-Mac gesehen, Befunde-Liste Z105); am iPhone zu prüfen.
+- Der neue Film hinter dem versteckten Test-Schalter (E30-42) ist auf Linux und in einem kurzen Bedienungslauf
+  geprüft; Bildrate, Speicher, Wärme und Ladezeit der gezeichneten und der Satellitenkarte misst Fuchs mit eigenen
+  Reisen auf dem iPhone (Diagnosebericht). Er nimmt alle Orte der Reise, die Startseite zählt sie wie der heutige
+  Film (höchstens 14 Stationen); mit „Bewegung reduzieren“ zeigt er die ruhige Fassung von heute über alle seine
+  Orte.
 
 ## Häufige Orte
 

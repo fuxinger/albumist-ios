@@ -259,6 +259,29 @@ struct FilmSwitchSourceTests {
         #expect(pass.contains("shot(\"w10-new-film\", since: film)") && pass.contains("tapOffTheSymbol(page(\"worldmap.film.close\")"))
         let run = try #require(AppSource.body(of: "func testWorldMapFromTheStartPage()", in: test))
         #expect(run.contains("newFilm()"))
+        // Mac proof 49000049938: the first trip of the list had only its photo story, and the pass played nothing without
+        // failing. It plays the first trip that is a film from the list (A69), fails without one, and closing it brings
+        // the list back.
+        #expect(pass.contains("tap(page(\"worldmap.trip.play\"), \"play the new film from the trip list\")"))
+        #expect(!pass.contains("tap(page(\"worldmap.trip\"),") && !pass.contains("page(\"worldmap.play\")"))
+        let missing = try #require(pass.range(of: "guard page(\"worldmap.trip.play\").waitUntilExists(timeout: 5) else {"))
+        #expect(pass[missing.upperBound...].prefix(300).contains("XCTFail("), "a list without \"Abspielen\" passes")
+        #expect(pass.hasSuffix("UITestWait.appears(page(\"worldmap.trip\"), \"trip list after the new film\", timeout: 15)\n    }"))
+        // The way from "Abspielen" to the paper: the row's button plays its trip, the switch makes the new film, which begins
+        // with beginning A, whose paper shows from the tap on.
+        let buttons = try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift", keepStrings: true)
+        let row = try #require(AppSource.body(of: "func rowPlayButton(", in: buttons))
+        #expect(row.contains("onPlay(trip)") && row.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
+        let map = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
+        #expect(map.contains("onPlay: { play($0, through: films) }"))
+        let stop = Self.squeezed(try #require(AppSource.body(of: "private func stopFilm()", in: map)))
+        #expect(stop.contains("playing=nil") && stop.contains("}elseifselection==.home{showAll(animated:true)}"))
+        #expect(try Self.code(Self.film + "FilmRequest+Journey.swift").contains("opening = FilmDirection.opening"))
+        #expect(try Self.code("Sources/AlbumistMap/FilmDirection.swift").contains("public static let opening = FilmOpening.signature"))
+        let view = Self.squeezed(try Self.code(Self.film + "TripFlightView.swift"))
+        #expect(view.contains("ifrequest.opening==.signature,!reduceMotion,(player?.flight.opening??.signature)==.signature{"
+                              + "FilmOpeningCard(request:request,player:player)}"))
+        #expect(opening.contains("let paper = player == nil ? 1 : frame?.paper ?? 0") && opening.contains("if paper > 0 {"))
         let proof = try Self.code("App/AlbumistTests/FilmProof/FilmProofTests.swift", keepStrings: true)
         #expect(proof.contains("until: Double? = nil, edition: FilmEdition = .journey) async throws {"))
         #expect(proof.contains("request.edition = edition") && proof.contains("try await play(request, label: \"alt\", edition: .today)"))

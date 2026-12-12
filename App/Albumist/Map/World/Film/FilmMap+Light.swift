@@ -67,6 +67,7 @@ extension FilmMap {
         let hot = flight.ride && time < (flight.openingDescent?.upperBound ?? 0) + FilmLight.ringSeconds
         light.show(solid: legs.solid, fading: legs.fading, fadingOpacity: legs.fadingOpacity, head: legs.head, ring: ring, run: run,
                    photos: running ? photoFrames() : [], feet: running ? feet() : [], tint: lineTint(time: time), hot: hot)
+        light.show(dots: placeDots(frame, camera: camera, now: now, offset: offset))
         #if DEBUG
         noteLight(frame, camera: camera, legs: legs, since: started)
         if let run { lightHead = run.head }
@@ -107,6 +108,29 @@ extension FilmMap {
             #endif
             legs.add(trimmed.points.map(cg), opacity: opacity)
         }
+    }
+
+    /// The big trip's places between the stops (`FilmRoute.Leg.vias`) where the map now draws its ground: a small dot at
+    /// each one a leg's line has reached (`FilmRoute.Leg.viasReached`), as strongly as that leg shows. Each place is one of
+    /// its leg's markers (`FilmLight.supports(through:samples:)`), so its dot lies on the line, lifted as the line is.
+    private func placeDots(_ frame: FilmFrame, camera: FilmCamera, now: Double, offset: CGPoint) -> FilmLightDots {
+        var dots = FilmLightDots()
+        let width = Double(view.bounds.width), height = Double(view.bounds.height)
+        for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {
+            let leg = flight.route.legs[index], opacity = frame.lineOpacities[index]
+            let reached = leg.viasReached(frame.lineTips[index])
+            guard !reached.isEmpty, opacity > 0.001 else { continue }
+            let shares = supports.shares[index]
+            let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
+            for place in reached {
+                let share = leg.viaShares[place]
+                let lift = FilmLight.lift(at: share, lifts: lifts, shares: shares)
+                guard let point = spot(leg.point(along: share), lift: lift, share: share, camera: camera),
+                      FilmLight.dotShows(point, width: width, height: height) else { continue }
+                dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)
+            }
+        }
+        return dots
     }
 
     /// The ring where the line has just reached a stop (`TripFlight.lightRings`): around the end of the leg that reached

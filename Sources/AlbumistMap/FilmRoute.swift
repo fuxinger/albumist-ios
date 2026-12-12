@@ -25,6 +25,13 @@ public struct FilmRoute: Hashable, Sendable {
         /// The way on the ground in metres, along its points.
         public var length: Double = 0
 
+        /// The places of `vias` the line has reached when it is drawn up to `tip` (a share of the way, as
+        /// `FilmFrame.lineTips`), by their index in `vias`: the light line over the map shows a small dot at each, as the
+        /// paper does (`FilmPaperRoute.viasReached(_:)`).
+        public func viasReached(_ tip: Double) -> [Int] {
+            viaShares.indices.filter { viaShares[$0] <= tip + 1e-9 }
+        }
+
         /// The point `along` (0 ... 1) of the way, its longitude in -180 ... 180 (for the map's markers).
         public func point(along: Double) -> GeoCoordinate {
             let coordinate = line(along: along)

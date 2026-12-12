@@ -63,7 +63,7 @@ struct FilmOpeningCard: View {
                             }
                         }
                         .padding(.top, below + Theme.Spacing.l)
-                        FilmPlacesCount(count: frame?.reached ?? 0, ink: ink, increased: increased)
+                        FilmPlacesCount(count: frame?.places ?? 0, ink: ink, increased: increased)
                             .opacity(frame?.count ?? 0)
                             .frame(maxHeight: .infinity, alignment: .bottom)
                             .padding(.bottom, Theme.Spacing.xl)
@@ -126,9 +126,10 @@ private struct FilmPaper: View {
     }
 }
 
-/// The route on the paper as far as the light has drawn it (`FilmPaperRoute.drawn`), a dot at each stop it has reached,
-/// and the point of light at its end. Darker than the light line on the map, so it reads on the paper; the map's line
-/// lies under it as the paper goes. With the ride (Fuchs 4.12.2026: „langsamer und spektakulärer“, `FilmOpeningFrame.flares`)
+/// The route on the paper as far as the light has drawn it (`FilmPaperRoute.drawn`), a dot at each stop it has reached
+/// (on the big trip a small one at each place it ran through, `FilmPaperRoute.viasReached`), and the point of light at
+/// its end. Darker than the light line on the map, so it reads on the paper; the map's line lies under it as the paper
+/// goes. With the ride (Fuchs 4.12.2026: „langsamer und spektakulärer“, `FilmOpeningFrame.flares`)
 /// the light is bigger and draws a glowing tail, each stop flares up as it comes, and the trip's name flashes into light.
 private struct FilmPaperLine: View {
     let route: FilmPaperRoute
@@ -158,6 +159,8 @@ private struct FilmPaperLine: View {
                     path.addLines(points)
                     context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     if riding, frame.light > 0 { Self.drawTail(points, light: frame.light, in: &context) }
+                    // The big trip (film review 4.12.2026, probe 5): a small dot at each place the line ran through.
+                    Self.drawVias(route.viasReached(frame.drawn).map { shown(route.points[$0]) }, line: line, in: &context)
                     // „An jeder Station bleibt ein Punkt“: as on the map, a dot with a light ring; with the ride it springs up
                     // and flares as the light comes.
                     for (stop, index) in route.stops.prefix(frame.reached).enumerated() {
@@ -231,6 +234,18 @@ private struct FilmPaperLine: View {
         }
     }
 
+    /// The places the line ran through without a stop of the film (the big trip, `FilmPaperRoute.vias`): a dot each,
+    /// as a stop's but half as large and without a flare, so the stops stand out and the whole trip shows.
+    static let viaRadius: CGFloat = 3
+
+    private static func drawVias(_ points: [CGPoint], line: Color, in context: inout GraphicsContext) {
+        for point in points {
+            let dot = CGRect(x: point.x - viaRadius, y: point.y - viaRadius, width: viaRadius * 2, height: viaRadius * 2)
+            context.fill(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(FilmStyle.paper))
+            context.fill(Path(ellipseIn: dot), with: .color(line))
+        }
+    }
+
     /// A stop's flare `age` seconds after the light reached it: a ring opening in the line's colour and a warm glow.
     private static func drawFlare(at point: CGPoint, age: Double, line: Color, in context: GraphicsContext) {
         let share = age / flareSeconds
@@ -245,7 +260,8 @@ private struct FilmPaperLine: View {
     }
 }
 
-/// „unten zählt „Orte“ von 1 bis 6“: the stops the light has reached, the number rolling on at each.
+/// „unten zählt „Orte“ von 1 bis 6“: the places the light has reached (`FilmOpeningFrame.places`: its stops, and on the
+/// big trip the places the line ran through, up to all 30), the number rolling on at each.
 private struct FilmPlacesCount: View {
     let count: Int
     let ink: Color

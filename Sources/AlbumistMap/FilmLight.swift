@@ -269,22 +269,37 @@ extension TripFlight {
     /// from the whole film, every tenth of a second.
     public func lightSupports() -> [[Double]] {
         var samples: [[(look: Double, distance: Double)]] = Array(repeating: [], count: route.legs.count)
+        // The big trip: a leg through places is looked at along its way, laid flat once (`FilmWayLook`), at every stretch
+        // of it near enough: the way can pass the same view twice.
+        let ways = route.legs.map { $0.vias.isEmpty ? nil : FilmWayLook($0) }
         for time in stride(from: start, through: duration, by: 0.1) {
             let camera = camera(at: time)
             for index in route.legs.indices {
-                if let look = lookShare(index, camera: camera) { samples[index].append((look: look, distance: camera.distance)) }
+                if let way = ways[index] {
+                    for look in way.stretches(near: camera.center, within: FilmLight.reach * camera.distance) {
+                        samples[index].append((look: look.share, distance: camera.distance))
+                    }
+                } else if let look = lookShare(index, camera: camera) {
+                    samples[index].append((look: look, distance: camera.distance))
+                }
             }
         }
         return route.legs.indices.map { index in
             let leg = route.legs[index]
+            guard leg.vias.isEmpty else { return FilmLight.supports(through: leg, samples: samples[index]) }
             return FilmLight.supports(length: GeoMath.distance(leg.from, leg.to), samples: samples[index])
         }
     }
 
     /// The share of leg `index`'s way `camera` looks at: where its view's middle lies along the leg, nil when it looks at
-    /// a point more than half its distance off the leg, or far beyond its ends.
+    /// a point more than half its distance off the leg, or far beyond its ends. A leg through places (the big trip) along
+    /// its way, where it passes nearest (`FilmWayLook`), not along the straight line between its ends.
     func lookShare(_ index: Int, camera: FilmCamera) -> Double? {
         let leg = route.legs[index]
+        guard leg.vias.isEmpty else {
+            let near = FilmWayLook(leg).stretches(near: camera.center, within: FilmLight.reach * camera.distance)
+            return near.min { $0.off < $1.off }?.share
+        }
         let projection = AzimuthalEquidistantProjection(center: leg.from)
         let end = projection.project(leg.to), here = projection.project(camera.center)
         let length2 = end.x * end.x + end.y * end.y

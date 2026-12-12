@@ -33,3 +33,18 @@ Aufnahmedaten.
 | lissabon-tram.jpg | Hauptfoto, 13:05 | Lisbon, Portugal (Unsplash dRNT zPMZ6k).jpg | Luiz Felipe luiztrix | CC0 | https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_dRNT_zPMZ6k).jpg |
 | lissabon-abend.jpg | spätes Foto, 18:40 | December 10, 2006, Lisbon 90.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_90.jpg |
 | lissabon-gasse.jpg | zweites spätes Foto, 19:15 | December 10, 2006, Lisbon 83.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_83.jpg |
+
+## Große Reise mit 30 Orten (Probe 5, 4.12.2026)
+
+Die große Reise (`FilmProofTests.testGrosseReise`) zeigt zehn ihrer 30 Orte mit Foto. Florenz, San Gimignano, Siena,
+Montalcino, San Quirico d'Orcia und Montepulciano nehmen die Fotos oben, Pienza zuerst `san-quirico-zypressen.jpg`. Neu
+sind die vier freien Fotos unten von Wikimedia Commons (CC0), höchstens 900 Pixel lang, ohne Metadaten neu gespeichert
+(nachgeprüft: kein EXIF, kein GPS, keine weiteren Metadaten). Die Reise ist Testdaten, keine echte Reise
+(`BigTripSample`): ihre Tage, Fotozahlen, Favoriten und der längste Tag sind erfunden.
+
+| Datei | Ort im Film (Testdaten) | Titel bei Commons | Urheber | Lizenz | Quelle |
+|---|---|---|---|---|---|
+| castellina.jpg | Castellina in Chianti (Streiflicht) | Solitaria bis - Flickr - Iaia quark.jpg | Iaia quark | CC0 | https://commons.wikimedia.org/wiki/File:Solitaria_bis_-_Flickr_-_Iaia_quark.jpg |
+| asciano.jpg | Asciano (Streiflicht) | Tuscany (34445300666).jpg | Lucía García González | CC0 | https://commons.wikimedia.org/wiki/File:Tuscany_(34445300666).jpg |
+| pienza.jpg | Pienza, zweites Foto (Val d'Orcia bei Pienza) | Dry and Desolate (Unsplash).jpg | Cristina Gottardi cristina_gottardi | CC0 | https://commons.wikimedia.org/wiki/File:Dry_and_Desolate_(Unsplash).jpg |
+| monticchiello.jpg | Monticchiello (Streiflicht; Val d'Orcia bei Pienza, Ausschnitt ohne das Bauernhaus) | Layers Of Light (182268107).jpeg | Fabrizio Lunardi | CC0 | https://commons.wikimedia.org/wiki/File:Layers_Of_Light_(182268107).jpeg |

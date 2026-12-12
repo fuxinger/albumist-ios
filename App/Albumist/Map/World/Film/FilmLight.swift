@@ -18,6 +18,9 @@ final class FilmLightView: UIView {
     /// fainter.
     private let trail = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
     private let trailFaint = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
+    /// The big trip's places between the stops (`FilmLightDots`): those of legs drawn whole, and those of legs fading.
+    private let dots = CAShapeLayer()
+    private let fadingDots = CAShapeLayer()
     private let head = CALayer()
     private let ringGlow = CAShapeLayer()
     private let ring = CAShapeLayer()
@@ -31,7 +34,11 @@ final class FilmLightView: UIView {
     /// white, at least 3 to 1 against the ground (warm white measured 1.0 to 1.1 to 1); nil: warm white. The bright
     /// stretch of the light run keeps its white core.
     var darkCore: UIColor? {
-        didSet { for part in [solid, fading] { part.core(darkCore) } }
+        didSet {
+            for part in [solid, fading] { part.core(darkCore) }
+            // The big trip's places' dots as the line's core, so they read on the light drawn map as it does.
+            for shape in [dots, fadingDots] { shape.fillColor = (darkCore ?? FilmStyle.warmLine).cgColor }
+        }
     }
 
     override init(frame: CGRect) {
@@ -41,7 +48,16 @@ final class FilmLightView: UIView {
         accessibilityElementsHidden = true
         backgroundColor = .clear
         layer.addSublayer(lines)
-        for part in [solid, fading, trailFaint, trail] { part.add(to: lines) }
+        // The places' dots on the line, under the light running along it at the end.
+        for part in [solid, fading] { part.add(to: lines) }
+        for shape in [dots, fadingDots] {
+            shape.fillColor = FilmStyle.warmLine.cgColor
+            shape.strokeColor = FilmStyle.warmWhiteLine.cgColor
+            shape.lineWidth = 1.5
+            shape.actions = Self.noActions
+            lines.addSublayer(shape)
+        }
+        for part in [trailFaint, trail] { part.add(to: lines) }
         lines.actions = Self.noActions
         feetLayer.actions = Self.noActions
         layer.addSublayer(feetLayer)
@@ -133,6 +149,31 @@ final class FilmLightView: UIView {
             ringGlow.isHidden = true
         }
         CATransaction.commit()
+    }
+
+    /// The big trip's places between the stops on the line (film review 4.12.2026, probe 5: „weitere Orte nur in der
+    /// Routenlinie und in der Übersicht“): a small dot each, as a stop's dot before its visit (`FilmStopView`) but half as
+    /// large, on the light drawn map filled as the line's dark core (`darkCore`); in the line's layers, so they keep off
+    /// the standing photos at the end and off Apple's logo.
+    func show(dots shown: FilmLightDots) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dots.path = Self.dotsPath(shown.solid)
+        fadingDots.path = Self.dotsPath(shown.fading)
+        fadingDots.opacity = Float(shown.fadingOpacity)
+        CATransaction.commit()
+    }
+
+    /// A place's dot: its radius in points (a stop's is 6), with a warm white edge as a stop's.
+    static let dotRadius: CGFloat = 3
+
+    private static func dotsPath(_ points: [CGPoint]) -> CGPath? {
+        guard !points.isEmpty else { return nil }
+        let path = CGMutablePath()
+        for point in points {
+            path.addEllipse(in: CGRect(x: point.x - dotRadius, y: point.y - dotRadius, width: dotRadius * 2, height: dotRadius * 2))
+        }
+        return path
     }
 
     /// The ride's light, its trail and its rings hot or as the line's (`show(hot:)`).
@@ -246,6 +287,23 @@ struct FilmLightRun {
     var head: CGPoint?
     var light: Double
     var size = 1.0
+}
+
+/// The big trip's places between the stops on the light line (`FilmMap.placeDots`), in the light's points: the dots of
+/// the legs drawn whole, and those of the legs fading at the strongest opacity of those legs (`FilmLightLegs.add`).
+struct FilmLightDots {
+    var solid: [CGPoint] = []
+    var fading: [CGPoint] = []
+    var fadingOpacity = 0.0
+
+    mutating func add(_ point: CGPoint, opacity: Double) {
+        if opacity >= 0.999 {
+            solid.append(point)
+        } else {
+            fading.append(point)
+            fadingOpacity = max(fadingOpacity, opacity)
+        }
+    }
 }
 
 /// Where a standing photo's stem meets the ground at the end (Fable's idea 9), and how strong its soft shadow is (0 ... 1).

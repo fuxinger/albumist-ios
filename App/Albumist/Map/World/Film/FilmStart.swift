@@ -64,6 +64,10 @@ struct FilmRequest: Identifiable {
     var busiestStop: Int?
     /// The combined film's beginning (`FilmBeginning`): the short beginnings Fuchs compares (decision 3).
     var beginning: FilmBeginning = .photoAndRide
+    /// Film review 4.12.2026, probe 5 („große Reise mit 30 Orten“): for each leg (by the stop it leaves) the places of the
+    /// trip it runs through without a landing or a postcard (`FilmChoice.vias`): only the line and the overview show
+    /// them, each with a small dot, and the paper counts them. Only the Mac proof sets them until Fuchs picks the idea.
+    var vias: [[GeoCoordinate]] = []
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {

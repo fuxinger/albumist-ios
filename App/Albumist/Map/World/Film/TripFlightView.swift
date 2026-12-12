@@ -129,13 +129,15 @@ struct TripFlightView: View {
         let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
         // The combined film's captions stand a second longer at the accessibility sizes (film review 4.12.2026).
         let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize, beginning = request.beginning
+        // The big trip (film review 4.12.2026, probe 5): the places each leg runs through.
+        let vias = request.vias
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
         // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
                                     highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
-                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning)
+                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning, vias: vias)
             return (flight, flight.lightSupports())
         }.value
         guard !Task.isCancelled, player == nil else { return }

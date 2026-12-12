@@ -69,6 +69,72 @@ extension FilmPlanner {
     }
 }
 
+extension FilmLight {
+    /// The markers along a leg through places (`FilmRoute.Leg.vias`): spaced along its way (`supports(length:samples:)`
+    /// with the way's length, `samples` looked at along the way, `FilmWayLook`), and one at each place, so the light line
+    /// on the map runs through every place as the route does, and the place's dot lies on it (`FilmRoute.Leg.viasReached`).
+    /// Spaced by the straight line between the leg's ends, none at a place, the line missed the places of the test trip
+    /// by up to 99 points on the screen, its markers up to 11 km apart (`FilmBigTripTests`, 12.12.2026).
+    static func supports(through leg: FilmRoute.Leg, samples: [(look: Double, distance: Double)]) -> [Double] {
+        let spaced = supports(length: leg.length, samples: samples)
+        // A marker within a millimetre of a place's gives way to the place's.
+        let near = 0.001 / max(leg.length, 1)
+        let kept = spaced.filter { share in !leg.viaShares.contains { abs($0 - share) < near } }
+        return (kept + leg.viaShares).sorted()
+    }
+
+    /// A place's dot (`FilmRoute.Leg.viasReached`) shows where the map draws it on a map `width` × `height` points: on the
+    /// screen, or just beyond its edge (`dotReach` points) so it slides out whole; never where the map's answer is no
+    /// number or a misreading far off the screen (`FilmLightTrace.runs`).
+    public static func dotShows(_ point: FilmLightTrace.Point, width: Double, height: Double) -> Bool {
+        point.x.isFinite && point.y.isFinite && point.x >= -dotReach && point.x <= width + dotReach && point.y >= -dotReach
+            && point.y <= height + dotReach
+    }
+
+    public static let dotReach = 12.0
+}
+
+/// A leg through places (the big trip) as the camera looks at it (`TripFlight.lightSupports`): its points laid flat
+/// around its start once (`AzimuthalEquidistantProjection`), so where the camera looks along the way is found every tenth
+/// of a second of the film without turning each point again.
+struct FilmWayLook {
+    private let projection: AzimuthalEquidistantProjection
+    private let points: [AzimuthalEquidistantProjection.Projected]
+
+    init(_ leg: FilmRoute.Leg) {
+        let projection = AzimuthalEquidistantProjection(center: leg.from)
+        self.projection = projection
+        points = leg.points.map { projection.project($0) }
+    }
+
+    /// Each stretch of the way that passes within `reach` metres of `center`: the share of the way (as
+    /// `FilmRoute.Leg.point(along:)` takes it, its points evenly apart) where it passes nearest, and how near (metres).
+    /// The way can pass the same view twice: nearest alone, the markers on the test trip's way from Volterra, 20 km from
+    /// San Gimignano but 40 km before it along the way, stood a quarter of the screen apart as the camera came down to
+    /// San Gimignano (`FilmBigTripTests`, 12.12.2026).
+    func stretches(near center: GeoCoordinate, within reach: Double) -> [(share: Double, off: Double)] {
+        guard points.count > 1 else { return [] }
+        let here = projection.project(center)
+        var found: [(share: Double, off: Double)] = []
+        var nearest: (share: Double, off: Double)?
+        for index in points.indices.dropLast() {
+            let a = points[index], b = points[index + 1]
+            let dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy
+            let k = length2 > 0 ? min(max(((here.x - a.x) * dx + (here.y - a.y) * dy) / length2, 0), 1) : 0
+            let off = hypot(a.x + dx * k - here.x, a.y + dy * k - here.y)
+            if off <= reach {
+                let share = (Double(index) + k) / Double(points.count - 1)
+                if off < nearest?.off ?? .infinity { nearest = (share: share, off: off) }
+            } else if let stretch = nearest {
+                found.append(stretch)
+                nearest = nil
+            }
+        }
+        if let stretch = nearest { found.append(stretch) }
+        return found
+    }
+}
+
 /// One place of the big trip, in the trip's order, with what the iPhone knows of it on its own (on the device; test
 /// numbers in the probe): its photos, the favourites among them, how good its best photo is (0 ... 1, as Apple's image
 /// aesthetics score on the device rates it) and how varied its motifs are (0 ... 1: the share of different scenes).

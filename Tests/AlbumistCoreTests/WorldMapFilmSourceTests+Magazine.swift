@@ -33,7 +33,7 @@ extension WorldMapFilmSourceTests {
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
-                              + "combined:combined,longerCaptions:longerCaptions,beginning:beginning)"))
+                              + "combined:combined,longerCaptions:longerCaptions,beginning:beginning,vias:vias)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         #expect(view.contains("FilmCaption(player:player)FilmLegLineView(player:player)"))
         // The film's request words the captions; it lives with the free films' gate (FilmStart.swift).
@@ -89,7 +89,7 @@ extension WorldMapFilmSourceTests {
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
                               + "FilmLineupLayer(player:player)FilmStyle.cover"))
         #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,combined:combined,"
-                              + "longerCaptions:longerCaptions,beginning:beginning)"))
+                              + "longerCaptions:longerCaptions,beginning:beginning,vias:vias)"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
         let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 @testable import AlbumistCore
 @testable import AlbumistMap
 
@@ -8,45 +9,13 @@ import Testing
 /// limit of places, a limited number of staged scenes, the trip not falsified, the flights no faster.
 @Suite("Trip flight: the big trip with 30 places")
 struct FilmBigTripTests {
-    /// Test data, not a real trip: three weeks through Tuscany, 30 public towns in the trip's order, from Florence to
-    /// Montepulciano; photos, favourites, the best photo's quality and the motifs' variety are made-up numbers. Siena
-    /// weighs 1.34 times as much as Florence, the next main place (12.12.2026: with nine favourites in Florence it was
-    /// 1.11, a close second, and the film rightly had no high point).
-    static let places: [(name: String, place: FilmPlace)] = [
-        ("Florenz", FilmPlace(coordinate: GeoCoordinate(latitude: 43.7696, longitude: 11.2558), photos: 260, favorites: 6, quality: 0.92, variety: 0.9)),
-        ("Fiesole", FilmPlace(coordinate: GeoCoordinate(latitude: 43.8066, longitude: 11.2915), photos: 24, quality: 0.7, variety: 0.4)),
-        ("Prato", FilmPlace(coordinate: GeoCoordinate(latitude: 43.8777, longitude: 11.1022), photos: 9, quality: 0.5, variety: 0.3)),
-        ("Pistoia", FilmPlace(coordinate: GeoCoordinate(latitude: 43.9330, longitude: 10.9177), photos: 14, quality: 0.6, variety: 0.3)),
-        ("Lucca", FilmPlace(coordinate: GeoCoordinate(latitude: 43.8429, longitude: 10.5027), photos: 48, favorites: 1, quality: 0.75, variety: 0.6)),
-        ("Pisa", FilmPlace(coordinate: GeoCoordinate(latitude: 43.7228, longitude: 10.4017), photos: 36, quality: 0.7, variety: 0.5)),
-        ("Vinci", FilmPlace(coordinate: GeoCoordinate(latitude: 43.7867, longitude: 10.9256), photos: 12, quality: 0.6, variety: 0.3)),
-        ("San Miniato", FilmPlace(coordinate: GeoCoordinate(latitude: 43.6797, longitude: 10.8498), photos: 10, quality: 0.55, variety: 0.3)),
-        ("Certaldo", FilmPlace(coordinate: GeoCoordinate(latitude: 43.5477, longitude: 11.0411), photos: 15, quality: 0.6, variety: 0.3)),
-        ("Volterra", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4022, longitude: 10.8606), photos: 52, favorites: 1, quality: 0.8, variety: 0.6)),
-        ("San Gimignano", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4677, longitude: 11.0432), photos: 140, favorites: 4, quality: 0.88, variety: 0.8)),
-        ("Colle di Val d'Elsa", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4229, longitude: 11.1252), photos: 11, quality: 0.5, variety: 0.3)),
-        ("Monteriggioni", FilmPlace(coordinate: GeoCoordinate(latitude: 43.3896, longitude: 11.2234), photos: 30, quality: 0.7, variety: 0.4)),
-        ("Castellina in Chianti", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4706, longitude: 11.2866), photos: 55, favorites: 2, quality: 0.82,
-                                            variety: 0.5)),
-        ("Radda in Chianti", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4869, longitude: 11.3745), photos: 20, quality: 0.6, variety: 0.4)),
-        ("Gaiole in Chianti", FilmPlace(coordinate: GeoCoordinate(latitude: 43.4669, longitude: 11.4339), photos: 14, quality: 0.6, variety: 0.3)),
-        ("Siena", FilmPlace(coordinate: GeoCoordinate(latitude: 43.3188, longitude: 11.3308), photos: 300, favorites: 12, quality: 0.95, variety: 0.9)),
-        ("Asciano", FilmPlace(coordinate: GeoCoordinate(latitude: 43.2341, longitude: 11.5612), photos: 58, favorites: 2, quality: 0.85, variety: 0.5)),
-        ("Buonconvento", FilmPlace(coordinate: GeoCoordinate(latitude: 43.1336, longitude: 11.4836), photos: 9, quality: 0.5, variety: 0.2)),
-        ("Montalcino", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0581, longitude: 11.4890), photos: 120, favorites: 3, quality: 0.9, variety: 0.7)),
-        ("Sant'Antimo", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0004, longitude: 11.5137), photos: 28, quality: 0.75, variety: 0.4)),
-        ("Bagno Vignoni", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0283, longitude: 11.6191), photos: 32, favorites: 1, quality: 0.7, variety: 0.4)),
-        ("San Quirico d'Orcia", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0583, longitude: 11.6047), photos: 62, favorites: 2, quality: 0.86,
-                                          variety: 0.5)),
-        ("Pienza", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0767, longitude: 11.6779), photos: 150, favorites: 5, quality: 0.9, variety: 0.8)),
-        ("Monticchiello", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0700, longitude: 11.7234), photos: 54, favorites: 2, quality: 0.84,
-                                    variety: 0.5)),
-        ("Chianciano Terme", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0603, longitude: 11.8295), photos: 8, quality: 0.5, variety: 0.2)),
-        ("Chiusi", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0167, longitude: 11.9497), photos: 16, quality: 0.6, variety: 0.3)),
-        ("Castiglione del Lago", FilmPlace(coordinate: GeoCoordinate(latitude: 43.1269, longitude: 12.0497), photos: 34, quality: 0.72, variety: 0.5)),
-        ("Cortona", FilmPlace(coordinate: GeoCoordinate(latitude: 43.2753, longitude: 11.9853), photos: 46, favorites: 1, quality: 0.78, variety: 0.6)),
-        ("Montepulciano", FilmPlace(coordinate: GeoCoordinate(latitude: 43.0925, longitude: 11.7808), photos: 130, favorites: 4, quality: 0.9, variety: 0.7)),
-    ]
+    /// Test data, not a real trip (`BigTripSample`, the same trip the Mac proof plays): three weeks through Tuscany, 30
+    /// public towns in the trip's order, from Florence to Montepulciano; photos, favourites, the best photo's quality and
+    /// the motifs' variety are made-up numbers.
+    static let places: [(name: String, place: FilmPlace)] = BigTripSample.places.map { sample in
+        (name: sample.name, place: FilmPlace(coordinate: sample.coordinate, photos: sample.photos, favorites: sample.favorites,
+                                             quality: sample.quality, variety: sample.variety))
+    }
 
     static func name(_ place: Int) -> String { places[place].name }
 
@@ -54,7 +23,8 @@ struct FilmBigTripTests {
     /// combined film's beginning and ending, a pair at Pienza.
     static func film(lens: FilmLens = .phone) -> (choice: FilmChoice, flight: TripFlight) {
         let choice = FilmChoice.choose(places.map(\.place))
-        let stops = choice.stops.map { TripFlight.Stop(coordinate: places[$0].place.coordinate) }
+        // Each town at its height, as the app takes it from its photos.
+        let stops = choice.stops.map { TripFlight.Stop(coordinate: places[$0].place.coordinate, height: BigTripSample.places[$0].height) }
         let vias = choice.vias.map { $0.map { places[$0].place.coordinate } }
         let pienza = choice.stops.firstIndex { name($0) == "Pienza" }
         let pairs = pienza.map { [$0: PhotoPair(first: 1.77, second: 1.77)] } ?? [:]
@@ -139,7 +109,9 @@ struct FilmBigTripTests {
         var t = 0.0
         while t < flight.duration {
             let frame = flight.frame(at: t)
-            if let pen = frame.pen, let shot = lens.project(pen, camera: frame.camera) {
+            // On the ground at about the height the camera looks at (`TripFlightTests.lineNeverOutrunsTheCamera`): the
+            // towns lie up to 605 m high.
+            if let pen = frame.pen, let shot = lens.project(pen, height: frame.camera.aim, camera: frame.camera) {
                 // While a flight grows its line (not the side places' turn), the pen stays near the middle.
                 farthest = max(farthest, hypot(shot.x - lens.width / 2, shot.y - lens.height / 2))
             }

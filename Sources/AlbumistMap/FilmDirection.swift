@@ -47,14 +47,9 @@ public struct FilmDirection: Hashable, Sendable {
         }
 
         /// How varied its motifs are (0 ... 1): its photos with keywords in groups of photos that share at most a third of
-        /// their keywords (`PhotoPair.mostShared`), `varietyFull` groups or more is 1; nil with fewer than two such photos.
-        public var variety: Double? {
-            let seen = looks.compactMap { $0?.keywords }.filter { !$0.isEmpty }
-            guard seen.count >= 2 else { return nil }
-            var groups: [Set<String>] = []
-            for keywords in seen where !groups.contains(where: { !FilmDirection.differ($0, keywords) }) { groups.append(keywords) }
-            return min(Double(groups.count) / Double(FilmDirection.varietyFull), 1)
-        }
+        /// their keywords (`PhotoPair.mostShared`), `varietyFull` groups or more is 1; nil with fewer than two such photos
+        /// (`FilmDirection.variety(of:compare:)`).
+        public var variety: Double? { FilmDirection.variety(of: looks) }
 
         /// The place as the big trip's choice weighs it (`FilmPlace.weight`): what is not known counts as the middle.
         public var weighed: FilmPlace {
@@ -149,6 +144,26 @@ public struct FilmDirection: Hashable, Sendable {
     /// Two sets of keywords that share at most `PhotoPair.mostShared` of all of them.
     static func differ(_ a: Set<String>, _ b: Set<String>) -> Bool {
         Double(a.intersection(b).count) <= PhotoPair.mostShared * Double(a.union(b).count) + 1e-9
+    }
+
+    /// How varied the motifs of `looks` are (`Place.variety`): the photos with keywords in groups of photos that share at
+    /// most a third of their keywords (`differ`), each photo in the first group it does not differ from, else a group of
+    /// its own; `varietyFull` groups or more is 1, nil with fewer than two such photos. Once `varietyFull` groups are
+    /// found the answer is 1 whatever follows, so the rest of the photos is not looked at: at most `varietyFull - 1`
+    /// comparisons a photo. Second check of #120, S3: every photo of a place against every group, a long stay of 3,000
+    /// photos with many motifs took hundreds of thousands of comparisons on the main thread when the film was tapped.
+    /// `compare`: how two photos' keywords are compared (`differ`; the tests count the comparisons).
+    static func variety(of looks: [PhotoPair.Look?], compare: (Set<String>, Set<String>) -> Bool = FilmDirection.differ) -> Double? {
+        var groups: [Set<String>] = []
+        var seen = 0
+        for look in looks {
+            guard let keywords = look?.keywords, !keywords.isEmpty else { continue }
+            seen += 1
+            if !groups.contains(where: { !compare($0, keywords) }) { groups.append(keywords) }
+            if groups.count >= varietyFull, seen >= 2 { break }
+        }
+        guard seen >= 2 else { return nil }
+        return min(Double(groups.count) / Double(varietyFull), 1)
     }
 
     // MARK: Choosing

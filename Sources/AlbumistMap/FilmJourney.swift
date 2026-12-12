@@ -19,8 +19,9 @@ public struct FilmJourney: Hashable, Sendable {
     public init(geometry: TripGeometry, photos: TripPhotos, choices: Int) {
         let places = TripFilm.journeyStations(of: geometry)
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
-        // Every photo of a place the film may show (A70: never a screenshot or a document), best first.
-        let shown = places.map { photos.best(ofPlaces: $0.placeIndices, limit: Int.max) }
+        // Every photo of a place the film may show (A70: never a screenshot or a document), best first: all places in one
+        // pass over the trip's photos (second check of #120, S3).
+        let shown = photos.best(ofStations: places.map(\.placeIndices))
         let directed = places.indices.map { index in
             let looks = shown[index].map { photos.looks[$0] }
             let dates = looks.compactMap { $0?.taken }

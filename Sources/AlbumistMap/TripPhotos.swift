@@ -114,6 +114,31 @@ public struct TripPhotos: Hashable, Sendable {
         return Array(film.lazy.filter { wanted.contains($0) }.prefix(limit))
     }
 
+    /// What `best(ofPlaces:limit:)` gives each of `stations` (each a list of places) with no limit: all its photos the film
+    /// may show, best first. In one pass over the trip's photos for all of them (the new film's every place, `FilmJourney`;
+    /// second check of #120, S3: a pass a place took hundreds of places times the 50,000 photos of a long trip).
+    public func best(ofStations stations: [[Int]]) -> [[AssetID]] {
+        // The stations each place is in (a place the trip came back to is in two), each once.
+        var holding = Array(repeating: [Int](), count: byPlace.count)
+        for (station, places) in stations.enumerated() {
+            for place in places where byPlace.indices.contains(place) && holding[place].last != station { holding[place].append(station) }
+        }
+        // The stations each photo is in, each once.
+        var owners: [AssetID: [Int]] = [:]
+        for (place, ids) in byPlace.enumerated() where !holding[place].isEmpty {
+            for id in ids {
+                var known = owners[id] ?? []
+                for station in holding[place] where !known.contains(station) { known.append(station) }
+                owners[id] = known
+            }
+        }
+        var shown = Array(repeating: [AssetID](), count: stations.count)
+        for id in film {
+            for station in owners[id] ?? [] { shown[station].append(id) }
+        }
+        return shown
+    }
+
     /// The trip's photos to show of these places, best first (`preview`); all places: the whole trip.
     public func shown(ofPlaces indices: [Int]?) -> [AssetID] {
         guard let indices else { return preview }

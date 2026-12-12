@@ -21,8 +21,9 @@ struct CityDayFilmView: View {
     @State private var started: Date?
 
     var body: some View {
-        // The window's safe area, read where the film first covers it and handed down: below a view that covers it, the
-        // safe area reads as none (Mac run 47419826198: the page's town stood under the clock and the island).
+        // The window's safe area, read by a reader inside it and handed down; only the stage covers the whole screen. A
+        // reader that ignores the safe area reads it as none (Mac runs 47419826198 and 48962588107: the page's town stood
+        // under the clock and the island), as `FilmOpeningCard` reads it inside.
         GeometryReader { outer in
             let insets = outer.safeAreaInsets
             TimelineView(.animation) { context in
@@ -32,8 +33,8 @@ struct CityDayFilmView: View {
                     .onChange(of: t) { _, now in onFrame?(now) }
             }
             .background(Color.black)
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .onAppear { started = .now }
     }
 }

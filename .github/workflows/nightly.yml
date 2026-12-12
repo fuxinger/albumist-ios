@@ -124,17 +124,17 @@ jobs:
         # Without the stress test (BEFUNDE Z148): the wall-clock limit "labels later" of LabelsLaterTests (10 s for 28
         # photos of 5 ms) failed here twice, 10.28 s (nightly 47958745539, 8.12.2026) and 10.97 s (48909784802,
         # 12.12.), each time while the 300-seed stress test ran in the same test process: the test took 200 s there,
-        # 100 s in the merge gate's hard job with 16 seeds (never red there). The time limits stay hard; none is
-        # measured next to the stress test any more (as the load tests below).
+        # 100 s in the merge gate's hard job with 16 seeds (never red there), 78 s here without it (proof 48943420363).
+        # The time limits stay hard; none is measured next to the stress test any more (as the load tests below).
         run: |
           set -o pipefail
           mkdir -p build
           swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log
       - name: Stress test with ${{ env.ALBUMIST_STRESS_SEEDS }} seeds
         # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
-        # to the other tests (11. and 12.12.2026), about 1.2 s a seed: the watchdog's 15 min hold up to about 700
-        # seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE Z72): a hang is named before the step's
-        # limit, not at the job's 75 min.
+        # to the other tests (11. and 12.12.2026), 152 s alone (step 2:37 min, proof 48943420363), about 0.5 s a seed:
+        # the watchdog's 15 min hold well over 1,000 seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE
+        # Z72): a hang is named before the step's limit, not at the job's 75 min.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 17
         run: |

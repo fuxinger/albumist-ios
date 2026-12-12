@@ -231,6 +231,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.about.app") // Design W3 H13: UI test 4 finds the row by it
                 NavigationLink("Datenschutz") { PrivacyView() }
                 LabeledContent("Version", value: AppInfo.version)
+                    .modifier(FilmSwitchHold()) // E30-42: holding the row shows the hidden section below
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
@@ -239,6 +240,9 @@ struct SettingsView: View {
             } footer: {
                 Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
             }
+
+            // Hidden (E30-42): shows only after the version row was held, or while the new film is on.
+            FilmSwitchSection()
         }
         // The trip reset greys and its note comes and goes with the run, without a jump.
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)

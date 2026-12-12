@@ -17770,6 +17770,46 @@
           }
         }
       }
+    },
+    "Reisefilm (Test)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip Movie (Test)"
+          }
+        }
+      }
+    },
+    "Neuer Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Movie"
+          }
+        }
+      }
+    },
+    "Gezeichnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawn"
+          }
+        }
+      }
+    },
+    "Satellit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satellite"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

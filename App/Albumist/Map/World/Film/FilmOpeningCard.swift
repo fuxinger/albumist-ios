@@ -80,7 +80,8 @@ struct FilmOpeningCard: View {
             .accessibilityLabel(Text(verbatim: [FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts), personal]
                 .compactMap { $0 }.joined(separator: ", ")))
             .accessibilityValue(player?.waitsForMap == true ? Text("Karte wird geladen") : Text(verbatim: ""))
-            .accessibilityIdentifier("worldmap.film.title")
+            // Its own name: only the new film begins with the paper (E30-42), the UI test knows it by this.
+            .accessibilityIdentifier("worldmap.film.paper")
         }
     }
 }

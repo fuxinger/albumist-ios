@@ -66,7 +66,8 @@ struct FilmRequest: Identifiable {
     var beginning: FilmBeginning = .photoAndRide
     /// Film review 4.12.2026, probe 5 („große Reise mit 30 Orten“): for each leg (by the stop it leaves) the places of the
     /// trip it runs through without a landing or a postcard (`FilmChoice.vias`): only the line and the overview show
-    /// them, each with a small dot, and the paper counts them. Only the Mac proof sets them until Fuchs picks the idea.
+    /// them, each with a small dot, and the paper counts them. Only the new film (`init(journey:photos:map:free:)`) and the
+    /// Mac proof set them.
     var vias: [[GeoCoordinate]] = []
     /// Which film plays (E30-42): today's, exactly as main, for everyone; the new film only behind Fuchs' hidden switch
     /// (`FilmSwitchStore`, `init(journey:photos:map:free:)`) and in the Mac proof. Today's film takes none of the options
@@ -86,13 +87,13 @@ struct FilmRequest: Identifiable {
         flight.jumps.map { FilmTexts.jump(days: gap(from: $0.from, to: $0.to), meters: $0.meters) }
     }
 
-    /// The line in each flight (`FilmTexts.leg`), by the stop the flight leaves; none without lines.
+    /// The line in each flight (`FilmTexts.leg`), by the stop the flight leaves; none without lines. The way as its line
+    /// runs, through the places between the stops on a big trip (`TripFlight.legMeters(from:)`, second check of #120).
     func legWords(_ flight: TripFlight) -> [String] {
         guard flight.legLines else { return [] }
         return flight.stops.indices.dropLast().map { from in
             let day = days.indices.contains(from + 1) ? days[from + 1] : nil
-            return FilmTexts.leg(days: gap(from: from, to: from + 1), day: day,
-                                 meters: GeoMath.distance(flight.stops[from].coordinate, flight.stops[from + 1].coordinate))
+            return FilmTexts.leg(days: gap(from: from, to: from + 1), day: day, meters: flight.legMeters(from: from))
         }
     }
 

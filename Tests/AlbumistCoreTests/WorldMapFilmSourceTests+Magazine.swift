@@ -38,8 +38,14 @@ extension WorldMapFilmSourceTests {
         // The new film's line only (E30-42).
         #expect(view.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
         // The film's request words the captions; it lives with the free films' gate (FilmStart.swift).
-        let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift")).filter { !$0.isWhitespace }
+        let start = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
+        let request = start.filter { !$0.isWhitespace }
         #expect(request.contains("shown[high].detail=FilmTexts.mostPhotos"))
+        // The way as the line runs, through the places between the stops (second check of #120; tested on Linux in
+        // `FilmBigTripTests.legWordsAlongTheWay`), not straight from stop to stop.
+        let words = try #require(AppSource.body(of: "func legWords(_ flight: TripFlight) -> [String]", in: start)).filter { !$0.isWhitespace }
+        #expect(words.contains("FilmTexts.leg(days:gap(from:from,to:from+1),day:day,meters:flight.legMeters(from:from))"))
+        #expect(!words.contains("GeoMath"))
         let line = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLegLineView.swift"))
         let body = try #require(AppSource.body(of: ["struct FilmLegLineView", "var body"], in: line))
         #expect(body.contains(".accessibilityHidden(true)") && body.contains(".allowsHitTesting(false)"))

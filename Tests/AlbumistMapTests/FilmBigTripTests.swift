@@ -168,6 +168,36 @@ struct FilmBigTripTests {
         }
     }
 
+    /// Second check of #120 (4.12.2026): told straight from stop to stop, a flight through places said „38 km“ for 204 km
+    /// of way, and the test trip's lines came to 135 km where its closing titles in the Mac proof say 412 km
+    /// (`BigTripSample.kilometers`: the way from place to place through all 30).
+    @Test("Each flight's line tells its way through the places between its stops; together the closing titles' kilometres")
+    func legWordsAlongTheWay() throws {
+        let (choice, flight) = Self.film()
+        func way(_ places: [Int]) -> Double {
+            zip(places, places.dropFirst()).reduce(0) { $0 + GeoMath.distance(Self.places[$1.0].place.coordinate, Self.places[$1.1].place.coordinate) }
+        }
+        var told = 0.0
+        for leg in choice.stops.indices.dropLast() {
+            let meters = flight.legMeters(from: leg), through = way([choice.stops[leg]] + choice.vias[leg] + [choice.stops[leg + 1]])
+            #expect(abs(meters - through) < 1, "flight \(leg): \(meters) m told, \(through) m of way")
+            // Without places between its stops straight, as before (today's film has none).
+            if choice.vias[leg].isEmpty { #expect(meters == GeoMath.distance(flight.stops[leg].coordinate, flight.stops[leg + 1].coordinate)) }
+            told += meters
+        }
+        #expect(choice.vias.contains { $0.count >= 2 }, "no flight through places")
+        #expect(choice.stops.first == 0 && choice.stops.last == Self.places.count - 1)
+        #expect(Int((told / 1_000).rounded()) == BigTripSample.kilometers, "\(told / 1_000) km told, \(BigTripSample.kilometers) km at the end")
+        #expect(flight.legMeters(from: choice.stops.count - 1) == 0 && flight.legMeters(from: -1) == 0)
+        // From home (a public city about 80 km from the first stop), the leg from home comes first on the line: each
+        // flight still tells its own way.
+        let bologna = GeoCoordinate(latitude: 44.4949, longitude: 11.3426)
+        let vias = choice.vias.map { $0.map { Self.places[$0].place.coordinate } }
+        let fromHome = TripFlight(stops: flight.stops, home: bologna, legLines: true, vias: vias, edition: .journey)
+        #expect(fromHome.home != nil && fromHome.route.legs.count == flight.stops.count + 1)
+        for leg in choice.stops.indices.dropLast() { #expect(fromHome.legMeters(from: leg) == flight.legMeters(from: leg), "flight \(leg)") }
+    }
+
     @Test("About two minutes, the whole line in the last picture")
     func lengthAndFinale() throws {
         let (choice, flight) = Self.film()

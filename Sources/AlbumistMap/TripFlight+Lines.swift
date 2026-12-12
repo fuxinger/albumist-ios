@@ -2,6 +2,19 @@ import Foundation
 import AlbumistCore
 
 extension TripFlight {
+    /// The way from stop `stop` to the next in metres, as the words in its flight tell it (`FilmTexts.leg`, the new film's
+    /// lines): along the places its line runs through on a big trip, straight without any (`FilmRoute.Leg.way`), so the
+    /// lines of a film add up to the way its light runs and its closing titles count. Second check of #120 (4.12.2026):
+    /// straight from stop to stop, a line through places said „38 km“ for 204 km of way, and the test trip's lines came
+    /// to 135 of its 412 km.
+    public func legMeters(from stop: Int) -> Double {
+        guard stops.indices.contains(stop), stops.indices.contains(stop + 1) else { return 0 }
+        // After the leg from home, when the film starts there (`FilmPlanner.routeLeg(from:)`).
+        let leg = stop + (home == nil ? 0 : 1)
+        guard route.legs.indices.contains(leg) else { return GeoMath.distance(stops[stop].coordinate, stops[stop + 1].coordinate) }
+        return route.legs[leg].way
+    }
+
     /// How a leg's line grows during its flight: its end is the point the camera looks at, never ahead of it (Fuchs
     /// 2.12.2026: "Der Orange Strich sollte nie schneller als die Kamera sein"; in the fourth recording it ran on to the
     /// next stop from the top of each flight, ahead of the camera), so it reaches the next stop as the camera lands.

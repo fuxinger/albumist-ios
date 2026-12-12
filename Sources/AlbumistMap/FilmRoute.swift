@@ -25,6 +25,11 @@ public struct FilmRoute: Hashable, Sendable {
         /// The way on the ground in metres, along its points.
         public var length: Double = 0
 
+        /// The way in metres as the film counts it (the light's run, `TripFlight.runShares`) and tells it (the words in a
+        /// flight, `TripFlight.legMeters(from:)`): straight from `from` to `to` (their great circle, as main) without
+        /// places between them, along its points (`length`) through `vias`.
+        public var way: Double { vias.isEmpty ? GeoMath.distance(from, to) : length }
+
         /// The places of `vias` the line has reached when it is drawn up to `tip` (a share of the way, as
         /// `FilmFrame.lineTips`), by their index in `vias`: the light line over the map shows a small dot at each, as the
         /// paper does (`FilmPaperRoute.viasReached(_:)`).

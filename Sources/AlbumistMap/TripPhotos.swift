@@ -45,10 +45,7 @@ public struct TripPhotos: Hashable, Sendable {
     /// `ownFacts`: the trip's photos only (say, grouped once for all trips). `looks`: with each photo's look, for the new
     /// film (E30-42); today's film needs none.
     public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts], looks withLooks: Bool = false) -> TripPhotos {
-        let sorted = ownFacts.sorted { a, b in
-            let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)
-            return da != db ? da < db : a.asset.id.rawValue < b.asset.id.rawValue
-        }
+        let sorted = ownFacts.sorted(by: takenFirst)
         var byPlace = Array(repeating: [AssetID](), count: geometry.places.count)
         let places = geometry.places.enumerated().filter { $0.element.coordinate.isPlausible }
         for fact in sorted {
@@ -56,15 +53,35 @@ public struct TripPhotos: Hashable, Sendable {
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
+        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
+                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
+    }
+
+    /// What the new film's direction needs of each of `ownFacts` (`looks`), in one pass and without placing the photos
+    /// again: the new film adds it to the photos the trip's sheet has already placed (`WorldMapData.lookedPhotos`), the
+    /// same as `collect(geometry:ownFacts:looks: true)` gives. Second check of #120, round 2 (12.12.2026, M1): placing
+    /// them again at the tap compared each photo with every place, about 3 s on the main thread (Linux, debug) for a trip
+    /// of 50,000 photos at 300 places.
+    public static func looks(of ownFacts: [AssetFacts]) -> [AssetID: PhotoPair.Look] {
+        looks(ofSorted: ownFacts.sorted(by: takenFirst))
+    }
+
+    /// The order of a trip's photos: taken first, then by their id (`collect`).
+    static func takenFirst(_ a: AssetFacts, _ b: AssetFacts) -> Bool {
+        let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)
+        return da != db ? da < db : a.asset.id.rawValue < b.asset.id.rawValue
+    }
+
+    private static func looks(ofSorted sorted: [AssetFacts]) -> [AssetID: PhotoPair.Look] {
         var looks: [AssetID: PhotoPair.Look] = [:]
-        for fact in sorted where withLooks {
+        looks.reserveCapacity(sorted.count)
+        for fact in sorted {
             let width = Double(fact.asset.pixelWidth), height = Double(fact.asset.pixelHeight)
             looks[fact.asset.id] = PhotoPair.Look(taken: fact.asset.creationDate, keywords: fact.keywords,
                                                   aspect: width > 0 && height > 0 ? width / height : 1,
                                                   favorite: fact.asset.isFavorite, beauty: fact.aestheticsScore)
         }
-        return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder), looks: looks)
+        return looks
     }
 
     /// The ranks the film takes its photos from, best first (A70, `film`): screenshots, documents and sensitive documents

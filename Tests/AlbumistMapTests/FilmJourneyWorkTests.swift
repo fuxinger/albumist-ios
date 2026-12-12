@@ -128,4 +128,29 @@ struct FilmJourneyWorkTests {
         // Linux, debug: 0.15 s (before: about 9 s); the Macs of the cloud are slower.
         #expect(TimingLimit.holds(took, under: .seconds(2), "the new film's direction of 50,000 photos"))
     }
+
+    /// The new film adds each photo's look to the photos the trip's sheet has placed (`WorldMapData.lookedPhotos`,
+    /// second check of #120, round 2, M1) instead of placing them all again at the tap: the same photos, places and looks
+    /// as one `collect` with looks, also for photos without a date or a place, a screenshot and a photo listed twice.
+    @Test("The looks added to the placed photos are what placing them with their looks gives")
+    func looksAddedAsCollected() {
+        let tuscany = FilmJourneyTests.tuscany
+        var geometry = PlaybackFixture.geometry((0..<4).map { (tuscany[$0], $0) })
+        let id = geometry.id
+        var facts = FilmJourneyTests.facts("a", 12, at: tuscany[0], day: 0, trip: id, favorites: 2)
+        facts += FilmJourneyTests.facts("b", 5, at: tuscany[1], day: 1, trip: id, screenshots: true)
+        facts += FilmJourneyTests.facts("c", 30, at: tuscany[2], day: 2, trip: id, beauty: nil)
+        facts += FilmJourneyTests.facts("d", 20, at: tuscany[3], day: 3, trip: id, beauty: -0.4)
+        var undated = FilmJourneyTests.facts("e", 2, at: tuscany[3], day: 3, trip: id)
+        undated[0].asset.creationDate = nil
+        undated[1].asset.location = nil
+        facts += undated + [facts[7]]
+        geometry.dayCounts = []
+        var placed = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        #expect(placed.looks.isEmpty)
+        placed.looks = TripPhotos.looks(of: facts)
+        let collected = TripPhotos.collect(geometry: geometry, ownFacts: facts, looks: true)
+        #expect(placed == collected)
+        #expect(collected.looks.count == 69 && collected.looks[AssetID("e-0")]?.taken == nil)
+    }
 }

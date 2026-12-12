@@ -65,9 +65,12 @@ final class WorldMapData {
     }
 
     /// The trip's photos with what the new film's direction needs of each (`TripPhotos.looks`): only for the new film.
+    /// The photos as the sheet placed them (`photos(_:)`), their looks added in one pass (second check of #120, round 2,
+    /// M1: placing a big trip's photos again took seconds on the main thread at the tap).
     func lookedPhotos(_ trip: MapTrip) -> TripPhotos {
         if let made = looked[trip.id] { return made }
-        let made = TripPhotos.collect(geometry: trip.geometry, ownFacts: factsByTrip[trip.id] ?? [], looks: true)
+        var made = photos(trip)
+        made.looks = TripPhotos.looks(of: factsByTrip[trip.id] ?? [])
         looked[trip.id] = made
         return made
     }

@@ -249,6 +249,17 @@ struct FilmSwitchSourceTests {
         }
     }
 
+    /// The new film places no photo again at the tap (second check of #120, round 2, M1): it takes the photos as the trip's
+    /// sheet placed them and adds their looks in one pass (`TripPhotos.looks(of:)`, the same as `collect` with looks,
+    /// `FilmJourneyWorkTests`), kept per trip.
+    @Test func theNewFilmPlacesNoPhotoAgain() throws {
+        let data = try Self.code("App/Albumist/Map/World/WorldMapData.swift")
+        let looked = Self.squeezed(try #require(AppSource.body(of: "func lookedPhotos(_ trip: MapTrip) -> TripPhotos", in: data)))
+        #expect(looked.contains("ifletmade=looked[trip.id]{returnmade}varmade=photos(trip)"))
+        #expect(looked.contains("made.looks=TripPhotos.looks(of:factsByTrip[trip.id]??[])looked[trip.id]=made"))
+        #expect(!looked.contains("collect("))
+    }
+
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the
     /// Mac proof plays the new film unless a proof asks for today's.
     @Test func theNewFilmIsTriedOnTheMac() throws {

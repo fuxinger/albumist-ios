@@ -1,0 +1,13 @@
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite "Random libraries (final stress test)" started.
+◇ Test everyRuleHoldsForARandomLibrary(seed:) started.
+◇ Test case passing 1 argument seed → 3 to everyRuleHoldsForARandomLibrary(seed:) started.
+◇ Test case passing 1 argument seed → 1 to everyRuleHoldsForARandomLibrary(seed:) started.
+◇ Test case passing 1 argument seed → 2 to everyRuleHoldsForARandomLibrary(seed:) started.
+◇ Test case passing 1 argument seed → 4 to everyRuleHoldsForARandomLibrary(seed:) started.
+◇ Test case passing 1 argument seed → 230 to everyRuleHoldsForARandomLibrary(seed:) started.
+✔ Test everyRuleHoldsForARandomLibrary(seed:) with 5 test cases passed after 1.557 seconds.
+✔ Suite "Random libraries (final stress test)" passed after 1.558 seconds.
+✔ Test run with 1 test in 1 suite passed after 1.559 seconds.

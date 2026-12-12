@@ -388,6 +388,24 @@ final class AlbumistFlowUITests: XCTestCase {
         UITestScreens.Analysis.isIdle(app)
     }
 
+    /// The analysis line (`analysis.summary` or `analysis.finished`: its identifier and label) with nothing running,
+    /// unchanged for `seconds` (Z172), polled as `waitStable` polls; its time and the line are in the log.
+    private func analysisLineStands(_ what: String, for seconds: TimeInterval, timeout: TimeInterval) -> Bool {
+        var shown: String?
+        var since = Date()
+        let started = Date()
+        let stands = waitStable(what, timeout: timeout, stableChecks: 1) {
+            let line = analysisIdle ? (try? UITestScreens.Analysis.line(app).snapshot()).map { "\($0.identifier) '\($0.label)'" } : nil
+            if line != shown {
+                shown = line
+                since = Date()
+            }
+            return line != nil && Date().timeIntervalSince(since) >= seconds
+        }
+        print("UI_TIMING \(what) \(Int(Date().timeIntervalSince(started))) s (\(stands ? "stood" : "did not stand")): \(shown ?? "no line")")
+        return stands
+    }
+
     /// The card's progress element (one element, B1): value "120 von 412 Fotos, fertig gegen
     /// 23:40, Schritt 4 von 6, …", as (step, done, total). Read from one snapshot: the element
     /// can go away between an `exists` and reading it, and that read failed test6 (run
@@ -2690,6 +2708,15 @@ final class AlbumistFlowUITests: XCTestCase {
         XCTAssertTrue(done, "The analysis did not finish after background and tabs")
         assertEveryPhotoAnalysed("after background and tabs")
         shot("63-analysis-done"); audit("analysis done")
+
+        // Z172 (PR #118, UI run 48951481847, job 150560017042, 12.12.2026): "Analyse fertig" stands on top of the page
+        // (`OverviewView.analysisOnTop`), and a run that saw changes in Photos is followed by a quick check of the app's
+        // own (`LibraryChangeWatcher.scheduleCatchUp`: 20 s after the run's end at the earliest, 3 s after "Analyse
+        // fertig" when the end took longer), whose card sits in the ring card further down. The tap on "Analyse fertig"
+        // came as that check began and landed where the line had just stood (201, 215): no sheet in 10 s, and the line
+        // read "Gerade eben geprüft" at the bottom of the page afterwards. So the line first stands unchanged for longer
+        // than that gap: a check of the app's own comes before and is waited out (not asserted: "Neu prüfen" is).
+        _ = analysisLineStands("analysis line unchanged before \"Neu prüfen\"", for: 24, timeout: 120)
 
         // "Neu prüfen" (in the sheet "Analyse" since wave 1) finds nothing new, and the sheet
         // says so once the check has ended.

@@ -73,6 +73,31 @@ final class DeviceConditionUITests: XCTestCase {
         launch(["-AlbumistUITestFastStart"] + extra)
     }
 
+    /// A launch right after photo access changed (test09), then its first screen: up to 120 s, as the tabs after a
+    /// relaunch (`loadedAfterRelaunch`), with the time from the launch request in the log. iOS ends the app when its
+    /// access changes, and the next launch was the slow one in the group's red runs: Z107 (PR #84, UI run
+    /// 46940175140, after the reset: the load stood 49 s at "finalize") and PR #118 (UI run 48946434811, job
+    /// 150543733968, 12.12.2026, after the denial): with the Mac's load at 340-530 the process started 12 s after the
+    /// request and its code 12 s later, the start's step after "derived-plans" took 28 s with 1 s of CPU, and the
+    /// screen was right (picture 17b) but came after the 20 s wait. How fast a start is stays the finding of
+    /// `loadedAfterRelaunch` (test03, Z12) and of the flows (`startsAfterPlan`, 15 s); here a first screen after over
+    /// 15 s is a `UI_FACT` with its picture, not a failure. False when it did not show: the caller fails with its text.
+    private func startShowing(_ element: XCUIElement, _ what: String, _ extra: [String] = []) -> Bool {
+        let asked = Date()
+        start(extra)
+        let launched = Date().timeIntervalSince(asked)
+        let shown = element.waitUntilExists(timeout: 120)
+        let seconds = Date().timeIntervalSince(asked)
+        print("UI_TIMING \(what) \(String(format: "%.1f", seconds)) s after the launch request "
+              + "(the launch returned after \(String(format: "%.1f", launched)) s, \(shown ? "shown" : "not shown"))")
+        if !shown || seconds > 15 {
+            let stillLoading = app.activityIndicators["Albumist wird geladen"].exists
+            print("UI_FACT slow first screen (\(what)): still loading \(stillLoading), state \(app.state.rawValue)")
+            shot("x-slow-" + what.replacingOccurrences(of: " ", with: "-"))
+        }
+        return shown
+    }
+
     private func button(_ text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
@@ -1225,8 +1250,7 @@ final class DeviceConditionUITests: XCTestCase {
         // Denied. After the introduction an app without access shows "Kein Zugriff auf deine
         // Fotos" (plugin review W4), not the introduction again: "Weiter" leads to the iOS question.
         app.resetAuthorizationStatus(for: .photos)
-        start()
-        let screen = askAgain.waitUntilExists(timeout: 20)
+        let screen = startShowing(askAgain, "no-access screen after access reset")
         print(screen ? "UI_STEP_OK no-access screen after access reset" : "UI_STEP_MISSING no-access screen after access reset")
         XCTAssertTrue(screen, "Resetting photo access did not bring the \"Kein Zugriff\" screen")
         // Watched for a second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1).
@@ -1244,8 +1268,7 @@ final class DeviceConditionUITests: XCTestCase {
             XCTAssertTrue(denied, "Denied photo access offers no way to the Settings app")
             XCTAssertTrue(anything("Kein Zugriff auf deine Fotos").exists, "Denied photo access is not explained")
             XCTAssertFalse(app.tabBars.firstMatch.exists, "The app went on without photo access")
-            start()
-            let still = toSettings.waitUntilExists(timeout: 20)
+            let still = startShowing(toSettings, "relaunch with denied access")
             XCTAssertEqual(app.state, .runningForeground, "The app does not start with denied access")
             print(still ? "UI_STEP_OK relaunch with denied access explained" : "UI_STEP_MISSING relaunch with denied access explained")
             XCTAssertTrue(still, "After a relaunch denied access is not explained")
@@ -1254,7 +1277,8 @@ final class DeviceConditionUITests: XCTestCase {
 
         // Limited (the real picker if the simulator lets the test drive it, else the switch)
         app.resetAuthorizationStatus(for: .photos)
-        start()
+        // Not asserted: the tap on "Weiter" in `grantOnNoAccessScreen` is.
+        _ = startShowing(askAgain, "no-access screen before limited access")
         var limited = false
         if grantOnNoAccessScreen(.limited) {
             limited = anything("Nur ausgewählte Fotos").waitUntilExists(timeout: 30)
@@ -1262,8 +1286,7 @@ final class DeviceConditionUITests: XCTestCase {
         print(limited ? "UI_STEP_OK limited access through the system question" : "UI_STEP_MISSING limited access through the system question")
         if !limited {
             restoreFullAccess()
-            start(["-AlbumistUITestLimitedAccess"])
-            limited = anything("Nur ausgewählte Fotos").waitUntilExists(timeout: 30)
+            limited = startShowing(anything("Nur ausgewählte Fotos"), "limited access through the switch", ["-AlbumistUITestLimitedAccess"])
             print("UI_FACT limited access through the switch: \(limited)")
         }
         // The overview with nothing of iOS over it (question or picker) before the screenshot;
@@ -1285,8 +1308,7 @@ final class DeviceConditionUITests: XCTestCase {
         // (the launch after it must not be ended by it, see grantFromHost).
         sleep(2)
         print("UI_FACT app state after access was taken away: \(app.state.rawValue)")
-        start(["-AlbumistUITestSlowAnalysis", "-AlbumistUITestLaunchAnalysis"])
-        let asks = askAgain.waitUntilExists(timeout: 20)
+        let asks = startShowing(askAgain, "asks for access again", ["-AlbumistUITestSlowAnalysis", "-AlbumistUITestLaunchAnalysis"])
         shot("19-access-revoked")
         print(asks ? "UI_STEP_OK asks for access again" : "UI_STEP_MISSING asks for access again")
         XCTAssertTrue(asks, "After access was taken away the app does not ask for it again")

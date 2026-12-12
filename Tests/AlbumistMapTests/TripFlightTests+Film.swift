@@ -191,7 +191,9 @@ extension TripFlightTests {
         #expect(flight.visits.count == 14)
         #expect(flight.visits.allSatisfy { abs($0.shrink - $0.full - 3.6) < 1e-9 })
         #expect(Self.legs(flight).allSatisfy { $0.duration <= 10 })
-        #expect(flight.duration < 200)
+        // Cruising (Fable's idea 2) within the camera limits of every film (`FilmPlanner.keepLimits`) the film takes
+        // 203 s (12.12.2026): main's film 193 s, the film demo's 193 s too, its cruises faster than the limits allow.
+        #expect(flight.duration < 210)
     }
 
     // MARK: Calm version

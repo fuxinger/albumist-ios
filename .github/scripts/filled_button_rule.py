@@ -111,6 +111,35 @@ TAKE_TURNS = {
         [("App/Albumist/Views/TripWorkshopView.swift", r"if done == nil, working == nil"),
          ("App/Albumist/Views/TripWorkshopView.swift", r"if let done \{\s*finished\(done\)")],
     )],
+    "FilmEndCard": [(
+        {"FilmEndCard.albumButton", "FilmEndCard.done"},
+        "\"Album ansehen\" shows only with its action (A97; film review 4.12.2026, Ä03), and then \"Fertig\" is "
+        "the bordered one (`showsAlbum`): the filled \"Fertig\" stands only without it",
+        [("App/Albumist/Map/World/Film/FilmTitles.swift", r"if album, let onAlbum \{ albumButton\(onAlbum\) \}"),
+         ("App/Albumist/Map/World/Film/FilmTitles.swift", r"private var showsAlbum: Bool \{ album && onAlbum != nil \}"),
+         ("App/Albumist/Map/World/Film/FilmTitles.swift", r"if showsAlbum \{\s*Button\(action: onClose\)")],
+    )],
+    "TripFlightView": [
+        ({"FilmEndCard.albumButton"},
+         "the film places the closing titles twice: a copy measured for Fable's idea 9 before the film is worked "
+         "out (`titlesTop`), which never shows (transparent, no taps, hidden from VoiceOver), and the closing titles "
+         "themselves (`FilmClosingTitles`): only they draw their buttons",
+         [("App/Albumist/Map/World/Film/TripFlightView.swift",
+           r"onAgain: \{\}, onBand: \{ titlesTop = \$0 \}\)\s*\.opacity\(0\)\s*\.allowsHitTesting\(false\)\s*"
+           r"\.accessibilityHidden\(true\)")]),
+        ({"FilmEndCard.done"},
+         "the film places the closing titles twice: a copy measured for Fable's idea 9 before the film is worked "
+         "out (`titlesTop`), which never shows (transparent, no taps, hidden from VoiceOver), and the closing titles "
+         "themselves (`FilmClosingTitles`): only they draw their buttons",
+         [("App/Albumist/Map/World/Film/TripFlightView.swift",
+           r"onAgain: \{\}, onBand: \{ titlesTop = \$0 \}\)\s*\.opacity\(0\)\s*\.allowsHitTesting\(false\)\s*"
+           r"\.accessibilityHidden\(true\)")]),
+        ({"FilmEndCard.albumButton", "FilmEndCard.done"},
+         "in the closing titles they take turns (TAKE_TURNS['FilmEndCard']); the copy that measures them never shows",
+         [("App/Albumist/Map/World/Film/TripFlightView.swift",
+           r"onAgain: \{\}, onBand: \{ titlesTop = \$0 \}\)\s*\.opacity\(0\)\s*\.allowsHitTesting\(false\)\s*"
+           r"\.accessibilityHidden\(true\)")]),
+    ],
     "OverviewView": [
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "

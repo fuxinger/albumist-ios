@@ -89,6 +89,12 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     /// The largest step of a growing or shrinking photo from one frame to the next, points: it follows its marker, so a
     /// marker the map moves late moves the photo at once.
     public var largestPhotoStep: Int?
+    /// Stops with two photos (Fable's idea 5: the rule should find a pair at 30 to 60 % of the stops), those whose second
+    /// photo came in time, and the app's memory at its largest while the film played, megabytes. Nil in a report from
+    /// before 3.12.2026.
+    public var pairs: Int?
+    public var pairsShown: Int?
+    public var memoryPeak: Int?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -116,6 +122,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         farthestLanding = 0
         landingsDrawing = 0
         largestPhotoStep = 0
+        pairs = 0
+        pairsShown = 0
     }
 
     private var lastFrame: Double?
@@ -130,6 +138,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case allowedRate, lowPowerAtStart, lowPowerAtEnd, warmthAtStart, warmthAtEnd, photosNoAnswer
         case loadingSeen, longestLoadingSeen, drawingSeen, longestDrawingSeen, loadFailures
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
+        case pairs, pairsShown, memoryPeak
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -242,6 +251,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 + "\(Self.seconds(longestDrawingSeen)) s); landings \(Self.count(landings)), off the middle \(Self.count(landingsOff)) "
                 + "(farthest \(Self.count(farthestLanding)) pt), map not all drawn \(Self.count(landingsDrawing)); "
                 + "photo moved at most \(Self.count(largestPhotoStep)) pt a frame",
+            "map film two photos at \(Self.count(pairs)) of \(stops) stops, shown \(Self.count(pairsShown)); "
+                + "memory at most \(Self.count(memoryPeak)) MB",
         ]
     }
 

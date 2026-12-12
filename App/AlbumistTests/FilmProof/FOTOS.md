@@ -1,0 +1,35 @@
+# Fotos der Film-Demo (3.12.2026)
+
+Freie Fotos öffentlicher Orte der Toskana von Wikimedia Commons, alle unter CC0 (gemeinfrei), höchstens 1600 Pixel
+lang. Nur für die Probe-Aufnahmen des Reisefilms; keine privaten Orte oder Fotos. Wo ein Foto keinen genauen Ort
+hat, steht es für einen Ort derselben Gegend.
+
+| Datei | Ort im Film | Titel bei Commons | Urheber | Lizenz | Quelle |
+|---|---|---|---|---|---|
+| montepulciano.jpg | Montepulciano | Montepulciano Toscana Italy City Landscape.jpg | Bischoff49 | CC0 | https://commons.wikimedia.org/wiki/File:Montepulciano_Toscana_Italy_City_Landscape.jpg |
+| san-quirico.jpg | San Quirico d'Orcia | Tuscan sunrise - Flickr - Salvatore Gerace.jpg | Salvatore Gerace | CC0 | https://commons.wikimedia.org/wiki/File:Tuscan_sunrise_-_Flickr_-_Salvatore_Gerace.jpg |
+| san-quirico-zypressen.jpg | San Quirico d'Orcia (Val d'Orcia nebenan) | Val d'orcia (Unsplash).jpg | Cristina Gottardi cristina_gottardi | CC0 | https://commons.wikimedia.org/wiki/File:Val_d%27orcia_(Unsplash).jpg |
+| montalcino.jpg | Montalcino (Val d'Orcia) | Fable Land (175900969).jpeg | Fabrizio Lunardi | CC0 | https://commons.wikimedia.org/wiki/File:Fable_Land_(175900969).jpeg |
+| montalcino-strasse.jpg | Montalcino (Val d'Orcia) | Val D Orcia In Autumn (179351679).jpeg | Fabrizio Lunardi | CC0 | https://commons.wikimedia.org/wiki/File:Val_D_Orcia_In_Autumn_(179351679).jpeg |
+| siena.jpg | Siena | Siena Cathedral 2014 01.jpg | Perituss | CC0 | https://commons.wikimedia.org/wiki/File:Siena_Cathedral_2014_01.jpg |
+| siena-dom.jpg | Siena | Siena Cathedral 2014 02.jpg | Perituss | CC0 | https://commons.wikimedia.org/wiki/File:Siena_Cathedral_2014_02.jpg |
+| san-gimignano.jpg | San Gimignano (Land) | Tuscan Landscape 2025.jpg | Der Robert | CC0 | https://commons.wikimedia.org/wiki/File:Tuscan_Landscape_2025.jpg |
+| florenz.jpg | Florenz | Florence sunset (Unsplash).jpg | Sebastian B sebastianb | CC0 | https://commons.wikimedia.org/wiki/File:Florence_sunset_(Unsplash).jpg |
+| florenz-ponte-vecchio.jpg | Florenz | Ponte Vecchio Arno Florence.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Ponte_Vecchio_Arno_Florence.jpg |
+| kopenhagen.jpg | Kopenhagen (Probe Zeitsprung) | Nyhavn facades Copenhagen Denmark.jpg | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Nyhavn_facades_Copenhagen_Denmark.jpg |
+| paris.jpg | Paris (Probe Zeitsprung) | Paris Seine Stretch (23901169067).jpg | Ali Sabbagh | CC0 | https://commons.wikimedia.org/wiki/File:Paris_Seine_Stretch_(23901169067).jpg |
+
+## Stadtfilm „Ein Tag in deinem Leben“ (Probe 1, 4.12.2026)
+
+Freie Fotos öffentlicher Orte in Lissabon von Wikimedia Commons (CC0 oder gemeinfrei), 900 Pixel lang, ohne
+Metadaten neu gespeichert. Ihre Uhrzeiten und Orte im Film sind Testdaten (`FilmProofTests.lisbonDay`), keine echten
+Aufnahmedaten.
+
+| Datei | Moment im Film (Testdaten) | Titel bei Commons | Urheber | Lizenz | Quelle |
+|---|---|---|---|---|---|
+| lissabon-morgen.jpg | erstes Foto, 8:40 | December 10, 2006, Lisbon 85.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_85.jpg |
+| lissabon-balkon.jpg | früher Moment, 9:25 | Portugal, Lisbon, Alfama District (52594301540).jpg | Lark Ascending | gemeinfrei | https://commons.wikimedia.org/wiki/File:Portugal,_Lisbon,_Alfama_District_(52594301540).jpg |
+| lissabon-bica.jpg | früher Moment, 10:05 | Tram in Lisbon (Unsplash).jpg | Robert Kalinagil/Gunnarson robgun | CC0 | https://commons.wikimedia.org/wiki/File:Tram_in_Lisbon_(Unsplash).jpg |
+| lissabon-tram.jpg | Hauptfoto, 13:05 | Lisbon, Portugal (Unsplash dRNT zPMZ6k).jpg | Luiz Felipe luiztrix | CC0 | https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_dRNT_zPMZ6k).jpg |
+| lissabon-abend.jpg | spätes Foto, 18:40 | December 10, 2006, Lisbon 90.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_90.jpg |
+| lissabon-gasse.jpg | zweites spätes Foto, 19:15 | December 10, 2006, Lisbon 83.jpg | Syced | CC0 | https://commons.wikimedia.org/wiki/File:December_10,_2006,_Lisbon_83.jpg |

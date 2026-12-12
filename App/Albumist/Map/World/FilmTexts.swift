@@ -38,17 +38,45 @@ enum FilmTexts {
         case .photos: count == 1 ? String(localized: "Foto") : String(localized: "Fotos")
         case .highest: String(localized: "höchster Punkt")
         case .countries: String(localized: "Länder")
+        // The way's unit under its number, as Fable's „1.240 km“ (miles where the iPhone measures in miles).
+        case .kilometers: Locale.current.measurementSystem == .us ? "mi" : "km"
         }
     }
 
     /// A number of the trip as it shows: "184", the highest point with its unit symbol ("2.518 m"; "8,261 ft" where the
     /// iPhone measures in feet), never broken between number and unit.
     static func factNumber(_ kind: FilmFacts.Kind, _ value: Int) -> String {
+        if kind == .kilometers, Locale.current.measurementSystem == .us { return Int((Double(value) / 1.609_344).rounded()).formatted() }
         guard kind == .highest else { return value.formatted() }
         if Locale.current.measurementSystem == .us {
             return Int((Double(value) / 0.3048).rounded()).formatted() + "\u{00A0}ft"
         }
         return value.formatted() + "\u{00A0}m"
+    }
+
+    /// Beginning A's line at the top of the paper (Fable's idea 7: „SEPTEMBER 2026 · 9 TAGE“): the trip's time, if the
+    /// name does not say it, and its days.
+    static func openingTop(when: String?, days: Int) -> String {
+        let count = factNumber(.days, days) + " " + factWord(.days, days)
+        guard let when, !when.isEmpty else { return count }
+        return when + " · " + count
+    }
+
+    /// „312 Fotos“ under the trip's name in beginning A.
+    static func photos(_ count: Int) -> String {
+        factNumber(.photos, count) + " " + factWord(.photos, count)
+    }
+
+    /// Beginning B's three lines, one after the other at the bottom (Fable: „Unten wechseln drei Zeilen im Takt: „9 Tage“,
+    /// „6 Orte“, „312 Fotos““).
+    static func midstLines(_ facts: FilmFacts) -> [String] {
+        [FilmFacts.Kind.days, .places, .photos].map { factNumber($0, facts.value($0)) + " " + factWord($0, facts.value($0)) }
+    }
+
+    /// Beginning A's personal line (Fable's idea 7: „Dein längster Tag: 87 Fotos“), when the trip's numbers give one
+    /// (`FilmFacts.busiestDay`). The count grouped like every count of photos (`photos(_:)`: „1.204 Fotos“).
+    static func personal(_ facts: FilmFacts) -> String? {
+        facts.busiestDay.map { String(localized: "Dein längster Tag: \(photos($0))") }
     }
 
     /// What VoiceOver says for the title card and the closing titles: "Toskana, September 2026, 6 Tage, 3 Orte, 184 Fotos".
@@ -61,6 +89,54 @@ enum FilmTexts {
             parts.append(kind == .highest ? "\(word) \(number)" : "\(number) \(word)")
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// The line in a time jump's veil (Fable's idea 3: „Zwei Tage später · 900 km“): when the next stop comes after the
+    /// one the camera leaves, and how far it lies; the distance alone without days.
+    static func jump(days: Int?, meters: Double) -> String {
+        let distance = jumpDistance(meters)
+        guard let days, days >= 0 else { return distance }
+        let when: String
+        switch days {
+        case 0: when = String(localized: "Am selben Tag")
+        case 1: when = String(localized: "Am nächsten Tag")
+        default:
+            // „Zwei Tage später“ up to twelve, then figures, in the language the app shows.
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .spellOut
+            formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "de")
+            let word = days <= 12 ? formatter.string(from: NSNumber(value: days)) ?? days.formatted() : days.formatted()
+            when = String(localized: "\(word) Tage später")
+        }
+        return when.prefix(1).uppercased() + when.dropFirst() + " · " + distance
+    }
+
+    /// The small line in a flight (Fable's idea 8: „Im Flug steht unten klein „Am nächsten Morgen · 84 km““, at most six
+    /// words; version 2 „Reisemagazin“: „Tag 3 · 84 km“): the next stop's day when it comes the next day, the days between
+    /// from two on („Zwei Tage später · 32 km“), the way alone on the same day or without days („14 km weiter“).
+    static func leg(days: Int?, day: Int?, meters: Double) -> String {
+        let distance = jumpDistance(meters)
+        guard let days, days > 0 else { return String(localized: "\(distance) weiter") }
+        if days == 1, let day { return String(localized: "Tag \(day)") + " · " + distance }
+        return jump(days: days, meters: meters)
+    }
+
+    /// The line at the film's high point (Fable's version 2, Ort 4: „eine Zeile „Hier hast du die meisten Fotos
+    /// gemacht““), the stop with the most photos (Fable's idea 56).
+    static var mostPhotos: String { String(localized: "Hier hast du die meisten Fotos gemacht") }
+
+    /// The words under a side place's postcard (film review 4.12.2026, probe „Streiflicht“: „Montalcino · Tag 3“): the
+    /// place and its day of the trip, the place alone without one.
+    static func postcard(place: String, day: Int?) -> String {
+        day.map { place + " · " + String(localized: "Tag \($0)") } ?? place
+    }
+
+    /// „310 km“, from 100 on to ten (miles where the iPhone measures in miles), never broken between number and unit.
+    static func jumpDistance(_ meters: Double) -> String {
+        let miles = Locale.current.measurementSystem == .us
+        let value = miles ? meters / 1_609.344 : meters / 1_000
+        let rounded = value >= 100 ? (value / 10).rounded() * 10 : max(value.rounded(), 1)
+        return Int(rounded).formatted() + (miles ? "\u{00A0}mi" : "\u{00A0}km")
     }
 
     /// What each stop's photo says in the film: the place and its day.

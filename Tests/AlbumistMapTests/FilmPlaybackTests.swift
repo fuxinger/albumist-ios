@@ -197,4 +197,68 @@ struct FilmPlaybackTests {
         }
         #expect(playback.loaded == 1)
     }
+
+    /// Beginning A played until the paper has gone (`playPaper`).
+    struct PaperRun {
+        var playback: FilmPlayback
+        /// The screen's time the paper's line got its place (nil: never), and the film's time then.
+        var placed: Double?
+        var placedAt: Double?
+        /// The screen's time the film started.
+        var started: Double?
+        /// The views the map showed before the line had its place, and how many it visited under the paper.
+        var before = Set<FilmCamera>()
+        var visited = 0
+    }
+
+    /// Plays beginning A until the paper has gone, the app's way (`FilmPlayer.tick`): the paper's line has its place
+    /// once the map has drawn the paper's camera and its markers stood `FilmLight.settle` (0.6 s) on that picture, two
+    /// frames in a row (`FilmMap.placePaper`); the film may start then (`FilmTimeline.longestReady`).
+    static func playPaper(drawSeconds: Double) throws -> PaperRun {
+        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature)
+        let paperView = try #require(flight.preloads.first?.views.first)
+        var run = PaperRun(playback: FilmPlayback(flight))
+        var map = SlowMap(seconds: drawSeconds)
+        map.show(flight.camera(at: flight.start), at: 0)
+        var now = 0.0, settledFrames = 0
+        var cameras: [FilmCamera] = []
+        while run.playback.time < TripFlight.paperFade && now < 60 {
+            if run.placed == nil {
+                let settled = map.camera == paperView && map.drawn(at: now - 0.6)
+                settledFrames = settled ? settledFrames + 1 : 0
+                if settledFrames >= 2 { (run.placed, run.placedAt) = (now, run.playback.time) }
+            }
+            let frame = run.playback.frame(at: now, drawn: map.drawn(at: now), ready: run.placed != nil)
+            if run.started == nil, run.playback.isWarm { run.started = now }
+            if run.placed == nil { run.before.insert(frame.camera) }
+            if run.playback.isVisiting, cameras.last != frame.camera { cameras.append(frame.camera) }
+            map.show(frame.camera, at: now)
+            now += 1.0 / 60
+        }
+        run.visited = cameras.count
+        return run
+    }
+
+    @Test("Beginning A starts once the paper's line has its place on the drawn map, at most two seconds after its first frame")
+    func paperWaitsForItsPlace() throws {
+        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature)
+        let paperView = try #require(flight.preloads.first?.views.first)
+        #expect(flight.preloads.first?.start == flight.start && flight.preloads.first?.views.last == paperView)
+        // The map draws the paper's camera in 0.2 s, its markers stand 0.6 s: the line has its place before the light
+        // draws, the film starts with it, and no other view showed before (Mac run 47211920293: placed from the map's
+        // first picture, the line moved 6.7 points while the light drew it).
+        let quick = try Self.playPaper(drawSeconds: 0.2)
+        let placed = try #require(quick.placed), started = try #require(quick.started)
+        #expect(quick.placedAt == flight.start)
+        #expect(placed >= 0.8 && placed < 0.9 && started >= placed && started - placed < 0.05)
+        #expect(quick.before == [paperView])
+        // Then the hidden map visits the descent's views as before and is back on the paper's camera as the paper goes.
+        #expect(quick.visited >= 3 && quick.playback.preloader.drawn >= 2)
+        // A map that never draws: the film starts after `FilmTimeline.longestReady` all the same, the paper with its
+        // time alone meanwhile, and the hidden map visits the rest.
+        let never = try Self.playPaper(drawSeconds: 100)
+        let late = try #require(never.started)
+        #expect(never.placed == nil && never.visited >= 2)
+        #expect(late >= FilmTimeline.longestReady && late < FilmTimeline.longestReady + 0.05)
+    }
 }

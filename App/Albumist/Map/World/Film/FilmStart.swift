@@ -16,12 +16,99 @@ struct FilmRequest: Identifiable {
     /// Home of the trip's time, rounded (`MapTrip.home`): the film starts and ends there when it is near enough.
     let home: GeoCoordinate?
     let captions: [FilmPlayer.Caption]
+    /// Each stop's day of the trip („Tag 3“), for the line in a time jump's veil („Zwei Tage später“, `FilmTexts.jump`).
+    let days: [Int?]
     /// Each stop's best photos, best first (`TripPhotos.best`): the next when Photos no longer has one on the iPhone.
     let photos: [[AssetID]]
     /// Photos given instead of the library's (the Mac proof).
     var given: [UIImage?]?
     /// The trip as the free films count it (`FilmStart`, E30-21); nil in the Mac proof and the screen images.
     let free: FreeFilm?
+    /// How each photo comes out of its place (Fable's idea 4, `PhotoBloom`): Build 58's until Fuchs picks a version.
+    var bloom: PhotoBloom = .build58
+    /// The stops that show two photos (Fable's idea 5, `PhotoPair`), each one's second photo, and the second photos
+    /// given instead of the library's (the Mac proof), by stop.
+    var pairs: [Int: PhotoPair] = [:]
+    var seconds: [Int: AssetID] = [:]
+    var givenSeconds: [Int: UIImage] = [:]
+    /// How the film begins (`FilmOpening`): the title card until Fuchs picks Fable's beginning A (idea 7).
+    var opening: FilmOpening = .titleCard
+    /// How it ends (`FilmEnding`): Build 58's closing titles until Fuchs picks Fable's idea 9.
+    var ending: FilmEnding = .closingTitles
+    /// Fable's version 2 „Reisemagazin“ beyond its beginning: a small line in each flight (idea 8, `TripFlight.legLine`),
+    /// and the high point at the stop with the most photos (idea 56, `TripFlight.highlight`). Off until Fuchs picks
+    /// version 2; the Mac proof sets the high point by hand.
+    var legLines = false
+    var highlight: Int?
+    /// And the line's glow in the tone of the photo it goes to („die Linie nimmt den Farbton des nächsten Fotos an“), and
+    /// at the end the photos in a row above the closing titles, the last one bright behind them.
+    var lineTones = false
+    var lineupPhotos = false
+    /// And at the first stop the photo stands whole over its soft tone before it fills the screen („das Foto steht erst
+    /// ganz auf seinem Farbton, dann füllt es das Bild“, `TripFlight.wholeFirst`).
+    var wholeFirst: Int?
+    /// Fuchs 4.12.2026, 12:43: beginning A draws slower and more brightly, and the camera rides a light from the trip's
+    /// name down to the first stop („Quasi auf dem Lichtblitz hin zur ersten Station“, `TripFlight.ride`). Only the Mac
+    /// proof sets it until Fuchs picks it.
+    var ride = false
+    /// Film review 4.12.2026, probe „Streiflicht“: the side places the camera passes without landing, each with a
+    /// postcard beside the line (`TripFlight.passing`, the rule `TripFlight.sidePlaces`). Only the Mac proof sets
+    /// them until Fuchs picks the idea.
+    var passing: Set<Int> = []
+    /// Film review 4.12.2026, probe „Gesamtfilm“: the reviewers' ideas in one film (`TripFlight.combined`): it opens on
+    /// the first place's photo, the light rides round the route to it, the line's tone changes only under photos, the
+    /// row at the end fades in in the trip's order. Only the Mac proof sets it.
+    var combined = false
+    /// The stop where the trip's longest day was (`FilmFacts.busiestDay`): the combined film says „Dein längster Tag“ in
+    /// its caption, at the high point only (test data in the Mac proof).
+    var busiestStop: Int?
+    /// The combined film's beginning (`FilmBeginning`): the short beginnings Fuchs compares (decision 3).
+    var beginning: FilmBeginning = .photoAndRide
+
+    /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
+    func jumpWords(_ flight: TripFlight) -> [String] {
+        flight.jumps.map { FilmTexts.jump(days: gap(from: $0.from, to: $0.to), meters: $0.meters) }
+    }
+
+    /// The line in each flight (`FilmTexts.leg`), by the stop the flight leaves; none without lines.
+    func legWords(_ flight: TripFlight) -> [String] {
+        guard flight.legLines else { return [] }
+        return flight.stops.indices.dropLast().map { from in
+            let day = days.indices.contains(from + 1) ? days[from + 1] : nil
+            return FilmTexts.leg(days: gap(from: from, to: from + 1), day: day,
+                                 meters: GeoMath.distance(flight.stops[from].coordinate, flight.stops[from + 1].coordinate))
+        }
+    }
+
+    /// The words under each side place's postcard (`FilmTexts.postcard`), by stop: the place and its day.
+    func postcardWords(_ flight: TripFlight) -> [String] {
+        flight.stops.indices.map { stop in
+            let place = captions.indices.contains(stop) ? captions[stop].place : ""
+            return FilmTexts.postcard(place: place, day: days.indices.contains(stop) ? days[stop] : nil)
+        }
+    }
+
+    /// The captions as the film shows them: at the high point the line „Hier hast du die meisten Fotos gemacht“ instead
+    /// of the day (Fable's version 2, Ort 4).
+    func shownCaptions(_ flight: TripFlight) -> [FilmPlayer.Caption] {
+        guard let high = flight.highlight, captions.indices.contains(high) else { return captions }
+        var shown = captions
+        guard flight.combined else {
+            shown[high].detail = FilmTexts.mostPhotos
+            return shown
+        }
+        // The combined film (film review 4.12.2026): the line about the photos, and the longest day as a second line only
+        // where it was („war hier der längste Tag: „Dein längster Tag: 87 Fotos“ als zweite Zeile“).
+        shown[high].detail = ""
+        shown[high].note = [FilmTexts.mostPhotos] + (busiestStop == high ? [FilmTexts.personal(facts)].compactMap { $0 } : [])
+        return shown
+    }
+
+    /// The days from one stop to another (`days`), nil where a stop's day is not known.
+    private func gap(from: Int, to: Int) -> Int? {
+        guard days.indices.contains(from), days.indices.contains(to), let first = days[from], let last = days[to] else { return nil }
+        return last - first
+    }
 
     init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?) {
         self.free = free
@@ -32,13 +119,22 @@ struct FilmRequest: Identifiable {
         stops = TripFlight.stops(of: film, geometry: trip.geometry)
         home = trip.home?.coordinate
         captions = FilmTexts.captions(trip, film)
+        days = film.stations.map { $0.dayNumber(in: trip.geometry) }
         self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
+        // Two photos at a stop (Fable's idea 5): only at the main stops, the best photo really different from the first.
+        let best = self.photos
+        let stations = photos.pairStations(places: film.stations.map(\.placeIndices), best: best)
+        for (stop, second) in PhotoPair.choose(stations).enumerated() {
+            guard let second, let first = stations[stop].looks.first ?? nil, let other = stations[stop].looks[second] else { continue }
+            pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
+            seconds[stop] = best[stop][second]
+        }
     }
 
     #if DEBUG
     /// The Mac proof's film and the screen images' cards (`ScreenImageTests`), with photos given; not in the release build.
     init(title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?, captions: [FilmPlayer.Caption],
-         given: [UIImage?]) {
+         given: [UIImage?], days: [Int?] = []) {
         free = nil
         tripID = nil
         self.title = title
@@ -47,6 +143,7 @@ struct FilmRequest: Identifiable {
         self.stops = stops
         self.home = home
         self.captions = captions
+        self.days = days
         photos = Array(repeating: [], count: stops.count)
         self.given = given
     }

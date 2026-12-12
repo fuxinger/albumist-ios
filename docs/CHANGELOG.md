@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 12.12. Neuer Reise-Film hinter einem versteckten Schalter, nur für Fuchs (E30-42): Hält man in den Einstellungen
+  die Zeile „Version“ 3 Sekunden, erscheint „Reisefilm (Test)“ mit „Neuer Film“ und der Karte (gezeichnet oder
+  Satellit); gespeichert nur auf dem iPhone. Der neue Film ist der Gesamtfilm der Filmprüfung vom 4.12., aus den
+  Daten der eigenen Reise geführt: alle Orte ohne die Grenze von 14, höchstens sechs Landungen und vier Streiflichter,
+  ein Höhepunkt nur mit klarem Vorsprung, zwei Fotos nur, wenn beide gut sind, persönliche Zeilen nur, wo sie
+  stimmen. Der bisherige Film bleibt für alle genau wie in main, mit „Bewegung reduzieren“ spielt auch der neue Film
+  die ruhige Fassung von heute. Der Diagnosebericht nennt beim neuen Film Fassung, Karte, Fotopaare und die
+  Speicherspitze, nur Wörter und Zahlen.
 - 12.12. Reisefilm ohne Bildschirmfotos und Dokumente (A70, Fuchs 4.12.2026, E30-42): Der Film und die
   Fotogeschichte zeigen von selbst nur gewöhnliche Fotos, danach Fotos, die die Analyse noch nicht angesehen hat; nie
   einen Screenshot oder ein Dokument, auch keinen harmlosen, auch nicht an einem Ort ohne anderes Foto (dort kommt

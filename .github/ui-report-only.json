@@ -11,6 +11,28 @@
       "finding": "Z12 (zweimal an derselben Stelle, dem Laden nach dem Neustart: 29.11. rund 80 s, 9.12. 23 s bis zu den Tabs, davon 45 s im Ladeschritt „derived“ (refreshDerived) bei freiem Hauptthread, während die Lastproben des Macs fast 6 min aussetzten; dieselbe App lud am 9.12. um 08:19 in 1,9 s; die Meldung nennt seitdem keine Sekunden; der Bau-Strang forscht weiter, welches await wartet)",
       "evidence": "PR #39 Lauf 46194213066 Job 141145919700 (29.11.2026) und PR #103 Lauf 48290667486 Job 148277308090 (9.12.2026); grün mit derselben App: PR #103 Lauf 48255206604 Job 148140289695",
       "since": "2026-12-09 Datenschutz (Regel 29.11., Bau-Strang informiert)"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [1]",
+      "jobs": [
+        148030138477,
+        150786918969
+      ],
+      "finding": "Z179 (Flick in der Foto-Ansicht ohne Seitenwechsel, zweimal seit dem Fix von Z38 am 2.12.: 9.12. Flick 1, 12.12. Flick 2; beide Male kam der Wisch in der App an (Marke „viewer gesture pull asked to begin“ bei -93,0 bzw. -3,0, abgelehnt, weil seitwärts), die Seite wechselte nicht; Mac-Last hoch, kein Stau des Hauptthreads der App; die Foto-Ansicht ist in #120 nicht geändert; der Bau-Strang forscht weiter)",
+      "evidence": "PR #102 Lauf 48223517959 Job 148030138477 (9.12.2026, Flick 1: XCTests Wisch kehrte nach 2,86 s zurück, die App sah ihn erst bei +2,48 s mit -93,0) und PR #120 Lauf 49021404304 Versuch 2 Job 150786918969 (12.12.2026, Flick 2: XCTests Wisch nach 0,80 s zurück, die App sah ihn bei +0,37 s mit -3,0, kein Seitenwechsel; Flick 1, 3 und 4 je nach 1,1 bis 1,3 s; Mac-Last Median 320, höchstens 569)",
+      "since": "2026-12-12 Film (Regel 29.11., Bau-Strang informiert)"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+      "failure": "XCTAssertTrue failed - 1 of 4 flick swipes in the photo viewer did not go to the next photo: [2]",
+      "jobs": [
+        148030138477,
+        150786918969
+      ],
+      "finding": "Z179 (Flick in der Foto-Ansicht ohne Seitenwechsel, zweimal seit dem Fix von Z38 am 2.12.: 9.12. Flick 1, 12.12. Flick 2; beide Male kam der Wisch in der App an (Marke „viewer gesture pull asked to begin“ bei -93,0 bzw. -3,0, abgelehnt, weil seitwärts), die Seite wechselte nicht; Mac-Last hoch, kein Stau des Hauptthreads der App; die Foto-Ansicht ist in #120 nicht geändert; der Bau-Strang forscht weiter)",
+      "evidence": "PR #102 Lauf 48223517959 Job 148030138477 (9.12.2026, Flick 1: XCTests Wisch kehrte nach 2,86 s zurück, die App sah ihn erst bei +2,48 s mit -93,0) und PR #120 Lauf 49021404304 Versuch 2 Job 150786918969 (12.12.2026, Flick 2: XCTests Wisch nach 0,80 s zurück, die App sah ihn bei +0,37 s mit -3,0, kein Seitenwechsel; Flick 1, 3 und 4 je nach 1,1 bis 1,3 s; Mac-Last Median 320, höchstens 569)",
+      "since": "2026-12-12 Film (Regel 29.11., Bau-Strang informiert)"
     }
   ]
 }

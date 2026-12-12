@@ -1712,6 +1712,47 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
   Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der Härtetest (rund 45
   Minuten nach CI), nicht die UI-Tests; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.
 
+### Versteckte Schalter nur für Fuchs: nie in einem Build für Tester (E30-42; Prüfung seit 12.12.2026)
+
+Fuchs' Entscheidung E30-42 (4.12.2026): ein Build nur für ihn, in dem der neue Reisefilm hinter einem versteckten
+Schalter steckt; Tester sehen ihn nie. Der Schalter steckt im Code jedes Builds (Einstellungen, Zeile „Version“ 3 s
+halten, dann erscheint „Reisefilm (Test)“). Nur für Fuchs bauen das kleine, das schnelle und das vierte Tor (`small`,
+`fast`, `owner`; App Store Connect hält ihre Builds bei den internen Testern, `testFlightInternalTestingOnly`). Das große
+Tor baut für Tester und den App Store; dort widerspräche ein versteckter Schalter auch Apples Prüfregel 2.3.1 (keine
+versteckten Funktionen). Gefunden in der Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen
+Tor.
+
+- **Die Liste**: `.github/hidden-switches.json` nennt jeden versteckten Schalter nur für Fuchs einmal: Name,
+  Entscheidung, Datum, was er tut, wann und wie er geht, und seine Merkmale im Quelltext (je Datei die Texte, an denen
+  die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
+- **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
+  Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
+  Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,
+  den Grund und was zu tun ist: den Schalter entfernen, sobald Fuchs über den Film entschieden hat; bis dahin baut ein
+  Build für Fuchs mit `small`, `fast` oder `owner`. Diese drei laufen weiter und nennen den Schalter in einem Hinweis.
+  Ein unbekanntes Tor zählt wie das große.
+- **Entfernt**: Ist kein Merkmal mehr da, geht das große Tor von selbst durch. Eine Warnung bittet dann, den Eintrag zu
+  löschen, und die Skript-Tests in CI bleiben rot, bis er gelöscht ist (`test_hidden_switches.py`, „the list fits the
+  code“).
+- **Keine stille Lücke**: Fehlt nur ein Teil der Merkmale (umbenannt oder verschoben), zählt der Schalter weiter als in
+  der App: Das große Tor bricht ab und nennt die fehlenden Merkmale, die drei anderen warnen, und die Skript-Tests des
+  Pull Requests, der umbenennt, werden rot. Fehlt die Liste, ist sie kaputt oder kann git eine Datei nicht lesen, bricht
+  das große Tor ebenso ab (die anderen warnen). Solange der Filmschalter in der App steckt, verlangt ein Test seinen
+  Eintrag: Wer den Eintrag löscht statt des Schalters, sieht rot.
+- Der Job „Upload setup“ checkt dafür auch `App/Albumist` aus (Sparse-Checkout); Merkmale stehen nur in Dateien, die er
+  auscheckt (geprüft).
+- Ein Abbruch hier ist ein rotes „Upload setup“ wie beim schnellen Tor: kein Test lief, der Tagesbuild zählt den Lauf
+  nicht als getestet (`daily_build.py`, Bedingung 4), und nach einem „Re-run“ lädt der Lauf nie hoch (der Schritt ist
+  für `earlier_attempts.py` keine Technik). Nach der Korrektur startet ein neuer Lauf.
+- Kein Ablauf startet das große Tor von selbst: `daily-build.yml` startet nur `small`, die Uhr (`conductor.py`) nur die
+  Nachtläufe, den Tagesbuild und die Kennzahl, und `ui-requeue.yml` startet nur Jobs ohne Mac neu (ein Abbruch hier lief
+  auf Linux). Wer TestFlight von Hand ohne Wahl des Tors startet, bekommt `big` (Vorgabe) und den Abbruch, solange der
+  Schalter in der App steckt.
+- Tests: `test_hidden_switches.py` (17 Tests): grüner und roter Fall je Tor an den echten Dateien der App, der Schalter
+  entfernt, ein Merkmal umbenannt, fehlende und kaputte Liste, git ohne Antwort; die Zeilen des Schritts in einem
+  Repository aus den echten Dateien; kein Mac nach einem Abbruch; die drei Tore nur für Fuchs sind genau die, deren Export
+  `testFlightInternalTestingOnly` setzt; der Stand des Repos.
+
 ## Kandidaten-Stopp: nach dem Release-Kandidaten nur Fehlerkorrekturen (Fuchs 1.12.2026, E30-15)
 
 Der **Release-Kandidat** ist der Build des großen Tors, der eingereicht werden soll; wann es so weit ist, sagt Fuchs.

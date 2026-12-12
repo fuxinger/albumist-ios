@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "Hidden switches only for the owner (Fuchs): each goes into his own builds only, never into a build for testers or the App Store.",
+    "Read by .github/scripts/hidden_switches.py in the first job of testflight.yml (\"Upload setup\"), before any Mac: the gate big",
+    "(testers and the App Store; App Review Guideline 2.3.1: no hidden features) stops while the app holds one; the gates small,",
+    "fast and owner (internal testers only) go on and name it. One entry per switch: name (as the app shows it), decision, date",
+    "(YYYY-MM-DD), what (where it hides and what it does), remove (when and how it goes) and marks: {file: [texts]}, texts of the",
+    "app's code by which the check finds the switch (plain text, anywhere in the file as committed). Every mark found: the switch is",
+    "in the app. None found: it was removed; the gate big passes by itself, and its entry is deleted (the unit tests ask for it).",
+    "Some found: a mark was renamed or moved; the switch counts as in the app until its marks fit the code again. No switch at all:",
+    "\"switches\": []. Marks only in files the job checks out (App/Albumist; test_hidden_switches.py checks it)."
+  ],
+  "switches": [
+    {
+      "name": "Reisefilm (Test)",
+      "decision": "E30-42",
+      "date": "2026-12-04",
+      "what": "Settings, row „Version“ held 3 s: the section „Reisefilm (Test)“ shows; its switch „Neuer Film“ plays the new film on every trip.",
+      "remove": "Remove it once Fuchs has decided on the new film: FilmSwitchSection.swift, FilmSwitchStore.swift, its lines in SettingsView.swift, its tests.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": [".modifier(FilmSwitchHold())", "FilmSwitchSection()"],
+        "App/Albumist/Views/FilmSwitchSection.swift": [
+          "Section(\"Reisefilm (Test)\")",
+          ".onLongPressGesture(minimumDuration: FilmSwitchSection.holdSeconds)"
+        ],
+        "App/Albumist/Model/FilmSwitchStore.swift": ["final class FilmSwitchStore"]
+      }
+    }
+  ]
+}

@@ -138,8 +138,8 @@ final class FilmPlayer {
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
     /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`). `asked`: the film
-    /// the switch asked for (E30-42; with Reduce Motion the new film plays today's calm version, `flight.edition`), and
-    /// `mapLook` the map it plays on: the report names both for the new film only.
+    /// the switch asked for (E30-42), and `mapLook` the map it plays on: where the switch asked for the new film, the
+    /// report names the film that plays (`flight.edition`: with Reduce Motion today's calm version) and that map.
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
          legWords: [String] = [], postcardWords: [String] = [], postcardLines: [[String]] = [], pictures: FilmPictures, size: CGSize,
          titleSince: Double, asked: FilmEdition = .today, mapLook: FilmMapLook = .satellite) {
@@ -156,10 +156,11 @@ final class FilmPlayer {
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
         playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
-        // The new film only: which film and map (today's film's report stays as main's).
+        // The new film's switch only: which film really plays and on which map (second check of #120, K4: with Reduce
+        // Motion today's calm version, never „journey“); today's film's report stays as main's.
         newFilm = asked == .journey
         if asked == .journey {
-            measurement.edition = asked
+            measurement.edition = flight.edition
             measurement.mapLook = mapLook
         }
         // Both slow the screen down: the report names them (second check 2.12.2026, M1).

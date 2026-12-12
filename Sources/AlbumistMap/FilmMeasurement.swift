@@ -89,10 +89,11 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     /// The largest step of a growing or shrinking photo from one frame to the next, points: it follows its marker, so a
     /// marker the map moves late moves the photo at once.
     public var largestPhotoStep: Int?
-    /// The new film behind the hidden switch (E30-42): which film played and on which map; nil for today's film, whose
-    /// report stays as it was. Only for the new film: its stops with two photos (Fable's idea 5: the rule should find a
-    /// pair at 30 to 60 % of the stops), those whose second photo came in time, and the app's memory at its largest while
-    /// it played, megabytes. Counts only, never a place, a name, a photo or a coordinate.
+    /// The new film behind the hidden switch (E30-42): which film played (with Reduce Motion today's calm version, second
+    /// check of #120, K4) and on which map; nil where the switch did not ask for it, today's film, whose report stays as
+    /// it was. Only then: its stops with two photos (Fable's idea 5: the rule should find a pair at 30 to 60 % of the
+    /// stops), those whose second photo came in time, and the app's memory at its largest while it played, megabytes.
+    /// Counts only, never a place, a name, a photo or a coordinate.
     public var edition: FilmEdition?
     public var mapLook: FilmMapLook?
     public var pairs: Int?
@@ -253,8 +254,9 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 + "(farthest \(Self.count(farthestLanding)) pt), map not all drawn \(Self.count(landingsDrawing)); "
                 + "photo moved at most \(Self.count(largestPhotoStep)) pt a frame",
         ]
-        // The new film only (E30-42): no line for today's film, whose report stays as it was.
-        if let edition, edition != .today {
+        // The new film's switch only (E30-42): no line for today's film, whose report stays as it was; the film that
+        // played, today's calm version too.
+        if let edition {
             lines.append("map film edition \(edition.rawValue), map \(mapLook?.rawValue ?? "-"); two photos at \(Self.count(pairs)) of "
                          + "\(stops) stops, shown \(Self.count(pairsShown)); memory at most \(Self.count(memoryPeak)) MB")
         }

@@ -43,7 +43,7 @@ struct FilmEditionTests {
         #expect(TripFlight(stops: stops, home: TripFlightTests.home, edition: .journey).duration < 210)
     }
 
-    @Test("Today's report stays main's, also in what it stores; the new film names itself and its map, with counts only")
+    @Test("Today's report stays main's, also in what it stores; the new film's switch names the film that played, with counts only")
     func report() throws {
         let measured = FilmMeasurement(stops: 3, calm: false, length: 48.46)
         let stored = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(measured)) as? [String: Any])
@@ -59,9 +59,18 @@ struct FilmEditionTests {
         #expect(journey.lines.last == "map film edition journey, map drawn; two photos at 2 of 3 stops, shown 1; memory at most 412 MB")
         let back = try JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(journey))
         #expect(back.lines == journey.lines && back.edition == .journey && back.mapLook == .drawn)
-        // Today's film named by hand still adds nothing.
-        var today = measured
-        today.edition = .today
-        #expect(today.lines == measured.lines)
+        // The switch on, but Reduce Motion plays today's calm version on the satellite map: the report names it, never
+        // „journey“ (second check of #120, K4), with the same fields.
+        var calm = measured
+        calm.edition = .today
+        calm.mapLook = .satellite
+        calm.pairs = 0
+        calm.pairsShown = 0
+        calm.memoryPeak = 380
+        #expect(calm.lines.count == measured.lines.count + 1)
+        #expect(calm.lines.last == "map film edition today, map satellite; two photos at 0 of 3 stops, shown 0; memory at most 380 MB")
+        let fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(calm)) as? [String: Any])
+        let journeyFields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(journey)) as? [String: Any])
+        #expect(Set(fields.keys) == Set(journeyFields.keys))
     }
 }

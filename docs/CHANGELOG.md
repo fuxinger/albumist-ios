@@ -9,8 +9,9 @@
   mit klarem Vorsprung, zwei Fotos nur, wenn beide gut sind, persönliche Zeilen nur, wo sie stimmen. Die Zeile im Flug
   nennt den Weg, wie die Linie ihn zeigt, auch durch die Orte dazwischen. Unter den Postkarten steht der Ort in einer
   Zeile und sein Tag darunter, lange genug zum Lesen. Der bisherige Film bleibt für alle genau wie in main, mit
-  „Bewegung reduzieren“ spielt auch der neue Film die ruhige Fassung von heute. Der Diagnosebericht nennt beim neuen
-  Film Fassung, Karte, Fotopaare und die Speicherspitze, nur Wörter und Zahlen.
+  „Bewegung reduzieren“ spielt auch der neue Film die ruhige Fassung von heute. Der Diagnosebericht nennt beim
+  eingeschalteten neuen Film die Fassung, die wirklich spielt (mit „Bewegung reduzieren“ die ruhige von heute), die
+  Karte, Fotopaare und die Speicherspitze, nur Wörter und Zahlen.
 - 12.12. Reisefilm ohne Bildschirmfotos und Dokumente (A70, Fuchs 4.12.2026, E30-42): Der Film und die
   Fotogeschichte zeigen von selbst nur gewöhnliche Fotos, danach Fotos, die die Analyse noch nicht angesehen hat; nie
   einen Screenshot oder ein Dokument, auch keinen harmlosen, auch nicht an einem Ort ohne anderes Foto (dort kommt

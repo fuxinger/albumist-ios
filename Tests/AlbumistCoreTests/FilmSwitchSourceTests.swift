@@ -55,8 +55,8 @@ struct FilmSwitchSourceTests {
     }
 
     /// Which film is worked out: the request's, but with Reduce Motion always today's calm version (the new film has none
-    /// of its own); the light line's markers, the photos' tones and the postcards only in the new film; the report names
-    /// the film that was asked for and the map it played on.
+    /// of its own); the light line's markers, the photos' tones and the postcards only in the new film; where the switch
+    /// asked for the new film, the report names the film that played and its map (`todaysFramesAndReportAreMains`).
     @Test func theFilmIsWorkedOutAsItsEdition() throws {
         let view = try Self.code(Self.film + "TripFlightView.swift")
         #expect(view.contains("private var edition: FilmEdition { reduceMotion ? .today : request.edition }"))
@@ -175,9 +175,11 @@ struct FilmSwitchSourceTests {
         for part in ["lineup.update(", "showLines(", "paperGlide.route(", "speakJump(", "speakLeg(", "showPostcard(", "showApproach("] {
             #expect(journey.contains(part), "\(part)")
         }
-        // The diagnostic report: the new film's fields only when it was asked for (`FilmMeasurement`, counts only).
+        // The diagnostic report: the new film's fields only when it was asked for (`FilmMeasurement`, counts only), naming
+        // the film that plays: with Reduce Motion today's calm version (second check of #120, K4).
         let made = Self.squeezed(try #require(AppSource.body(of: "init(title: String, when: String, facts: FilmFacts", in: player)))
-        #expect(made.contains("newFilm=asked==.journeyifasked==.journey{measurement.edition=askedmeasurement.mapLook=mapLook}"))
+        #expect(made.contains("newFilm=asked==.journeyifasked==.journey{measurement.edition=flight.editionmeasurement.mapLook=mapLook}"))
+        #expect(!made.contains("measurement.edition=asked"))
         let record = Self.squeezed(player)
         #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
     }

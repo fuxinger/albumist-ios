@@ -40,25 +40,25 @@ struct TripFlightJumpTests {
 
     @Test("Only legs of about 300 km and more jump, at most two a film, the longest; the calm film never")
     func jumpsOnlyTheLongestLongLegs() {
-        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil).jumps.isEmpty)
-        #expect(TripFlight(stops: Self.trip([300, 300]), home: nil).jumps.isEmpty)
-        #expect(TripFlight(stops: Self.trip([320]), home: nil).jumps.map(\.from) == [0])
-        let mixed = TripFlight(stops: Self.mixed, home: nil)
+        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey).jumps.isEmpty)
+        #expect(TripFlight(stops: Self.trip([300, 300]), home: nil, edition: .journey).jumps.isEmpty)
+        #expect(TripFlight(stops: Self.trip([320]), home: nil, edition: .journey).jumps.map(\.from) == [0])
+        let mixed = TripFlight(stops: Self.mixed, home: nil, edition: .journey)
         #expect(mixed.jumps.map(\.from) == [1, 3])
         #expect(mixed.jumps.map(\.to) == [2, 4])
         // The other long legs keep Build 58's arc; the short one cruises.
         let roles = TripFlightTests.flights(mixed).map(\.role)
         #expect(roles.filter { $0 == .departure }.count == 2 && roles.filter { $0 == .approach }.count == 2)
         #expect(TripFlightTests.legs(mixed).count == 3)
-        #expect(TripFlight(stops: Self.mixed, home: nil, calm: true).jumps.isEmpty)
-        let far = TripFlight(stops: Self.farTrip, home: nil)
+        #expect(TripFlight(stops: Self.mixed, home: nil, calm: true, edition: .journey).jumps.isEmpty)
+        let far = TripFlight(stops: Self.farTrip, home: nil, edition: .journey)
         #expect(far.jumps.count == 1)
         #expect(abs(far.jumps[0].meters / 1_000 - 1_030) < 30, "\(far.jumps[0].meters / 1_000) km")
     }
 
     @Test("Fable's timing: 2 s departure, the veil until 2.6 s, the landing at 5.5 s")
     func fablesTiming() throws {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             for jump in flight.jumps {
                 let (departure, approach) = try Self.flights(of: jump, in: flight)
                 #expect(abs(jump.start - departure.start - 2.0) < 1e-9)
@@ -77,7 +77,7 @@ struct TripFlightJumpTests {
 
     @Test("The veil comes and goes softly, covers all while the camera goes to the approach, and carries its line")
     func veilCoversTheCut() {
-        let flight = TripFlight(stops: Self.farTrip, home: nil)
+        let flight = TripFlight(stops: Self.farTrip, home: nil, edition: .journey)
         let jump = flight.jumps[0]
         var previous = 0.0, steepest = 0.0, lineFull = 0.0, lineReadable = 0.0
         for (t, frame) in TripFlightTests.frames(flight) {
@@ -112,7 +112,7 @@ struct TripFlightJumpTests {
     /// closed here: readings all the way, as on the Mac).
     @Test("Under the veil the map is given one camera: the film waits there only while the map draws, and lands in the middle")
     func veilWaitsOnlyForTheMap() {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             let lens = flight.lens
             for off in [TripFlightTests.Off.steady(-1_000), .growing(-1_200), .swinging(-700), .byDistance(0.27)] {
                 let flown = TripFlightTests.playFlying(flight, apple: TripFlightTests.FlyingMap(flight: flight, off: off), seconds: 0.4)
@@ -132,7 +132,7 @@ struct TripFlightJumpTests {
 
     @Test("The line never runs ahead of the camera on a jump, and is whole as the camera lands")
     func lineFollowsTheCamera() throws {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             for jump in flight.jumps {
                 let (departure, approach) = try Self.flights(of: jump, in: flight)
                 let line = flight.lines[jump.leg]
@@ -151,7 +151,7 @@ struct TripFlightJumpTests {
     /// showed; the jump stays as low as a cruise of `jumpCruise` (its top: `cruiseHeight` of the way).
     @Test("The camera leaves and comes low along the line, landing at 2 km")
     func staysLow() throws {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             for jump in flight.jumps {
                 let (departure, approach) = try Self.flights(of: jump, in: flight)
                 var highest = 0.0
@@ -175,7 +175,7 @@ struct TripFlightJumpTests {
     /// light is 0.46 of a picture along then (Linux 3.12.2026).
     @Test("The departure flies along the line before the veil")
     func departsAlongTheLine() throws {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             for jump in flight.jumps {
                 let along = flight.lines[jump.leg].state(at: jump.start).tip * jump.meters
                 let picture = flight.camera(at: jump.start).distance * FilmLens.extentPerDistance
@@ -187,7 +187,7 @@ struct TripFlightJumpTests {
     /// Fable: „Das Ziel muss schon unter dem Foto davor vorgeladen sein“.
     @Test("Under the photo before, the hidden map visits the approach and ends on the departure's start")
     func approachLoadedUnderThePhoto() throws {
-        for flight in [TripFlight(stops: Self.farTrip, home: nil), TripFlight(stops: Self.mixed, home: nil)] {
+        for flight in [TripFlight(stops: Self.farTrip, home: nil, edition: .journey), TripFlight(stops: Self.mixed, home: nil, edition: .journey)] {
             for jump in flight.jumps {
                 let (departure, approach) = try Self.flights(of: jump, in: flight)
                 let window = try #require(flight.preloads.first { abs($0.reveal - departure.start) < 1e-9 })

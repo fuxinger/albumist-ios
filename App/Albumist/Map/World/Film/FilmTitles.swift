@@ -278,10 +278,7 @@ struct FilmEndCard: View {
                 .ignoresSafeArea(edges: .horizontal)
                 .allowsHitTesting(false)
         }
-        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("FilmEndCard.band", $0.frame(in: .global).minY) } action: {
-            GeometryCycleWatch.note("FilmEndCard.band", $0)
-            onBand?($0)
-        }
+        .modifier(FilmBandWatch(onBand: onBand))
         // Above Apple's logo and legal link, which the map keeps at its bottom.
         .padding(.bottom, 44)
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -335,6 +332,24 @@ struct FilmEndCard: View {
 
     /// Each line of the closing titles comes in rising a little, as the trip's name does in beginning A.
     static func rising(_ shown: Double) -> CGFloat { CGFloat(8 * (1 - shown)) }
+}
+
+/// Tells the end card's `onBand` where its band begins, as soon as it is laid out (`.global` points); without one, the
+/// card is not measured at all, as in today's film (the new film measures a hidden copy, `TripFlightView`).
+private struct FilmBandWatch: ViewModifier {
+    let onBand: ((CGFloat) -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let onBand {
+            content.onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("FilmEndCard.band", $0.frame(in: .global).minY) } action: {
+                GeometryCycleWatch.note("FilmEndCard.band", $0)
+                onBand($0)
+            }
+        } else {
+            content
+        }
+    }
 }
 
 /// The dark band behind the closing titles: it fades in smoothly over `fade` above the words, stays whole behind them and

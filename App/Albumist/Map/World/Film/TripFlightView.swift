@@ -72,10 +72,15 @@ struct TripFlightView: View {
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
-            FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
-                // Around the buttons, not only in them: their side (`@ScaledMetric`) reads the size they are given (Mac run
-                // 47196972110 at the largest text: about 125 points, over beginning A's top line; blind check of beginning A).
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            if (player?.flight.edition ?? edition) == .journey {
+                // The new film (E30-42): around the buttons, not only in them: their side (`@ScaledMetric`) reads the size
+                // they are given (Mac run 47196972110 at the largest text: about 125 points, over beginning A's top line;
+                // blind check of beginning A). Today's film keeps main's buttons.
+                controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            } else {
+                controls
+            }
             if request.ending == .lightRun, !reduceMotion, player == nil {
                 FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
                             onAgain: {}, onBand: { titlesTop = $0 })
@@ -114,6 +119,10 @@ struct TripFlightView: View {
         .onDisappear { player?.stop() }
     }
 
+    /// The film that plays (E30-42): the request's; with Reduce Motion always today's calm version, of the request's places
+    /// (the new film has no calm version of its own).
+    private var edition: FilmEdition { reduceMotion ? .today : request.edition }
+
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
@@ -131,27 +140,31 @@ struct TripFlightView: View {
         let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize, beginning = request.beginning
         // The big trip (film review 4.12.2026, probe 5): the places each leg runs through.
         let vias = request.vias
-        // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights.
-        // And where the markers along the light line stand (`TripFlight.lightSupports`): the whole film, every tenth of a second.
+        // Today's film takes none of the options above (`FilmAsk.asToday`): exactly main's (E30-42).
+        let edition = edition, journey = edition == .journey
+        // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights. The new film's
+        // light line only: where its markers stand (`TripFlight.lightSupports`), the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
                                     highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
-                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning, vias: vias)
-            return (flight, flight.lightSupports())
+                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning, vias: vias, edition: edition)
+            return (flight, journey ? flight.lightSupports() : [])
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, wholeFirst: flight.wholeFirst,
-                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds, passing: flight.passing)
+                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds, passing: flight.passing,
+                                    readsTones: journey && request.lineTones)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
-                              postcardWords: request.postcardWords(flight), pictures: pictures, size: size, titleSince: titleSince + pausedEarlyFor)
+                              postcardWords: journey ? request.postcardWords(flight) : [], pictures: pictures, size: size,
+                              titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: journey ? request.mapLook : .satellite)
         #if DEBUG
         made.log = log
         made.onFrame = onFrame
         #endif
-        made.map.tonesLine = request.lineTones
+        made.map.tonesLine = journey && request.lineTones
         player = made
         made.start()
         // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.
@@ -229,33 +242,43 @@ private struct FilmStage: View {
             FilmMapView(map: player.map)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
-            FilmLightLayer(map: player.map)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            FilmVeil(player: player)
+            // The new film's layers (E30-42) only: today's film shows main's layers alone.
+            let journey = player.flight.edition == .journey
+            if journey {
+                FilmLightLayer(map: player.map)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                FilmVeil(player: player)
+            }
             FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
                 .opacity(player.mapDim)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            FilmFinalPhotoLayer(player: player)
-            FilmNameScrim(player: player)
-                .ignoresSafeArea()
+            if journey {
+                FilmFinalPhotoLayer(player: player)
+                FilmNameScrim(player: player)
+                    .ignoresSafeArea()
+            }
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
-            FilmSecondLayer(player: player)
-                .ignoresSafeArea()
-            FilmPostcardLayer(player: player)
-                .ignoresSafeArea()
-            FilmLineupLayer(player: player)
+            if journey {
+                FilmSecondLayer(player: player)
+                    .ignoresSafeArea()
+                FilmPostcardLayer(player: player)
+                    .ignoresSafeArea()
+                FilmLineupLayer(player: player)
+            }
             FilmStyle.cover.opacity(player.cover)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             FilmCaption(player: player)
-            FilmLegLineView(player: player)
-            FilmApproachLayer(player: player)
+            if journey {
+                FilmLegLineView(player: player)
+                FilmApproachLayer(player: player)
+            }
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
         }
     }

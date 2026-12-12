@@ -38,15 +38,28 @@ public struct FilmFacts: Hashable, Sendable {
         self.kilometers = kilometers
     }
 
+    /// The trip's numbers as main shows them (today's film): no personal line, which only the new film's direction
+    /// gives where it is true (`FilmDirection`, `busiestDay(of:)`).
     public init(trip: MapTrip, film: TripFilm) {
+        self.init(trip: trip, places: film.stations.count)
+    }
+
+    /// The trip's numbers with `places` places (the new film's: the places on its way, `FilmDirection.placeCount`) and the
+    /// personal line's day where the direction found it true (`FilmDirection.busiestDay`).
+    public init(trip: MapTrip, places: Int, busiestDay: Int? = nil) {
         let geometry = trip.geometry
         let top = geometry.places.compactMap(\.altitude).filter(\.isFinite).max()
         let countries = geometry.countryPhotos.keys.count
-        let perDay = geometry.dayCounts.map(\.photoCount).filter { $0 > 0 }
-        let busiest = perDay.max().flatMap { perDay.count >= 2 && $0 >= Self.busiestFrom ? $0 : nil }
-        self.init(days: geometry.days, places: film.stations.count, photos: geometry.photoCount,
+        self.init(days: geometry.days, places: places, photos: geometry.photoCount,
                   highest: top.flatMap { $0 >= Self.highestFrom ? Int($0.rounded()) : nil },
-                  countries: countries >= 2 ? countries : nil, busiestDay: busiest)
+                  countries: countries >= 2 ? countries : nil, busiestDay: busiestDay)
+    }
+
+    /// The most photos of one day (`TripGeometry.dayCounts`: on the map, no screenshot), for the personal line: only on a
+    /// trip with photos on more than one day and `busiestFrom` that day; nil otherwise.
+    public static func busiestDay(of geometry: TripGeometry) -> Int? {
+        let perDay = geometry.dayCounts.map(\.photoCount).filter { $0 > 0 }
+        return perDay.max().flatMap { perDay.count >= 2 && $0 >= busiestFrom ? $0 : nil }
     }
 
     /// Which numbers show, in this order: days, places, photos, then the highest point, else the countries, else the

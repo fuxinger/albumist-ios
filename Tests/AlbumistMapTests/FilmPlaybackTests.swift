@@ -215,7 +215,7 @@ struct FilmPlaybackTests {
     /// once the map has drawn the paper's camera and its markers stood `FilmLight.settle` (0.6 s) on that picture, two
     /// frames in a row (`FilmMap.placePaper`); the film may start then (`FilmTimeline.longestReady`).
     static func playPaper(drawSeconds: Double) throws -> PaperRun {
-        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature)
+        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature, edition: .journey)
         let paperView = try #require(flight.preloads.first?.views.first)
         var run = PaperRun(playback: FilmPlayback(flight))
         var map = SlowMap(seconds: drawSeconds)
@@ -241,7 +241,7 @@ struct FilmPlaybackTests {
 
     @Test("Beginning A starts once the paper's line has its place on the drawn map, at most two seconds after its first frame")
     func paperWaitsForItsPlace() throws {
-        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature)
+        let flight = TripFlight(stops: TripFlightTests.stops(30), home: TripFlightTests.home, opening: .signature, edition: .journey)
         let paperView = try #require(flight.preloads.first?.views.first)
         #expect(flight.preloads.first?.start == flight.start && flight.preloads.first?.views.last == paperView)
         // The map draws the paper's camera in 0.2 s, its markers stand 0.6 s: the line has its place before the light

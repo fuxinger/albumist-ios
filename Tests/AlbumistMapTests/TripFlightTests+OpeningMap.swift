@@ -61,15 +61,15 @@ extension TripFlightOpeningTests {
     func titleCardStaysElsewhere() {
         let signature = Self.film()
         #expect(signature.home == nil && signature.route.legs.count == Self.tuscany.count - 1)
-        let titled = TripFlight(stops: Self.tuscany, home: TripFlightTests.home)
+        let titled = TripFlight(stops: Self.tuscany, home: TripFlightTests.home, edition: .journey)
         #expect(titled.home != nil && titled.opening == .titleCard && titled.paperRoute == nil && titled.drawingWindow == nil)
         #expect(titled.frame(at: titled.start).opening == nil && titled.frame(at: titled.start).cover == 1)
         #expect(abs(titled.start + TripFlight.coverSeconds) < 1e-9 && titled.openingDescent == nil)
         // Fable's calm beginning C is not built: Reduce Motion keeps the title card.
-        let calm = TripFlight(stops: Self.tuscany, home: nil, calm: true, opening: .signature)
+        let calm = TripFlight(stops: Self.tuscany, home: nil, calm: true, opening: .signature, edition: .journey)
         #expect(calm.opening == .titleCard && calm.paperRoute == nil && calm.openingDescent == nil && calm.drawingWindow == nil)
         #expect(calm.frame(at: calm.start).opening == nil && calm.frame(at: calm.start).cover == 1)
-        #expect(TripFlight(stops: [], home: nil, opening: .signature).opening == .titleCard)
+        #expect(TripFlight(stops: [], home: nil, opening: .signature, edition: .journey).opening == .titleCard)
     }
 
     @Test("Still loading, the light draws at half pace (Fable: „Die Linie ist die Ladeanzeige“), never with a jolt")
@@ -98,7 +98,7 @@ extension TripFlightOpeningTests {
         let next = try #require(shown.first { $0.now > named.now + 1e-6 })
         #expect(abs((next.time - named.time) * 60 - 1) < 1e-6)
         // Every other film keeps the screen's pace there.
-        var titled = FilmTimeline(TripFlight(stops: Self.tuscany, home: nil))
+        var titled = FilmTimeline(TripFlight(stops: Self.tuscany, home: nil, edition: .journey))
         _ = FilmTimelineTests.run(&titled, from: 10, seconds: 2) { _ in false }
         #expect(titled.pace == 1 && titled.slowWindow == nil)
     }
@@ -112,17 +112,19 @@ extension TripFlightOpeningTests {
 
     @Test("The personal line's number: the most photos of one day, only on a trip of more than one day with ten that day")
     func busiestDay() {
-        func facts(_ points: [(GeoCoordinate, Int)], extra: [Int: Int] = [:]) -> FilmFacts {
-            let geometry = PlaybackFixture.geometry(points, extraPhotos: extra)
-            let trip = MapTrip(geometry: geometry, title: "Toskana", stats: TripStats(metersOnSite: 0, metersTraveled: 0, metersFromHome: nil),
-                               home: nil)
-            return FilmFacts(trip: trip, film: TripFilm(geometry: geometry))
+        func busiest(_ points: [(GeoCoordinate, Int)], extra: [Int: Int] = [:]) -> Int? {
+            FilmFacts.busiestDay(of: PlaybackFixture.geometry(points, extraPhotos: extra))
         }
         let three = [(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1), (TripFilmTests.pisa, 2)]
-        #expect(facts(three, extra: [1: 77]).busiestDay == 87)
-        #expect(facts(three).busiestDay == 10)
-        #expect(facts([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 0)], extra: [0: 60]).busiestDay == nil, "one day")
-        #expect(facts([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)], extra: [0: -6, 1: -5]).busiestDay == nil, "4 and 5 photos")
+        #expect(busiest(three, extra: [1: 77]) == 87)
+        #expect(busiest(three) == 10)
+        #expect(busiest([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 0)], extra: [0: 60]) == nil, "one day")
+        #expect(busiest([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)], extra: [0: -6, 1: -5]) == nil, "4 and 5 photos")
         #expect(FilmFacts(days: 9, places: 6, photos: 312).busiestDay == nil)
+        // Today's film keeps main's numbers: no personal line from the trip (E30-42).
+        let geometry = PlaybackFixture.geometry(three, extraPhotos: [1: 77])
+        let trip = MapTrip(geometry: geometry, title: "Toskana", stats: TripStats(metersOnSite: 0, metersTraveled: 0, metersFromHome: nil),
+                           home: nil)
+        #expect(FilmFacts(trip: trip, film: TripFilm(geometry: geometry)).busiestDay == nil)
     }
 }

@@ -13,7 +13,7 @@ struct TripFlightMidstTests {
 
     /// The film with beginning B; home is given and never used (it starts in the middle of the first place).
     static func film(_ stops: [TripFlight.Stop] = tuscany, calm: Bool = false) -> TripFlight {
-        TripFlight(stops: stops, home: TripFlightTests.home, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun)
+        TripFlight(stops: stops, home: TripFlightTests.home, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun, edition: .journey)
     }
 
     /// The camera's height over the ground it looks at.
@@ -121,7 +121,7 @@ struct TripFlightStoryTests {
 
     static func film(legLines: Bool = true, highlight: Int? = 3, calm: Bool = false) -> TripFlight {
         TripFlight(stops: tuscany, home: nil, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun, legLines: legLines,
-                   highlight: highlight)
+                   highlight: highlight, edition: .journey)
     }
 
     @Test("Each flight between two photos has its line, once no photo runs through it, until just before the landing")
@@ -156,7 +156,7 @@ struct TripFlightStoryTests {
             let a = high.visits[index], b = plain.visits[index]
             #expect(abs((a.full - a.arrival) - (b.full - b.arrival)) < 1e-9 && abs((a.fall - a.full) - (b.fall - b.full)) < 1e-9)
         }
-        #expect(TripFlight(stops: Self.tuscany, home: nil, highlight: 9).highlight == nil)
+        #expect(TripFlight(stops: Self.tuscany, home: nil, highlight: 9, edition: .journey).highlight == nil)
         #expect(Self.film(calm: true).highlight == nil)
     }
 
@@ -178,7 +178,7 @@ struct TripFlightStoryTests {
         }
         let last = visits.count - 1
         #expect(flight.lineTone(at: flight.duration) == FilmLineTone(from: last, to: last, share: 1))
-        #expect(TripFlight(stops: [], home: nil).lineTone(at: 0) == nil)
+        #expect(TripFlight(stops: [], home: nil, edition: .journey).lineTone(at: 0) == nil)
     }
 
     @Test("A photo's tone is the hue its vivid parts lean to; a grey, dark or evenly mixed photo has none")
@@ -208,7 +208,8 @@ struct TripFlightLineupTests {
     static let tuscany = TripFlightCruiseTests.tuscany
 
     static func film(_ stops: [TripFlight.Stop] = tuscany, lineup: Bool = true, calm: Bool = false, titles: Double? = 560) -> TripFlight {
-        TripFlight(stops: stops, home: nil, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun, titles: titles, lineupPhotos: lineup)
+        TripFlight(stops: stops, home: nil, calm: calm, bloom: .twoBeats, opening: .midst, ending: .lightRun, titles: titles, lineupPhotos: lineup,
+                   edition: .journey)
     }
 
     @Test("Once the last photo settled on its stem, the photos leave one after the other; the last photo comes up behind")
@@ -290,7 +291,7 @@ struct TripFlightWholeFirstTests {
 
     static func film(wholeFirst: Int? = 0, calm: Bool = false, pairs: [Int: PhotoPair] = [:]) -> TripFlight {
         TripFlight(stops: tuscany, home: nil, calm: calm, bloom: .twoBeats, pairs: pairs, opening: .midst, ending: .lightRun,
-                   wholeFirst: wholeFirst)
+                   wholeFirst: wholeFirst, edition: .journey)
     }
 
     @Test("The first photo grows into its whole shape, stands there, then pushes on to fill the screen; its time comes on top")

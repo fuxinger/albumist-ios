@@ -20,7 +20,7 @@ public struct FilmPlayback: Sendable {
     /// `aim.apple(frame.camera)`, while it shows the film's camera with `follow`'s correction on top (`appleCamera`).
     public private(set) var aim: FilmAim
     /// Keeps the point the film's camera looks at in the middle while the map shows that camera.
-    public private(set) var follow = FilmFollow()
+    public private(set) var follow: FilmFollow
     /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
     /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
     public private(set) var appleCamera: FilmCamera
@@ -36,6 +36,7 @@ public struct FilmPlayback: Sendable {
         timeline = FilmTimeline(flight, titleSince: titleSince)
         preloader = FilmPreloader(flight.preloads)
         aim = FilmAim(stops: flight.stops)
+        follow = FilmFollow(scalesResponse: flight.edition == .journey)
         appleCamera = flight.camera(at: flight.start)
     }
 

@@ -15,7 +15,7 @@ extension TripFlightTests {
     static let stacked = PhotoPair(first: 1.33, second: 1.78)
 
     static func pairFilm(_ pairs: [Int: PhotoPair], km: Double = 30, calm: Bool = false) -> TripFlight {
-        TripFlight(stops: stops(km, count: 3), home: nil, calm: calm, bloom: .twoBeats, pairs: pairs)
+        TripFlight(stops: stops(km, count: 3), home: nil, calm: calm, bloom: .twoBeats, pairs: pairs, edition: .journey)
     }
 
     @Test("Two photos: the first alone 2.2 s, the second glides in until 3.0 s, both stand until 5.5 s, then one after the other")

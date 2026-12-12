@@ -1,0 +1,81 @@
+import MapKit
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// Where Apple's map of the film draws what the film needs to know of (`FilmMap`): a stop's marker, the point the
+/// camera looks at, a stop's photo on its stem; and, for the Mac proof, where MapKit puts a stop by its coordinate
+/// alone and the frames of Apple's logo and legal link. In a file of its own for the length of `FilmMap.swift`.
+extension FilmMap {
+    /// Where the map draws stop `index` now, in the map's points: the middle of its marker, so the photo grows out of
+    /// exactly where the line ends (the map lifts it onto the mountain; a point worked out from the coordinate alone
+    /// would lie in the valley under it).
+    func point(ofStop index: Int) -> CGPoint? {
+        guard stops.indices.contains(index) else { return nil }
+        if let marker = view.view(for: stops[index]), marker.superview != nil {
+            return view.convert(marker.center, from: marker.superview)
+        }
+        let point = view.convert(stops[index].coordinate, toPointTo: view)
+        return point.x.isFinite && point.y.isFinite ? point : nil
+    }
+
+    /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points
+    /// (`FilmFollow`): the invisible marker on it, lifted onto the map's ground; nil while the map shows none.
+    func focusBelow() -> Double? {
+        guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }
+        let point = view.convert(marker.center, from: marker.superview)
+        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
+        let middle = view.convert(center, toPointTo: view)
+        guard point.y.isFinite, middle.y.isFinite, view.bounds.contains(point) else { return nil }
+        return Double(point.y - middle.y)
+    }
+
+    /// How far below the point the camera looks at the map draws stop `index`'s marker, in points (`FilmAim`); nil
+    /// without a marker on the map.
+    func below(ofStop index: Int) -> Double? {
+        guard let shownCamera, stops.indices.contains(index), let marker = view.view(for: stops[index]), marker.superview != nil else {
+            return nil
+        }
+        let point = view.convert(marker.center, from: marker.superview)
+        let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
+        let middle = view.convert(center, toPointTo: view)
+        guard point.y.isFinite, middle.y.isFinite else { return nil }
+        return Double(point.y - middle.y)
+    }
+
+    #if DEBUG
+    /// Where MapKit puts stop `index` on the screen by its coordinate alone, not its marker (the Mac proof compares it
+    /// with `point(ofStop:)`).
+    func groundPoint(ofStop index: Int) -> CGPoint? {
+        guard stops.indices.contains(index) else { return nil }
+        let point = view.convert(stops[index].coordinate, toPointTo: view)
+        return point.x.isFinite && point.y.isFinite ? point : nil
+    }
+
+    /// The frames of Apple's logo and legal link in the map (the Mac proof checks that nothing covers them).
+    func logoFrames() -> String {
+        var found: [String] = []
+        func walk(_ view: UIView) {
+            let name = String(describing: type(of: view))
+            if name.localizedCaseInsensitiveContains("logo") || name.localizedCaseInsensitiveContains("attribution")
+                || name.localizedCaseInsensitiveContains("legal") {
+                let frame = view.convert(view.bounds, to: self.view)
+                found.append("\(name)=\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width))x\(Int(frame.height)) hidden=\(view.isHidden)")
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(view)
+        return found.isEmpty ? "none" : found.joined(separator: " ")
+    }
+    #endif
+
+    /// Where stop `index`'s photo stands on the screen (the map's points, the screen's): its middle and side; nil while
+    /// the map has no view for it.
+    func standingPhoto(_ index: Int) -> FilmStand? {
+        guard stops.indices.contains(index), let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else {
+            return nil
+        }
+        let frame = view.convert(marker.photoFrame, from: marker)
+        return FilmStand(side: Double(frame.width), x: Double(frame.midX), y: Double(frame.midY), lean: 0)
+    }
+}

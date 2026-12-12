@@ -10,12 +10,12 @@ extension TripFlightTests {
     static let blooms: [PhotoBloom] = [.build58, .grows(seconds: 1.0), .grows(seconds: 1.6), .twoBeats]
 
     static func film(_ km: Double, bloom: PhotoBloom) -> TripFlight {
-        TripFlight(stops: stops(km, count: 3), home: km <= 300 ? home : nil, bloom: bloom)
+        TripFlight(stops: stops(km, count: 3), home: km <= 300 ? home : nil, bloom: bloom, edition: .journey)
     }
 
     @Test("Build 58's photo is unchanged; 1.0 s and 1.6 s grow in one go in that time, without lifting")
     func bloomsInOneGo() throws {
-        let old = Self.film(30), same = Self.film(30, bloom: .build58)
+        let old = Self.film(30, edition: .journey), same = Self.film(30, bloom: .build58)
         #expect(old.visits == same.visits && old.duration == same.duration)
         for seconds in [1.0, 1.6] {
             let flight = Self.film(30, bloom: .grows(seconds: seconds))
@@ -163,12 +163,12 @@ extension TripFlightTests {
 
     @Test("Two beats make the film 1.85 s longer a stop, 1.0 s 0.4 s and 1.6 s 1.0 s; the calm version fades as before")
     func bloomsLengthenTheFilm() {
-        let old = Self.film(30)
+        let old = Self.film(30, edition: .journey)
         for (bloom, more) in [(PhotoBloom.grows(seconds: 1.0), 0.4), (.grows(seconds: 1.6), 1.0), (.twoBeats, 1.85)] {
             let flight = Self.film(30, bloom: bloom)
             #expect(abs(flight.duration - old.duration - 3 * more) < 1e-6, "\(bloom)")
-            let calm = TripFlight(stops: Self.stops(30, count: 3), home: Self.home, calm: true, bloom: bloom)
-            let calmOld = TripFlight(stops: Self.stops(30, count: 3), home: Self.home, calm: true)
+            let calm = TripFlight(stops: Self.stops(30, count: 3), home: Self.home, calm: true, bloom: bloom, edition: .journey)
+            let calmOld = TripFlight(stops: Self.stops(30, count: 3), home: Self.home, calm: true, edition: .journey)
             #expect(calm.visits == calmOld.visits && calm.duration == calmOld.duration)
         }
     }

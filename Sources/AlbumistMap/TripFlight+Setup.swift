@@ -22,6 +22,15 @@ struct FilmAsk {
     var longerCaptions: Bool
     var beginning: FilmBeginning
     var vias: [[GeoCoordinate]]
+    /// Which film (`FilmEdition`): today's takes none of the options above but the stops, home, lens and calm (`asToday`).
+    var edition: FilmEdition = .today
+
+    /// Today's film (E30-42: „der bisherige Film bleibt Standard“): main's film, whatever else was asked.
+    var asToday: FilmAsk {
+        FilmAsk(stops: stops, home: home, lens: lens, calm: calm, bloom: .build58, pairs: [:], opening: .titleCard, ending: .closingTitles,
+                titles: nil, legLines: false, highlight: nil, lineupPhotos: false, wholeFirst: nil, ride: false, passing: [], combined: false,
+                longerCaptions: false, beginning: .photoAndRide, vias: [], edition: .today)
+    }
 }
 
 /// What of `FilmAsk` the trip allows (`TripFlight.init`): the high point, the pairs and the photo standing whole first
@@ -50,7 +59,8 @@ struct FilmSetup {
     var legLines: Bool { ask.legLines && !ask.calm }
     var lineupPhotos: Bool { ask.lineupPhotos && ending == .lightRun }
 
-    init(_ ask: FilmAsk) {
+    init(_ asked: FilmAsk) {
+        let ask = asked.edition == .today ? asked.asToday : asked
         self.ask = ask
         let stops = ask.stops, lens = ask.lens, calm = ask.calm
         highlight = calm ? nil : ask.highlight.flatMap { stops.indices.contains($0) ? $0 : nil }

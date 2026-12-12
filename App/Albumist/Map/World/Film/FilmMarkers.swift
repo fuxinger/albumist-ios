@@ -5,7 +5,8 @@ import AlbumistCore
 import AlbumistMap
 
 /// The markers of the trip film's map (`FilmMap`): each stop's dot that becomes its small round photo after its visit,
-/// and the house at home. The light line and the point of light at its end lie over the map (`FilmLightView`).
+/// in today's film the pen at the end of the line while a leg grows (`FilmGroundLine`), and the house at home. The new
+/// film's light line and the point of light at its end lie over the map (`FilmLightView`).
 final class FilmStopAnnotation: NSObject, MKAnnotation {
     let index: Int
     let coordinate: CLLocationCoordinate2D
@@ -14,6 +15,11 @@ final class FilmStopAnnotation: NSObject, MKAnnotation {
         self.index = index
         self.coordinate = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
+}
+
+/// The end of today's line while it grows (`FilmGroundLine`, main's pen).
+final class FilmPenAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
 
 /// The point the film's camera looks at, moved every frame (`FilmMap.focusBelow`).
@@ -72,8 +78,16 @@ final class FilmStopView: MKAnnotationView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// `standing`: how wide the photo is, where its middle stands from its place and how its stem leans
-    /// (`TripFlight.standing`). `away`: the photo has left its stem for the row above the closing titles (Fable's
+    /// Today's film (E30-42, main's marker): the dot before its visit, its photo small and round in its place after it.
+    func show(_ marker: FilmMarker, photo image: UIImage?) {
+        dot.isHidden = marker.kind != .dot
+        photo.isHidden = marker.kind != .photo
+        photo.image = image
+        alpha = CGFloat(marker.opacity)
+    }
+
+    /// The new film's marker. `standing`: how wide the photo is, where its middle stands from its place and how its stem
+    /// leans (`TripFlight.standing`). `away`: the photo has left its stem for the row above the closing titles (Fable's
     /// version 2, `FilmLineupLayer`), which shows it from there; its stem goes with it, or fades as strongly as `stemShows`
     /// (the combined film fades it with the photo, `TripFlight.lineupFades`).
     func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false, stemShows: Double = 1) {
@@ -117,6 +131,29 @@ final class FilmStopView: MKAnnotationView {
             cg.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.width / 2, options: [])
         }
     }()
+}
+
+/// The end of today's line while it grows: a small warm light (main's pen, `FilmGroundLine`).
+final class FilmPenView: MKAnnotationView {
+    static let reuse = "film.pen"
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 10, height: 10)
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        backgroundColor = FilmStyle.warmWhiteLine
+        layer.cornerRadius = 5
+        layer.shadowColor = FilmStyle.warmLine.cgColor
+        layer.shadowOpacity = 0.9
+        layer.shadowRadius = 6
+        layer.shadowOffset = .zero
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
 }
 
 /// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).

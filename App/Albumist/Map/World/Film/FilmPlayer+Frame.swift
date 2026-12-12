@@ -6,8 +6,8 @@ import AlbumistCore
 import AlbumistMap
 
 /// What the trip film does in each frame besides its layers (`FilmPlayer.show`): when it may start, what VoiceOver says,
-/// the side places' postcards and the combined film's names, the photos it keeps, its memory, and where a photo grows
-/// out of its marker.
+/// the side places' postcards and the combined film's names, the photos it keeps and pairs, its memory, and where a
+/// photo grows out of its marker.
 extension FilmPlayer {
     /// Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`); the combined film
     /// (film review 4.12.2026) also once its first photo has come, or is known not to come, since it opens on it.
@@ -51,12 +51,32 @@ extension FilmPlayer {
     }
 
     /// The app's memory at its largest while the film plays, twice a second (Fable's test for idea 5: two large photos
-    /// and the next one's at a time; „Speicherspitze im Diagnosebericht“).
+    /// and the next one's at a time; „Speicherspitze im Diagnosebericht“). Only when the new film was asked for
+    /// (`newFilm`, E30-42: Fuchs measures it on his iPhone); today's film measures what main does.
     func measureMemory() {
         let now = playback.time
         guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
         memoryMeasured = now
         if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
+    }
+
+    /// The photos of a stop with two as they show: the second only once its photo has come (decided as it would begin
+    /// to glide in, so it never pops up later); without it the first stays on the whole screen. Today's film has no
+    /// pairs (E30-42), so its photo always comes alone.
+    func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {
+        guard var photo, let pair = flight.visits.indices.contains(photo.stop) ? flight.visits[photo.stop].pair : nil else {
+            return (photo, nil)
+        }
+        let stop = photo.stop
+        if pairShows[stop] == nil, second?.stop == stop {
+            pairShows[stop] = pictures.second[stop] != nil && (pair.form == .print || pictures.whole[stop] != nil)
+                && !pictures.showsOtherThanBest(stop)
+        }
+        guard pairShows[stop] == true else {
+            photo.pair = 0
+            return (photo, nil)
+        }
+        return (photo, second?.stop == stop ? second : nil)
     }
 
     /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.

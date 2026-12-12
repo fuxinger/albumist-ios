@@ -86,9 +86,12 @@ struct PhotoPairRuleTests {
             fact("2", 95, a, width: 3024, height: 4032, keywords: ["food"]),
             fact("3", 300, b, keywords: ["building"]),
         ]
-        let photos = TripPhotos.collect(geometry: geometry, facts: facts)
+        // Today's film needs no looks: none are worked out (E30-42).
+        #expect(TripPhotos.collect(geometry: geometry, facts: facts).looks.isEmpty)
+        let photos = TripPhotos.collect(geometry: geometry, facts: facts, looks: true)
         let look = try #require(photos.looks[AssetID("2")])
         #expect(look.keywords == ["food"] && abs(look.aspect - 0.75) < 1e-9 && look.taken == Self.noon.addingTimeInterval(95 * 60))
+        #expect(!look.favorite && look.beauty == nil)
         let stations = photos.pairStations(places: [[0], [1]], best: [[AssetID("1"), AssetID("2")], [AssetID("3")]])
         #expect(stations.map(\.photos) == [2, 1])
         #expect(stations[0].stay == 95 * 60 && stations[1].stay == 0)

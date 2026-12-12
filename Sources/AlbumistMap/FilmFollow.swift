@@ -117,7 +117,13 @@ public struct FilmFollow: Sendable {
         var extra: Double
     }
 
-    public init() {}
+    /// Whether the spring settles faster nearer the ground (`responseTime`): the new film (E30-42) lands at 2 km. Today's
+    /// film keeps one `response` everywhere, as on main.
+    public let scalesResponse: Bool
+
+    public init(scalesResponse: Bool = false) {
+        self.scalesResponse = scalesResponse
+    }
 
     /// The map no longer shows the film's own camera (the cover, a photo, the hidden map's views): readings stop, and
     /// the next time it shows it, the camera starts from what `FilmAim` measured (`begin`).
@@ -154,7 +160,7 @@ public struct FilmFollow: Sendable {
             wanted = last * exp(-step / Self.relaxation)
         }
         guard let wanted, step > 0 else { return extra }
-        let omega = 1 / Self.responseTime(camera)
+        let omega = 1 / (scalesResponse ? Self.responseTime(camera) : Self.response)
         speed += (omega * omega * (wanted - extra) - 2 * omega * speed) * step
         let perMetre = Self.perMetre(camera, height: height)
         if perMetre > 1e-12 {

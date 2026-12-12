@@ -15,7 +15,7 @@ struct TripFlightMagazineClearTests {
 
     static func film(_ stops: [TripFlight.Stop]) -> TripFlight {
         TripFlight(stops: stops, home: nil, lens: lens, bloom: .twoBeats, opening: .midst, ending: .lightRun,
-                   titles: TripFlightEndingTests.oneLine, legLines: true, highlight: min(3, stops.count - 1), lineupPhotos: true)
+                   titles: TripFlightEndingTests.oneLine, legLines: true, highlight: min(3, stops.count - 1), lineupPhotos: true, edition: .journey)
     }
 
     @Test("No photo lying on the map runs through the line in a flight; in Tuscany each flight keeps its line", arguments: trips.indices)
@@ -91,6 +91,6 @@ struct TripFlightMagazineClearTests {
         let tuscany = Self.film(TripFlightCruiseTests.tuscany)
         #expect(tuscany.lineupPlaces.first == TripFlightCruiseTests.tuscany.count - 1)
         // Without the row, the trip's order.
-        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil).lineupPlaces == Array(TripFlightCruiseTests.tuscany.indices))
+        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey).lineupPlaces == Array(TripFlightCruiseTests.tuscany.indices))
     }
 }

@@ -53,6 +53,18 @@ enum FilmFingerprint {
         return TripFlight(stops: trip.stops, home: trip.home, calm: trip.calm)
     }
 
+    /// The sample trip's film asked for every option of the new film (as `FilmDirection` sets them), in `edition`.
+    static func everything(_ index: Int, edition: FilmEdition) -> TripFlight {
+        let trip = trips[index]
+        let last = trip.stops.count - 1
+        let pair = PhotoPair(first: 1.5, second: 0.75)
+        let passing = TripFlight.sidePlaces(photos: trip.stops.indices.map { 10 + 7 * ($0 % 3) }, keep: [1])
+        return TripFlight(stops: trip.stops, home: trip.home, calm: trip.calm, bloom: .tightBeats, pairs: [1: pair], opening: .signature,
+                          ending: .lightRun, titles: 600, legLines: true, highlight: min(1, last), lineupPhotos: true, wholeFirst: 0,
+                          ride: true, passing: passing, combined: true, longerCaptions: true, beginning: .photoAndRide,
+                          edition: edition)
+    }
+
     /// Its times (the start, the length, the closing titles and their buttons; each stop's landing, full photo and the
     /// photo going back), then at 13 moments evenly over it the camera (distance, centre, tilt, heading) and the line.
     static func print(_ flight: TripFlight) -> [(name: String, value: Double)] {

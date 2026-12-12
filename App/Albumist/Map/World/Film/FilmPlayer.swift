@@ -105,9 +105,11 @@ final class FilmPlayer {
     @ObservationIgnored var landedStop = -1
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
     /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
-    @ObservationIgnored private(set) var pairShows: [Int: Bool] = [:]
+    @ObservationIgnored var pairShows: [Int: Bool] = [:]
     /// When the memory was last measured (`FilmMemory`).
     @ObservationIgnored var memoryMeasured = -1.0
+    /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
+    @ObservationIgnored let newFilm: Bool
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
@@ -133,9 +135,12 @@ final class FilmPlayer {
     #endif
 
     /// `titleSince`: when the title card appeared (`CACurrentMediaTime`); it stays at most `FilmTimeline.longestTitle`.
-    /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`).
+    /// `supports`: per leg, where the markers along the light line stand (`TripFlight.lightSupports`). `asked`: the film
+    /// the switch asked for (E30-42; with Reduce Motion the new film plays today's calm version, `flight.edition`), and
+    /// `mapLook` the map it plays on: the report names both for the new film only.
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
-         legWords: [String] = [], postcardWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double) {
+         legWords: [String] = [], postcardWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double,
+         asked: FilmEdition = .today, mapLook: FilmMapLook = .satellite) {
         self.title = title
         self.when = when
         self.facts = facts
@@ -145,9 +150,15 @@ final class FilmPlayer {
         self.legWords = legWords
         self.postcardWords = postcardWords
         self.pictures = pictures
-        map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size)
+        map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
         playback = FilmPlayback(flight, titleSince: titleSince)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
+        // The new film only: which film and map (today's film's report stays as main's).
+        newFilm = asked == .journey
+        if asked == .journey {
+            measurement.edition = asked
+            measurement.mapLook = mapLook
+        }
         // Both slow the screen down: the report names them (second check 2.12.2026, M1).
         measurement.lowPowerAtStart = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtStart = Self.warmth()
@@ -220,8 +231,8 @@ final class FilmPlayer {
         // arrived 368 points above the middle).
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
-        // Beginning A starts once the paper's line has its place on the map (`mayStart`).
-        let frame = playback.frame(at: now, drawn: drawn, ready: mayStart)
+        // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -259,8 +270,10 @@ final class FilmPlayer {
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
-        measurement.pairs = flight.pairs.count
-        measurement.pairsShown = pairShows.values.filter { $0 }.count
+        if newFilm {
+            measurement.pairs = flight.pairs.count
+            measurement.pairsShown = pairShows.values.filter { $0 }.count
+        }
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
         measurement.loadFailures = map.loadFailures
@@ -292,24 +305,16 @@ final class FilmPlayer {
 extension FilmPlayer {
     private func show(_ frame: FilmFrame, screenTime: Double?) {
         map.show(frame, camera: playback.appleCamera, time: playback.time)
-        lineup.update(frame, flight: flight, map: map)
         showCards(frame)
-        showLines(frame)
-        if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
-            let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
-            if shown != paperRoute { paperRoute = shown }
-        }
-        speakJump(frame.jumpLine)
-        speakLeg(frame.legLine)
-        showPostcard(frame.postcard)
-        showApproach(frame.approach)
+        // The new film's parts (E30-42); today's film has none of them, as main.
+        if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
         let (first, next) = paired(frame.photo, frame.second)
         if first != photo { photo = first }
         if next != second { second = next }
-        measureMemory()
+        if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
@@ -329,6 +334,21 @@ extension FilmPlayer {
         if mapDim != frame.mapDim { mapDim = frame.mapDim }
     }
 
+    /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
+    /// postcards and the names on the way in, and what VoiceOver says of them.
+    private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
+        lineup.update(frame, flight: flight, map: map)
+        showLines(frame)
+        if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
+            let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
+            if shown != paperRoute { paperRoute = shown }
+        }
+        speakJump(frame.jumpLine)
+        speakLeg(frame.legLine)
+        showPostcard(frame.postcard)
+        showApproach(frame.approach)
+    }
+
     /// A time jump's veil and its line, the small line in a flight and the beginnings' cards in `frame`, each set only
     /// when it changes.
     private func showLines(_ frame: FilmFrame) {
@@ -338,24 +358,6 @@ extension FilmPlayer {
         if opening != frame.opening { opening = frame.opening }
         if coldOpen != frame.coldOpen { coldOpen = frame.coldOpen }
         if midst != frame.midst { midst = frame.midst }
-    }
-
-    /// The photos of a stop with two as they show: the second only once its photo has come (decided as it would begin
-    /// to glide in, so it never pops up later); without it the first stays on the whole screen.
-    private func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {
-        guard var photo, let pair = flight.visits.indices.contains(photo.stop) ? flight.visits[photo.stop].pair : nil else {
-            return (photo, nil)
-        }
-        let stop = photo.stop
-        if pairShows[stop] == nil, second?.stop == stop {
-            pairShows[stop] = pictures.second[stop] != nil && (pair.form == .print || pictures.whole[stop] != nil)
-                && !pictures.showsOtherThanBest(stop)
-        }
-        guard pairShows[stop] == true else {
-            photo.pair = 0
-            return (photo, nil)
-        }
-        return (photo, second?.stop == stop ? second : nil)
     }
 
     /// VoiceOver says the place and day when its photo fills the screen.

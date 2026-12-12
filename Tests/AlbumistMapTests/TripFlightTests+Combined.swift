@@ -23,13 +23,13 @@ struct TripFlightCombinedTests {
         let passing = stops == tuscany ? TripFlight.sidePlaces(photos: photos, keep: [1, 3]) : []
         return TripFlight(stops: stops, home: nil, bloom: .tightBeats, pairs: [1: pair], opening: .signature, ending: .lightRun, legLines: true,
                           highlight: stops == tuscany ? TripFlight.highPoint(photos: photos) : nil, lineupPhotos: true, ride: true,
-                          passing: passing, combined: combined, longerCaptions: longerCaptions, beginning: beginning)
+                          passing: passing, combined: combined, longerCaptions: longerCaptions, beginning: beginning, edition: .journey)
     }
 
     /// The film of video 12 (Fuchs 4.12.2026, 12:43: the magazine with the ride): the old ride, the reference.
     static func oldRide() -> TripFlight {
         TripFlight(stops: tuscany, home: nil, bloom: .twoBeats, pairs: [1: pair], opening: .signature, ending: .lightRun, legLines: true,
-                   highlight: 3, lineupPhotos: true, wholeFirst: 0, ride: true)
+                   highlight: 3, lineupPhotos: true, wholeFirst: 0, ride: true, edition: .journey)
     }
 
     /// The film's time `seconds` after its first frame.
@@ -106,7 +106,7 @@ struct TripFlightCombinedTests {
             }
         }
         // Before, as in the ride, the light flew straight from the name to the camera's point and crossed the route.
-        let ride = TripFlight(stops: stops, home: nil, opening: .signature, ride: true)
+        let ride = TripFlight(stops: stops, home: nil, opening: .signature, ride: true, edition: .journey)
         let straight = try #require(ride.openingDescent)
         let crossed = stride(from: straight.lowerBound, through: straight.upperBound, by: 1.0 / 60).compactMap { ride.rideLight(at: $0) }
             .map { flat($0.head.coordinate) }
@@ -131,7 +131,7 @@ struct TripFlightCombinedTests {
         let descent = try #require(flight.openingDescent)
         let sinking = try #require(flight.descentFlight)
         // Never faster over the ground than the flights, or than the ride's straight way where that is already faster.
-        let ride = try #require(TripFlight(stops: stops, home: nil, opening: .signature, ride: true).descentFlight)
+        let ride = try #require(TripFlight(stops: stops, home: nil, opening: .signature, ride: true, edition: .journey).descentFlight)
         let limit = max(TripFlight.arcGround, ride.fastestGround(lens: flight.lens))
         #expect(sinking.fastestGround(lens: flight.lens) <= limit + 1e-9, "trip \(trip)")
         // The far side: Tuscany the other way round and Copenhagen–Paris keep the straight way; Paris rides its curve.
@@ -206,11 +206,11 @@ struct TripFlightCombinedTests {
         #expect(abs(siena.full - siena.arrival - (0.8 + 1.9 * TripFlight.highlightSlower)) < 1e-9)
         #expect(abs(siena.shrink - siena.full - 5) < 1e-9)
         // Two photos at the high point (Fable's magazine): today the pair took its time; now it keeps the longer one.
-        let paired = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [3: Self.pair], highlight: 3)
+        let paired = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [3: Self.pair], highlight: 3, edition: .journey)
         let high = paired.visits[3]
         #expect(abs(high.fall - high.full - TripFlight.highlightSeconds) < 1e-9)
         let combined = TripFlight(stops: Self.tuscany, home: nil, bloom: .tightBeats, pairs: [3: Self.pair], opening: .signature,
-                                  highlight: 3, ride: true, combined: true)
+                                  highlight: 3, ride: true, combined: true, edition: .journey)
         #expect(abs(combined.visits[3].fall - combined.visits[3].full - PhotoPair.bothUntil) < 1e-9)
     }
 
@@ -289,7 +289,7 @@ extension TripFlightCombinedTests {
         // Only in the combined film, and not in its calm version.
         let old = Self.film(combined: false)
         #expect(stride(from: old.start, through: old.duration, by: 0.1).allSatisfy { old.approach(at: $0) == nil })
-        #expect(!TripFlight(stops: Self.tuscany, home: nil, calm: true, ride: true, combined: true).namesLandings)
+        #expect(!TripFlight(stops: Self.tuscany, home: nil, calm: true, ride: true, combined: true, edition: .journey).namesLandings)
     }
 
     @Test("The short beginnings to compare: the old ride, the tight ride, the photo first without a ride, and the combined one")

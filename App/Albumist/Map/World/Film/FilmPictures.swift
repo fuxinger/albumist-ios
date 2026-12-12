@@ -41,6 +41,8 @@ final class FilmPictures {
     @ObservationIgnored let passing: Set<Int>
     @ObservationIgnored let secondIDs: [Int: AssetID]
     @ObservationIgnored let givenSeconds: [Int: UIImage]
+    /// The line takes on the photos' tones (`FilmMap.tonesLine`, the new film only): only then is each photo's tone read.
+    @ObservationIgnored let readsTones: Bool
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
     /// Stops whose second photo Photos did not give in time: asked once more, like the first photo (`unanswered`).
     @ObservationIgnored private var secondUnanswered: Set<Int> = []
@@ -72,8 +74,9 @@ final class FilmPictures {
     nonisolated static let roundSide: CGFloat = 34
 
     init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:], wholeFirst: Int? = nil,
-         secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:], passing: Set<Int> = []) {
+         secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:], passing: Set<Int> = [], readsTones: Bool = false) {
         self.ids = ids
+        self.readsTones = readsTones
         self.passing = passing
         self.pixels = pixels
         self.given = given
@@ -198,7 +201,10 @@ final class FilmPictures {
         if isSharp { sharp += 1 }
         let pixels = pixels
         let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil
-        let cut = await Task.detached(priority: .userInitiated) { await FilmPictureCut.make(image, screen: pixels, whole: longest) }.value
+        let tone = readsTones
+        let cut = await Task.detached(priority: .userInitiated) {
+            await FilmPictureCut.make(image, screen: pixels, whole: longest, tone: tone)
+        }.value
         loads[stop] = nil
         guard !Task.isCancelled else { return }
         large[stop] = cut.large
@@ -230,11 +236,11 @@ enum FilmPictureCut {
         /// and height.
         var whole: UIImage?
         var window = CGRect(x: 0, y: 0, width: 1, height: 1)
-        /// The photo's tone as it shows (`hue(_:)`).
+        /// The photo's tone as it shows (`hue(_:)`), when asked for.
         var hue: Double?
     }
 
-    nonisolated static func make(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil) async -> Cut {
+    nonisolated static func make(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil, tone: Bool = false) async -> Cut {
         let size = image.size
         guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else {
             return Cut(large: image, round: image, soft: nil)
@@ -263,7 +269,7 @@ enum FilmPictureCut {
         let window = CGRect(x: crop.minX / size.width, y: crop.minY / size.height, width: crop.width / size.width,
                             height: crop.height / size.height)
         return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: soft(large), focus: inCut, whole: all, window: window,
-                   hue: hue(large))
+                   hue: tone ? hue(large) : nil)
     }
 
     /// The photo's tone (`FilmTone.hue`), read from it drawn 24 pixels a side (its shape does not matter for a tone).

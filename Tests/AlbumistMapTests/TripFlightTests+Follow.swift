@@ -213,23 +213,24 @@ extension TripFlightTests {
     /// The film as the Mac proof plays it (three places in the Dolomites, at their heights, with home up to 300 km), and
     /// from 30 km on also the tests' trip without home. (Its first stop stands 2,200 m above the next: 2 km apart that is
     /// a cliff, `followsAtACliff`.)
-    static func followed(_ km: Double) -> [TripFlight] {
-        let proof = TripFlight(stops: proofPlaces(km), home: km <= 300 ? home : nil)
-        return km < 30 ? [proof] : [proof, TripFlight(stops: stops(km), home: nil)]
+    static func followed(_ km: Double, edition: FilmEdition = .today) -> [TripFlight] {
+        let proof = TripFlight(stops: proofPlaces(km), home: km <= 300 ? home : nil, edition: edition)
+        return km < 30 ? [proof] : [proof, TripFlight(stops: stops(km), home: nil, edition: edition)]
     }
 
     static let offs: [Off] = [.steady(-1_000), .growing(-1_200), .byDistance(0.27), .steady(300), .swinging(-700), .step(-800)]
 
     @Test("Each stop lands in the middle, and the line's end stays near it, while Apple's map aims off as the camera flies; smoothly",
-          arguments: lengths)
-    func followsWhereAppleAims(km: Double) {
+          arguments: lengths, editions)
+    func followsWhereAppleAims(km: Double, edition: FilmEdition) {
         // Legs shorter than any a film has (places closer than `TripFilm.smallestStationRadiusMeters` are one station):
-        // landing at 2 km (Fable 2.12.2026, idea 2) on the Mac proof's places 2 km apart, 1,000 m above and under each
-        // other, Apple's height under the camera changes faster than the correction may slide (`FilmFollow.fastestSlide`),
-        // and the stop between them lands up to 5 % off, its line's end up to 11 % on the way down (Linux, 3.12.2026).
-        // From 8 km on, with the same places, each stop lands within the hundredth again.
-        let shorterThanAny = km * 1_000 < TripFilm.smallestStationRadiusMeters
-        for flight in Self.followed(km) {
+        // the new film landing at 2 km (Fable 2.12.2026, idea 2) on the Mac proof's places 2 km apart, 1,000 m above and
+        // under each other, Apple's height under the camera changes faster than the correction may slide
+        // (`FilmFollow.fastestSlide`), and the stop between them lands up to 5 % off, its line's end up to 11 % on the way
+        // down (Linux, 3.12.2026). From 8 km on, with the same places, each stop lands within the hundredth again; today's
+        // film, landing at 3.8 km, everywhere.
+        let shorterThanAny = edition == .journey && km * 1_000 < TripFilm.smallestStationRadiusMeters
+        for flight in Self.followed(km, edition: edition) {
             let lens = flight.lens
             for off in Self.offs {
                 let flown = Self.playFlying(flight, apple: FlyingMap(flight: flight, off: off, still: [0, 160, -353]))

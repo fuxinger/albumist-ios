@@ -20,12 +20,12 @@ struct FilmLightTests {
         #expect(steps.allSatisfy { $0 <= 40_000 * FilmLight.widest * 1.34 + 1e-6 }, "\(Int(steps.max() ?? 0)) m")
         #expect(FilmLight.supports(length: 60, samples: samples) == [0, 1] && FilmLight.supports(length: 40_000, samples: []) == [0, 1])
         for km in [0.0, 30, 300, 3_000] {
-            let flight = km == 0 ? TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil) : TripFlightTests.film(km)
+            let flight = km == 0 ? TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey) : TripFlightTests.film(km, edition: .journey)
             let counts = flight.lightSupports().map(\.count)
             print("LIGHT_SUPPORTS km=\(km) counts=\(counts)")
             // Tuscany 41 to 61 a leg, 3,000 km about 145 (the map only makes views of the markers in its picture).
             #expect(counts.allSatisfy { $0 >= 10 && $0 <= 160 }, "\(km) km: \(counts)")
-            let calm = TripFlight(stops: flight.stops, home: flight.home, calm: true)
+            let calm = TripFlight(stops: flight.stops, home: flight.home, calm: true, edition: .journey)
             #expect(calm.lightSupports().allSatisfy { $0.count <= 20 })
         }
     }
@@ -35,7 +35,7 @@ struct FilmLightTests {
     /// close together, and at each landing several of them lead into the stop.
     @Test("Wherever the line grows, its markers on the screen lie close together", arguments: [0, 30, 300, 3_000])
     func markersCloseOnTheScreen(km: Double) {
-        let flight = km == 0 ? TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil) : TripFlightTests.film(km)
+        let flight = km == 0 ? TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey) : TripFlightTests.film(km, edition: .journey)
         let lens = flight.lens
         let supports = flight.lightSupports()
         // The ground under the line, from the height of the stop it leaves to that of the one it reaches (home: 0).
@@ -98,10 +98,10 @@ struct FilmLightTests {
 
     @Test("Each leg leads from stop to stop, from home first and back home last when the film starts there")
     func legsBetweenStops() {
-        let tuscany = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil)
+        let tuscany = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey)
         #expect(tuscany.route.legs.indices.map { tuscany.legStops($0).from } == [0, 1, 2, 3, 4])
         #expect(tuscany.route.legs.indices.map { tuscany.legStops($0).to } == [1, 2, 3, 4, 5])
-        let withHome = TripFlightTests.film(30)
+        let withHome = TripFlightTests.film(30, edition: .journey)
         #expect(withHome.route.legs.indices.map { withHome.legStops($0).from } == [nil, 0, 1, 2])
         #expect(withHome.route.legs.indices.map { withHome.legStops($0).to } == [0, 1, 2, nil])
     }
@@ -141,7 +141,7 @@ struct FilmLightTests {
         let start = try #require(FilmLight.ring(age: 0)), late = try #require(FilmLight.ring(age: 0.8))
         #expect(start.radius == FilmLight.ringFrom && start.opacity == 1)
         #expect(late.radius > 36 && late.opacity < 0.02)
-        let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil)
+        let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey)
         // At the first stop too, as the camera lands there (Fable's script, Fassung 1).
         #expect(flight.lightRings.map(\.stop) == [0, 1, 2, 3, 4, 5])
         #expect(flight.lightRings.map(\.time) == flight.visits.map(\.arrival))
@@ -149,13 +149,13 @@ struct FilmLightTests {
         for ring in flight.lightRings where ring.stop > 0 {
             #expect(flight.lineTip(ring.stop - 1, at: ring.time) == 1 && flight.lineTip(ring.stop - 1, at: ring.time - 0.1) < 1)
         }
-        #expect(TripFlightTests.film(30).lightRings.map(\.stop) == [0, 1, 2])
-        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, calm: true).lightRings.isEmpty)
+        #expect(TripFlightTests.film(30, edition: .journey).lightRings.map(\.stop) == [0, 1, 2])
+        #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, calm: true, edition: .journey).lightRings.isEmpty)
     }
 
     @Test("The line's end by leg and time is the frame's")
     func lineTipIsTheFrames() {
-        let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil)
+        let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey)
         for (t, frame) in TripFlightTests.frames(flight) {
             for (index, tip) in frame.lineTips.enumerated() {
                 #expect(flight.lineTip(index, at: t) == tip)

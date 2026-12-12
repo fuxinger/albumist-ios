@@ -8,6 +8,11 @@ extension TripFlight {
     /// näher“: „bis der Ort rund 2 km entfernt liegt“; Fuchs 2.12. 23:12 „näher an den Ort“). Build 58 landed at 3,800 m
     /// (blind check 6, M1: "nur bis erkennbar"); the sharpness of Apple's pictures stays the limit.
     static let landingDistance = 2_000.0
+    /// Today's film (`FilmEdition.today`) lands where Build 58 and main land: 3,800 m.
+    static let todayLandingDistance = 3_800.0
+
+    /// From the eye to the stop when the camera lands in `edition`'s film.
+    static func landingDistance(in edition: FilmEdition) -> Double { edition == .journey ? landingDistance : todayLandingDistance }
     /// Tilt near the ground and high up (blind check 6, S1: at most 15° at the top, so both ends show). A cruise keeps
     /// the landing tilt all the way (Fable, Schritt 7: „Blick höchstens 45 Grad, kein Horizont im Bild“; Apple allows
     /// 35° above 2,620 m).
@@ -211,11 +216,12 @@ extension TripFlight {
                      pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
                      band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
                      combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false,
-                     paperTimes: PaperTimes? = nil) -> Plan {
+                     paperTimes: PaperTimes? = nil, edition: FilmEdition = .today) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
                                   midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride,
-                                  passing: passing, combined: combined, arc: arc, longerCaptions: longerCaptions, paperTimes: paperTimes)
+                                  passing: passing, combined: combined, arc: arc, longerCaptions: longerCaptions, paperTimes: paperTimes,
+                                  edition: edition)
         return planner.run()
     }
 

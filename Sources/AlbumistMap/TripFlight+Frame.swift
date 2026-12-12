@@ -6,8 +6,14 @@ import AlbumistCore
 extension TripFlight {
     // MARK: What shows
 
-    /// Everything the film shows at `time` (clamped to `start ... duration`).
+    /// Everything the film shows at `time` (clamped to `start ... duration`): today's film exactly as on main
+    /// (`todayFrame(at:)`), the new film with all its pieces (E30-42).
     public func frame(at time: Double) -> FilmFrame {
+        edition == .today ? todayFrame(at: time) : journeyFrame(at: time)
+    }
+
+    /// Everything the new film (`FilmEdition.journey`) shows at `time`.
+    func journeyFrame(at time: Double) -> FilmFrame {
         let t = min(max(time, start), duration)
         let camera = camera(at: t)
         var tips: [Double] = []

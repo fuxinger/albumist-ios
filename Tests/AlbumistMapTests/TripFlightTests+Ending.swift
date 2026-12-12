@@ -41,7 +41,7 @@ struct TripFlightEndingTests {
     }
 
     static func film(_ stops: [TripFlight.Stop] = tuscany, lens: FilmLens = lens, titles: Double? = nil) -> TripFlight {
-        TripFlight(stops: stops, home: nil, lens: lens, opening: .signature, ending: .lightRun, titles: titles)
+        TripFlight(stops: stops, home: nil, lens: lens, opening: .signature, ending: .lightRun, titles: titles, edition: .journey)
     }
 
     /// The flight up from the last stop.
@@ -306,8 +306,8 @@ extension TripFlightEndingTests {
 
     @Test("Every other film keeps Build 58's end, and the calm one its own")
     func othersKeepTheirEnd() throws {
-        let titled = TripFlight(stops: Self.tuscany, home: nil, lens: Self.lens, opening: .signature)
-        let calm = TripFlight(stops: Self.tuscany, home: nil, lens: Self.lens, calm: true, ending: .lightRun)
+        let titled = TripFlight(stops: Self.tuscany, home: nil, lens: Self.lens, opening: .signature, edition: .journey)
+        let calm = TripFlight(stops: Self.tuscany, home: nil, lens: Self.lens, calm: true, ending: .lightRun, edition: .journey)
         for flight in [titled, calm] {
             #expect(flight.ending == .closingTitles && flight.runTime == nil && flight.pops.isEmpty)
             #expect(flight.standingSide == TripFlight.roundSide)
@@ -319,6 +319,6 @@ extension TripFlightEndingTests {
         let rise = try Self.rise(titled)
         #expect(abs(titled.endCardTime - (rise.end - TripFlight.endCardLead)) < 1e-9)
         #expect(abs(titled.endButtonsTime - titled.endCardTime - TripFlight.endButtonsDelay) < 1e-9)
-        #expect(TripFlight(stops: [], home: nil, ending: .lightRun).ending == .closingTitles)
+        #expect(TripFlight(stops: [], home: nil, ending: .lightRun, edition: .journey).ending == .closingTitles)
     }
 }

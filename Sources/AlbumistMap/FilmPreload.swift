@@ -172,7 +172,9 @@ extension TripFlight {
     /// `from` to `to` (the film's times; the whole flight without them), at most `most` views.
     static func preloadViews(_ flight: FilmFlight, from: Double? = nil, to: Double? = nil, most: Int = preloadMostViews) -> [FilmCamera] {
         let first = max(from ?? flight.start, flight.start), last = min(to ?? flight.end, flight.end)
-        let span = max(last - first, 0)
+        // The whole flight exactly as on main (today's film, E30-42): its duration, not `end - start`, which can differ
+        // in the last bit.
+        let span = from == nil && to == nil ? flight.duration : max(last - first, 0)
         let samples = max(Int((span * 30).rounded(.up)), 2)
         let cameras = (0...samples).map { flight.camera(at: first + span * Double($0) / Double(samples)) }
         var step = preloadStep, along = preloadAlong

@@ -22,8 +22,9 @@ public struct TripPhotos: Hashable, Sendable {
     /// at yet (`filmRanks`), so a trip found before the analysis reached its photos still shows them. A stop with none of
     /// them shows no photo (`FilmPictures.missing`); the trip's sheet still shows them all (`preview`, `all`).
     public var film: [AssetID]
-    /// What the film's rule for two photos at a stop needs of each photo (`PhotoPair.choose`): when it was taken, what
-    /// the analysis saw in it, its shape. Only from what is on the iPhone.
+    /// What the new film's direction needs of each photo (`FilmDirection`, `PhotoPair.choose`): when it was taken, what
+    /// the analysis saw in it, its shape, favourite and beauty. Only from what is on the iPhone, only in its memory, and
+    /// only for the new film (`collect(geometry:ownFacts:looks:)`); empty for today's film.
     public var looks: [AssetID: PhotoPair.Look]
 
     public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil,
@@ -36,13 +37,14 @@ public struct TripPhotos: Hashable, Sendable {
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
-    public static func collect(geometry: TripGeometry, facts: [AssetFacts]) -> TripPhotos {
+    public static func collect(geometry: TripGeometry, facts: [AssetFacts], looks: Bool = false) -> TripPhotos {
         let own = facts.filter { $0.tripID == geometry.id }
-        return collect(geometry: geometry, ownFacts: own)
+        return collect(geometry: geometry, ownFacts: own, looks: looks)
     }
 
-    /// `ownFacts`: the trip's photos only (say, grouped once for all trips).
-    public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts]) -> TripPhotos {
+    /// `ownFacts`: the trip's photos only (say, grouped once for all trips). `looks`: with each photo's look, for the new
+    /// film (E30-42); today's film needs none.
+    public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts], looks withLooks: Bool = false) -> TripPhotos {
         let sorted = ownFacts.sorted { a, b in
             let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)
             return da != db ? da < db : a.asset.id.rawValue < b.asset.id.rawValue
@@ -55,10 +57,11 @@ public struct TripPhotos: Hashable, Sendable {
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
         var looks: [AssetID: PhotoPair.Look] = [:]
-        for fact in sorted {
+        for fact in sorted where withLooks {
             let width = Double(fact.asset.pixelWidth), height = Double(fact.asset.pixelHeight)
             looks[fact.asset.id] = PhotoPair.Look(taken: fact.asset.creationDate, keywords: fact.keywords,
-                                                  aspect: width > 0 && height > 0 ? width / height : 1)
+                                                  aspect: width > 0 && height > 0 ? width / height : 1,
+                                                  favorite: fact.asset.isFavorite, beauty: fact.aestheticsScore)
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
                           film: showingOrder(sorted, rankOrder: filmOrder), looks: looks)

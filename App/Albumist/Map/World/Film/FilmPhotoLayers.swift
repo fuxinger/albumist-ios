@@ -81,8 +81,10 @@ struct FilmPhotoLayer: View {
     private func single(_ photo: FilmPhoto, screen: CGSize) -> some View {
         let rect = Self.rect(photo, origin: player.photoOrigin, screen: screen)
         let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
+        // The new film comes closer to where the eye goes first; today's film to the photo's middle.
+        let anchor: UnitPoint = player.flight.edition == .journey ? player.pictures.focus[photo.stop] ?? .center : .center
         return FilmPhotoContent(image: player.pictures.large[photo.stop], size: rect.size, scale: photo.scale, scrim: photo.caption,
-                                anchor: player.pictures.focus[photo.stop] ?? .center)
+                                anchor: anchor)
             .clipShape(shape)
             .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
             // Lifted above its place (two beats), the small card casts a softer shadow farther down.

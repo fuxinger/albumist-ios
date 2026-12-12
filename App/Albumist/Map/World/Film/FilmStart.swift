@@ -68,6 +68,18 @@ struct FilmRequest: Identifiable {
     /// trip it runs through without a landing or a postcard (`FilmChoice.vias`): only the line and the overview show
     /// them, each with a small dot, and the paper counts them. Only the Mac proof sets them until Fuchs picks the idea.
     var vias: [[GeoCoordinate]] = []
+    /// Which film plays (E30-42): today's, exactly as main, for everyone; the new film only behind Fuchs' hidden switch
+    /// (`FilmSwitchStore`, `init(journey:photos:map:free:)`) and in the Mac proof. Today's film takes none of the options
+    /// above (`FilmAsk.asToday`).
+    var edition: FilmEdition = .today
+    /// The new film's map (`FilmMapLook`); today's film plays on the satellite map.
+    var mapLook: FilmMapLook = .satellite
+    /// The new film's direction (`FilmDirection`): the stop with more photos than every other place, the only one the
+    /// caption may say „Hier hast du die meisten Fotos gemacht“ of. `directed`: the film was directed from the trip's
+    /// own data, so each line under the high point's name is said only where it is true; the Mac proof's films set it
+    /// by hand.
+    var mostPhotos: Int?
+    var directed = false
 
     /// The line in each time jump's veil (`FilmTexts.jump`), in the order of `flight.jumps`.
     func jumpWords(_ flight: TripFlight) -> [String] {
@@ -103,8 +115,13 @@ struct FilmRequest: Identifiable {
         }
         // The combined film (film review 4.12.2026): the line about the photos, and the longest day as a second line only
         // where it was („war hier der längste Tag: „Dein längster Tag: 87 Fotos“ als zweite Zeile“).
+        let longest = busiestStop == high ? [FilmTexts.personal(facts)].compactMap { $0 } : []
+        // Directed from the trip's own data (E30-42): „die meisten Fotos“ only where that place really has the most; with
+        // no line true there, the place keeps its day.
+        let notes = (directed && mostPhotos != high ? [] : [FilmTexts.mostPhotos]) + longest
+        guard !notes.isEmpty else { return shown }
         shown[high].detail = ""
-        shown[high].note = [FilmTexts.mostPhotos] + (busiestStop == high ? [FilmTexts.personal(facts)].compactMap { $0 } : [])
+        shown[high].note = notes
         return shown
     }
 
@@ -125,14 +142,6 @@ struct FilmRequest: Identifiable {
         captions = FilmTexts.captions(trip, film)
         days = film.stations.map { $0.dayNumber(in: trip.geometry) }
         self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
-        // Two photos at a stop (Fable's idea 5): only at the main stops, the best photo really different from the first.
-        let best = self.photos
-        let stations = photos.pairStations(places: film.stations.map(\.placeIndices), best: best)
-        for (stop, second) in PhotoPair.choose(stations).enumerated() {
-            guard let second, let first = stations[stop].looks.first ?? nil, let other = stations[stop].looks[second] else { continue }
-            pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
-            seconds[stop] = best[stop][second]
-        }
     }
 
     #if DEBUG

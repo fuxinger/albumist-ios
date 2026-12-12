@@ -20,7 +20,7 @@ struct TripFlightOpeningTests {
 
     /// The film with beginning A; home is given and never used (it starts at the first stop).
     static func film(_ stops: [TripFlight.Stop] = tuscany, bloom: PhotoBloom = .build58) -> TripFlight {
-        TripFlight(stops: stops, home: TripFlightTests.home, bloom: bloom, opening: .signature)
+        TripFlight(stops: stops, home: TripFlightTests.home, bloom: bloom, opening: .signature, edition: .journey)
     }
 
     /// The film's time `seconds` after the paper's first frame, as Fable counts.
@@ -124,8 +124,8 @@ struct TripFlightOpeningTests {
         #expect(paper.placed(Array(moved.dropLast())) == nil)
         #expect(paper.placed(moved.map { FilmPaperRoute.Point(x: $0.x, y: .nan) }) == nil)
         // Every other film has no paper and no camera for it.
-        #expect(TripFlight(stops: Self.trips[trip], home: nil).paperCamera == nil)
-        #expect(TripFlight(stops: Self.trips[trip], home: nil, calm: true, opening: .signature).paperCamera == nil)
+        #expect(TripFlight(stops: Self.trips[trip], home: nil, edition: .journey).paperCamera == nil)
+        #expect(TripFlight(stops: Self.trips[trip], home: nil, calm: true, opening: .signature, edition: .journey).paperCamera == nil)
     }
 
     @Test("Each point of the paper knows its place on the film's route, so the app draws it where the map draws its own line",

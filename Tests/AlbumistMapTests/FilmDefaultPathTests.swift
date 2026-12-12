@@ -3,13 +3,11 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-/// Fuchs 4.12.2026 (decision 1): „Der bisherige Film der regulären App bleibt bis dahin erhalten.“ The film the app makes
-/// without any probe option (`TripFlight(stops:home:lens:calm:)`, as `TripFlightView` asks for it with a request's
-/// defaults where no stop has two photos; the app picks those from the photos, `PhotoPair.choose`) against main's: its
-/// fingerprint (`FilmFingerprint`) for each sample trip as main 6fc69be makes it, measured
-/// on Linux 12.12.2026. The film demo's flights (Fable's ideas 2 and 3: the cruise, landing at 2 km instead of 3.8 km,
-/// the time jumps) change it until a switch keeps them for Fuchs' own build; then the film is main's again and the known
-/// issue below is not recorded any more, which fails the test: take `withKnownIssue` out then.
+/// Fuchs 4.12.2026 (decision 1): „Der bisherige Film der regulären App bleibt bis dahin erhalten.“ E30-42: the new film
+/// only behind a hidden switch for Fuchs (`FilmEdition.journey`), today's film the standard. The film the app makes by
+/// default (`TripFlight(stops:home:lens:calm:)`, `FilmEdition.today`) against main's: its fingerprint (`FilmFingerprint`)
+/// for each sample trip as main 6fc69be makes it, measured on Linux 12.12.2026. Today's film takes none of the new
+/// film's options (`FilmAsk.asToday`): asked for all of them, it is still main's.
 @Suite("Trip film: the app's film without probe options, against main's")
 struct FilmDefaultPathTests {
     /// `FilmFingerprint.print` of each of `FilmFingerprint.trips` in main 6fc69be, in order.
@@ -76,15 +74,39 @@ struct FilmDefaultPathTests {
         #expect(differences.isEmpty, "\(differences.prefix(8).joined(separator: "; "))")
     }
 
-    @Test("Main's film without probe options, for each sample trip: a known difference until the switch")
+    @Test("Today's film, the standard, for each sample trip: main's film")
     func defaultIsMain() {
         for (index, trip) in FilmFingerprint.trips.enumerated() where !trip.calm {
             let differences = Self.differences(index)
-            let length = FilmFingerprint.film(index).duration
-            print("FILM_DEFAULT_VS_MAIN \(trip.name): \(differences.count) of \(Self.main[index].count) values differ, "
-                  + "length \(String(format: "%.1f", Self.main[index][1])) s in main, \(String(format: "%.1f", length)) s now")
-            withKnownIssue("the film demo's flights are on without probe options until the switch (12.12.2026)") {
-                #expect(differences.isEmpty, "\(trip.name): \(differences.prefix(8).joined(separator: "; "))")
+            #expect(FilmFingerprint.film(index).edition == .today)
+            #expect(differences.isEmpty, "\(trip.name): \(differences.prefix(8).joined(separator: "; "))")
+        }
+    }
+
+    @Test("Today's film asked for every option of the new film: still main's, the new film is not")
+    func todayTakesNoOption() {
+        for (index, trip) in FilmFingerprint.trips.enumerated() {
+            let plain = FilmFingerprint.print(FilmFingerprint.film(index)).map(\.value)
+            let asked = FilmFingerprint.print(FilmFingerprint.everything(index, edition: .today)).map(\.value)
+            #expect(plain == asked, "\(trip.name)")
+            guard !trip.calm else { continue }
+            let journey = FilmFingerprint.print(FilmFingerprint.everything(index, edition: .journey)).map(\.value)
+            #expect(journey != plain, "\(trip.name): the new film should differ from today's")
+        }
+    }
+
+    @Test("Today's film: no piece of the new film in any frame")
+    func todayShowsNothingNew() {
+        for index in FilmFingerprint.trips.indices {
+            let film = FilmFingerprint.everything(index, edition: .today)
+            #expect(film.jumps.isEmpty && film.highlight == nil && film.pairs.isEmpty && !film.legLines && !film.combined)
+            for step in 0...200 {
+                let frame = film.frame(at: film.start + (film.duration - film.start) * Double(step) / 200)
+                #expect(frame.veil == 0 && frame.jumpLine == nil && frame.second == nil && frame.opening == nil && frame.run == nil)
+                #expect(frame.midst == nil && frame.legLine == nil && frame.lineup.isEmpty && frame.ride == nil)
+                #expect(frame.postcard == nil && frame.coldOpen == nil && frame.approach == nil && frame.endRows == [1, 1, 1])
+                #expect(frame.markers.allSatisfy { $0.lift == 0 })
+                #expect(frame.photo.map { $0.lift == 0 && $0.pair == 0 && $0.whole == 0 } ?? true)
             }
         }
     }

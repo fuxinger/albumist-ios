@@ -270,7 +270,6 @@ extension FilmTimelineTests {
             "map film parts: intro -; flight -; photo -; ending -",
             "map film map while seen: loading 0.0 s (longest 0.0 s, failed 0), not all drawn 0.0 s (longest 0.0 s); landings 0, "
                 + "off the middle 0 (farthest 0 pt), map not all drawn 0; photo moved at most 0 pt a frame",
-            "map film two photos at 0 of 3 stops, shown 0; memory at most - MB",
         ])
         let decoded = try? JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))
         #expect(decoded?.lines == measured.lines)
@@ -368,7 +367,7 @@ extension FilmTimelineTests {
         measured.photoMoved(by: 2.4)
         measured.photoMoved(by: 41.6)
         measured.photoMoved(by: .nan)
-        #expect(measured.lines.count == 7)
+        #expect(measured.lines.count == 6)
         #expect(measured.lines[5] == "map film map while seen: loading 1.5 s (longest 1.0 s, failed 1), not all drawn 2.5 s (longest 2.0 s); "
             + "landings 4, off the middle 2 (farthest 387 pt), map not all drawn 1; photo moved at most 42 pt a frame")
         let decoded = try JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(measured))

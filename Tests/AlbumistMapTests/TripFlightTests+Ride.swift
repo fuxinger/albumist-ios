@@ -13,7 +13,7 @@ struct TripFlightRideTests {
     static let trips = TripFlightOpeningTests.trips
 
     static func film(_ stops: [TripFlight.Stop] = TripFlightOpeningTests.tuscany, ride: Bool = true) -> TripFlight {
-        TripFlight(stops: stops, home: TripFlightTests.home, opening: .signature, ride: ride)
+        TripFlight(stops: stops, home: TripFlightTests.home, opening: .signature, ride: ride, edition: .journey)
     }
 
     /// The film's time `seconds` after the paper's first frame.
@@ -51,7 +51,7 @@ struct TripFlightRideTests {
     @Test("Without the ride, beginning A is exactly Fable's; the ride needs beginning A", arguments: trips.indices)
     func fablesWithoutTheRide(trip: Int) {
         let stops = Self.trips[trip]
-        let plain = TripFlight(stops: stops, home: TripFlightTests.home, opening: .signature)
+        let plain = TripFlight(stops: stops, home: TripFlightTests.home, opening: .signature, edition: .journey)
         let off = Self.film(stops, ride: false)
         #expect(!plain.ride && !off.ride && plain.start == off.start && plain.duration == off.duration)
         #expect(plain.start == -TripFlight.paperSeconds && plain.openingDescent == off.openingDescent)
@@ -64,9 +64,9 @@ struct TripFlightRideTests {
             #expect(frame.ride == nil && (frame.opening?.flares ?? []).isEmpty, "rides at \(t) s")
         }
         for opening in [FilmOpening.titleCard, .midst] {
-            #expect(!TripFlight(stops: stops, home: nil, opening: opening, ride: true).ride)
+            #expect(!TripFlight(stops: stops, home: nil, opening: opening, ride: true, edition: .journey).ride)
         }
-        #expect(!TripFlight(stops: stops, home: nil, calm: true, opening: .signature, ride: true).ride)
+        #expect(!TripFlight(stops: stops, home: nil, calm: true, opening: .signature, ride: true, edition: .journey).ride)
     }
 
     @Test("The light draws stop by stop: it slows into each stop, reaches it at its own time and never goes back",

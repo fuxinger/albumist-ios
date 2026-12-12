@@ -83,7 +83,7 @@ final class FilmProofTests: XCTestCase {
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         let request = FilmRequest(title: Self.title, when: Self.when, facts: Self.facts, stops: Self.stops, home: Self.demoHome,
                                   captions: Self.captions, given: photos)
-        try await play(request, label: "alt")
+        try await play(request, label: "alt", edition: .today)
     }
 
     /// Fable's idea 2 „Reiseflug: Strecke machen, dann näher“ (Fuchs 3.12.2026: one idea finished at a time): the same
@@ -260,9 +260,13 @@ final class FilmProofTests: XCTestCase {
 
     /// Plays `request` in a window over everything, between two slates, until its closing titles stood 4 s (with
     /// `clock`, the film's clock at the top edge, and as long again as it may take at `slowly`); at `typeSize` if given;
-    /// only up to the film's time `until` if given (a beginning alone).
-    func play(_ request: FilmRequest, label: String, clock: Bool = false, typeSize: DynamicTypeSize? = nil,
-              until: Double? = nil) async throws {
+    /// only up to the film's time `until` if given (a beginning alone). As `edition` (E30-42): the new film, whose options
+    /// the proofs try, unless a proof asks for today's film (`testOldFilm`), which takes none of them (`FilmAsk.asToday`).
+    func play(_ given: FilmRequest, label: String, clock: Bool = false, typeSize: DynamicTypeSize? = nil,
+              until: Double? = nil, edition: FilmEdition = .journey) async throws {
+        var request = given
+        request.edition = edition
+        if edition == .journey, FilmMap.drawnForProof { request.mapLook = .drawn }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1

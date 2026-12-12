@@ -185,16 +185,22 @@ public struct FilmSecondPhoto: Hashable, Sendable {
 
 extension PhotoPair {
     /// What the rule knows of a photo, from the analysis on the iPhone: when it was taken, what was seen in it (the
-    /// keywords the search finds it by, `AssetFacts.keywords`), and its shape (width over height, upright).
+    /// keywords the search finds it by, `AssetFacts.keywords`), and its shape (width over height, upright). For the new
+    /// film's direction (`FilmDirection`) also whether it is a favourite and how beautiful the analysis found it
+    /// (`AssetFacts.aestheticsScore`, -1 ... 1; nil: not looked at yet). Only in the iPhone's memory, never stored.
     public struct Look: Hashable, Sendable {
         public var taken: Date?
         public var keywords: Set<String>
         public var aspect: Double
+        public var favorite: Bool
+        public var beauty: Double?
 
-        public init(taken: Date?, keywords: Set<String>, aspect: Double) {
+        public init(taken: Date?, keywords: Set<String>, aspect: Double, favorite: Bool = false, beauty: Double? = nil) {
             self.taken = taken
             self.keywords = keywords
             self.aspect = aspect
+            self.favorite = favorite
+            self.beauty = beauty
         }
     }
 

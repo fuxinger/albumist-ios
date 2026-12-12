@@ -30,7 +30,7 @@ struct FilmBigTripTests {
         let pairs = pienza.map { [$0: PhotoPair(first: 1.77, second: 1.77)] } ?? [:]
         let flight = TripFlight(stops: stops, home: nil, lens: lens, bloom: .tightBeats, pairs: pairs, opening: .signature, ending: .lightRun,
                                 legLines: true, highlight: choice.highPoint, lineupPhotos: true, ride: true, passing: choice.passing,
-                                combined: true, vias: vias)
+                                combined: true, vias: vias, edition: .journey)
         return (choice, flight)
     }
 

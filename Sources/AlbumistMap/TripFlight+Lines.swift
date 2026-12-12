@@ -22,8 +22,10 @@ extension TripFlight {
 
     /// The way back home grows while the camera rises to the whole trip, never faster than it comes into view. When home
     /// is not in the last picture (`Finale.showsHome`), the way leaves the screen towards it: it grows to the edge, and
-    /// the rest, out of view, is drawn at once (the camera rising shows more of it as it goes).
-    static func returnGrowth(_ flight: FilmFlight, leg: FilmRoute.Leg, lens: FilmLens, homeInView: Bool) -> LineGrowth {
+    /// the rest, out of view, is drawn at once (the camera rising shows more of it as it goes). `onGround`: the way
+    /// starts at the last stop's height (the new film, E30-42); today's film reckons it at sea level, as on main.
+    static func returnGrowth(_ flight: FilmFlight, leg: FilmRoute.Leg, lens: FilmLens, homeInView: Bool,
+                             onGround: Bool = false) -> LineGrowth {
         let step = 1.0 / 120
         let count = Int((flight.duration / step).rounded(.up))
         let speed = 1 / max(flight.duration * 0.6, 0.5)
@@ -41,7 +43,7 @@ extension TripFlight {
                 let limit = lineViewsPerSecond * camera.distance * FilmLens.extentPerDistance * step / length
                 let wanted = min(1, tip + min(limit, max(speed * step, (1 - tip) / max(finish - t, step) * step)))
                 let shown = farthestShown(from: tip, to: wanted, leg: leg, camera: camera, lens: lens, margin: homeInView ? 0.04 : 0,
-                                          heights: (flight.fromHeight, 0))
+                                          heights: onGround ? (flight.fromHeight, 0) : (0, 0))
                 tip = !homeInView && shown < wanted - 1e-9 ? 1 : max(tip, shown)
             }
             tips.append(tip)

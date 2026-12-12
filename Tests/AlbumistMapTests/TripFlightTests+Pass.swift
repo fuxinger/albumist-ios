@@ -20,7 +20,7 @@ struct TripFlightPassTests {
     /// the high point, the first photo whole), with the side places of `passing`.
     static func magazine(passing: Set<Int> = []) -> TripFlight {
         TripFlight(stops: tuscany, home: nil, bloom: .twoBeats, pairs: [1: pair], opening: .midst, ending: .lightRun, legLines: true,
-                   highlight: 3, lineupPhotos: true, wholeFirst: 0, passing: passing)
+                   highlight: 3, lineupPhotos: true, wholeFirst: 0, passing: passing, edition: .journey)
     }
 
     @Test("The rule: from five places the ones with the fewest photos, never first, last, a favourite or two in a row")
@@ -123,16 +123,16 @@ struct TripFlightPassTests {
     @Test("Never a side place next to another, with two photos, at the high point, the first, the last or by a time jump")
     func whereNot() {
         // Two photos at Montalcino, the high point at San Gimignano: both land.
-        let kept = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [2: Self.pair], highlight: 4, passing: [2, 4])
+        let kept = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [2: Self.pair], highlight: 4, passing: [2, 4], edition: .journey)
         #expect(kept.passing.isEmpty)
         // Two in a row: the first passes, the second lands.
-        #expect(TripFlight(stops: Self.tuscany, home: nil, passing: [2, 3]).passing == [2])
-        #expect(TripFlight(stops: Self.tuscany, home: nil, passing: [0, 5]).passing.isEmpty)
+        #expect(TripFlight(stops: Self.tuscany, home: nil, passing: [2, 3], edition: .journey).passing == [2])
+        #expect(TripFlight(stops: Self.tuscany, home: nil, passing: [0, 5], edition: .journey).passing.isEmpty)
         // A leg long enough to jump: its places land.
         let far = TripFlightTests.stops(400, count: 5)
-        #expect(TripFlight(stops: far, home: nil, passing: [1, 2, 3]).passing.isEmpty)
+        #expect(TripFlight(stops: far, home: nil, passing: [1, 2, 3], edition: .journey).passing.isEmpty)
         // The calm version flies nowhere.
-        #expect(TripFlight(stops: Self.tuscany, home: nil, calm: true, passing: [2, 4]).passing.isEmpty)
+        #expect(TripFlight(stops: Self.tuscany, home: nil, calm: true, passing: [2, 4], edition: .journey).passing.isEmpty)
     }
 
     @Test("The postcard stands above its place, mostly on the side away from the line, inside the screen")

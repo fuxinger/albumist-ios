@@ -52,8 +52,9 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains("var drawn = map.isDrawnForView"))
         // Beginning A starts once the paper's line has its place on the map (`FilmTimeline.longestReady`, played on
         // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
-        // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`).
-        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: mayStart)"
+        // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`). Today's
+        // film starts at once, as main (E30-42).
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)"
         #expect(tick.contains(worked))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
@@ -81,11 +82,14 @@ struct WorldMapFilmSourceTests {
         #expect(show.contains("show(camera)"), "the map gets the film's camera as Apple aims")
         // The invisible marker stands on the point the film's own camera looks at, not the one given to Apple.
         #expect(show.contains("let center = frame.camera.center"))
-        #expect(map.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
+        let points = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Points.swift"))
+        #expect(points.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
         #expect(map.contains("isDrawn = fullyRendered"))
-        // The line is a layer of its own over the map, drawn in every frame (Fable's idea 1 „Lichtlinie über der Karte“,
-        // film demo 3.12.2026), no longer a line MapKit draws.
+        // The new film's line is a layer of its own over the map, drawn in every frame (Fable's idea 1 „Lichtlinie über
+        // der Karte“, film demo 3.12.2026); today's film keeps the line MapKit draws, as main (E30-42, `FilmGroundLine`,
+        // `FilmSwitchSourceTests`).
         let light = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Light.swift"))
+        #expect(show.contains("if let ground { return showToday(frame, camera: camera, ground: ground) }"))
         #expect(show.contains("showLight(frame, camera: camera, time: time, now: now)") && !map.contains("MKPolylineRenderer"))
         #expect(light.contains("func showLight(_ frame: FilmFrame, camera: FilmCamera, time: Double, now: Double)") && !light.contains("MKPolylineRenderer"))
         #expect(map.contains("view.isUserInteractionEnabled = false"))
@@ -217,9 +221,11 @@ struct WorldMapFilmSourceTests {
         #expect(buttons.contains(".padding(.top, Theme.Spacing.s)") && buttons.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
         #expect(view.contains("@ScaledMetric(relativeTo: .body) private var side: CGFloat = 44"))
         // That side is read where the buttons are given their size, so the cap sits around them as well (Mac run
-        // 47196972110 at the largest text: about 125 points, over beginning A's top line).
-        #expect(view.filter { !$0.isWhitespace }.contains("FilmControls(player:player,pausedEarly:pausedEarly!=nil,onEarlyPause:pauseEarly,"
-                                                           + "onClose:close).dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
+        // 47196972110 at the largest text: about 125 points, over beginning A's top line): in the new film; today's film
+        // keeps main's buttons (E30-42).
+        #expect(view.filter { !$0.isWhitespace }.contains("letcontrols=FilmControls(player:player,pausedEarly:pausedEarly!=nil,"
+                                                           + "onEarlyPause:pauseEarly,onClose:close)if(player?.flight.edition??edition)==.journey{"
+                                                           + "controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when

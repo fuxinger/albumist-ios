@@ -18,7 +18,7 @@ extension WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read(Self.film + "TripFlightView.swift"))
         let prepare = try #require(AppSource.body(of: "func prepare(", in: view)).filter { !$0.isWhitespace }
         #expect(prepare.contains("letvias=request.vias"))
-        #expect(prepare.contains("combined:combined,longerCaptions:longerCaptions,beginning:beginning,vias:vias)"))
+        #expect(prepare.contains("combined:combined,longerCaptions:longerCaptions,beginning:beginning,vias:vias,edition:edition)"))
     }
 
     /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.viasReached`), where the map draws the line

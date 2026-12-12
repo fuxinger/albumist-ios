@@ -19,7 +19,8 @@ struct FilmAttributionTests {
 
     static func map() -> FilmMap {
         let stops = FilmProofTests.stops
-        let flight = TripFlight(stops: stops, home: nil, lens: FilmLens(width: size.width, height: size.height))
+        // The new film's light line (E30-42): today's film has the map's own line, over which the map keeps its logo free.
+        let flight = TripFlight(stops: stops, home: nil, lens: FilmLens(width: size.width, height: size.height), edition: .journey)
         let pictures = FilmPictures(ids: stops.map { _ in [AssetID]() }, pixels: size, given: [UIImage?](repeating: nil, count: stops.count))
         return FilmMap(flight: flight, supports: flight.lightSupports(), pictures: pictures, size: size)
     }

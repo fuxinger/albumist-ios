@@ -30,7 +30,7 @@ struct TripFlightCruiseTests {
     /// down in about 3.5 s, 7.9 to 9.7 s a leg.
     @Test("Each leg rises, glides level along the line for over a third of its time, and comes down")
     func risesGlidesComesDown() throws {
-        let flight = TripFlight(stops: Self.tuscany, home: nil)
+        let flight = TripFlight(stops: Self.tuscany, home: nil, edition: .journey)
         for (index, leg) in TripFlightTests.legs(flight).enumerated() {
             let glide = try #require(leg.path.glideShares, "leg \(index): no glide")
             let begin = leg.pace.time(atShare: glide.lowerBound), end = leg.pace.time(atShare: glide.upperBound)
@@ -73,7 +73,7 @@ struct TripFlightCruiseTests {
 
     @Test("Each leg's widest view is at most half of Build 58's on the same trip (Fable's test)")
     func halfAsHighAsBuild58() {
-        let flight = TripFlight(stops: Self.tuscany, home: nil)
+        let flight = TripFlight(stops: Self.tuscany, home: nil, edition: .journey)
         let legs = TripFlightTests.legs(flight)
         #expect(legs.count == Self.build58Tops.count)
         for (index, (leg, old)) in zip(legs, Self.build58Tops).enumerated() {
@@ -84,7 +84,7 @@ struct TripFlightCruiseTests {
 
     @Test("The camera lands about 2 km from each stop (Fable: „bis der Ort rund 2 km entfernt liegt“)", arguments: [false, true])
     func landsAtTwoKilometres(withHome: Bool) {
-        let flight = withHome ? TripFlightTests.film(30) : TripFlight(stops: Self.tuscany, home: nil)
+        let flight = withHome ? TripFlightTests.film(30, edition: .journey) : TripFlight(stops: Self.tuscany, home: nil, edition: .journey)
         for (index, visit) in flight.visits.enumerated() {
             let distance = flight.camera(at: visit.arrival).distance
             #expect(abs(distance - 2_000) < 150, "stop \(index): lands at \(Int(distance)) m")
@@ -94,7 +94,7 @@ struct TripFlightCruiseTests {
     /// Fable, Schritt 7: a tilt of at most 45°, never the horizon in the picture.
     @Test("While the map shows the camera looks at most 45° and never sees the horizon", arguments: TripFlightTests.lengths)
     func noHorizon(km: Double) {
-        for flight in [TripFlightTests.film(km), TripFlight(stops: Self.tuscany, home: nil)] {
+        for flight in [TripFlightTests.film(km, edition: .journey), TripFlight(stops: Self.tuscany, home: nil, edition: .journey)] {
             // Over the landscape; from Apple's globe border on, the map shows the Earth as a globe (`FilmLens.headingLimit`).
             for (t, frame) in TripFlightTests.frames(flight) where frame.mapShows && frame.camera.distance < FilmLens.headingLimit {
                 let camera = frame.camera
@@ -112,7 +112,7 @@ struct TripFlightCruiseTests {
     /// and comes in at the top.
     @Test("On a leg of 10 km and more the next stop comes into view ahead, at the top")
     func targetComesFromAhead() {
-        let flight = TripFlight(stops: Self.tuscany, home: nil)
+        let flight = TripFlight(stops: Self.tuscany, home: nil, edition: .journey)
         for (index, leg) in TripFlightTests.legs(flight).enumerated() {
             let target = leg.path.to
             let early = leg.camera(at: leg.start + 0.1 * leg.duration)
@@ -135,7 +135,7 @@ struct TripFlightCruiseTests {
 
     @Test("The ground never races across the screen (Fable: Tempo am Boden gedeckelt)", arguments: TripFlightTests.lengths)
     func groundSpeedCapped(km: Double) throws {
-        for flight in [TripFlightTests.film(km), TripFlight(stops: Self.tuscany, home: nil)] {
+        for flight in [TripFlightTests.film(km, edition: .journey), TripFlight(stops: Self.tuscany, home: nil, edition: .journey)] {
             var fastest = 0.0
             for leg in TripFlightTests.legs(flight) {
                 fastest = max(fastest, leg.fastestGround(lens: flight.lens, rate: 60))
@@ -151,7 +151,7 @@ struct TripFlightCruiseTests {
     /// takes longer until it keeps the limits (`FilmPlanner.keepLimits`).
     @Test("With more than six stops the ground and the zoom run no faster either", arguments: [2.0, 30, 300])
     func limitsWithManyStops(km: Double) throws {
-        let flight = TripFlightTests.film(km, count: 10)
+        let flight = TripFlightTests.film(km, count: 10, edition: .journey)
         for leg in TripFlightTests.legs(flight) {
             let fastest = leg.fastestGround(lens: flight.lens, rate: 60)
             #expect(fastest <= Self.fastestGround, "\(km) km, leg at \(leg.start) s: the ground crosses \(fastest) screen heights a second")

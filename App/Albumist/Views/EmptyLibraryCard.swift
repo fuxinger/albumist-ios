@@ -36,7 +36,7 @@ struct EmptyLibraryCard: View {
         }
         return EmptyLibraryState.evaluate(.init(
             photos: model.analysisCounts.photos, photosWithPlace: withPlace, proposals: proposals,
-            analysisRunning: analysis.isRunning, analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
+            analysisRunning: model.analysisRunsOrSettles, analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
             recounting: model.recount != nil, limitedAccess: model.access == .limited, trialYear: year,
             minimumPhotos: min(model.settings.places.minPhotos, model.settings.trips.minPhotos)))

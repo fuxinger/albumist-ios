@@ -202,6 +202,18 @@ final class AppModel {
 
     /// The card's state; the view only renders it.
     var analysisCard: AnalysisCardState?
+    /// A run in the app shows as ended, and its end has not refreshed the overview yet (Z181):
+    /// the counts, suggestions and the sorted count are still those of before. Until then the
+    /// card keeps what the run showed last (`AnalysisCardState.settling`), and the overview reads
+    /// the analysis as running (`analysisRunsOrSettles`).
+    private(set) var analysisSettling = false
+    /// The card is that held card: its Pause is dimmed.
+    private(set) var analysisCardHeld = false
+    /// The runs (`analysisGeneration`) whose end has not refreshed the overview yet.
+    @ObservationIgnored private var unsettledRuns: Set<Int> = []
+    /// The analysis runs, or the end of a run is still refreshing the overview (Z181): what the
+    /// overview's cards read as "the analysis runs" (`SortedCountCard`, `EmptyLibraryState`).
+    var analysisRunsOrSettles: Bool { analysis.isRunning || analysisSettling }
     /// While a run that goes on catches up: the step it checks again, with that step's own
     /// count ("Vorher noch: Reisen werden erkannt · 12.000 von 38.234 Fotos", Z122); nil
     /// otherwise (`AnalysisCardState.rechecking`).
@@ -1630,6 +1642,9 @@ final class AppModel {
             } : nil
             analysis.stoppedAt = held ?? analysis.position
             analysis.needsResume = end.needsResume
+            // Its counts come only with the refresh below: until then the card keeps what the run
+            // showed last, not the line with the counts from before the run (Z181).
+            runEndBegins(generation)
             analysis.isRunning = false
             analysis.pausing = false
             analysis.stage = nil
@@ -1682,6 +1697,8 @@ final class AppModel {
                 }
                 if shown.notification { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count) }
             }
+            // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
+            runEndSettled(generation)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }
             follow(settled.next, after: generation)
@@ -1859,6 +1876,21 @@ final class AppModel {
         analysisStepRemaining = nil
         analysisRecent = []
         analysisBackground = .idle
+        updateCard()
+    }
+
+    /// Run `run` is about to show as ended; its end refreshes the overview next (Z181).
+    private func runEndBegins(_ run: Int) {
+        unsettledRuns.insert(run)
+        if !analysisSettling { analysisSettling = true }
+    }
+
+    /// The end of run `run` has refreshed the overview, or did what it could (Z181): the card
+    /// leaves what the run showed last once no other end is still refreshing.
+    private func runEndSettled(_ run: Int) {
+        unsettledRuns.remove(run)
+        let settling = !unsettledRuns.isEmpty
+        if settling != analysisSettling { analysisSettling = settling }
         updateCard()
     }
 
@@ -2041,7 +2073,13 @@ final class AppModel {
         i.pausedByUser = analysis.isPausedByUser
         i.pausedAt = analysis.stoppedAt
         i.finished = analysisFinished.map { (photos: $0.photos, proposals: $0.proposals) }
-        let state = AnalysisCardState.resolve(i)
+        let resolved = AnalysisCardState.resolve(i)
+        // While the end of a run refreshes the overview, the card the run showed last, in place
+        // of the line with the counts from before the run (Z181).
+        let state = AnalysisCardState.settling(resolved, shown: analysisCard, endPending: analysisSettling,
+                                               endedForAReason: analysis.lastReport?.pausedBecause != nil)
+        let held = state != resolved
+        if held != analysisCardHeld { analysisCardHeld = held }
         if analysis.isRunning, let state, state != .quickCheck(showsPause: true), state != .quickCheck(showsPause: false) {
             runShowedBar = true
         }

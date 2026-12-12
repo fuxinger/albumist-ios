@@ -112,7 +112,9 @@ struct TripFlightView: View {
         .task(id: watching) { await watch(watching) }
         .onChange(of: scenePhase) {
             if scenePhase != .active { player?.pause() }
-            if scenePhase != .active, player == nil, pausedEarly == nil { pauseEarly() }
+            // The new film only (E30-42; review 4.12.2026, P44): leaving the app while it is worked out counts as a pause.
+            // Today's film is main's: it starts paused only if the app is still away once it is worked out (`prepare`).
+            if scenePhase != .active, player == nil, pausedEarly == nil, edition == .journey { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
@@ -336,8 +338,7 @@ private struct FilmControls: View {
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
             if let player {
-                // Gone once „Nochmal“ and „Fertig“ show (review 4.12.2026, P36): pausing there stopped nothing one could see.
-                if !player.isFinished && player.endButtons < 0.5 {
+                if Self.pauses(player) {
                     pause(running: player.isRunning) { if player.isRunning { player.pause() } else { player.resume() } }
                 }
             } else {
@@ -359,6 +360,14 @@ private struct FilmControls: View {
         .padding(.horizontal, Theme.Spacing.l)
         .padding(.top, Theme.Spacing.s)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// Whether the pause button shows over the film that plays (`flight.edition`): today's film (E30-42: main's) until its
+    /// clock ends; the new film only until „Nochmal“ and „Fertig“ show (review 4.12.2026, P36: pausing there stopped
+    /// nothing one could see).
+    static func pauses(_ player: FilmPlayer) -> Bool {
+        guard player.flight.edition == .journey else { return !player.isFinished }
+        return !player.isFinished && player.endButtons < 0.5
     }
 
     /// "Anhalten" while the film runs, "Fortsetzen" while it stands (English "Resume", not the "Continue" of a step,

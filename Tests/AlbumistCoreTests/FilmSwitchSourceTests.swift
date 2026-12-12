@@ -72,6 +72,34 @@ struct FilmSwitchSourceTests {
         #expect(body.contains("if(player?.flight.edition??edition)==.journey{controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }
 
+    /// main 21f0d3f, `FilmControls.body` with its strings, without white space.
+    static let mainsControls = "{HStack(spacing:Theme.Spacing.s){ifletplayer{if!player.isFinished{pause(running:player.isRunning)"
+        + "{ifplayer.isRunning{player.pause()}else{player.resume()}}}}else{pause(running:!pausedEarly,action:onEarlyPause)}"
+        + "Button(action:onClose){Image(systemName:\"xmark\").font(.body.weight(.semibold)).frame(width:side,height:side)"
+        + ".contentShape(Circle())}.buttonStyle(.plain).background(.regularMaterial,in:Circle()).accessibilityLabel(Text(\"Schließen\"))"
+        + ".accessibilityIdentifier(\"worldmap.film.close\").accessibilityShowsLargeContentViewer{Label(\"Schließen\",systemImage:\"xmark\")}}"
+        + ".frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing).padding(.horizontal,Theme.Spacing.l)"
+        + ".padding(.top,Theme.Spacing.s).dynamicTypeSize(...DynamicTypeSize.xxxLarge)}"
+
+    /// The pause button and the background (second check of #120, S2): today's film keeps main's pause button until its
+    /// clock ends, and leaving the app while it is worked out pauses nothing; it starts paused only if the app is still away
+    /// then (main's `prepare`). Only the new film drops the button once „Nochmal“ and „Fertig“ show (P36) and pauses at once
+    /// (P44), asked of the film that plays: with Reduce Motion today's calm film, also behind the switch.
+    @Test func todaysPauseIsMains() throws {
+        let view = try Self.code(Self.film + "TripFlightView.swift", keepStrings: true)
+        let controls = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmControls", "var body"], in: view)))
+        #expect(controls == Self.mainsControls.replacingOccurrences(of: "if!player.isFinished{", with: "ifSelf.pauses(player){"), "\(controls)")
+        let pauses = Self.squeezed(try #require(AppSource.body(of: "static func pauses(_ player: FilmPlayer) -> Bool", in: view)))
+        #expect(pauses == "{guardplayer.flight.edition==.journeyelse{return!player.isFinished}return!player.isFinished&&player.endButtons<0.5}")
+        let body = try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view))
+        let phase = Self.squeezed(try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body)))
+        #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
+        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 1, "the early pause is called elsewhere too")
+        #expect(view.contains("private var edition: FilmEdition { reduceMotion ? .today : request.edition }"))
+        let prepare = Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view)))
+        #expect(prepare.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
+    }
+
     /// The map: today's film has the line the map draws itself, with main's pen and markers, on the satellite map; the
     /// new film the light line over the map, on the map the switch chose.
     @Test func todaysMapIsMains() throws {

@@ -60,11 +60,14 @@ struct TripFilmFinishSourceTests {
         #expect(fallbackInMap || fallbackInLight, "nothing found: no mask, the line may cross Apple's logo")
     }
 
-    /// P36: the pause button goes once „Nochmal“ and „Fertig“ show (it stood until the film's clock ended, seconds later).
+    /// P36: in the new film the pause button goes once „Nochmal“ and „Fertig“ show (it stood until the film's clock ended,
+    /// seconds later). Today's film keeps main's button until its clock ends (E30-42, `FilmSwitchSourceTests.todaysPauseIsMains`).
     @Test func thePauseButtonGoesWithTheClosingButtons() throws {
         let view = try Self.code("TripFlightView.swift")
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
-        #expect(controls.contains("endButtons"), "the pause button shows until the film's clock ends")
+        #expect(controls.contains("if Self.pauses(player) {"), "the pause button does not ask whether the film still pauses")
+        let pauses = try #require(AppSource.body(of: "static func pauses(_ player: FilmPlayer) -> Bool", in: view))
+        #expect(pauses.contains("player.endButtons < 0.5"), "the new film's pause button shows until the film's clock ends")
     }
 
     /// P42: with Reduce Motion the calm film has the Build 58 closing titles: the hidden copy of the light run's titles is
@@ -75,13 +78,13 @@ struct TripFilmFinishSourceTests {
         #expect(view.contains("ifrequest.ending==.lightRun,!reduceMotion,titlesTop==nil{"), "300 ms waited with Reduce Motion")
     }
 
-    /// P44: leaving the app while the film is worked out counts as a pause: the title card's time does not run on in the
-    /// background (`FilmTimeline.longestTitle`).
+    /// P44: in the new film, leaving the app while the film is worked out counts as a pause: the title card's time does not
+    /// run on in the background (`FilmTimeline.longestTitle`). Today's film is main's (`FilmSwitchSourceTests.todaysPauseIsMains`).
     @Test func leavingBeforeThePlayerIsMadePauses() throws {
         let view = try Self.code("TripFlightView.swift")
         let body = try #require(AppSource.body(of: ["struct TripFlightView", "var body"], in: view))
-        let phase = try #require(body.range(of: ".onChange(of: scenePhase)"))
-        let handler = String(body[phase.lowerBound...].prefix(400))
+        let handler = try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body))
         #expect(handler.contains("player == nil"), "in the background before the player exists nothing pauses")
+        #expect(handler.contains("pauseEarly()"), "in the background before the player exists nothing pauses")
     }
 }

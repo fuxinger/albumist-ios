@@ -850,6 +850,59 @@ class HangLimitTests(unittest.TestCase):
                 self.assertIsNotNone(limit, "the step has its own timeout-minutes")
                 self.assertLessEqual(minutes + 2, int(limit.group(1)))
 
+    def test_the_nightly_stress_test_runs_alone_on_the_mac(self):
+        # BEFUNDE Z148 (nightly 47958745539 on 8.12.2026, 48909784802 on 12.12.): the wall-clock limit "labels later"
+        # failed twice on the Mac, each time while the 300-seed stress test ran in the same test process. Since then
+        # the Mac job builds once, runs the core tests without the stress test (their limits hard), then the stress
+        # test alone, watched, also after a red core test. No wall-clock limit is measured next to it.
+        text = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        steps = job_steps(text, "macos")
+        names = [name for name, _, _ in steps]
+        runs = [run for _, _, run in steps]
+        build = names.index("Build the core and its tests")
+        core = names.index("Core tests")
+        stress = [i for i, name in enumerate(names) if name.startswith("Stress test with ")]
+        self.assertEqual(len(stress), 1)
+        stress = stress[0]
+        self.assertEqual(runs[build], "swift build --build-tests")
+        self.assertEqual([i for i, run in enumerate(runs) if "swift build" in run], [build])
+        tests = [i for i, run in enumerate(runs) if "swift test" in run]
+        self.assertEqual(tests, [core, stress, names.index("Load tests")])
+        self.assertLess(build, core)
+        for i in tests:
+            with self.subTest(step=names[i]):
+                self.assertIn("swift test --skip-build", runs[i])
+                # Every pass either leaves the stress test out or names what it runs: never all tests at once.
+                self.assertTrue("--skip RandomLibraryTests" in runs[i] or "--filter " in runs[i])
+        self.assertIn("swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log", runs[core])
+        self.assertIn("swift test --skip-build --parallel --filter RandomLibraryTests", runs[stress])
+        self.assertIn("python3 .github/scripts/swift_test_watch.py --minutes", runs[stress])
+        self.assertIn("--log build/stress.log", runs[stress])
+        # After a red core test it still runs; after a failed build there is nothing to run.
+        self.assertEqual(steps[stress][1], "${{ !cancelled() && steps.corebuild.outcome == 'success' }}")
+        minutes = float(re.search(r"--minutes (\d+(?:\.\d+)?)", runs[stress]).group(1))
+        block = "\n" + job_blocks(text)["macos"].split(f"- name: {names[stress]}\n", 1)[1].split("\n      - ", 1)[0]
+        limit = re.search(r"\n        timeout-minutes: (\d+)", block)
+        self.assertIsNotNone(limit, "the step has its own timeout-minutes")
+        self.assertLessEqual(minutes + 2, int(limit.group(1)))
+        # Its log is read where the core log is: job summary, Kurzbefund, uploaded logs.
+        macos = job_blocks(text)["macos"]
+        self.assertIn("--swift-log build/core.log --swift-log build/stress.log", macos)
+        self.assertIn("logs: build/core.log build/stress.log build/load.log build-log.txt", macos)
+        self.assertIn("\n            build/stress.log\n", macos)
+        # The filter names exactly the stress suite, which has no wall-clock limit of its own.
+        suite = read(os.path.join(ROOT, "Tests", "AlbumistEngineTests", "RandomLibraryTests.swift"))
+        self.assertIn('@Suite("Random libraries (final stress test)")\nstruct RandomLibraryTests {', suite)
+        self.assertIn('environment["ALBUMIST_STRESS_SEEDS"]', suite)
+        self.assertNotIn("TimingLimit", suite)
+        named = []
+        for folder, _, files in os.walk(os.path.join(ROOT, "Tests")):
+            for name in files:
+                if name.endswith(".swift"):
+                    source = read(os.path.join(folder, name))
+                    named += re.findall(r"\b(?:struct|class|enum|actor|func)\s+(\w*RandomLibraryTests\w*)", source)
+        self.assertEqual(named, ["RandomLibraryTests"])
+
     def test_the_thread_sanitizer_times_its_tests_alone(self):
         # A39 (29.11.2026, TestFlight run 46262181663): the TSan step's 45 min counted the build too
         # and on a slow runner stopped tests that were all still moving. Its build is a step of its

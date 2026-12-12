@@ -115,11 +115,32 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-      - name: Core tests with ${{ env.ALBUMIST_STRESS_SEEDS }} stress seeds
+      - name: Build the core and its tests
+        # A step of its own (as in ci.yml, A39 review): both test steps below skip the build, and the stress test
+        # still runs when a core test is red.
+        id: corebuild
+        run: swift build --build-tests
+      - name: Core tests
+        # Without the stress test (BEFUNDE Z148): the wall-clock limit "labels later" of LabelsLaterTests (10 s for 28
+        # photos of 5 ms) failed here twice, 10.28 s (nightly 47958745539, 8.12.2026) and 10.97 s (48909784802,
+        # 12.12.), each time while the 300-seed stress test ran in the same test process: the test took 200 s there,
+        # 100 s in the merge gate's hard job with 16 seeds (never red there). The time limits stay hard; none is
+        # measured next to the stress test any more (as the load tests below).
         run: |
           set -o pipefail
           mkdir -p build
-          swift test --parallel 2>&1 | tee build/core.log
+          swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log
+      - name: Stress test with ${{ env.ALBUMIST_STRESS_SEEDS }} seeds
+        # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
+        # to the other tests (11. and 12.12.2026), about 1.2 s a seed: the watchdog's 15 min hold up to about 700
+        # seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE Z72): a hang is named before the step's
+        # limit, not at the job's 75 min.
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
+        timeout-minutes: 17
+        run: |
+          mkdir -p build
+          python3 .github/scripts/swift_test_watch.py --minutes 15 --log build/stress.log -- \
+            swift test --skip-build --parallel --filter RandomLibraryTests
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine.
         # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
@@ -153,7 +174,7 @@ jobs:
         run: |
           xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > build/app-tests.json 2>/dev/null || true
           python3 .github/scripts/test_summary.py summary --title "Nightly: clean build and tests (macOS)" \
-            --swift-log build/core.log --swift-log build/load.log --xcresult-json build/app-tests.json \
+            --swift-log build/core.log --swift-log build/stress.log --swift-log build/load.log --xcresult-json build/app-tests.json \
             --load-log build/load.log >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10, as in the Linux job: the artifact kurzbefund-nightly-macos. Before the result bundle.
@@ -164,7 +185,7 @@ jobs:
         with:
           title: Clean build, stress, load and app tests (macOS)
           name: nightly-macos
-          logs: build/core.log build/load.log build-log.txt
+          logs: build/core.log build/stress.log build/load.log build-log.txt
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
       - name: Upload logs
@@ -175,6 +196,7 @@ jobs:
           path: |
             build-log.txt
             build/core.log
+            build/stress.log
             build/load.log
             build/TestResults.xcresult
           retention-days: 7

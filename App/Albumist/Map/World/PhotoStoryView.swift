@@ -22,8 +22,9 @@ struct WorldPhotoStory: Identifiable {
             for id in photos.byPlace[index] { placeOf[id] = index }
         }
         // All of the trip's photos for the whole trip, only the places' photos for a place.
-        // In time order, without sensitive documents (`TripPhotos.preview`), like every show of the app.
-        let shown = Set(photos.preview)
+        // In time order, without screenshots and documents (`TripPhotos.film`, A70): the story moves on by itself like the
+        // film.
+        let shown = Set(photos.film)
         let ids = places.count == trip.geometry.places.count ? photos.all : photos.photos(ofPlaces: places)
         for id in ids where shown.contains(id) {
             let title = placeOf[id].map { WorldMapText.placeName(trip, $0) } ?? trip.title

@@ -282,6 +282,49 @@ struct TripPhotosTests {
         #expect(photos.all.count == 6)
     }
 
+    /// A70 (Fuchs 4.12.2026, E30-42: "Erkannte Bildschirmfotos und Dokumente grundsätzlich nicht automatisch im Film
+    /// zeigen. Noch nicht analysierte Fotos möglichst gezielt lokal auf Eignung prüfen."): the film and its photo story take
+    /// ordinary photos, then photos the analysis has not looked at yet, never a screenshot or a document, also at a stop
+    /// with nothing else (it shows no photo there). The trip's sheet still shows them after the photos (`preview`). Test
+    /// gap: `theBestPhotosFirst` kept only sensitive documents out of the film, and the changelog's "nie Screenshots oder
+    /// Dokumente" (30.11.2026) was never tested.
+    @Test("The film never shows a screenshot or a document, also at a stop with nothing else")
+    func theFilmShowsNoScreenshotOrDocument() {
+        let geometry = Fixture.geometry([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)])
+        let florenz = Fixture.at(43.77, 11.25), siena = Fixture.at(43.32, 11.33)
+        func fact(_ id: String, _ minute: Int, at place: GeoCoordinate, favorite: Bool = false, screenshot: Bool = false,
+                  paper: Bool = false, text: String? = nil, categories: Set<String> = [], known: Bool = true) -> AssetFacts {
+            AssetFacts(asset: AssetSnapshot(id: AssetID(id), kind: .image, subtypes: screenshot ? .screenshot : [],
+                                            creationDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(minute) * 60),
+                                            location: place, isFavorite: favorite),
+                       tripID: AlbumistID("playback-test"), textCategories: categories, recognizedText: text,
+                       looksLikeDocument: paper, contentKnown: known)
+        }
+        let facts = [
+            fact("ticket", 1, at: florenz, favorite: true, screenshot: true, text: "Zug nach Siena", categories: ["travel"]),
+            fact("brief", 2, at: florenz, paper: true, text: "Buchungsbestätigung", categories: ["travel"]),
+            fact("neu", 3, at: florenz, known: false),
+            fact("dom", 4, at: florenz),
+            fact("fahrplan", 5, at: siena, screenshot: true, text: "Abfahrt 9:12", categories: ["travel"]),
+            fact("karte", 6, at: siena, text: ""),
+        ]
+        #expect(facts.map { PreviewRank($0) } == [.document, .document, .unknown, .photo, .document, .sensitive])
+        let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+        // Ordinary photos first, then those not looked at yet; a favourite screenshot does not change that.
+        #expect(photos.film.map(\.rawValue) == ["dom", "neu"])
+        #expect(photos.best(ofPlaces: [0], limit: 3).map(\.rawValue) == ["dom", "neu"])
+        // Siena has only a screenshot and a card: the film shows no photo there rather than one of them.
+        #expect(photos.best(ofPlaces: [1], limit: 3).isEmpty)
+        #expect(photos.best(ofPlaces: [0, 1], limit: 5).map(\.rawValue) == ["dom", "neu"])
+        // The trip's sheet shows the screenshots and documents after the photos, as every preview of the app; never the card.
+        #expect(photos.preview.map(\.rawValue) == ["dom", "neu", "ticket", "brief", "fahrplan"])
+        #expect(photos.shown(ofPlaces: [1]).map(\.rawValue) == ["fahrplan"])
+        #expect(photos.all.count == 6)
+        // Made by hand without facts (the Mac proof, tests): the film takes what it is given.
+        let given = TripPhotos(all: [AssetID("a"), AssetID("b")], byPlace: [[AssetID("a"), AssetID("b")]])
+        #expect(given.film == given.all && given.best(ofPlaces: [0], limit: 3) == given.all)
+    }
+
     @Test("Among equals the most beautiful photo comes first")
     func theMostBeautifulFirst() {
         let geometry = Fixture.geometry([(TripFilmTests.florenz, 0)])

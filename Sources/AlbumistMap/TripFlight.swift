@@ -167,16 +167,18 @@ public struct TripFlight: Sendable {
     /// `legLines`: a line in each flight from the trip's own days (Fable's idea 8, `FilmLegLine`); `highlight`: the stop
     /// of the film's high point (Fable's version 2, Ort 4); `lineupPhotos`: its finale's row of photos; `wholeFirst`: the
     /// stop whose photo stands whole first (version 2, Ort 1). None in the calm version.
+    /// `postcardLengths`: the characters of the words under each side place's postcard (of `passing`), by stop: long
+    /// words stand longer (`passCard(letters:)`).
     /// `edition`: today's film (the standard) takes none of these options; the new film takes them all.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
-                wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], combined: Bool = false,
-                longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide, vias: [[GeoCoordinate]] = [],
-                edition: FilmEdition = .today) {
+                wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], postcardLengths: [Int: Int] = [:],
+                combined: Bool = false, longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide,
+                vias: [[GeoCoordinate]] = [], edition: FilmEdition = .today) {
         self.init(FilmSetup(FilmAsk(stops: stops, home: home, lens: lens, calm: calm, bloom: bloom, pairs: pairs, opening: opening,
                                     ending: ending, titles: titles, legLines: legLines, highlight: highlight, lineupPhotos: lineupPhotos,
-                                    wholeFirst: wholeFirst, ride: ride, passing: passing, combined: combined,
+                                    wholeFirst: wholeFirst, ride: ride, passing: passing, postcardLengths: postcardLengths, combined: combined,
                                     longerCaptions: longerCaptions, beginning: beginning, vias: vias, edition: edition)))
     }
 
@@ -239,8 +241,8 @@ public struct TripFlight: Sendable {
                 : Self.plan(stops: stops, home: setup.home, lens: lens, route: setup.route, bloom: ask.bloom, pairs: setup.pairs,
                             overview: setup.paper == nil ? nil : setup.overview, midst: setup.midst, ending: setup.ending, band: band,
                             highlight: setup.highlight, wholeFirst: setup.wholeFirst, ride: setup.rides, passing: ask.passing,
-                            combined: setup.combines, arc: setup.arc, longerCaptions: ask.longerCaptions, paperTimes: setup.times,
-                            edition: ask.edition)
+                            postcardLengths: ask.postcardLengths, combined: setup.combines, arc: setup.arc,
+                            longerCaptions: ask.longerCaptions, paperTimes: setup.times, edition: ask.edition)
         }
         let band = setup.ending == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: ask.titles) : nil
         var plan = planned(band)

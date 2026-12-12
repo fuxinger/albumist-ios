@@ -126,9 +126,15 @@ enum FilmTexts {
     static var mostPhotos: String { String(localized: "Hier hast du die meisten Fotos gemacht") }
 
     /// The words under a side place's postcard (film review 4.12.2026, probe „Streiflicht“: „Montalcino · Tag 3“): the
-    /// place and its day of the trip, the place alone without one.
+    /// place and its day of the trip, the place alone without one, as VoiceOver hears them ...
     static func postcard(place: String, day: Int?) -> String {
-        day.map { place + " · " + String(localized: "Tag \($0)") } ?? place
+        postcardLines(place: place, day: day).joined(separator: " · ")
+    }
+
+    /// ... and as the postcard shows them: the place on one line, its day on the next (second check of #120, 4.12.2026:
+    /// in one line a long name broke it as „Castellina in Chianti · Tag“ over a lonely „18“).
+    static func postcardLines(place: String, day: Int?) -> [String] {
+        [place] + (day.map { [String(localized: "Tag \($0)")] } ?? [])
     }
 
     /// „310 km“, from 100 on to ten (miles where the iPhone measures in miles), never broken between number and unit.

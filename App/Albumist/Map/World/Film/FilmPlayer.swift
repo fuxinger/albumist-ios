@@ -39,8 +39,10 @@ final class FilmPlayer {
     let jumpWords: [String]
     /// The small line in each flight (Fable's idea 8, `FilmTexts.leg`), by the stop it leaves; none without lines.
     let legWords: [String]
-    /// The words under each side place's postcard (probe „Streiflicht“, `FilmTexts.postcard`), by stop.
+    /// The words under each side place's postcard (probe „Streiflicht“, `FilmTexts.postcard`), by stop, as VoiceOver
+    /// hears them, and as the postcard shows them: the place over its day (`FilmTexts.postcardLines`).
     let postcardWords: [String]
+    let postcardLines: [[String]]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
     /// Fable's version 2, its finale: the photos on their way into the row above the closing titles (`FilmLineup`).
@@ -139,8 +141,8 @@ final class FilmPlayer {
     /// the switch asked for (E30-42; with Reduce Motion the new film plays today's calm version, `flight.edition`), and
     /// `mapLook` the map it plays on: the report names both for the new film only.
     init(title: String, when: String, facts: FilmFacts, flight: TripFlight, supports: [[Double]], captions: [Caption], jumpWords: [String],
-         legWords: [String] = [], postcardWords: [String] = [], pictures: FilmPictures, size: CGSize, titleSince: Double,
-         asked: FilmEdition = .today, mapLook: FilmMapLook = .satellite) {
+         legWords: [String] = [], postcardWords: [String] = [], postcardLines: [[String]] = [], pictures: FilmPictures, size: CGSize,
+         titleSince: Double, asked: FilmEdition = .today, mapLook: FilmMapLook = .satellite) {
         self.title = title
         self.when = when
         self.facts = facts
@@ -149,6 +151,7 @@ final class FilmPlayer {
         self.jumpWords = jumpWords
         self.legWords = legWords
         self.postcardWords = postcardWords
+        self.postcardLines = postcardLines
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
         playback = FilmPlayback(flight, titleSince: titleSince)

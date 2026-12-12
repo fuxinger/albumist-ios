@@ -28,9 +28,13 @@ struct FilmBigTripTests {
         let vias = choice.vias.map { $0.map { places[$0].place.coordinate } }
         let pienza = choice.stops.firstIndex { name($0) == "Pienza" }
         let pairs = pienza.map { [$0: PhotoPair(first: 1.77, second: 1.77)] } ?? [:]
+        // The words under each side place's postcard, as the app counts them: the place, and its day under it („Tag 18“).
+        let lengths = Dictionary(uniqueKeysWithValues: choice.passing.map { stop in
+            (stop, name(choice.stops[stop]).count + "Tag \(BigTripSample.places[choice.stops[stop]].day)".count)
+        })
         let flight = TripFlight(stops: stops, home: nil, lens: lens, bloom: .tightBeats, pairs: pairs, opening: .signature, ending: .lightRun,
                                 legLines: true, highlight: choice.highPoint, lineupPhotos: true, ride: true, passing: choice.passing,
-                                combined: true, vias: vias, edition: .journey)
+                                postcardLengths: lengths, combined: true, vias: vias, edition: .journey)
         return (choice, flight)
     }
 

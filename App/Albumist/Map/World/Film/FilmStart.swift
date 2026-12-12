@@ -97,11 +97,20 @@ struct FilmRequest: Identifiable {
         }
     }
 
-    /// The words under each side place's postcard (`FilmTexts.postcard`), by stop: the place and its day.
+    /// The words under each side place's postcard as VoiceOver hears them (`FilmTexts.postcard`), by stop: the place and
+    /// its day.
     func postcardWords(_ flight: TripFlight) -> [String] {
         flight.stops.indices.map { stop in
             let place = captions.indices.contains(stop) ? captions[stop].place : ""
             return FilmTexts.postcard(place: place, day: days.indices.contains(stop) ? days[stop] : nil)
+        }
+    }
+
+    /// ... and as the postcard shows them (`FilmTexts.postcardLines`), for each of `count` stops: the place over its day.
+    func postcardLines(count: Int) -> [[String]] {
+        (0..<max(count, 0)).map { stop in
+            let place = captions.indices.contains(stop) ? captions[stop].place : ""
+            return FilmTexts.postcardLines(place: place, day: days.indices.contains(stop) ? days[stop] : nil)
         }
     }
 

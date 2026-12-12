@@ -33,7 +33,8 @@ extension WorldMapFilmSourceTests {
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
         #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
-                              + "combined:combined,longerCaptions:longerCaptions,beginning:beginning,vias:vias,edition:edition)"))
+                              + "postcardLengths:postcardLengths,combined:combined,longerCaptions:longerCaptions,beginning:beginning,"
+                              + "vias:vias,edition:edition)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         // The new film's line only (E30-42).
         #expect(view.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
@@ -104,8 +105,9 @@ extension WorldMapFilmSourceTests {
         #expect(view.contains(".accessibilityHidden(true)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
                               + "FilmLineupLayer(player:player)}FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,combined:combined,"
-                              + "longerCaptions:longerCaptions,beginning:beginning,vias:vias,edition:edition)"))
+        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
+                              + "postcardLengths:postcardLengths,combined:combined,longerCaptions:longerCaptions,beginning:beginning,"
+                              + "vias:vias,edition:edition)"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
         let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))

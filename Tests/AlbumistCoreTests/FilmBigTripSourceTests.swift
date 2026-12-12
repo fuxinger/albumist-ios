@@ -72,6 +72,31 @@ extension WorldMapFilmSourceTests {
 
     /// The Mac proof plays the big trip only there (`FilmProofGate`), as the combined film on the drawn map, from the
     /// Linux tests' trip; every photo it plays lies next to it and is listed with its free licence (`FOTOS.md`).
+    /// Second check of #120 (4.12.2026): in one line a long name broke the postcard's words as „Castellina in Chianti ·
+    /// Tag“ over a lonely „18“, and they stood 1.0 s, 30 characters a second. The postcard shows the place on one line and
+    /// its day on the next, and the film knows their characters (`TripFlight.passCard(letters:)`, tested on Linux in
+    /// `TripFlightPassTests.wordsStandLongEnough`); VoiceOver still hears them in one. Only in the new film.
+    @Test func thePostcardShowsThePlaceOverItsDay() throws {
+        let texts = AppSource.code(try AppSource.read("App/Albumist/Map/World/FilmTexts.swift"), keepStrings: true)
+        let lines = try #require(AppSource.body(of: "static func postcardLines(place: String, day: Int?) -> [String]", in: texts))
+        #expect(lines.contains("[place] + (day.map { [String(localized: \"Tag \\($0)\")] } ?? [])"))
+        let spoken = try #require(AppSource.body(of: "static func postcard(place: String, day: Int?) -> String", in: texts))
+        #expect(spoken.contains("postcardLines(place: place, day: day).joined(separator: \" · \")"))
+        let layer = AppSource.code(try AppSource.read(Self.film + "FilmPostcardLayer.swift"))
+        #expect(layer.contains("@ScaledMetric(relativeTo: .headline) private var words: CGFloat = 56"))
+        let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: layer)).filter { !$0.isWhitespace }
+        #expect(card.contains("letplace=lines.first{VStack(spacing:2){Text(verbatim:place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)"
+                              + "iflines.count>1{Text(verbatim:lines[1]).font(.subheadline).lineLimit(1)}}"))
+        #expect(!card.contains("lineLimit(2)") && !card.contains("postcardWords"))
+        let view = AppSource.code(try AppSource.read(Self.film + "TripFlightView.swift"))
+        let prepare = try #require(AppSource.body(of: "func prepare(", in: view)).filter { !$0.isWhitespace }
+        #expect(prepare.contains("letpostcards=journey?request.postcardLines(count:stops.count):[]"))
+        #expect(prepare.contains("letpostcardLengths=Dictionary(uniqueKeysWithValues:passing.filter{postcards.indices.contains($0)}"
+                                 + ".map{($0,postcards[$0].joined().count)})"))
+        #expect(prepare.contains("passing:passing,postcardLengths:postcardLengths,combined:combined,"))
+        #expect(prepare.contains("postcardWords:journey?request.postcardWords(flight):[],postcardLines:postcards,"))
+    }
+
     @Test func theMacProofPlaysTheBigTrip() throws {
         let path = "App/AlbumistTests/FilmProof/"
         let proof = AppSource.code(try AppSource.read(path + "FilmProofTests+BigTrip.swift"), keepStrings: true)

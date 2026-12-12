@@ -59,6 +59,23 @@ extension TripFlight {
     static let passIn = 0.35
     static let passOut = 0.45
     static let passWordsIn = 0.25
+    /// The words stand at least a second for every this many of their characters, from showing fully until they begin
+    /// to go (second check of #120, 4.12.2026: „Castellina in Chianti · Tag 18“ stood 1.0 s, 30 characters a second,
+    /// where 17 is the usual limit for subtitles) ...
+    static let postcardReading = 17.0
+
+    /// ... so the postcard of a side place whose words have `letters` characters stands `passSeconds`, longer where its
+    /// words need it.
+    static func passCard(letters: Int) -> Double {
+        max(passSeconds, 3 * passWordsIn + passOut + Double(max(letters, 0)) / postcardReading)
+    }
+
+    /// How much longer than with short words the camera waits over a side place whose words have `letters` characters,
+    /// at rest there as at the end of its flight in: the postcard then goes as far along the flight on as with short
+    /// words. Standing longer while the camera flies on, it would stand where its place has gone: 1.5 to 2.5 s after the
+    /// camera was over it, the place leaves the screen on the test trips (Linux 12.12.2026).
+    static func passHold(letters: Int) -> Double { passCard(letters: letters) - passSeconds }
+
     /// The camera stays up over a side place: this share of the lower cruise of its two legs (`cruiseHeight`), never
     /// lower than this many times a landing.
     static let passHeight = 0.9
@@ -130,8 +147,9 @@ extension FilmPlanner {
     }
 
     /// The flight in to side place `p` from the stop before it (leaving at `start`), and the flight on from it as soon
-    /// as the camera is over it: in, it cruises like every leg but stays up over the place and slows to it, turning to
-    /// look halfway between the legs; on, it gathers speed from there and lands at the next stop.
+    /// as the camera is over it (after its long words, `TripFlight.passHold(letters:)`): in, it cruises like every leg but
+    /// stays up over the place and slows to it, turning to look halfway between the legs; on, it gathers speed from there
+    /// and lands at the next stop.
     mutating func passFlights(_ pass: FilmPass, at p: Int, start: Double) -> (into: FilmFlight, onward: FilmFlight) {
         let before = stops[p - 1], stop = stops[p], after = stops[p + 1]
         let pace = Film.cruisePace(stops: stops.count)
@@ -145,7 +163,8 @@ extension FilmPlanner {
         lastTurn = nil
         plan.lines.append(Film.legGrowth(into))
         let outTime = seconds(pass.onward)
-        var onward = FilmFlight(role: .leg, path: pass.onward, pace: Film.landingPace(pass.onward, seconds: outTime), start: into.end,
+        let hold = Film.passHold(letters: postcardLengths[p] ?? 0)
+        var onward = FilmFlight(role: .leg, path: pass.onward, pace: Film.landingPace(pass.onward, seconds: outTime), start: into.end + hold,
                                 duration: outTime, fromHeight: stop.height, toHeight: after.height, heading: nil, pitch: cruisePitch)
         onward.startBearing = pass.heading
         follow(&onward, track: routeLeg(from: p), seconds: seconds) { Film.landingPace($0, seconds: $1) }
@@ -171,7 +190,7 @@ extension FilmPlanner {
     /// (`onward`, returned), which starts at once.
     mutating func passBy(_ p: Int, arriving: FilmFlight, dot: Double, onward: FilmFlight) -> FilmFlight {
         let arrival = arriving.end
-        let card = (arrival - Film.passLead)...(arrival - Film.passLead + Film.passSeconds)
+        let card = (arrival - Film.passLead)...(arrival - Film.passLead + Film.passCard(letters: postcardLengths[p] ?? 0))
         let end = card.upperBound
         plan.visits.append(TripFlight.Visit(dot: dot, arrival: arrival, open: end, standing: end, growing: end, full: end, shrink: end,
                                             closed: end, dark: end, light: end, pair: nil, slide: end, slid: end, fall: end, filling: nil,

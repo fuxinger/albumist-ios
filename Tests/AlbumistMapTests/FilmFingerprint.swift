@@ -61,8 +61,8 @@ enum FilmFingerprint {
         let passing = TripFlight.sidePlaces(photos: trip.stops.indices.map { 10 + 7 * ($0 % 3) }, keep: [1])
         return TripFlight(stops: trip.stops, home: trip.home, calm: trip.calm, bloom: .tightBeats, pairs: [1: pair], opening: .signature,
                           ending: .lightRun, titles: 600, legLines: true, highlight: min(1, last), lineupPhotos: true, wholeFirst: 0,
-                          ride: true, passing: passing, combined: true, longerCaptions: true, beginning: .photoAndRide,
-                          edition: edition)
+                          ride: true, passing: passing, postcardLengths: Dictionary(uniqueKeysWithValues: passing.map { ($0, 30) }),
+                          combined: true, longerCaptions: true, beginning: .photoAndRide, edition: edition)
     }
 
     /// Its times (the start, the length, the closing titles and their buttons; each stop's landing, full photo and the

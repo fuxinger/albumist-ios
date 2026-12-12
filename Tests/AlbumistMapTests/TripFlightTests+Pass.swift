@@ -77,6 +77,58 @@ struct TripFlightPassTests {
         #expect(plain.passing.isEmpty && plain.visits.allSatisfy { $0.pass == nil })
     }
 
+    /// Second check of #120 (4.12.2026): the words under a postcard stood 1.0 s, „Castellina in Chianti · Tag 18“ 30
+    /// characters a second, where 17 is the limit. Long words stand longer, the camera waiting over the place as long;
+    /// short words as before.
+    @Test("The words under a postcard stand a second for every 17 characters, from showing fully; the camera waits for them")
+    func wordsStandLongEnough() throws {
+        let plain = Self.magazine(passing: [2, 4])
+        func film(_ lengths: [Int: Int]) -> TripFlight {
+            TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [1: Self.pair], opening: .midst, ending: .lightRun,
+                       legLines: true, highlight: 3, lineupPhotos: true, wholeFirst: 0, passing: [2, 4], postcardLengths: lengths,
+                       edition: .journey)
+        }
+        // „Castellina in Chianti“ and „Tag 18“ (27 characters), „Asciano“ and „Tag 9“ (12).
+        let lengths = [2: 27, 4: 12]
+        let flight = film(lengths)
+        #expect(flight.passing == [2, 4])
+        let step = 1.0 / 240
+        var held = 0.0
+        for (stop, letters) in lengths.sorted(by: { $0.key < $1.key }) {
+            let visit = flight.visits[stop]
+            let card = try #require(visit.pass)
+            let fully = stride(from: card.lowerBound, through: card.upperBound, by: step).filter { flight.frame(at: $0).postcard?.caption == 1 }
+            let needed = Double(letters) / TripFlight.postcardReading
+            #expect(Double(fully.count) * step >= needed - 2 * step, "stop \(stop): \(Double(fully.count) * step) s for \(letters) characters")
+            #expect(abs(card.upperBound - card.lowerBound - max(TripFlight.passSeconds, 1.2 + needed)) < 1e-9)
+            // The camera waits over the place as long as the words need more, then flies on as with short words: the
+            // postcard goes as far along that flight as before.
+            let hold = TripFlight.passHold(letters: letters)
+            let over = flight.camera(at: visit.arrival)
+            for share in [0.25, 0.5, 1.0] {
+                let waiting = flight.camera(at: visit.arrival + hold * share)
+                #expect(GeoMath.distance(waiting.center, over.center) < 1 && abs(waiting.distance - over.distance) < 1, "stop \(stop)")
+            }
+            let onward = try #require(TripFlightTests.legs(flight).first { abs($0.start - visit.arrival - hold) < 1e-9 }, "stop \(stop)")
+            #expect(abs(card.upperBound - onward.start - (TripFlight.passSeconds - TripFlight.passLead)) < 1e-9)
+            held += hold
+        }
+        #expect(TripFlight.passHold(letters: 27) > 0.35 && TripFlight.passHold(letters: 17) < 1e-9 && TripFlight.passHold(letters: 12) < 1e-9)
+        // The rest of the film as before, only that much later; short words change nothing.
+        #expect(abs(flight.endButtonsTime - plain.endButtonsTime - held) < 1e-6, "\(flight.endButtonsTime - plain.endButtonsTime) s later")
+        let short = film([2: 15, 4: 12])
+        #expect(short.visits.map(\.closed) == plain.visits.map(\.closed) && short.endButtonsTime == plain.endButtonsTime)
+        // Never a jump in the picture while it waits.
+        var previous: FilmCamera?
+        for t in stride(from: flight.visits[2].arrival - 1, through: flight.visits[2].arrival + TripFlight.passHold(letters: 27) + 1, by: 1.0 / 60) {
+            let camera = flight.camera(at: t)
+            if let before = previous {
+                #expect(GeoMath.distance(before.center, camera.center) < 0.05 * camera.distance * FilmLens.extentPerDistance, "at \(t) s")
+            }
+            previous = camera
+        }
+    }
+
     @Test("Each side place makes the film about 7 to 9 s shorter")
     func shorter() {
         let plain = Self.magazine(), passed = Self.magazine(passing: [2, 4])

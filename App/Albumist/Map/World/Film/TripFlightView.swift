@@ -144,13 +144,18 @@ struct TripFlightView: View {
         let vias = request.vias
         // Today's film takes none of the options above (`FilmAsk.asToday`): exactly main's (E30-42).
         let edition = edition, journey = edition == .journey
+        // The new film's postcards: the place over its day, standing as long as their characters take to read
+        // (`TripFlight.passCard(letters:)`, second check of #120).
+        let postcards = journey ? request.postcardLines(count: stops.count) : []
+        let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
         // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights. The new film's
         // light line only: where its markers stand (`TripFlight.lightSupports`), the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
             let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
                                     bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
                                     highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
-                                    combined: combined, longerCaptions: longerCaptions, beginning: beginning, vias: vias, edition: edition)
+                                    postcardLengths: postcardLengths, combined: combined, longerCaptions: longerCaptions, beginning: beginning,
+                                    vias: vias, edition: edition)
             return (flight, journey ? flight.lightSupports() : [])
         }.value
         guard !Task.isCancelled, player == nil else { return }
@@ -160,7 +165,7 @@ struct TripFlightView: View {
                                     readsTones: journey && request.lineTones)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
-                              postcardWords: journey ? request.postcardWords(flight) : [], pictures: pictures, size: size,
+                              postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
                               titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: journey ? request.mapLook : .satellite)
         #if DEBUG
         made.log = log

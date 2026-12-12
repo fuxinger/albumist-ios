@@ -18,6 +18,8 @@ struct FilmAsk {
     var wholeFirst: Int?
     var ride: Bool
     var passing: Set<Int>
+    /// The characters of the words under each side place's postcard, by stop (`TripFlight.passCard(letters:)`).
+    var postcardLengths: [Int: Int] = [:]
     var combined: Bool
     var longerCaptions: Bool
     var beginning: FilmBeginning

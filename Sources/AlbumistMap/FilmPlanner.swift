@@ -45,6 +45,8 @@ struct FilmPlanner {
     let paperTimes: Film.PaperTimes
     /// The side places the camera passes, by stop (`TripFlight.passing`, `FilmPass`) ...
     let passes: [Int: FilmPass]
+    /// ... the characters of the words under each one's postcard (`TripFlight.passCard(letters:)`) ...
+    let postcardLengths: [Int: Int]
     /// ... and the flight on from the one it flies to now, planned with the flight in to it.
     var passOnward: FilmFlight?
     /// How the film ends (`FilmEnding`).
@@ -57,8 +59,8 @@ struct FilmPlanner {
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
          pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
          band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
-         combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false, paperTimes: Film.PaperTimes? = nil,
-         edition: FilmEdition = .today) {
+         postcardLengths: [Int: Int] = [:], combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false,
+         paperTimes: Film.PaperTimes? = nil, edition: FilmEdition = .today) {
         self.stops = stops
         self.home = home
         self.lens = lens
@@ -88,6 +90,7 @@ struct FilmPlanner {
             : Film.jumpingLegs(stops).filter { !route.legs.indices.contains($0 + firstLeg) || route.legs[$0 + firstLeg].vias.isEmpty }
         let landing = Set(pairs.keys).union([highlight, wholeFirst].compactMap { $0 })
         passes = Self.passes(passing, stops: stops, landingWidth: landingWidth, landing: landing)
+        self.postcardLengths = postcardLengths
         let start = overview != nil ? -self.paperTimes.seconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
         plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
                                endButtons: 0)

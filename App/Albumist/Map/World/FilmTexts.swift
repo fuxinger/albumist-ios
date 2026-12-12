@@ -141,7 +141,12 @@ enum FilmTexts {
 
     /// What each stop's photo says in the film: the place and its day.
     static func captions(_ trip: MapTrip, _ film: TripFilm) -> [FilmPlayer.Caption] {
-        film.stations.map { station in
+        captions(trip, stations: film.stations)
+    }
+
+    /// The same for the new film's stops (E30-42, `FilmJourney.stations`).
+    static func captions(_ trip: MapTrip, stations: [TripFilmStation]) -> [FilmPlayer.Caption] {
+        stations.map { station in
             FilmPlayer.Caption(place: WorldMapText.placeName(trip, station.mainPlaceIndex), detail: day(trip, station))
         }
     }

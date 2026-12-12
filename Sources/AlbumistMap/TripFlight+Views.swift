@@ -242,7 +242,12 @@ extension TripFlight {
 
     /// The film's stops: each station's main place (the one it is named after), at its photos' altitude.
     public static func stops(of film: TripFilm, geometry: TripGeometry) -> [Stop] {
-        film.stations.map { station in
+        stops(of: film.stations, geometry: geometry)
+    }
+
+    /// The stops of `stations` (the new film's, `FilmJourney`), as `stops(of:geometry:)` makes them.
+    public static func stops(of stations: [TripFilmStation], geometry: TripGeometry) -> [Stop] {
+        stations.map { station in
             guard geometry.places.indices.contains(station.mainPlaceIndex) else { return Stop(coordinate: station.coordinate) }
             let place = geometry.places[station.mainPlaceIndex]
             return Stop(coordinate: place.coordinate, height: place.altitude ?? 0)

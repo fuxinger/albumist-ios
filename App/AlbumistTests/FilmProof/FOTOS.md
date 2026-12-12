@@ -4,6 +4,11 @@ Freie Fotos öffentlicher Orte der Toskana von Wikimedia Commons, alle unter CC0
 lang. Nur für die Probe-Aufnahmen des Reisefilms; keine privaten Orte oder Fotos. Wo ein Foto keinen genauen Ort
 hat, steht es für einen Ort derselben Gegend.
 
+Jedes Foto hier ist nur das Bild mit dem JFIF-Kopf: kein EXIF, kein GPS, kein XMP, kein C2PA, kein Kommentar, kein
+Vorschaubild. Das prüft `.github/scripts/tests/test_film_proof_photos.py` in jedem Lauf der Skript-Tests (seit
+12.12.2026; davor trugen 12 der 22 Fotos einen C2PA-Block und eines einen Kommentar, verlustfrei entfernt). Fotos nie
+über das Projektlaufwerk kopieren: Es fügt einen C2PA-Block ein.
+
 | Datei | Ort im Film | Titel bei Commons | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|---|
 | montepulciano.jpg | Montepulciano | Montepulciano Toscana Italy City Landscape.jpg | Bischoff49 | CC0 | https://commons.wikimedia.org/wiki/File:Montepulciano_Toscana_Italy_City_Landscape.jpg |

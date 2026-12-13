@@ -540,6 +540,11 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 13.12. Startseite „Reisen“ (A117, Z130): Das Film-Angebot („Deine Reise mit den meisten Lieblingsfotos“) beginnt
+  erst, wenn man es auf der Startseite sieht. Vorher begann es schon, sobald irgendeine Reise als Film spielte, auch
+  eine mit „Nicht jetzt“ beiseitegelegte oder als eigenes Album behaltene Reise oder bei ausgeschaltetem Bereich
+  „Reisen“; die Seite zeigte dann die neueste Reise, und nach drei Öffnungen der App war das Angebot für immer vorbei,
+  ohne je gezeigt worden zu sein. Ohne freien Film zeigt es sich weiter nie; nach dem Kauf einmal.
 - 10.12. Foto-Ansicht: Ein Foto nach unten ziehen schließt es jetzt auch, wenn die App in dem Moment kurz beschäftigt
   ist. Vorher kamen die letzten Bewegungen des Fingers dann zusammen mit dem Loslassen an; iOS zählte nur den Weg bis
   davor (einmal 50, einmal 96 von 115 Punkten), und das Foto blieb offen (Bedienungstest auf dem Mac, zweimal, Z118).

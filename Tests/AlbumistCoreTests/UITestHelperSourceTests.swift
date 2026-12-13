@@ -310,4 +310,24 @@ struct UITestHelperSourceTests {
         let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
         #expect(!flow.contains("analysisLineStands"), "test6 waits a second time")
     }
+
+    /// A test that launched the app again printed only its last launch's file (the app writes it anew, and the
+    /// launch record removes it before): the stalls, load steps and readings of every thread (Z107) of the launches
+    /// before were lost. Smoke run 49062892543: test1c had two launches and one process line; Mac proof 49065148936:
+    /// the first launch's readings came only through the system log. Every launch prints the ended app's file,
+    /// after its end (so its last lines are in it) and before the new launch removes it.
+    @Test func everyLaunchPrintsTheFileOfTheAppItEnded() throws {
+        let helper = try AppSource.read("App/AlbumistUITests/UITestAppEnd.swift")
+        let launch = try #require(AppSource.body(of: "static func launch(_ app: XCUIApplication", in: helper))
+        let ended = try #require(launch.range(of: "end(app)"))
+        let printed = try #require(launch.range(of: "UITestStalls.report()"), "the ended app's file is not printed")
+        let removed = try #require(launch.range(of: "UITestLaunchRecord.shared.launching("))
+        let started = try #require(launch.range(of: "app.launch()"))
+        #expect(ended.upperBound <= printed.lowerBound, "the file is printed before the app ended: its last lines are lost")
+        #expect(printed.upperBound <= removed.lowerBound, "the launch record removes the file before it is printed")
+        #expect(removed.upperBound <= started.lowerBound)
+        let record = try AppSource.read("App/AlbumistUITests/UITestLaunchRecord.swift")
+        let launching = try #require(AppSource.body(of: "func launching(", in: record))
+        #expect(launching.contains("FileManager.default.removeItem(atPath: watch)"), "the order above guards nothing")
+    }
 }

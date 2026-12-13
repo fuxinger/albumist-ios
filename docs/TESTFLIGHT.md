@@ -1395,8 +1395,8 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   rot für Z158 (3.196.980 ms) und den gewollten Stillstand der Mac-Beweise (`stall_proof`: 12.541 ms, und 12.111 ms im
   Mac-Beweis 48641979696 mit diesem Tor).
 - **Ist eine Gruppe rot:** die Zeilen `UI_STALL_THREADS` und `UI_STALL_THREAD` desselben Durchgangs lesen (seit #114
-  liest die App nach 10 s Stillstand die Stapel aller Fäden). Dieselben Lesungen druckt der Test am Testende aus der
-  Datei des Starts als `UI_FACT UI_STALL_THREADS …` (Z107, 13.12.2026: der Weg über das System-Log verlor eine ganze
+  liest die App nach 10 s Stillstand die Stapel aller Fäden). Dieselben Lesungen druckt der Test am Testende und bei jedem neuen Start (für
+  die beendete App) aus der Datei des Starts als `UI_FACT UI_STALL_THREADS …` (Z107, 13.12.2026: der Weg über das System-Log verlor eine ganze
   Lesung; fehlt sie in beiden, nennt die Kopfzeile aus der Datei wenigstens den Zeitpunkt). Wartet der Hauptfaden auf einen anderen Faden oder eine
   Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
   Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird

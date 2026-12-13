@@ -4,7 +4,8 @@ import Foundation
 /// most 40 of the app's own lines, and the stalls of a later test were cut off there (test02,
 /// UI run 44002652481, a snapshot timeout with no stall line to compare). The app writes each
 /// stall over half a second into `path` (-AlbumistUITestWatchMainLog, anew at every launch), and
-/// during a long stall the main thread's stack (`MainThreadWatch.reportStack`).
+/// during a long stall the main thread's stack (`MainThreadWatch.reportStack`). Printed at the end of every test and,
+/// for the app it ended, at every launch (`UITestAppEnd.launch`, Z107).
 /// Nonisolated: also called from teardown blocks.
 enum UITestStalls {
     static var path: String { NSTemporaryDirectory() + "uitest-main-stalls.txt" }

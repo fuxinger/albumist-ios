@@ -158,15 +158,15 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 # checks the names against ui.yml. "Load test, hard limits" left the job with A100 1e (2.12.2026):
 # a green of an older job that ran it still counts (it has every step here), and a red there
 # stays red (no machinery step, classify_core).
-# RELEASE_BUILD_STEP since Z185 (13.12.2026): main did not build for the iPhone and the day's upload failed; a green
-# of an older job without it no longer counts (its app was never built for Release before the merge).
-RELEASE_BUILD_STEP = "Build the app for the iPhone (Release)"
+# RELEASE_BUILD_STEP since Z185 (13.12.2026): main did not build in Release and the day's upload failed; a green of an
+# older job without it no longer counts (its app was never built for Release before the merge).
+RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
                    "Core tests (macOS), hard limits", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
-# 60 since Z185 (the Release build takes 6:45-8:41 min); a job of the older ui.yml ran with 50 (core_time_limit).
-CORE_TIMEOUT_MINUTES = 60
+# 65 since Z185 (the Release build after the tests, 7.5-9 min); a job of the older ui.yml ran with 50 (core_time_limit).
+CORE_TIMEOUT_MINUTES = 65
 CORE_TIMEOUT_MINUTES_BEFORE_Z185 = 50
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.
 MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
@@ -332,7 +332,7 @@ def red_in_log(log: str | None, group: str) -> bool:
 def core_time_limit(job: dict) -> int:
     """The timeout-minutes core-macos had when `job` ran. GitHub lists every step of a job, also the ones a failure or a
     cancel skipped (fixtures a75/core-jobs.json, earlier/), so a job whose steps lack RELEASE_BUILD_STEP ran under the
-    ui.yml before Z185 and its limit of 50 minutes: stopped at 50, it hung (a reading at 60 would call it a cancel)."""
+    ui.yml before Z185 and its limit of 50 minutes: stopped at 50, it hung (a reading at 65 would call it a cancel)."""
     names = {s.get("name") for s in job.get("steps") or []}
     return CORE_TIMEOUT_MINUTES if RELEASE_BUILD_STEP in names else CORE_TIMEOUT_MINUTES_BEFORE_Z185
 

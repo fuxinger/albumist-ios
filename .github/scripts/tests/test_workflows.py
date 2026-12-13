@@ -2320,51 +2320,67 @@ class CalledWorkflowPermissionTests(unittest.TestCase):
 
 
 class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
-    """Z185 (13.12.2026): main ebec0db did not build for the iPhone (TestFlight run 49062033169: "CityDayFilmView.swift:30:87:
-    error: type 'FilmPlayer' has no member 'proofSpeed'", a name only the Debug build has), because every run before the
-    merge built Debug only. core-macos builds the app as the archive does, as its last test step, and its green counts
-    only with that step (ui_evidence.CORE_TEST_STEPS)."""
+    """Z185 (13.12.2026): main ebec0db did not build in Release (TestFlight run 49062033169, CityDayFilmView.swift line 30:
+    "error: type 'FilmPlayer' has no member 'proofSpeed'", a name only the Debug build has), because every run before the
+    merge built Debug only. core-macos builds the app and its UI tests as TestFlight's Release smoke test does, as its
+    last step, and its green counts only with that step (ui_evidence.CORE_TEST_STEPS). Second review Z185: M1 (the
+    simulator build, which failed that day, compiles the simulator-only code too), M2 (alone), M3 (every word)."""
 
-    STEP = "Build the app for the iPhone (Release)"
+    STEP = "Build for testing (Release, as in TestFlight)"
+    # Words of core-macos's call that TestFlight's lacks: they change where the build goes or only its speed (no index
+    # for an editor), never what is compiled. Anything else must be the same, word for word.
+    OWN_WORDS = ("COMPILER_INDEX_STORE_ENABLE=NO",)
 
     def setUp(self):
         self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         self.steps = job_steps(self.ui, "core-macos")
         self.names = [name for name, _, _ in self.steps]
+        self.run = self.steps[self.names.index(self.STEP)][2] if self.STEP in self.names else ""
 
-    @staticmethod
-    def flags(command):
-        """The settings of an xcodebuild call that decide what is compiled: scheme, configuration, destination and the
-        signing settings (the archive's paths, team and version numbers change nothing in the compile). Read as the
-        shell reads it (quotes, line continuations)."""
-        words = shlex.split(command.replace("\\\n", " "))
-        found = set()
-        for i, word in enumerate(words):
-            if word in ("-scheme", "-configuration", "-destination") and i + 1 < len(words):
-                found.add((word, words[i + 1]))
-            elif word.startswith("CODE_SIGN"):
-                found.add(tuple(word.split("=", 1)) if "=" in word else (word, None))
-        return found
+    @classmethod
+    def words(cls, run, log):
+        """The words of the xcodebuild call in `run` up to its redirect into `log`, as the shell reads them (quotes,
+        line continuations), without -derivedDataPath and its folder and without OWN_WORDS."""
+        call = "xcodebuild " + run.split("xcodebuild ", 1)[1].split(f"> {log}", 1)[0]
+        words = shlex.split(call.replace("\\\n", " "))
+        kept, skip = [], False
+        for word in words:
+            if skip:
+                skip = False
+            elif word == "-derivedDataPath":
+                skip = True
+            elif word not in cls.OWN_WORDS:
+                kept.append(word)
+        return kept
 
-    def test_core_macos_builds_the_app_as_its_archive_does(self):
+    def test_core_macos_builds_as_testflights_release_smoke_test_does(self):
         self.assertIn(self.STEP, self.names)
-        _, condition, run = self.steps[self.names.index(self.STEP)]
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        archive = tf.split("          xcodebuild archive \\\n", 1)[1].split("> ../archive-log.txt", 1)[0]
-        build = run.split("xcodebuild build \\\n", 1)[1].split("> ../release-build-log.txt", 1)[0]
-        self.assertEqual(self.flags(build), self.flags(archive))
-        self.assertIn(("-configuration", "Release"), self.flags(build))
-        self.assertIn(("-destination", "generic/platform=iOS"), self.flags(build))
-        # The step fails with the build, prints its errors and frees its derived data.
-        self.assertIn("status=$?", run)
-        self.assertIn('grep -aE "error:|\\*\\* BUILD" ../release-build-log.txt', run)
-        self.assertTrue(run.rstrip().endswith("exit $status"))
-        self.assertIn("rm -rf ../build/release-dd", run)
+        smoke = dict((name, run) for name, _, run in job_steps(tf, "release-smoke"))["Build for testing (Release)"]
+        ours, theirs = self.words(self.run, "../release-build-log.txt"), self.words(smoke, "../build-log.txt")
+        self.assertEqual(ours[:2], ["xcodebuild", "build-for-testing"])
+        self.assertEqual(ours, theirs)
+        for setting in ("-configuration Release", "-destination generic/platform=iOS Simulator", "-scheme AlbumistUI"):
+            with self.subTest(setting=setting):
+                flag, value = setting.split(" ", 1)
+                self.assertEqual(ours[ours.index(flag) + 1], value)
+        self.assertIn("-derivedDataPath ../build/release-dd", self.run)  # its own, not the Debug build's
+
+    def test_the_step_fails_with_the_build_and_cleans_up(self):
+        _, condition, run = self.steps[self.names.index(self.STEP)]
         self.assertEqual(condition, "${{ !cancelled() && steps.appbuild.outcome == 'success' }}")
+        self.assertIn("status=$?", run)
+        self.assertIn('grep -aE "error:|\\*\\* " ../release-build-log.txt', run)
+        self.assertIn("Release-iphonesimulator/Albumist.app", run)  # the Release app is in its products
+        self.assertIn("rm -rf ../build/release-dd", run)
+        self.assertTrue(run.rstrip().endswith("exit $status"))
+        self.assertIn('echo "RELEASE_BUILD $(( $(date +%s) - started )) s, status $status"', run)  # its minutes, measured
+        core = job_blocks(self.ui)["core-macos"]
+        self.assertRegex(core, r"- name: Build for testing \(Release, as in TestFlight\)\n(?:(?:        .*)?\n)*?        id: releasebuild\n")
 
     def test_it_runs_last_and_alone(self):
-        # After every step that measures time (hard limits, app tests, screen images): beside a booting simulator the
-        # same build took 27 instead of 7.5 min (testflight.yml), and the core tests' limits are wall-clock.
+        # After every step that measures time (hard limits, app tests, screen images), and with the simulator shut down:
+        # beside a booting simulator the same build took 27 instead of 7.5 min (testflight.yml).
         for earlier in ("Core tests (macOS), hard limits", "Fresh simulator (erased and booted)", "Build and test app",
                         "Screen images in German"):
             with self.subTest(step=earlier):
@@ -2373,12 +2389,15 @@ class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
         import ui_evidence
         later = self.names[self.names.index(self.STEP) + 1:]
         self.assertEqual([n for n in later if n in ui_evidence.CORE_TEST_STEPS], [])
-        self.assertNotIn("&", self.steps[self.names.index(self.STEP)][2].replace("2>&1", "").replace("&&", ""))
+        self.assertNotIn("&", self.run.replace("2>&1", "").replace("&&", ""))
+        shutdown = self.run.index('xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"')
+        self.assertLess(shutdown, self.run.index("xcodebuild "))
 
     def test_the_evidence_needs_it_and_a_red_is_no_machinery(self):
         sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
         import earlier_attempts
         import ui_evidence
+        self.assertEqual(ui_evidence.RELEASE_BUILD_STEP, self.STEP)
         self.assertIn(self.STEP, ui_evidence.CORE_TEST_STEPS)
         self.assertFalse(earlier_attempts.is_machinery(self.STEP))
 

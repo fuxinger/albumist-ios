@@ -30,7 +30,7 @@ run-name: >-
 #      core-macos and the UI build), so a ready push asks for these five and no sixth. Before, six groups and CI's job asked for seven and two waited 10-30
 #      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). The small
 #      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
-#      core-macos (core and app tests, about 36 min) has ended, on the Mac that job frees,
+#      core-macos (core and app tests and a Release build, about 45 min) has ended, on the Mac that job frees,
 #      only in a run with more groups than fit beside core-macos (by hand with large-library;
 #      ui_evidence.MAC_GROUPS): the run never asks for more than five Macs at once (27.11.
 #      evening; for some hours that day it was a second phase of accessibility on an erased
@@ -503,9 +503,10 @@ jobs:
     # So its time limits are hard nowhere before the merge any more: an overrun shows as red on main.
     # Its 3 macOS-only reds since 20.11. were all wall-clock measurements under load (2 time limits,
     # 1 measuring test).
-    # 60 since Z185 (13.12.2026, the Release build, 6:45-8:41 min): the job took 34-44 min in the full runs of
-    # 10.-12.12., 50 would have stopped the slow ones (ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
-    timeout-minutes: 60
+    # 65 since Z185 (13.12.2026): the Release build after the tests took 7.5-9 min alone (testflight.yml's note), and
+    # green jobs of 10.-12.12. took 33.6-44.5 min without it; 44.5 + 9 + the steps after = about 56 (50 would stop the
+    # slow ones, and ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -663,33 +664,46 @@ jobs:
           python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"
           status=$?
           exit $status
-      - name: Build the app for the iPhone (Release)
-        # Z185 (13.12.2026): main ebec0db did not build for the iPhone, so the day's TestFlight run uploaded nothing
-        # (run 49062033169, CityDayFilmView.swift line 30: "error: type 'FilmPlayer' has no member 'proofSpeed'", a name
-        # only the Debug build has). Every run before the merge built Debug only; Release came first in TestFlight's runs
-        # after it. Now the app is built here as its archive builds it (testflight.yml, "Archive": same scheme,
-        # configuration, destination and signing settings), and this job's green counts only with this step
-        # (ui_evidence.CORE_TEST_STEPS). Last, alone: in TestFlight's archive step this build took 6:45-8:41 min
-        # (runs 48415320914, 48464980142, 48706524931), and beside a booting simulator it took 27 instead of 7.5
-        # (the note at testflight.yml's simulator boot); after it nothing measures time. Not after a red Debug build
-        # (the job is red then anyway). Its own derived data, removed after the step.
+      - name: Build for testing (Release, as in TestFlight)
+        # Z185 (13.12.2026): main ebec0db did not build in Release, so the day's TestFlight run uploaded nothing (run
+        # 49062033169, CityDayFilmView.swift line 30: "error: type 'FilmPlayer' has no member 'proofSpeed'", a name only
+        # the Debug build has). Every run before the merge built Debug only. Now the app and its UI tests are built here
+        # exactly as TestFlight's first Mac gate builds them (testflight.yml, "Build for testing (Release)" of the
+        # Release smoke test; test_workflows.py compares every word): Release for the simulator also compiles the code
+        # only the simulator has (the demo library the UI tests use, Zweitpruefung Z185 M1), a superset of the device
+        # build but for one line; the archive for the device stays TestFlight's (and Linux's ReleaseBuildSourceTests).
+        # This job's green counts only with this step (ui_evidence.CORE_TEST_STEPS). Last and alone: the simulator is
+        # shut down first (its StoreKit log stream ends with it; the file stays), because beside a booting simulator the
+        # same build took 27 instead of 7.5 minutes (the note at testflight.yml's simulator boot). Also after red tests
+        # (only a green Debug build is needed): one run then shows a Release error too, not the next one.
+        # Its own derived data, removed after the step.
+        id: releasebuild
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
         timeout-minutes: 20
         run: |
           set +e
+          xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" > /dev/null 2>&1 || true
+          echo "LOAD at start: $(sysctl -n vm.loadavg)"
+          df -h . | tail -1 | sed 's/^/DISK at start /'
+          started=$(date +%s)
           cd App
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project Albumist.xcodeproj \
-            -scheme Albumist \
+            -scheme AlbumistUI \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
+            -destination "generic/platform=iOS Simulator" \
             -derivedDataPath ../build/release-dd \
-            COMPILER_INDEX_STORE_ENABLE=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" > ../release-build-log.txt 2>&1
+            COMPILER_INDEX_STORE_ENABLE=NO > ../release-build-log.txt 2>&1
           status=$?
-          grep -aE "error:|\*\* BUILD" ../release-build-log.txt | grep -v "/SourcePackages/" | head -80
+          grep -aE "error:|\*\* " ../release-build-log.txt | grep -v "/SourcePackages/" | head -100
+          echo "RELEASE_BUILD $(( $(date +%s) - started )) s, status $status"
+          df -h . | tail -1 | sed 's/^/DISK after the build /'
+          if [ $status = 0 ] && [ ! -d ../build/release-dd/Build/Products/Release-iphonesimulator/Albumist.app ]; then
+            echo "::error::no Release-iphonesimulator/Albumist.app in the build products"
+            status=1
+          fi
           rm -rf ../build/release-dd
           exit $status
       - name: StoreKit daemon log

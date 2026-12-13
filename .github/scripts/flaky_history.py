@@ -137,7 +137,8 @@ def outcome(job: dict) -> str | None:
         return "no result"
     if job["conclusion"] == "cancelled":
         group = group_of(job.get("name", ""))
-        limit = TIME_LIMITS.get(group or "", ui_evidence.GROUP_TIMEOUT_MINUTES)
+        limit = (ui_evidence.core_time_limit(job) if group == "core"  # 50 for a job of the ui.yml before Z185
+                 else TIME_LIMITS.get(group or "", ui_evidence.GROUP_TIMEOUT_MINUTES))
         stopped_in_test = any(name in TEST_STEPS for name in failed)
         return "test red" if stopped_in_test and ui_evidence.ran_out_of_time(job, limit) else "cancelled"
     if not failed or all(earlier_attempts.is_machinery(name) for name in failed):

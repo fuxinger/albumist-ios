@@ -123,6 +123,15 @@ class OutcomeTests(unittest.TestCase):
                          "test red")
         self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=10, step="cancelled")),
                          "cancelled")
+        # Z185 (13.12.2026): 60 minutes for a job that lists the Release build step, 50 for one of the older ui.yml.
+        def since_z185(minutes, step):
+            stopped = job(core, "cancelled", "Build and test app", minutes=minutes, step=step)
+            stopped["steps"].append({"name": "Build the app for the iPhone (Release)", "conclusion": "skipped"})
+            return stopped
+        self.assertEqual(flaky_history.outcome(since_z185(50, "cancelled")), "cancelled")  # a newer push's cancel
+        self.assertEqual(flaky_history.outcome(since_z185(60, "failure")), "test red")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=50, step="cancelled")),
+                         "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Download build products")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Built tests present")), "machinery")

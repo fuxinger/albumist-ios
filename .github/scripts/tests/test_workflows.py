@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -2316,6 +2317,76 @@ class CalledWorkflowPermissionTests(unittest.TestCase):
 
     def test_the_changes_job_may_read_pull_requests(self):
         self.assertEqual(self.asked("changes.yml").get("pull-requests"), 1)
+
+
+class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
+    """Z185 (13.12.2026): main ebec0db did not build for the iPhone (TestFlight run 49062033169: "CityDayFilmView.swift:30:87:
+    error: type 'FilmPlayer' has no member 'proofSpeed'", a name only the Debug build has), because every run before the
+    merge built Debug only. core-macos builds the app as the archive does, as its last test step, and its green counts
+    only with that step (ui_evidence.CORE_TEST_STEPS)."""
+
+    STEP = "Build the app for the iPhone (Release)"
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.steps = job_steps(self.ui, "core-macos")
+        self.names = [name for name, _, _ in self.steps]
+
+    @staticmethod
+    def flags(command):
+        """The settings of an xcodebuild call that decide what is compiled: scheme, configuration, destination and the
+        signing settings (the archive's paths, team and version numbers change nothing in the compile). Read as the
+        shell reads it (quotes, line continuations)."""
+        words = shlex.split(command.replace("\\\n", " "))
+        found = set()
+        for i, word in enumerate(words):
+            if word in ("-scheme", "-configuration", "-destination") and i + 1 < len(words):
+                found.add((word, words[i + 1]))
+            elif word.startswith("CODE_SIGN"):
+                found.add(tuple(word.split("=", 1)) if "=" in word else (word, None))
+        return found
+
+    def test_core_macos_builds_the_app_as_its_archive_does(self):
+        self.assertIn(self.STEP, self.names)
+        _, condition, run = self.steps[self.names.index(self.STEP)]
+        tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        archive = tf.split("          xcodebuild archive \\\n", 1)[1].split("> ../archive-log.txt", 1)[0]
+        build = run.split("xcodebuild build \\\n", 1)[1].split("> ../release-build-log.txt", 1)[0]
+        self.assertEqual(self.flags(build), self.flags(archive))
+        self.assertIn(("-configuration", "Release"), self.flags(build))
+        self.assertIn(("-destination", "generic/platform=iOS"), self.flags(build))
+        # The step fails with the build, prints its errors and frees its derived data.
+        self.assertIn("status=$?", run)
+        self.assertIn('grep -aE "error:|\\*\\* BUILD" ../release-build-log.txt', run)
+        self.assertTrue(run.rstrip().endswith("exit $status"))
+        self.assertIn("rm -rf ../build/release-dd", run)
+        self.assertEqual(condition, "${{ !cancelled() && steps.appbuild.outcome == 'success' }}")
+
+    def test_it_runs_last_and_alone(self):
+        # After every step that measures time (hard limits, app tests, screen images): beside a booting simulator the
+        # same build took 27 instead of 7.5 min (testflight.yml), and the core tests' limits are wall-clock.
+        for earlier in ("Core tests (macOS), hard limits", "Fresh simulator (erased and booted)", "Build and test app",
+                        "Screen images in German"):
+            with self.subTest(step=earlier):
+                self.assertLess(self.names.index(earlier), self.names.index(self.STEP))
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        later = self.names[self.names.index(self.STEP) + 1:]
+        self.assertEqual([n for n in later if n in ui_evidence.CORE_TEST_STEPS], [])
+        self.assertNotIn("&", self.steps[self.names.index(self.STEP)][2].replace("2>&1", "").replace("&&", ""))
+
+    def test_the_evidence_needs_it_and_a_red_is_no_machinery(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        import ui_evidence
+        self.assertIn(self.STEP, ui_evidence.CORE_TEST_STEPS)
+        self.assertFalse(earlier_attempts.is_machinery(self.STEP))
+
+    def test_its_log_is_kept_and_explained(self):
+        core = job_blocks(self.ui)["core-macos"]
+        self.assertRegex(core, r"logs: build-log\.txt build/core-macos\.log screen-images-de\.txt release-build-log\.txt\n")
+        upload = core.split("name: core-app-macos-log", 1)[1]
+        self.assertIn("            release-build-log.txt\n", upload)
 
 
 class CoreTimeLimitTests(unittest.TestCase):

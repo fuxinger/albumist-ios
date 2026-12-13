@@ -568,6 +568,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Vor
   TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
   26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
+- **Release-Bau vor dem Merge** (Z185, 13.12.2026): Derselbe Job baut die App zuletzt noch einmal so, wie das Archiv
+  sie baut (Schritt „Build the app for the iPhone (Release)“: Release, `generic/platform=iOS`, ohne Signatur; der Test
+  `ReleaseBuildBeforeTheMergeTests` vergleicht die Einstellungen mit dem Archiv-Schritt von `testflight.yml`). Sein Grün
+  zählt nur mit diesem Schritt (`ui_evidence.CORE_TEST_STEPS`). Anlass: main ebec0db baute nicht für das iPhone (ein
+  Name, den nur der Testbau hat), und der Tagesbuild vom 13.12. lud nichts hoch; vorher baute kein Lauf vor dem Merge
+  Release. Kosten: im Archiv-Schritt 6:45–8:41 Minuten; der Job darf darum 60 statt 50 Minuten laufen. Er läuft allein
+  und zuletzt (neben einem startenden Simulator brauchte derselbe Bau 27 statt 7,5 Minuten). Auf Linux findet
+  `ReleaseBuildSourceTests` (#122) dieselbe Art Fehler schon vor dem Mac.
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
   eingerichtet, P5-09): `main` lässt sich nicht löschen und nicht per Force-Push ändern, Änderungen kommen nur über
   einen Pull Request (ohne Pflicht-Freigabe), und dessen letzter Commit braucht diese Pflicht-Prüfungen: „UI verdict

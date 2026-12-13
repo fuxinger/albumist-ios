@@ -186,6 +186,7 @@ extension StartPageSourceTests {
         let back = AppSource.code(try #require(AppSource.body(of: ["var body: some Scene", "if wasInBackground"], in: app)))
         #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: back).count == 1, "an opening back from the background")
         #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: app).count == 2, "no other opening counts")
+        try Self.theOpeningCountsBeforeThePageSeesTheOffer(app)
         try Self.theOfferBeginsOnlyWhereThePageShowsIt()
         var others: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("FilmOfferStore.swift") {
@@ -195,9 +196,27 @@ extension StartPageSourceTests {
         #expect(others.isEmpty, "a film offer ended elsewhere: \(others)")
     }
 
+    /// The opening of the app is counted before the start page can see the offer in it, so the opening in which the
+    /// offer begins is its first, never its second (`FilmOffer.saw` sets 1, `appOpened` adds one): at launch before the
+    /// first `await` (the page has no trips before `bootstrap`), back from the background in the step that puts
+    /// Albumist on screen (`FilmOfferSeen` sees `isOnScreen` change only after that step), never later in a task.
+    static func theOpeningCountsBeforeThePageSeesTheOffer(_ app: String) throws {
+        let code = AppSource.code(app)
+        let launch = try #require(AppSource.body(of: ["var body: some Scene", ".task"], in: code))
+        let atLaunch = try #require(launch.range(of: "FilmOfferStore.shared.appOpened()"))
+        #expect(!launch[..<atLaunch.lowerBound].contains("await"), "the opening at launch counted after the page loaded")
+        let scene = try #require(AppSource.body(of: ["var body: some Scene", ".onChange(of: scenePhase)"], in: code))
+        #expect(scene.contains("model.sceneChanged(onScreen: phase == .active)"))
+        let back = try #require(scene.range(of: "FilmOfferStore.shared.appOpened()"))
+        let before = scene[..<back.lowerBound]
+        #expect(!before.contains("Task") && !before.contains("await"), "the opening back from the background counted late")
+    }
+
     /// BEFUNDE Z130: the page shows the offer to the user (`FilmOfferSeen`), and only that begins it: the page's own
-    /// big trip, while the page is on screen (another tab or a pushed screen hides it) and on top of its stack; the
-    /// store hands the page to the core's rule (`FilmOffer.saw`). The trips' facts (`StartTravel`) begin nothing.
+    /// big trip, while Albumist is on screen (not in the background, where the first analysis may end; second check of
+    /// A117, M1), the page's tab chosen (`Navigator.showing`, not the page's own appear events) and the page on top of
+    /// its stack; the store hands the page to the core's rule (`FilmOffer.saw`). The trips' facts (`StartTravel`)
+    /// begin nothing.
     static func theOfferBeginsOnlyWhereThePageShowsIt() throws {
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
         #expect(!travel.contains("FilmOfferStore"), "the trips' facts begin the offer again")
@@ -205,17 +224,20 @@ extension StartPageSourceTests {
         #expect(AppSource.calls(of: ".modifier(", in: page) == ["FilmOfferSeen(page: page)"], "the page does not tell what it shows")
         let file = try AppSource.read("App/Albumist/Views/Start/FilmOfferSeen.swift")
         let seen = AppSource.code(try #require(AppSource.body(of: "struct FilmOfferSeen: ViewModifier", in: file)))
+        #expect(!seen.contains("@State"), "the page keeps its own appear state again")
         let body = try #require(AppSource.body(of: "func body(content: Content) -> some View", in: seen))
-        let appear = try #require(AppSource.body(of: ".onAppear", in: body))
-        #expect(appear.contains("onScreen = true") && AppSource.calls(of: "seen(", in: appear) == [""])
-        #expect(body.contains(".onDisappear { onScreen = false }"))
+        #expect(body.contains(".onAppear { seen() }"), "the page that comes is not seen")
+        #expect(!body.contains(".onDisappear"), "the page's own appear events decide again")
         #expect(body.contains(".onChange(of: page.hero) { seen() }"), "a big trip that changes is not seen")
-        #expect(body.contains(".onChange(of: navigator?.path.isEmpty ?? true) { seen() }"), "the page back on top is not seen")
+        #expect(body.contains(".onChange(of: onTop) { seen() }"), "the page back on top or its tab chosen again is not seen")
+        #expect(body.contains(".onChange(of: model.isOnScreen) { seen() }"), "Albumist back on screen is not seen")
+        #expect(seen.contains("private var onTop: Bool { navigator.map { $0.showing && $0.path.isEmpty } ?? true }"))
         let check = try #require(AppSource.body(of: "private func seen()", in: seen))
-        #expect(check.contains("guard onScreen, navigator?.path.isEmpty != false else { return }"))
+        #expect(check.contains("guard model.isOnScreen, onTop else { return }"), "the offer begins in the background")
         #expect(AppSource.calls(of: "FilmOfferStore.shared.saw(", in: check) == ["page"])
         let store = AppSource.code(try AppSource.read("App/Albumist/Model/FilmOfferStore.swift"))
         #expect(store.contains("func saw(_ page: StartPage) { change { $0.saw(page) } }"))
+        #expect(store.contains("var mayShow: Bool { offer.mayShow }"), "the page asks the store something else")
         #expect(AppSource.calls(of: "begin(", in: store).isEmpty, "the store begins the offer by itself")
         var begins: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("FilmOfferStore.swift") {

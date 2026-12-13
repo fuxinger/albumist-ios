@@ -138,6 +138,7 @@ struct StartSections<Ring: View>: View {
             if let banner = model.quickCreateBanner { visit.announced(banner.proposalID, by: banner.plan.id) }
         }
         .filmGate(travel.films, play: playFilm)
+        .modifier(FilmOfferSeen(page: page))
     }
 
     /// A new visit (`StartVisit`), which remembers at once what it shows (whatever runs first,
@@ -159,7 +160,7 @@ struct StartSections<Ring: View>: View {
         return model.startPage(StartPageState(visit: visit, libraryHint: libraryHint, starterSet: model.starterSet(limit: limit),
                                               starterSetLimit: limit, analysedOnce: analysedOnce, showsMosaic: showsMosaic,
                                               rebuilding: rebuilding, analysing: analysing, tripFacts: travel.facts,
-                                              offering: FilmOfferStore.shared.isShowing && purchases.mayOfferFilm))
+                                              offering: FilmOfferStore.shared.mayShow && purchases.mayOfferFilm))
     }
 
     /// "Dein Startpaket": the preview of the set, each album picked for the preview only.

@@ -4,53 +4,61 @@ import Testing
 
 /// The film offer on the start page "Reisen" and the big trip (draft 1 of A95 with A92, Fuchs 4.12.2026): shown once
 /// and never locked; the first film played ends it, whichever trip; without a film it ends at the third opening of
-/// the app; not before the first analysis went through and a trip plays as a film. While it shows, the big trip is the
-/// trip that plays with the most favourites (or photos), afterwards the newest trip.
+/// the app; it begins when the user sees the start page show it (`FilmOfferSeenTests`: which pages show it). While it
+/// may show, the big trip is the trip that plays with the most favourites (or photos), afterwards the newest trip.
 @Suite("Film offer and the big trip")
 struct FilmOfferTests {
     // MARK: When the offer shows
 
+    /// A start page whose big trip is the offer, and one whose big trip is the newest trip.
+    static let offerPage = StartPage(sections: [.world, .hero(TravelHero(trip: AlbumistID("island"), reason: .mostFavorites))])
+    static let newestPage = StartPage(sections: [.world, .hero(TravelHero(trip: AlbumistID("rom"), reason: .newest))])
+
     @Test func theOfferWaitsUntilATripPlays() {
         var offer = FilmOffer()
         #expect(offer.phase == .notYet)
-        // Openings before the offer was possible do not count.
+        #expect(offer.mayShow)
+        // Openings before the user saw the offer do not count.
         offer.appOpened()
         offer.appOpened()
-        offer.begin(possible: false)
+        offer.saw(Self.newestPage)
         #expect(!offer.isShowing)
         #expect(offer.openings == 0)
-        // "Orte online genauer bestimmen" turned on later: it begins now, this opening is its first.
-        offer.begin(possible: true)
+        // "Orte online genauer bestimmen" turned on later: the page shows it now, and this opening is its first.
+        offer.saw(Self.offerPage)
         #expect(offer.isShowing)
         #expect(offer.openings == 1)
-        // Asked again in the same opening: nothing changes.
-        offer.begin(possible: true)
+        // Seen again in the same opening: nothing changes.
+        offer.saw(Self.offerPage)
         #expect(offer.openings == 1)
     }
 
     @Test func theOfferEndsAtTheThirdOpening() {
         var offer = FilmOffer()
-        offer.begin(possible: true)
+        offer.saw(Self.offerPage)
         offer.appOpened()
         #expect(offer.isShowing, "the second opening still shows it")
+        #expect(offer.mayShow)
         #expect(offer.openings == 2)
         offer.appOpened()
         #expect(offer.phase == .over, "the third opening ends it")
+        #expect(!offer.mayShow)
         // Over for good.
-        offer.begin(possible: true)
+        offer.saw(Self.offerPage)
         offer.appOpened()
         #expect(offer.phase == .over)
     }
 
     @Test func theFirstFilmPlayedEndsTheOffer() {
         var shown = FilmOffer()
-        shown.begin(possible: true)
+        shown.saw(Self.offerPage)
         shown.filmPlayed()
         #expect(shown.phase == .over)
         // A film played on the map before the offer was ever shown: it never shows.
         var never = FilmOffer()
         never.filmPlayed()
-        never.begin(possible: true)
+        #expect(!never.mayShow)
+        never.saw(Self.offerPage)
         #expect(!never.isShowing)
         #expect(never.phase == .over)
     }
@@ -59,8 +67,8 @@ struct FilmOfferTests {
     /// shows no film then (`TravelHero`), and the openings go on counting.
     @Test func theOfferCountsOpeningsWhileNothingPlays() {
         var offer = FilmOffer()
-        offer.begin(possible: true)
-        offer.begin(possible: false)
+        offer.saw(Self.offerPage)
+        offer.saw(Self.newestPage)
         #expect(offer.isShowing)
         offer.appOpened()
         offer.appOpened()
@@ -69,7 +77,7 @@ struct FilmOfferTests {
 
     @Test func theOfferIsStoredAndALaterVersionIsNotRead() throws {
         var offer = FilmOffer()
-        offer.begin(possible: true)
+        offer.saw(Self.offerPage)
         offer.appOpened()
         let data = try #require(offer.encoded())
         #expect(FilmOffer.decode(data) == offer)

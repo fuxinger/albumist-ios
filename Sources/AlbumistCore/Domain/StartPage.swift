@@ -188,7 +188,8 @@ public struct StartPage: Equatable, Sendable {
         /// What the big trip needs to know of the trips, by trip; nil while the app has not worked it out yet: no big
         /// trip until then, so it never changes from the newest trip to the offer in front of the user.
         public var tripFacts: [AlbumistID: TripFacts]?
-        /// The film offer shows (`FilmOffer.isShowing`).
+        /// The film offer may show: it is not over (`FilmOffer.mayShow`) and allowed on this iPhone (`FilmGate.mayOffer`).
+        /// It begins the first time the user sees the page show it (`FilmOffer.saw`).
         public var offering: Bool
         public var visit: StartVisit
 

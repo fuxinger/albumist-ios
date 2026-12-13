@@ -99,6 +99,13 @@ public struct TripFilm: Hashable, Sendable {
 
     // MARK: Stations
 
+    /// The trip's places for the new film (`FilmDirection`, E30-42): its stations at the trip's own radius, never merged
+    /// to `maximumStations` (Fuchs 4.12.2026: „keine feste Grenze von 14“); the direction picks which land, which pass and
+    /// which lie only on the line.
+    public static func journeyStations(of geometry: TripGeometry) -> [TripFilmStation] {
+        stations(of: geometry, radius: stationRadius(of: geometry))
+    }
+
     /// A quarter of the trip's spread (its farthest place from the middle of all), between
     /// `smallestStationRadiusMeters` and `stationRadiusMeters`: a road trip through Norway keeps
     /// 25 km, a week at a beach with day trips to islands 30 km away gets 8 km.

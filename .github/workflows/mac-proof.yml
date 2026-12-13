@@ -7,7 +7,10 @@ name: Mac proof
 # Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
 # built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
 # no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
-# with the marker. It never gates a merge and is no part of the UI or CI verdicts.
+# with the marker (without Apple's camera values). It never gates a merge and is no part of the UI or CI verdicts.
+# Mode film (the trip film's probes, App/AlbumistTests/FilmProof, which run nowhere else): the same with the
+# simulator's screen recorded; the recording and the marks leave the Mac only encrypted, as a short-lived attachment
+# of the run (Fuchs 4.12.2026, decision 12 of the film review: never in the branch).
 on:
   # A proof branch: a push runs it, nothing else runs there (no pull request).
   push:
@@ -21,10 +24,12 @@ on:
         description: The log lines of the proof (grep -E)
         default: SCREEN_
       german:
-        description: Also run the class in German (-testLanguage de), as ui.yml's second pass
+        description: Also run the class in German (-testLanguage de), as ui.yml's second pass (mode film runs in German only)
         default: 'true'
       mode:
-        description: "unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as one pass (Class/test, space-separated)"
+        description: >-
+          unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as
+          one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days)
         default: unit
       products_run:
         description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
@@ -41,14 +46,23 @@ on:
       project_diff:
         description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
         default: 'false'
+      lane:
+        description: "mode film: two recordings of the same tests at once, each in its own lane (a, b)"
+        default: 'a'
+      role:
+        description: >-
+          modes unit and film: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
+          small = a new iPhone SE)
+        default: 'default'
 
 permissions:
   contents: read
 
 concurrency:
   # A new dispatch of the same proof replaces the old one; another proof of the same branch runs beside it
-  # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604).
-  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}
+  # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604), and so do the film's recordings
+  # on another simulator or in the other lane (two recordings at once, film review 4.12.2026).
+  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}-${{ inputs.role }}-${{ inputs.lane }}
   cancel-in-progress: true
 
 env:
@@ -56,14 +70,23 @@ env:
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
   MARKER: ${{ inputs.marker || 'SCREEN_' }}
   GERMAN: ${{ inputs.german || 'true' }}
+  # Film review 4.12.2026: recordings for Fuchs on the iPhone 18 Pro and the iPhone SE (CLAUDE.md, „Zielgeräte und
+  # iOS“, E30-39).
+  ROLE: ${{ inputs.role || 'default' }}
 
 jobs:
   proof:
     name: Mac proof (one test class)
     if: ${{ (inputs.mode || 'unit') != 'ui' }}
     runs-on: xcode-27
-    # The app build of CI's iOS job took 6-12 min; the test itself seconds.
-    timeout-minutes: 25
+    # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
+    # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
+    # on a slower Mac the night after (run 47227838491, cut off at 75 min).
+    timeout-minutes: ${{ inputs.mode == 'film' && 120 || 25 }}
+    env:
+      # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
+      # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
+      TEST_RUNNER_ALBUMIST_FILM_PROOF: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,10 +127,16 @@ jobs:
       - name: Pick simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
+          if [ "$ROLE" = small ]; then
+            # Film review 4.12.2026: the small iPhone (SE, 375 points), created as the accessibility tests create it.
+            UDID=$(python3 .github/scripts/ui_tests.py pick --device se)
+          else
+            UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Build and run the proof
+        if: ${{ inputs.mode != 'film' }}
         run: |
           set +e
           cd App
@@ -133,14 +162,16 @@ jobs:
             status=$?
           fi
           cd ..
-          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | head -400
+          # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
+          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
+            | sed -E 's/ apple=[^ ]*//g' | head -400
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
-              | grep -v "/SourcePackages/" | head -60
+              | grep -v "/SourcePackages/" | sed -E 's/ apple=[^ ]*//g' | head -60
             # The 40 lines before each restart of the test host (what it did last).
             grep -n "Restarting after unexpected exit" proof-log.txt | cut -d: -f1 | while read -r n; do
-              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | cut -c1-400
+              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | sed -E 's/ apple=[^ ]*//g' | cut -c1-400
             done
             # The newest crash report of the test host: exception and the crashed thread.
             REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 -print0 2>/dev/null | xargs -0 -r ls -t 2>/dev/null | head -1)
@@ -152,9 +183,97 @@ jobs:
             else
               echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
             fi
-            tail -40 proof-log.txt
+            tail -40 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
           fi
           exit $status
+      - name: Build, record and run the proof
+        # Mode film (Karte, 2.12.2026: the trip film in the app, Fuchs: „Am besten dann gleich in die App“; the film
+        # review of 4.12.2026): the simulator's screen is recorded while the tests of only_testing run, in German; the
+        # recording leaves the Mac only encrypted (steps below), because it shows Apple's map (DPLA Attachment 6, 2.3
+        # and 2.5).
+        if: ${{ inputs.mode == 'film' }}
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set +e
+          cd App
+          xcodebuild build-for-testing \
+            -project Albumist.xcodeproj \
+            -scheme Albumist \
+            -destination "id=$UDID" \
+            -derivedDataPath ../DD \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+          status=$?
+          echo "STATION_BUILD status=$status seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
+          if [ "$status" = 0 ]; then
+            xcrun simctl boot "$UDID" >> ../proof-log.txt 2>&1
+            xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
+            # Second recording: iOS asked for photo access over the first one. The app is installed
+            # and given the access before the test starts it (as ui_tests.py does, tried twice).
+            xcrun simctl install "$UDID" ../DD/Build/Products/Debug-iphonesimulator/Albumist.app >> ../proof-log.txt 2>&1
+            echo "STATION_INSTALL status=$?" >> ../proof-log.txt
+            for attempt in 1 2; do
+              python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=90).returncode)' \
+                xcrun simctl privacy "$UDID" grant photos app.albumist.ios >> ../proof-log.txt 2>&1
+              grant=$?
+              echo "STATION_GRANT attempt=$attempt status=$grant" >> ../proof-log.txt
+              [ "$grant" = 0 ] && break
+            done
+            # Fifth recording, second try (2.12.2026): in the first try the simulator's home screen was still loading for 3 min
+            # and xcodebuild could not start the app ("did not return a process handle", run 46879681186). As ui_tests.py's
+            # preflight: a system app is started and ended first, again after 30 s, at most 3 times.
+            for attempt in 1 2 3; do
+              warm=$(python3 -c 'import subprocess, sys; r = subprocess.run(sys.argv[1:], timeout=90, capture_output=True, text=True)
+          print(r.returncode, (r.stdout + r.stderr).strip()[-160:])' xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences 2>&1)
+              echo "STATION_WARM attempt=$attempt $(echo "$warm" | tr '\n' ' ' | cut -c1-200)" >> ../proof-log.txt
+              case "$warm" in "0 "*) break;; esac
+              sleep 30
+            done
+            xcrun simctl terminate "$UDID" com.apple.Preferences >> ../proof-log.txt 2>&1
+            sleep 5
+            xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
+            REC=$!
+            for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
+            echo "STATION_REC_START unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            ONLY_ARGS=()
+            for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
+            xcodebuild test-without-building \
+              -project Albumist.xcodeproj \
+              -scheme Albumist \
+              -destination "id=$UDID" \
+              -derivedDataPath ../DD \
+              -parallel-testing-enabled NO \
+              "${ONLY_ARGS[@]}" \
+              -testLanguage de -testRegion DE \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
+            status=$?
+            echo "STATION_REC_STOP status=$status unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
+            kill -INT "$REC"
+            wait "$REC"
+            echo "STATION_REC_LOG $(tr '\n' ' ' < ../rec-log.txt | cut -c1-300)" >> ../proof-log.txt
+            echo "STATION_REC_FILE bytes=$(stat -f %z ../station.mov 2>/dev/null || echo 0)" >> ../proof-log.txt
+          fi
+          cd ..
+          # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
+          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
+            | sed -E 's/ apple=[^ ]*//g' | head -400
+          if [ "$status" != 0 ]; then
+            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
+            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
+              | grep -v "/SourcePackages/" | sed -E 's/ apple=[^ ]*//g' | head -60
+            tail -60 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
+          fi
+          exit $status
+      - name: Keep Apple's camera values out of the log
+        # Decision 12 (4.12.2026): the film's marks hold Apple's camera values (" apple=…"); they leave the Mac only
+        # encrypted (mode film, below). A red proof's Kurzbefund keeps a copy of the log without them, also when the
+        # proof was cut off.
+        if: always()
+        run: |
+          [ -f proof-log.txt ] || exit 0
+          sed -E 's/ apple=[^ ]*//g' proof-log.txt > proof-log-public.txt
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: a red proof explains itself in one annotation and the artifact kurzbefund-mac-proof (its
         # own Mac proof, 9.12.2026). Only in a red job, never changes its result ("Upload ": machinery).
@@ -165,7 +284,7 @@ jobs:
         with:
           title: Mac proof (one test class)
           name: mac-proof
-          logs: proof-log.txt
+          logs: proof-log-public.txt
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
       - name: Minutes and result
@@ -178,10 +297,58 @@ jobs:
             echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
             echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
             echo '```'
-            grep -E "$MARKER" proof-log.txt 2>/dev/null | head -50
+            grep -E "$MARKER" proof-log.txt 2>/dev/null | sed -E 's/ apple=[^ ]*//g' | head -50
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
+      - name: Trim and compress the recording
+        if: ${{ always() && inputs.mode == 'film' }}
+        run: |
+          [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
+          command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
+          # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
+          # so the parts are cut at the black slates the test shows between them (Karte container).
+          ffprobe -v error -show_entries format=duration,start_time:stream=start_time,nb_frames,avg_frame_rate \
+            -of compact station.mov | sed 's/^/STATION_MOV /' | tee -a proof-log.txt
+          ffmpeg -y -loglevel error -i station.mov -vf "scale='min(1080,iw)':-2" -r 30 \
+            -c:v libx264 -preset veryfast -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
+          echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
+      - name: Encrypt the recording and the marks
+        # Only the public key (.github/station-proof-key.pem) is here; the private key never left the Karte strand's
+        # container, so the files are useless to anyone else. The marks too (decision 12: they hold Apple's camera
+        # values), each file with its own key.
+        if: ${{ always() && inputs.mode == 'film' }}
+        run: |
+          OUT="$RUNNER_TEMP/proof-out"
+          rm -rf "$OUT"; mkdir -p "$OUT"
+          seal() {
+            KEY=$(openssl rand -hex 32)
+            IV=$(openssl rand -hex 16)
+            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$1" -out "$OUT/$2.enc"
+            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$2.key.enc"
+          }
+          grep -E "$MARKER" proof-log.txt > marks.txt || true
+          if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
+          if [ -s station.mp4 ]; then
+            seal station.mp4 station.mp4
+            split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"
+            rm -f "$OUT/station.mp4.enc"
+            mv "$OUT/station.mp4.key.enc" "$OUT/station.key.enc"
+          else
+            echo "STATION_NO_SMALL_VIDEO"
+          fi
+          rm -f station.mov station.mp4 marks.txt
+          ls -la "$OUT"
+      - name: Keep them as a short-lived attachment of this run
+        # Fuchs 4.12.2026, decision 12 of the film review: „verschlüsselte, kurzlebige Anhänge“ instead of a push into
+        # the branch; GitHub deletes them after five days.
+        if: ${{ always() && inputs.mode == 'film' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-out-${{ github.run_id }}
+          path: ${{ runner.temp }}/proof-out
+          retention-days: 5
+          if-no-files-found: ignore
 
   ui-proof:
     # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot

@@ -1,0 +1,93 @@
+import SwiftUI
+import UIKit
+import Vision
+import XCTest
+import AlbumistCore
+import AlbumistMap
+@testable import Albumist
+
+/// The film review's combined film and its beginnings (4.12.2026, probe „Gesamtfilm“ and decision 3), played as
+/// `FilmProofTests` plays every probe: only in the Mac proof (`FilmProofGate`).
+extension FilmProofTests {
+    /// Film review 4.12.2026, probe „Gesamtfilm“ (Fuchs: „eine gesamt Idee von allem“), on Apple's drawn map: it opens on
+    /// the first place's photo, which draws back into the paper; the light draws the route and the camera rides it round
+    /// the route to the first place; the photos in tighter two beats, the date in each caption; San Quirico with two
+    /// photos; Montalcino and San Gimignano passed with a postcard; Siena the high point with its lines; the line's tone
+    /// changing only under photos; the photos fading into a row in the trip's order at the end.
+    func testGesamtfilm() async throws {
+        try FilmProofGate.require()
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "gesamtfilm")
+    }
+
+    /// The same on Apple's satellite map (decision 4: „Satellit soll aber eine gleichwertige Chance erhalten“).
+    func testGesamtfilmSatellit() async throws {
+        try FilmProofGate.require()
+        try await playCombined(label: "gesamtfilm-satellit")
+    }
+
+    /// Film review 4.12.2026, decision 3 (Fuchs: „möglichst kurze Vergleichsproben“, in one run on the iPhone 18 Pro): the
+    /// beginnings up to the first place's photo standing 2 s on the whole screen. The old ride as in video 12 ...
+    func testAnfangBisher() async throws {
+        try FilmProofGate.require()
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        let first = try XCTUnwrap(Self.photo(named: Self.photoNames[1])), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        let pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        try await playSlowly(label: "anfang-bisher", bloom: .twoBeats, pairs: pairs, givenSeconds: [1: second], opening: .signature,
+                             ending: .lightRun, story: true, ride: true, until: 8.5)
+    }
+
+    /// ... the ride without idling ...
+    func testAnfangGestrafft() async throws {
+        try FilmProofGate.require()
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-gestrafft", beginning: .tightRide, until: 7)
+    }
+
+    /// ... the first place's photo first, then the paper, the camera sinking without a ride ...
+    func testAnfangFotoZuerst() async throws {
+        try FilmProofGate.require()
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-foto-zuerst", beginning: .photoThenDrawing, until: 7.5)
+    }
+
+    /// ... and the combined one, the photo first and the ride round the route (the Gesamtfilm's beginning).
+    func testAnfangKombiniert() async throws {
+        try FilmProofGate.require()
+        FilmMap.drawnForProof = true
+        defer { FilmMap.drawnForProof = false }
+        try await playCombined(label: "anfang-kombiniert", until: 7)
+    }
+
+    private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
+                              until: Double? = nil) async throws {
+        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
+        let first = try XCTUnwrap(photos[1]), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
+        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.magazineFacts, stops: Self.stops, home: nil,
+                                  captions: Self.captions, given: photos, days: Self.days)
+        request.bloom = .tightBeats
+        request.pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
+        request.givenSeconds = [1: second]
+        request.opening = .signature
+        request.ending = .lightRun
+        request.legLines = true
+        request.highlight = TripFlight.highPoint(photos: Self.testPhotoCounts)
+        XCTAssertEqual(request.highlight, 3)
+        request.lineTones = true
+        request.lineupPhotos = true
+        request.ride = true
+        request.passing = TripFlight.sidePlaces(photos: Self.testPhotoCounts, keep: [1, 3])
+        request.combined = true
+        // Test data: the trip's longest day (87 photos, `magazineFacts`) was at Siena.
+        request.busiestStop = 3
+        request.beginning = beginning
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        try await play(request, label: label, clock: true, typeSize: typeSize, until: until)
+    }
+}

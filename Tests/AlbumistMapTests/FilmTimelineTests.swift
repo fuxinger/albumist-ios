@@ -96,6 +96,30 @@ struct FilmTimelineTests {
         #expect(!paused.isWarm && paused.warmUp == 0)
     }
 
+    @Test("Beginning A starts once the paper's line has its place, at most two seconds after the first frame")
+    func waitsForThePapersLine() {
+        // The line has its place 0.9 s after the first frame: the film starts with that frame, the paper still whole.
+        var timeline = FilmTimeline(start: -4.3, end: 30, reveals: [0])
+        var frame = 0
+        while !timeline.isWarm && frame < 600 {
+            _ = timeline.advance(to: Double(frame) / 60, mapDrawn: true, ready: frame >= 54)
+            frame += 1
+        }
+        #expect(timeline.time == -4.3 && frame == 55 && abs(timeline.warmUp - 0.9) < 1e-9)
+        // A line that never gets its place: the film starts after `longestReady` all the same.
+        var never = FilmTimeline(start: -4.3, end: 30, reveals: [0])
+        frame = 0
+        while !never.isWarm && frame < 600 {
+            _ = never.advance(to: Double(frame) / 60, mapDrawn: true, ready: false)
+            frame += 1
+        }
+        #expect(never.warmUp >= FilmTimeline.longestReady && never.warmUp < FilmTimeline.longestReady + 1.0 / 60 + 1e-9)
+        // Its place before the screen runs smoothly: the film waits for the screen as before (`warmFrames`).
+        var early = FilmTimeline(start: -4.3, end: 30, reveals: [0])
+        for frame in 0...FilmTimeline.warmFrames { _ = early.advance(to: Double(frame) / 60, mapDrawn: true, ready: true) }
+        #expect(early.isWarm && abs(early.warmUp - Self.warm) < 1e-9)
+    }
+
     @Test("Paused it stands still, also for a long while; going on carries on from the same moment")
     func pauseAndResume() {
         var timeline = FilmTimeline(start: 0, end: 30, reveals: [12])

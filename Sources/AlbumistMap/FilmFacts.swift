@@ -13,36 +13,71 @@ public struct FilmFacts: Hashable, Sendable {
     public var highest: Int?
     /// The countries of the trip's photos, from two up.
     public var countries: Int?
+    /// The most photos of one day (`TripGeometry.dayCounts`), for beginning A's personal line (Fable: „Dein längster
+    /// Tag: 87 Fotos“): only on a trip of more than one day with `busiestFrom` photos that day, since the line comes only
+    /// „wenn die Zahl etwas hergibt“.
+    public var busiestDay: Int?
+    /// The way from the first stop to the last in kilometres (Fable's version 2, its closing titles: „9 Tage · 6 Orte ·
+    /// 312 Fotos · 1.240 km“): shown last where the trip has no highest point or countries to show; none until Fuchs
+    /// picks version 2.
+    public var kilometers: Int?
 
     /// A trip reaching this high is a mountain trip: its highest point is one of its numbers.
     public static let highestFrom = 1_000.0
+    /// A day with fewer photos makes no personal line (an assumption: Fable gives no number).
+    public static let busiestFrom = 10
 
-    public init(days: Int, places: Int, photos: Int, highest: Int? = nil, countries: Int? = nil) {
+    public init(days: Int, places: Int, photos: Int, highest: Int? = nil, countries: Int? = nil, busiestDay: Int? = nil,
+                kilometers: Int? = nil) {
         self.days = max(days, 0)
         self.places = max(places, 0)
         self.photos = max(photos, 0)
         self.highest = highest
         self.countries = countries
+        self.busiestDay = busiestDay
+        self.kilometers = kilometers
     }
 
+    /// The trip's numbers as main shows them (today's film): no personal line, which only the new film's direction
+    /// gives where it is true (`FilmDirection`, `busiestDay(of:)`).
     public init(trip: MapTrip, film: TripFilm) {
+        self.init(trip: trip, places: film.stations.count)
+    }
+
+    /// The trip's numbers with `places` places (the new film's: the places on its way, `FilmDirection.placeCount`) and the
+    /// personal line's day where the direction found it true (`FilmDirection.busiestDay`).
+    public init(trip: MapTrip, places: Int, busiestDay: Int? = nil) {
         let geometry = trip.geometry
         let top = geometry.places.compactMap(\.altitude).filter(\.isFinite).max()
         let countries = geometry.countryPhotos.keys.count
-        self.init(days: geometry.days, places: film.stations.count, photos: geometry.photoCount,
+        self.init(days: geometry.days, places: places, photos: geometry.photoCount,
                   highest: top.flatMap { $0 >= Self.highestFrom ? Int($0.rounded()) : nil },
-                  countries: countries >= 2 ? countries : nil)
+                  countries: countries >= 2 ? countries : nil, busiestDay: busiestDay)
     }
 
-    /// Which numbers show, in this order: days, places, photos, then the highest point, else the countries.
+    /// The most photos of one day (`TripGeometry.dayCounts`: on the map, no screenshot), for the personal line: only on a
+    /// trip with photos on more than one day and `busiestFrom` that day; nil otherwise.
+    public static func busiestDay(of geometry: TripGeometry) -> Int? {
+        let perDay = geometry.dayCounts.map(\.photoCount).filter { $0 > 0 }
+        return perDay.max().flatMap { perDay.count >= 2 && $0 >= busiestFrom ? $0 : nil }
+    }
+
+    /// Which numbers show, in this order: days, places, photos, then the highest point, else the countries, else the
+    /// kilometres.
     public var shown: [Kind] {
         var kinds: [Kind] = [.days, .places, .photos]
-        if highest != nil { kinds.append(.highest) } else if countries != nil { kinds.append(.countries) }
+        if highest != nil {
+            kinds.append(.highest)
+        } else if countries != nil {
+            kinds.append(.countries)
+        } else if kilometers != nil {
+            kinds.append(.kilometers)
+        }
         return kinds
     }
 
     public enum Kind: Hashable, Sendable {
-        case days, places, photos, highest, countries
+        case days, places, photos, highest, countries, kilometers
     }
 
     /// The number of `kind` (0 when the trip has none).
@@ -53,6 +88,7 @@ public struct FilmFacts: Hashable, Sendable {
         case .photos: photos
         case .highest: highest ?? 0
         case .countries: countries ?? 0
+        case .kilometers: kilometers ?? 0
         }
     }
 }

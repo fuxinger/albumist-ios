@@ -7,9 +7,10 @@ import Testing
 /// gut aussieht. Zum Beispiel bei einem stop etwas schräg Richtung Wegstrecke blicken." Every landing looked straight
 /// along the way the camera came; no test asked where the camera looks as it comes down (`TripFlight.landingTurn`).
 extension TripFlightTests {
-    /// Each flight down to a stop with the stop it lands at, in order (the first flight lands at the first stop).
+    /// Each flight down to a stop with the stop it lands at, in order (the first flight lands at the first stop; a time
+    /// jump's approach, not its departure).
     static func landings(_ flight: TripFlight) -> [(flight: FilmFlight, stop: Int)] {
-        flights(flight).filter { $0.role != .rise }.enumerated().map { ($0.element, $0.offset) }
+        flights(flight).filter { $0.role != .rise && $0.role != .departure }.enumerated().map { ($0.element, $0.offset) }
     }
 
     /// The compass direction the trip goes on in from stop `index`: to the next stop, or north up to the whole trip.

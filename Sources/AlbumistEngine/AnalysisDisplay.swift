@@ -1097,6 +1097,41 @@ public enum AnalysisCardState: Sendable, Equatable {
         return nil
     }
 
+    /// The card between the end of a run in the app and the refresh of the overview after it
+    /// (`AppModel.analysisSettling`, Z181). Before, the line of the analysis done showed at once,
+    /// with the counts of the last refresh, from before the run: "0 von 247 Fotos analysiert · Den
+    /// Rest holt Albumist später nach" with its check mark, right after the card had said 239 von
+    /// 247 (PR #120, UI run 49028252232, job 150806447692, after a rebuild; so too after the first
+    /// analysis and any long run, for seconds with a large library). Now the card the run showed
+    /// last (`shown`) stays until then, its Pause dimmed: no run is left that it could reach
+    /// (third review of the labels fix, finding 1). Only in the line's place: a state of its own
+    /// (paused, waiting, the finish card) and a run ended by the device, iOS or the photo access
+    /// (`endedForAReason`: the overview shows the reason and "Fortsetzen") show at once. A wait the
+    /// card showed last ended with the run: its position stays, as the run's.
+    public static func settling(_ resolved: AnalysisCardState?, shown: AnalysisCardState?, endPending: Bool,
+                                endedForAReason: Bool) -> AnalysisCardState? {
+        guard resolved == nil, endPending, !endedForAReason, let shown else { return resolved }
+        switch shown {
+        case .running, .quickCheck, .pausing: return shown
+        case .waiting(_, let position): return .running(position, slower: nil, appleWait: false, catchingUp: nil)
+        case .paused, .finished: return nil
+        }
+    }
+
+    /// The runs in the app whose end has not refreshed the overview yet (`AppModel`, Z181), told
+    /// apart by `AppModel.analysisGeneration`: the card is held while any is (`settling`). Two
+    /// ends can overlap (a run that follows at once, "Neu prüfen" during the refresh of an end):
+    /// the card is free once every one of them has refreshed (review of Z181, K4).
+    public struct UnsettledEnds: Sendable, Equatable {
+        private var runs: Set<Int> = []
+        public init() {}
+        /// Run `run` is about to show as ended; its end refreshes the overview next.
+        public mutating func began(_ run: Int) { runs.insert(run) }
+        /// The end of run `run` has refreshed the overview, or did what it could.
+        public mutating func settled(_ run: Int) { runs.remove(run) }
+        public var any: Bool { !runs.isEmpty }
+    }
+
     /// The finish moment (point 4: check mark, light haptic, "Analyse fertig" card, or the
     /// notification when the app is not open): only for a run that really finished (not paused,
     /// stopped, failed or cut off by Vision errors), was not a quick check, and ran long enough

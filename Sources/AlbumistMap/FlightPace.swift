@@ -23,15 +23,16 @@ struct FlightPace: Sendable {
     /// - Parameters:
     ///   - endRatio: the speed at the end as a share of the top speed (0: it stops).
     ///   - topShare: the path's share at its highest point, if it has one: the camera lingers there.
-    init(endRatio: Double, topShare: Double?) {
+    ///   - ramps: the shares of the time to gather speed and to slow down (`rampIn`, `rampOut`).
+    init(endRatio: Double, topShare: Double?, ramps: (in: Double, out: Double) = (rampIn, rampOut)) {
         var center = topShare ?? 0.5
-        var table = Self.table(endRatio: endRatio, top: topShare.map { _ in center })
+        var table = Self.table(endRatio: endRatio, top: topShare.map { _ in center }, ramps: ramps)
         if let topShare {
             // The pause must fall where the path is highest: move it until the table puts it there.
             var low = 0.0, high = 1.0
             for _ in 0..<40 {
                 center = (low + high) / 2
-                table = Self.table(endRatio: endRatio, top: center)
+                table = Self.table(endRatio: endRatio, top: center, ramps: ramps)
                 if Self.lookUp(table.shares, center) < topShare { low = center } else { high = center }
             }
         }
@@ -39,11 +40,11 @@ struct FlightPace: Sendable {
         endSpeed = table.endSpeed
     }
 
-    private static func table(endRatio: Double, top: Double?) -> (shares: [Double], endSpeed: Double) {
+    private static func table(endRatio: Double, top: Double?, ramps: (in: Double, out: Double)) -> (shares: [Double], endSpeed: Double) {
         let n = samples
         func speed(_ t: Double) -> Double {
-            let rise = smootherstep(min(t / rampIn, 1))
-            let fall = endRatio + (1 - endRatio) * smootherstep(min((1 - t) / rampOut, 1))
+            let rise = smootherstep(min(t / ramps.in, 1))
+            let fall = endRatio + (1 - endRatio) * smootherstep(min((1 - t) / ramps.out, 1))
             var value = rise * fall
             if let top {
                 let x = (t - top) / topWidth

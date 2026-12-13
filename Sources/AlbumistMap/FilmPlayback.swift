@@ -8,7 +8,8 @@ import Foundation
 /// - At each reveal the film waits until the hidden map has visited its views and drawn the last one, the picture at
 ///   the reveal (at most `FilmTimeline.longestWait`; the title card stays at most `FilmTimeline.longestTitle`).
 /// - While the title card or a full-screen photo hides the map, the map shows the view the hidden map visits; else
-///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`).
+///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`),
+///   the correction standing still under a time jump's veil (`FilmJump`).
 public struct FilmPlayback: Sendable {
     public let flight: TripFlight
     public private(set) var timeline: FilmTimeline
@@ -19,7 +20,7 @@ public struct FilmPlayback: Sendable {
     /// `aim.apple(frame.camera)`, while it shows the film's camera with `follow`'s correction on top (`appleCamera`).
     public private(set) var aim: FilmAim
     /// Keeps the point the film's camera looks at in the middle while the map shows that camera.
-    public private(set) var follow = FilmFollow()
+    public private(set) var follow: FilmFollow
     /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
     /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
     public private(set) var appleCamera: FilmCamera
@@ -35,6 +36,7 @@ public struct FilmPlayback: Sendable {
         timeline = FilmTimeline(flight, titleSince: titleSince)
         preloader = FilmPreloader(flight.preloads)
         aim = FilmAim(stops: flight.stops)
+        follow = FilmFollow(scalesResponse: flight.edition == .journey)
         appleCamera = flight.camera(at: flight.start)
     }
 
@@ -45,9 +47,10 @@ public struct FilmPlayback: Sendable {
     public var isWarm: Bool { timeline.isWarm }
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
-    /// was given last.
-    public mutating func frame(at now: Double, drawn: Bool) -> FilmFrame {
-        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy)
+    /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
+    /// `FilmTimeline.longestReady`).
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true) -> FilmFrame {
+        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy, ready: ready)
         var frame = flight.frame(at: time)
         if timeline.isWarm,
            let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {
@@ -58,14 +61,20 @@ public struct FilmPlayback: Sendable {
         }
         if !isVisiting || heldView != frame.camera { heldView = nil }
         lastCamera = frame.camera
-        if isVisiting || !frame.mapShows || flight.calm {
+        // Under a time jump's veil the map draws the picture where the approach shows again (`FilmJump`): it is given
+        // one camera there, the correction standing as it was, so the map can say it has drawn it. Corrected in every
+        // frame it never did, and at each of the 11 jumps of the Mac proof of 3.12.2026 (run 47019949987) the film
+        // waited the longest, 4 s, under the veil. The map's readings still tell the correction where Apple aims there,
+        // and it moves on as the map shows.
+        let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
+        if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
             follow.hide()
             appleCamera = aim.apple(frame.camera)
         } else {
             // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
             if !follow.isFollowing { follow.begin() }
             let lift = aim.lift(for: frame.camera)
-            let extra = follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
+            let extra = veiled ? follow.extra : follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
             appleCamera = FilmAim.apple(frame.camera, lift: lift + extra)
             follow.gave(frame.camera, aim: lift, extra: extra)
         }

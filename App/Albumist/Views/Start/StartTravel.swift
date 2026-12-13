@@ -70,7 +70,12 @@ final class StartTravel {
         guard let map, let trip = map.trip(id) else { return nil }
         let film = map.film(trip)
         guard film.kind == .film else { return nil }
-        return FilmRequest(trip: trip, film: film, photos: map.photos(trip), free: map.freeFilm(trip))
+        // Behind Fuchs' hidden switch the new film on its map (E30-42, `FilmSwitchStore`); either way through the one gate.
+        let chosen = FilmSwitchStore.shared.current
+        guard chosen.edition == .journey else {
+            return FilmRequest(trip: trip, film: film, photos: map.photos(trip), free: map.freeFilm(trip))
+        }
+        return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: chosen.mapLook, free: map.freeFilm(trip))
     }
 
     /// The trip as the free films count it (the start page's counter and lock); nil without the map.

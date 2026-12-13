@@ -18,6 +18,8 @@ run-name: >-
 #     content; since the owner's decision of 20.11.2026, 17:12 the full UI pass runs once before
 #     the merge (ui.yml by hand on the pull request's branch, quick off), and the UI flow here
 #     runs only the groups without such a green (usually none), the gate takes the others.
+#     Refused in the job check while the app holds a hidden switch only for the owner (E30-42,
+#     .github/hidden-switches.json): such a switch goes into the three gates below only.
 #   - small (the daily build for the owner's own iPhone; daily-build.yml starts it each morning
 #     when the app changed, and it can be started by hand): CI, the UI groups flow-full and
 #     contrast (the small iPhone, Apple's audit once; about 15-40 min each, beside the stress pass
@@ -71,7 +73,8 @@ run-name: >-
 #      names the setup steps. GitHub would create a missing environment without any rule as
 #      soon as the upload job names it, so this check is what keeps the upload job from ever
 #      starting without the fence. It reads no secret. When nothing requires a pull request on
-#      main, it warns (never stops): whoever can push to main can upload.
+#      main, it warns (never stops): whoever can push to main can upload. With the gate big it
+#      also stops while the app holds a hidden switch only for the owner (hidden_switches.py).
 #   2. Tests: CI (ci.yml) with the app rules, the Linux core tests and then, on one Mac, the
 #      iOS build, core and app tests. Its iOS job always runs here.
 #   3. Then side by side: the UI flow (ui.yml, at most four Macs) and the small stress pass
@@ -233,7 +236,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/scripts
+          # The scripts (in cone mode with the files right in .github, as hidden-switches.json) and the app's own code,
+          # where the hidden switches' marks are (hidden_switches.py reads them from the commit; test_hidden_switches.py
+          # checks that every file the list names is checked out here, so none is fetched later without a token).
+          sparse-checkout: |
+            .github/scripts
+            App/Albumist
           # The history and the build tags, for the fast gate's check (fast_gate.py).
           fetch-depth: 0
           fetch-tags: true
@@ -252,6 +260,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/upload_approval.py not-uploaded
+      - name: No hidden switch in a build for testers
+        # E30-42 (4.12.2026): a hidden switch only for the owner (.github/hidden-switches.json; today the new trip film
+        # behind the settings' row "Version") goes into his own builds only, the gates small, fast and owner (internal
+        # testers only). The gate big (testers and the App Store; App Review Guideline 2.3.1: no hidden features), and
+        # any gate unknown here, stops in this step, before any Mac, while the app holds one or when the list cannot
+        # be read; a switch taken out of the app passes by itself (hidden_switches.py, test_hidden_switches.py).
+        env:
+          GATE: ${{ inputs.gate || 'big' }}
+        run: python3 .github/scripts/hidden_switches.py check --gate "$GATE"
       - name: Choose the gate
         id: gate
         env:

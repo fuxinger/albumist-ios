@@ -14,9 +14,11 @@ extension AppModel {
     }
 
     /// An analysis runs that may bring suggestions: not a quick check for new photos, not the
-    /// overnight refinement. Read by the page above (it changes with the analysis).
+    /// overnight refinement. Read by the page above (it changes with the analysis). Also while
+    /// the card still shows a run whose end refreshes the overview (Z181, review K1): its
+    /// suggestions come with that refresh, so the page's end does not say "Alles erledigt" yet.
     var analysisMayBringSuggestions: Bool {
-        analysis.isRunning && analysis.kind != .check && !analysis.refining
+        analysisRunsOrSettles && analysis.kind != .check && !analysis.refining
     }
 
     /// The suggestions are being made anew: a recount ("Nur 2026" → "Alle Jahre", "Analyse neu

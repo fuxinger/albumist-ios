@@ -190,6 +190,9 @@ struct AnalysisProgressCard: View {
         default:
             Button { model.pauseAnalysis() } label: { PauseSymbol() }
                 .buttonStyle(.plain)
+                // The run has ended and its end still refreshes the overview (Z181): dimmed, so
+                // the card keeps its layout and no tap is lost on a run that is over.
+                .disabled(model.analysisCardHeld)
                 .accessibilityLabel("Pause")
                 .accessibilityIdentifier("analysis.pause")
         }
@@ -457,6 +460,7 @@ struct AnalysisProgressCard: View {
             if showsPause {
                 Button { model.pauseAnalysis() } label: { PauseSymbol() }
                     .buttonStyle(.plain)
+                    .disabled(model.analysisCardHeld) // the check has ended (Z181, as `control`)
                     .accessibilityLabel("Pause")
                     .accessibilityIdentifier("analysis.pause")
             }
@@ -575,15 +579,17 @@ struct LightSweep: View {
 }
 
 /// Pause as draft B draws it (E6 "Analyse läuft"): the system's pause symbol on a round grey
-/// fill, 44 pt and growing with the text; VoiceOver says "Pause" (the button's label).
+/// fill, 44 pt and growing with the text; VoiceOver says "Pause" (the button's label). Dimmed
+/// while the button is disabled (the plain style leaves that to the label, Z181).
 private struct PauseSymbol: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         let side = min(self.side, 88)
         Image(systemName: "pause.fill")
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(isEnabled ? Color.primary : Color(uiColor: .tertiaryLabel))
             .frame(width: side, height: side)
             .background(Color(uiColor: .tertiarySystemFill), in: Circle())
             .contentShape(Circle())

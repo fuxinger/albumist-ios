@@ -28,6 +28,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       (`docs/TESTFLIGHT.md`, „Kandidaten-Stopp“).
 - [ ] **Liste „nur melden“ leer** (`.github/ui-report-only.json`) vor dem Build, der eingereicht wird, sonst Fuchs'
       Freigabe je Eintrag (E30-15, Punkt 13); `ui_evidence.py` prüft es.
+- [ ] **Kein versteckter Schalter nur für Fuchs** im Stand, der eingereicht wird (`.github/hidden-switches.json` leer;
+      E30-42, Apples Prüfregel 2.3.1: keine versteckten Funktionen). Solange einer in der App steckt, lehnt das große
+      Tor jeden Build ab (`hidden_switches.py`); heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat.
 
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.

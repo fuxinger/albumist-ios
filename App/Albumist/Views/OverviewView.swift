@@ -191,7 +191,7 @@ struct OverviewView: View {
         let analysis = model.analysis
         return SortedCountCard.make(.init(
             progress: model.progress, leftOut: model.leftOut, recount: model.recount, settings: model.settings,
-            hasSuggestions: !model.proposals.isEmpty, analysisRunning: analysis.isRunning,
+            hasSuggestions: !model.proposals.isEmpty, analysisRunning: model.analysisRunsOrSettles,
             analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
             analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
@@ -543,8 +543,9 @@ struct OverviewView: View {
     /// while (`FinishNotice`); never before iOS said what it knows.
     private var finishNotice: FinishNotice? {
         guard let permission = notifications.permission else { return nil }
+        // Not on the card a run that has ended keeps until the overview is refreshed (Z181).
         let goesOn: Bool = switch model.analysisCard {
-        case .running?, .waiting?: !model.analysis.refining
+        case .running?, .waiting?: !model.analysis.refining && !model.analysisCardHeld
         default: false
         }
         let finish: Date? = switch model.analysisFinish {

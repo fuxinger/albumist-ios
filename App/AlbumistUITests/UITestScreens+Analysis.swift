@@ -38,6 +38,7 @@ extension UITestScreens {
                 print("UI_FACT no analysis line (analysis.summary, analysis.finished) to open the sheet \"Analyse\"")
                 return false
             }
+            settleBeforeTap(app)
             Cards.reach(row, in: app)
             if Cards.tapVisible(row, in: app) == nil {
                 // There, but not in the band after the swipes of `reach` (PR #105, UI run 48256239952: the English walk
@@ -53,6 +54,41 @@ extension UITestScreens {
                 row.tap()
             }
             return done.waitUntilExists(timeout: timeout)
+        }
+
+        /// How long "Analyse fertig" on top stands unchanged before a tap on the line, and a line that took its place
+        /// (`settleBeforeTap`, Z172).
+        static let finishedStands: TimeInterval = 24
+        static let otherStands: TimeInterval = 3
+
+        /// Z172 (PR #118, UI run 48951481847, job 150560017042, 12.12.2026): "Analyse fertig" stands on top of the page
+        /// (`analysis.finished`, `OverviewView.analysisOnTop`), and a run that saw changes in Photos is followed by a
+        /// quick check of the app's own (`LibraryChangeWatcher.scheduleCatchUp`: 20 s after the run's end at the
+        /// earliest, 3 s after "Analyse fertig" when the end took longer), whose card sits in the ring card further
+        /// down. In test6 the tap on "Analyse fertig" came as that check began and landed where the line had just stood:
+        /// no sheet in 10 s. So before a tap that line stands unchanged `finishedStands` s with nothing running, longer
+        /// than that gap; a line that takes its place (the check's own, in the ring) `otherStands` s. Up to 120 s, then
+        /// the tap as before (not asserted: the sheet is). Any other line is tapped at once. The time and the line are
+        /// in the log. Every tap on the line goes through here (`openSheet`, so `counts` and `checkAgain`) since the
+        /// test helpers' PR after #118, where test6 alone waited so.
+        static func settleBeforeTap(_ app: XCUIApplication) {
+            guard app.buttons["analysis.finished"].exists else { return }
+            let started = Date()
+            var shown: String?
+            var since = started
+            let stands = UITestWait.holds(timeout: 120, interval: 1) {
+                let snapshot = isIdle(app) ? (try? line(app).snapshot()) : nil
+                let now = snapshot.map { "\($0.identifier) '\($0.label)'" }
+                if now != shown {
+                    shown = now
+                    since = Date()
+                }
+                guard let snapshot else { return false }
+                let needed = snapshot.identifier == "analysis.finished" ? finishedStands : otherStands
+                return Date().timeIntervalSince(since) >= needed
+            }
+            print("UI_TIMING analysis line before the tap \(Int(Date().timeIntervalSince(started))) s "
+                  + "(\(stands ? "stood" : "did not stand")): \(shown ?? "no line")")
         }
 
         /// Closes the sheet "Analyse" if it is open.

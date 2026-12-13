@@ -1207,9 +1207,12 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
         # A plan job that failed on its step "Linux checks of this commit" (A71; or on the same
-        # check again after the Mac queue, A100) says so there.
+        # check again after the Mac queue, A100) says so there. It may also fail on its machinery:
+        # PR #120's run 49021404304 lost its checkout (git fetch timed out after 5 min), and the
+        # verdict named red Linux checks that had not run (Z178). So the text names both.
         run: |
-          why="red Linux checks of this commit, see the plan job (A71); Dependabot: start the UI run by hand"
+          why="see the plan job's failed step: red Linux checks of this commit (A71), or its machinery such as the checkout (Z178)"
+          why="$why; Dependabot: start the UI run by hand"
           [ "$PLAN" = success ] || { echo "::error title=Merge gate::UI plan is $PLAN, no group was judged ($why)"; exit 1; }
       - name: macOS core tests with hard time limits
         id: core_macos

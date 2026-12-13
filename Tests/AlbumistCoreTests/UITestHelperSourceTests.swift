@@ -288,4 +288,26 @@ struct UITestHelperSourceTests {
         #expect(visible.lowerBound < there.lowerBound && there.lowerBound < own.lowerBound, "\(open)")
         #expect(open.contains("UI_FACT the analysis line at y"), "the log does not say where the line was")
     }
+
+    /// Z172 (PR #118, UI run 48951481847, job 150560017042): "Analyse fertig" on top of the page moves into the ring card
+    /// when the app's own check after a run begins (up to 20 s after the line shows), and test6's tap landed where it
+    /// had stood. Every tap on the line lets that line stand longer than the gap first: test6's own wait moved into
+    /// `openSheet`, so `counts` and `checkAgain` (also the check after a cut-off analysis) wait too, and test6 once.
+    @Test func theFinishedLineStandsBeforeEveryTapOnIt() throws {
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
+        let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
+        let settle = try #require(open.range(of: "settleBeforeTap(app)"), "the line is tapped without letting it settle")
+        let reach = try #require(open.range(of: "Cards.reach(row, in: app)"))
+        #expect(settle.lowerBound < reach.lowerBound, "the line settles only after it was reached")
+        let settling = try #require(AppSource.body(of: "static func settleBeforeTap(", in: screens))
+        #expect(settling.contains("guard app.buttons[\"analysis.finished\"].exists else { return }"), "\(settling)")
+        #expect(settling.contains("snapshot.identifier == \"analysis.finished\" ? finishedStands : otherStands"), "\(settling)")
+        #expect(screens.contains("static let finishedStands: TimeInterval = 24"), "\"Analyse fertig\" stands less than the gap")
+        for helper in ["static func counts(", "static func checkAgain("] {
+            let call = try #require(AppSource.body(of: helper, in: screens))
+            #expect(call.contains("openSheet(app)"), "\(helper) taps the line itself")
+        }
+        let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
+        #expect(!flow.contains("analysisLineStands"), "test6 waits a second time")
+    }
 }

@@ -1922,7 +1922,11 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_the_verdict_says_why_the_plan_failed(self):
         run = dict((name, run) for name, _, run in job_steps(self.ui, "verdict"))["Plan ran"]
-        self.assertIn("red Linux checks of this commit, see the plan job (A71)", run)
+        self.assertIn("red Linux checks of this commit (A71)", run)
+        # Z178 (PR #120, run 49021404304): the plan job's checkout timed out, and the verdict named red Linux checks
+        # that had never run. The text names the failed step, whatever it was.
+        self.assertIn("see the plan job's failed step", run)
+        self.assertIn("or its machinery such as the checkout (Z178)", run)
 
     def test_ci_mac_job_waits_for_swiftlint(self):
         # A71: CI's own Mac job (drafts, main, by hand) starts only after SwiftLint passed too; a

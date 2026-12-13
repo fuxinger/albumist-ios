@@ -168,5 +168,50 @@ class RealMacProof(unittest.TestCase):
         self.assertNotIn("UI_STALL_THREAD", out.getvalue())
 
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def swift(*parts: str) -> str:
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as source:
+        return source.read()
+
+
+def body(text: str, start: str) -> str:
+    """The body of the function that begins with `start` (up to its closing brace at four spaces)."""
+    return text.split(start, 1)[1].split("\n    }\n", 1)[0]
+
+
+class ReadingsThroughTheRunnersFile(unittest.TestCase):
+    """Z107 (UI run 48946434811, job 150543733968, 12.12.2026): a start step ran 28 s and its reading of every thread
+    never came. It went to the system log only, from the queue that names hangs, and in that launch the naming of a
+    hang never ended (no UI_MAIN_HANG line after its 2.7 s stall, 1 of 26 launches); the lines through the runner's file
+    came. The reading goes into that file first now, its head at once from the watch thread."""
+
+    def test_the_head_is_written_at_once_and_each_thread_before_the_system_log(self):
+        threads = swift("App", "Albumist", "Platform", "MainThreadWatch+Threads.swift")
+        report = body(threads, "private func reportReadings(")
+        self.assertNotIn("hangNaming", report)
+        head = report.index('writeLine("! " + head')
+        queue = report.index("Self.threadNaming.async")
+        self.assertLess(head, queue)
+        inside = report[queue:]
+        self.assertLess(inside.index('writeLine("! " + line'), inside.index("report(head)"))
+        self.assertIn('static let threadNaming = DispatchQueue(label: "app.albumist.uitest.thread-naming"', threads)
+
+    def test_the_watch_reads_before_it_writes_into_the_system_log(self):
+        support = swift("App", "Albumist", "Platform", "UITestSupport.swift")
+        watch = body(support, "private func watch() {")
+        self.assertEqual(watch.count("watchStart(now:"), 1)
+        self.assertLess(watch.index("watchStart(now:"), watch.index("note("))
+        self.assertLess(watch.index("reportThreads(waited:"), watch.index('note("UI_MAIN_STALL the main thread has not answered'))
+
+    def test_the_test_prints_the_readings_of_the_file(self):
+        stalls = swift("App", "AlbumistUITests", "UITestStalls.swift")
+        printed = body(stalls, "static func report(")
+        self.assertIn('if line.hasPrefix("! ") {\n                print("UI_FACT \\(line.dropFirst(2))")', printed)
+        # Before the lines of the start's steps: a reading is no step.
+        self.assertLess(printed.index('line.hasPrefix("! ")'), printed.index("UITestLifecycle.fact(line)"))
+
+
 if __name__ == "__main__":
     unittest.main()

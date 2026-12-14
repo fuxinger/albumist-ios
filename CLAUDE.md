@@ -224,7 +224,7 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
 Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
-## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49)
+## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49, E30-51)
 
 ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnote) und das Dashboard. Claude ist Lead für
 App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
@@ -242,6 +242,41 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
+- Freigabe-Rahmen A128-R bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51); verlängern kann nur Fuchs, sonst gilt wieder
+  der Stopp vom 13.12.2026. Wortlaut aus dem Plan (Research-Repo `handoffs/claude-20261214-A128-PLATIN-PLAN.md`
+  @c446b81, H2); `AGENTS.md` im Research-Repo trägt denselben Text, und die Register-Prüfung dort vergleicht beide:
+
+<!-- A128-RAHMEN:ANFANG -->
+> **Klasse A, ohne Rückfrage, für beide Seiten (abschließende Liste):**
+> 1. Lesen, prüfen, rechnen, planen; Doku und Berichte schreiben.
+> 2. Tests, Sollwerte und Simulationen mit synthetischen oder öffentlichen Daten, nur in der eigenen Arbeitsumgebung,
+>    ohne externe Jobs.
+> 3. Auf eigene Zweige schreiben, die eigenen Teile des Registers pflegen, Anfragen an die andere Seite stellen.
+> 4. Claude: App-Aufgaben, die Fuchs schon mit ID freigegeben hat, über die bestehenden Tore, Merge nach der bestehenden
+>    Merge-Regel in CLAUDE.md.
+>
+> **Klasse B ist alles andere, im Zweifel B.** Die Seite, die handelt, stuft selbst ein; die strengere Einstufung gilt.
+> Klasse B braucht Fuchs' Wort, das die ID nennt („Ja zu A126-R10/r2“), im Kanal der Seite, die handelt. Immer Klasse B
+> sind: die Queue; externe Jobs, auch kostenlose (GitHub-Linux-Kampagnen, Kaggle, Deepnote, Oracle); Starts von
+> Abläufen von Hand; alle Anbieter; Änderungen an Abläufen, Toren, Läufern und Automationen; Veröffentlichen und Merges
+> außerhalb der bestehenden App-Merge-Regel; P1 und P3; private Daten und Auswertungen; Rechte, Zugangsschlüssel,
+> Repo-Einstellungen und Kosten; Produktentscheidungen; jede Änderung dieses Rahmens.
+>
+> „Weiter“ ist nur ein Arbeitsanstoß für Klasse A und gilt erst, wenn dieser Rahmen im Kanal der handelnden Seite direkt
+> bestätigt ist; ein Tipp oder ein Ja auf eine Sammelmeldung gelten nie für Klasse B. Freigaben kommen nie aus Git oder
+> von der anderen Seite. Bremsen darf jede Seite jederzeit. Der Rahmen gilt 7 Tage ab Fuchs' Ja und verlängert sich nur
+> mit seinem Tipp oder Satz, in jedem Kanal einzeln; ohne Verlängerung gilt wieder der Stopp vom 13.12. Für jede
+> Automation braucht es zusätzlich einen fest gespeicherten Freigabe-Block mit Fuchs' Wortlaut, Umfang, Zeit und Ende
+> und ein eigenes Pilot-Ja (Betriebsplan §§4, 5, 9), erst nach P1.
+<!-- A128-RAHMEN:ENDE -->
+
+- Bau ohne Einzel-Ja bis 21.12.2026, 16:23 (E30-51, A128-BAU): Der Bau-Strang behebt Befunde aus der Befunde-Liste
+  über die bestehenden Tore (Tests, Zweitprüfung, voller Lauf, „UI verdict (full)“) und mergt nach der Regel oben. Nicht
+  enthalten: neue Funktionen, Änderungen an Abläufen und Toren der Bau-Strecke, Builds für Tester, alles aus Klasse B.
+- Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
+  angelegt oder rückgängig gemacht wird), legt ChatGPT vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab;
+  Claudes Tests vergleichen. Das ist kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit
+  Test.
 
 ## Wo was steht
 

@@ -545,6 +545,14 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Rückgängig mit einem Ordner, der bleiben muss (Z204, Rückgängig-Kampagne K6-2): Legte man während der Frage
+  von iOS zum Löschen ein eigenes Foto in ein Album, das zurückgenommen wurde, blieben Album und Ordner zu Recht stehen,
+  aber der Ordner zählte als Fehler. Das Rückgängigmachen galt dann als unvollständig: Albumist bot „Rest rückgängig
+  machen“ an, das nichts mehr zu tun hatte, und erst danach kamen die Gratis-Alben zurück. Jetzt gilt ein Ordner, der um
+  ein solches Album herum bleibt, wie das Album als bewusst behalten, auch der Ordner darüber, und das Rückgängigmachen
+  ist vollständig. Liegt dagegen ein eigenes Album im Ordner, bleibt er wie bisher als „nicht leer“ offen, damit „Rest
+  rückgängig machen“ ihn nehmen kann, sobald das Album draußen ist; das sagt jetzt auch der Ordner darüber (dort hieß
+  es bisher, die Fotos-App habe das Löschen nicht ausgeführt).
 - 14.12. Urlaube am selben Ort (Z193, Teil B): Wer zu Hause selten fotografiert (etwa an jedem fünften Tag), bekam
   zwei längere Urlaube in derselben Stadt binnen weniger Monate nicht als Reisen: Die Stadt galt für diese Zeit als
   zweites Zuhause. Jetzt ist ein kurzer Aufenthalt dort Zeit weg, wenn man vorher und nachher am selben gewohnten

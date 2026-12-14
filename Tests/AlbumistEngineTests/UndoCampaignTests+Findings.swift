@@ -5,7 +5,7 @@ import AlbumistCore
 import AlbumistStore
 import AlbumistTestSupport
 
-/// K6 (`UndoCampaignTests`): the findings in their smallest form (K6-1 to K6-3), known issues until fixed.
+/// K6 (`UndoCampaignTests`): the findings in their smallest form (K6-1 to K6-3), known issues until fixed (K6-2 is, Z204).
 extension UndoCampaignTests {
     static func ids(_ range: Range<Int>) -> Set<AssetID> { Set(range.map { AssetID("k6-\($0)") }) }
 
@@ -46,11 +46,12 @@ extension UndoCampaignTests {
         }
     }
 
-    /// K6-2: the undo is about to delete "Rom" and its folder "Reisen"; while iOS asks, the user puts a photo of their own
-    /// into "Rom". "Rom" stays with that photo and "Reisen" stays around it, as they should, yet the folder's step counts as
-    /// failed ("folder is not empty"), and the undo ends "completedWithErrors": the app offers "Rest rückgängig machen"
-    /// for nothing.
-    @Test func k6Finding2AFolderKeptOnPurposeCountsAsFailed() async throws {
+    /// K6-2 (Z204, fixed): the undo is about to delete "Rom" and its folder "Reisen"; while iOS asks, the user puts a photo
+    /// of their own into "Rom". "Rom" stays with that photo and "Reisen" stays around it, as they should. The folder's step
+    /// counted as failed ("folder is not empty"), and the undo ended "completedWithErrors": the app offered "Rest
+    /// rückgängig machen" for nothing, and the change did not count as undone until then. Now the folder is skipped like
+    /// the album, the undo is complete, and the change counts as undone at once.
+    @Test func k6Finding2AFolderKeptOnPurposeIsNoFailure() async throws {
         let store = try AlbumistStore(url: nil)
         let library = InMemoryPhotoLibrary(assets: Self.ids(0..<20))
         let plan = Self.confirmed(OrganizationPlanner(rootFolderTitle: "", chunkSize: 50)
@@ -68,9 +69,14 @@ extension UndoCampaignTests {
         let final = try await library.currentInventory()
         #expect(final[rom.id]?.assetIDs == [AssetID("k6-15")])
         #expect(final.folders.map(\.title) == ["Reisen"])
-        withKnownIssue("K6-2") {
-            #expect(undone.status == .completed, "\(undone.steps.map(\.state))")
-        }
+        #expect(undone.status == .completed, "\(undone.steps.map(\.state))")
+        #expect(undone.steps.map(\.state) == [
+            .skipped(reason: "kept: the album holds photos added meanwhile; only Albumist's photos were taken out"),
+            .skipped(reason: "folder is not empty"),
+        ])
+        try await Self.finalize(undone, in: store, library: library)
+        #expect(try await store.undoneTargets() == [done.id])
+        #expect(try await Self.appUndo(done, store: store, library: library).steps.isEmpty)
     }
 
     /// K6-3 (latent: the screens of 1.0 make no "rename"): two changes rename the user's "Paris", one after the other.

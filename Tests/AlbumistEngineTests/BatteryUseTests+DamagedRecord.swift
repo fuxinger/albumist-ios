@@ -25,7 +25,7 @@ extension BatteryUseTests {
         let line = BatteryUse([odd]).detail
         #expect(line.contains("fg ?→? % 1 photos ? min"), "\(line)")
         // The number in the user's language says something for any drop.
-        for drop in [Double.infinity, 2e302, -1e300] {
+        for drop in [Double.infinity, 2e302, -1e300, .nan] {
             #expect(!BatteryUse.number(drop, locale: Locale(identifier: "de_DE")).isEmpty)
         }
         // As the app reads it back from its own storage.

@@ -224,7 +224,7 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
 Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
-## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49)
+## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49, E30-51)
 
 ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnote) und das Dashboard. Claude ist Lead für
 App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
@@ -242,6 +242,22 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
+- Freigabe-Rahmen bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51, Plan A128; verlängern kann nur Fuchs, sonst gilt
+  wieder der Stopp vom 13.12.2026). Klasse A geht ohne Rückfrage, abschließend: lesen, prüfen, rechnen, planen, Doku und
+  Berichte; Tests, Sollwerte und Simulationen mit synthetischen oder öffentlichen Daten nur in der eigenen
+  Arbeitsumgebung, ohne externe Jobs; eigene Zweige, eigene Teile des Registers, Anfragen an die andere Seite;
+  App-Aufgaben, die Fuchs schon mit ID freigegeben hat, über die bestehenden Tore. Alles andere ist Klasse B (im Zweifel
+  B) und braucht Fuchs' Wort mit der ID im Kanal der Seite, die handelt; immer Klasse B sind externe Jobs (auch
+  kostenlose), Starts von Abläufen von Hand, Änderungen an Abläufen, Toren, Läufern und Automationen, private Daten,
+  Rechte, Schlüssel, Repo-Einstellungen, Kosten und Produktentscheidungen. Jede Automation braucht zusätzlich P1 und einen
+  gespeicherten Freigabe-Block mit Fuchs' Wortlaut.
+- Bau ohne Einzel-Ja bis 21.12.2026, 16:23 (E30-51, A128-BAU): Der Bau-Strang behebt Befunde aus der Befunde-Liste
+  über die bestehenden Tore (Tests, Zweitprüfung, voller Lauf, „UI verdict (full)“) und mergt nach der Regel oben. Nicht
+  enthalten: neue Funktionen, Änderungen an Abläufen und Toren der Bau-Strecke, Builds für Tester, alles aus Klasse B.
+- Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
+  angelegt oder rückgängig gemacht wird), legt ChatGPT vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab;
+  Claudes Tests vergleichen. Das ist kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit
+  Test.
 
 ## Wo was steht
 

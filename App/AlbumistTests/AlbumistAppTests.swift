@@ -29,17 +29,26 @@ struct PlatformMappingTests {
 
 @Suite("Vision taxonomy")
 struct VisionTaxonomyTests {
-    /// Every category should map to at least one identifier the on-device classifier knows.
-    /// Unknown identifiers are printed so the taxonomy can be corrected.
-    @Test func taxonomyUsesKnownIdentifiers() throws {
-        let supported: Set<String>
+    /// The identifiers the on-device classifier knows here, or nil when Vision has none in this
+    /// environment: then a line `TAXONOMY_UNAVAILABLE` says why (in the job log with the other
+    /// TAXONOMY lines) and the test is skipped, counted as skipped in the test summary.
+    static let supported: Set<String>? = {
         do {
-            supported = Set(try VNClassifyImageRequest().supportedIdentifiers())
+            let identifiers = Set(try VNClassifyImageRequest().supportedIdentifiers())
+            if identifiers.isEmpty { print("TAXONOMY_UNAVAILABLE: Vision lists no identifiers in this environment") }
+            return identifiers.isEmpty ? nil : identifiers
         } catch {
-            print("Vision identifiers not available in this environment: \(error)")
-            return
+            print("TAXONOMY_UNAVAILABLE: Vision identifiers not available in this environment: \(error)")
+            return nil
         }
-        guard !supported.isEmpty else { return }
+    }()
+
+    /// Every category should map to at least one identifier the on-device classifier knows.
+    /// Unknown identifiers are printed so the taxonomy can be corrected. Without identifiers the
+    /// test is skipped, never green without a check (Befund Z201: it used to end as passed).
+    @Test(.enabled(if: VisionTaxonomyTests.supported != nil, "TAXONOMY_UNAVAILABLE: no Vision identifiers in this environment"))
+    func taxonomyUsesKnownIdentifiers() throws {
+        let supported = try #require(Self.supported)
         var unknown: [String] = []
         var uncovered: [String] = []
         for category in ImageTaxonomy.all where !category.visionIdentifiers.isEmpty {

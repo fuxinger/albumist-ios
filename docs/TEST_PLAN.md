@@ -76,6 +76,8 @@ So wird es heute durchgesetzt:
 | Wiederkehrende Orte, Umzug | `GeoTests`, `TripTests` |
 | Vorhandenes Album vollständig / ergänzbar / größere Sammlung / Namenskonflikt | `MatchingTests` |
 | Plan ohne zerstörende Operationen, Wiederanlauf, Rückgängig | `PlanningExecutionTests` |
+| Fotos ändert die App nur an erlaubten Stellen: neue Fotos nur „Mit Beispielfotos ausprobieren“ und die Demo im Simulator, gelöscht nur die eigenen Beispielfotos, nie bearbeitet; Alben und Ordner nur über `PhotoKitLibrary` (Befund Z199, der App-Code wird gelesen, die Zahlen von heute gehören zur Regel) | `PhotoChangeSourceTests` |
+| Rückgängig über Zufalls-Mediatheken: eine und zwei Änderungen, Eingriffe des Nutzers in Fotos, App endet mitten im Umsetzen oder im Rückgängig, abgelehnte oder nicht ausgeführte iOS-Frage (K6, Befund Z206; 50 Seeds je Test, mehr mit `ALBUMIST_UNDO_SEEDS`) | `UndoCampaignTests` |
 | Vom Nutzer entfernte Fotos werden nicht erneut hinzugefügt | `PlanningExecutionTests` |
 | Analyse pausiert und setzt fort, inkrementell, nur ein Jahr („Albumist arbeitet mit“) | `PipelineTests` |
 | Offline-Karte: Grenzregionen, Inseln, Meer | `OfflineWorldMapTests` |
@@ -160,7 +162,7 @@ genannt), 2 📱, 1 ⛔, 39 ⚪. In Spalte 3 heißt „UI test…“ `AlbumistFl
 | C3 Abbruch bei jedem Schritt | ✅ | UndoHardening: interruptionAtEveryWriteResumesAndUndoesCleanly, undoInterruptedAtEveryWriteFinishesCleanly | Oberfläche: siehe A5 |
 | C4 „Nicht erlauben“ beim Löschen | ✅ | undoThatPhotosDidNotCarryOut…(.declined); UndoHardening: declinedDeletionStillTakes…; UI: Gerät `test05_UndoWhenDeletionIsDeclinedOrIgnored` (tippt „Nicht erlauben“ in der echten Frage, wenn iOS fragt; sonst Schalter) | 📱 echte iOS-Frage (im Simulator fragt iOS nicht immer); G3-09 behoben (20.11.): Albumists Rückfrage kündigt die Frage von iOS an, wenn Alben gelöscht werden (`DeleteQuestionNoteTests`); am iPhone noch nicht gesehen |
 | C5 Fotos-App löscht nicht | ✅ | …(.silentlyIgnored); UndoHardening: incompleteReadAfterDeletionIsNotTakenAsProof; App: StepProblemTextTests (der Satz im Beleg); UI: Gerät test05 (derselbe Weg mit „abgelehnt“) | — |
-| C6 Rückgängig nach eigenen Änderungen | ✅ | undoRevertsOnlyOwnChanges u. a. | — |
+| C6 Rückgängig nach eigenen Änderungen | ✅ | undoRevertsOnlyOwnChanges u. a.; Zufalls-Mediatheken (K6, Befund Z206): UndoCampaign: undoGivesTheUserTheirLibraryBack, twoChangesAreTakenBackInAnyOrder (bekannte Funde K6-1 bis K6-3 = Z203 bis Z205 als „known issue“, bis sie behoben sind) | — |
 | C7 Zweimal / Rest rückgängig | ✅ | UndoHardening: partialUndoThenTheRestThenNothing, undoOfAnAlreadyUndonePlanChangesNothing; UI: Gerät test05 („Rest rückgängig machen“, `receipt.undoRest`) | — |
 | C8 Rückgängig nach Update | ✅ | UndoHardening: undoOfAPlanStoredByAnOlderVersion; managedAlbumRecordsFromOlderVersions… | — |
 | C9 Album über Albumist entfernen | ✅ | UndoHardening: removingAManagedAlbumAndTakingItBack; UI: Gerät `test08_RemoveManagedAlbumAndUndo` | — |

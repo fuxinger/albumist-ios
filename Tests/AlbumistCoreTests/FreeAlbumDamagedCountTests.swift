@@ -109,9 +109,14 @@ struct FreeAlbumDamagedCountTests {
 
     /// BEFUNDE Z198: `used` shows a damaged count as 0 or as `Int.max`, like any other number, so the diagnostic report
     /// names it (`looksDamaged`, `Purchases.diagnosticLine`): a count below 0 or counts adding up to `Int.max`, in any
-    /// stored part. The counts the app writes (counted, given back, a set start) never look damaged.
+    /// part of the count the app uses. The counts the app writes (counted, given back, a set start) never look damaged.
+    /// Put together with a valid copy, an older total below 0 is repaired (the larger one counts) and no longer named
+    /// (second check of Z198, K1).
     @Test func aDamagedCountIsToldApart() throws {
         #expect(FreeAlbumLedger(byPlan: ["a": -5, "b": 2]).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 1], albums: ["x": ["p"], "y": ["p"]]).looksDamaged)
+        #expect(!FreeAlbumLedger(legacyUsed: -3).merged(with: FreeAlbumLedger()).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": -5]).merged(with: FreeAlbumLedger()).looksDamaged)
         #expect(FreeAlbumLedger(legacyUsed: -3).looksDamaged)
         #expect(FreeAlbumLedger(legacyUsed: 3, legacyReturned: ["x": -1]).looksDamaged)
         #expect(FreeAlbumLedger(byPlan: ["a": Int.max]).looksDamaged)

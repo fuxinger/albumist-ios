@@ -177,7 +177,7 @@ struct PurchasesFilmsTests {
     @Test func theReportLineNamesADamagedCount() async {
         let albums = PurchasesKeychainTests.Keychain(holding: FreeAlbumLedger(byPlan: ["a": Int.max, "b": 1]))
         let purchases = Purchases(defaults: freshDefaults(), keychain: albums.copy)
-        await purchases.ready()
+        await purchases.keychainRead()
         let line = purchases.diagnosticLine
         #expect(line.contains("free albums used \(Int.max) of \(Purchases.freeAlbumLimit) (stored count damaged), "))
         await albums.drained()

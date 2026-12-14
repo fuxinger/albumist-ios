@@ -936,20 +936,18 @@ public actor ChangeExecutor {
             guard case .deleteCollection(let id, _) = step.operation, case .skipped = step.state else { continue }
             keptAlbums.insert(id)
         }
-        var children: [CollectionID: [CollectionSnapshot]] = [:]
-        for c in after.collections.values {
-            if let parent = c.parentID { children[parent, default: []].append(c) }
-        }
+        // Upwards from each album or folder looked for, through the folders above it, each folder
+        // once: no recursion, so a chain of thousands of nested folders cannot overflow the stack
+        // (Fable round 1 on Z204, B3), and a parent chain that loops ends.
         func folders(holding wanted: (CollectionSnapshot) -> Bool) -> Set<CollectionID> {
-            var known: [CollectionID: Bool] = [:]
-            func holds(_ folder: CollectionID) -> Bool {
-                if let answer = known[folder] { return answer }
-                known[folder] = false
-                let answer = (children[folder] ?? []).contains { wanted($0) || ($0.kind == .folder && holds($0.id)) }
-                known[folder] = answer
-                return answer
+            var holding = Set<CollectionID>()
+            for c in after.collections.values where wanted(c) {
+                var parent = c.parentID
+                while let p = parent, after[p]?.kind == .folder, holding.insert(p).inserted {
+                    parent = after[p]?.parentID
+                }
             }
-            return Set(after.collections.values.filter { $0.kind == .folder && holds($0.id) }.map(\.id))
+            return holding
         }
         return (folders { keptAlbums.contains($0.id) }, folders { !allowed.contains($0.id) })
     }

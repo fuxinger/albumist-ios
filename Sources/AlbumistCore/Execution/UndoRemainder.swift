@@ -18,6 +18,13 @@ public struct UndoRemainder: Hashable, Sendable {
         /// Titles of the folders above it, outermost first.
         public var folderPath: [String]
         public var isFolder: Bool
+
+        public init(id: CollectionID, title: String, folderPath: [String], isFolder: Bool) {
+            self.id = id
+            self.title = title
+            self.folderPath = folderPath
+            self.isFolder = isFolder
+        }
     }
 
     public struct Photos: Hashable, Sendable {
@@ -40,15 +47,7 @@ public struct UndoRemainder: Hashable, Sendable {
     ///   - plan: the plan as it ran (settled after an interruption).
     ///   - current: the library now (before or after the undo: the undo leaves both alone).
     public init(plan: ChangePlan, current: CollectionInventory) {
-        func path(_ id: CollectionID) -> [String] {
-            var titles: [String] = []
-            var parent = current[id]?.parentID
-            while let p = parent, let folder = current[p], titles.count < 32 {
-                titles.insert(folder.title, at: 0)
-                parent = folder.parentID
-            }
-            return titles
-        }
+        func path(_ id: CollectionID) -> [String] { Self.folderPath(of: id, in: current) }
         let record = plan.record
         for key in (record?.adoptedKeys ?? []).sorted() {
             guard let id = plan.resolvedKeys[key], let found = current[id] else { continue }
@@ -73,5 +72,16 @@ public struct UndoRemainder: Hashable, Sendable {
         for (id, assets) in byAlbum.sorted(by: { $0.key < $1.key }) {
             photos.append(Photos(album: id, title: current[id]?.title ?? "", folderPath: path(id), assets: assets))
         }
+    }
+
+    /// Titles of the folders above `id` in `current`, outermost first (at most 32).
+    static func folderPath(of id: CollectionID, in current: CollectionInventory) -> [String] {
+        var titles: [String] = []
+        var parent = current[id]?.parentID
+        while let p = parent, let folder = current[p], titles.count < 32 {
+            titles.insert(folder.title, at: 0)
+            parent = folder.parentID
+        }
+        return titles
     }
 }

@@ -3701,10 +3701,12 @@ final class AppModel {
             case .nothingToTakeBack:
                 try? await setPendingFinalization(removing: [interrupted.id])
             case .leftUnclear:
-                // Something the plan may have done stays in Photos (review P2-01): the plan stays
-                // in the history, and the user is told what stays and where.
+                // Something the plan may have done stays in Photos (review P2-01), or the undo kept
+                // an album that holds the user's own photos now, and the folders around it (Z204):
+                // the plan stays in the history, and the user is told what stays and where.
                 let reasons = [execution.failure, message?.text].compactMap { $0 }
-                if let said = Self.remainderMessage(way.remainder, inHistory: true) {
+                let kept = await keptOnPurpose(by: way.undo?.id)
+                if let said = Self.remainderMessage(way.remainder, kept: kept, inHistory: true) {
                     message = AppMessage(title: said.title, text: ([said.text] + reasons.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
                         .joined(separator: "\n\n"))
                 }
@@ -3737,6 +3739,13 @@ final class AppModel {
         // What is still open, from the store: nothing, or the undo itself.
         await reloadInterruptedPlan()
         await refreshDerived()
+    }
+
+    /// What the finished undo `id` kept on purpose (Z204), as the journal has it, named with the
+    /// album list now (`InterruptedPlanUndo.keptOnPurpose`).
+    private func keptOnPurpose(by id: AlbumistID?) async -> [InterruptedPlanUndo.Kept] {
+        guard let id, let ended = try? await store?.plan(id) else { return [] }
+        return InterruptedPlanUndo.keptOnPurpose(by: ended, current: inventory)
     }
 
     // MARK: Guided repair (I16)
@@ -3978,19 +3987,25 @@ final class AppModel {
 
     /// What an undo left in Photos because Albumist cannot prove it was its own doing
     /// (`UndoRemainder`, review P2-01), in words: which album or folder, how many photos where.
-    /// Nil when nothing stays.
-    static func remainderMessage(_ remainder: UndoRemainder, inHistory: Bool) -> AppMessage? {
-        guard !remainder.isEmpty else { return nil }
+    /// Also what the undo kept on purpose (`kept`, Z204): an album that holds the user's own
+    /// photos now and the folders around it, with the receipt's sentence why ("Alles rückgängig
+    /// machen" promised to say what stays; Fable round 1 on Z204, B1). Nil when nothing stays.
+    static func remainderMessage(_ remainder: UndoRemainder, kept: [InterruptedPlanUndo.Kept] = [], inHistory: Bool) -> AppMessage? {
+        guard !remainder.isEmpty || !kept.isEmpty else { return nil }
         func name(_ path: [String], _ title: String) -> String { (path + [title]).joined(separator: " › ") }
-        var lines = [String(localized: "Albumist hat rückgängig gemacht, was sicher von Albumist war.")]
-        for c in remainder.collections {
+        func stays(_ c: UndoRemainder.Collection) -> String {
             let n = name(c.folderPath, c.title)
-            lines.append(c.isFolder ? String(localized: "Der Ordner „\(n)“ bleibt in Fotos.") : String(localized: "Das Album „\(n)“ bleibt in Fotos."))
+            return c.isFolder ? String(localized: "Der Ordner „\(n)“ bleibt in Fotos.") : String(localized: "Das Album „\(n)“ bleibt in Fotos.")
         }
+        var lines = [String(localized: "Albumist hat rückgängig gemacht, was sicher von Albumist war.")]
+        lines += remainder.collections.map(stays)
         for p in remainder.photos {
             lines.append(String(localized: "\(p.assets.count) Fotos bleiben im Album „\(name(p.folderPath, p.title))“."))
         }
-        lines.append(String(localized: "Albumist kann nicht sicher sagen, ob das von Albumist ist oder von dir, und lässt es deshalb, wie es ist. Sieh in Fotos nach, ob du es behalten möchtest."))
+        let unsure = String(localized: "Albumist kann nicht sicher sagen, ob das von Albumist ist oder von dir, und lässt es deshalb, wie es ist. Sieh in Fotos nach, ob du es behalten möchtest.")
+        if !remainder.isEmpty { lines.append(unsure) }
+        lines += kept.map { stays($0.collection) }
+        lines += StepProblemText.texts(kept.map(\.reason))
         if inHistory { lines.append(String(localized: "Der Vorgang bleibt unter Alben › Verlauf und Rückgängig.")) }
         return AppMessage(title: String(localized: "Etwas bleibt in Fotos"), text: lines.joined(separator: "\n"))
     }

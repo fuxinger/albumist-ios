@@ -77,7 +77,10 @@ extension UndoCampaignTests {
             outcome.steps = undo.steps.count
             let undone = try await ChangeExecutor(library: run.library, store: run.store).execute(undo)
             outcome.status = undone.status
-            #expect(taking.cancelsPlan(after: undone) == (undone.status == .completed && outcome.remainder.isEmpty), Comment(rawValue: run.note))
+            // Rule 6: the plan leaves the history only when nothing of it stays in Photos.
+            let keptSome = undone.steps.contains { if case .deleteCollection = $0.operation, case .skipped = $0.state { true } else { false } }
+            #expect(taking.cancelsPlan(after: undone) == (undone.status == .completed && outcome.remainder.isEmpty && !keptSome),
+                    Comment(rawValue: run.note))
         }
         outcome.remainder = UndoRemainder(plan: taking.kept, current: try await run.library.currentInventory())
         return outcome

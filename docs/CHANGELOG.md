@@ -550,9 +550,13 @@
   aber der Ordner zählte als Fehler. Das Rückgängigmachen galt dann als unvollständig: Albumist bot „Rest rückgängig
   machen“ an, das nichts mehr zu tun hatte, und erst danach kamen die Gratis-Alben zurück. Jetzt gilt ein Ordner, der um
   ein solches Album herum bleibt, wie das Album als bewusst behalten, auch der Ordner darüber, und das Rückgängigmachen
-  ist vollständig. Liegt dagegen ein eigenes Album im Ordner, bleibt er wie bisher als „nicht leer“ offen, damit „Rest
-  rückgängig machen“ ihn nehmen kann, sobald das Album draußen ist; das sagt jetzt auch der Ordner darüber (dort hieß
-  es bisher, die Fotos-App habe das Löschen nicht ausgeführt).
+  ist vollständig. Liegt dagegen nur ein eigenes Album im Ordner (ohne ein solches behaltenes Album), bleibt er wie
+  bisher als „nicht leer“ offen, damit „Rest rückgängig machen“ ihn nehmen kann, sobald das Album draußen ist; das sagt
+  jetzt auch der Ordner darüber (dort hieß es bisher, die Fotos-App habe das Löschen nicht ausgeführt). Bei „Alles
+  rückgängig machen“ eines unterbrochenen Vorgangs bleibt der Vorgang in so einem Fall im Verlauf, und Albumist sagt,
+  welches Album und welcher Ordner in Fotos bleiben und warum, wie es die Rückfrage davor verspricht („…und sagt dir,
+  falls etwas bleibt“). Bisher verschwand der Vorgang dann ohne ein Wort aus dem Verlauf (Zweitprüfung, Fable B1). Sehr
+  tief verschachtelte Ordner (Tausende Ebenen) können dabei keinen Absturz mehr auslösen (Fable B3).
 - 14.12. Urlaube am selben Ort (Z193, Teil B): Wer zu Hause selten fotografiert (etwa an jedem fünften Tag), bekam
   zwei längere Urlaube in derselben Stadt binnen weniger Monate nicht als Reisen: Die Stadt galt für diese Zeit als
   zweites Zuhause. Jetzt ist ein kurzer Aufenthalt dort Zeit weg, wenn man vorher und nachher am selben gewohnten

@@ -18,7 +18,9 @@ import AlbumistTestSupport
 /// 3. an album Albumist made goes, unless the user put own photos in: then it stays with exactly those;
 ///    a folder Albumist made goes, unless something that stays is inside;
 /// 4. what stays although it is not the user's is exactly what the app names afterwards (`UndoRemainder`);
-/// 5. an undo is "completed" only when nothing of the change is left, and it is once nothing is left (K6-2, Z204).
+/// 5. an undo is "completed" only when nothing of the change is left, and it is once nothing is left (K6-2, Z204);
+/// 6. "Alles rückgängig machen" takes an interrupted change out of the history only when its undo completed and nothing
+///    of it stays in Photos, neither unproven nor kept for the user's photos (Fable round 1 on Z204, B1).
 /// `ALBUMIST_UNDO_SEEDS` (default 50) and `ALBUMIST_UNDO_FIRST_SEED` (default 1) choose the seeds;
 /// `ALBUMIST_UNDO_LOG=1` prints one line per seed, `ALBUMIST_UNDO_DEBUG=<seed>` (`two<seed>` for two changes) what one
 /// seed did. In several files for SwiftLint's limits (Befund Z206): the library and the decisions (`+Library`), the user

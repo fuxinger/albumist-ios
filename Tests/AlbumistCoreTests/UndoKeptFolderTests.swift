@@ -197,6 +197,57 @@ struct UndoKeptFolderTests {
         #expect(stay.holdingOther == ["staedte", "albumist", "eigen"])
     }
 
+    /// The kept album next to an album of the user's own in the same folder (Fable round 1, B2): the kept album counts, so
+    /// the folders are skipped and the undo is complete. A retry could not take them either: both albums stay in them.
+    /// Known limit: if the user takes both out later, the empty folders stay until the user deletes them
+    /// (`docs/KNOWN_LIMITATIONS.md`).
+    @Test func aKeptAlbumNextToTheUsersOwnAlbumKeepsTheFoldersOnPurpose() async throws {
+        let library = InMemoryPhotoLibrary(assets: allAssets)
+        await library.userEdit { $0.upsert(CollectionSnapshot(id: "mine", title: "Meins", assetIDs: ["a-298"])) }
+        let made = try await romAndItsUndo(library)
+        let undo = made.undo, rom = made.rom
+        let reisen = try await folder("Reisen", in: library)
+        let hooked = UndoHardeningTests.HookedLibrary(inner: library) { inv in
+            guard var mine = inv["mine"], var album = inv[rom] else { return }
+            mine.parentID = reisen
+            inv.upsert(mine)
+            album.assetIDs.insert("a-299")
+            inv.upsert(album)
+        }
+        let undone = try await ChangeExecutor(library: hooked, store: InMemoryPlanStore()).execute(undo)
+        #expect(state("Rom", in: undone) == Self.keptAlbum)
+        #expect(state("Reisen", in: undone) == Self.keptFolder)
+        #expect(state("Albumist", in: undone) == Self.keptFolder)
+        #expect(undone.status == .completed, "\(undone.steps.map(\.state))")
+        let inv = try await library.currentInventory()
+        #expect(inv[rom]?.assetIDs == ["a-299"])
+        #expect(inv["mine"]?.assetIDs == ["a-298"])
+        #expect(inv.path(of: "mine") == ["Albumist", "Reisen"])
+        #expect(await library.assets == allAssets)
+    }
+
+    /// The walk upwards needs no stack per folder level (Fable round 1, B3): on a thread with the stack of Swift's worker
+    /// threads on iOS (512 kB), the recursive walk before overflowed from about 1,000 nested folders. 20,000 here.
+    @Test func aDeepChainOfFoldersNeedsNoDeepStack() async {
+        let depth = 20_000
+        var collections = (0..<depth).map { i in
+            CollectionSnapshot(id: CollectionID("f\(i)"), title: "F\(i)", kind: .folder, parentID: i == 0 ? nil : CollectionID("f\(i - 1)"))
+        }
+        collections.append(CollectionSnapshot(id: "rom", title: "Rom", parentID: CollectionID("f\(depth - 1)"), assetIDs: ["a-299"]))
+        let after = CollectionInventory(collections)
+        let plan = ChangePlan(id: AlbumistID("undo"), createdAt: Date(), confirmedAt: Date(), status: .running, baseline: [:],
+                              baselineCollectionIDs: [], steps: [], conflicts: [], notes: [], resolvedKeys: [:])
+        let counts: [Int] = await withCheckedContinuation { done in
+            let thread = Thread {
+                let stay = ChangeExecutor.foldersThatStay(after: after, plan: plan, kept: ["rom"], allowed: [])
+                done.resume(returning: [stay.kept.count, stay.holdingOther.count])
+            }
+            thread.stackSize = 512 * 1024
+            thread.start()
+        }
+        #expect(counts == [depth, depth])
+    }
+
     func succeeded(_ state: StepState?) -> Bool {
         if case .succeeded? = state { return true }
         return false

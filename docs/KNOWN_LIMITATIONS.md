@@ -497,6 +497,13 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Albumist wartet, bis es für die Frage auf dem Bildschirm ist), hält das Album und seine Ordner;
   dann nimmt Albumist nur seine eigenen Fotos heraus. Die Frage selbst darf bis zu 300 Sekunden
   offen sein.
+- Bleibt ein Album von Albumist so für eigene Fotos stehen, bleiben seine Ordner mit, und das
+  Rückgängig gilt als vollständig (Z204): Albumist bietet kein „Rest rückgängig machen“ an, das
+  nichts tun könnte, und nennt nach „Alles rückgängig machen“, was bleibt. Grenze (Z209): Nimmt
+  der Nutzer das Album später heraus oder löscht es, bleiben die dann leeren Ordner stehen, bis er
+  sie selbst löscht; Albumist bietet dafür nichts mehr an. Ebenso, wenn neben dem behaltenen
+  Album auch ein eigenes Album des Nutzers im Ordner liegt (Test
+  `aKeptAlbumNextToTheUsersOwnAlbumKeepsTheFoldersOnPurpose`).
 - Ein beim Wiederanlauf nur über den Namen übernommenes leeres Album bleibt nach Rückgängig
   stehen (gewollt). Seit Prüfer 2, P2-01 (18.11.2026) selten: Die Kennung jedes neuen Albums
   und Ordners steht schon im Änderungsblock im Journal, bevor Fotos speichert; übernommen wird

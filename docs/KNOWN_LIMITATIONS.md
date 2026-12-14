@@ -171,7 +171,7 @@
   Jahres sind Reisen. Ab der vierten bleibt der Ort gewohnt, weil er ein zweites Zuhause sein kann, und
   die Urlaube dort sind keine Reisen; „Bist du hier öfter?“ fragt dann auch nicht, denn es fragt nur nach
   Zeit weg (Test `holidaysInOneTownAreTripsUpToThreeArrivalsAYear`). Selten und bewusst so gelassen
-  (Entscheidung Fuchs, Zweitprüfung Runde 3): Wer zu Hause nur in zwei oder drei Abschnitten im Jahr
+  (Entscheidung Fuchs 14.12.2026, Zweitprüfung Runde 3): Wer zu Hause nur in zwei oder drei Abschnitten im Jahr
   fotografiert und jeden Monat ein paar Tage woanders ist, kann Reisen in die eigene Stadt bekommen.
   Am Anfang und Ende der Mediathek, wo das Jahr davor oder danach fehlt, kann ein Ort kippen.
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort

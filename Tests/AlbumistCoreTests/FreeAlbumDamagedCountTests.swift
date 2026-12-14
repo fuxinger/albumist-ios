@@ -75,6 +75,25 @@ struct FreeAlbumDamagedCountTests {
         #expect(back.used == Int.max)
     }
 
+    /// The second run right after (a finalization runs again after a crash, second review Fable M1): on a damaged count
+    /// a second give-back or record changes nothing, and a give-back below 0 gives nothing back and takes nothing.
+    @Test func aSecondRunOnADamagedCountChangesNothing() throws {
+        let damaged = #"{"byPlan":{"a":\#(Int.max)},"returned":[],"legacyUsed":0,"legacyCounted":\#(Int.max),"legacyReturned":{"x":-2}}"#
+        var ledger = try Self.stored(damaged)
+        #expect(ledger.legacyLeft == Int.max && ledger.used == Int.max)
+        let first = ledger.giveBack(plan: AlbumistID("old"), albums: 3)
+        let second = ledger.giveBack(plan: AlbumistID("old"), albums: 3)
+        #expect(first && !second)
+        #expect(ledger.legacyReturned["old"] == 3 && ledger.legacyLeft == Int.max - 3)
+        let counted = ledger.record(plan: AlbumistID("p"), use: FreeAlbumUse(new: 2))
+        let countedAgain = ledger.record(plan: AlbumistID("p"), use: FreeAlbumUse(new: 2))
+        #expect(counted && !countedAgain)
+        #expect(ledger.used == Int.max)
+        #expect(ledger.remaining(limit: Self.limit) == 0)
+        let lowGiveBack = try Self.stored(#"{"byPlan":{},"returned":[],"legacyUsed":0,"legacyCounted":5,"legacyReturned":{"x":-2,"y":3}}"#)
+        #expect(lowGiveBack.legacyLeft == 2)
+    }
+
     /// The counts the app writes add up as before: the sum of plain counts is the plain sum.
     @Test func theCountsTheAppWritesAddUpAsBefore() {
         #expect(FreeAlbumLedger.total([]) == 0)

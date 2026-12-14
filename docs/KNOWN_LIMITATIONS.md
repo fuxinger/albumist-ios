@@ -142,6 +142,12 @@
 - In der Heimatzone, nicht in der Zeit jedes Fotos: die Erkennung von Reisen und Zuhause (welche
   Tage zu Hause waren). Eine Reise ins Ausland wird danach in der Zeit ihres Ziels eingeordnet
   (Tagesausflug, Wochenende, Halte), wie bisher.
+- Die Tage einer Reise sind Kalendertage auf der Uhr ihrer Zeitzone, auch in Nächten mit
+  Zeitumstellung (Befund Z190): Ein Abend, der nach der Herbst-Umstellung bis 03:59 geht, bleibt
+  ein Tagesausflug, und ein Tag, der um 01:00 beginnt (Chile, Azoren, Ägypten), zählt ganz. Ein
+  Datum, das ein Ort beim Wechsel über die Datumsgrenze übersprungen hat (Samoa und Tokelau
+  30.12.2011, Teile von Kiribati 31.12.1994, Kwajalein 21.8.1993), zählt dabei mit: Ein Abend über
+  diesen Sprung zählt zwei Tage statt einen und ist dann kein Tagesausflug (Befund Z192).
 - Ein Foto, das durch die Ortszeit in einen anderen Monat rückt (am Monatsende im Ausland), wird
   dem Album seines neuen Monats zum Ergänzen angeboten; aus dem schon angelegten Album des alten
   Monats nimmt Albumist es nicht heraus.

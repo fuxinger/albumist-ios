@@ -463,7 +463,8 @@ public struct TripDetector: Sendable {
     /// Kind of a trip from its photos (sorted by date) and the number of distinct overnight
     /// stops. Days and evening hours are counted in `calendar`, which should use the
     /// destination's time zone when it is known: an evening flight home across midnight is
-    /// still a day trip there.
+    /// still a day trip there. The days are calendar days on that zone's clock, however many
+    /// hours a day has when the clocks change (Z190).
     public static func classify(dates: [Date], coordinates: [GeoCoordinate], calendar: Calendar) -> (kind: TripKind, stops: Int) {
         guard let start = dates.first, let end = dates.last else { return (.dayTrip, 1) }
         // Distinct stops: ~25 km cells where photos were taken in the evening/night.
@@ -489,18 +490,25 @@ public struct TripDetector: Sendable {
         let eveningCount = nights.values.reduce(0) { $0 + $1.count }
         let mainStopShare = eveningCount > 0 ? Double(nights.values.map(\.count).max() ?? 0) / Double(eveningCount) : 0
 
-        let startDay = calendar.startOfDay(for: start)
+        // The days are counted on the wall clock (`LocalTime`): the zone's local time read in UTC,
+        // where every day has 24 hours. In real time a day can have 25 (clocks back: 03:30 is four
+        // and a half hours after midnight) or begin at 01:00 (clocks forward at midnight), and
+        // the trip was a day too long or too short (Z190).
+        let wall = LocalTime.wallCalendar(calendar)
+        let startDay = wall.startOfDay(for: LocalTime.wallClock(start, in: calendar.timeZone))
         // An outing that runs past midnight (a concert, New Year's Eve) still ends on the day it
         // began: photos before 4 a.m. on the last day belong to the evening before.
-        let lateNight = calendar.component(.hour, from: end) < Self.nightEndsHour
-        let endDay = max(startDay, calendar.startOfDay(for: lateNight ? end.addingTimeInterval(-Double(Self.nightEndsHour) * 3_600) : end))
-        let dayCount = (calendar.dateComponents([.day], from: startDay, to: endDay).day ?? 0) + 1
+        let endClock = LocalTime.wallClock(end, in: calendar.timeZone)
+        let lastDay = wall.startOfDay(for: endClock)
+        let lateNight = wall.component(.hour, from: endClock) < Self.nightEndsHour
+        let endDay = max(startDay, lateNight ? lastDay.addingTimeInterval(-86_400) : lastDay)   // the day before on the wall clock
+        let dayCount = (wall.dateComponents([.day], from: startDay, to: endDay).day ?? 0) + 1
         let kind: TripKind
         if dayCount == 1 {
             kind = .dayTrip
         } else if stopCells.count >= 3 && allCells.count >= 4 && dayCount >= 3 && mainStopShare < 0.5 {
             kind = .roadTrip
-        } else if dayCount <= 3 && (startDay...endDay).containsWeekend(calendar) {
+        } else if dayCount <= 3 && (startDay...endDay).containsWeekend(wall) {
             kind = .weekendTrip
         } else if dayCount <= 3 {
             kind = .shortTrip
@@ -545,6 +553,8 @@ extension Trip {
 }
 
 private extension ClosedRange where Bound == Date {
+    /// Whether one of the days from `lowerBound` to `upperBound` (starts of days) is a weekend
+    /// day in `calendar` (`classify` gives its wall-clock calendar: days of 24 hours, Z190).
     func containsWeekend(_ calendar: Calendar) -> Bool {
         var day = lowerBound
         while day <= upperBound {

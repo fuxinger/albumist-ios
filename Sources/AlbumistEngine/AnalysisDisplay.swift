@@ -237,8 +237,7 @@ public enum FinishEstimate: Sendable, Equatable {
     public enum Day: Sendable, Equatable { case today, tomorrow, weekday, date }
 
     public static func day(of date: Date, now: Date, calendar: Calendar) -> Day {
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
-        switch days {
+        switch LocalTime.days(from: now, to: date, in: calendar.timeZone) {
         case ...0: return .today
         case 1: return .tomorrow
         case 2...6: return .weekday

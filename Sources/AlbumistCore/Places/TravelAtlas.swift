@@ -126,13 +126,11 @@ public struct TravelAtlas: Hashable, Sendable {
         atlas.cityCount = cities.count
         atlas.tripCount = tripSpans.count
         atlas.sinceYear = firstDate.map { calendar.component(.year, from: $0) }
-        atlas.longestTripDays = tripSpans.values.map { span in
-            (calendar.dateComponents([.day], from: calendar.startOfDay(for: span.0), to: calendar.startOfDay(for: span.1)).day ?? 0) + 1
-        }.max()
+        atlas.longestTripDays = tripSpans.values.map { LocalTime.days(from: $0.0, to: $0.1, in: calendar.timeZone) + 1 }.max()
         func top(_ counts: [String: Int]?) -> String? { counts?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
         atlas.trips = tripSpans.compactMap { id, span -> TripSummary? in
             guard let place = top(tripPlaces[id]), let key = top(tripCountries[id]) else { return nil }
-            let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: span.0), to: calendar.startOfDay(for: span.1)).day ?? 0) + 1
+            let days = LocalTime.days(from: span.0, to: span.1, in: calendar.timeZone) + 1
             let disputed = key.hasPrefix(Self.disputedPrefix)
             return TripSummary(place: place, countryCode: disputed ? "" : key, start: span.0, days: days, photoCount: tripPhotos[id] ?? 0,
                                areaName: disputed ? areaNames[key] : nil, tripID: id)

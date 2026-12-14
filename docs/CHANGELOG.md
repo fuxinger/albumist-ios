@@ -354,6 +354,11 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 14.12. Routine-Besuche nur binnen eines Jahres (Fuchs 14.12., E30-50, Befund Z193): Drei kurze Reisen an denselben
+  Ort kommen nur dann als Routine-Besuche in das Album des Ortes, wenn sie binnen 365 Tagen beginnen (gezählt wie bei
+  der Frage „Bist du hier öfter?“); seltenere bleiben eigene Reisen. Drei Wochenenden in einer Stadt 2016, 2020 und
+  2024 sind drei Reisen, nicht mehr ein Album. Das Album des Ortes hält wie bisher jeden Besuch dort, vom ersten bis
+  zum letzten.
 - 9.12. Sicherung der Entscheidungen (Prüfung 9.12.): Klappt das Zurückholen aus der Sicherung nicht, zum Beispiel bei
   vollem Speicher, bleibt die Sicherung unverändert, bis ein späterer Versuch alles zurückgeholt hat, auch über
   Neustarts und „Neu aufbauen“. Bis dahin wartet die Analyse, auch die nächtliche, und Albumist ändert nichts in
@@ -540,6 +545,11 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Tageszahlen an Zeitumstellungen (Z191, aus der Zweitprüfung von Z190): Der Atlas (längste Reise, Tage je
+  Reise), die Reise-Zeitleiste (Tage ohne Fotos), die Fertig-Zeit der Analyse („morgen“) und die Startseite („N Tage“)
+  zählen Tage jetzt auf der Uhr, wie die Reisen selbst. Wo eine Umstellung Mitternacht überspringt (Chile im September,
+  Azoren im März, Ägypten im April), beginnt der Tag um 01:00, und dort fehlte ein Tag; nur auf iPhones in diesen
+  Zeitzonen.
 - 14.12. Reisen in Nächten mit Zeitumstellung (Z190): Die Tage einer Reise zählen jetzt als Kalendertage auf der Uhr
   des Reiseziels. Vorher wurde ein Abend, der in der Nacht der Herbst-Umstellung zwischen 03:00 und 03:59 endete, ein
   Wochenende statt eines Tagesausflugs, weil diese Nacht eine Stunde länger ist; und wo die Uhr um Mitternacht

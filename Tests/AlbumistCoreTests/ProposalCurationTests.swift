@@ -373,6 +373,50 @@ struct ProposalCurationRuleTests {
         #expect(Set(countries.map(\.title)) == ["Innsbruck, 4. Mai 2025", "Innsbruck, 2. August 2026", "Österreich"])
     }
 
+    /// Three day trips to one place are routine visits only when they begin within 365 days
+    /// (E30-50, Fuchs 14.12.2026: like the question „Bist du hier öfter?“, the first days count);
+    /// further apart they stay three trips. The town, seen on all of them, has its album either way.
+    @Test(arguments: [("2026-01-04", true), ("2026-01-05", false)])
+    func threeDayTripsAreRoutineOnlyWithinAYear(last: String, routine: Bool) {
+        var lib = everydayLibrary()
+        for day in ["2025-01-04", "2025-07-06", last] {
+            _ = trip(&lib, Self.innsbruckSpot, from: day, to: day, perDay: 15)
+        }
+        let a = analysis(lib, places: places)
+        let proposals = germanEngine().proposals(for: a)
+        #expect(proposals.filter { $0.kind == .trip }.count == (routine ? 0 : 3), "\(proposals.map(\.title))")
+        #expect(proposals.contains { $0.title == "Innsbruck" && $0.kind == .placeCollection(.locality) })
+        let regular = germanEngine().regularDestinations(a.trips, facts: Dictionary(a.facts.map { ($0.id, $0) }, uniquingKeysWith: { f, _ in f }))
+        #expect(regular.outings.count == (routine ? 3 : 0))
+    }
+
+    /// A rare day trip beside three within a year stays a trip of its own; the three are routine
+    /// visits in the town's album, which holds every visit there (E30-50).
+    @Test func aRareDayTripBesideAHabitStaysATrip() throws {
+        var lib = everydayLibrary()
+        for day in ["2025-01-04", "2025-03-08", "2025-05-10", "2026-08-02"] {
+            _ = trip(&lib, Self.innsbruckSpot, from: day, to: day, perDay: 15)
+        }
+        let a = analysis(lib, places: places)
+        let proposals = germanEngine().proposals(for: a)
+        #expect(proposals.filter { $0.kind == .trip }.map(\.title) == ["Innsbruck, 2. August 2026"])
+        let album = try #require(proposals.first { $0.title == "Innsbruck" })
+        #expect(album.assetIDs.count == 60)
+        let regular = germanEngine().regularDestinations(a.trips, facts: Dictionary(a.facts.map { ($0.id, $0) }, uniquingKeysWith: { f, _ in f }))
+        #expect(regular.outings.count == 3)
+    }
+
+    /// Three weekends in one town years apart are three trips, not a habit (E30-50).
+    @Test func threeWeekendsYearsApartAreThreeTrips() {
+        var lib = LibraryBuilder()
+        let weekends = [("2016-05-07", "2016-05-08"), ("2020-05-09", "2020-05-10"), ("2024-05-11", "2024-05-12")]
+        lib.daily(from: "2016-01-01", to: "2024-12-31", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2, hour: 18, skipping: weekends)
+        for weekend in weekends { _ = trip(&lib, Self.innsbruckSpot, from: weekend.0, to: weekend.1, perDay: 12) }
+        let trips = germanEngine().proposals(for: analysis(lib, places: places)).filter { $0.kind == .trip }
+        #expect(trips.count == 3, "\(trips.map(\.title))")
+        #expect(trips.allSatisfy { $0.title.hasPrefix("Innsbruck") })
+    }
+
     @Test func tripsWithTheSameTitleNameTheirDays() {
         var lib = everydayLibrary(away: [("2025-05-02", "2025-05-05"), ("2025-05-20", "2025-05-24")])
         _ = trip(&lib, Fixture.Places.rome, from: "2025-05-02", to: "2025-05-05", perDay: 8)

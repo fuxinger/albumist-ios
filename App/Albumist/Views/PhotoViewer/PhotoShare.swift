@@ -115,17 +115,46 @@ enum PhotoShare {
     // MARK: Photos' file
 
     /// The file Photos hands out for the photo: the edited version if it was edited
-    /// (`.fullSizePhoto`), else the original (`.photo`). None for anything but a still image
-    /// (review D, L4: a video was shared as its poster frame).
-    private static func sharedResource(of asset: ThumbnailRequest.Asset) -> PHAssetResource? {
-        guard asset.value.mediaType == .image else { return nil }
-        let resources = PHAssetResource.assetResources(for: asset.value)
-        return resources.first { $0.type == .fullSizePhoto } ?? resources.first { $0.type == .photo }
+    /// (`.fullSizePhoto`), else the original (`.photo`). Asked only for a still image (review D,
+    /// L4: a video was shared as its poster frame).
+    private static func sharedResource(in resources: [PHAssetResource]) -> PHAssetResource? {
+        resources.first { $0.type == .fullSizePhoto } ?? resources.first { $0.type == .photo }
     }
 
     private static func check(_ asset: ThumbnailRequest.Asset) async -> ShareAvailability {
-        guard let resource = sharedResource(of: asset) else { return .unavailable }
+        guard asset.value.mediaType == .image else { return .unavailable }
+        guard let resources = await listedResources(of: asset) else { return .unknown }
+        guard let resource = sharedResource(in: resources) else { return .unavailable }
         return await firstBytes(of: resource)
+    }
+
+    /// PHAssetResource is thread-safe but not marked Sendable.
+    private struct Resources: @unchecked Sendable {
+        let value: [PHAssetResource]
+    }
+
+    /// Reads of Photos' list of a photo's files, one at a time (`listedResources`).
+    private static let resourceReads = DispatchQueue(label: "app.albumist.share-resources", qos: .userInitiated)
+
+    /// The photo's files as Photos lists them, read on a queue of their own: the read waits while
+    /// Photos writes its database, so neither the main thread nor one of the few threads of
+    /// Swift's shared pool may wait for it, as for `ThumbnailRequest`'s lookups (BEFUNDE Z38: in
+    /// UI runs such reads waited for minutes). nil when Photos does not answer in 10 s or the
+    /// caller went away: nothing is known (`unknown`), a tap asks again.
+    private static func listedResources(of asset: ThumbnailRequest.Asset) async -> [PHAssetResource]? {
+        let answer = PhotoKitAnswer.read(fallback: Resources?.none)
+        answer.limit(.seconds(10))
+        let found: Resources? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard answer.begin(continuation) else { return }
+                resourceReads.async {
+                    answer.finish(Resources(value: PHAssetResource.assetResources(for: asset.value)))
+                }
+            }
+        } onCancel: {
+            answer.cancel()
+        }
+        return found?.value
     }
 
     /// Whether the file is on the iPhone: its first bytes are asked for with the network off,
@@ -171,10 +200,12 @@ enum PhotoShare {
     /// Photos names the photo ("IMG_1234.HEIC"; an edited one keeps the name with its own type's
     /// extension), readable only while it is open.
     private static func write(_ asset: ThumbnailRequest.Asset, fallbackName: String) async -> Prepared {
-        guard let resource = sharedResource(of: asset) else { return .unavailable(.unavailable) }
+        guard asset.value.mediaType == .image else { return .unavailable(.unavailable) }
+        guard let resources = await listedResources(of: asset) else { return .unavailable(.unknown) }
+        guard let resource = sharedResource(in: resources) else { return .unavailable(.unavailable) }
         let found = await firstBytes(of: resource)
         guard found == .onDevice else { return .unavailable(found) }
-        let original = PHAssetResource.assetResources(for: asset.value).first { $0.type == .photo }?.originalFilename
+        let original = resources.first { $0.type == .photo }?.originalFilename
         let type = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension
         let name = SharedPhotoFile.name(original: original ?? resource.originalFilename, typeExtension: type, fallback: fallbackName)
         let folder = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)

@@ -149,6 +149,41 @@ struct EnergyMetricsLogTests {
         #expect((calm.reportLines.last ?? "").hasSuffix("crashes 0, disk write exceptions 0"))
     }
 
+    /// BEFUNDE Z84: a damaged count in the stored log (2^40 crashes without kinds, `Int.max`) neither
+    /// stops the report nor ends the app. The crashes without a kind are counted as "unknown", never
+    /// listed one by one (2^40 of them would not fit into memory), and every sum stops at `Int.max`
+    /// instead of overflowing (Swift ends the app at an overflow); a negative count adds nothing.
+    @Test func aDamagedCountNeitherStopsTheReportNorEndsTheApp() throws {
+        let huge = 1 << 40
+        var log = EnergyMetricsLog()
+        log.add(Self.diagnostics(0, crashes: huge))
+        var broken = Self.diagnostics(1, crashes: Int.max)
+        broken.diskWriteExceptions = Int.max
+        broken.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11)]
+        log.add(broken)
+        log.add(Self.diagnostics(2, crashes: -5))
+        var day = Self.day(0, hangs: Int.max, exits: ["watchdog": Int.max])
+        day.hangBuckets?.append(.init(upTo: 2, count: Int.max))
+        #expect(day.hangCount == Int.max)
+        log.add(day)
+        log.add(Self.day(1, hangs: 1, exits: ["watchdog": 1]))
+        let lines = log.reportLines
+        #expect(lines.count == 2)
+        #expect(lines[0].contains("hangs \(Int.max) (longest up to 2.0 s)"), "\(lines[0])")
+        #expect(lines[0].contains("background exits watchdog \(Int.max)"), "\(lines[0])")
+        #expect(lines[1].hasSuffix("crashes \(Int.max) (unknown \(Int.max), EXC_BAD_ACCESS SIGSEGV 1), disk write exceptions \(Int.max)"),
+                "\(lines[1])")
+        // As the app reads it back from its own storage.
+        let stored = """
+        {"days":[],"diagnostics":[{"begin":0,"end":86400,"hangSeconds":[],"cpuExceptionSeconds":[],"crashes":\(huge),"diskWriteExceptions":0}]}
+        """
+        let read = try JSONDecoder().decode(EnergyMetricsLog.self, from: Data(stored.utf8))
+        #expect(read.reportLines.last?.contains("crashes \(huge) (unknown \(huge)), disk write exceptions 0") == true)
+        #expect(EnergyMetricsLog.total([huge, huge]) == 2 * huge)
+        #expect(EnergyMetricsLog.total([-3, 4]) == 4)
+        #expect(EnergyMetricsLog.total([]) == 0)
+    }
+
     @Test func crashKindNames() {
         typealias Kind = EnergyMetricsLog.CrashKind
         #expect(Kind.name(exceptionType: 1, signal: 11) == "EXC_BAD_ACCESS SIGSEGV")

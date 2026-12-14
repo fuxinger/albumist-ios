@@ -61,8 +61,9 @@ DEADLINE = 120  # seconds; the workflow step has timeout-minutes: 3
 MAX_PAGES = 5  # pages of 100 per list
 # The time limits (timeout-minutes) of the jobs that are no UI group job (ui.yml's groups:
 # ui_evidence.GROUP_TIMEOUT_MINUTES); test_flaky_history.py checks them against the workflows.
-# core-macos carries its key like a group job ("[core app ... tests ...]", A75).
-TIME_LIMITS = {"stress": 170, "release-smoke": 75, "core": ui_evidence.CORE_TIMEOUT_MINUTES}
+# core-macos carries its key like a group job ("[core app ... tests ...]", A75); its limit is
+# ui_evidence.core_time_limit, by the job's steps (Z185: 65 minutes, 50 before).
+TIME_LIMITS = {"stress": 170, "release-smoke": 75}
 # What can break off while reading: the connection, the answer, the archive.
 READ_ERRORS = (urllib.error.URLError, OSError, http.client.HTTPException, zipfile.BadZipFile, zipfile.LargeZipFile,
                ValueError, KeyError, TypeError)
@@ -137,7 +138,8 @@ def outcome(job: dict) -> str | None:
         return "no result"
     if job["conclusion"] == "cancelled":
         group = group_of(job.get("name", ""))
-        limit = TIME_LIMITS.get(group or "", ui_evidence.GROUP_TIMEOUT_MINUTES)
+        limit = (ui_evidence.core_time_limit(job) if group == "core"  # 50 for a job of the ui.yml before Z185
+                 else TIME_LIMITS.get(group or "", ui_evidence.GROUP_TIMEOUT_MINUTES))
         stopped_in_test = any(name in TEST_STEPS for name in failed)
         return "test red" if stopped_in_test and ui_evidence.ran_out_of_time(job, limit) else "cancelled"
     if not failed or all(earlier_attempts.is_machinery(name) for name in failed):

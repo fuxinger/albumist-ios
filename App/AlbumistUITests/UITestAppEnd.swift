@@ -35,6 +35,12 @@ enum UITestAppEnd {
     static func launch(_ app: XCUIApplication, justBefore: () -> Void = {}) {
         reportAtEveryTestEnd()
         end(app)
+        // The ended app's file, whole, before `UITestLaunchRecord.launching` removes it for the new launch: a test that
+        // launched the app again printed only its last launch's lines (test1c of the smoke run 49062892543: one process
+        // line for two launches), so the stalls, load steps and readings of every thread (Z107) of the launches before
+        // were lost (Mac proof 49065148936: the first launch's readings came only through the system log). Device,
+        // accessibility and map tests print the file before their launch already; then there is none here.
+        UITestStalls.report()
         if let took = lastEnd, took >= slowEnd { settleAfterSlowEnd(took) }
         app.launchArguments += UITestStalls.arguments(besides: app.launchArguments)
         // SwiftUI's animations off, except in the tests that check motion or measure (A100 1b).
@@ -50,8 +56,9 @@ enum UITestAppEnd {
         app.launch()
     }
 
-    /// Prints the app's process line and stalls (`UITestStalls.report`) at the end of every test,
-    /// not only in the test files that report in their teardown (device, accessibility, map): a
+    /// Prints the app's process line and stalls (`UITestStalls.report`) at the end of every test (and `launch` at
+    /// every launch again, for the app it ended), not only in the test files that report in their teardown (device,
+    /// accessibility, map): a
     /// flow test's first launch that the simulator started late had its launch clock but no process
     /// line, so `late_launch` in ui_tests.py could not judge it (PR #41, job 141129784070,
     /// test1d_TripWorkshop, 28.11.). A teardown report removes the file first, so nothing is

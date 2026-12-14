@@ -15,6 +15,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import flaky_history  # noqa: E402
+import ui_evidence  # noqa: E402
 import ui_tests  # noqa: E402
 
 NOW = datetime.datetime(2026, 11, 19, 12, 0, tzinfo=datetime.timezone.utc)
@@ -123,12 +124,24 @@ class OutcomeTests(unittest.TestCase):
                          "test red")
         self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=10, step="cancelled")),
                          "cancelled")
+        # Z185 (13.12.2026): 65 minutes for a job that lists the Release build step, 50 for one of the older ui.yml.
+        def since_z185(minutes, step):
+            stopped = job(core, "cancelled", "Build and test app", minutes=minutes, step=step)
+            stopped["steps"].append({"name": ui_evidence.RELEASE_BUILD_STEP, "conclusion": "skipped"})
+            return stopped
+        self.assertEqual(flaky_history.outcome(since_z185(50, "cancelled")), "cancelled")  # a newer push's cancel
+        self.assertEqual(flaky_history.outcome(since_z185(60, "cancelled")), "cancelled")
+        self.assertEqual(flaky_history.outcome(since_z185(65, "failure")), "test red")
+        self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=50, step="cancelled")),
+                         "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Download build products")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Built tests present")), "machinery")
         # The time limits are the workflows' own.
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
-        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke"), ("ui.yml", "core")):
+        # core-macos's limit: ui_evidence.CORE_TIMEOUT_MINUTES, checked against ui.yml in test_workflows.py.
+        self.assertNotIn("core", flaky_history.TIME_LIMITS)
+        for workflow, group in (("ui-stress.yml", "stress"), ("testflight.yml", "release-smoke")):
             with open(os.path.join(root, workflow), encoding="utf-8") as f:
                 text = f.read()
             limit = flaky_history.TIME_LIMITS[group]

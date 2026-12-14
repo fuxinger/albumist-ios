@@ -12,7 +12,8 @@ import AlbumistCore
 /// 48432122568), so the watch reads every thread itself once the main thread has not answered for 10 s, and once
 /// more from 150 s on (`StallThreads.due`): `UI_STALL_THREADS` and one `UI_STALL_THREAD` line per thread with its
 /// name, quality of service, run state, processor use and deepest frames (`StallThreads.line`). DEBUG builds of UI
-/// runs only; `ui_tests.py` prints the lines after each pass (`stall_thread_lines`).
+/// runs only; `ui_tests.py` echoes the lines from the system log while the pass runs (`StallThreadEcho`), and the
+/// test prints them from the runner's file too (`UITestStalls.report`, Z107: the system log lost a whole reading).
 extension MainThreadWatch {
     /// One thread as read: its name, quality of service and run state before it was suspended, its return
     /// addresses (the deepest first) while it was.
@@ -25,7 +26,7 @@ extension MainThreadWatch {
         let addresses: [UInt]
     }
 
-    /// Reads the threads on the watch thread now and names their frames on `hangNaming` (`dladdr` and demangling
+    /// Reads the threads on the watch thread now and names their frames on `threadNaming` (`dladdr` and demangling
     /// are slow when cold), so the watch keeps its tick.
     func reportThreads(waited: Double, since: Double) {
         let readings = readThreads()
@@ -46,15 +47,29 @@ extension MainThreadWatch {
     /// The step of the start that runs now (`StartStepWatch`).
     static let startSteps = StartStepWatch()
 
+    /// Where the threads of a reading are named and written; serial, so the lines keep their order. Not `hangNaming`
+    /// (Z107, UI run 48946434811, job 150543733968): there the naming of a hang never ended in one launch (no
+    /// `UI_MAIN_HANG` line after its 2.7 s stall, the only one of 26 launches), and the reading of its start step
+    /// that ran 28 s waited behind it and never came.
+    static let threadNaming = DispatchQueue(label: "app.albumist.uitest.thread-naming", qos: .utility)
+
+    /// The reading into the runner's file first ("! " lines, `UI_FACT UI_STALL_THREAD…` in the test's log), then into
+    /// the system log as before. The head at once, from the watch thread: it needs no names, so the file says that a
+    /// reading was taken even when naming its frames stalls. Z107: in that launch the lines through the file (the
+    /// start's steps, the stall, the main thread's stack) came, those through the system log did not; the main thread's
+    /// stack showed it waiting in the log's own sending (`_os_log_impl` > `_os_activity_stream_reflect` > `mach_msg`).
     private func reportReadings(_ readings: [ThreadReading], head: String) {
-        Self.hangNaming.async { [self] in
-            report(head)
-            for (index, reading) in readings.enumerated() {
+        writeLine("! " + head + "\n")
+        Self.threadNaming.async { [self] in
+            let lines = readings.enumerated().map { index, reading in
                 let frames = reading.addresses.enumerated().map { Self.symbol($0.element, isReturnAddress: $0.offset > 0) }
                 let thread = StallThreads.describe(name: reading.isMain ? "main" : reading.name, qos: reading.qos,
                                                    state: reading.state, cpuPercent: reading.cpuPercent)
-                report(StallThreads.line(index: index + 1, of: readings.count, thread: thread, frames: frames))
+                return StallThreads.line(index: index + 1, of: readings.count, thread: thread, frames: frames)
             }
+            for line in lines { writeLine("! " + line + "\n") }
+            report(head)
+            for line in lines { report(line) }
         }
     }
 

@@ -419,8 +419,9 @@ final class MainThreadWatch: @unchecked Sendable {
         return user + system
     }
 
-    /// One line into the runner's file; nothing outside UI runs (no file).
-    private func writeLine(_ line: String) {
+    /// One line into the runner's file; nothing outside UI runs (no file). Also the readings of every thread
+    /// (`MainThreadWatch+Threads.swift`, Z107).
+    func writeLine(_ line: String) {
         lock.lock()
         let file = stressFile
         lock.unlock()
@@ -480,6 +481,11 @@ final class MainThreadWatch: @unchecked Sendable {
             Thread.sleep(forTimeInterval: Self.tick)
             let now = DispatchTime.now().uptimeNanoseconds
             let slept = Self.seconds(from: before, to: now)
+            #if DEBUG
+            // Z12: a step of the start that runs long, the main thread free or not. Before the watch's own lines into the
+            // system log below, whose writing may wait (Z107: the reading of a start step that ran 28 s never came).
+            watchStart(now: Date().timeIntervalSince1970)
+            #endif
             if slept >= 1.5 {
                 note("UI_PROCESS_STALL the watch slept \(Self.text(slept)) s instead of \(Self.tick) s from \(Self.clock(Date().timeIntervalSince1970 - slept)) UTC (the whole process got no time)")
             }
@@ -495,21 +501,17 @@ final class MainThreadWatch: @unchecked Sendable {
                 reportStack(waited: ping.waited, since: ping.since)
             }
             if ping.stuck {
-                note("UI_MAIN_STALL the main thread has not answered for \(Self.text(ping.waited)) s, since "
-                    + "\(Self.clock(ping.since)) UTC, in \(ping.names) (now \(ping.current))\(Self.tag(ping.inactive))")
                 #if DEBUG
-                // Z158: every thread's stack (MainThreadWatch+Threads.swift).
+                // Z158: every thread's stack (MainThreadWatch+Threads.swift), before the line below (Z107, as above).
                 if StallThreads.due(waited: ping.waited, takenInStall: threadsInPing, takenInLaunch: threadReports) {
                     threadsInPing += 1
                     threadReports += 1
                     reportThreads(waited: ping.waited, since: ping.since)
                 }
                 #endif
+                note("UI_MAIN_STALL the main thread has not answered for \(Self.text(ping.waited)) s, since "
+                    + "\(Self.clock(ping.since)) UTC, in \(ping.names) (now \(ping.current))\(Self.tag(ping.inactive))")
             }
-            #if DEBUG
-            // Z12: a step of the start that runs long, the main thread free or not.
-            watchStart(now: Date().timeIntervalSince1970)
-            #endif
             if ping.pending == nil {
                 DispatchQueue.main.async { [self] in answered() }
             }

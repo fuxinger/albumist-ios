@@ -388,24 +388,6 @@ final class AlbumistFlowUITests: XCTestCase {
         UITestScreens.Analysis.isIdle(app)
     }
 
-    /// The analysis line (`analysis.summary` or `analysis.finished`: its identifier and label) with nothing running,
-    /// unchanged for `seconds` (Z172), polled as `waitStable` polls; its time and the line are in the log.
-    private func analysisLineStands(_ what: String, for seconds: TimeInterval, timeout: TimeInterval) -> Bool {
-        var shown: String?
-        var since = Date()
-        let started = Date()
-        let stands = waitStable(what, timeout: timeout, stableChecks: 1) {
-            let line = analysisIdle ? (try? UITestScreens.Analysis.line(app).snapshot()).map { "\($0.identifier) '\($0.label)'" } : nil
-            if line != shown {
-                shown = line
-                since = Date()
-            }
-            return line != nil && Date().timeIntervalSince(since) >= seconds
-        }
-        print("UI_TIMING \(what) \(Int(Date().timeIntervalSince(started))) s (\(stands ? "stood" : "did not stand")): \(shown ?? "no line")")
-        return stands
-    }
-
     /// The card's progress element (one element, B1): value "120 von 412 Fotos, fertig gegen
     /// 23:40, Schritt 4 von 6, …", as (step, done, total). Read from one snapshot: the element
     /// can go away between an `exists` and reading it, and that read failed test6 (run
@@ -1028,11 +1010,13 @@ final class AlbumistFlowUITests: XCTestCase {
     /// What the photo view saw around a swipe without effect (Z9: the first flick of UI run
     /// 46179044148 left photo 1 on screen, the next ones went through): the app's marks of the
     /// last 10 s ("viewer gesture …": when the view appeared, the pull down and the Live Photo
-    /// press beginning and ending, the pages held still, each page change), each with its time
-    /// from the swipe's start on the app's clock. No mark of a page change says the pages never
-    /// followed the touch; a pull or a press that began says which gesture had it. XCTest waits
-    /// for the app to be idle before it touches, so the touch lies between the start and the
-    /// moment its call returned (`returnedAt`).
+    /// press beginning and ending, the pages held still, each page change; since Z179 also the
+    /// touch down, the pages' own pan and where the pages came to rest, `PagerPanRecord`), each
+    /// with its time from the swipe's start on the app's clock. No mark of a page change says the
+    /// pages never followed the touch; a pull or a press that began says which gesture had it.
+    /// XCTest waits for the app to be idle before it touches, so the touch lies between the start
+    /// and the moment its call returned (`returnedAt`). Also for the first flick that went
+    /// through, to set beside one that did not (Z179).
     private func explainSwipe(_ swipe: String, swipedAt: Date, returnedAt: Date) {
         guard let marks = UITestAppRecord.marks(at: Self.viewerRecord, since: swipedAt.addingTimeInterval(-10), prefix: "viewer gesture") else {
             print("UI_FACT viewer \(swipe): no record of the app's gestures at \(Self.viewerRecord)")
@@ -1096,6 +1080,9 @@ final class AlbumistFlowUITests: XCTestCase {
                 print("UI_FACT viewer \(kind) swipe \(index): \(before) -> \(number() ?? -1) after \(Int(Date().timeIntervalSince(swipedAt) * 1000)) ms")
                 if !moved {
                     missed.append(index)
+                    explainSwipe("\(kind) swipe \(index)", swipedAt: swipedAt, returnedAt: returnedAt)
+                } else if kind == "flick", index == 1 {
+                    // Z179: what a flick that went through looks like in the app's record, beside one that did not.
                     explainSwipe("\(kind) swipe \(index)", swipedAt: swipedAt, returnedAt: returnedAt)
                 }
             }
@@ -2709,17 +2696,9 @@ final class AlbumistFlowUITests: XCTestCase {
         assertEveryPhotoAnalysed("after background and tabs")
         shot("63-analysis-done"); audit("analysis done")
 
-        // Z172 (PR #118, UI run 48951481847, job 150560017042, 12.12.2026): "Analyse fertig" stands on top of the page
-        // (`OverviewView.analysisOnTop`), and a run that saw changes in Photos is followed by a quick check of the app's
-        // own (`LibraryChangeWatcher.scheduleCatchUp`: 20 s after the run's end at the earliest, 3 s after "Analyse
-        // fertig" when the end took longer), whose card sits in the ring card further down. The tap on "Analyse fertig"
-        // came as that check began and landed where the line had just stood (201, 215): no sheet in 10 s, and the line
-        // read "Gerade eben geprüft" at the bottom of the page afterwards. So the line first stands unchanged for longer
-        // than that gap: a check of the app's own comes before and is waited out (not asserted: "Neu prüfen" is).
-        _ = analysisLineStands("analysis line unchanged before \"Neu prüfen\"", for: 24, timeout: 120)
-
         // "Neu prüfen" (in the sheet "Analyse" since wave 1) finds nothing new, and the sheet
-        // says so once the check has ended.
+        // says so once the check has ended. Z172: before the tap on "Analyse fertig", a check of the app's own after the
+        // run comes first and is waited out (`UITestScreens.Analysis.settleBeforeTap`, in `openSheet`).
         if UITestScreens.Analysis.checkAgain(app, "check again") {
             let idle = waitStable("check finished", timeout: 120) { analysisIdle }
             // Said as what it is: the check did not end, so no sheet was asked for (review T8 of

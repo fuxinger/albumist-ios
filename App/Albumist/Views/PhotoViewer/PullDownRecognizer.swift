@@ -27,6 +27,10 @@ final class PullDownRecognizer: UIPanGestureRecognizer {
             touchedAt = touch.location(in: nil)
             followedAt = touchedAt
             followedTime = touch.timestamp
+            #if DEBUG
+            // Z179: what the pages do with this touch, for a UI run's record.
+            PagerPanRecord.touched(touch)
+            #endif
         }
         super.touchesBegan(touches, with: event)
     }

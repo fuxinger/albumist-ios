@@ -15,6 +15,7 @@ from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import earlier_attempts  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 from test_ui_groups import DEVICE, FLOW, repo  # noqa: E402
@@ -1629,15 +1630,57 @@ class CoreReuseTests(CommandTests):
         self.assertEqual(ui_evidence.classify_core(pushed), "none")
         # GitHub ends a job its time limit stopped "cancelled", the running step "failure" (S1): red.
         self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Build and test app",
-                                                            end="2026-11-19T11:50:00Z")), "red")
-        hung = core_job("cancelled", end="2026-11-19T11:50:00Z")  # 50 minutes, whatever step it hung in
+                                                            end="2026-11-19T12:00:00Z")), "red")
+        hung = core_job("cancelled", end="2026-11-19T12:05:00Z")  # 65 minutes, whatever step it hung in
         hung["steps"][-1]["conclusion"] = "cancelled"
         self.assertEqual(ui_evidence.classify_core(hung), "red")
+        # Since Z185 the limit is 65 minutes, not 50: a cancel after 50 or 60 is a newer push's, no hang.
+        for end in ("2026-11-19T11:50:00Z", "2026-11-19T12:00:00Z"):
+            pushed_late = core_job("cancelled", end=end)
+            pushed_late["steps"][-1]["conclusion"] = "cancelled"
+            self.assertEqual(ui_evidence.classify_core(pushed_late), "none", end)
         # A step failed before a cancel: the job is red (its tests failed).
         self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed=OLD_LOAD_STEP, old_load_test=True,
                                                             end="2026-11-19T11:10:00Z")), "red")
         self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Core tests (macOS), hard limits",
                                                             end="2026-11-19T11:10:00Z")), "red")
+
+    def test_the_core_green_needs_the_release_build(self):
+        # Z185 (13.12.2026): main ebec0db did not build in Release (TestFlight run 49062033169, a name only the Debug
+        # build has); core-macos now builds the app as TestFlight's Release smoke test does. Its green needs that step:
+        # an older green without it built only Debug, so it is no green any more (the job runs again for its key).
+        release = ui_evidence.RELEASE_BUILD_STEP
+        self.assertIn(release, ui_evidence.CORE_TEST_STEPS)
+        older = core_job()
+        older["steps"] = [s for s in older["steps"] if s["name"] != release]
+        self.assertEqual(ui_evidence.classify_core(older), "none")
+        # Skipped by its condition (no Debug build): no green either.
+        self.assertEqual(ui_evidence.classify_core(core_job(skipped=release)), "none")
+        # A Release build that failed is red, never machinery (earlier_attempts.py): it blocks the merge and the reuse.
+        self.assertFalse(earlier_attempts.is_machinery(release))
+        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=release)), "red")
+        # Stopped by its own time limit (timeout-minutes of the step): whether GitHub marks the step "failure" (above)
+        # or "cancelled" (here) is not proven on a real job yet; neither is machinery, so red either way.
+        stopped = core_job("failure")
+        next(s for s in stopped["steps"] if s["name"] == release)["conclusion"] = "cancelled"
+        self.assertEqual(ui_evidence.classify_core(stopped), "red")
+
+    def test_an_older_core_job_had_fifty_minutes(self):
+        # Jobs of the ui.yml before Z185 ran with timeout-minutes 50 and lack the Release step (GitHub lists every step
+        # of a job, also skipped ones). Stopped at 50 minutes, such a job hung: still red under the new limit of 65.
+        release = ui_evidence.RELEASE_BUILD_STEP
+
+        def older(end):
+            found = core_job("cancelled", end=end)
+            found["steps"] = [s for s in found["steps"] if s["name"] != release]
+            found["steps"][-1]["conclusion"] = "cancelled"
+            return found
+        self.assertEqual(ui_evidence.core_time_limit(older("2026-11-19T11:50:00Z")), 50)
+        self.assertEqual(ui_evidence.core_time_limit(core_job()), 65)
+        self.assertEqual(ui_evidence.classify_core(older("2026-11-19T11:50:00Z")), "red")
+        self.assertEqual(ui_evidence.classify_core(older("2026-11-19T11:40:00Z")), "none")  # a newer push's cancel
+        # A job without steps (no runner) has no limit to run into (Runde 2, N2): its wait is no hang.
+        self.assertEqual(ui_evidence.classify_core(dict(older("2026-11-19T11:55:00Z"), steps=[])), "none")
 
     def test_results_name_the_core_job_and_read_no_log(self):
         call = fake_api([])
@@ -1780,9 +1823,16 @@ class CoreJobsOfRealRunsTests(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "core-jobs.json"),
                   encoding="utf-8") as f:
             jobs = json.load(f)["jobs"]
-        expected = {"green_46540643115": "green", "green_before_the_screen_images_step_46336722674": "none",
+        # green_46540643115 was green until Z185 (13.12.2026): it has every step but the Release build, which came
+        # after it, so it is no result now, as the job before the screen images step. It counts again with that step.
+        expected = {"green_46540643115": "none", "green_before_the_screen_images_step_46336722674": "none",
                     "red_test_46341539415": "red", "red_build_46324982847": "red", "no_mac_46443587120_attempt_1": "none"}
         self.assertEqual({name: ui_evidence.classify_core(job) for name, job in jobs.items()}, expected)
+        release = ui_evidence.RELEASE_BUILD_STEP
+        with_release = dict(jobs["green_46540643115"])
+        with_release["steps"] = jobs["green_46540643115"]["steps"] + [
+            {"name": release, "conclusion": "success"}]
+        self.assertEqual(ui_evidence.classify_core(with_release), "green")
 
     def time_limit_job(self, name):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "a75", "time-limit-jobs.json"),
@@ -1794,7 +1844,8 @@ class CoreJobsOfRealRunsTests(unittest.TestCase):
         steps and started_at = created_at. The wait is no hang (earlier_attempts.py: machinery)."""
         job = self.time_limit_job("no_mac_142037310657")
         self.assertEqual((job["conclusion"], job["steps"], job["started_at"]), ("cancelled", [], job["created_at"]))
-        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.CORE_TIMEOUT_MINUTES))
+        # Over the job's limit of then (50 minutes; 65 since Z185, 13.12.2026), with no step: no hang.
+        self.assertTrue(ui_evidence.ran_out_of_time(job, ui_evidence.core_time_limit(job)))
         self.assertEqual(ui_evidence.classify_core(job), "none")
         waited = dict(core_job("cancelled", end="2026-11-19T12:23:00Z"), steps=[])  # 83 minutes without a Mac
         self.assertEqual(ui_evidence.classify_core(waited), "none")

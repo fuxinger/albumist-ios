@@ -4,7 +4,8 @@ import Foundation
 /// most 40 of the app's own lines, and the stalls of a later test were cut off there (test02,
 /// UI run 44002652481, a snapshot timeout with no stall line to compare). The app writes each
 /// stall over half a second into `path` (-AlbumistUITestWatchMainLog, anew at every launch), and
-/// during a long stall the main thread's stack (`MainThreadWatch.reportStack`).
+/// during a long stall the main thread's stack (`MainThreadWatch.reportStack`). Printed at the end of every test and,
+/// for the app it ended, at every launch (`UITestAppEnd.launch`, Z107).
 /// Nonisolated: also called from teardown blocks.
 enum UITestStalls {
     static var path: String { NSTemporaryDirectory() + "uitest-main-stalls.txt" }
@@ -19,7 +20,8 @@ enum UITestStalls {
     /// as `UI_FACT main stack after 5.0 s of the stall from …: frame | frame | …`, and the marked
     /// work the main thread did in it as `UI_FACT main work in the stall of …: name 12x 0.3 s, …`
     /// (`MainThreadWatch.count` and `section`), and each change between active, inactive and
-    /// background as `UI_FACT app lifecycle background at 18:31:05.2 UTC` (`UITestLifecycle`). `file`: another file the app wrote the same way
+    /// background as `UI_FACT app lifecycle background at 18:31:05.2 UTC` (`UITestLifecycle`), and each reading of
+    /// every thread as `UI_FACT UI_STALL_THREADS …` and `UI_FACT UI_STALL_THREAD …` (Z107). `file`: another file the app wrote the same way
     /// (the stress test's measured launch, `-AlbumistUITestWatchMainLog <file>`), else `path`.
     static func report(_ file: String? = nil) {
         let file = file ?? path
@@ -34,6 +36,12 @@ enum UITestStalls {
             }
             if line.hasPrefix("% ") {
                 print("UI_FACT main work \(line.dropFirst(2))")
+                continue
+            }
+            // A reading of every thread (`UI_STALL_THREADS …` and its `UI_STALL_THREAD …` lines), also echoed from
+            // the system log while the pass runs; that route lost a whole reading (Z107, UI run 48946434811).
+            if line.hasPrefix("! ") {
+                print("UI_FACT \(line.dropFirst(2))")
                 continue
             }
             if let fact = UITestLifecycle.fact(line) ?? UITestLifecycle.loadFact(line) {

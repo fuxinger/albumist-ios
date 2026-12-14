@@ -111,4 +111,34 @@ extension PhotoViewerSourceTests {
         let explain = try #require(AppSource.body(of: "private func explainSwipe(", in: flow))
         #expect(explain.contains(#"prefix: "viewer gesture""#) && explain.contains("UI_FACT viewer"), "\(explain)")
     }
+
+    /// Z179 (flow test1b, jobs 148030138477 and 150786918969): a quick flick left the photo on screen, and the record
+    /// said nothing of the pages' own pan. `PagerPanRecord` marks the touch down, that pan and where the pages rest, in a
+    /// debug build of a UI run that asks only, and it only listens: it adds a target to the pan and sets nothing. The
+    /// flow test prints the marks of its first flick too, to set beside one without effect.
+    @Test func thePagesOwnPanIsRecordedOnlyWhenAUIRunAsks() throws {
+        let source = try Self.file("PagerPanRecord.swift")
+        #expect(source.hasPrefix("#if DEBUG\n") && source.hasSuffix("#endif\n"), "the record outside a debug build")
+        let code = AppSource.code(source, keepStrings: true)
+        for declaration in ["static func touched(", "@objc private func panned("] {
+            // The body with its braces: the first statement follows "{".
+            let body = try #require(AppSource.body(of: declaration, in: code)).dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+            #expect(body.hasPrefix("guard ProgressLineLog.isOn"), "\(declaration) runs before it asks whether a UI run wants it")
+        }
+        let marks = code.components(separatedBy: "ProgressLineLog.mark(").count - 1
+        let named = code.components(separatedBy: "ProgressLineLog.mark(\"viewer gesture ").count - 1
+        #expect(marks == named && marks >= 4, "\(named) of \(marks) marks with the prefix the UI test reads")
+        #expect(code.contains("pages.panGestureRecognizer.addTarget(record, action: #selector(panned(_:)))"))
+        for change in ["isScrollEnabled =", "contentOffset =", "setContentOffset(", "isPagingEnabled =", "delegate =", "removeTarget("] {
+            #expect(!code.contains(change), "the record changes the pages: \(change)")
+        }
+        let recognizer = AppSource.code(try Self.file("PullDownRecognizer.swift"))
+        let began = try #require(AppSource.body(of: "override func touchesBegan(", in: recognizer))
+        let call = try #require(began.range(of: "PagerPanRecord.touched(touch)"), "\(began)").lowerBound
+        let debug = try #require(began.range(of: "#if DEBUG", options: .backwards, range: began.startIndex..<call), "\(began)").upperBound
+        #expect(!began[debug..<call].contains("#endif") && began[call...].contains("#endif"), "the record outside a debug build")
+        let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
+        let test = try #require(AppSource.body(of: "private func swipesGoToTheNextPhoto(", in: flow))
+        #expect(test.contains(#"} else if kind == "flick", index == 1 {"#), "the first flick's marks are not printed")
+    }
 }

@@ -559,7 +559,7 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
   volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, seit
   27.11. auch App-Bau und App-Unit-Tests). „UI verdict (full)“ ist nur grün, wenn „Core and app tests hard (macOS)“
-  grün ist. Nur diese fehlenden Teile, keine zweite App-Build oder UI-Gruppe.
+  grün ist. Nur diese fehlenden Teile, keine zweite UI-Gruppe; zweiter App-Bau nur der Release-Bau (unten, Z185).
   Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
   „Nur den Lasttest weglassen“, E30-27): Er kostete 5,7 der 41,5 Minuten dieses Jobs (Median aus 8 Läufen, 1.–2.12.;
   wie lang der Job ohne ihn ist, zeigen die ersten Läufe mit 1e), und seine 3 Rots nur auf dem Mac seit 20.11. waren
@@ -568,6 +568,23 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Vor
   TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
   26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
+- **Release-Bau vor dem Merge** (Z185, 13.12.2026): Derselbe Job baut die App und ihre UI-Tests zuletzt noch einmal so,
+  wie der Release-Kurztest des TestFlight-Laufs sie baut (Schritt „Build for testing (Release, as in TestFlight)“:
+  `build-for-testing`, Schema `AlbumistUI`, Release, `generic/platform=iOS Simulator`; `ReleaseBuildBeforeTheMergeTests`
+  vergleicht jedes Wort mit dem Schritt „Build for testing (Release)“ von `testflight.yml`, erlaubt sind nur der eigene
+  Ordner und `COMPILER_INDEX_STORE_ENABLE=NO`). Sein Grün zählt nur mit diesem Schritt (`ui_evidence.CORE_TEST_STEPS`),
+  ein Rot dort ist keine Technik. Anlass: main ebec0db baute nicht in Release (ein Name, den nur der Debug-Bau hat), und
+  der Tagesbuild vom 13.12. lud nichts hoch; vorher baute kein Lauf vor dem Merge Release. Der Bau für den Simulator,
+  nicht der fürs Gerät (Zweitprüfung Z185, M1): Er scheiterte an jenem Tag, und er übersetzt auch den Code, den nur der
+  Simulator hat (die Demo-Mediathek der UI-Tests, rund 570 Zeilen); fürs Gerät allein gibt es eine Zeile. Den Gerätebau
+  (Archiv) macht weiter nur der TestFlight-Lauf; auf Linux prüft `ReleaseBuildSourceTests` (PR #122) beide Fassungen
+  im Quelltext. Er läuft allein und zuletzt, der Simulator wird vorher beendet (neben einem startenden Simulator
+  brauchte derselbe Bau 27 statt 7,5 Minuten), auch nach roten Tests (dann zeigt ein Lauf auch einen Release-Fehler).
+  Kosten: allein 7,5–9 Minuten (Mac-Beweise 47430968826, 47431488657); seine Dauer steht im Log (`RELEASE_BUILD … s`).
+  Der Job darf darum 65 statt 50 Minuten laufen (grüne Jobs vom 10.–12.12.: 33,6–44,5 Minuten ohne ihn); Jobs der
+  älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
+  Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
+  Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
   eingerichtet, P5-09): `main` lässt sich nicht löschen und nicht per Force-Push ändern, Änderungen kommen nur über
   einen Pull Request (ohne Pflicht-Freigabe), und dessen letzter Commit braucht diese Pflicht-Prüfungen: „UI verdict
@@ -1043,8 +1060,9 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   UI-Gruppe läuft (Workflows und Skripte, oben). Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (50 Minuten,
-  `ui_evidence.CORE_TIMEOUT_MINUTES`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet (Job 141422545063). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (65 Minuten seit
+  Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
+  (Job 141422545063). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
   TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
@@ -1395,7 +1413,9 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   rot für Z158 (3.196.980 ms) und den gewollten Stillstand der Mac-Beweise (`stall_proof`: 12.541 ms, und 12.111 ms im
   Mac-Beweis 48641979696 mit diesem Tor).
 - **Ist eine Gruppe rot:** die Zeilen `UI_STALL_THREADS` und `UI_STALL_THREAD` desselben Durchgangs lesen (seit #114
-  liest die App nach 10 s Stillstand die Stapel aller Fäden). Wartet der Hauptfaden auf einen anderen Faden oder eine
+  liest die App nach 10 s Stillstand die Stapel aller Fäden). Dieselben Lesungen druckt der Test am Testende und bei jedem neuen Start (für
+  die beendete App) aus der Datei des Starts als `UI_FACT UI_STALL_THREADS …` (Z107, 13.12.2026: der Weg über das System-Log verlor eine ganze
+  Lesung; fehlt sie in beiden, nennt die Kopfzeile aus der Datei wenigstens den Zeitpunkt). Wartet der Hauptfaden auf einen anderen Faden oder eine
   Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
   Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt

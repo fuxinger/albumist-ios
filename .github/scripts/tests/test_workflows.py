@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -1922,7 +1923,11 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_the_verdict_says_why_the_plan_failed(self):
         run = dict((name, run) for name, _, run in job_steps(self.ui, "verdict"))["Plan ran"]
-        self.assertIn("red Linux checks of this commit, see the plan job (A71)", run)
+        self.assertIn("red Linux checks of this commit (A71)", run)
+        # Z178 (PR #120, run 49021404304): the plan job's checkout timed out, and the verdict named red Linux checks
+        # that had never run. The text names the failed step, whatever it was.
+        self.assertIn("see the plan job's failed step", run)
+        self.assertIn("or its machinery such as the checkout (Z178)", run)
 
     def test_ci_mac_job_waits_for_swiftlint(self):
         # A71: CI's own Mac job (drafts, main, by hand) starts only after SwiftLint passed too; a
@@ -2312,6 +2317,95 @@ class CalledWorkflowPermissionTests(unittest.TestCase):
 
     def test_the_changes_job_may_read_pull_requests(self):
         self.assertEqual(self.asked("changes.yml").get("pull-requests"), 1)
+
+
+class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
+    """Z185 (13.12.2026): main ebec0db did not build in Release (TestFlight run 49062033169, CityDayFilmView.swift line 30:
+    "error: type 'FilmPlayer' has no member 'proofSpeed'", a name only the Debug build has), because every run before the
+    merge built Debug only. core-macos builds the app and its UI tests as TestFlight's Release smoke test does, as its
+    last step, and its green counts only with that step (ui_evidence.CORE_TEST_STEPS). Second review Z185: M1 (the
+    simulator build, which failed that day, compiles the simulator-only code too), M2 (alone), M3 (every word)."""
+
+    STEP = "Build for testing (Release, as in TestFlight)"
+    # Words of core-macos's call that TestFlight's lacks: they change where the build goes or only its speed (no index
+    # for an editor), never what is compiled. Anything else must be the same, word for word.
+    OWN_WORDS = ("COMPILER_INDEX_STORE_ENABLE=NO",)
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.steps = job_steps(self.ui, "core-macos")
+        self.names = [name for name, _, _ in self.steps]
+        self.run = self.steps[self.names.index(self.STEP)][2] if self.STEP in self.names else ""
+
+    @classmethod
+    def words(cls, run, log):
+        """The words of the xcodebuild call in `run` up to its redirect into `log`, as the shell reads them (quotes,
+        line continuations), without -derivedDataPath and its folder and without OWN_WORDS."""
+        call = "xcodebuild " + run.split("xcodebuild ", 1)[1].split(f"> {log}", 1)[0]
+        words = shlex.split(call.replace("\\\n", " "))
+        kept, skip = [], False
+        for word in words:
+            if skip:
+                skip = False
+            elif word == "-derivedDataPath":
+                skip = True
+            elif word not in cls.OWN_WORDS:
+                kept.append(word)
+        return kept
+
+    def test_core_macos_builds_as_testflights_release_smoke_test_does(self):
+        self.assertIn(self.STEP, self.names)
+        tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        smoke = dict((name, run) for name, _, run in job_steps(tf, "release-smoke"))["Build for testing (Release)"]
+        ours, theirs = self.words(self.run, "../release-build-log.txt"), self.words(smoke, "../build-log.txt")
+        self.assertEqual(ours[:2], ["xcodebuild", "build-for-testing"])
+        self.assertEqual(ours, theirs)
+        for setting in ("-configuration Release", "-destination generic/platform=iOS Simulator", "-scheme AlbumistUI"):
+            with self.subTest(setting=setting):
+                flag, value = setting.split(" ", 1)
+                self.assertEqual(ours[ours.index(flag) + 1], value)
+        self.assertIn("-derivedDataPath ../build/release-dd", self.run)  # its own, not the Debug build's
+
+    def test_the_step_fails_with_the_build_and_cleans_up(self):
+        _, condition, run = self.steps[self.names.index(self.STEP)]
+        self.assertEqual(condition, "${{ !cancelled() && steps.appbuild.outcome == 'success' }}")
+        self.assertIn("status=$?", run)
+        self.assertIn('grep -aE "error:|\\*\\* " ../release-build-log.txt', run)
+        self.assertIn("Release-iphonesimulator/Albumist.app", run)  # the Release app is in its products
+        self.assertIn("rm -rf ../build/release-dd", run)
+        self.assertTrue(run.rstrip().endswith("exit $status"))
+        self.assertIn('echo "RELEASE_BUILD $(( $(date +%s) - started )) s, status $status"', run)  # its minutes, measured
+        core = job_blocks(self.ui)["core-macos"]
+        self.assertRegex(core, r"- name: Build for testing \(Release, as in TestFlight\)\n(?:(?:        .*)?\n)*?        id: releasebuild\n")
+
+    def test_it_runs_last_and_alone(self):
+        # After every step that measures time (hard limits, app tests, screen images), and with the simulator shut down:
+        # beside a booting simulator the same build took 27 instead of 7.5 min (testflight.yml).
+        for earlier in ("Core tests (macOS), hard limits", "Fresh simulator (erased and booted)", "Build and test app",
+                        "Screen images in German"):
+            with self.subTest(step=earlier):
+                self.assertLess(self.names.index(earlier), self.names.index(self.STEP))
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        later = self.names[self.names.index(self.STEP) + 1:]
+        self.assertEqual([n for n in later if n in ui_evidence.CORE_TEST_STEPS], [])
+        self.assertNotIn("&", self.run.replace("2>&1", "").replace("&&", ""))
+        shutdown = self.run.index('xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"')
+        self.assertLess(shutdown, self.run.index("xcodebuild "))
+
+    def test_the_evidence_needs_it_and_a_red_is_no_machinery(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import earlier_attempts
+        import ui_evidence
+        self.assertEqual(ui_evidence.RELEASE_BUILD_STEP, self.STEP)
+        self.assertIn(self.STEP, ui_evidence.CORE_TEST_STEPS)
+        self.assertFalse(earlier_attempts.is_machinery(self.STEP))
+
+    def test_its_log_is_kept_and_explained(self):
+        core = job_blocks(self.ui)["core-macos"]
+        self.assertRegex(core, r"logs: build-log\.txt build/core-macos\.log screen-images-de\.txt release-build-log\.txt\n")
+        upload = core.split("name: core-app-macos-log", 1)[1]
+        self.assertIn("            release-build-log.txt\n", upload)
 
 
 class CoreTimeLimitTests(unittest.TestCase):

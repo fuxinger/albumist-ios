@@ -142,3 +142,78 @@ struct FreeAlbumGateAndLateAlbumTests {
         #expect(!locked)
     }
 }
+
+// MARK: KAUF-05 with "Rückgängig": the late album counts while it is there, never after
+
+/// BEFUNDE Z144 (Fable, purchase screens round 1, F9): an album that landed after "So lassen" is held by the retry
+/// that filled it (KAUF-05). Taking back either run keeps the count right: the album that stays counts once, the
+/// album that goes counts no more, and one that was never counted is never given back. As Fable's probe found it.
+extension FreeAlbumGateAndLateAlbumTests {
+    /// The retry of `kept` run on `lib`, which holds the late album.
+    func filledByARetry(_ kept: ChangePlan, in lib: InMemoryPhotoLibrary) async throws -> ChangePlan {
+        var retry = try #require(RetryPlanner().retryPlan(for: kept, current: try await lib.currentInventory(), id: AlbumistID("retry")))
+        retry.status = .confirmed
+        retry.confirmedAt = Date()
+        let ran = try await ChangeExecutor(library: lib, store: InMemoryPlanStore()).execute(retry)
+        #expect(ran.status == .completed)
+        return ran
+    }
+
+    func undo(_ plan: ChangePlan, in lib: InMemoryPhotoLibrary, owned: [CollectionID: Set<AssetID>]? = nil) async throws -> ChangePlan {
+        var undo = UndoPlanner().undoPlan(for: plan, current: try await lib.currentInventory(), owned: owned, createdByAlbumist: ["late-1"])
+        undo.status = .confirmed
+        undo.confirmedAt = Date()
+        return undo
+    }
+
+    @Test func undoingTheFirstRunKeepsTheAlbumTheRetryFilledCountedOnce() async throws {
+        let kept = keptWithALateAlbum()
+        let lib = InMemoryPhotoLibrary(assets: ["x", "y"], collections: [CollectionSnapshot(id: "late-1", title: "Reise")])
+        let ran = try await filledByARetry(kept, in: lib)
+        var ledger = FreeAlbumLedger()
+        _ = ledger.record(plan: kept.id, use: kept.freeAlbums(applied: true))
+        _ = ledger.record(plan: ran.id, use: ran.freeAlbums(applied: true))
+        #expect(ledger.used == 1)
+        // The first run wrote nothing into the album: its undo has nothing to take back, the album stays.
+        let undo = try await undo(kept, in: lib, owned: ["late-1": ["x", "y"]])
+        #expect(undo.steps.isEmpty, "\(undo.steps.map(\.operation))")
+        _ = try await ChangeExecutor(library: lib, store: InMemoryPlanStore()).execute(undo)
+        #expect(try await lib.currentInventory().collections.keys.contains("late-1"))
+        ledger.giveBack(plan: kept.id, albums: kept.freeAlbumUse(applied: true))
+        #expect(ledger.used == 1, "the album is still there and still counted once, with the retry")
+        // The repair at the next launch says the same.
+        ledger.settleUndone([kept.id])
+        #expect(ledger.used == 1)
+    }
+
+    @Test func undoingTheRetryRemovesTheLateAlbumAndItCountsNoMore() async throws {
+        let kept = keptWithALateAlbum()
+        let lib = InMemoryPhotoLibrary(assets: ["x", "y"], collections: [CollectionSnapshot(id: "late-1", title: "Reise")])
+        let ran = try await filledByARetry(kept, in: lib)
+        var ledger = FreeAlbumLedger()
+        _ = ledger.record(plan: ran.id, use: ran.freeAlbums(applied: true))
+        #expect(ledger.used == 1)
+        let undo = try await undo(ran, in: lib, owned: ["late-1": ["x", "y"]])
+        #expect(undo.steps.map(\.operation) == [.deleteCollection("late-1", title: "Reise")])
+        let undone = try await ChangeExecutor(library: lib, store: InMemoryPlanStore()).execute(undo)
+        #expect(undone.status == .completed)
+        #expect(try await !lib.currentInventory().collections.keys.contains("late-1"))
+        ledger.giveBack(plan: ran.id, albums: ran.freeAlbumUse(applied: true))
+        #expect(ledger.used == 0)
+        #expect(ledger.albums.isEmpty)
+    }
+
+    @Test func undoingAFirstRunWhoseAlbumLandedEmptyRemovesItAndNothingWasCounted() async throws {
+        let kept = keptWithALateAlbum()
+        let lib = InMemoryPhotoLibrary(assets: ["x", "y"], collections: [CollectionSnapshot(id: "late-1", title: "Reise")])
+        var ledger = FreeAlbumLedger()
+        _ = ledger.record(plan: kept.id, use: kept.freeAlbums(applied: true))
+        #expect(ledger.used == 0, "Photos confirmed no album: nothing counted")
+        let undo = try await undo(kept, in: lib)
+        #expect(undo.steps.map(\.operation) == [.deleteCollection("late-1", title: "Reise")])
+        _ = try await ChangeExecutor(library: lib, store: InMemoryPlanStore()).execute(undo)
+        #expect(try await !lib.currentInventory().collections.keys.contains("late-1"))
+        ledger.giveBack(plan: kept.id, albums: kept.freeAlbumUse(applied: true))
+        #expect(ledger.used == 0, "never below what was counted")
+    }
+}

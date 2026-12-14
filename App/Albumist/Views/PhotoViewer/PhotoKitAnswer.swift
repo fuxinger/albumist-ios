@@ -24,4 +24,10 @@ enum PhotoKitAnswer {
     static func write<Value: Sendable>(fallback: Value) -> OneAnswer<Value, Never> {
         OneAnswer(fallback: fallback) { _ in }
     }
+
+    /// For a read that waits for Photos on a queue of its own and cannot be stopped (the list of
+    /// a photo's files, `PhotoShare`): the answer only ends the wait.
+    static func read<Value: Sendable>(fallback: Value) -> OneAnswer<Value, Never> {
+        OneAnswer(fallback: fallback) { _ in }
+    }
 }

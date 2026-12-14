@@ -71,6 +71,42 @@ extension PhotoViewerSourceTests {
         #expect(try #require(AppSource.body(of: "private func closed(", in: viewer)).contains("PhotoShare.removeLeftovers()"))
     }
 
+    /// Photos' blocking reads in the views (an asset fetch, the list of a photo's files) wait while
+    /// Photos writes its database: they run only on a queue of their own and bounded, never on the
+    /// main thread or one of the few threads of Swift's shared pool. BEFUNDE Z38: the share check read
+    /// the list on that pool (`check` is not on the main actor); beside a read that Photos held for
+    /// minutes (the demo library's check until A100 1a), XCTest's next step after the first page of
+    /// the photo view waited 11 s to over 6 minutes in 13 of 15 flow-full jobs.
+    @Test func photosReadsOfTheViewsWaitOnTheirOwnQueue() throws {
+        var found: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist/Views") {
+            let code = AppSource.code(try AppSource.read(file))
+            for call in ["PHAssetResource.assetResources(for:", "PHAsset.fetchAssets("] {
+                let count = code.components(separatedBy: call).count - 1
+                if count > 0 { found.append("\(file): \(call) \(count)x") }
+            }
+        }
+        #expect(found == ["App/Albumist/Views/PhotoViewer/PhotoShare.swift: PHAssetResource.assetResources(for: 1x",
+                          "App/Albumist/Views/ThumbnailRequest.swift: PHAsset.fetchAssets( 1x"], "\(found)")
+        let share = AppSource.code(try Self.file("PhotoShare.swift"))
+        let read = try #require(AppSource.body(of: "private static func listedResources(of", in: share))
+        let queued = try #require(read.range(of: "resourceReads.async {"))
+        let call = try #require(read.range(of: "PHAssetResource.assetResources(for:"))
+        #expect(queued.upperBound < call.lowerBound, "the list of a photo's files is read outside its queue")
+        #expect(share.contains("private static let resourceReads = DispatchQueue(label:"), "the list's queue is not its own")
+        // A read nobody waits for any more is skipped, so it holds up no later one (second review of Z89, M1).
+        let skipped = try #require(read.range(of: "guard !answer.isOver else { return }"))
+        #expect(queued.upperBound < skipped.lowerBound && skipped.upperBound < call.lowerBound, "a read nobody waits for holds up the next")
+        #expect(read.contains("answer.limit(.seconds(10))"), "the read of the list is not bounded")
+        #expect(share.contains("guard let resources = await listedResources(of: asset) else { return .unknown }"))
+        #expect(share.contains("guard let resources = await listedResources(of: asset) else { return .unavailable(.unknown) }"))
+        let thumbnails = AppSource.code(try AppSource.read("App/Albumist/Views/ThumbnailRequest.swift"))
+        let lookUp = try #require(AppSource.body(of: "nonisolated static func lookUp(", in: thumbnails))
+        let lookups = try #require(lookUp.range(of: "lookups.async {"))
+        let fetch = try #require(lookUp.range(of: "PHAsset.fetchAssets("))
+        #expect(lookups.upperBound < fetch.lowerBound, "the lookup fetches outside its queue")
+    }
+
     /// The share being prepared belongs to the photo on screen (`SharePreparation`, review D2,
     /// N7): a swipe, the details or closing the view leave it, and only its end for the photo
     /// still on screen shows the sheet or says that it failed; a file not shown is removed. The

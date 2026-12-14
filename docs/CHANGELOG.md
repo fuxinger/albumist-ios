@@ -545,6 +545,19 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Diagnosebericht mit beschädigter Zahl (Z84): Stand in den gespeicherten MetricKit-Werten eine kaputte Zahl
+  (etwa 2^40 Abstürze ohne Art oder die größte mögliche Zahl), legte der Bericht für jeden Absturz einen Eintrag an
+  oder lief eine Summe über; beides beendete die App. Abstürze ohne Art zählen jetzt als Zahl, jede Summe hält bei der
+  größten Zahl an, eine negative Zahl zählt nicht. Dasselbe gilt jetzt für die Zeilen daneben, die die App aus ihrem
+  eigenen Speicher liest (Akku, Hintergrund-Läufe, Pläne, letzter Reise-Film): Eine Zahl, die sich nicht als ganze
+  Zahl schreiben lässt (etwa ein Abschnitt, der weit in der Zukunft endet), steht dort als „?“, statt die App zu
+  beenden (Zweitprüfung von Z84). Für gültige Zahlen zeigt der Bericht dasselbe wie vorher.
+- 14.12. Teilen in der Foto-Ansicht (Z89): Die Liste der Dateien eines Fotos, die das Teilen und die Prüfung vor dem
+  Teilen brauchen, liest die App jetzt in einer eigenen Warteschlange und wartet höchstens 10 Sekunden auf Fotos;
+  antwortet Fotos nicht, bleibt „Teilen“ bedienbar und ein Tippen fragt neu. Eine Lesung, auf die niemand mehr wartet
+  (weitergewischt, Zeit abgelaufen), fällt weg und hält keine spätere auf. Vorher lief diese Lesung ohne Zeitgrenze
+  auf den wenigen gemeinsamen Threads der App und konnte sie unter Last minutenlang festhalten (wie bei Z38 in den
+  Bedienungstests). Ob das Foto auf dem iPhone liegt, entscheidet wie bisher die Lesung seiner ersten Bytes.
 - 14.12. Tageszahlen an Zeitumstellungen (Z191, aus der Zweitprüfung von Z190): Der Atlas (längste Reise, Tage je
   Reise), die Reise-Zeitleiste (Tage ohne Fotos), die Fertig-Zeit der Analyse („morgen“) und die Startseite („N Tage“)
   zählen Tage jetzt auf der Uhr, wie die Reisen selbst. Wo eine Umstellung Mitternacht überspringt (Chile im September,

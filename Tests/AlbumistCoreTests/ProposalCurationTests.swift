@@ -470,6 +470,55 @@ extension ProposalCurationRuleTests {
         #expect(trips.count == 3, "\(trips.map(\.title))")
         #expect(trips.allSatisfy { $0.title.hasPrefix("Innsbruck") })
     }
+
+    /// Two habits years apart, three day trips in 2019 and three in 2025, are both routine: each three
+    /// begin within 365 days. No trip of their own; the town's album holds all six visits
+    /// (E30-50; Fable, Z193 round 3, case A2; BEFUNDE Z194).
+    @Test func twoHabitsYearsApartAreBothRoutine() throws {
+        var lib = LibraryBuilder()
+        lib.daily(from: "2019-01-01", to: "2025-12-31", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2, hour: 18)
+        for day in ["2019-03-09", "2019-06-08", "2019-09-07", "2025-03-08", "2025-06-07", "2025-09-06"] {
+            _ = trip(&lib, Self.innsbruckSpot, from: day, to: day, perDay: 15)
+        }
+        let a = analysis(lib, places: places)
+        let proposals = germanEngine().proposals(for: a)
+        #expect(!proposals.contains { $0.kind == .trip }, "\(proposals.map(\.title))")
+        let album = try #require(proposals.first { $0.title == "Innsbruck" })
+        #expect(album.assetIDs.count == 90)
+        let regular = germanEngine().regularDestinations(a.trips, facts: Dictionary(a.facts.map { ($0.id, $0) }, uniquingKeysWith: { f, _ in f }))
+        #expect(regular.outings.count == 6)
+    }
+
+    /// The year of E30-50 counts days on the photos' own clock, like every day of a trip (P1-15), not
+    /// the hours between the visits: the third visit below begins 365 days after the first on the
+    /// iPhone's clock (UTC here), but at 0:30 on 5 January on Innsbruck's clock, 366 days after.
+    /// The question „Bist du hier öfter?“ counts seconds between the first days instead, up to 23
+    /// hours apart (Fable, Z193 round 3; BEFUNDE Z194).
+    @Test func theYearCountsDaysOnThePhotosOwnClock() throws {
+        let vienna = try #require(TimeZone(identifier: "Europe/Vienna"))
+        func visits(clock: TimeZone?) -> (trips: [Trip], facts: [AssetID: AssetFacts]) {
+            var trips: [Trip] = []
+            var facts: [AssetID: AssetFacts] = [:]
+            for (index, start) in ["2025-01-04 10:00", "2025-07-06 10:00", "2026-01-04 23:30"].enumerated() {
+                let ids = (0..<6).map { i in AssetID("visit-\(index)-\(i)") }
+                for (i, id) in ids.enumerated() {
+                    let photo = AssetSnapshot(id: id, creationDate: Fixture.date(start).addingTimeInterval(Double(i) * 1_200), location: Self.innsbruckSpot)
+                    var fact = AssetFacts(asset: photo)
+                    fact.timeZone = clock
+                    facts[id] = fact
+                }
+                let first = Fixture.date(start)
+                trips.append(Trip(id: AlbumistID("visit-\(index)"), start: first, end: first.addingTimeInterval(5 * 1_200), geotaggedAssetIDs: ids,
+                                  inferredAssetIDs: [], centroid: Self.innsbruckSpot, maxDistanceFromHomeMeters: 120_000, distinctStops: 1,
+                                  kind: .dayTrip))
+            }
+            return (trips, facts)
+        }
+        let iPhone = visits(clock: nil)
+        #expect(germanEngine().regularDestinations(iPhone.trips, facts: iPhone.facts).outings.count == 3)
+        let innsbruck = visits(clock: vienna)
+        #expect(germanEngine().regularDestinations(innsbruck.trips, facts: innsbruck.facts).outings.isEmpty)
+    }
 }
 
 // MARK: - Moments, screenshots and themes

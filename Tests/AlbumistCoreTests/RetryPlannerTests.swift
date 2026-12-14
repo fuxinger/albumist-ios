@@ -161,4 +161,19 @@ struct PlanDiagnosticsTests {
             #expect(!line.contains(secret), "leaks \(secret)")
         }
     }
+
+    /// BEFUNDE Z84, second review: the journal is the app's own, but a damaged count in it neither stops the report nor
+    /// ends the app, as an overflowing `+` would: the sum stops at `Int.max`, a negative count adds nothing.
+    @Test func aDamagedCountInTheJournalNeitherStopsTheReportNorEndsTheApp() {
+        var record = ExecutionRecord()
+        record.unavailable = ["0": Int.max, "1": 1]
+        let plan = ChangePlan(id: AlbumistID("0123456789abcdef"), createdAt: Date(timeIntervalSince1970: 0), confirmedAt: nil,
+                              status: .completed, baseline: [:], baselineCollectionIDs: [], steps: [],
+                              conflicts: [], notes: [], resolvedKeys: [:], record: record)
+        #expect(PlanDiagnostics.describe(plan).contains("unavailable \(Int.max)"))
+        record.unavailable = ["0": 2, "1": 3, "2": -4]
+        var counted = plan
+        counted.record = record
+        #expect(PlanDiagnostics.describe(counted).contains("unavailable 5"))
+    }
 }

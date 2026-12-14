@@ -1,4 +1,5 @@
 import Foundation
+import AlbumistCore
 
 /// What MetricKit says about Albumist's energy and responsiveness, for the diagnostic report
 /// (owner, 19.11.2026: "Sollte auch noch Batterie verbraucht analysieren"). iOS sends a payload
@@ -29,8 +30,8 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         /// `MXAppResponsivenessMetric.histogrammedApplicationHangTime`, bucket by bucket.
         public var hangBuckets: [HangBucket]?
         /// The hangs of the day: the sum of the buckets' counts (second review: the number of
-        /// buckets is not the number of hangs).
-        public var hangCount: Int? { hangBuckets.map { $0.reduce(0) { $0 + $1.count } } }
+        /// buckets is not the number of hangs), never past `Int.max` (`DiagnosticNumbers.sum`).
+        public var hangCount: Int? { hangBuckets.map { DiagnosticNumbers.sum($0.map(\.count)) } }
         /// The upper end of the longest bucket with a hang.
         public var longestHang: Double? { hangBuckets?.filter { $0.count > 0 }.map(\.upTo).max() }
         /// Times iOS ended the app in the background, by reason ("task timeout", "cpu limit",
@@ -153,7 +154,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         if let last = days.last, let first = days.first {
             let builds = days.compactMap(\.build).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             var exits: [String: Int] = [:]
-            for day in days { exits.merge(day.backgroundExits) { $0 + $1 } }
+            for day in days { exits.merge(day.backgroundExits) { DiagnosticNumbers.sum([$0, $1]) } }
             let exitText = exits.filter { $0.value > 0 }.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }
             lines.append("metrickit \(days.count) days \(Self.date(first.begin)) – \(Self.date(last.end)), build \(builds.isEmpty ? "?" : builds.joined(separator: ", ")): "
                 + "cpu \(Self.minutes(Self.sum(days.map(\.cpuSeconds)))), gpu \(Self.minutes(Self.sum(days.map(\.gpuSeconds)))), "
@@ -171,22 +172,28 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             }
             line += ", cpu exceptions \(cpu.count)"
             if !cpu.isEmpty { line += " (\(Self.minutes(cpu.reduce(0, +))) cpu)" }
-            line += ", crashes \(diagnostics.map(\.crashes).reduce(0, +))"
+            line += ", crashes \(DiagnosticNumbers.sum(diagnostics.map(\.crashes)))"
             // A report kept before A58 has its crashes without their kinds: they count as
             // "unknown", so the kinds add up to the crashes (second review of A58, finding 9).
-            let unnamed = diagnostics.reduce(0) { $0 + max(0, $1.crashes - $1.crashKinds.count) }
-            let kinds = Self.kinds(diagnostics.flatMap(\.crashKinds) + Array(repeating: "unknown", count: unnamed))
+            // Counted as a number, never as a list of that many (BEFUNDE Z84).
+            let unnamed = DiagnosticNumbers.sum(diagnostics.map { report in
+                let crashes = max(0, report.crashes)
+                return crashes - min(crashes, report.crashKinds.count)
+            })
+            let kinds = Self.kinds(diagnostics.flatMap(\.crashKinds), unknown: unnamed)
             if !kinds.isEmpty { line += " (\(kinds))" }
-            line += ", disk write exceptions \(diagnostics.map(\.diskWriteExceptions).reduce(0, +))"
+            line += ", disk write exceptions \(DiagnosticNumbers.sum(diagnostics.map(\.diskWriteExceptions)))"
             lines.append(line)
         }
         return lines.isEmpty ? ["metrickit no data yet (iOS sends it at most once a day)"] : lines
     }
 
-    /// "EXC_BAD_ACCESS SIGSEGV 2, EXC_CRASH SIGABRT 1": each kind once with its count, most first.
-    private static func kinds(_ kinds: [String]) -> String {
+    /// "EXC_BAD_ACCESS SIGSEGV 2, EXC_CRASH SIGABRT 1": each kind once with its count, most first;
+    /// `unknown` more crashes without a kind count as "unknown".
+    private static func kinds(_ kinds: [String], unknown: Int) -> String {
         var counts: [String: Int] = [:]
         for kind in kinds { counts[kind, default: 0] += 1 }
+        if unknown > 0 { counts["unknown"] = DiagnosticNumbers.sum([counts["unknown"] ?? 0, unknown]) }
         return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
             .map { "\($0.key) \($0.value)" }.joined(separator: ", ")
     }
@@ -195,7 +202,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
     private static func hangs(_ days: [Day]) -> String {
         let counts = days.compactMap(\.hangCount)
         guard !counts.isEmpty else { return "-" }
-        let total = counts.reduce(0, +)
+        let total = DiagnosticNumbers.sum(counts)
         guard let longest = days.compactMap(\.longestHang).max(), total > 0 else { return "\(total)" }
         return "\(total) (longest up to \(oneDecimal(longest)) s)"
     }

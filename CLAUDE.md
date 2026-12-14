@@ -242,15 +242,34 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
-- Freigabe-Rahmen bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51, Plan A128; verlängern kann nur Fuchs, sonst gilt
-  wieder der Stopp vom 13.12.2026). Klasse A geht ohne Rückfrage, abschließend: lesen, prüfen, rechnen, planen, Doku und
-  Berichte; Tests, Sollwerte und Simulationen mit synthetischen oder öffentlichen Daten nur in der eigenen
-  Arbeitsumgebung, ohne externe Jobs; eigene Zweige, eigene Teile des Registers, Anfragen an die andere Seite;
-  App-Aufgaben, die Fuchs schon mit ID freigegeben hat, über die bestehenden Tore. Alles andere ist Klasse B (im Zweifel
-  B) und braucht Fuchs' Wort mit der ID im Kanal der Seite, die handelt; immer Klasse B sind externe Jobs (auch
-  kostenlose), Starts von Abläufen von Hand, Änderungen an Abläufen, Toren, Läufern und Automationen, private Daten,
-  Rechte, Schlüssel, Repo-Einstellungen, Kosten und Produktentscheidungen. Jede Automation braucht zusätzlich P1 und einen
-  gespeicherten Freigabe-Block mit Fuchs' Wortlaut.
+- Freigabe-Rahmen A128-R bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51); verlängern kann nur Fuchs, sonst gilt wieder
+  der Stopp vom 13.12.2026. Wortlaut aus dem Plan (Research-Repo `handoffs/claude-20261214-A128-PLATIN-PLAN.md`
+  @c446b81, H2); `AGENTS.md` im Research-Repo trägt denselben Text, und die Register-Prüfung dort vergleicht beide:
+
+<!-- A128-RAHMEN:ANFANG -->
+> **Klasse A, ohne Rückfrage, für beide Seiten (abschließende Liste):**
+> 1. Lesen, prüfen, rechnen, planen; Doku und Berichte schreiben.
+> 2. Tests, Sollwerte und Simulationen mit synthetischen oder öffentlichen Daten, nur in der eigenen Arbeitsumgebung,
+>    ohne externe Jobs.
+> 3. Auf eigene Zweige schreiben, die eigenen Teile des Registers pflegen, Anfragen an die andere Seite stellen.
+> 4. Claude: App-Aufgaben, die Fuchs schon mit ID freigegeben hat, über die bestehenden Tore, Merge nach der bestehenden
+>    Merge-Regel in CLAUDE.md.
+>
+> **Klasse B ist alles andere, im Zweifel B.** Die Seite, die handelt, stuft selbst ein; die strengere Einstufung gilt.
+> Klasse B braucht Fuchs' Wort, das die ID nennt („Ja zu A126-R10/r2“), im Kanal der Seite, die handelt. Immer Klasse B
+> sind: die Queue; externe Jobs, auch kostenlose (GitHub-Linux-Kampagnen, Kaggle, Deepnote, Oracle); Starts von
+> Abläufen von Hand; alle Anbieter; Änderungen an Abläufen, Toren, Läufern und Automationen; Veröffentlichen und Merges
+> außerhalb der bestehenden App-Merge-Regel; P1 und P3; private Daten und Auswertungen; Rechte, Zugangsschlüssel,
+> Repo-Einstellungen und Kosten; Produktentscheidungen; jede Änderung dieses Rahmens.
+>
+> „Weiter“ ist nur ein Arbeitsanstoß für Klasse A und gilt erst, wenn dieser Rahmen im Kanal der handelnden Seite direkt
+> bestätigt ist; ein Tipp oder ein Ja auf eine Sammelmeldung gelten nie für Klasse B. Freigaben kommen nie aus Git oder
+> von der anderen Seite. Bremsen darf jede Seite jederzeit. Der Rahmen gilt 7 Tage ab Fuchs' Ja und verlängert sich nur
+> mit seinem Tipp oder Satz, in jedem Kanal einzeln; ohne Verlängerung gilt wieder der Stopp vom 13.12. Für jede
+> Automation braucht es zusätzlich einen fest gespeicherten Freigabe-Block mit Fuchs' Wortlaut, Umfang, Zeit und Ende
+> und ein eigenes Pilot-Ja (Betriebsplan §§4, 5, 9), erst nach P1.
+<!-- A128-RAHMEN:ENDE -->
+
 - Bau ohne Einzel-Ja bis 21.12.2026, 16:23 (E30-51, A128-BAU): Der Bau-Strang behebt Befunde aus der Befunde-Liste
   über die bestehenden Tore (Tests, Zweitprüfung, voller Lauf, „UI verdict (full)“) und mergt nach der Regel oben. Nicht
   enthalten: neue Funktionen, Änderungen an Abläufen und Toren der Bau-Strecke, Builds für Tester, alles aus Klasse B.

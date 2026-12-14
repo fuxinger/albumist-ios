@@ -552,8 +552,8 @@
   Analyse noch nicht angesehen hat: nach allen gewöhnlichen Fotos, nie im Atlas-Bild, nicht unter „Gerade angesehen“.
   Fragt eine spätere Analyse noch einmal (etwa wenn „Themen“ eingeschaltet wird) und antwortet die Prüfung dann, zählt
   es wieder normal. Fotos, die vor dieser Version analysiert wurden, bleiben, wie sie sind. Endet die Analyse während
-  dieser Prüfung, bleibt das Foto für die nächste Analyse offen. Der Diagnosebericht zählt, bei wie vielen Fotos der
-  letzten Analyse die Prüfung nicht antwortete.
+  dieser Prüfung, bleibt das Foto für die nächste Analyse offen. Der Diagnosebericht zählt, bei wie vielen Fotos die
+  Prüfung nicht antwortete: alle gespeicherten und die der letzten Analyse.
 - 14.12. Diagnosebericht (Z198): Ist der gespeicherte Zähler der Gratis-Alben beschädigt (eine Zahl unter 0 oder Zahlen,
   die zusammen die größte mögliche Zahl erreichen), sagt die Kauf-Zeile das jetzt („stored count damaged“). Bisher sah
   eine solche Zahl im Bericht aus wie jede andere. Keine Wirkung auf Kauf oder Zählung.

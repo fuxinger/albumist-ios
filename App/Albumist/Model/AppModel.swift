@@ -148,6 +148,8 @@ final class AppModel {
         /// Analysed before "Themen" or "Dokumente" was turned on, still without their image
         /// labels: said apart, the analysed count stays (`DerivedLibraryStatus.labelsMissing`).
         var labelsMissing = 0
+        /// Analysed, but Vision's utility check failed (Z200): diagnostic report only.
+        var utilityUnknown = 0
     }
 
     /// Whether a plan runs and how it ended. The step counter is `ExecutionProgress`.
@@ -2556,7 +2558,7 @@ final class AppModel {
         if note != recountNote { recountNote = note }
         if held != recount { recount = held }
         analysisCounts = AnalysisCounts(photos: derived.photos, analyzed: derived.analyzed, unreadable: derived.unreadable,
-                                        labelsMissing: derived.labelsMissing)
+                                        labelsMissing: derived.labelsMissing, utilityUnknown: derived.utilityUnknown)
     }
 
     // MARK: Proposals and decisions
@@ -3838,7 +3840,7 @@ final class AppModel {
         case .year(let year): scopeText = "year \(year)"
         case .album: scopeText = "album"
         }
-        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
         // How long the card waited for the end of the last run to refresh the overview (Z181).
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")

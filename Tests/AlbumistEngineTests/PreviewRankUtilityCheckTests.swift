@@ -79,8 +79,8 @@ struct PreviewRankUtilityCheckTests {
 }
 
 /// Z200 in a run: a photo whose utility check failed is left out of "Gerade angesehen" (it may be
-/// a letter the labels missed), its result keeps the flag, and the run counts it for the
-/// diagnostic report (how often the check fails on an iPhone).
+/// a letter the labels missed), its result keeps the flag, and the run and the stored results
+/// count it for the diagnostic report (how often the check fails on an iPhone).
 @Suite("Analysis: a failed utility check in a run (Z200)")
 struct UtilityCheckRunTests {
     /// Fails the utility check for the photos named "unsure…"; the others are ordinary photos.
@@ -124,5 +124,12 @@ struct UtilityCheckRunTests {
         let stored = try await store.analyzedResults(ContentAnalysis.self, kind: "content",
                                                      version: AnalysisPipeline.contentVersion, of: assets.map(\.id))
         #expect(Set(stored.filter { $0.value.utilityCheckFailed == true }.keys) == ["unsure0", "unsure3", "unsure6", "unsure9"])
+        // A second run looks at nothing again and counts 0; the stored total still says 4 (second review, M1).
+        #expect(try await pipeline.run().utilityCheckFailed == 0)
+        let status = DerivedLibraryStatus.derive(
+            facts: try await pipeline.currentFacts(), snapshot: try await pipeline.latestProposals(), settings: settings,
+            overrides: OverrideSet(try await store.overrides()), contents: try await store.results(ContentAnalysis.self, kind: "content"),
+            managed: [], inventory: try await store.loadInventory(), scope: .all, calendar: Fixture.calendar)
+        #expect(status.analyzed == 12 && status.utilityUnknown == 4)
     }
 }

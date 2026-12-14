@@ -391,7 +391,8 @@
     Antwort es ansieht; das geschieht nur, wenn ohnehin Merkmale nachgeholt werden („Themen“ oder
     „Dokumente“ später eingeschaltet). Sein Text wird deshalb nicht gelesen. Fotos, die vor Z200
     analysiert wurden, lassen sich so nicht erkennen: Bei ihnen zählt weiter nur, was die Merkmale
-    sagen. Wie oft das Kennzeichen auf einem iPhone nicht antwortet, zählt der Diagnosebericht.
+    sagen. Wie oft das Kennzeichen auf einem iPhone nicht antwortet, zählt der Diagnosebericht (alle
+    gespeicherten Fotos und die der letzten Analyse); ein späterer neuer Versuch ist offen (Z211).
   - Themen, die vor allem aus Bildern mit Dokument-Anschein bestehen (Whiteboards, technische
     Dokumentation), zeigen oft „Vorschau ausgeblendet“: ohne erklärenden Text gelten diese Bilder
     als sensibel. Das Album bekommt trotzdem alle Fotos.

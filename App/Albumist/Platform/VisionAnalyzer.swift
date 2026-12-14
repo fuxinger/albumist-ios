@@ -349,6 +349,9 @@ struct VisionAnalyzer: ContentAnalyzing {
         // A look stopped meanwhile (the run ends) is no result: the photo is looked at again.
         let aesthetics = try? await CalculateImageAestheticsScoresRequest().perform(on: image.cgImage, orientation: image.orientation)
         try Task.checkCancellation()
+        #if DEBUG && targetEnvironment(simulator)
+        if aesthetics == nil { NSLog("UITEST_UTILITY_CHECK_FAILED") } // Does it fail on the simulators of the UI runs too? (Z211)
+        #endif
         // Individual faces and pets need identity embeddings; they are produced only after
         // the user opted in (GDPR Art. 9). The grouping UI ships in a later iteration.
         return ContentAnalysis(labels: labels, source: .localPreview,

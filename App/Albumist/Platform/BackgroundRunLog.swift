@@ -99,7 +99,8 @@ enum BackgroundRunLog {
         let e = entry
         let start = e.lastStart.map { iso.string(from: $0) } ?? "-"
         let end = e.lastEnd.map { iso.string(from: $0) } ?? "-"
-        let percent = { (value: Double?) in value.map { "\(Int(($0 * 100).rounded())) %" } ?? "-" }
+        // Stored progress: a damaged value gives "?", never a crash (`DiagnosticNumbers`, BEFUNDE Z84).
+        let percent = { (value: Double?) in value.map { "\(DiagnosticNumbers.whole($0 * 100)) %" } ?? "-" }
         let progress = percent(e.lastEndProgress)
         return [
             "background time requested \(e.requested), started \(e.started), refused \(e.refused) (\(e.lastRefusal ?? "-")), "

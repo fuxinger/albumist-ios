@@ -148,6 +148,9 @@ enum PhotoShare {
             await withCheckedContinuation { continuation in
                 guard answer.begin(continuation) else { return }
                 resourceReads.async {
+                    // Nobody waits any more (a swipe, the time ran out): skipped, so it holds up
+                    // no later read (second review of Z89, M1).
+                    guard !answer.isOver else { return }
                     answer.finish(Resources(value: PHAssetResource.assetResources(for: asset.value)))
                 }
             }

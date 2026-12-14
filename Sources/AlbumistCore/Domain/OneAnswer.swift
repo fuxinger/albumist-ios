@@ -54,6 +54,11 @@ public final class OneAnswer<Value: Sendable, Request: Sendable>: @unchecked Sen
         return waits
     }
 
+    /// Answered, given up or cancelled: nobody waits for the request any more, so work still
+    /// queued for it can be skipped (second review of Z89, M1: a share check the user swiped
+    /// away from held up the next one in the photo view's queue).
+    public var isOver: Bool { lock.withLock { over } }
+
     /// The request that was made; stopped at once when the answer was given up meanwhile.
     public func started(_ request: Request) {
         let late: Bool = lock.withLock {

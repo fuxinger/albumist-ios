@@ -1,4 +1,5 @@
 import Foundation
+import AlbumistCore
 
 /// What the diagnostic report says about the last trip film played (`TripFlight`), measured on the iPhone (E30-18:
 /// frame rate and loading only measured on an iPhone; Fuchs 2.12.2026: "es ruckelt noch etwas", "3D baut sich nicht
@@ -229,7 +230,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
 
     /// The report's lines.
     public var lines: [String] {
-        let rate = played > 0 ? Int((Double(intervals) / played).rounded()) : 0
+        // Kept on the iPhone: a damaged time gives "?", never a crash (`DiagnosticNumbers`, second review of Z84).
+        let rate = played > 0 ? DiagnosticNumbers.whole(Double(intervals) / played) : "0"
         let end = finished ? "to the end" : frames == 0 ? "closed before it started" : "closed before the end"
         let allowed = allowedRate.map { " of \($0) allowed" } ?? ""
         var lines = [
@@ -245,7 +247,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                 + "hidden map views drawn \(preloadDrawn), undrawn \(preloadUndrawn), skipped \(preloadSkipped)",
             "map film parts: " + FilmPart.allCases.map { part in
                 guard let counts = parts[part.rawValue], counts.played > 0 else { return "\(part.rawValue) -" }
-                let rate = Int((Double(counts.intervals) / counts.played).rounded())
+                let rate = DiagnosticNumbers.whole(Double(counts.intervals) / counts.played)
                 return "\(part.rawValue) \(rate) a second, hitches \(counts.hitches), longest \(counts.longestFrame) ms"
             }.joined(separator: "; "),
             "map film map while seen: loading \(Self.seconds(loadingSeen)) s (longest \(Self.seconds(longestLoadingSeen)) s, "

@@ -93,6 +93,10 @@ extension PhotoViewerSourceTests {
         let queued = try #require(read.range(of: "resourceReads.async {"))
         let call = try #require(read.range(of: "PHAssetResource.assetResources(for:"))
         #expect(queued.upperBound < call.lowerBound, "the list of a photo's files is read outside its queue")
+        #expect(share.contains("private static let resourceReads = DispatchQueue(label:"), "the list's queue is not its own")
+        // A read nobody waits for any more is skipped, so it holds up no later one (second review of Z89, M1).
+        let skipped = try #require(read.range(of: "guard !answer.isOver else { return }"))
+        #expect(queued.upperBound < skipped.lowerBound && skipped.upperBound < call.lowerBound, "a read nobody waits for holds up the next")
         #expect(read.contains("answer.limit(.seconds(10))"), "the read of the list is not bounded")
         #expect(share.contains("guard let resources = await listedResources(of: asset) else { return .unknown }"))
         #expect(share.contains("guard let resources = await listedResources(of: asset) else { return .unavailable(.unknown) }"))

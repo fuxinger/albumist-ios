@@ -54,7 +54,8 @@ public enum PlanDiagnostics {
         if let reverts = plan.reverts { parts.append("undo of \(reverts.rawValue.prefix(8))") }
         parts.append("steps \(plan.steps.count): \(ok) ok, \(failed) failed, \(skipped) skipped, \(open) open")
         if let record = plan.record {
-            parts.append("unverified \(record.unverified.count), adopted \(record.adoptedKeys.count), unavailable \(record.unavailable.values.reduce(0, +))")
+            let unavailable = DiagnosticNumbers.sum(Array(record.unavailable.values))
+            parts.append("unverified \(record.unverified.count), adopted \(record.adoptedKeys.count), unavailable \(unavailable)")
         } else {
             parts.append("no journal")
         }

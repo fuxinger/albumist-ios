@@ -112,6 +112,31 @@ struct OneAnswerTests {
         #expect(stopped.all == [5])
     }
 
+    /// Over once nobody waits any more, whichever way the answer came: work still queued for the
+    /// request can be skipped (second review of Z89, M1: a share check the user swiped away from
+    /// held up the next one in the photo view's queue).
+    @Test func itSaysWhenNobodyWaitsAnyMore() async {
+        let answered = Self.answer(Stopped())
+        #expect(!answered.isOver)
+        answered.finish("photo")
+        #expect(answered.isOver)
+        let cancelled = Self.answer(Stopped())
+        let value = await withCheckedContinuation { (continuation: CheckedContinuation<String, Never>) in
+            guard cancelled.begin(continuation) else { return }
+            #expect(!cancelled.isOver, "the caller waits")
+            cancelled.cancel()
+        }
+        #expect(value == "none")
+        #expect(cancelled.isOver)
+        let timedOut = Self.answer(Stopped())
+        timedOut.limit(.milliseconds(5))
+        let late = await withCheckedContinuation { (continuation: CheckedContinuation<String, Never>) in
+            _ = timedOut.begin(continuation)
+        }
+        #expect(late == "none")
+        #expect(timedOut.isOver)
+    }
+
     /// An answer before the caller waits (a request that answers at once) is kept for it.
     @Test func anEarlyAnswerIsKept() async {
         let answer = Self.answer(Stopped())

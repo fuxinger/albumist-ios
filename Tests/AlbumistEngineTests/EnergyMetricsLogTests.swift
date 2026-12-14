@@ -161,7 +161,13 @@ struct EnergyMetricsLogTests {
         broken.diskWriteExceptions = Int.max
         broken.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: 1, signal: 11)]
         log.add(broken)
-        log.add(Self.diagnostics(2, crashes: -5))
+        var negative = Self.diagnostics(2, crashes: -5)
+        negative.diskWriteExceptions = 1
+        log.add(negative)
+        // A crash MetricKit gave no kind for is stored as "unknown" too: it adds to the crashes without a kind.
+        var kindless = Self.diagnostics(3, crashes: 1)
+        kindless.crashKinds = [EnergyMetricsLog.CrashKind.name(exceptionType: nil, signal: nil)]
+        log.add(kindless)
         var day = Self.day(0, hangs: Int.max, exits: ["watchdog": Int.max])
         day.hangBuckets?.append(.init(upTo: 2, count: Int.max))
         #expect(day.hangCount == Int.max)
@@ -179,9 +185,6 @@ struct EnergyMetricsLogTests {
         """
         let read = try JSONDecoder().decode(EnergyMetricsLog.self, from: Data(stored.utf8))
         #expect(read.reportLines.last?.contains("crashes \(huge) (unknown \(huge)), disk write exceptions 0") == true)
-        #expect(EnergyMetricsLog.total([huge, huge]) == 2 * huge)
-        #expect(EnergyMetricsLog.total([-3, 4]) == 4)
-        #expect(EnergyMetricsLog.total([]) == 0)
     }
 
     @Test func crashKindNames() {

@@ -198,8 +198,9 @@ public struct BatteryStretchTracker: Codable, Sendable, Equatable {
             current.stage = seen.stage
             current.completed = nil
         } else {
-            if seen.stage == .content, let from = current.completed, seen.completed > from {
-                current.stretch.photos += seen.completed - from
+            // A stored count below 0 is damaged and counts nothing (`DiagnosticNumbers`).
+            if seen.stage == .content, let from = current.completed, from >= 0, seen.completed > from {
+                current.stretch.photos = DiagnosticNumbers.sum([current.stretch.photos, seen.completed - from])
             }
             current.completed = seen.completed
         }
@@ -261,7 +262,7 @@ public struct BatteryRecord: Codable, Sendable, Equatable {
     }
 
     private mutating func fold(_ stretch: BatteryStretch) {
-        earlier += 1
+        earlier = DiagnosticNumbers.sum([earlier, 1])
         for level in stretch.levelsForSteps {
             earlierLevelRead = true
             if !BatteryStretch.onFivePointMark(level) { earlierFineLevel = true }
@@ -272,16 +273,16 @@ public struct BatteryRecord: Codable, Sendable, Equatable {
             case .background: earlierBackground.add(stretch, drop: drop)
             }
         } else if let reason = stretch.exclusion {
-            earlierNotCounted[reason, default: 0] += 1
+            earlierNotCounted[reason] = DiagnosticNumbers.sum([earlierNotCounted[reason] ?? 0, 1])
         }
     }
 }
 
 extension BatteryRecord.Totals {
     mutating func add(_ stretch: BatteryStretch, drop: Double) {
-        photos += stretch.photos
+        photos = DiagnosticNumbers.sum([photos, stretch.photos])
         self.drop += drop
-        stretches += 1
+        stretches = DiagnosticNumbers.sum([stretches, 1])
         seconds += stretch.duration
     }
 }
@@ -333,9 +334,9 @@ public struct BatteryUse: Sendable, Equatable {
         }
 
         mutating func add(_ totals: BatteryRecord.Totals) {
-            photos += totals.photos
+            photos = DiagnosticNumbers.sum([photos, totals.photos])
             drop += totals.drop
-            stretches += totals.stretches
+            stretches = DiagnosticNumbers.sum([stretches, totals.stretches])
             seconds += totals.seconds
         }
 
@@ -386,7 +387,7 @@ public struct BatteryUse: Sendable, Equatable {
                 if !BatteryStretch.onFivePointMark(level) { fineLevel = true }
             }
             guard let drop = stretch.drop else {
-                if let reason = stretch.exclusion { notCounted[reason, default: 0] += 1 }
+                if let reason = stretch.exclusion { notCounted[reason] = DiagnosticNumbers.sum([notCounted[reason] ?? 0, 1]) }
                 continue
             }
             all.add(stretch, drop: drop)
@@ -422,17 +423,18 @@ public struct BatteryUse: Sendable, Equatable {
         var line = "battery stretches \(recorded.count)\(earlier > 0 ? " (\(earlier) earlier)" : ""), counted \(all.stretches) (foreground \(foreground.stretches), "
             + "background \(background.stretches)), not counted: \(reasons.isEmpty ? "none" : reasons.joined(separator: ", "))"
         line += ", steps \(coarseSteps ? "5 points" : "1 point")"
-        line += ", minutes counted foreground \(Int((foreground.seconds / 60).rounded())), background \(Int((background.seconds / 60).rounded()))"
+        line += ", minutes counted foreground \(DiagnosticNumbers.whole(foreground.seconds / 60)), "
+            + "background \(DiagnosticNumbers.whole(background.seconds / 60))"
         let last = recorded.suffix(3).map(Self.describe)
         if !last.isEmpty { line += "; last: " + last.joined(separator: "; ") }
         return line
     }
 
     private static func describe(_ s: BatteryStretch) -> String {
-        let level = { (value: Double?) in value.map { String(Int(BatteryStretch.points($0).rounded())) } ?? "?" }
+        let level = { (value: Double?) in value.map { DiagnosticNumbers.whole(BatteryStretch.points($0)) } ?? "?" }
         let heat = DeviceState.Thermal(rawValue: s.hottest).map { "\($0)" } ?? "?"
         var text = "\(s.place == .foreground ? "fg" : "bg") \(level(s.startLevel))→\(level(s.endLevel)) % \(s.photos) photos "
-            + "\(Int((s.duration / 60).rounded())) min, heat \(heat)"
+            + "\(DiagnosticNumbers.whole(s.duration / 60)) min, heat \(heat)"
         if s.lowPower { text += ", low power" }
         if let reason = s.exclusion { text += ", \(reason.label)" }
         return text

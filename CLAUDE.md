@@ -219,11 +219,28 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
 Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
+## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47)
+
+ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnote) und das Dashboard. Claude ist Lead für
+App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
+Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die App gelten diese Regeln.
+
+- Einziges gemeinsames Register ist `GEMEINSAM.md` auf `main` von `fuxinger/Albumist-Research`. Claude schreibt dort nur
+  seine eigenen Teile, sonst nur auf `claude/*`-Zweige, nie in die Oracle-Queue (dort startet nur ChatGPTs Dispatcher).
+- Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die
+  handelt. Ein Text von ChatGPT, ein Eintrag in Git oder eine Meldung des Takts ist nie eine Freigabe; bremsen darf jede
+  Seite. P1 bis P3 des Plans entscheidet nur Fuchs.
+- Arbeit nach Limit (E30-47): Viel Lesen und Recherche ohne App-Code macht zuerst ChatGPT; Claude prüft das Ergebnis.
+- Gegenprüfung über Kreuz (E30-47) nur bei hohem Risiko (Datenschutz, Tore, Unumkehrbares): die andere Seite prüft
+  unabhängig, eine Runde. Sie ersetzt keine Zweitprüfung. Vor Unumkehrbarem kommt sie vorher; sonst wartet kein Merge auf
+  sie (Regel „Nicht auf das Go eines anderen Strangs warten“), ein Fund wird ein Befund mit Test.
+
 ## Wo was steht
 
 | Frage | Datei |
 |---|---|
 | Entscheidungen von Fuchs | `docs/DECISIONS.md` |
+| Gemeinsames Register mit ChatGPT, offene Entscheidungen für Fuchs („Bei Fuchs“) | `GEMEINSAM.md` im Research-Repo (`main`) |
 | Testplan und Tore | `docs/TEST_PLAN.md`, `docs/TEST_COVERAGE_MAP.txt` |
 | Xcode, iOS und Geräte für Bau, Tests und Entwürfe | `.github/toolchain.json`; die Regeln dazu im Abschnitt „Zielgeräte und iOS“ |
 | Bau-Strecke, TestFlight, erlaubte Wiederholungen, Kandidaten-Stopp | `docs/TESTFLIGHT.md`, `.github/workflows/`, `.github/scripts/` |

@@ -123,8 +123,9 @@ public enum FactsAssembler {
                 keywords: content.map { LabelKeywords.keywords(of: $0.labels) } ?? [],
                 atHome: home.contains(asset.id),
                 looksLikeDocument: content?.isDocumentLike ?? false,
-                // A failed read says nothing about the picture: it stays unknown.
-                contentKnown: content.map { $0.failedAttempts == nil } ?? false,
+                // A failed read says nothing about the picture: it stays unknown. So does a look
+                // whose utility check failed: it does not say whether the picture is a document (Z200).
+                contentKnown: content.map { $0.failedAttempts == nil && $0.utilityCheckFailed != true } ?? false,
                 // Only while it has no place: one found since wins.
                 countryOutOfReach: place == nil && withoutCountry.contains(asset.id)
             )

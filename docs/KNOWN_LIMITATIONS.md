@@ -386,6 +386,12 @@
     Kartenfoto darunter ist dann noch nicht erkannt. Das Mosaik der ersten Analyse sieht sich je
     Abschnitt höchstens 256 Bilder an und nimmt das erste nicht angesehene, wenn darunter kein
     angesehenes Foto ist. Das Teilen-Bild des Atlas nimmt nie ein solches Foto.
+  - Antwortet Visions Kennzeichen für Gebrauchsbilder bei einem Foto nicht, zählt das Foto wie
+    eines, das die Bildanalyse noch nicht angesehen hat (Z200), bis eine spätere Analyse mit
+    Antwort es ansieht; das geschieht nur, wenn ohnehin Merkmale nachgeholt werden („Themen“ oder
+    „Dokumente“ später eingeschaltet). Sein Text wird deshalb nicht gelesen. Fotos, die vor Z200
+    analysiert wurden, lassen sich so nicht erkennen: Bei ihnen zählt weiter nur, was die Merkmale
+    sagen. Wie oft das Kennzeichen auf einem iPhone nicht antwortet, zählt der Diagnosebericht.
   - Themen, die vor allem aus Bildern mit Dokument-Anschein bestehen (Whiteboards, technische
     Dokumentation), zeigen oft „Vorschau ausgeblendet“: ohne erklärenden Text gelten diese Bilder
     als sensibel. Das Album bekommt trotzdem alle Fotos.

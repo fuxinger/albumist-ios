@@ -185,6 +185,12 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// Vision says this is a utility image (screenshot, receipt, document, whiteboard, QR
     /// code) rather than a memorable photo. `nil` = not known.
     public var isUtility: Bool?
+    /// Vision's check for the score and the utility flag failed in the look that made this result
+    /// (Z200): the labels alone may miss a photographed letter, so whether the picture is a
+    /// document is not known, and it counts as not looked at for previews, covers and "Gerade
+    /// angesehen" (`FactsAssembler`, `PreviewRank.unknown`). `nil`: the check answered, or the
+    /// result was stored before this was kept (nothing says it failed then).
+    public var utilityCheckFailed: Bool?
 
     /// Runs that may fail to read an image before it is given up and counted as analyzed.
     public static let maxFailedAttempts = 3
@@ -221,10 +227,12 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
         containsText: Bool = false,
         source: AnalysisImageSource = .localPreview,
         aestheticsScore: Double? = nil,
-        isUtility: Bool? = nil
+        isUtility: Bool? = nil,
+        utilityCheckFailed: Bool? = nil
     ) {
         self.aestheticsScore = aestheticsScore
         self.isUtility = isUtility
+        self.utilityCheckFailed = utilityCheckFailed
         self.labels = labels
         self.faces = faces
         self.animals = animals
@@ -245,6 +253,8 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
         merged.containsText = containsText || fresh.containsText
         merged.aestheticsScore = aestheticsScore ?? fresh.aestheticsScore
         merged.isUtility = isUtility ?? fresh.isUtility
+        // Not known only while neither look has the flag (Z200).
+        merged.utilityCheckFailed = merged.isUtility == nil ? (utilityCheckFailed ?? fresh.utilityCheckFailed) : nil
         return merged
     }
 

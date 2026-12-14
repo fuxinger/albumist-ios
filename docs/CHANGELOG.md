@@ -545,6 +545,15 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Vorschau und Titelbilder, wenn Apples Prüfung auf Dokumente scheitert (Z200): Antwortet Apples Bildanalyse bei
+  einem Foto nicht auf die Frage, ob es ein Dokument, ein Beleg oder ein Bildschirmfoto ist, und übersehen die übrigen
+  Merkmale einen abfotografierten Brief, galt er bisher als gewöhnliches Foto: Er konnte Titelbild, Vorschau oder das
+  Foto im teilbaren Atlas-Bild werden und erschien unter „Gerade angesehen“. Jetzt zählt so ein Foto wie eines, das die
+  Analyse noch nicht angesehen hat: nach allen gewöhnlichen Fotos, nie im Atlas-Bild, nicht unter „Gerade angesehen“.
+  Fragt eine spätere Analyse noch einmal (etwa wenn „Themen“ eingeschaltet wird) und antwortet die Prüfung dann, zählt
+  es wieder normal. Fotos, die vor dieser Version analysiert wurden, bleiben, wie sie sind. Endet die Analyse während
+  dieser Prüfung, bleibt das Foto für die nächste Analyse offen. Der Diagnosebericht zählt, bei wie vielen Fotos der
+  letzten Analyse die Prüfung nicht antwortete.
 - 14.12. Diagnosebericht (Z198): Ist der gespeicherte Zähler der Gratis-Alben beschädigt (eine Zahl unter 0 oder Zahlen,
   die zusammen die größte mögliche Zahl erreichen), sagt die Kauf-Zeile das jetzt („stored count damaged“). Bisher sah
   eine solche Zahl im Bericht aus wie jede andere. Keine Wirkung auf Kauf oder Zählung.

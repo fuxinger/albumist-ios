@@ -545,6 +545,11 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Urlaube am selben Ort (Z193, Teil B): Wer zu Hause selten fotografiert (etwa an jedem fünften Tag), bekam
+  zwei längere Urlaube in derselben Stadt binnen weniger Monate nicht als Reisen: Die Stadt galt für diese Zeit als
+  zweites Zuhause. Jetzt ist ein kurzer Aufenthalt dort Zeit weg, wenn man vorher und nachher am selben gewohnten
+  Ort war, dieser Ort mehr Fototage hat und man binnen eines Jahres höchstens dreimal dort ankam. Fand die
+  Zufallsmediathek mit Seed 1830.
 - 14.12. Diagnosebericht mit beschädigter Zahl (Z84): Stand in den gespeicherten MetricKit-Werten eine kaputte Zahl
   (etwa 2^40 Abstürze ohne Art oder die größte mögliche Zahl), legte der Bericht für jeden Absturz einen Eintrag an
   oder lief eine Summe über; beides beendete die App. Abstürze ohne Art zählen jetzt als Zahl, jede Summe hält bei der

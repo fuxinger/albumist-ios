@@ -180,7 +180,7 @@ struct FilmGateSourceTests {
     @Test func theOfferShowsOnlyWhileAFilmIsFree() throws {
         let sections = try AppSource.read("App/Albumist/Views/Start/StartSections.swift")
         let page = AppSource.code(try #require(AppSource.body(of: "private func makePage(for visit: StartVisit)", in: sections)))
-        #expect(page.contains("offering: FilmOfferStore.shared.isShowing && purchases.mayOfferFilm))"))
+        #expect(page.contains("offering: FilmOfferStore.shared.mayShow && purchases.mayOfferFilm))"))
         let gate = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         #expect(gate.contains("var mayOfferFilm: Bool { FilmGate.mayOffer(ledger: films, device: device, purchase: purchaseState) }"))
     }

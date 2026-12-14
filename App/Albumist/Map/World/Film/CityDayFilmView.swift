@@ -27,7 +27,7 @@ struct CityDayFilmView: View {
         GeometryReader { outer in
             let insets = outer.safeAreaInsets
             TimelineView(.animation) { context in
-                let t = started.map { context.date.timeIntervalSince($0) * FilmPlayer.proofSpeed } ?? 0
+                let t = started.map { context.date.timeIntervalSince($0) * Self.pace } ?? 0
                 CityDayStage(town: town, film: film, frame: film.frame(at: t), time: t, images: images, insets: insets, onClose: onClose,
                              onAgain: onAgain)
                     .onChange(of: t) { _, now in onFrame?(now) }
@@ -36,6 +36,17 @@ struct CityDayFilmView: View {
             .ignoresSafeArea()
         }
         .onAppear { started = .now }
+    }
+
+    /// The film's pace: in the test build the Mac proof's (`FilmPlayer.proofSpeed`), in the app the screen's.
+    /// `proofSpeed` exists only in the test build: read here without `#if DEBUG`, the app built for the iPhone did not
+    /// build (TestFlight run 49062033169, 13.12.2026; `ReleaseBuildSourceTests`).
+    private static var pace: Double {
+        #if DEBUG
+        FilmPlayer.proofSpeed
+        #else
+        1
+        #endif
     }
 }
 

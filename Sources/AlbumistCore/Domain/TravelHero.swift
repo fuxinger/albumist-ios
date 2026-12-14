@@ -44,8 +44,8 @@ public struct TravelHero: Hashable, Sendable {
         self.reason = reason
     }
 
-    /// The big trip, if there is a trip. `offering`: the film offer shows (`FilmOffer.isShowing`); without a trip that
-    /// plays as a film there is none. `kept`: the big trip shown in this visit, which stays while it is still a
+    /// The big trip, if there is a trip. `offering`: the film offer may show (`StartPage.Input.offering`); without a
+    /// trip that plays as a film there is none. `kept`: the big trip shown in this visit, which stays while it is still a
     /// candidate of the same kind (nothing moves under the user's finger, `StartVisit`); once the offer is over the
     /// newest trip takes its place.
     public static func choose(_ candidates: [Candidate], offering: Bool, keeping kept: TravelHero? = nil) -> TravelHero? {

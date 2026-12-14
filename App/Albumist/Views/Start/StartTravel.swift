@@ -60,8 +60,6 @@ final class StartTravel {
         map = data
         facts = worked
         loadedFor = key
-        // The offer begins the first time a trip plays as a film (`FilmOffer`).
-        FilmOfferStore.shared.begin(possible: worked.values.contains { $0.playsAsFilm })
     }
 
     /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place). It plays only

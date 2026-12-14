@@ -3,8 +3,9 @@ import Observation
 import AlbumistCore
 
 /// The film offer of the start page "Reisen" on this iPhone (`FilmOffer`, A92): kept in the user defaults, never
-/// inside the album count. The start page asks whether it shows and begins it; the app says when it opens
-/// (`AlbumistApp`), and every film that starts ends it (`TripFlightView`), whichever trip and wherever.
+/// inside the album count. The start page asks whether it may show and begins it when the user sees it there
+/// (`FilmOfferSeen`); the app says when it opens (`AlbumistApp`), and every film that starts ends it
+/// (`TripFlightView`), whichever trip and wherever.
 @MainActor @Observable
 final class FilmOfferStore {
     static let shared = FilmOfferStore()
@@ -41,11 +42,11 @@ final class FilmOfferStore {
         UserDefaults.standard.removeObject(forKey: offlineNoteHiddenKey)
     }
 
-    /// The start page shows the offer now.
-    var isShowing: Bool { offer.isShowing }
+    /// The start page may show the offer: it is not over (`FilmOffer.mayShow`).
+    var mayShow: Bool { offer.mayShow }
 
-    /// The start page could show it: the first analysis went through and a trip plays as a film.
-    func begin(possible: Bool) { change { $0.begin(possible: possible) } }
+    /// The user saw the start page `page` (`FilmOfferSeen`): its big trip the offer, it begins (`FilmOffer.saw`).
+    func saw(_ page: StartPage) { change { $0.saw(page) } }
 
     /// The app opened: launched, or back from the background.
     func appOpened() { change { $0.appOpened() } }

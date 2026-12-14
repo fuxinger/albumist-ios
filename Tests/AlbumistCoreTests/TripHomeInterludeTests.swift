@@ -58,6 +58,27 @@ struct TripHomeInterludeTests {
         #expect(tripsTouching(first + second, in: lib.assets) == [Set(first), Set(second)])
     }
 
+    /// The same with a tour whose last stop is near home (F1-K1 of ChatGPT's FF1 specification,
+    /// A124-R): Rome, Florence, two days in Salzburg (115 km from Munich), two days at home, then
+    /// Rome again, four photos a day (10, 13, 16 and 19 o'clock summer time). Two holidays of four
+    /// days with 16 photos each; Salzburg is no trip of its own, the photos at home none at all.
+    @Test func comingHomeFromATourEndingNearHomeStillEndsTheTrip() {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2026-05-12", "2026-05-21")])
+        let salzburg = GeoCoordinate(latitude: 47.8095, longitude: 13.0550)
+        func day(_ date: String, _ place: GeoCoordinate, hours: [Int] = [8, 11, 14, 17]) -> [AssetID] {
+            hours.map { lib.photo(at: Fixture.date("\(date) \($0):00"), place) }   // UTC: 10, 13, 16, 19 o'clock in May
+        }
+        let first = day("2026-05-12", Fixture.Places.rome) + day("2026-05-13", Fixture.Places.florence)
+            + day("2026-05-14", salzburg) + day("2026-05-15", salzburg)
+        let home = day("2026-05-16", Fixture.Places.munichHome, hours: [7, 10, 16]) + day("2026-05-17", Fixture.Places.munichHome, hours: [7, 10, 16])
+        let second = ["2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21"].flatMap { day($0, Fixture.Places.rome) }
+        let trips = detector.detect(in: lib.assets).filter { !Set($0.allAssetIDs).isDisjoint(with: first + home + second) }
+        #expect(trips.map { Set($0.geotaggedAssetIDs) } == [Set(first), Set(second)])
+        #expect(trips.map(\.kind) == [.vacation, .vacation])
+        #expect(trips.allSatisfy { Set($0.allAssetIDs).isDisjoint(with: home) })
+    }
+
     /// A flight home: the last photo at the gate in Rome, the next at Munich airport 1 h 40 min
     /// later, a night at home, and off to Naples the next morning. The airport photo is a real
     /// way home, so the two trips stay two.

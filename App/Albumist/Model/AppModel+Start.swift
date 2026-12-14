@@ -99,6 +99,6 @@ struct StartPageState {
     var analysing: Bool
     /// Per trip its favourites and whether it plays as a film (`StartTravel.facts`); nil until worked out.
     var tripFacts: [AlbumistID: StartPage.TripFacts]?
-    /// The film offer shows (`FilmOfferStore`).
+    /// The film offer may show: not over (`FilmOfferStore.mayShow`) and allowed on this iPhone (`Purchases.mayOfferFilm`).
     var offering: Bool
 }

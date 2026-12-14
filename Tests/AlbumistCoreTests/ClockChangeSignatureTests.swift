@@ -89,6 +89,9 @@ struct ClockChangeSignatureTests {
             #expect(chosen.contains { $0.before == before && $0.after == after && $0.second == hour * 3_600 },
                     "no change \(before) → \(after) at \(hour):00")
         }
+        // Samoa's jump over the date line is enumerated as well. Its skipped 30 December 2011 is a day on
+        // the wall clock, here as in `classify`: an evening across the jump counts two days (a known
+        // limit, Z192, like the three other dates a zone skipped since 1990).
         #expect(chosen.contains { $0.before == -36_000 && $0.after == 50_400 }, "Samoa's skipped 30 December 2011 is missing")
     }
 
@@ -210,7 +213,8 @@ struct ClockChangeSignatureTests {
 
 /// The expected kind of a trip from local dates and times alone: whole numbers, no Foundation,
 /// no instants. A wall clock is the local time as seconds since 1970 (`LocalTime.wallClock`'s
-/// meaning, worked out here without it).
+/// meaning, worked out here without it). Its days are the wall clock's, as in `classify`: a date
+/// a zone skipped at the date line (Samoa, 30 December 2011) counts as well (Z192).
 enum LocalDayOracle {
     struct CivilDate {
         var year: Int

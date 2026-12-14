@@ -140,7 +140,9 @@ struct RandomLibraryTests {
     /// 16 libraries per run; `ALBUMIST_STRESS_SEEDS=500` checks more. A seed that once failed
     /// runs every time (230: the first analysis counted the days of frequent places before the
     /// clocks of their places were known, and a second one found a place more; 3.12.2026).
-    static let regressions = [230]
+    /// 582, 967, 1667: three or four weekends in Paris, Athens or Rome within a year are routine
+    /// visits that the album of their town holds (rule 3; Z193, E30-50, 14.12.2026).
+    static let regressions = [230, 582, 967, 1667]
     static let seeds: [Int] = {
         let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
         return Array(1...count) + regressions.filter { $0 > count }
@@ -175,11 +177,26 @@ struct RandomLibraryTests {
         }
 
         // 3. Every real trip big enough for an album (10 photos by default) is found:
-        //    one trip suggestion holds at least 80 % of its photos.
+        //    one trip suggestion holds at least 80 % of its photos. Three short trips (up to three
+        //    days) to one place beginning within a year are routine visits: the album of that
+        //    place that stands for them holds them instead (`ProposalEngine.regularDestinations`,
+        //    E30-50; a day more here, the app counts the days on the photos' clocks).
         let minimum = OrganizationSettings().trips.minPhotos
+        let open = Set(snapshot.proposals.map(\.id))
+        let routineAlbums = snapshot.standIns.filter { $0.reason == .routineVisit && open.contains($0.suggestion) }.map(\.assetIDs)
+        let year: TimeInterval = 366 * 86_400
+        func isRoutineVisit(_ trip: PlannedTrip) -> Bool {
+            guard trip.days <= 3 else { return false }
+            let starts = library.trips.filter { $0.days <= 3 && GeoMath.distance($0.destination, trip.destination) <= 5_000 }.map(\.start)
+            return starts.contains { first in
+                first <= trip.start && trip.start.timeIntervalSince(first) <= year
+                    && starts.filter { $0 >= first && $0.timeIntervalSince(first) <= year }.count >= 3
+            }
+        }
         for trip in library.trips where trip.photos.count >= minimum {
             let photos = Set(trip.photos)
-            let best = tripProposals.map { $0.assetIDs.intersection(photos).count }.max() ?? 0
+            let holders = tripProposals.map(\.assetIDs) + (isRoutineVisit(trip) ? routineAlbums : [])
+            let best = holders.map { $0.intersection(photos).count }.max() ?? 0
             #expect(best * 5 >= photos.count * 4,
                     "Trip \(Self.iso(trip.start)) (\(trip.days) days, \(photos.count) photos) found only \(best). \(library.description)")
         }

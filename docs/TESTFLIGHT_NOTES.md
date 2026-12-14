@@ -36,6 +36,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder? Bei vielen Fotos steht kurz „Vorher noch: …“ darunter.
 - Fotos eines Vorschlags auswählen und mit einem Wisch seitwärts mehrere abhaken: Werden sie abgehakt, ohne dass die Seite zurückspringt? Vom linken Rand aus soll es weiter zurückgehen.
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
+- Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere Besuche bleiben eigene Reisen. Stimmt das bei dir?
 - Alles andere sollte wie im letzten Build funktionieren.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.

@@ -59,6 +59,14 @@ public enum LocalTime {
     public static func day(_ wallClock: Date) -> Int {
         Int((wallClock.timeIntervalSinceReferenceDate / 86_400).rounded(.down))
     }
+
+    /// Calendar days from the day of `earlier` to the day of `later` on the wall clock of `zone`:
+    /// 0 on the same day, 1 on the next. `Calendar` counts from midnight to midnight, and where a
+    /// clock change skips midnight (Santiago in September, the Azores in March, Cairo in April)
+    /// that day begins at 01:00 and is 23 hours long: a day went missing (Z191).
+    public static func days(from earlier: Date, to later: Date, in zone: TimeZone) -> Int {
+        day(wallClock(later, in: zone)) - day(wallClock(earlier, in: zone))
+    }
 }
 
 /// `LocalTime.zone(of:at:)` for many photos: remembers the zone of each country and spot (in a

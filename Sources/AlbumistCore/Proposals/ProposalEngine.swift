@@ -476,7 +476,7 @@ public struct ProposalEngine: Sendable {
             var members: [AssetID]
             /// Fallback identity when the place has no name yet.
             var anchor: String
-            /// The short trips with days there (routine visits among them).
+            /// The short trips with days there that are a habit (`habitualVisits`), routine visits among them.
             var trips: [AlbumistID] = []
         }
         var destinations: [Destination] = []
@@ -484,9 +484,15 @@ public struct ProposalEngine: Sendable {
         var outings: Set<AlbumistID> = []
     }
 
-    /// Short trips (one to three days) to the same spot at least this often make it a regular
-    /// destination: once is a trip, twice may be a coincidence, three times is a habit.
+    /// Short trips (one to three days) to the same spot at least this often within
+    /// `regularWindowDays` make it a regular destination: once is a trip, twice may be a
+    /// coincidence, three times in a year is a habit.
     static let regularVisits = 3
+    /// Days from the first to the last of `regularVisits` short trips that are a habit, counted
+    /// from their first days like the question „Bist du hier öfter?“ (`RecurringPlaces.window`).
+    /// Fuchs 14.12.2026 (E30-50): three weekends in one town over eight years are three trips;
+    /// rarer short trips to a regular destination stay trips of their own.
+    static let regularWindowDays = 365
     /// Days whose photos lie within this distance of each other count as the same spot.
     static let destinationRadius: Double = 5_000
     /// A short trip is a routine visit when this share of its photos is at regular destinations.
@@ -521,18 +527,19 @@ public struct ProposalEngine: Sendable {
             guard let c = f.asset.usableLocation, let wall = f.wallClock(or: zone) else { return nil }
             return (f.id, c, LocalTime.day(wall))
         }
+        // A trip starts with its first photo and ends with its last one: their days (outside
+        // a trial year's photos, the calendar's).
+        func first(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.first.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.start, in: zone)) }
+        func last(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.last.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.end, in: zone)) }
         for cluster in clusters {
             let shortTrips = Set(cluster.memberIndices.filter { points[$0].short }.map { points[$0].trip })
-            guard shortTrips.count >= Self.regularVisits else { continue }
+            let routine = Self.habitualVisits(shortTrips.map { (trip: $0, day: first(trips[$0])) })
+            guard !routine.isEmpty else { continue }
             // Every photo taken there from the first visit to the last, also on visits too short
             // to count as a trip: the album of the parents' town holds every visit. Nothing from
             // before or after: somebody who lived in Hamburg until last year and now visits it
             // gets the visits, not the years of everyday life there.
             let visits = Set(cluster.memberIndices.map { points[$0].trip }).map { trips[$0] }
-            // A trip starts with its first photo and ends with its last one: their days (outside
-            // a trial year's photos, the calendar's).
-            func first(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.first.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.start, in: zone)) }
-            func last(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.last.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.end, in: zone)) }
             guard let from = visits.map(first).min(), let until = visits.map(last).max() else { continue }
             let spots = GeoSpatialIndex(cellSize: Self.destinationRadius, points: cluster.memberIndices.map { (points[$0].point, $0) })
             let reach = (cluster.memberIndices.map { GeoMath.distance(points[$0].point, cluster.centroid) }.max() ?? 0) + Self.destinationRadius
@@ -541,13 +548,26 @@ public struct ProposalEngine: Sendable {
                     && !spots.query(near: photo.at, radius: Self.destinationRadius).isEmpty
             }.map(\.id).sorted()
             let anchor = String(format: "%.2f,%.2f", cluster.centroid.latitude, cluster.centroid.longitude)
-            result.destinations.append(.init(members: members, anchor: anchor, trips: shortTrips.sorted().map { trips[$0].id }))
-            for i in cluster.memberIndices where points[i].short { routineMembers[points[i].trip, default: 0] += points[i].members.count }
+            result.destinations.append(.init(members: members, anchor: anchor, trips: routine.sorted().map { trips[$0].id }))
+            for i in cluster.memberIndices where routine.contains(points[i].trip) { routineMembers[points[i].trip, default: 0] += points[i].members.count }
         }
         for (index, count) in routineMembers {
             let trip = trips[index]
             let located = trip.geotaggedAssetIDs.filter { facts[$0]?.asset.usableLocation != nil }.count
             if located > 0, Double(count) >= Double(located) * Self.routineShare { result.outings.insert(trip.id) }
+        }
+        return result
+    }
+
+    /// The short trips among `visits` (trip and first day) that are a habit: at least
+    /// `regularVisits` of them begin within `regularWindowDays` (E30-50).
+    static func habitualVisits(_ visits: [(trip: Int, day: Int)]) -> Set<Int> {
+        let sorted = visits.sorted { ($0.day, $0.trip) < ($1.day, $1.trip) }
+        var result = Set<Int>()
+        var lo = 0
+        for hi in sorted.indices {
+            while sorted[hi].day - sorted[lo].day > regularWindowDays { lo += 1 }
+            if hi - lo + 1 >= regularVisits { result.formUnion(sorted[lo...hi].map(\.trip)) }
         }
         return result
     }

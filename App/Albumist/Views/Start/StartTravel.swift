@@ -116,8 +116,7 @@ enum TravelText {
                                              to: (calendar.component(.year, from: end), calendar.component(.month, from: end)))
             let said = NameSaysWhen.check(title, months: months) || title.localizedStandardContains(start) || title.localizedStandardContains(last)
             if !said { parts.append(when) }
-            let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: range.start),
-                                                to: calendar.startOfDay(for: end)).day ?? 0) + 1
+            let days = LocalTime.days(from: range.start, to: end, in: calendar.timeZone) + 1
             if days > 0 { parts.append(String(localized: "\(days) Tage")) }
         }
         if photos > 0 { parts.append(String(localized: "\(photos) \(photos.formatted()) Fotos")) }

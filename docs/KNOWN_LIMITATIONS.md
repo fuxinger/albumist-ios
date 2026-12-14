@@ -144,7 +144,8 @@
   (Tagesausflug, Wochenende, Halte), wie bisher.
 - Die Tage einer Reise sind Kalendertage auf der Uhr ihrer Zeitzone, auch in Nächten mit
   Zeitumstellung (Befund Z190): Ein Abend, der nach der Herbst-Umstellung bis 03:59 geht, bleibt
-  ein Tagesausflug, und ein Tag, der um 01:00 beginnt (Chile, Azoren, Ägypten), zählt ganz. Ein
+  ein Tagesausflug, und ein Tag, der um 01:00 beginnt (Chile, Azoren, Ägypten), zählt ganz, auch im
+  Atlas, in der Zeitleiste, bei der Fertig-Zeit und auf der Startseite (Befund Z191). Ein
   Datum, das ein Ort beim Wechsel über die Datumsgrenze übersprungen hat (Samoa und Tokelau
   30.12.2011, Teile von Kiribati 31.12.1994, Kwajalein 21.8.1993), zählt dabei mit: Ein Abend über
   diesen Sprung zählt zwei Tage statt einen und ist dann kein Tagesausflug (Befund Z192).
@@ -166,6 +167,14 @@
   (Teilen/Zusammenführen) korrigiert beides.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
+- Zwei längere Urlaube am selben Ort binnen weniger Monate, bei wenigen Fotos zu Hause (etwa an jedem
+  vierten Tag oder seltener): Der Ort kann für diese Zeit als zweites Zuhause gelten, die Urlaube sind
+  dann keine Reisen (Befund Z193; eine Korrektur liegt bereit, Fuchs entscheidet über eine seltene
+  Nebenwirkung).
+- Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
+  entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
+  über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
+  Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
 
 ## Reisefilm
 

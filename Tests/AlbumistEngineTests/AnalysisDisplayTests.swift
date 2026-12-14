@@ -307,6 +307,16 @@ struct AnalysisDisplayTests {
         #expect(FinishEstimate.day(of: nextWeek, now: evening, calendar: calendar) == .date)
     }
 
+    /// In Santiago the Sunday of the clock change in September begins at 01:00: Monday morning
+    /// is still tomorrow (Z191).
+    @Test func dayOfFinishAfterASkippedMidnight() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Santiago")!
+        let sunday = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 10))!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 9, day: 7, hour: 7, minute: 10))!
+        #expect(FinishEstimate.day(of: monday, now: sunday, calendar: calendar) == .tomorrow)
+    }
+
     /// Steps without a count (trips, suggestions) keep the time shown before.
     @Test func stepsWithoutACountKeepTheTime() {
         var e = ProgressEstimator()

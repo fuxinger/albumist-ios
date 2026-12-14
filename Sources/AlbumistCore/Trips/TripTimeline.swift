@@ -71,8 +71,7 @@ public enum TripTimeline {
     /// Calendar days without photos between the day of `earlier` and the day of `later`: none
     /// when `later` is the next day (or the same, or before).
     public static func quietDays(from earlier: Date, to later: Date, calendar: Calendar) -> Int {
-        let apart = calendar.dateComponents([.day], from: calendar.startOfDay(for: earlier), to: calendar.startOfDay(for: later)).day ?? 0
-        return max(0, apart - 1)
+        max(0, LocalTime.days(from: earlier, to: later, in: calendar.timeZone) - 1)
     }
 
     /// From the first to the last photo of `ids` that has a date; nil when none has one.

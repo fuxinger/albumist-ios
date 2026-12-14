@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+
+/// BEFUNDE Z197 (second review of Z195): the free-album count is the app's own value (UserDefaults and a copy in the
+/// keychain, put together with `merged`), but a damaged count in it (`Int.max`, below 0) neither ends the app, as an
+/// overflowing `+` or `-` did wherever the count was read (start page, settings, before a plan, diagnostic report), nor
+/// frees albums beyond the limit. The counts the app writes add up as before (the other free-album tests).
+@Suite("Free albums: a damaged count")
+struct FreeAlbumDamagedCountTests {
+    static let limit = 10
+
+    /// As the app reads it from its storage (`FreeAlbumLedger.read`).
+    static func stored(_ json: String) throws -> FreeAlbumLedger {
+        try #require(FreeAlbumLedger.read(Data(json.utf8)).value, "\(json)")
+    }
+
+    /// A huge count is used up, as one up to `Int.max` was before: the unlock is needed for a new album, extending a
+    /// counted album still costs nothing, and nothing overflows.
+    @Test func aHugeCountIsUsedUpAndEndsNothing() throws {
+        let ledger = try Self.stored(#"{"version":2,"byPlan":{"a":\#(Int.max),"b":1},"returned":[],"legacyUsed":0,"albums":{"rom":["p1"]}}"#)
+        #expect(ledger.used == Int.max)
+        #expect(ledger.remaining(limit: Self.limit) == 0)
+        #expect(!ledger.allows(FreeAlbumUse(new: 1), limit: Self.limit, unlocked: false))
+        #expect(ledger.allows(FreeAlbumUse(new: 1), limit: Self.limit, unlocked: true))
+        #expect(ledger.decide(FreeAlbumUse(new: 1), limit: Self.limit, purchase: .locked) == .unlock)
+        #expect(ledger.decide(FreeAlbumUse(new: 1), limit: Self.limit, purchase: .unknown) == .waitForPurchase)
+        #expect(ledger.allows(FreeAlbumUse(albums: ["rom"]), limit: Self.limit, unlocked: false))
+        #expect(!ledger.allows(albums: 1, limit: Self.limit, unlocked: false))
+    }
+
+    /// The older total (counted before the count per album) and its give-backs: below 0, past `Int.max` or given back
+    /// past it, nothing overflows, and what is left of it is never below 0.
+    @Test func aDamagedOlderTotalEndsNothing() throws {
+        let low = try Self.stored(#"{"byPlan":{},"returned":[],"legacyUsed":0,"legacyCounted":\#(Int.min),"legacyReturned":{"x":1}}"#)
+        #expect(low.legacyLeft == 0 && low.used == 0)
+        #expect(low.remaining(limit: Self.limit) == Self.limit)
+        let givenBack = try Self.stored(#"{"byPlan":{},"returned":[],"legacyUsed":0,"legacyCounted":3,"legacyReturned":{"x":\#(Int.max),"y":5}}"#)
+        #expect(givenBack.legacyLeft == 0 && givenBack.used == 0)
+        let high = try Self.stored(#"{"byPlan":{"a":2},"returned":[],"legacyUsed":0,"legacyCounted":\#(Int.max),"legacyReturned":{}}"#)
+        #expect(high.legacyLeft == Int.max && high.used == Int.max)
+        #expect(high.remaining(limit: Self.limit) == 0)
+    }
+
+    /// A count below 0 counts as 0: it never frees albums beyond the limit (before, a stored -5 gave five more).
+    @Test func aCountBelowZeroNeverFreesMoreThanTheLimit() throws {
+        let ledger = try Self.stored(#"{"byPlan":{"a":-5,"b":2},"returned":[],"legacyUsed":-3}"#)
+        #expect(ledger.legacyLeft == 0)
+        #expect(ledger.used == 2)
+        #expect(ledger.remaining(limit: Self.limit) == 8)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p"): -4]) == 8)
+        #expect(ledger.allows(albums: 8, limit: Self.limit, unlocked: false))
+        #expect(!ledger.allows(albums: 9, limit: Self.limit, unlocked: false))
+    }
+
+    /// What an interrupted plan holds back is part of the same sum: a huge one ends nothing, a valid one counts as before.
+    @Test func aHugeReservationEndsNothing() throws {
+        let ledger = try Self.stored(#"{"byPlan":{"a":3},"returned":[],"legacyUsed":0}"#)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p"): Int.max, AlbumistID("q"): 5]) == 0)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p"): 4]) == 3)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("a"): Int.max]) == 7, "a counted plan holds nothing")
+    }
+
+    /// A damaged copy put together with a valid one, a give-back, written and read again: nothing overflows on the way.
+    @Test func aDamagedCopyPutTogetherAndWrittenBackEndsNothing() throws {
+        let damaged = try Self.stored(#"{"byPlan":{"a":\#(Int.max)},"returned":[],"legacyUsed":0,"legacyCounted":\#(Int.min),"legacyReturned":{"x":1}}"#)
+        let valid = try Self.stored(#"{"version":2,"byPlan":{},"returned":[],"legacyUsed":0,"albums":{"rom":["p1"]}}"#)
+        var both = damaged.merged(with: valid)
+        #expect(both.used == Int.max)
+        let gaveBack = both.giveBack(plan: AlbumistID("p1"), albums: 1)
+        #expect(gaveBack)
+        #expect(both.used == Int.max)
+        let back = try #require(FreeAlbumLedger.read(JSONEncoder().encode(both)).value)
+        #expect(back == both)
+        #expect(back.used == Int.max)
+    }
+
+    /// The counts the app writes add up as before: the sum of plain counts is the plain sum.
+    @Test func theCountsTheAppWritesAddUpAsBefore() {
+        #expect(FreeAlbumLedger.total([]) == 0)
+        #expect(FreeAlbumLedger.total([3, 4, 0]) == 7)
+        #expect(FreeAlbumLedger.total([-2, 4]) == 4)
+        #expect(FreeAlbumLedger.total([Int.max, 1]) == Int.max)
+        let ledger = FreeAlbumLedger(legacyUsed: 4, byPlan: ["old": 3], legacyReturned: ["x": 1], albums: ["rom": ["p1"], "paris": ["p2"]])
+        #expect(ledger.legacyLeft == 3 && ledger.used == 8)
+        #expect(ledger.remaining(limit: Self.limit) == 2)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p9"): 1]) == 1)
+        #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p9"): 5]) == 0)
+    }
+}

@@ -16,6 +16,11 @@ dem Koordinator (E30-15).
 - Ist unklar, ob ein Schritt geklappt hat, gilt er als nicht erledigt.
 - Keine stillen Änderungen an der Mediathek: Jede Änderung sieht der Nutzer vorher und kann sie rückgängig machen.
 
+Ausnahme nur für Tests (Fuchs 14.12.2026, E30-44): Fotos, die Fuchs selbst für Tests freigibt, dürfen als verschlüsselte
+private Kopie außerhalb des iPhones liegen (Projektlaufwerk, privates Repo); Claude und ChatGPT dürfen sie privat auswerten.
+Nie in öffentlichen Repos, Läufen, Logs, Bildschirmfotos oder Artefakten; niemand sichtet sie von Hand, Programme lesen nur,
+was der Test braucht. Für die App selbst gilt der erste Satz unverändert.
+
 ## Nie
 
 - Gegen den Schutz der Fotos verstoßen.
@@ -219,7 +224,7 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
 Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
-## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47)
+## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49)
 
 ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnote) und das Dashboard. Claude ist Lead für
 App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
@@ -234,6 +239,9 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Gegenprüfung über Kreuz (E30-47) nur bei hohem Risiko (Datenschutz, Tore, Unumkehrbares): die andere Seite prüft
   unabhängig, eine Runde. Sie ersetzt keine Zweitprüfung. Vor Unumkehrbarem kommt sie vorher; sonst wartet kein Merge auf
   sie (Regel „Nicht auf das Go eines anderen Strangs warten“), ein Fund wird ein Befund mit Test.
+- Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
+  und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
+  kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
 
 ## Wo was steht
 

@@ -70,6 +70,14 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         }
     }
 
+    /// Whether a stored count is damaged (BEFUNDE Z198): a count below 0, or counts that add up to `Int.max`. `used` reads
+    /// such a count as 0 or stops at `Int.max` (`total`, Z197), so the number alone looks like any other; the diagnostic
+    /// report names it. The counts the app writes are never damaged.
+    public var looksDamaged: Bool {
+        let stored = [legacyUsed] + byPlan.values + legacyReturned.values
+        return stored.contains { $0 < 0 } || Self.total(stored) == Int.max
+    }
+
     /// Whether a plan is counted, per plan or per album.
     func counts(plan: String) -> Bool {
         byPlan[plan] != nil || albums.values.contains { $0.contains(plan) }

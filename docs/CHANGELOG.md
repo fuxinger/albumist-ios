@@ -545,6 +545,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Diagnosebericht (Z198): Ist der gespeicherte Zähler der Gratis-Alben beschädigt (eine Zahl unter 0 oder Zahlen,
+  die zusammen über die größte mögliche Zahl hinausgehen), sagt die Kauf-Zeile das jetzt („stored count damaged“). Bisher
+  sah eine solche Zahl im Bericht aus wie jede andere. Keine Wirkung auf Kauf oder Zählung.
 - 14.12. Rückgängig mit einem Ordner, der bleiben muss (Z204, Rückgängig-Kampagne K6-2): Legte man während der Frage
   von iOS zum Löschen ein eigenes Foto in ein Album, das zurückgenommen wurde, blieben Album und Ordner zu Recht stehen,
   aber der Ordner zählte als Fehler. Das Rückgängigmachen galt dann als unvollständig: Albumist bot „Rest rückgängig

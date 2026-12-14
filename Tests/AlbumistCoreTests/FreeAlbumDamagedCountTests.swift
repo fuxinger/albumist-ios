@@ -106,4 +106,28 @@ struct FreeAlbumDamagedCountTests {
         #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p9"): 1]) == 1)
         #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p9"): 5]) == 0)
     }
+
+    /// BEFUNDE Z198: `used` shows a damaged count as 0 or as `Int.max`, like any other number, so the diagnostic report
+    /// names it (`looksDamaged`, `Purchases.diagnosticLine`): a count below 0 or counts adding up to `Int.max`, in any
+    /// stored part. The counts the app writes (counted, given back, a set start) never look damaged.
+    @Test func aDamagedCountIsToldApart() throws {
+        #expect(FreeAlbumLedger(byPlan: ["a": -5, "b": 2]).looksDamaged)
+        #expect(FreeAlbumLedger(legacyUsed: -3).looksDamaged)
+        #expect(FreeAlbumLedger(legacyUsed: 3, legacyReturned: ["x": -1]).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max]).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 1, "b": 1]).looksDamaged)
+        #expect(FreeAlbumLedger(legacyUsed: 3, legacyReturned: ["x": Int.max]).looksDamaged)
+        #expect(try Self.stored(#"{"byPlan":{"a":\#(Int.max),"b":1},"returned":[],"legacyUsed":0}"#).looksDamaged)
+        #expect(try Self.stored(#"{"byPlan":{},"returned":[],"legacyUsed":0,"legacyCounted":\#(Int.min),"legacyReturned":{}}"#).looksDamaged)
+
+        #expect(!FreeAlbumLedger().looksDamaged)
+        #expect(!FreeAlbumLedger(startingWithUsed: Self.limit).looksDamaged)
+        #expect(!FreeAlbumLedger(legacyUsed: 4, byPlan: ["old": 3], legacyReturned: ["x": 1], albums: ["rom": ["p1"]]).looksDamaged)
+        var written = FreeAlbumLedger(legacyUsed: 3)
+        written.record(plan: AlbumistID("p1"), use: FreeAlbumUse(new: 2))
+        written.record(plan: AlbumistID("p2"), albums: 1)
+        written.giveBack(plan: AlbumistID("p1"), albums: 2)
+        #expect(!written.looksDamaged)
+        #expect(!written.merged(with: FreeAlbumLedger(startingWithUsed: 2)).looksDamaged)
+    }
 }

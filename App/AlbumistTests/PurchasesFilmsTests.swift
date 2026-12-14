@@ -170,5 +170,16 @@ struct PurchasesFilmsTests {
         #expect(line.contains("purchase not bought"))
         #expect(!line.contains("secret-mark"))
         #expect(!line.contains("rom-"))
+        #expect(!line.contains("damaged"))
+    }
+
+    /// BEFUNDE Z198: a damaged stored count (here one that adds up past `Int.max`) is named in the line, numbers only.
+    @Test func theReportLineNamesADamagedCount() async {
+        let albums = PurchasesKeychainTests.Keychain(holding: FreeAlbumLedger(byPlan: ["a": Int.max, "b": 1]))
+        let purchases = Purchases(defaults: freshDefaults(), keychain: albums.copy)
+        await purchases.ready()
+        let line = purchases.diagnosticLine
+        #expect(line.contains("free albums used \(Int.max) of \(Purchases.freeAlbumLimit) (stored count damaged), "))
+        await albums.drained()
     }
 }

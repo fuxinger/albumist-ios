@@ -167,10 +167,13 @@
   (Teilen/Zusammenführen) korrigiert beides.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
-- Zwei längere Urlaube am selben Ort binnen weniger Monate, bei wenigen Fotos zu Hause (etwa an jedem
-  vierten Tag oder seltener): Der Ort kann für diese Zeit als zweites Zuhause gelten, die Urlaube sind
-  dann keine Reisen (Befund Z193; eine Korrektur liegt bereit, Fuchs entscheidet über eine seltene
-  Nebenwirkung).
+- Urlaube am selben Ort bei wenigen Fotos zu Hause (Befund Z193): Bis zu drei Ankünfte dort binnen eines
+  Jahres sind Reisen. Ab der vierten bleibt der Ort gewohnt, weil er ein zweites Zuhause sein kann, und
+  die Urlaube dort sind keine Reisen; „Bist du hier öfter?“ fragt dann auch nicht, denn es fragt nur nach
+  Zeit weg (Test `holidaysInOneTownAreTripsUpToThreeArrivalsAYear`). Selten und bewusst so gelassen
+  (Entscheidung Fuchs 14.12.2026, Zweitprüfung Runde 3): Wer zu Hause nur in zwei oder drei Abschnitten im Jahr
+  fotografiert und jeden Monat ein paar Tage woanders ist, kann Reisen in die eigene Stadt bekommen.
+  Am Anfang und Ende der Mediathek, wo das Jahr davor oder danach fehlt, kann ein Ort kippen.
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab

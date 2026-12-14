@@ -141,8 +141,10 @@ struct RandomLibraryTests {
     /// runs every time (230: the first analysis counted the days of frequent places before the
     /// clocks of their places were known, and a second one found a place more; 3.12.2026).
     /// 582, 967, 1667: three or four weekends in Paris, Athens or Rome within a year are routine
-    /// visits that the album of their town holds (rule 3; Z193, E30-50, 14.12.2026).
-    static let regressions = [230, 582, 967, 1667]
+    /// visits that the album of their town holds (rule 3; Z193, E30-50, 14.12.2026). 1830: two
+    /// nine-day holidays in Paris made it home for someone with few photos at home, and neither
+    /// was a trip (Z193, 14.12.2026).
+    static let regressions = [230, 582, 967, 1667, 1830]
     static let seeds: [Int] = {
         let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
         return Array(1...count) + regressions.filter { $0 > count }

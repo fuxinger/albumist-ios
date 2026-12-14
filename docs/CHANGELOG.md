@@ -545,6 +545,17 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Urlaube am selben Ort (Z193, Teil B): Wer zu Hause selten fotografiert (etwa an jedem fünften Tag), bekam
+  zwei längere Urlaube in derselben Stadt binnen weniger Monate nicht als Reisen: Die Stadt galt für diese Zeit als
+  zweites Zuhause. Jetzt ist ein kurzer Aufenthalt dort Zeit weg, wenn man vorher und nachher am selben gewohnten
+  Ort war, dieser Ort mehr Fototage hat und man binnen eines Jahres höchstens dreimal dort ankam. Fand die
+  Zufallsmediathek mit Seed 1830.
+- 14.12. Zählung der Gratis-Alben mit beschädigter Zahl (Z197, aus der Zweitprüfung von Z195): Stand in der
+  gespeicherten Zählung (Einstellungen oder Schlüsselbund) eine kaputte Zahl, etwa die größte mögliche Zahl, lief die
+  Summe über, und die App endete überall, wo sie die freien Alben zeigt oder prüft (Startseite, Einstellungen, Plan,
+  Diagnose). Eine Zahl unter 0 hätte mehr als 10 Alben freigegeben. Jetzt hält die Summe bei der größten Zahl an
+  (dann sind die Gratis-Alben aufgebraucht), eine Zahl unter 0 zählt als 0. Für jede Zahl, die die App selbst
+  schreibt, zählt sie wie vorher.
 - 14.12. Diagnosebericht mit beschädigter Zahl (Z84): Stand in den gespeicherten MetricKit-Werten eine kaputte Zahl
   (etwa 2^40 Abstürze ohne Art oder die größte mögliche Zahl), legte der Bericht für jeden Absturz einen Eintrag an
   oder lief eine Summe über; beides beendete die App. Abstürze ohne Art zählen jetzt als Zahl, jede Summe hält bei der

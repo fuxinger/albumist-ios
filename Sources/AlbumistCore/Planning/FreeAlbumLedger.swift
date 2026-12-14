@@ -55,9 +55,20 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     }
 
     /// What is left of the older total after its give-backs, never below zero.
-    public var legacyLeft: Int { max(0, legacyUsed - legacyReturned.values.reduce(0, +)) }
+    public var legacyLeft: Int { max(0, max(0, legacyUsed) - Self.total(legacyReturned.values)) }
 
-    public var used: Int { legacyLeft + byPlan.values.reduce(0, +) + albums.count }
+    public var used: Int { Self.total([legacyLeft, Self.total(byPlan.values), albums.count]) }
+
+    /// The sum of stored counts (BEFUNDE Z197): the count is the app's own value in UserDefaults and the keychain, but a
+    /// damaged one (`Int.max`, below 0) must neither end the app, as an overflowing `+` or `-` would (Swift ends the app
+    /// at an overflow, on the start page and in the diagnostic report), nor give free albums beyond the limit. A count
+    /// below 0 counts as 0, and the sum stops at `Int.max`. For every count the app writes, it is the plain sum.
+    static func total(_ counts: some Sequence<Int>) -> Int {
+        counts.reduce(0) { sum, count in
+            let (result, overflow) = sum.addingReportingOverflow(max(0, count))
+            return overflow ? Int.max : result
+        }
+    }
 
     /// Whether a plan is counted, per plan or per album.
     func counts(plan: String) -> Bool {
@@ -69,10 +80,12 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// back; otherwise a second plan could use them first and the total would pass the
     /// limit). A reservation of a plan that is already counted or given back holds nothing.
     public func remaining(limit: Int, reserved: [AlbumistID: Int] = [:]) -> Int {
-        let held = reserved.reduce(0) { sum, entry in
-            counts(plan: entry.key.rawValue) || returned.contains(entry.key.rawValue) ? sum : sum + max(0, entry.value)
-        }
-        return max(0, limit - used - held)
+        let held = Self.total(reserved.compactMap { entry in
+            counts(plan: entry.key.rawValue) || returned.contains(entry.key.rawValue) ? nil : entry.value
+        })
+        // Both at most `Int.max`, never below 0 (`total`): the difference cannot overflow.
+        let taken = Self.total([used, held])
+        return limit > taken ? limit - taken : 0
     }
 
     /// Whether a plan that uses `albums` free albums may run: always once unlocked; without

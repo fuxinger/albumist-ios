@@ -912,22 +912,19 @@ extension HabitualArea {
     /// was habitual during the stay. The spread rule keeps one holiday from making its place
     /// habitual, but two holidays in one town a few months apart can be a quarter of the photo
     /// days of someone with few photos at home, over three weeks apart. Such a stay is time away
-    /// when the user was at its place in fewer than four stays in the years around it, the
-    /// nearest photo days before and after it at a then habitual place are at the same other
-    /// place, and that place has more photo days than the stay's place in the year before and
-    /// after. A place the user arrives at four times or more within a year stays habitual: it may
-    /// be a second home, and a home with few photos must stay home. Such a place is no time away,
-    /// so „Bist du hier öfter?“ does not ask about it either (`RecurringPlaces` asks only about
-    /// time away); holidays there stay unfound (docs/KNOWN_LIMITATIONS.md).
+    /// when the nearest photo days before and after it at a then habitual place are at the same
+    /// other place, and that place has more photo days than the stay's place in the year before
+    /// and after, however often the user comes back (Fuchs 15.12.2026, E30-53: „Nie ausblenden,
+    /// nachfragen“, Z207). A place one goes to again and again can be a second home, or with few
+    /// photos at home even the home; the photos cannot tell. From four arrivals within a year on,
+    /// „Bist du hier öfter?“ asks about it (`RecurringPlaces`), and only the user's answer makes
+    /// its stays no trips (docs/KNOWN_LIMITATIONS.md).
     private func findShortStaysAway(_ allClusterDays: [[Date]]) -> [Sojourn] {
         let habitual = Set(homesByDay.values.joined())
         var result: [Sojourn] = []
         for (cluster, list) in allClusterDays.enumerated() where habitual.contains(cluster) {
-            let arrivals = list.indices.filter { $0 == 0 || list[$0].timeIntervalSince(list[$0 - 1]) > Self.stayGap }.map { list[$0] }
             for stay in stays(of: cluster, in: list, length: { $0 < Self.minimumHomeSpread }) {
-                let around = arrivals.filter { abs($0.timeIntervalSince(stay.start)) <= RecurringPlaces.window }
-                guard !RecurringPlaces.isRecurring(around),
-                      stay.days.contains(where: { homesByDay[days[$0].day]?.contains(cluster) == true }),
+                guard stay.days.contains(where: { homesByDay[days[$0].day]?.contains(cluster) == true }),
                       let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: stay.start.addingTimeInterval(-Self.returnHorizon)),
                       let after = nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: stay.end.addingTimeInterval(Self.returnHorizon)),
                       before == after, before != cluster,

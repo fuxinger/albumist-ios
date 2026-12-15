@@ -3,14 +3,31 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Holidays that made their own place habitual, and homes with few photos that must stay home
-/// (Z193, 14.12.2026). A short stay away counts as time away only at a place the user was at
-/// fewer than four times a year, when they were at a then habitual place right before and after
-/// it, and that place has more photo days around it.
-@Suite("Short stays away (Z193)")
+/// Holidays at a place the user keeps going back to, and homes with few photos (Z193, Z207).
+/// A short stay away counts as time away when the user was at a then habitual place right before
+/// and after it and that place has more photo days around it, however often the user comes back
+/// (Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“). From four arrivals within a year
+/// on, „Bist du hier öfter?“ asks about the place; only the answer makes its stays no trips.
+@Suite("Short stays away (Z193, Z207)")
 struct TripShortStaysAwayTests {
     let detector = TripDetector(calendar: Fixture.calendar)
     typealias Places = LifePatterns.Places
+
+    /// The places Albumist asks „Bist du hier öfter?“ about, by name, with how many trips each.
+    func asked(_ analysis: TripAnalysis) -> [String: Int] {
+        let report = RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init())
+        return Dictionary(report.candidates.map { (name($0.center), $0.tripIDs.count) }, uniquingKeysWith: +)
+    }
+
+    /// The answer „Ja, hier bin ich öfter“ for the place at `center`.
+    func oftenHere(_ center: GeoCoordinate) -> RecurringPlaceAnswers {
+        RecurringPlaceAnswers().answering(true, at: center, name: nil, date: Fixture.date("2026-12-31"))
+    }
+
+    /// The trips, by the town they mostly were in.
+    func tripsByTown(_ analysis: TripAnalysis) -> [String: Int] {
+        Dictionary(analysis.trips.map { (name($0.centroid), 1) }, uniquingKeysWith: +)
+    }
 
     func name(_ center: GeoCoordinate) -> String {
         guard let near = LifePatterns.table.min(by: { GeoMath.distance(center, $0.0) < GeoMath.distance(center, $1.0) }),
@@ -32,19 +49,25 @@ struct TripShortStaysAwayTests {
         for (trip, stay) in zip(trips, stays) { #expect(Set(trip.geotaggedAssetIDs) == Set(stay)) }
     }
 
-    /// Three holidays in one town within a year are three trips. With a fourth arrival there in
-    /// the same year the town stays habitual, as a place one is often at may be a second home, and
-    /// none of them is found; „Bist du hier öfter?“ does not ask either, as it asks only about
-    /// time away. The limit Z193 keeps (docs/KNOWN_LIMITATIONS.md).
-    @Test(arguments: [(3, 3), (4, 0)])
-    func holidaysInOneTownAreTripsUpToThreeArrivalsAYear(holidays count: Int, trips expected: Int) {
+    /// However often the user comes back to the town of their holidays within a year, every
+    /// holiday there is a trip (Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“). Until
+    /// Z207 the town stayed habitual from the fourth arrival on, as it might be a second home, and
+    /// none of its holidays was found, without a question. Now „Bist du hier öfter?“ asks about the
+    /// town from the fourth arrival on, and only the answer „Ja, hier bin ich öfter“ makes the
+    /// stays there no trips. Red before Z207 from four holidays on.
+    @Test(arguments: [3, 4, 5, 8])
+    func everyHolidayInOneTownIsATripAndFromTheFourthAlbumistAsks(holidays count: Int) {
         var lib = LibraryBuilder()
         let holidays = Array([("2025-02-08", "2025-02-16"), ("2025-05-10", "2025-05-18"), ("2025-08-09", "2025-08-17"),
-                              ("2025-11-08", "2025-11-16")].prefix(count))
+                              ("2025-11-08", "2025-11-16"), ("2025-01-11", "2025-01-19"), ("2025-04-12", "2025-04-20"),
+                              ("2025-07-12", "2025-07-20"), ("2025-10-11", "2025-10-19")].prefix(count))
         lib.daily(from: "2024-06-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 3, everyNthDay: 5, hour: 18, skipping: holidays)
         for holiday in holidays { lib.daily(from: holiday.0, to: holiday.1, at: Places.paris, perDay: 20, hour: 9) }
-        let trips = detector.detect(in: lib.assets).filter { $0.kind == .vacation }
-        #expect(trips.count == expected, "\(trips.map(\.start))")
+        let analysis = detector.analyse(in: lib.assets)
+        #expect(analysis.trips.filter { $0.kind == .vacation }.count == count, "\(analysis.trips.map(\.start))")
+        #expect(tripsByTown(analysis) == ["Paris": count])
+        #expect(asked(analysis) == (count >= 4 ? ["Paris": count] : [:]))
+        #expect(detector.detect(in: lib.assets, places: oftenHere(Places.paris)).isEmpty)
     }
 
     /// Moved from Hamburg to Munich in July 2024; in Munich photos on two days every 24 days, one
@@ -86,32 +109,51 @@ struct TripShortStaysAwayTests {
     }
 
     /// At home in Munich six photo days every 30 days, three days with photos in Hamburg every 30
-    /// days in between: both places hold a quarter of the photo days and stay habitual, as before.
-    /// A place the user is at every month is no place of holidays (second check round 2, Z193).
-    @Test func twoPlacesVisitedEveryMonthStayHabitual() throws {
+    /// days in between. Until Z207 a place the user is at every month stayed habitual without a
+    /// question (second check round 2, Z193). Now the days in Hamburg are trips, Albumist asks
+    /// about Hamburg, and the answer „Ja, hier bin ich öfter“ makes them no trips; Munich stays
+    /// home throughout (E30-53). The suggestions put such short trips into the album of the town
+    /// (E30-50), which asks the same question.
+    @Test func aPlaceVisitedEveryMonthIsAskedAboutAndTheAnswerEndsItsTrips() throws {
         var lib = LibraryBuilder()
         lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 6, at: Places.munich, perDay: 3)
         lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 5)
         let analysis = detector.analyse(in: lib.assets)
-        let home = try #require(analysis.detectedHome)
-        #expect(name(home.center) == "München")
-        #expect(analysis.trips.isEmpty, "\(analysis.trips.map { name($0.centroid) })")
+        #expect(name(try #require(analysis.detectedHome).center) == "München")
+        #expect(tripsByTown(analysis) == ["Hamburg": analysis.trips.count] && analysis.trips.count >= 30)
+        #expect(asked(analysis) == ["Hamburg": analysis.trips.count])
+        let answered = detector.analyse(in: lib.assets, places: oftenHere(Places.hamburg))
+        #expect(answered.trips.isEmpty, "\(answered.trips.map { name($0.centroid) })")
+        #expect(name(try #require(answered.detectedHome).center) == "München")
     }
 
     /// At home in Munich two photo days every 30 days, three days in Hamburg in between (more
-    /// photo days than home): the days at home are no trips, every photo is at home, as before.
-    @Test func aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsNoTrip() {
+    /// photo days than Munich). The photos cannot tell which of the two is home: until Z207 both
+    /// stayed habitual and every photo was at home. Now Hamburg, with more photo days, is home, the
+    /// days in Munich are trips, and Albumist asks about Munich; the answer „Ja, hier bin ich öfter“
+    /// makes them no trips (E30-53). Saying in „Dein Zuhause“ that Munich is home turns it round:
+    /// then the days in Hamburg are the trips Albumist asks about.
+    @Test func aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout() throws {
         var lib = LibraryBuilder()
         lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 2, at: Places.munich, perDay: 3)
         lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 8)
         let analysis = detector.analyse(in: lib.assets)
-        #expect(!analysis.trips.contains { name($0.centroid) == "München" }, "\(analysis.trips.count) trips")
-        #expect(analysis.atHome.count == lib.assets.count)
+        #expect(name(try #require(analysis.detectedHome).center) == "Hamburg")
+        #expect(tripsByTown(analysis) == ["München": analysis.trips.count] && analysis.trips.count >= 30)
+        #expect(asked(analysis) == ["München": analysis.trips.count])
+        #expect(detector.detect(in: lib.assets, places: oftenHere(Places.munich)).isEmpty)
+        let munich = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil))
+        let chosen = detector.analyse(in: lib.assets, home: munich)
+        #expect(tripsByTown(chosen) == ["Hamburg": chosen.trips.count] && chosen.trips.count >= 30)
+        #expect(asked(chosen) == ["Hamburg": chosen.trips.count])
     }
 
     /// Four weeks at a site in Hamburg (two photo days a week), then a week at home in Munich (seven
-    /// photo days), for three years: the weeks at home are no trips.
-    @Test func weeksAtHomeBetweenWeeksAtWorkAreNoTrips() {
+    /// photo days), for three years. Hamburg has more photo days, so it is home and the weeks in
+    /// Munich are trips; Albumist asks about Munich, and the answer „Ja, hier bin ich öfter“ makes
+    /// them no trips. Until Z207 Munich stayed habitual and nothing was asked (E30-53, the price
+    /// of never hiding holidays: docs/KNOWN_LIMITATIONS.md).
+    @Test func weeksAtHomeBetweenWeeksAtWorkAreAskedAbout() throws {
         var lib = LibraryBuilder()
         var start = LifePatterns.day("2023-01-02")
         while start <= LifePatterns.day("2025-12-01") {
@@ -127,7 +169,10 @@ struct TripShortStaysAwayTests {
             start = LifePatterns.day(first, plus: 35)
         }
         let analysis = detector.analyse(in: lib.assets)
-        #expect(!analysis.trips.contains { name($0.centroid) == "München" }, "\(analysis.trips.count) trips")
+        #expect(name(try #require(analysis.detectedHome).center) == "Hamburg")
+        #expect(tripsByTown(analysis) == ["München": analysis.trips.count] && analysis.trips.count >= 30)
+        #expect(asked(analysis) == ["München": analysis.trips.count])
+        #expect(detector.detect(in: lib.assets, places: oftenHere(Places.munich)).isEmpty)
     }
 }
 

@@ -21,6 +21,14 @@ private Kopie außerhalb des iPhones liegen (Projektlaufwerk, privates Repo); Cl
 Nie in öffentlichen Repos, Läufen, Logs, Bildschirmfotos oder Artefakten; niemand sichtet sie von Hand, Programme lesen nur,
 was der Test braucht. Für die App selbst gilt der erste Satz unverändert.
 
+Sicherheit und Datenschutz bremsen Infrastruktur und Tests nicht (Fuchs 15.12.2026, E30-54: „Es muss laufen und es
+sollten nicht ständig Sicherheits oder Datenschutz Gründe dazwischen stehen. Das kann ganz am Ende auch nochmal geprüft
+werden. Solange die App nicht im AppStore ist ist es erstmal egal.“): Bedenken zu Sicherheit und Datenschutz halten
+Infrastruktur, Tests, Bau-Strecke und die Arbeit mit ChatGPT nicht auf. Sie kommen als Befund mit dem Vermerk „vor dem
+App Store prüfen“ auf die Befunde-Liste und werden vor der Einreichung geprüft. Unverändert gelten der Schutz der Fotos
+oben (mit der Ausnahme E30-44), alles, was die App selbst mit Fotos und Daten tut (Stufe A „Datenschutz und
+Datenspeicher“), und: keine Schlüssel oder Passwörter in öffentlichen Repos, Läufen oder Logs.
+
 ## Nie
 
 - Gegen den Schutz der Fotos verstoßen.

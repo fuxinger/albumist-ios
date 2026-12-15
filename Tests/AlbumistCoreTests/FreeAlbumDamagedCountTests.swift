@@ -107,6 +107,25 @@ struct FreeAlbumDamagedCountTests {
         #expect(ledger.remaining(limit: Self.limit, reserved: [AlbumistID("p9"): 5]) == 0)
     }
 
+    /// BEFUNDE Z213: the rule for the largest number, at its edges. `Int.max` stored, or counts that add up to exactly
+    /// `Int.max` (also with the albums), cannot be the app's: damaged, like a true overflow. One below is not, and neither
+    /// is a large count a paid user can reach. The numbers the app counts with stay as they were.
+    @Test func theRuleForTheLargestNumberAtItsEdges() {
+        #expect(FreeAlbumLedger(legacyUsed: Int.max).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 2, "b": 2]).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max, "b": 1]).looksDamaged)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 1], albums: ["x": ["p"]]).looksDamaged)
+
+        #expect(!FreeAlbumLedger(legacyUsed: Int.max - 1).looksDamaged)
+        #expect(!FreeAlbumLedger(byPlan: ["a": Int.max - 3, "b": 2]).looksDamaged)
+        #expect(!FreeAlbumLedger(byPlan: ["a": Int.max - 2], albums: ["x": ["p"]]).looksDamaged)
+        #expect(!FreeAlbumLedger(startingWithUsed: 1_000_000).looksDamaged)
+
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 2, "b": 2]).used == Int.max)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 3, "b": 2]).used == Int.max - 1)
+        #expect(FreeAlbumLedger(byPlan: ["a": Int.max - 2, "b": 2]).remaining(limit: Self.limit) == 0)
+    }
+
     /// BEFUNDE Z198: `used` shows a damaged count as 0 or as `Int.max`, like any other number, so the diagnostic report
     /// names it (`looksDamaged`, `Purchases.diagnosticLine`): a count below 0 or counts adding up to `Int.max`, in any
     /// part of the count the app uses. The counts the app writes (counted, given back, a set start) never look damaged.

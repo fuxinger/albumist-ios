@@ -3929,11 +3929,22 @@ final class AppModel {
         await run(undoPlan)
         // What the undo left because Albumist cannot prove it was its own (an album found by its
         // name after an interruption, photos in the user's own album) is said, not left to be
-        // found in Photos (review P2-01).
-        if let finished = execution.finished, finished.id == undoPlan.id, finished.status == .completed {
-            let remainder = Self.remainderMessage(UndoRemainder(plan: executed, current: inventory), inHistory: false)
-            if let said = Self.joined(remainder, Self.keptMessage(undoPlan.notes, inventory: inventory)) { message = said }
+        // found in Photos (review P2-01), and so is what it kept for the user's photos (Z208).
+        if let finished = execution.finished, finished.id == undoPlan.id, finished.status == .completed,
+           let said = Self.undoEndMessage(executed: executed, finished: finished, inventory: inventory) {
+            message = said
         }
+    }
+
+    /// What the app says once "Rückgängig machen" for `executed` completed (`finished`): what stays
+    /// because Albumist cannot prove it was its own (review P2-01), what the undo kept on purpose
+    /// for the user's photos, each album and folder by name and why (Z208; before, only "Alles
+    /// rückgängig machen" named it, Fable round 1 on Z204, B1), and the photos another change of
+    /// the user's still wants (review P2-09). Nil when nothing stays.
+    static func undoEndMessage(executed: ChangePlan, finished: ChangePlan, inventory: CollectionInventory) -> AppMessage? {
+        let kept = InterruptedPlanUndo.keptOnPurpose(by: finished, current: inventory)
+        let remainder = remainderMessage(UndoRemainder(plan: executed, current: inventory), kept: kept, inHistory: false)
+        return joined(remainder, keptMessage(finished.notes, inventory: inventory))
     }
 
     /// Both messages of an undo in one, the remainder's title first. Nil when neither applies.
@@ -3995,18 +4006,14 @@ final class AppModel {
     static func remainderMessage(_ remainder: UndoRemainder, kept: [InterruptedPlanUndo.Kept] = [], inHistory: Bool) -> AppMessage? {
         guard !remainder.isEmpty || !kept.isEmpty else { return nil }
         func name(_ path: [String], _ title: String) -> String { (path + [title]).joined(separator: " › ") }
-        func stays(_ c: UndoRemainder.Collection) -> String {
-            let n = name(c.folderPath, c.title)
-            return c.isFolder ? String(localized: "Der Ordner „\(n)“ bleibt in Fotos.") : String(localized: "Das Album „\(n)“ bleibt in Fotos.")
-        }
         var lines = [String(localized: "Albumist hat rückgängig gemacht, was sicher von Albumist war.")]
-        lines += remainder.collections.map(stays)
+        lines += remainder.collections.map(ReceiptText.stays)
         for p in remainder.photos {
             lines.append(String(localized: "\(p.assets.count) Fotos bleiben im Album „\(name(p.folderPath, p.title))“."))
         }
         let unsure = String(localized: "Albumist kann nicht sicher sagen, ob das von Albumist ist oder von dir, und lässt es deshalb, wie es ist. Sieh in Fotos nach, ob du es behalten möchtest.")
         if !remainder.isEmpty { lines.append(unsure) }
-        lines += kept.map { stays($0.collection) }
+        lines += kept.map { ReceiptText.stays($0.collection) }
         lines += StepProblemText.texts(kept.map(\.reason))
         if inHistory { lines.append(String(localized: "Der Vorgang bleibt unter Alben › Verlauf und Rückgängig.")) }
         return AppMessage(title: String(localized: "Etwas bleibt in Fotos"), text: lines.joined(separator: "\n"))

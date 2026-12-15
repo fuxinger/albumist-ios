@@ -31,11 +31,15 @@ public struct PlanReceipt: Hashable, Sendable {
         public var removed: Int
         /// Planned photos that were no longer in the library.
         public var unavailable: Int
-        /// A step for this album failed or was skipped.
+        /// A step for this album failed, or was skipped for another reason than to protect the
+        /// user's photos (`kept`).
         public var failed: Bool
         /// A step for this album may or may not have happened (the library did not confirm it).
         public var unconfirmed: Bool
         public var coverAssetID: AssetID?
+        /// The album or folder was to go and stays on purpose (Z208, `keptSteps`): it holds photos
+        /// the user added meanwhile (only Albumist's photos left it), or such an album lies in it.
+        public var kept = false
     }
 
     public var planID: AlbumistID
@@ -58,6 +62,16 @@ public struct PlanReceipt: Hashable, Sendable {
     public var failedSteps = 0
     /// Steps the user chose to leave undone ("So lassen"); not counted as failed.
     public var leftSteps = 0
+    /// Deletions skipped on purpose to protect the user's photos (Z204, Z208): an album that holds
+    /// photos the user added while iOS asked about deleting it (only Albumist's photos left it),
+    /// and the folders around it. Neither failed nor open: a retry would find the same, so none is
+    /// offered (`StepState.canBeRetried`). Before, they counted as failed, and an undo that kept
+    /// such an album said "Teilweise rückgängig gemacht" with nothing left to do.
+    public var keptSteps = 0
+    /// What those steps kept, in plan order: names as when the plan ran.
+    public var keptCollections: [UndoRemainder.Collection] = []
+    /// Distinct reasons of those steps (the app words them, `StepProblemText`).
+    public var keptReasons: [String] = []
     /// There is no operation that deletes, edits or copies an original (`PlannedOperation`),
     /// so these are zero by construction, not by counting.
     public let originalsDeleted = 0
@@ -67,7 +81,7 @@ public struct PlanReceipt: Hashable, Sendable {
     public var createdFolders: [String]
     /// The same folders, as "Neue Ordner" names them (`ChangePlan.newFolderGroups`).
     public var newFolders: [NewFolderGroup]
-    /// Distinct reasons of failed or skipped steps.
+    /// Distinct reasons of failed or skipped steps, without those kept on purpose (`keptReasons`).
     public var problems: [String]
     /// Steps whose outcome the library did not confirm.
     public var unconfirmedSteps: Int
@@ -90,6 +104,8 @@ public struct PlanReceipt: Hashable, Sendable {
         var order: [String] = []
         var lines: [String: Album] = [:]
         var problems: [String] = []
+        var kept: [UndoRemainder.Collection] = []
+        var keptReasons: [String] = []
         var addedPhotos = Set<AssetID>()
         var extended = Set<CollectionID>()
 
@@ -129,10 +145,15 @@ public struct PlanReceipt: Hashable, Sendable {
         for step in plan.steps {
             let succeeded: Bool = if case .succeeded = step.state { true } else { false }
             let failed: Bool
+            let keptReason = step.keptOnPurposeReason
             switch step.state {
             case .skipped(StepState.leftByUserReason):
                 failed = true
                 leftSteps += 1
+            case .skipped(let reason) where keptReason != nil:
+                failed = false
+                keptSteps += 1
+                if !keptReasons.contains(reason) { keptReasons.append(reason) }
             case .failed(let reason), .skipped(let reason):
                 failed = true
                 failedSteps += 1
@@ -202,14 +223,20 @@ public struct PlanReceipt: Hashable, Sendable {
                 lines[album.id] = album
 
             case let .deleteCollection(id, title):
-                guard succeeded || failed || unconfirmed else { continue }
+                guard succeeded || failed || unconfirmed || keptReason != nil else { continue }
                 var album = line(PlanCovers.key(of: .existing(id)), title: title, folder: [], change: .deleted)
                 if done {
                     album.change = .deleted
                     containersDeleted += 1
                 }
+                if let keptReason {
+                    // A folder by the album list; one the user deleted since by its reason.
+                    let isFolder = inventory[id].map { $0.kind == .folder } ?? (keptReason == StepState.folderNotEmptyReason)
+                    kept.append(UndoRemainder.Collection(id: id, title: title, folderPath: existingFolder(id), isFolder: isFolder))
+                }
                 album.failed = album.failed || failed
                 album.unconfirmed = album.unconfirmed || unconfirmed
+                album.kept = album.kept || keptReason != nil
                 lines[album.id] = album
 
             case .renameCollection:
@@ -224,12 +251,64 @@ public struct PlanReceipt: Hashable, Sendable {
         createdFolders = created
         newFolders = plan.newFolderGroups(made: createdKeys)
         self.problems = problems
+        keptCollections = kept
+        self.keptReasons = keptReasons
+    }
+
+    /// Nothing is open: every step was done and confirmed, except what was kept on purpose
+    /// (`keptSteps`). Nothing is left to try again or to take back again.
+    public var isSettled: Bool {
+        failedSteps == 0 && leftSteps == 0 && unconfirmedSteps == 0 && unavailablePhotos == 0 && problems.isEmpty
     }
 
     /// Whether everything the plan set out to do was done and confirmed. Photos that were no
     /// longer in the library were not sorted in, so such a plan is not complete (audit 2, 7.1).
+    /// Neither is one that kept an album on purpose (Z208): it is settled, and its receipt never
+    /// says "vollständig".
     public var isComplete: Bool {
-        failedSteps == 0 && leftSteps == 0 && unconfirmedSteps == 0 && unavailablePhotos == 0 && problems.isEmpty
+        isSettled && keptSteps == 0
+    }
+}
+
+extension PlanReceipt {
+    /// How a plan ended, which names its receipt (Z208).
+    public enum Ending: Sendable, Equatable {
+        /// Everything done and confirmed: "Vollständig …".
+        case complete
+        /// Done and confirmed except what was kept on purpose to protect the user's photos
+        /// (`keptSteps`): nothing is open, and not everything is as planned either.
+        case keptOnPurpose
+        /// Something failed, was left undone, is unconfirmed or missed photos: "Teilweise …".
+        case partly
+    }
+
+    public var ending: Ending {
+        guard isSettled else { return .partly }
+        return keptSteps > 0 ? .keptOnPurpose : .complete
+    }
+
+    /// The albums among `keptCollections`, without the folders around them: what the state counts.
+    public var keptAlbums: Int {
+        keptCollections.count { !$0.isFolder }
+    }
+
+    /// What the undos of a plan (`undos`, any order) kept on purpose, each album or folder once,
+    /// in the order of the first undo that kept it.
+    public static func kept(by undos: [PlanReceipt]) -> [UndoRemainder.Collection] {
+        var seen = Set<CollectionID>()
+        return undos.sorted { $0.startedAt < $1.startedAt }.flatMap(\.keptCollections).filter { seen.insert($0.id).inserted }
+    }
+}
+
+extension PlanStep {
+    /// The reason of a deletion skipped on purpose (`ChangeExecutor.deleteBatch`, Z204): an album
+    /// that holds the user's own photos now (only Albumist's photos left it), or a folder around
+    /// one. Nil for every other step, also for a deletion the user left undone ("So lassen"),
+    /// which counts as left. The same steps as `InterruptedPlanUndo.keptSteps` of a finished undo.
+    var keptOnPurposeReason: String? {
+        guard case .deleteCollection = operation, case .skipped(let reason) = state,
+              reason != StepState.leftByUserReason else { return nil }
+        return reason
     }
 }
 

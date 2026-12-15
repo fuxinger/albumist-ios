@@ -26,4 +26,18 @@ struct ReceiptAlbumRowTests {
         #expect(row.contains(signed), "photos added to an album that was there lost their \"+\"")
         #expect(row.contains(#"Text("−\(album.removed) \(album.removed.formatted()) Fotos")"#))
     }
+
+    /// An album that was to go and stays for the user's photos says "Behalten", never "Entfernt"
+    /// (BEFUNDE Z208, ChatGPT's reference: kept on purpose is no removal and no failure). The
+    /// badge asks first; every other album keeps the badge of what the plan did.
+    @Test func anAlbumKeptForTheUsersPhotosSaysKept() throws {
+        let row = try Self.row()
+        let badge = try #require(AppSource.body(of: "private var badge: some View", in: row), "no badge")
+        let squeezed = badge.filter { !$0.isWhitespace }
+        #expect(squeezed.hasPrefix(#"{ifalbum.kept{"#), "the badge does not ask first whether the album was kept")
+        #expect(squeezed.contains(#"Text("Behalten")"#))
+        #expect(squeezed.contains("}else{changeBadge}"))
+        let change = try #require(AppSource.body(of: "private var changeBadge: some View", in: row), "no changeBadge")
+        #expect(change.contains(#"Text("Entfernt")"#) && !change.contains(#"Text("Behalten")"#))
+    }
 }

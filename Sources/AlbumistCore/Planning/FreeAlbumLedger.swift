@@ -75,6 +75,10 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// alone looks like any other; the diagnostic report names it. The counts the app writes are never damaged. The app
     /// asks the count it uses, both copies put together (`merged`): an older total below 0 in one copy is already
     /// repaired there (the larger one counts) and is not named.
+    /// The rule for `Int.max` (BEFUNDE Z213): Albumist counts only albums it made, and no library holds anywhere near
+    /// `Int.max` of them, so a stored `Int.max`, or counts that add up to exactly that, cannot be the app's. They are
+    /// damaged like a true overflow, which `total` cannot tell from them (it stops at `Int.max`). A large count below
+    /// that is not (paid use can pass the 10 free albums). `docs/KNOWN_LIMITATIONS.md`, "Kostenlose Filme und Alben".
     public var looksDamaged: Bool {
         let stored = [legacyUsed] + byPlan.values + legacyReturned.values
         return stored.contains { $0 < 0 } || Self.total(stored) == Int.max || used == Int.max

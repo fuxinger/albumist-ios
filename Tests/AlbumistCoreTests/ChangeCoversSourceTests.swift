@@ -155,7 +155,9 @@ struct ChangeCoversSourceTests {
         #expect(row.hasSuffix(".padding(.vertical,Theme.Spacing.xs).accessibilityElement(children:.combine)}"))
         let cover = Self.squeezed(try Self.body(["private struct ReceiptAlbumRow", "private var coverView"], in: Self.receipt))
         #expect(cover.contains("ifalbum.added>0{AlbumRowCover(ids:cover?.ids??[],hidesPreview:cover?.hidden??false,placeholderSymbol:cover==nil?nil:\"rectangle.stack\")}"))
-        #expect(cover.contains("else{AlbumRowCover(ids:[],placeholderSymbol:album.change==.deleted?\"rectangle.stack.badge.minus\":\"rectangle.stack\")}"))
+        // An album kept for the user's photos keeps its own symbol, not the one of a removed album (Z208).
+        #expect(cover.contains("else{AlbumRowCover(ids:[],placeholderSymbol:album.change==.deleted&&!album.kept"
+                               + "?\"rectangle.stack.badge.minus\":\"rectangle.stack\")}"))
         // Not the small picture of before.
         let whole = try Self.body(["private struct ReceiptAlbumRow"], in: Self.receipt)
         #expect(!whole.contains("CoverThumbnail(") && !whole.contains("= 44"))

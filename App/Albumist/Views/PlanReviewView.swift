@@ -772,7 +772,7 @@ private struct ExecutionAnnouncements: ViewModifier {
                 // Counted as the result card counts (`ResultCard`): the receipt's numbers.
                 let receipt = PlanReceipt(plan: plan, inventory: model.inventory)
                 let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
-                var spoken = AttributedString(ResultText.spoken(headline, failed: receipt.failedSteps))
+                var spoken = AttributedString(ResultText.spoken(headline, failed: receipt.failedSteps, kept: ResultText.kept(receipt)))
                 spoken.accessibilitySpeechAnnouncementPriority = .high
                 AccessibilityNotification.Announcement(spoken).post()
             }
@@ -899,6 +899,10 @@ struct ResultCard: View {
             ResultLead(headline: headline, partly: failed > 0)
             if failed > 0 {
                 note(ResultText.failed(failed, kind: headline.kind))
+            }
+            // An album that stays for the user's photos, and the folders around it (Z208): named, not a failure.
+            if let kept = ResultText.kept(receipt) {
+                note(kept)
             }
             if receipt.unavailablePhotos > 0 && headline.kind == .created {
                 note(String(localized: "\(receipt.unavailablePhotos) \(receipt.unavailablePhotos.formatted()) Fotos waren nicht mehr in deiner Mediathek und wurden nicht einsortiert."))
@@ -1045,9 +1049,17 @@ enum ResultText {
     }
 
     /// The result as VoiceOver says it when it shows (senior review 4, V-03): the same words as
-    /// the screen (`ResultLead`, the note on steps that did not happen), in the same order.
-    static func spoken(_ headline: ResultHeadline, failed: Int) -> String {
-        ResultAnnouncement.sentence(ResultAnnouncement.phrases(headline, failedSteps: failed).map(words))
+    /// the screen (`ResultLead`, the note on steps that did not happen, the one on what was kept),
+    /// in the same order.
+    static func spoken(_ headline: ResultHeadline, failed: Int, kept: String? = nil) -> String {
+        ResultAnnouncement.sentence(ResultAnnouncement.phrases(headline, failedSteps: failed).map(words) + [kept].compactMap { $0 })
+    }
+
+    /// What a run kept on purpose for the user's photos (Z208): each album and folder by name, then
+    /// why, as the receipt says it. Nil when it kept nothing.
+    static func kept(_ receipt: PlanReceipt) -> String? {
+        let lines = ReceiptText.keptLines(receipt.keptCollections, reasons: receipt.keptReasons)
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 
     /// One phrase of `spoken`, in the result's own words.

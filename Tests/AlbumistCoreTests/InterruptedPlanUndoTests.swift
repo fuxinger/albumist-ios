@@ -229,6 +229,21 @@ struct InterruptedPlanUndoTests {
         case resultsNotStored
         /// The app ends while the undo runs.
         case cutOff
+        /// A photo of the user's comes into "Paris" while iOS asks: the undo completes, but
+        /// "Paris" (now with that photo) and its folder stay on purpose (Z204, Fable B1).
+        case photoCameInWhileIOSAsks
+    }
+
+    /// The library the undo runs on: for `photoCameInWhileIOSAsks`, one where a photo of the
+    /// user's comes into "Paris" while iOS asks about deleting.
+    static func photos(for ending: UndoEnding, _ library: InMemoryPhotoLibrary) async -> any PhotoLibraryWriting {
+        guard ending == .photoCameInWhileIOSAsks,
+              let paris = try? await library.currentInventory().albums.first(where: { $0.title == "Paris" })?.id else { return library }
+        return UndoHardeningTests.HookedLibrary(inner: library) { inv in
+            guard var album = inv[paris] else { return }
+            album.assetIDs.insert("a-299")
+            inv.upsert(album)
+        }
     }
 
     /// "Rückgängig" on the interrupted plan, in the app's order: the plan as kept and its undo
@@ -238,6 +253,9 @@ struct InterruptedPlanUndoTests {
     /// the undo was written only when it started, so an app ending in between lost the tap.
     /// What the journal holds afterwards is what the receipt reads: "Rest rückgängig machen"
     /// only after an undo that ran in part, "Rückgängig machen" after one that never started.
+    /// An undo that kept an album for the user's photo keeps the plan in the history too, as
+    /// undone, and names what stays (Fable round 1 on Z204, B1): before, the plan was cancelled
+    /// and its suggestions selected again without a word, while "Paris" and "Reisen" stayed.
     @Test(arguments: UndoEnding.allCases)
     func rueckgaengigOnAnInterruptedPlan(ending: UndoEnding) async throws {
         let library = library()
@@ -258,7 +276,8 @@ struct InterruptedPlanUndoTests {
             let store: any ChangePlanStoring = ending == .cutOff
                 ? EndingJournal(journal) { $0.steps.contains { if case .succeeded = $0.state { true } else { false } } }
                 : journal
-            _ = try? await ChangeExecutor(library: library, store: store).execute(undo)
+            let photos = await Self.photos(for: ending, library)
+            _ = try? await ChangeExecutor(library: photos, store: store).execute(undo)
         })
 
         let log = await journal.log
@@ -299,6 +318,22 @@ struct InterruptedPlanUndoTests {
             #expect(outcome == .undoInterrupted)
             // Offered to continue or keep, like any plan that was cut off.
             #expect(undoNow.status == .running)
+        case .photoCameInWhileIOSAsks:
+            // Complete (nothing to retry), but something stays: the plan stays in the history,
+            // and the app names the album with the user's photo and its folder.
+            #expect(outcome == .leftUnclear)
+            #expect(undoNow.status == .completed)
+            #expect(!way.cancelsPlan(after: undoNow))
+            #expect(left == ["Paris", "Sommer"])
+            #expect(inventory.albums.first { $0.title == "Paris" }?.assetIDs == ["a-299"])
+            #expect(inventory.folders.map(\.title) == ["Reisen"])
+            let named = InterruptedPlanUndo.keptOnPurpose(by: undoNow, current: inventory)
+            #expect(named.map(\.collection.title) == ["Paris", "Reisen"])
+            #expect(named.map(\.collection.folderPath) == [["Reisen"], []])
+            #expect(named.map(\.collection.isFolder) == [false, true])
+            #expect(named.map(\.reason) == ["kept: the album holds photos added meanwhile; only Albumist's photos were taken out",
+                                             "folder is not empty"])
+            #expect(InterruptedPlanUndo.keptOnPurpose(by: nil, current: inventory).isEmpty)
         }
         // Only a completed undo cancels the plan, and only then the selection comes back.
         #expect(kept.status == (ending == .completed ? .cancelled : .completedWithErrors))

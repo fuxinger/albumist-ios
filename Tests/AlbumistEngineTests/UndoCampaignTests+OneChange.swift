@@ -77,7 +77,10 @@ extension UndoCampaignTests {
             outcome.steps = undo.steps.count
             let undone = try await ChangeExecutor(library: run.library, store: run.store).execute(undo)
             outcome.status = undone.status
-            #expect(taking.cancelsPlan(after: undone) == (undone.status == .completed && outcome.remainder.isEmpty), Comment(rawValue: run.note))
+            // Rule 6: the plan leaves the history only when nothing of it stays in Photos.
+            let keptSome = undone.steps.contains { if case .deleteCollection = $0.operation, case .skipped = $0.state { true } else { false } }
+            #expect(taking.cancelsPlan(after: undone) == (undone.status == .completed && outcome.remainder.isEmpty && !keptSome),
+                    Comment(rawValue: run.note))
         }
         outcome.remainder = UndoRemainder(plan: taking.kept, current: try await run.library.currentInventory())
         return outcome
@@ -97,16 +100,10 @@ extension UndoCampaignTests {
         outcome.steps = undo.steps.count
         outcome.status = undone.status
         outcome.lines = undone.steps.map { "  \($0.operation) → \($0.state)" }
-        let failedFolders = undone.steps.compactMap { step -> CollectionID? in
+        outcome.failedFolders = undone.steps.compactMap { step -> CollectionID? in
             guard case .deleteCollection(let id, _) = step.operation, case .failed(let reason) = step.state,
                   reason == "folder is not empty" else { return nil }
             return id
-        }
-        outcome.failedFolders = failedFolders
-        outcome.allFailedAreFolders = undone.steps.allSatisfy { step in
-            guard case .failed = step.state else { return true }
-            if case .deleteCollection(let id, _) = step.operation { return failedFolders.contains(id) }
-            return false
         }
         outcome.remainder = UndoRemainder(plan: executed, current: try await run.library.currentInventory())
         let kept = undone.notes.filter { if case .keptForOtherPlans = $0 { true } else { false } }
@@ -194,23 +191,12 @@ extension UndoCampaignTests {
         if run.mode != .interruptedApply {
             #expect(outcome.remainder.isEmpty, "remainder after an undo of a change that was not cut off. \(detail)")
         }
+        // Rule 5 the other way round: nothing left, yet not completed (the user would be asked to tap again for nothing;
+        // K6-2, Z204: a folder kept on purpose counted as failed).
         if found.unexplained.isEmpty, let status = outcome.status, status != .completed {
-            nothingLeftYetNotCompleted(run, outcome, want: want, status: status, detail: detail)
+            Issue.record("undo ended \(status) with nothing left; folders failed as not empty: \(outcome.failedFolders). \(detail)")
         }
         return found
-    }
-
-    /// Rule 5 the other way round: nothing left, yet not completed (the user is asked to tap again for nothing).
-    static func nothingLeftYetNotCompleted(_ run: Scenario, _ outcome: UndoOutcome, want: Expected, status: PlanStatus, detail: String) {
-        let lateEditDone = run.model.edits.contains { $0.hasPrefix("late in") }
-        let folders = outcome.failedFolders
-        if lateEditDone, outcome.allFailedAreFolders, !folders.isEmpty, folders.allSatisfy({ want.present[$0] != nil }) {
-            withKnownIssue("K6-2: a folder that stays on purpose (it holds an album kept for the user's photo) counts as failed") {
-                Issue.record("undo ended \(status) with nothing left: \(folders). \(detail)")
-            }
-        } else {
-            Issue.record("undo ended \(status) with nothing left. \(detail)")
-        }
     }
 
     /// Albums and folders the cut-off change made whose id its journal lacks.

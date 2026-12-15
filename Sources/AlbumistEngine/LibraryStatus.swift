@@ -429,6 +429,10 @@ public struct DerivedLibraryStatus: Sendable {
     public var photos = 0
     public var analyzed = 0
     public var unreadable = 0
+    /// Of `analyzed`, the photos whose utility check failed and that no later look answered
+    /// (`ContentAnalysis.utilityCheckFailed`, Z200): they count as not looked at for previews and
+    /// covers. For the diagnostic report: the run's own count says nothing once a later run ran.
+    public var utilityUnknown = 0
     /// Of them, photos analysed before "Themen" or "Dokumente" was turned on that wait for their
     /// labels ("Für die neuen Bereiche fehlen noch 120 Fotos."): the analysed count stays as it
     /// is (no number goes back), and "Alle 5.683 Fotos analysiert" alone no longer reads as done
@@ -463,9 +467,11 @@ public struct DerivedLibraryStatus: Sendable {
         // Photos that could not be read yet (failed attempts) do not count as looked at.
         var analyzed = Set<AssetID>()
         var unreadable = Set<AssetID>()
+        var utilityUnknown = Set<AssetID>()
         analyzed.reserveCapacity(contents.count)
         for (id, content) in contents {
             if content.failedAttempts == nil { analyzed.insert(id) } else { unreadable.insert(id) }
+            if content.failedAttempts == nil && content.utilityCheckFailed == true { utilityUnknown.insert(id) }
         }
         // Photos Albumist put into albums count as sorted in the area of their suggestion,
         // also once that suggestion is no longer shown.
@@ -489,6 +495,7 @@ public struct DerivedLibraryStatus: Sendable {
             result.photos = facts.count
             result.analyzed = analyzed.count
             result.unreadable = unreadable.count
+            result.utilityUnknown = utilityUnknown.count
         } else {
             let scoped = Set(facts.lazy.filter { scope.includes($0, calendar: calendar) }.map(\.id))
             scopedIDs = scoped
@@ -498,6 +505,7 @@ public struct DerivedLibraryStatus: Sendable {
             result.photos = scoped.count
             result.analyzed = analyzed.intersection(scoped).count
             result.unreadable = unreadable.intersection(scoped).count
+            result.utilityUnknown = utilityUnknown.intersection(scoped).count
         }
         // Over the set from the store (empty once the labels are caught up), not over every
         // photo; of the analysed photos only (one not readable yet is said as such).

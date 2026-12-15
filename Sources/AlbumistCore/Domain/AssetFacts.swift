@@ -32,9 +32,10 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// (`ContentAnalysis.isDocumentLike`): a poor preview or cover (`PreviewRank`).
     public var looksLikeDocument: Bool
     /// The image analysis has looked at it (`FactsAssembler`: a content result that is not a
-    /// failed read). Until then nothing says whether it is a card: it ranks below every analysed
-    /// ordinary photo for previews and covers (`PreviewRank.unknown`) and is never the photo of
-    /// the shared atlas image. `false` unless stated: only the analysis says it.
+    /// failed read, and not a look whose utility check failed, Z200; a result stored before that
+    /// was kept counts as looked at). Until then nothing says whether it is a card: it ranks
+    /// below every analysed ordinary photo for previews and covers (`PreviewRank.unknown`) and is
+    /// never the photo of the shared atlas image. `false` unless stated: only the analysis says it.
     public var contentKnown: Bool
     /// It has a location, but no country can be found for it (review P1-09): the lookup
     /// answered "nothing here" (open sea), or the country needs the online lookup the user

@@ -310,16 +310,18 @@ final class Purchases {
     // MARK: Diagnosis report
 
     /// The diagnosis report's line (E30-21): whether the purchase is read and bought, the free films used on this iPhone
-    /// and in all, whether this iPhone's mark was read, and the free albums used. Numbers only: no trip, album or mark.
+    /// and in all, whether this iPhone's mark was read, and the free albums used, with a word when their stored count is
+    /// damaged (BEFUNDE Z198, `FreeAlbumLedger.looksDamaged`). Numbers only: no trip, album or mark.
     var diagnosticLine: String {
         let state = switch purchaseState {
         case .unknown: "not read"
         case .locked: "not bought"
         case .unlocked: "unlocked"
         }
+        let damaged = ledger.looksDamaged ? " (stored count damaged)" : ""
         return "purchase \(state), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit) "
             + "(slots \(films.slots.count), device mark \(device != nil ? "read" : "none")), "
-            + "free albums used \(ledger.used) of \(Self.freeAlbumLimit), stored copies readable "
+            + "free albums used \(ledger.used) of \(Self.freeAlbumLimit)\(damaged), stored copies readable "
             + "albums \(ledgerDefaultsWritable), films \(filmsDefaultsWritable)"
     }
 

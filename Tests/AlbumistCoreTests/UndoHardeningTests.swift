@@ -346,7 +346,10 @@ struct UndoHardeningTests {
         }
         #expect(state("Paris") == .skipped(reason: "kept: the album holds photos added meanwhile; only Albumist's photos were taken out"))
         #expect(state("Rom") == .failed(reason: StepState.deletionDeclinedReason))
-        #expect(state("Reisen") == .failed(reason: "folder is not empty"))
+        // "Reisen" holds "Paris", which stays on purpose: so does the folder, skipped, not failed (Z204). The undo still
+        // ends with errors because of "Rom".
+        #expect(state("Reisen") == .skipped(reason: "folder is not empty"))
+        #expect(state("Albumist") == .skipped(reason: "folder is not empty"))
         #expect(inv.albums.contains { $0.title == "Rom" })
         #expect(undone.record?.deletedAlbums.isEmpty == true)
         #expect(await library.assets == allAssets)

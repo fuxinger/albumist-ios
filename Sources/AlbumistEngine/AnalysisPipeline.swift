@@ -267,6 +267,10 @@ public actor AnalysisPipeline {
         /// Of `contentAnalyzed`: photos given up as unreadable that were read in their weekly
         /// further try (`reopenGivenUpPhotos`), not counted in `labelsAdded`.
         public var givenUpReadAgain = 0
+        /// Of `contentAnalyzed`: photos whose utility check failed in this run and is not known from
+        /// an earlier look (`ContentAnalysis.utilityCheckFailed`, Z200; diagnostic report: how often
+        /// it fails on an iPhone).
+        public var utilityCheckFailed = 0
         public var textRecognized = 0
         public var textWaitingForOriginal = 0
         /// How long reading the texts took in this run (diagnostic report: photos per minute).
@@ -1410,8 +1414,10 @@ public actor AnalysisPipeline {
                             }
                             // "Gerade angesehen" shows no screenshot, and no document, receipt or
                             // card either (second review of the build 36 fix): this result
-                            // says whether the picture is one, before any text is read.
-                            if !asset.isScreenshotLike && !result.isDocumentLike {
+                            // says whether the picture is one, before any text is read. Not when
+                            // its utility check failed: then it does not say (Z200).
+                            if result.utilityCheckFailed == true { report.utilityCheckFailed += 1 }
+                            if !asset.isScreenshotLike && !result.isDocumentLike && result.utilityCheckFailed != true {
                                 lookedAt.append(asset.id)
                                 if lookedAt.count > 3 { lookedAt.removeFirst() }
                             }

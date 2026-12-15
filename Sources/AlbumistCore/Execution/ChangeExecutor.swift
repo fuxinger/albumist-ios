@@ -864,6 +864,8 @@ public actor ChangeExecutor {
             if !keptByTheChange.isEmpty { after = await readBack(after: before, deleting: allowed.subtracting(keptByTheChange)) }
         }
         if let after {
+            // Why a folder is still there (Z204), see `foldersThatStay`.
+            let stay = Self.foldersThatStay(after: after, plan: plan, kept: Set(kept.values.map(\.album)), allowed: allowed)
             for (i, id) in targets {
                 if let k = kept[i] {
                     let stepID = plan.steps[i].id
@@ -880,11 +882,8 @@ public actor ChangeExecutor {
                 } else {
                     plan.record?.deletedAlbums[id] = nil
                     if states[i] == nil {
-                        // A folder that now holds something that was not to go stays on purpose.
-                        let holdsOther = after.collections.values.contains {
-                            $0.parentID == id && (!allowed.contains($0.id) || keptByTheChange.contains($0.id))
-                        }
-                        states[i] = .failed(reason: !allowed.contains(id) || holdsOther ? "folder is not empty" : notGone)
+                        states[i] = stay.kept.contains(id) ? .skipped(reason: "folder is not empty")
+                            : .failed(reason: !allowed.contains(id) || stay.holdingOther.contains(id) ? "folder is not empty" : notGone)
                     }
                 }
             }
@@ -920,6 +919,37 @@ public actor ChangeExecutor {
         try? await Task.sleep(for: .milliseconds(500))
         guard let second = try? await library.currentInventory(), trustworthy(second) else { return nil }
         return second
+    }
+
+    /// Why folders of a deletion are still there afterwards (Z204). `kept`: the folder holds, at
+    /// any depth, an album kept for the user's photos (`kept`, or skipped in an earlier batch). It
+    /// stays on purpose and is skipped like that album: a retry would find the same, so the undo
+    /// counts as complete (no "Rest rückgängig machen" with nothing to do, the free albums come
+    /// back at once). `holdingOther`: it holds, at any depth, an album or folder that was not to
+    /// go (the user's own, another change's, one put in meanwhile): failed, "folder is not empty",
+    /// so a retry can take it once that is out. A folder in neither stays for the deletion's own
+    /// reason (declined in the iOS question, not carried out).
+    static func foldersThatStay(after: CollectionInventory, plan: ChangePlan, kept: Set<CollectionID>,
+                                allowed: Set<CollectionID>) -> (kept: Set<CollectionID>, holdingOther: Set<CollectionID>) {
+        var keptAlbums = kept
+        for step in plan.steps {
+            guard case .deleteCollection(let id, _) = step.operation, case .skipped = step.state else { continue }
+            keptAlbums.insert(id)
+        }
+        // Upwards from each album or folder looked for, through the folders above it, each folder
+        // once: no recursion, so a chain of thousands of nested folders cannot overflow the stack
+        // (Fable round 1 on Z204, B3), and a parent chain that loops ends.
+        func folders(holding wanted: (CollectionSnapshot) -> Bool) -> Set<CollectionID> {
+            var holding = Set<CollectionID>()
+            for c in after.collections.values where wanted(c) {
+                var parent = c.parentID
+                while let p = parent, after[p]?.kind == .folder, holding.insert(p).inserted {
+                    parent = after[p]?.parentID
+                }
+            }
+            return holding
+        }
+        return (folders { keptAlbums.contains($0.id) }, folders { !allowed.contains($0.id) })
     }
 
     /// After an interruption: the one collection this step may have created. It must be new

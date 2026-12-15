@@ -545,6 +545,30 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 14.12. Vorschau und Titelbilder, wenn Apples Prüfung auf Dokumente scheitert (Z200): Antwortet Apples Bildanalyse bei
+  einem Foto nicht auf die Frage, ob es ein Dokument, ein Beleg oder ein Bildschirmfoto ist, und übersehen die übrigen
+  Merkmale einen abfotografierten Brief, galt er bisher als gewöhnliches Foto: Er konnte Titelbild, Vorschau oder das
+  Foto im teilbaren Atlas-Bild werden und erschien unter „Gerade angesehen“. Jetzt zählt so ein Foto wie eines, das die
+  Analyse noch nicht angesehen hat: nach allen gewöhnlichen Fotos, nie im Atlas-Bild, nicht unter „Gerade angesehen“.
+  Fragt eine spätere Analyse noch einmal (etwa wenn „Themen“ eingeschaltet wird) und antwortet die Prüfung dann, zählt
+  es wieder normal. Fotos, die vor dieser Version analysiert wurden, bleiben, wie sie sind. Endet die Analyse während
+  dieser Prüfung, bleibt das Foto für die nächste Analyse offen. Der Diagnosebericht zählt, bei wie vielen Fotos die
+  Prüfung nicht antwortete: alle gespeicherten und die der letzten Analyse.
+- 14.12. Diagnosebericht (Z198): Ist der gespeicherte Zähler der Gratis-Alben beschädigt (eine Zahl unter 0 oder Zahlen,
+  die zusammen die größte mögliche Zahl erreichen), sagt die Kauf-Zeile das jetzt („stored count damaged“). Bisher sah
+  eine solche Zahl im Bericht aus wie jede andere. Keine Wirkung auf Kauf oder Zählung.
+- 14.12. Rückgängig mit einem Ordner, der bleiben muss (Z204, Rückgängig-Kampagne K6-2): Legte man während der Frage
+  von iOS zum Löschen ein eigenes Foto in ein Album, das zurückgenommen wurde, blieben Album und Ordner zu Recht stehen,
+  aber der Ordner zählte als Fehler. Das Rückgängigmachen galt dann als unvollständig: Albumist bot „Rest rückgängig
+  machen“ an, das nichts mehr zu tun hatte, und erst danach kamen die Gratis-Alben zurück. Jetzt gilt ein Ordner, der um
+  ein solches Album herum bleibt, wie das Album als bewusst behalten, auch der Ordner darüber, und das Rückgängigmachen
+  ist vollständig. Liegt dagegen nur ein eigenes Album im Ordner (ohne ein solches behaltenes Album), bleibt er wie
+  bisher als „nicht leer“ offen, damit „Rest rückgängig machen“ ihn nehmen kann, sobald das Album draußen ist; das sagt
+  jetzt auch der Ordner darüber (dort hieß es bisher, die Fotos-App habe das Löschen nicht ausgeführt). Bei „Alles
+  rückgängig machen“ eines unterbrochenen Vorgangs bleibt der Vorgang in so einem Fall im Verlauf, und Albumist sagt,
+  welches Album und welcher Ordner in Fotos bleiben und warum, wie es die Rückfrage davor verspricht („…und sagt dir,
+  falls etwas bleibt“). Bisher verschwand der Vorgang dann ohne ein Wort aus dem Verlauf (Zweitprüfung, Fable B1). Sehr
+  tief verschachtelte Ordner (Tausende Ebenen) können dabei keinen Absturz mehr auslösen (Fable B3).
 - 14.12. Urlaube am selben Ort (Z193, Teil B): Wer zu Hause selten fotografiert (etwa an jedem fünften Tag), bekam
   zwei längere Urlaube in derselben Stadt binnen weniger Monate nicht als Reisen: Die Stadt galt für diese Zeit als
   zweites Zuhause. Jetzt ist ein kurzer Aufenthalt dort Zeit weg, wenn man vorher und nachher am selben gewohnten

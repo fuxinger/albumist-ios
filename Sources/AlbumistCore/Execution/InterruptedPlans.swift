@@ -62,8 +62,9 @@ extension ChangePlan {
 /// not carry out the deletion), the albums stayed in Photos with no history, no receipt, no
 /// second undo and no free-album count. Now what the plan did is first kept like "So lassen"
 /// (recorded, in the history), and then taken back by an ordinary undo of that plan. Only a
-/// completed undo cancels the plan again, so it leaves the history as before; after any other
-/// ending it stays there, and "Rest rückgängig machen" takes back what is left.
+/// completed undo that left nothing in Photos cancels the plan again, so it leaves the history
+/// as before; after any other ending it stays there, and "Rest rückgängig machen" takes back
+/// what is left.
 public struct InterruptedPlanUndo: Sendable {
     /// The interrupted plan as it is kept until its undo has completed (`ChangePlan.keptAsIs`):
     /// cancelled at once when there is nothing to take back.
@@ -122,14 +123,55 @@ public struct InterruptedPlanUndo: Sendable {
         return InterruptedPlanUndo(settled: settled, current: current).undo?.deletesCollections ?? false
     }
 
-    /// Whether the plan is cancelled once the undo ran: only after this undo completed (nothing
-    /// of the plan is left in Photos) or when there was nothing to take back, and never while
-    /// something the undo cannot take back may be left (`remainder`). `result` is the undo as
-    /// it ended, nil when it could not run.
+    /// Whether the plan is cancelled once the undo ran: only after this undo completed with
+    /// nothing of the plan left in Photos, or when there was nothing to take back. Never while
+    /// something the undo cannot take back may be left (`remainder`), and never when the undo
+    /// kept an album or folder on purpose (`keptOnPurpose`): the undo is complete then, yet the
+    /// album stays in Photos with the user's photos, so the plan stays in the history and the
+    /// app says what stays (Fable round 1 on Z204, B1). `result` is the undo as it ended, nil
+    /// when it could not run.
     public func cancelsPlan(after result: ChangePlan?) -> Bool {
         guard remainder.isEmpty else { return false }
         guard let undo else { return true }
-        return result?.id == undo.id && result?.status == .completed
+        return result?.id == undo.id && result?.status == .completed && Self.keptSteps(result).isEmpty
+    }
+
+    /// An album or folder a finished undo kept on purpose (Z204), named for the app's message.
+    public struct Kept: Hashable, Sendable {
+        public var collection: UndoRemainder.Collection
+        /// Why, as the step's reason code: an album that holds the user's own photos now (only
+        /// Albumist's photos left it), or a folder around one ("folder is not empty").
+        public var reason: String
+
+        public init(collection: UndoRemainder.Collection, reason: String) {
+            self.collection = collection
+            self.reason = reason
+        }
+    }
+
+    /// What the finished undo `result` kept on purpose: an album that holds the user's own
+    /// photos now and the folders around it (Z204), as far as they are still in `current`,
+    /// with the folders above them. "Alles rückgängig machen" promised to say what stays, so
+    /// the app names them; before, the plan left the history without a word (Fable round 1 on
+    /// Z204, B1). Empty when the undo kept nothing or did not run.
+    public static func keptOnPurpose(by result: ChangePlan?, current: CollectionInventory) -> [Kept] {
+        keptSteps(result).compactMap { step in
+            guard case .deleteCollection(let id, _) = step.operation, case .skipped(let reason) = step.state,
+                  let found = current[id] else { return nil }
+            let named = UndoRemainder.Collection(id: id, title: found.title, folderPath: UndoRemainder.folderPath(of: id, in: current),
+                                                 isFolder: found.kind == .folder)
+            return Kept(collection: named, reason: reason)
+        }
+    }
+
+    /// The deletion steps the finished undo `result` skipped. An undo skips a deletion only for
+    /// what it keeps on purpose (`ChangeExecutor.deleteBatch`): an album with the user's photos
+    /// and the folders around it.
+    static func keptSteps(_ result: ChangePlan?) -> [PlanStep] {
+        (result?.steps ?? []).filter { step in
+            guard case .deleteCollection = step.operation, case .skipped = step.state else { return false }
+            return true
+        }
     }
 
     /// How "Rückgängig" ended, for what the app says and what the receipt then offers.
@@ -137,8 +179,10 @@ public struct InterruptedPlanUndo: Sendable {
         /// Nothing had changed in Photos: the plan is gone.
         case nothingToTakeBack
         /// Everything Albumist can prove was its own is taken back, but something the plan may
-        /// have done stays in Photos (`remainder`): the plan stays in the history, and the app
-        /// says what stays (review P2-01). Before, the plan was dropped without a word.
+        /// have done stays in Photos (`remainder`), or the undo kept an album that holds the
+        /// user's own photos now, and the folders around it (`keptOnPurpose`, Z204): the plan
+        /// stays in the history, and the app says what stays (review P2-01). Before, the plan
+        /// was dropped without a word.
         case leftUnclear
         /// Everything is taken back: the plan is cancelled and leaves the history, as before.
         case undone
@@ -166,7 +210,8 @@ public struct InterruptedPlanUndo: Sendable {
     ///    records before the undo changes them, so nothing the undo does can later be taken for
     ///    the user's doing.
     /// 3. The undo runs (`run`, the app's).
-    /// 4. Only an undo that completed cancels the plan; one that never started is dropped.
+    /// 4. Only an undo that completed, and kept nothing on purpose, cancels the plan; one that
+    ///    never started is dropped.
     public func carryOut(journal: any PlanJournal, finalize: @Sendable (ChangePlan) async -> Bool,
                          run: @Sendable (ChangePlan) async -> Void) async throws -> Outcome {
         guard let undo else {
@@ -189,7 +234,8 @@ public struct InterruptedPlanUndo: Sendable {
             return .undone
         }
         if ended?.id == undo.id, ended?.status == .completed {
-            // Everything that is provably Albumist's is back; what may not be stays, named.
+            // Everything that is provably Albumist's is back; what may not be, and what holds
+            // the user's own photos now, stays, named.
             return .leftUnclear
         }
         switch ended?.status {

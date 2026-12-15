@@ -143,11 +143,15 @@ struct RandomLibraryTests {
     /// 582, 967, 1667: three or four weekends in Paris, Athens or Rome within a year are routine
     /// visits that the album of their town holds (rule 3; Z193, E30-50, 14.12.2026). 1830: two
     /// nine-day holidays in Paris made it home for someone with few photos at home, and neither
-    /// was a trip (Z193, 14.12.2026).
-    static let regressions = [230, 582, 967, 1667, 1830]
+    /// was a trip (Z193, 14.12.2026). 16314: the third of four holidays in Barcelona within a year
+    /// was hidden by the limit of four arrivals that Z207 removed (Oracle campaign A136, 15.12.2026).
+    static let regressions = [230, 582, 967, 1667, 1830, 16314]
     static let seeds: [Int] = {
         let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
-        return Array(1...count) + regressions.filter { $0 > count }
+        // Campaigns run blocks of new seeds (ALBUMIST_STRESS_FIRST_SEED=2001 ALBUMIST_STRESS_SEEDS=1000, A133).
+        let first = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_FIRST_SEED"].flatMap(Int.init) ?? 1
+        let range = first..<(first + count)
+        return Array(range) + regressions.filter { !range.contains($0) }
     }()
 
     @Test(arguments: seeds)

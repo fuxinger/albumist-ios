@@ -554,6 +554,18 @@
   655 statt 289 in 175 Testmediatheken, ohne Rückfrage 34 statt 106). Noch nicht so, wenn der Urlaubsort mehr
   Fototage hat als das Zuhause, etwa bei Fotos zu Hause nur jeden 14. Tag und vier Urlauben im Jahr (Z218, Z219,
   `docs/KNOWN_LIMITATIONS.md`).
+- 15.12. Urlaubsort mit mehr Fototagen als das Zuhause (Z218) und die Antwort „Nein, das sind Reisen“ (Z219): Welcher
+  von zwei Orten der eigene ist, entschieden die Fototage; wer im Urlaub viel und zu Hause selten fotografiert, verlor
+  so Urlaube ohne Rückfrage, oder sein Zuhause wurde zur „Reise“. Jetzt zählen die Tage rund um die Fototage: Jeder
+  Fototag steht für die Woche um ihn herum. In der Messung sind 4.980 statt 4.595 von 5.220 wiederkehrenden Urlauben
+  Reisen, in Fables Raster 1.764 statt 1.186 von 2.016, und bei seltenem Fotografieren zu Hause stehen 3.126 statt 940
+  von 6.862 Familienbesuchen im Album ihres Ortes. Die Antwort „Nein, das sind Reisen“ (auch „Wieder als Reisen
+  zeigen“ unter „Dein Zuhause“) hält die Aufenthalte dort als Reisen, auch wenn man im Jahr darum mehr dort ist als zu
+  Hause, nur nie am Ort, an dem man insgesamt am meisten ist (ein „Nein“ an der eigenen Stadt ändert nichts); vorher
+  erreichte sie die Erkennung nie. Preis: Wer zu Hause nur in wenigen Abschnitten im Jahr fotografiert, bekommt
+  etwas mehr „Reisen“ in die eigene Stadt, mit Rückfrage (800 statt 655 in 175 Testmediatheken). Noch offen: sehr
+  viele Urlaube am selben Ort bei Fotos zu Hause nur alle zwei Wochen oder seltener, dort hält auch ein „Nein“ die
+  neuesten Urlaube nicht (Z223), und der Umzug an einen Ort mit „Nein“ (Z224, `docs/KNOWN_LIMITATIONS.md`).
 - 15.12. Beleg nach „Rückgängig machen“, wenn ein Album zum Schutz deiner Fotos bleibt (Z208): Behielt Albumist beim
   Rückgängigmachen ein Album, weil inzwischen eigene Fotos darin waren, und die Ordner darum, zählte der Beleg das als
   „Schritte konnten nicht ausgeführt werden“ und nannte das Rückgängigmachen „Teilweise rückgängig gemacht“, obwohl

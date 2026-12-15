@@ -301,10 +301,12 @@ public struct TripDetector: Sendable {
     }
 
     /// Where the user lived when. A place the user is often at counts like the habitual area,
-    /// at every time: its stays are not trips, and an excursion from there starts there.
+    /// at every time: its stays are not trips, and an excursion from there starts there. A place
+    /// the user called trips keeps its short stays away (Z219).
     private func habitualArea(of located: [AssetSnapshot], places: RecurringPlaceAnswers) -> HabitualArea {
         HabitualArea(assets: located, calendar: calendar, windowDays: configuration.homeWindowDays,
-                     homeRadius: configuration.homeRadiusMeters, extraHomes: places.oftenHere.map(\.center))
+                     homeRadius: configuration.homeRadiusMeters, extraHomes: places.oftenHere.map(\.center),
+                     tripPlaces: places.staysAreTrips.map(\.center))
     }
 
     /// Whether the photos at home between a trip's photo (`lastAway` at `last`) and the next one
@@ -582,7 +584,8 @@ private extension ClosedRange where Bound == Date {
 ///   time away too, when the user was at home right before and after it (Z193).
 /// - Places the user said they are often at count at every time.
 struct HabitualArea: Sendable {
-    private struct Day { let day: Date; let coordinate: GeoCoordinate; var cluster: Int }
+    /// `number`: the day counted from 1 January 2001 in the calendar's time zone, for distances in days.
+    private struct Day { let day: Date; let number: Int; let coordinate: GeoCoordinate; var cluster: Int }
     /// A stay at one place: its first and last photo day and the indices of the days between.
     private struct Stay { let start: Date; let end: Date; let days: Range<Int> }
     /// The user lived at `cluster` from `start` to `end` (photo days) and came back to `home`.
@@ -596,10 +599,14 @@ struct HabitualArea: Sendable {
     private let calendar: Calendar
     private let homeRadius: Double
     private let extraHomes: [GeoCoordinate]
+    /// The places the user called trips („Nein, das sind Reisen“, or taken back in „Dein Zuhause“, Z219);
+    /// `answeredTripClusters` leaves out the place the user is at most.
+    private var tripClusters: Set<Int> = []
     private var homesByDay: [Date: [Int]] = [:]
     private var globalHome: Int?
-    /// Counting photo days per cluster, ascending.
+    /// Counting photo days per cluster, ascending, and their day numbers (`Day.number`).
     private var clusterDays: [[Date]] = []
+    private var clusterDayNumbers: [[Int]] = []
     private var requireSpread = false
     private(set) var sojourns: [Sojourn] = []
     /// Instants where a long time away is split: the user moved on from one place they stayed
@@ -623,7 +630,9 @@ struct HabitualArea: Sendable {
     /// - Precondition: `assets` are in time order (`TripDetector.analyse` sorts them by date and
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
     ///   spread over the day in this order; out of order, the sample would not cover the day.
-    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [GeoCoordinate] = []) {
+    /// `tripPlaces`: the centers of the places whose short stays stay trips (`tripClusters`).
+    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [GeoCoordinate] = [],
+         tripPlaces: [GeoCoordinate] = []) {
         self.calendar = calendar
         self.windowDays = windowDays
         self.homeRadius = homeRadius
@@ -648,7 +657,8 @@ struct HabitualArea: Sendable {
             for m in cluster.memberIndices { labels[m] = ci }
         }
         clusterCentroids = result.clusters.map(\.centroid)
-        days = dayPoints.enumerated().map { Day(day: $1.0, coordinate: $1.1, cluster: labels[$0]) }
+        tripClusters = Self.clusters(of: clusterCentroids, near: tripPlaces)
+        days = dayPoints.enumerated().map { Day(day: $1.0, number: Self.dayNumber($1.0, in: calendar), coordinate: $1.1, cluster: labels[$0]) }
         var allClusterDays = [[Date]](repeating: [], count: result.clusters.count)
         for d in days where d.cluster >= 0 { allClusterDays[d.cluster].append(d.day) }
         // Spread is only demanded once some place shows it; a library of a few weeks keeps
@@ -672,7 +682,11 @@ struct HabitualArea: Sendable {
     private mutating func findHabitualDays() {
         counts = days.map { d in !sojourns.contains { $0.cluster == d.cluster && $0.start <= d.day && d.day <= $0.end } }
         clusterDays = Array(repeating: [], count: clusterCentroids.count)
-        for (i, d) in days.enumerated() where d.cluster >= 0 && counts[i] { clusterDays[d.cluster].append(d.day) }
+        clusterDayNumbers = Array(repeating: [], count: clusterCentroids.count)
+        for (i, d) in days.enumerated() where d.cluster >= 0 && counts[i] {
+            clusterDays[d.cluster].append(d.day)
+            clusterDayNumbers[d.cluster].append(d.number)
+        }
 
         var global: [Int: Int] = [:]
         for (i, d) in days.enumerated() where d.cluster >= 0 && counts[i] && isSpread(d.cluster, from: .distantPast, to: .distantFuture) {
@@ -913,17 +927,23 @@ extension HabitualArea {
     /// habitual, but two holidays in one town a few months apart can be a quarter of the photo
     /// days of someone with few photos at home, over three weeks apart. Such a stay is time away
     /// when the nearest photo days before and after it at a then habitual place are at the same
-    /// other place, and that place has more photo days than the stay's place in the year before
-    /// and after, however often the user comes back (Fuchs 15.12.2026, E30-53: „Nie ausblenden,
-    /// nachfragen“, Z207). A place one goes to again and again can be a second home, or with few
-    /// photos at home even the home; the photos cannot tell. From four arrivals within a year on,
-    /// „Bist du hier öfter?“ asks about it (`RecurringPlaces`), and the answer „Ja“ makes its stays
-    /// no trips. Where the stay's place has more photo days than the place around it, the photo
-    /// days still decide alone: its stays are no trips, without a question, and also after the
-    /// answer „Nein, das sind Reisen“, which never reaches this rule (Z218, Z219,
-    /// docs/KNOWN_LIMITATIONS.md).
+    /// other place, and the user was at that place more in the year before and after: more days
+    /// around its photo days, with as many, more photo days (`Presence`, Z218). Not the photo days
+    /// alone, for the reason long stays compare months: eight days of holiday photos must not
+    /// outweigh a photo day every week or two at home. This holds however often the user comes
+    /// back (Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“, Z207). A place one goes to
+    /// again and again can be a second home, or with few photos at home even the home; the photos
+    /// cannot tell. From four arrivals within a year on, „Bist du hier öfter?“ asks about it
+    /// (`RecurringPlaces`): the answer „Ja“ makes its stays no trips, the answer „Nein, das sind
+    /// Reisen“ makes them time away without the comparison, also when the user is there more than
+    /// at home in the year around them (Z219). It still needs the same other habitual place before
+    /// and after: where home has too few photo days around the stays to be habitual, it cannot keep
+    /// them trips (Z223). And it never counts at the place the user is at most over the whole
+    /// library (`answeredTripClusters`). Where the stay's place wins the comparison and nobody
+    /// answered, its stays are no trips and Albumist does not ask about the place
+    /// (docs/KNOWN_LIMITATIONS.md).
     private func findShortStaysAway(_ allClusterDays: [[Date]]) -> [Sojourn] {
-        let habitual = Set(homesByDay.values.joined())
+        let habitual = Set(homesByDay.values.joined()), answeredTrips = answeredTripClusters()
         var result: [Sojourn] = []
         for (cluster, list) in allClusterDays.enumerated() where habitual.contains(cluster) {
             for stay in stays(of: cluster, in: list, length: { $0 < Self.minimumHomeSpread }) {
@@ -933,7 +953,8 @@ extension HabitualArea {
                       before == after, before != cluster,
                       GeoMath.distance(clusterCentroids[before], clusterCentroids[cluster]) > homeRadius else { continue }
                 let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
-                guard photoDays(of: before, from: lower, to: upper) > photoDays(of: cluster, from: lower, to: upper) else { continue }
+                guard answeredTrips.contains(cluster)
+                        || presence(of: before, from: lower, to: upper) > presence(of: cluster, from: lower, to: upper) else { continue }
                 result.append(Sojourn(cluster: cluster, start: stay.start, end: stay.end, home: before))
             }
         }
@@ -951,15 +972,65 @@ extension HabitualArea {
         return nil
     }
 
-    /// Counting photo days of `cluster` from `lower` to `upper` (both included).
-    private func photoDays(of cluster: Int, from lower: Date, to upper: Date) -> Int {
-        let list = clusterDays[cluster]
-        func count(_ isBefore: (Date) -> Bool) -> Int {
-            var lo = 0, hi = list.count
-            while lo < hi { let mid = (lo + hi) / 2; if isBefore(list[mid]) { lo = mid + 1 } else { hi = mid } }
-            return lo
+    /// How much of a time the user was at a place, for comparing two places (Z218): first the days
+    /// around its photo days, every day at most `reach` days from one of them, so a photo day stands
+    /// for the week around it and photo days in the same week share it; then the photo days. Eight
+    /// days of holiday are 14 days, a photo day every week at home is every day.
+    struct Presence: Comparable {
+        static let reach = 3
+        var daysAround: Int
+        var days: Int
+
+        static func < (lhs: Presence, rhs: Presence) -> Bool {
+            (lhs.daysAround, lhs.days) < (rhs.daysAround, rhs.days)
         }
-        return count { $0 <= upper } - count { $0 < lower }
+    }
+
+    /// The clusters within `RecurringPlaceAnswers.matchRadiusMeters` of one of `places`.
+    private static func clusters(of centroids: [GeoCoordinate], near places: [GeoCoordinate]) -> Set<Int> {
+        Set(centroids.indices.filter { index in
+            places.contains { GeoMath.distance($0, centroids[index]) <= RecurringPlaceAnswers.matchRadiusMeters }
+        })
+    }
+
+    /// The day of `date` counted from 1 January 2001 in the time zone of `calendar` (`Day.number`).
+    private static func dayNumber(_ date: Date, in calendar: Calendar) -> Int {
+        let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
+        return Int(((date.timeIntervalSinceReferenceDate + offset) / 86_400).rounded(.down))
+    }
+
+    /// The `Presence` of `cluster` from `lower` to `upper` (both included), from its counting photo days.
+    private func presence(of cluster: Int, from lower: Date, to upper: Date) -> Presence {
+        let list = clusterDays[cluster]
+        var lo = 0, hi = list.count
+        while lo < hi { let mid = (lo + hi) / 2; if list[mid] < lower { lo = mid + 1 } else { hi = mid } }
+        var end = lo
+        while end < list.count, list[end] <= upper { end += 1 }
+        return Presence(dayNumbers: clusterDayNumbers[cluster][lo..<end])
+    }
+
+    /// The places the user called trips (`tripClusters`), but never the place the user is at most
+    /// over the whole library, by the days around its photo days: that is where they live. An answer
+    /// there, given by mistake or for a place in the home town taken back in „Dein Zuhause“, must not
+    /// turn the stretches at home into trips (Z219).
+    private func answeredTripClusters() -> Set<Int> {
+        guard !tripClusters.isEmpty else { return [] }
+        let all = clusterDays.indices.map { presence(of: $0, from: .distantPast, to: .distantFuture) }
+        guard let main = all.indices.max(by: { (all[$0], -$0) < (all[$1], -$1) }) else { return tripClusters }
+        return tripClusters.subtracting([main])
+    }
+}
+
+extension HabitualArea.Presence {
+    /// The presence of photo days, given by their day numbers (`Day.number`) in ascending order.
+    init(dayNumbers: some Collection<Int>) {
+        var around = 0, aroundUntil = Int.min
+        for number in dayNumbers {
+            let first = max(number - Self.reach, aroundUntil + 1), last = number + Self.reach
+            if last >= first { around += last - first + 1 }
+            aroundUntil = last
+        }
+        self.init(daysAround: around, days: dayNumbers.count)
     }
 }
 

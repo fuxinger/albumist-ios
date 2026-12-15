@@ -2833,8 +2833,9 @@ final class AppModel {
     /// "Ja, hier bin ich öfter" and "Keine Reise, hier bin ich öfter" (`oftenHere`), or "Nein,
     /// das sind Reisen", for the place of this suggestion. The answer is kept by position,
     /// stored next to the trip corrections and part of the decisions copy in the backup. A
-    /// "Ja" changes the trips, so the analysis runs again; a "Nein" changes nothing but the
-    /// question.
+    /// "Ja" changes the trips, so the analysis runs again. A "Nein" keeps the place's stays trips,
+    /// which they are when Albumist asks: only the question goes now, and later analyses keep them
+    /// trips (Z219, with the limits in docs/KNOWN_LIMITATIONS.md).
     func answerRecurringPlace(_ oftenHere: Bool, for proposal: AlbumProposal) async -> Bool {
         guard let report = recurringPlaceReport else { return false }
         let facts = factsByID

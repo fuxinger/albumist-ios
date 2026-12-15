@@ -147,10 +147,9 @@ struct RandomLibraryTests {
     /// was hidden by the limit of four arrivals that Z207 removed (Oracle campaign A136, 15.12.2026).
     static let regressions = [230, 582, 967, 1667, 1830, 16314]
     static let seeds: [Int] = {
-        let env = ProcessInfo.processInfo.environment
-        let count = env["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
+        let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
         // Campaigns run blocks of new seeds (ALBUMIST_STRESS_FIRST_SEED=2001 ALBUMIST_STRESS_SEEDS=1000, A133).
-        let first = env["ALBUMIST_STRESS_FIRST_SEED"].flatMap(Int.init) ?? 1
+        let first = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_FIRST_SEED"].flatMap(Int.init) ?? 1
         let range = first..<(first + count)
         return Array(range) + regressions.filter { !range.contains($0) }
     }()

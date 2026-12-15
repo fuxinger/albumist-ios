@@ -100,6 +100,7 @@ struct ScreenImageTests {
         for screen in Screen.allCases {
             let model = ScreenFixture.model()
             let plans = try await ScreenFixture.plans(model)
+            await Self.searchOnce(before: screen, model)
             let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model,
                                                          expecting: screen.expected)
             ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)

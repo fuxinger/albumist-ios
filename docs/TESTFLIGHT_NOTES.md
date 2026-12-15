@@ -37,7 +37,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Fotos eines Vorschlags auswählen und mit einem Wisch seitwärts mehrere abhaken: Werden sie abgehakt, ohne dass die Seite zurückspringt? Vom linken Rand aus soll es weiter zurückgehen.
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere Besuche bleiben eigene Reisen. Stimmt das bei dir?
-- Zwei Urlaube in derselben Stadt binnen weniger Monate, auch wenn du zu Hause selten fotografierst: Sind beide als eigene Reisen da?
+- Urlaube am selben Ort, auch viermal im Jahr oder öfter: Ist jeder eine eigene Reise, und fragt Albumist dann „Bist du hier öfter?“?
 - Ein Foto teilen, auch gleich nachdem Albumist viele Alben angelegt hat: Öffnet „Teilen“ das Teilen-Blatt wie gewohnt?
 - Rückgängig machen, nachdem du eigene Fotos in ein Album von Albumist gelegt hast: Das Album bleibt. Sagt der Beleg „Rückgängig gemacht, 1 Album bleibt“ und nennt er das Album und warum?
 - Alles andere sollte wie im letzten Build funktionieren.

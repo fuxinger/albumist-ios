@@ -545,6 +545,19 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 15.12. Beleg nach „Rückgängig machen“, wenn ein Album zum Schutz deiner Fotos bleibt (Z208): Behielt Albumist beim
+  Rückgängigmachen ein Album, weil inzwischen eigene Fotos darin waren, und die Ordner darum, zählte der Beleg das als
+  „Schritte konnten nicht ausgeführt werden“ und nannte das Rückgängigmachen „Teilweise rückgängig gemacht“, obwohl
+  nichts mehr zu tun war; nach dem gewöhnlichen „Rückgängig machen“ nannte Albumist weder in der Meldung noch im Beleg,
+  was bleibt. Jetzt zählt der Beleg so ein Album und seine Ordner als bewusst behalten, nie als Fehler und nie als
+  „vollständig“: oben steht „Rückgängig gemacht, 1 Album bleibt“ (nach „Alben von Albumist entfernen“: „Entfernt,
+  1 Album bleibt“), darunter jedes Album und jeder Ordner mit Namen und dem Grund, auch im geteilten Beleg. Die Meldung
+  nach dem Rückgängigmachen nennt sie wie nach „Alles rückgängig machen“, das Ergebnis nach dem Entfernen auch. „Rest
+  rückgängig machen“ und „Fehlendes erneut versuchen“ erscheinen dafür nicht, wie bisher.
+- 15.12. Diagnosebericht, Regel für den beschädigten Zähler der Gratis-Alben (Z213): Festgehalten, warum eine
+  gespeicherte Zahl, die genau die größte mögliche Zahl erreicht, als beschädigt gilt (Albumist zählt nur Alben, die es
+  selbst angelegt hat; so viele hält keine Mediathek), in `docs/KNOWN_LIMITATIONS.md` und im Code, mit Tests an den
+  Grenzen. Keine Wirkung auf Kauf oder Zählung.
 - 14.12. Vorschau und Titelbilder, wenn Apples Prüfung auf Dokumente scheitert (Z200): Antwortet Apples Bildanalyse bei
   einem Foto nicht auf die Frage, ob es ein Dokument, ein Beleg oder ein Bildschirmfoto ist, und übersehen die übrigen
   Merkmale einen abfotografierten Brief, galt er bisher als gewöhnliches Foto: Er konnte Titelbild, Vorschau oder das

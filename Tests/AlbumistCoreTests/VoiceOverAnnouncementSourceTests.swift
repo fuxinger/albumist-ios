@@ -85,7 +85,7 @@ struct VoiceOverAnnouncementSourceTests {
         let said = AppSource.code(try #require(AppSource.body(of: "private struct ExecutionAnnouncements", in: source)), keepStrings: true)
         #expect(said.contains("ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)"))
         #expect(said.contains("PlanReceipt(plan: plan, inventory: model.inventory)"))
-        #expect(said.contains("ResultText.spoken(headline, failed: receipt.failedSteps)"))
+        #expect(said.contains("ResultText.spoken(headline, failed: receipt.failedSteps, kept: ResultText.kept(receipt))"))
         #expect(said.contains("accessibilitySpeechAnnouncementPriority = .high"))
         #expect(said.contains("AccessibilityNotification.Announcement(spoken).post()"))
         // Only while on screen (Fable round 1, M1), by the rule tested in `ResultAnnouncementTests`.

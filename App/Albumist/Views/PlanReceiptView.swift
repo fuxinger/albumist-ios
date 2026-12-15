@@ -16,8 +16,13 @@ struct PlanReceiptView: View {
     /// to it, as the tab "Alben" shows the album. Nil until worked out.
     @State private var covers: [String: PlanCovers.Cover]?
     private var undo: PlanReceipt? { undos.first }
-    /// Taken back only in part: the rest can be taken back again (audit 2, 1.6).
-    private var partlyUndone: Bool { (undo.map { !$0.isComplete } ?? false) && !model.undonePlans.contains(plan.id) }
+    /// Taken back only in part: the rest can be taken back again (audit 2, 1.6). Not when the
+    /// undo only kept an album for the user's photos and the folders around it (Z208): nothing is
+    /// open then, and a retry would keep them again.
+    private var partlyUndone: Bool { (undo.map { !$0.isSettled } ?? false) && !model.undonePlans.contains(plan.id) }
+    /// What the undos kept on purpose for the user's photos (Z204, Z208), named in the header and
+    /// in "Rückgängig gemacht".
+    private var keptByUndos: [UndoRemainder.Collection] { PlanReceipt.kept(by: undos) }
     @State private var showAllAlbums = false
     @State private var confirmUndo = false
     /// The undo deletes albums or folders: the confirmation says that iOS asks next (P3-07).
@@ -49,7 +54,8 @@ struct PlanReceiptView: View {
                 header(receipt)
                 changes(receipt)
                 originals(receipt)
-                if !receipt.isComplete { problems(receipt) }
+                if !receipt.isSettled { problems(receipt) }
+                if !receipt.keptCollections.isEmpty { kept(receipt) }
                 if !receipt.albums.isEmpty { albums(receipt) }
                 // Stays at the end, where "Rückgängig machen" was tapped; the header says it too.
                 undoSection(receipt)
@@ -87,7 +93,7 @@ struct PlanReceiptView: View {
             let inventory = model.inventory
             let kind = kind
             let text = await Task.detached(priority: .userInitiated) {
-                ReceiptText.text(loaded.plan, undo: loaded.undos.first, inventory: inventory, kind: kind)
+                ReceiptText.text(loaded.plan, undos: loaded.undos, inventory: inventory, kind: kind)
             }.value
             // A newer load (after an undo) or a closed screen keeps its own text.
             guard !Task.isCancelled else { return }
@@ -138,14 +144,16 @@ struct PlanReceiptView: View {
                             Label("Teilweise rückgängig gemacht", systemImage: "arrow.uturn.backward.circle.fill")
                                 .foregroundStyle(Theme.tint(for: .documents))
                         } else {
-                            Label("Rückgängig gemacht", systemImage: "arrow.uturn.backward.circle.fill")
+                            // Never "vollständig" when an album stays for the user's photos (Z208).
+                            Label(ReceiptText.undone(keptAlbums: keptByUndos.count { !$0.isFolder }),
+                                  systemImage: "arrow.uturn.backward.circle.fill")
                                 .foregroundStyle(.secondary)
                         }
-                    } else if receipt.isComplete {
-                        Label(ReceiptText.state(kind, complete: true), systemImage: "checkmark.seal.fill")
+                    } else if receipt.isSettled {
+                        Label(ReceiptText.state(kind, of: receipt), systemImage: "checkmark.seal.fill")
                             .foregroundStyle(Theme.accent)
                     } else {
-                        Label(ReceiptText.state(kind, complete: false), systemImage: "exclamationmark.circle.fill")
+                        Label(ReceiptText.state(kind, of: receipt), systemImage: "exclamationmark.circle.fill")
                             .foregroundStyle(Theme.tint(for: .documents))
                     }
                 }
@@ -257,6 +265,16 @@ struct PlanReceiptView: View {
         }
     }
 
+    /// What was kept on purpose to protect the user's photos (Z208): each album and folder by
+    /// name, then why. Not under "Nicht erledigt": nothing is left to do or to try again.
+    private func kept(_ receipt: PlanReceipt) -> some View {
+        Section {
+            ReceiptKeptLines(kept: receipt.keptCollections, reasons: receipt.keptReasons)
+        } header: {
+            Text("Zum Schutz deiner Fotos behalten")
+        }
+    }
+
     /// Makes the plan of what is missing; the button waits meanwhile.
     private func retry(attempt: Int = 1) {
         waiting = nil
@@ -359,14 +377,19 @@ struct PlanReceiptView: View {
                         Label(text, systemImage: "exclamationmark.triangle")
                             .font(.subheadline).foregroundStyle(.noteText)
                     }
+                    ReceiptKeptLines(kept: keptByUndos, reasons: undos.flatMap(\.keptReasons))
                     Button(role: .destructive) { askUndo() } label: {
                         Text("Rest rückgängig machen").checkingBeside(askingUndo)
                     }
                         .disabled(model.execution.isRunning || retrying || askingUndo)
                         .accessibilityIdentifier("receipt.undoRest")
-                } else if !undo.isComplete {
-                    Text("Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
-                        .font(.footnote).foregroundStyle(.noteText)
+                } else {
+                    if !undo.isSettled {
+                        Text("Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
+                            .font(.footnote).foregroundStyle(.noteText)
+                    }
+                    // What the undo kept for the user's photos, by name and why (Z208): before, only the sentence above.
+                    ReceiptKeptLines(kept: keptByUndos, reasons: undos.flatMap(\.keptReasons))
                 }
             } header: {
                 Text("Rückgängig gemacht")
@@ -500,7 +523,7 @@ private struct ReceiptAlbumRow: View {
                           placeholderSymbol: cover == nil ? nil : "rectangle.stack")
         } else {
             // Nothing added (photos taken out, the album removed): its symbol, as before.
-            AlbumRowCover(ids: [], placeholderSymbol: album.change == .deleted ? "rectangle.stack.badge.minus" : "rectangle.stack")
+            AlbumRowCover(ids: [], placeholderSymbol: album.change == .deleted && !album.kept ? "rectangle.stack.badge.minus" : "rectangle.stack")
         }
     }
 
@@ -523,6 +546,16 @@ private struct ReceiptAlbumRow: View {
 
     @ViewBuilder
     private var badge: some View {
+        if album.kept {
+            // Was to go and stays for the user's photos (Z208): not "Entfernt".
+            Text("Behalten").font(.caption.weight(.semibold)).foregroundStyle(.noteText)
+        } else {
+            changeBadge
+        }
+    }
+
+    @ViewBuilder
+    private var changeBadge: some View {
         switch album.change {
         case .created:
             Text("Neu").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
@@ -538,18 +571,66 @@ private struct ReceiptAlbumRow: View {
     }
 }
 
+/// What stays on purpose for the user's photos (Z208), as the app's message after an undo says it:
+/// each album and folder by name, then why (`StepProblemText`). Nothing when nothing was kept.
+struct ReceiptKeptLines: View {
+    var kept: [UndoRemainder.Collection]
+    var reasons: [String]
+
+    var body: some View {
+        if !kept.isEmpty {
+            ForEach(kept, id: \.id) { collection in
+                Label(ReceiptText.stays(collection), systemImage: collection.isFolder ? "folder" : "rectangle.stack")
+                    .font(.subheadline)
+            }
+            ForEach(StepProblemText.texts(reasons), id: \.self) { text in
+                Text(text).font(.footnote).foregroundStyle(.noteText)
+            }
+        }
+    }
+}
+
 /// The receipt as plain text for "Beleg teilen": numbers and album names, no photos.
 enum ReceiptText {
-    /// The state at the top of the receipt and of its shared text.
-    static func state(_ kind: PlanReceipt.Kind, complete: Bool) -> String {
-        switch (kind, complete) {
-        case (.created, true): String(localized: "Vollständig angelegt")
-        case (.created, false): String(localized: "Teilweise angelegt")
-        case (.removed, true): String(localized: "Vollständig entfernt")
-        case (.removed, false): String(localized: "Teilweise entfernt")
-        case (.undone, true): String(localized: "Vollständig rückgängig gemacht")
-        case (.undone, false): String(localized: "Teilweise rückgängig gemacht")
+    /// The state at the top of the receipt and of its shared text: everything done, something
+    /// open, or done except what stays for the user's photos (Z208, never "vollständig").
+    static func state(_ kind: PlanReceipt.Kind, of receipt: PlanReceipt) -> String {
+        switch (kind, receipt.ending) {
+        case (.created, .complete): String(localized: "Vollständig angelegt")
+        case (.removed, .complete): String(localized: "Vollständig entfernt")
+        case (.undone, .complete): String(localized: "Vollständig rückgängig gemacht")
+        // A change that only creates albums never keeps one on purpose.
+        case (.created, .partly), (.created, .keptOnPurpose): String(localized: "Teilweise angelegt")
+        case (.removed, .partly): String(localized: "Teilweise entfernt")
+        case (.undone, .partly): String(localized: "Teilweise rückgängig gemacht")
+        case (.removed, .keptOnPurpose): removed(keptAlbums: receipt.keptAlbums)
+        case (.undone, .keptOnPurpose): undone(keptAlbums: receipt.keptAlbums)
         }
+    }
+
+    /// A removal that kept albums for the user's photos (Z208): "Entfernt, 1 Album bleibt".
+    static func removed(keptAlbums: Int) -> String {
+        keptAlbums > 0 ? String(localized: "Entfernt, \(keptAlbums) \(keptAlbums.formatted()) Alben bleiben") : String(localized: "Entfernt")
+    }
+
+    /// An undo, not in part: "Rückgängig gemacht", and the albums that stay for the user's photos
+    /// (Z208): "Rückgängig gemacht, 1 Album bleibt".
+    static func undone(keptAlbums: Int) -> String {
+        keptAlbums > 0 ? String(localized: "Rückgängig gemacht, \(keptAlbums) \(keptAlbums.formatted()) Alben bleiben")
+            : String(localized: "Rückgängig gemacht")
+    }
+
+    /// One album or folder that stays in Photos, by its path: the app's message after an undo
+    /// (`AppModel.remainderMessage`) and the receipt name it alike.
+    static func stays(_ collection: UndoRemainder.Collection) -> String {
+        let name = (collection.folderPath + [collection.title]).joined(separator: " › ")
+        return collection.isFolder ? String(localized: "Der Ordner „\(name)“ bleibt in Fotos.")
+            : String(localized: "Das Album „\(name)“ bleibt in Fotos.")
+    }
+
+    /// What stays on purpose for the user's photos (Z208), as lines: each album and folder, then why.
+    static func keptLines(_ kept: [UndoRemainder.Collection], reasons: [String]) -> [String] {
+        kept.isEmpty ? [] : kept.map(stays) + StepProblemText.texts(reasons)
     }
 
     /// When the plan did its work, above "Rückgängig gemacht am …" of a later undo.
@@ -570,11 +651,12 @@ enum ReceiptText {
         }
     }
 
-    static func text(_ receipt: PlanReceipt, undo: PlanReceipt?, inventory: CollectionInventory, kind: PlanReceipt.Kind = .created) -> String {
+    /// `undos`: the undos of the plan, newest first.
+    static func text(_ receipt: PlanReceipt, undos: [PlanReceipt], inventory: CollectionInventory, kind: PlanReceipt.Kind = .created) -> String {
         var lines: [String] = []
         lines.append(String(localized: "Albumist – Änderungen"))
         lines.append(receipt.startedAt.formatted(date: .long, time: .shortened))
-        lines.append(state(kind, complete: receipt.isComplete))
+        lines.append(state(kind, of: receipt))
         lines.append("")
         func add(_ label: String.LocalizationValue, _ value: Int, always: Bool = false) {
             if always || value > 0 { lines.append("\(String(localized: label)): \(value.formatted())") }
@@ -604,9 +686,13 @@ enum ReceiptText {
                 lines.append("• \(path)" + (detail.isEmpty ? "" : " (\(detail.joined(separator: ", ")))"))
             }
         }
-        if let undo {
+        // As on screen: what stays for the user's photos, by name and why (Z208).
+        let kept = keptLines(receipt.keptCollections, reasons: receipt.keptReasons)
+        if !kept.isEmpty { lines += [""] + kept }
+        if let undo = undos.first {
             lines.append("")
             lines.append(String(localized: "Rückgängig gemacht: \(undo.startedAt.formatted(date: .long, time: .shortened))"))
+            lines += keptLines(PlanReceipt.kept(by: undos), reasons: undos.flatMap(\.keptReasons))
         }
         return lines.joined(separator: "\n")
     }

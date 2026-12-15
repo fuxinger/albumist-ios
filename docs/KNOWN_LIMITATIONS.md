@@ -492,6 +492,13 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Kommt nach 8 Sekunden kein Preis vom App Store, sagt der Kauf-Knopf „Gerade nicht verfügbar – nochmal
   versuchen“, ein Tipp lädt neu (A101 I-13). In TestFlight geht der Kauf erst mit dem Vertrag für kostenpflichtige
   Apps (A86).
+- Der Diagnosebericht nennt die gespeicherte Zählung der Gratis-Alben „stored count damaged“, wenn eine Zahl unter 0
+  liegt oder eine Zahl oder die Summe die größte mögliche Zahl (`Int.max`) erreicht (Z198). Die Regel dazu (Z213):
+  Albumist zählt nur Alben, die es selbst angelegt hat, und keine Mediathek hält auch nur annähernd so viele. Eine
+  solche Zahl kann also nicht von der App stammen und gilt als beschädigt, auch wenn sie genau `Int.max` ist oder die
+  Summe genau dort endet; von einer echten Überschreitung lässt sie sich nach dem Kappen nicht mehr trennen
+  (`FreeAlbumLedger.total`), und das muss sie auch nicht. Eine große Zahl darunter gilt nicht als beschädigt (wer kauft,
+  kommt über 10 Alben). Die Zahlen, mit denen die App rechnet, ändert die Regel nicht.
 
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in

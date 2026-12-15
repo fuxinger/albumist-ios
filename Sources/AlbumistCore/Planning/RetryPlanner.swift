@@ -18,6 +18,10 @@ extension StepState {
     public static let deletionUnverifiedReason = "deletion could not be verified"
     /// An undo was to bring back a deleted album, but the album is still there.
     public static let stillThereReason = "album is still there"
+    /// A folder of a deletion stays because something in it stays (`ChangeExecutor.foldersThatStay`):
+    /// an album kept for the user's photos (the folder is skipped on purpose, Z204), or an album or
+    /// folder that was not to go (the folder failed).
+    public static let folderNotEmptyReason = "folder is not empty"
 
     /// A deletion that happened, or may have happened: an undo brings the album back if it
     /// is gone by then.

@@ -70,7 +70,7 @@ enum LedgerKeychain {
         switch item.load() {
         case .found(let data): FreeAlbumLedger.read(data)
         case .missing: StoredCopy<FreeAlbumLedger>.none
-        case .failed: .unreadable
+        case .failed: .inaccessible
         }
     }
 
@@ -109,7 +109,7 @@ enum FilmKeychain {
         switch item.load() {
         case .found(let data): FreeFilmLedger.read(data)
         case .missing: StoredCopy<FreeFilmLedger>.none
-        case .failed: .unreadable
+        case .failed: .inaccessible
         }
     }
 

@@ -321,11 +321,19 @@ private struct StoredSlot: Decodable {
 
 /// One stored copy of a count as it was read (Fable B10, 2.12.2026). A copy the code cannot read,
 /// damaged or written by a later version, counts as no copy (in the user's favour, never a
-/// lock) and is never written over: the version that wrote it keeps what it knows.
+/// lock) and is never written over: the version that wrote it keeps what it knows. The same
+/// holds for a keychain item the keychain did not hand out. The cases that count alike are told
+/// apart for the diagnostic report only (BEFUNDE Z210, `StoredCopyState`).
 public enum StoredCopy<Value: Hashable & Sendable>: Hashable, Sendable {
     case none
     case readable(Value)
+    /// Stored, but no value of this kind: damaged (no version writes such bytes).
     case unreadable
+    /// Stored by a later version than this code knows (a tester build put back over a later one).
+    case laterVersion
+    /// The keychain did not answer with the item (locked before the first unlock, or an error of
+    /// the keychain): nothing read and nothing known about it.
+    case inaccessible
 
     public var value: Value? {
         if case .readable(let value) = self { value } else { nil }
@@ -333,7 +341,24 @@ public enum StoredCopy<Value: Hashable & Sendable>: Hashable, Sendable {
 
     /// Whether the app may write its count in this copy's place.
     public var mayBeWritten: Bool {
-        if case .unreadable = self { false } else { true }
+        switch self {
+        case .none, .readable: true
+        case .unreadable, .laterVersion, .inaccessible: false
+        }
+    }
+}
+
+extension StoredCopy where Value: Decodable {
+    /// `data` as stored: nothing there, readable, of a later version (`StoredVersionTooNew`), or unreadable.
+    static func decoding(_ data: Data?) -> Self {
+        guard let data else { return .none }
+        do {
+            return .readable(try JSONDecoder().decode(Value.self, from: data))
+        } catch is StoredVersionTooNew {
+            return .laterVersion
+        } catch {
+            return .unreadable
+        }
     }
 }
 
@@ -367,10 +392,8 @@ extension FreeFilmLedger: Codable {
         return try encoder.encode(self)
     }
 
-    /// A stored value as read: nothing there, readable, or one this code cannot read.
+    /// A stored value as read: nothing there, readable, or one this code cannot read (`StoredCopy`).
     public static func read(_ data: Data?) -> StoredCopy<FreeFilmLedger> {
-        guard let data else { return .none }
-        guard let ledger = try? JSONDecoder().decode(FreeFilmLedger.self, from: data) else { return .unreadable }
-        return .readable(ledger)
+        .decoding(data)
     }
 }

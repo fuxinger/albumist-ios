@@ -103,6 +103,10 @@ final class Purchases {
     @ObservationIgnored private var filmsMerge: Task<Void, Never>?
     /// The longest `ready()` waits for StoreKit's first answer.
     @ObservationIgnored var readyTimeLimit: Duration = .seconds(5)
+    /// How each copy of the two counts looked when it was read (BEFUNDE Z210, Z212), for the diagnosis report only: no
+    /// count, gate or write depends on it.
+    @ObservationIgnored private var albumCopies = StoredCopies(settings: .missing, keychain: .noCopy)
+    @ObservationIgnored private var filmCopies = StoredCopies(settings: .missing, keychain: .noCopy)
 
     /// `defaults`, `productID`, the keychain copies and `deviceMark` are for tests; the app uses the standard ones.
     init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keychain: LedgerKeychain.Copy? = nil,
@@ -114,9 +118,11 @@ final class Purchases {
         let albums = Self.loadLedger(from: defaults)
         ledger = albums.ledger
         ledgerDefaultsWritable = albums.writable
+        albumCopies = StoredCopies(settings: Self.ledgerState(in: defaults), keychain: keychain == nil ? .noCopy : .notReadYet)
         let storedFilms = FreeFilmLedger.read(defaults.data(forKey: Self.filmsKey))
         films = storedFilms.value ?? FreeFilmLedger()
         filmsDefaultsWritable = storedFilms.mayBeWritten
+        filmCopies = StoredCopies(settings: storedFilms.state(), keychain: filmKeychain == nil ? .noCopy : .notReadYet)
         if let keychain {
             // After a new install the defaults are empty and the keychain still knows the count.
             // Read off the main thread: in UI run 45589509156 this read held the main thread for
@@ -159,6 +165,16 @@ final class Purchases {
         }
     }
 
+    /// Waits until both keychain copies were read, at most `limit` (BEFUNDE Z210): the diagnosis report says how they
+    /// read, and "not read yet" for a copy whose answer has not come by then, never a state it assumed.
+    func copiesRead(within limit: Duration) async {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while albumCopies.keychain == .notReadYet || filmCopies.keychain == .notReadYet, ContinuousClock.now < deadline,
+              !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     /// What the App Store says about the unlock as the gates see it (`PurchaseState`): unknown until StoreKit's list
     /// was read once, unless the unlock was bought or approved meanwhile.
     var purchaseState: PurchaseState {
@@ -167,6 +183,7 @@ final class Purchases {
     }
 
     private func merge(keychainCopy saved: StoredCopy<FreeAlbumLedger>) {
+        albumCopies.keychain = saved.state { $0.looksDamaged }
         let before = ledger
         ledger = before.merged(with: saved.value ?? FreeAlbumLedger())
         if ledger != before || saved.value != ledger { saveLedger() }
@@ -238,7 +255,7 @@ final class Purchases {
         switch FreeAlbumLedger.read(defaults.data(forKey: ledgerKey)) {
         case .readable(let ledger):
             return (ledger, true)
-        case .unreadable:
+        case .unreadable, .laterVersion, .inaccessible:
             return (FreeAlbumLedger(), false)
         case .none:
             let carried = FreeAlbumLedger(
@@ -248,6 +265,14 @@ final class Purchases {
             )
             return (carried, true)
         }
+    }
+
+    /// How the settings copy of the free albums looked when it was read (`StoredCopyState`, BEFUNDE Z210, Z212): the
+    /// stored value, or the count carried over from the three keys of versions before it was one value.
+    private static func ledgerState(in defaults: UserDefaults) -> StoredCopyState {
+        let copy = FreeAlbumLedger.read(defaults.data(forKey: ledgerKey))
+        let olderKeys = [usedKey, byPlanKey, returnedKey].contains { defaults.object(forKey: $0) != nil }
+        return FreeAlbumLedger.settingsState(of: copy, carried: olderKeys ? loadLedger(from: defaults).ledger : nil)
     }
 
     /// One value, written at once. With three separate keys an app ended between two writes
@@ -287,6 +312,7 @@ final class Purchases {
     private func merge(filmsCopy saved: StoredCopy<FreeFilmLedger>?, device mark: String?) {
         device = mark
         guard let saved else { return }
+        filmCopies.keychain = saved.state()
         switch saved {
         case .readable(let copy):
             let before = films
@@ -295,7 +321,7 @@ final class Purchases {
         case .none:
             // A count from before the keychain copy (or this launch's first film): written there too.
             if !films.slots.isEmpty { saveFilms() }
-        case .unreadable:
+        case .unreadable, .laterVersion, .inaccessible:
             break
         }
     }
@@ -310,19 +336,19 @@ final class Purchases {
     // MARK: Diagnosis report
 
     /// The diagnosis report's line (E30-21): whether the purchase is read and bought, the free films used on this iPhone
-    /// and in all, whether this iPhone's mark was read, and the free albums used, with a word when their stored count is
-    /// damaged (BEFUNDE Z198, `FreeAlbumLedger.looksDamaged`). Numbers only: no trip, album or mark.
+    /// and in all, whether this iPhone's mark was read, the free albums used, with a word when their count or one of its
+    /// copies is damaged or a copy could not be read (BEFUNDE Z198, Z210, Z212, `FreeAlbumLedger.diagnosticText`), and
+    /// how each stored copy looked when it was read (`StoredCopyState`). Numbers and states only: no trip, album or mark.
     var diagnosticLine: String {
         let state = switch purchaseState {
         case .unknown: "not read"
         case .locked: "not bought"
         case .unlocked: "unlocked"
         }
-        let damaged = ledger.looksDamaged ? " (stored count damaged)" : ""
         return "purchase \(state), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit) "
             + "(slots \(films.slots.count), device mark \(device != nil ? "read" : "none")), "
-            + "free albums used \(ledger.used) of \(Self.freeAlbumLimit)\(damaged), stored copies readable "
-            + "albums \(ledgerDefaultsWritable), films \(filmsDefaultsWritable)"
+            + ledger.diagnosticText(limit: Self.freeAlbumLimit, copies: albumCopies)
+            + ", stored copies as read: albums \(albumCopies.description); films \(filmCopies.description)"
     }
 
     // MARK: StoreKit

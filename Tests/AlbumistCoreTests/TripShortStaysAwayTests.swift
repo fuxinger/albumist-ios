@@ -3,12 +3,14 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Holidays at a place the user keeps going back to, and homes with few photos (Z193, Z207, Z218,
-/// Z219). A short stay away counts as time away when the user was at a then habitual place right
-/// before and after it and was there more in the year around it (more days around its photo days,
-/// `HabitualArea.Presence`), however often the user comes back (Fuchs 15.12.2026, E30-53: „Nie
-/// ausblenden, nachfragen“). From four arrivals within a year on, „Bist du hier öfter?“ asks
-/// about the place; „Ja“ makes its stays no trips, „Nein, das sind Reisen“ keeps them trips.
+/// Holidays at a place the user keeps going back to, and homes with few photos (Z193, Z207).
+///
+/// A short stay away counts as time away when the user was at a then habitual place right before
+/// and after it and was there more in the year around it (more days around its photo days,
+/// `HabitualArea.Presence`, Z218), however often the user comes back (Fuchs 15.12.2026, E30-53:
+/// „Nie ausblenden, nachfragen“). From four arrivals within a year on, „Bist du hier öfter?“ asks
+/// about the place; „Ja“ makes its stays no trips, „Nein, das sind Reisen“ keeps them trips, but
+/// never at the place the user is at most (Z219, `TripShortStaysAwayTests+Answers.swift`).
 @Suite("Short stays away (Z193, Z207)")
 struct TripShortStaysAwayTests {
     let detector = TripDetector(calendar: Fixture.calendar)
@@ -176,127 +178,5 @@ struct TripShortStaysAwayTests {
         #expect(tripsByTown(analysis) == ["München": weeksAtHome], "every one of the \(weeksAtHome) weeks at home is a trip")
         #expect(asked(analysis) == ["München": weeksAtHome])
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.munich)).isEmpty)
-    }
-}
-
-// MARK: - Which place is the user's, and the answer „Nein“ (Z218, Z219)
-
-/// Fable's second check of Z207 (M1, M2): with photo days deciding which of two places is the
-/// user's, a holiday place with more photo days than home stayed habitual, and „Nein, das sind
-/// Reisen“ never reached the detection. Since Z218 the days around the photo days decide, since
-/// Z219 the answer „Nein“ keeps the stays at its place trips. Red before: the first three (home
-/// every 14th day). The others guard the edges: home every 5th day, „Nein“ for the home town, and
-/// what still fails (Z223).
-extension TripShortStaysAwayTests {
-    /// `perYear` holidays of `length` days in Paris in 2024 and in 2025 (15 photos a day), and
-    /// `homePerDay` photos at home in Munich on every `homeEvery`th day from 2023 on, to the end of
-    /// June 2026.
-    func holidayLibrary(homeEvery: Int, homePerDay: Int = 3, perYear: Int, length: Int = 8) -> [AssetSnapshot] {
-        let holidays = ["2024-01-08", "2025-01-08"].flatMap { year in
-            (0..<perYear).map { index -> (String, String) in
-                let first = LifePatterns.ymd(LifePatterns.day(year, plus: index * (360 / perYear)))
-                return (first, LifePatterns.ymd(LifePatterns.day(first, plus: length - 1)))
-            }
-        }
-        var lib = LibraryBuilder()
-        lib.daily(from: "2023-01-01", to: "2026-06-30", at: Places.munich, perDay: homePerDay, everyNthDay: homeEvery, hour: 18, skipping: holidays)
-        for holiday in holidays { lib.daily(from: holiday.0, to: holiday.1, at: Places.paris, perDay: 15, hour: 9) }
-        return lib.assets
-    }
-
-    /// Photos at home every 14th day and four holidays of eight days a year in Paris: Paris has more
-    /// photo days than home (64 to 52 in a year and a half), but home has more days around them, so
-    /// all eight holidays are trips and Albumist asks. With photo days deciding, four of them were no
-    /// trips and nothing was asked (Z218). Every 5th day at home, as before: all eight.
-    @Test(arguments: [14, 5])
-    func holidaysAtAPlaceWithMorePhotoDaysThanHomeAreTrips(homeEvery: Int) {
-        let analysis = detector.analyse(in: holidayLibrary(homeEvery: homeEvery, perYear: 4))
-        #expect(tripsByTown(analysis) == ["Paris": 8])
-        #expect(asked(analysis) == ["Paris": 8])
-    }
-
-    /// Eight photos at home every 14th day, eight holidays a year in Paris. With photo days deciding,
-    /// Paris was the user's, none of the 16 holidays was a trip, and the stretches at home between
-    /// them were 34 „trips“ to Munich (Z218, M2). Now all 16 holidays are trips, Albumist asks about
-    /// Paris, and nothing in Munich is a trip; the answer „Ja“ for Munich or choosing it in „Dein
-    /// Zuhause“ changes nothing.
-    @Test func homeWithFewPhotoDaysStaysHomeBetweenManyHolidays() {
-        let assets = holidayLibrary(homeEvery: 14, homePerDay: 8, perYear: 8)
-        let analysis = detector.analyse(in: assets)
-        #expect(tripsByTown(analysis) == ["Paris": 16])
-        #expect(asked(analysis) == ["Paris": 16])
-        #expect(tripsByTown(detector.analyse(in: assets, places: oftenHere(Places.munich))) == ["Paris": 16])
-        let munich = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil))
-        #expect(tripsByTown(detector.analyse(in: assets, home: munich)) == ["Paris": 16])
-    }
-
-    /// Two photo days in Munich every 30 days, three in Hamburg in between: Hamburg is the user's,
-    /// the stretches in Munich are trips, and Albumist asks about Munich (as in
-    /// `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`). Saying „Nein, das sind Reisen“
-    /// for Hamburg, or taking back a „Ja“ for it in „Dein Zuhause“, makes the 36 visits there trips
-    /// too, whatever the comparison says; until Z219 the answer changed nothing. The stretches in
-    /// Munich stay trips, and the question about Munich stays; its answer „Ja“ leaves the visits to
-    /// Hamburg as the only trips. An answer only ever keeps trips, it never hides one.
-    @Test func theAnswerNoKeepsThePlacesStaysTrips() throws {
-        var lib = LibraryBuilder()
-        let stretches = lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 2, at: Places.munich, perDay: 3)
-        let visits = lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 8)
-        let date = Fixture.date("2026-12-31")
-        let no = RecurringPlaceAnswers().answering(false, at: Places.hamburg, name: nil, date: date)
-        let answered = detector.analyse(in: lib.assets, places: no)
-        #expect(tripsByTown(answered) == ["Hamburg": visits, "München": stretches])
-        let report = RecurringPlaceReport(answered, trips: answered.trips, answers: no)
-        #expect(report.candidates.map { name($0.center) } == ["München"], "Hamburg is not asked again")
-        let oftenAway = RecurringPlaceAnswers().answering(true, at: Places.hamburg, name: nil, date: date)
-        let takenBack = oftenAway.withdrawing(try #require(oftenAway.places.first).id, date: date)
-        #expect(tripsByTown(detector.analyse(in: lib.assets, places: takenBack)) == ["Hamburg": visits, "München": stretches])
-        let both = no.answering(true, at: Places.munich, name: nil, date: date)
-        #expect(tripsByTown(detector.analyse(in: lib.assets, places: both)) == ["Hamburg": visits])
-    }
-
-    /// „Nein“ for the town the user lives in (by mistake, or a place there taken back in „Dein
-    /// Zuhause“) changes nothing: home is photographed every third day, so it has no short stays,
-    /// and the eight holidays in Paris stay the trips.
-    @Test func theAnswerNoForTheHomeTownChangesNothing() {
-        let assets = holidayLibrary(homeEvery: 3, perYear: 4)
-        let no = RecurringPlaceAnswers().answering(false, at: Places.munich, name: nil, date: Fixture.date("2026-12-31"))
-        let answered = detector.analyse(in: assets, places: no)
-        #expect(tripsByTown(answered) == ["Paris": 8])
-        #expect(answered.trips == detector.analyse(in: assets).trips)
-    }
-
-    /// Where it still does not hold (Z223): photos at home only every 21st day and eight
-    /// holidays a year in Paris. Around the holidays home has too few photo days to be habitual at
-    /// all, so Paris is where the user lives then: no holiday is a trip and nothing is asked.
-    /// Choosing Munich in „Dein Zuhause“ makes all 16 trips.
-    @Test func manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden() {
-        let assets = holidayLibrary(homeEvery: 21, perYear: 8)
-        let analysis = detector.analyse(in: assets)
-        #expect(analysis.trips.isEmpty)
-        #expect(asked(analysis).isEmpty)
-        withKnownIssue("Z223: home is not habitual around frequent holidays, the holidays are hidden without a question") {
-            #expect(tripsByTown(analysis) == ["Paris": 16])
-        }
-        let munich = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil))
-        let chosen = detector.analyse(in: assets, home: munich)
-        #expect(tripsByTown(chosen) == ["Paris": 16])
-        #expect(asked(chosen) == ["Paris": 16])
-    }
-}
-
-private extension LibraryBuilder {
-    /// Stays of `days` days at `place`, one every `cycle` days from the first day of `period` on,
-    /// beginning no later than its last day. Returns how many.
-    @discardableResult
-    mutating func stays(every cycle: Int, during period: ClosedRange<String>, days: Int, at place: GeoCoordinate, perDay: Int) -> Int {
-        var count = 0
-        var start = LifePatterns.day(period.lowerBound)
-        while start <= LifePatterns.day(period.upperBound) {
-            let first = LifePatterns.ymd(start), last = LifePatterns.ymd(LifePatterns.day(first, plus: days - 1))
-            daily(from: first, to: last, at: place, perDay: perDay, hour: 10)
-            count += 1
-            start = LifePatterns.day(first, plus: cycle)
-        }
-        return count
     }
 }

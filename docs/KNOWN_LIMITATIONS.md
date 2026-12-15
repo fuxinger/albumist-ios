@@ -171,7 +171,11 @@
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
   öfter?“. „Ja“ nimmt die Aufenthalte dort aus den Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
-  später mehr dort ist als zu Hause (Z219). Welcher von zwei Orten der eigene ist, entscheiden seit Z218 nicht mehr die
+  im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:
+  Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
+  `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
+  die Aufenthalte dort Reisen, bis man ihn unter „Dein Zuhause“ als Zuhause wählt oder dort als Ort hinzufügt (Befund
+  Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Welcher von zwei Orten der eigene ist, entscheiden seit Z218 nicht mehr die
   Fototage, sondern die Tage rund um die Fototage (jeder Fototag zählt für die Woche um ihn, Fototage derselben Woche
   teilen sie): Acht Tage Urlaub zählen so 14 Tage, ein Fototag jede Woche zu Hause das ganze Jahr. Noch nicht erfüllt
   (Befund Z223): Fotografiert jemand zu Hause selten und fährt sehr oft an denselben Ort, ist das Zuhause rund um die
@@ -179,7 +183,9 @@
   Urlauben von acht Tagen und drei Fotos je Fototag zu Hause ist das so ab zehn Urlauben im Jahr, wenn jemand zu Hause
   jeden 14. Tag fotografiert, ab sechs bei jedem 21. und ab fünf bei jedem 30. Tag, bei mehr Fotos zu Hause oder
   kürzeren Urlauben später (Test `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`); das Zuhause unter
-  „Dein Zuhause“ holt sie zurück.
+  „Dein Zuhause“ holt sie zurück. Am Ende der Mediathek, solange nach den Urlauben noch keine Wochen zu Hause folgen,
+  fehlen die neuesten Urlaube schon früher, auch nach „Nein, das sind Reisen“: bei Fotos zu Hause jeden 14. Tag und acht
+  Urlauben im Jahr die vier neuesten von 16 (Test `theAnswerNoDoesNotYetKeepTheNewestHolidaysWhereHomeIsRarelyHabitual`).
   In Fables Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.764 Urlaube Reisen (mit Fototagen: 1.186),
   in der Messung Z207 4.980 von 5.220 (mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
   zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in

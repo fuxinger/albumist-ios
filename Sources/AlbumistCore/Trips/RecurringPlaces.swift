@@ -20,8 +20,10 @@ public struct PlaceAnswer: Hashable, Sendable, Codable, Identifiable {
     public var id: AlbumistID
     public var center: GeoCoordinate
     /// True: "Ja, hier bin ich öfter" – stays here are not trips, the place gets one album.
-    /// False: "Nein, das sind Reisen" – trips stay, also when the user is there more often than at
-    /// home later (Z219), and the question is not asked again.
+    /// False: "Nein, das sind Reisen" – its stays stay trips, also when the user is there more than at
+    /// home in the year around them (Z219); not where home has too few photo days around them to
+    /// count (Z223), and never at the place the user is at most over the whole library. The
+    /// question is not asked again.
     public var oftenHere: Bool
     /// The place's name when the user answered (from the trip), shown in the settings only.
     public var name: String?

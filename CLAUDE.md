@@ -281,6 +281,12 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Bau ohne Einzel-Ja bis 21.12.2026, 16:23 (E30-51, A128-BAU): Der Bau-Strang behebt Befunde aus der Befunde-Liste
   über die bestehenden Tore (Tests, Zweitprüfung, voller Lauf, „UI verdict (full)“) und mergt nach der Regel oben. Nicht
   enthalten: neue Funktionen, Änderungen an Abläufen und Toren der Bau-Strecke, Builds für Tester, alles aus Klasse B.
+- Bau läuft immer (Fuchs 15.12.2026, E30-55, Tipp „Beide Regeln übernehmen“): Arbeit an der Infrastruktur (Oracle,
+  Läufer, Automationen) hält den Bau nie an. Der Bau stoppt nur auf Fuchs' ausdrückliches Wort oder bei Rot auf `main`.
+- Ein Ja pro Ziel (Fuchs 15.12.2026, E30-56, derselbe Tipp): Ein Ja zu einer Anfrage gilt für alle späteren Fassungen
+  derselben ID (r2, r3 …), solange Umfang, Kosten, Rechte und Ende gleich bleiben und Claudes Prüfung (Tests und
+  Gegenlesen) bestanden ist. Ein neues Ja braucht es nur, wenn sich eins davon ändert. Das ändert den Rahmen oben für
+  die Fassungen; im Kanal von ChatGPT gilt es, sobald Fuchs es dort auch sagt.
 - Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
   angelegt oder rückgängig gemacht wird), legt ChatGPT vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab;
   Claudes Tests vergleichen. Das ist kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit

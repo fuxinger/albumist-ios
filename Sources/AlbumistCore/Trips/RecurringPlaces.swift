@@ -20,7 +20,8 @@ public struct PlaceAnswer: Hashable, Sendable, Codable, Identifiable {
     public var id: AlbumistID
     public var center: GeoCoordinate
     /// True: "Ja, hier bin ich öfter" – stays here are not trips, the place gets one album.
-    /// False: "Nein, das sind Reisen" – trips stay, the question is not asked again.
+    /// False: "Nein, das sind Reisen" – trips stay, also when the user is there more often than at
+    /// home later (Z219), and the question is not asked again.
     public var oftenHere: Bool
     /// The place's name when the user answered (from the trip), shown in the settings only.
     public var name: String?
@@ -80,6 +81,9 @@ public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
 
     /// The places whose stays are not trips.
     public var oftenHere: [PlaceAnswer] { places.filter(\.oftenHere) }
+
+    /// The places whose stays stay trips: „Nein, das sind Reisen“, or taken back in the settings.
+    public var staysAreTrips: [PlaceAnswer] { places.filter { !$0.oftenHere } }
 
     /// The answer for the place at `coordinate`, if the user gave one.
     public func answer(near coordinate: GeoCoordinate) -> PlaceAnswer? {

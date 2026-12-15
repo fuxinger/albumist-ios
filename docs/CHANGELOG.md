@@ -549,9 +549,11 @@
   jemand, der zu Hause selten fotografiert, binnen eines Jahres viermal oder öfter an denselben Urlaubsort, galt der Ort
   als zweites Zuhause, und keiner der Urlaube dort war eine Reise, ohne Rückfrage. In der Messung fehlten so 2.505 von
   5.220 Urlauben. Jetzt ist jeder dieser Urlaube eine Reise; ab der vierten Ankunft binnen eines Jahres fragt Albumist
-  „Bist du hier öfter?“, und erst die Antwort „Ja“ nimmt die Aufenthalte dort aus den Reisen. Dafür kann, wer zu Hause
+  „Bist du hier öfter?“, und die Antwort „Ja“ nimmt die Aufenthalte dort aus den Reisen. Dafür kann, wer zu Hause
   nur in Abschnitten fotografiert, mehr Reisen in die eigene Stadt bekommen, fast immer mit dieser Rückfrage (Messung:
-  655 statt 289 in 175 Testmediatheken, ohne Rückfrage 34 statt 106).
+  655 statt 289 in 175 Testmediatheken, ohne Rückfrage 34 statt 106). Noch nicht so, wenn der Urlaubsort mehr
+  Fototage hat als das Zuhause, etwa bei Fotos zu Hause nur jeden 14. Tag und vier Urlauben im Jahr (Z218, Z219,
+  `docs/KNOWN_LIMITATIONS.md`).
 - 15.12. Beleg nach „Rückgängig machen“, wenn ein Album zum Schutz deiner Fotos bleibt (Z208): Behielt Albumist beim
   Rückgängigmachen ein Album, weil inzwischen eigene Fotos darin waren, und die Ordner darum, zählte der Beleg das als
   „Schritte konnten nicht ausgeführt werden“ und nannte das Rückgängigmachen „Teilweise rückgängig gemacht“, obwohl

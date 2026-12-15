@@ -117,11 +117,11 @@ struct TripShortStaysAwayTests {
     @Test func aPlaceVisitedEveryMonthIsAskedAboutAndTheAnswerEndsItsTrips() throws {
         var lib = LibraryBuilder()
         lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 6, at: Places.munich, perDay: 3)
-        lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 5)
+        let visits = lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 5)
         let analysis = detector.analyse(in: lib.assets)
         #expect(name(try #require(analysis.detectedHome).center) == "München")
-        #expect(tripsByTown(analysis) == ["Hamburg": analysis.trips.count] && analysis.trips.count >= 30)
-        #expect(asked(analysis) == ["Hamburg": analysis.trips.count])
+        #expect(tripsByTown(analysis) == ["Hamburg": visits], "every one of the \(visits) visits is a trip")
+        #expect(asked(analysis) == ["Hamburg": visits])
         let answered = detector.analyse(in: lib.assets, places: oftenHere(Places.hamburg))
         #expect(answered.trips.isEmpty, "\(answered.trips.map { name($0.centroid) })")
         #expect(name(try #require(answered.detectedHome).center) == "München")
@@ -135,17 +135,17 @@ struct TripShortStaysAwayTests {
     /// then the days in Hamburg are the trips Albumist asks about.
     @Test func aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout() throws {
         var lib = LibraryBuilder()
-        lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 2, at: Places.munich, perDay: 3)
-        lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 8)
+        let stretches = lib.stays(every: 30, during: "2023-01-05"..."2025-12-20", days: 2, at: Places.munich, perDay: 3)
+        let visits = lib.stays(every: 30, during: "2023-01-20"..."2025-12-20", days: 3, at: Places.hamburg, perDay: 8)
         let analysis = detector.analyse(in: lib.assets)
         #expect(name(try #require(analysis.detectedHome).center) == "Hamburg")
-        #expect(tripsByTown(analysis) == ["München": analysis.trips.count] && analysis.trips.count >= 30)
-        #expect(asked(analysis) == ["München": analysis.trips.count])
+        #expect(tripsByTown(analysis) == ["München": stretches], "every one of the \(stretches) stretches in Munich is a trip")
+        #expect(asked(analysis) == ["München": stretches])
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.munich)).isEmpty)
         let munich = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil))
         let chosen = detector.analyse(in: lib.assets, home: munich)
-        #expect(tripsByTown(chosen) == ["Hamburg": chosen.trips.count] && chosen.trips.count >= 30)
-        #expect(asked(chosen) == ["Hamburg": chosen.trips.count])
+        #expect(tripsByTown(chosen) == ["Hamburg": visits], "every one of the \(visits) visits is a trip")
+        #expect(asked(chosen) == ["Hamburg": visits])
     }
 
     /// Four weeks at a site in Hamburg (two photo days a week), then a week at home in Munich (seven
@@ -155,6 +155,7 @@ struct TripShortStaysAwayTests {
     /// of never hiding holidays: docs/KNOWN_LIMITATIONS.md).
     @Test func weeksAtHomeBetweenWeeksAtWorkAreAskedAbout() throws {
         var lib = LibraryBuilder()
+        var weeksAtHome = 0
         var start = LifePatterns.day("2023-01-02")
         while start <= LifePatterns.day("2025-12-01") {
             let first = LifePatterns.ymd(start)
@@ -166,25 +167,108 @@ struct TripShortStaysAwayTests {
             }
             let home = LifePatterns.ymd(LifePatterns.day(first, plus: 28))
             lib.daily(from: home, to: LifePatterns.ymd(LifePatterns.day(home, plus: 6)), at: Places.munich, perDay: 6, hour: 11)
+            weeksAtHome += 1
             start = LifePatterns.day(first, plus: 35)
         }
         let analysis = detector.analyse(in: lib.assets)
         #expect(name(try #require(analysis.detectedHome).center) == "Hamburg")
-        #expect(tripsByTown(analysis) == ["München": analysis.trips.count] && analysis.trips.count >= 30)
-        #expect(asked(analysis) == ["München": analysis.trips.count])
+        #expect(tripsByTown(analysis) == ["München": weeksAtHome], "every one of the \(weeksAtHome) weeks at home is a trip")
+        #expect(asked(analysis) == ["München": weeksAtHome])
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.munich)).isEmpty)
+    }
+}
+
+// MARK: - Known edges (Z218, Z219)
+
+/// Where „immer Reisen, nachfragen“ does not hold yet (Fable, second check of Z207, M1 and M2): a
+/// short stay away still needs a place with more photo days around it, so a holiday place with
+/// more photo days than home stays habitual. Each test pins what happens today and holds what
+/// E30-53 asks for as a known issue: when the edge moves, the test turns red.
+extension TripShortStaysAwayTests {
+    /// `perYear` holidays of `length` days in Paris in 2024 and in 2025 (15 photos a day), and
+    /// `homePerDay` photos at home in Munich on every `homeEvery`th day from 2023 on, up to twelve
+    /// days after the last of the first `upTo` holidays, or to the end of June 2026.
+    func holidayLibrary(homeEvery: Int, homePerDay: Int = 3, perYear: Int, length: Int = 8, upTo: Int? = nil) -> [AssetSnapshot] {
+        let holidays = ["2024-01-08", "2025-01-08"].flatMap { year in
+            (0..<perYear).map { index -> (String, String) in
+                let first = LifePatterns.ymd(LifePatterns.day(year, plus: index * (360 / perYear)))
+                return (first, LifePatterns.ymd(LifePatterns.day(first, plus: length - 1)))
+            }
+        }.prefix(upTo ?? .max)
+        let last = upTo == nil ? "2026-06-30" : LifePatterns.ymd(LifePatterns.day(holidays.last?.1 ?? "2026-06-30", plus: 12))
+        var lib = LibraryBuilder()
+        lib.daily(from: "2023-01-01", to: last, at: Places.munich, perDay: homePerDay, everyNthDay: homeEvery, hour: 18, skipping: Array(holidays))
+        for holiday in holidays { lib.daily(from: holiday.0, to: holiday.1, at: Places.paris, perDay: 15, hour: 9) }
+        return lib.assets
+    }
+
+    /// Photos at home every 14th day and four holidays of eight days a year in Paris: Paris has more
+    /// photo days than home, so four of the eight holidays are no trips, and nothing is asked
+    /// (Z218). With photos at home every 5th day all eight are trips and Albumist asks.
+    @Test func holidaysAtAPlaceWithMorePhotoDaysThanHomeAreStillHidden() {
+        let analysis = detector.analyse(in: holidayLibrary(homeEvery: 14, perYear: 4))
+        #expect(tripsByTown(analysis) == ["Paris": 4])
+        #expect(asked(analysis).isEmpty)
+        withKnownIssue("Z218: Paris has more photo days than home, half the holidays are hidden without a question") {
+            #expect(tripsByTown(analysis) == ["Paris": 8])
+            #expect(asked(analysis) == ["Paris": 8])
+        }
+        let often = detector.analyse(in: holidayLibrary(homeEvery: 5, perYear: 4))
+        #expect(tripsByTown(often) == ["Paris": 8])
+        #expect(asked(often) == ["Paris": 8])
+    }
+
+    /// Six holidays a year in Paris, photos at home every 10th day. After five holidays all five
+    /// are trips and Albumist asks; the user says „Nein, das sind Reisen“. That answer never reaches
+    /// the detection: as holidays there go on, Paris gains more photo days than home, and of twelve
+    /// holidays only two are trips (Z219), the same as without the answer (Z218).
+    @Test func theAnswerNoDoesNotKeepLaterHolidaysTrips() {
+        let early = detector.analyse(in: holidayLibrary(homeEvery: 10, perYear: 6, upTo: 5))
+        #expect(tripsByTown(early) == ["Paris": 5])
+        #expect(asked(early) == ["Paris": 5])
+        let assets = holidayLibrary(homeEvery: 10, perYear: 6, upTo: 12)
+        let no = RecurringPlaceAnswers().answering(false, at: Places.paris, name: nil, date: Fixture.date("2024-12-31"))
+        let answered = detector.analyse(in: assets, places: no)
+        #expect(tripsByTown(answered) == ["Paris": 2])
+        #expect(tripsByTown(detector.analyse(in: assets)) == ["Paris": 2])
+        withKnownIssue("Z219: after „Nein, das sind Reisen“ ten of twelve holidays in Paris are no trips") {
+            #expect(tripsByTown(answered) == ["Paris": 12])
+        }
+    }
+
+    /// Eight photos at home every 14th day, eight holidays a year in Paris: Paris is habitual, none
+    /// of the 16 holidays is a trip, and the stretches at home between them are „trips“ to Munich,
+    /// which Albumist asks about (Z218). The answer „Ja“ for Munich ends those, but brings no
+    /// holiday back; choosing Munich in „Dein Zuhause“ does.
+    @Test func homeWithFewPhotoDaysCanTurnIntoTheTrips() {
+        let assets = holidayLibrary(homeEvery: 14, homePerDay: 8, perYear: 8)
+        let analysis = detector.analyse(in: assets)
+        #expect(tripsByTown(analysis) == ["München": 34])
+        #expect(asked(analysis) == ["München": 34])
+        #expect(detector.analyse(in: assets, places: oftenHere(Places.munich)).trips.isEmpty)
+        let munich = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil))
+        let chosen = detector.analyse(in: assets, home: munich)
+        #expect(tripsByTown(chosen) == ["Paris": 16])
+        #expect(asked(chosen) == ["Paris": 16])
+        withKnownIssue("Z218: Paris has more photo days than home, home turns into the trips") {
+            #expect(tripsByTown(analysis) == ["Paris": 16])
+        }
     }
 }
 
 private extension LibraryBuilder {
     /// Stays of `days` days at `place`, one every `cycle` days from the first day of `period` on,
-    /// beginning no later than its last day.
-    mutating func stays(every cycle: Int, during period: ClosedRange<String>, days: Int, at place: GeoCoordinate, perDay: Int) {
+    /// beginning no later than its last day. Returns how many.
+    @discardableResult
+    mutating func stays(every cycle: Int, during period: ClosedRange<String>, days: Int, at place: GeoCoordinate, perDay: Int) -> Int {
+        var count = 0
         var start = LifePatterns.day(period.lowerBound)
         while start <= LifePatterns.day(period.upperBound) {
             let first = LifePatterns.ymd(start), last = LifePatterns.ymd(LifePatterns.day(first, plus: days - 1))
             daily(from: first, to: last, at: place, perDay: perDay, hour: 10)
+            count += 1
             start = LifePatterns.day(first, plus: cycle)
         }
+        return count
     }
 }

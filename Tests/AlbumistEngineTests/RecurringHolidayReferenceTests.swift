@@ -155,7 +155,8 @@ extension RecurringHolidayReferenceTests {
     /// Holidays of 3 to 10 days at one place, `perYear` times in 2024 and in 2025, near home or
     /// far away, photos at home on every `gap`-th day: the family of the Z207 measurement
     /// (`sortly-review/bau-z207/`). The random libraries of the nightly run never reach such a
-    /// place, so these libraries close the gap.
+    /// place; these libraries test the rule there (four of them through the analysis, three
+    /// hundred counted through the trips alone).
     struct HolidayLibrary {
         var assets: [AssetSnapshot]
         var place: GeoCoordinate
@@ -192,12 +193,37 @@ extension RecurringHolidayReferenceTests {
 
     /// Every holiday is a trip, and Albumist asks about the place once. Until Z207 the limit of
     /// four arrivals a year hid 5 to 20 of the holidays of each of these libraries (seed 59: all 20),
-    /// without a question; seeds from 400 measured, three to ten holidays a year, near and far.
+    /// without a question. Four seeds picked from the 400 measured (three to ten holidays a year,
+    /// near and far) in which it holds; it does not in 11 of the first 100 (Z218, counted below).
     @Test(arguments: [49, 4, 1, 59])
     func everyRandomHolidayAtOnePlaceIsATrip(seed: Int) async throws {
         let library = Self.holidays(seed: seed)
         let outcome = try await Self.outcome(of: library.assets, places: [library.place], answers: nil)
         #expect(outcome == Outcome(trips: library.holidays, questions: 1), Comment(rawValue: library.note))
+    }
+
+    /// Seeds 1 to 100 through the trips alone, counted: the holidays, the trips at their place,
+    /// the libraries in which every holiday is a trip, and those in which Albumist asks about the
+    /// place. Pinned, so any shift of the rule turns red (Fable, second check of Z207, K2). Not
+    /// every holiday is a trip where the place has more photo days than home (Z218). Before Z207:
+    /// 617 of the 1,354 holidays were trips, every one in 32 libraries, a question in 50.
+    @Test func aHundredRandomHolidayLibrariesCounted() {
+        let detector = TripDetector(calendar: Fixture.calendar)
+        var holidays = 0, trips = 0, everyOne = 0, asked = 0
+        let clock = ContinuousClock(), start = clock.now
+        for seed in 1...100 {
+            let library = Self.holidays(seed: seed)
+            let analysis = detector.analyse(in: library.assets)
+            let here = analysis.trips.filter { GeoMath.distance($0.centroid, library.place) <= 15_000 }.count
+            holidays += library.holidays
+            trips += here
+            if here == library.holidays { everyOne += 1 }
+            let report = RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init())
+            if report.candidates.contains(where: { GeoMath.distance($0.center, library.place) <= 15_000 }) { asked += 1 }
+        }
+        print("HOLIDAY_COUNT holidays=\(holidays) trips=\(trips) everyOne=\(everyOne) asked=\(asked) in \(start.duration(to: clock.now))")
+        let counted: [Int] = [holidays, trips, everyOne, asked]
+        #expect(counted == [1_354, 1_236, 89, 97])
     }
 }
 

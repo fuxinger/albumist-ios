@@ -917,8 +917,11 @@ extension HabitualArea {
     /// and after, however often the user comes back (Fuchs 15.12.2026, E30-53: „Nie ausblenden,
     /// nachfragen“, Z207). A place one goes to again and again can be a second home, or with few
     /// photos at home even the home; the photos cannot tell. From four arrivals within a year on,
-    /// „Bist du hier öfter?“ asks about it (`RecurringPlaces`), and only the user's answer makes
-    /// its stays no trips (docs/KNOWN_LIMITATIONS.md).
+    /// „Bist du hier öfter?“ asks about it (`RecurringPlaces`), and the answer „Ja“ makes its stays
+    /// no trips. Where the stay's place has more photo days than the place around it, the photo
+    /// days still decide alone: its stays are no trips, without a question, and also after the
+    /// answer „Nein, das sind Reisen“, which never reaches this rule (Z218, Z219,
+    /// docs/KNOWN_LIMITATIONS.md).
     private func findShortStaysAway(_ allClusterDays: [[Date]]) -> [Sojourn] {
         let habitual = Set(homesByDay.values.joined())
         var result: [Sojourn] = []

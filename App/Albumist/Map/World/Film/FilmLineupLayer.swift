@@ -54,6 +54,7 @@ struct FilmLineupLayer: View {
                         Image(uiImage: image)
                             .resizable()
                             .interpolation(.high)
+                            .accessibilityIgnoresInvertColors()
                             .scaledToFill()
                             .frame(width: place.side, height: place.side)
                             .clipShape(Circle())
@@ -85,6 +86,7 @@ struct FilmFinalPhotoLayer: View {
                     Image(uiImage: image)
                         .resizable()
                         .interpolation(.high)
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFill()
                 }
                 .overlay { FilmStyle.paper.opacity(Self.veil) }

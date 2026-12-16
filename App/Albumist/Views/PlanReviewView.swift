@@ -599,7 +599,7 @@ struct PlanReviewView: View {
         // 18.11., P3-07).
         if summary.deletedContainers > 0 {
             DeleteQuestionNote.text
-                .font(.footnote).foregroundStyle(.noteText)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -610,8 +610,9 @@ struct PlanReviewView: View {
     private func freeAlbumNote(_ facts: PlanReviewFacts) -> some View {
         let albums = purchases.cost(of: facts.freeAlbums)
         if purchases.purchaseState == .locked && albums > 0 && purchases.allows(facts.freeAlbums) {
+            // What it costs at the size and in the colour of what it explains, not as a grey footnote (A144, D-65).
             Text("Kostenlos. Danach hast du noch \(purchases.remainingFreeAlbums - albums) von \(Purchases.freeAlbumLimit) kostenlosen Alben.")
-                .font(.footnote).foregroundStyle(.noteText)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -622,13 +623,14 @@ struct PlanReviewView: View {
     private func promise(_ summary: PlanSummary) -> some View {
         Group {
             if summary.originalsDeleted == 0 && summary.originalCopiesCreated == 0 {
-                guarantee(Text("Kein Original wird gelöscht oder kopiert.").foregroundStyle(.noteText))
+                guarantee(Text("Kein Original wird gelöscht oder kopiert."))
             } else {
                 if summary.originalsDeleted > 0 { warning(Text("\(summary.originalsDeleted) Originale werden gelöscht")) }
                 if summary.originalCopiesCreated > 0 { warning(Text("\(summary.originalCopiesCreated) Kopien werden angelegt")) }
             }
         }
-        .font(.footnote)
+        // The promise in the text's own size and colour, not as a grey footnote (A144, D-65).
+        .font(.subheadline)
         .fixedSize(horizontal: false, vertical: true)
     }
 

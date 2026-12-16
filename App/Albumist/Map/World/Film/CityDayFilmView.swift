@@ -101,6 +101,7 @@ private struct CityDayPhoto: View {
                 if let image {
                     Image(uiImage: image)
                         .resizable()
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFill()
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .blur(radius: 36)
@@ -108,6 +109,7 @@ private struct CityDayPhoto: View {
                         .clipped()
                     Image(uiImage: image)
                         .resizable()
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFit()
                         .frame(maxWidth: proxy.size.width, maxHeight: proxy.size.height * 0.72)
                         .shadow(color: .black.opacity(0.35), radius: 18, y: 6)
@@ -191,7 +193,7 @@ private struct CityDayPage: View {
             ZStack {
                 FilmStyle.cover
                 if let last = photos.last.flatMap({ images[$0] }) {
-                    Image(uiImage: last).resizable().scaledToFill()
+                    Image(uiImage: last).resizable().accessibilityIgnoresInvertColors().scaledToFill()
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .blur(radius: 40).opacity(0.35).clipped()
                 }
@@ -242,7 +244,7 @@ private struct CityDayPage: View {
         let own = Self.ramp(settled, from: Double(number) * 0.15, over: 0.7)
         return Group {
             if let image = images[photo] {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
             } else {
                 FilmStyle.cover
             }

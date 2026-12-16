@@ -251,7 +251,9 @@ extension WorldMapSheet {
         // below the sheet's 42 %, and the list is how people found their countries before.
         if let onCountryList {
             Button(action: onCountryList) {
+                // At the accessibility sizes the symbol above the words: "Län-der" broke beside it (A144, D-68).
                 Label("Alle Länder als Liste", systemImage: "list.bullet").font(.body.weight(.semibold))
+                    .labelStyle(WholeWordsLabelStyle())
                     .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.bordered)

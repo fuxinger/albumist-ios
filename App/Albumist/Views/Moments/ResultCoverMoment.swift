@@ -264,6 +264,7 @@ private struct FannedCover: View {
                     let drawn = CoverLoader.placement(imageSize: cover.image.size, focus: cover.focus, filling: proxy.size)
                     Image(uiImage: cover.image)
                         .resizable()
+                        .accessibilityIgnoresInvertColors()
                         .frame(width: drawn.width, height: drawn.height)
                         .offset(x: drawn.minX, y: drawn.minY)
                 }

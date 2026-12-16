@@ -64,6 +64,8 @@ final class FilmStopView: MKAnnotationView {
         photo.layer.borderWidth = 2
         photo.layer.borderColor = FilmStyle.warmWhiteLine.cgColor
         photo.backgroundColor = UIColor(white: 0.2, alpha: 1)
+        // The stop's photo in its own colours with Smart Invert (A144, D-66).
+        photo.accessibilityIgnoresInvertColors = true
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.4
         layer.shadowRadius = 3

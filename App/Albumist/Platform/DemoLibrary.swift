@@ -192,8 +192,10 @@ struct DemoLibraryCard: View {
             } else {
                 Text("Legt etwa \(demo.expectedCount) Beispielfotos mit Reisen, Screenshots und Dokumenten an. Nur im Simulator.")
                     .font(.subheadline).foregroundStyle(.noteText)
-                Button("Beispiel-Mediathek anlegen") {
+                Button {
                     Task { await demo.seed(then: model) }
+                } label: {
+                    Text("Beispiel-Mediathek anlegen").onAccentLabel()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.access.canRead)

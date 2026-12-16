@@ -421,12 +421,11 @@ struct AtlasContent: View {
                     Navigator.push(.country(code: $0, year: atlas.year), on: navigator)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(shown.count.formatted())
-                            .font(.system(size: numberSize, weight: .bold))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Text(shown.count == 1 ? "Land" : "Länder").font(.title2.weight(.semibold))
+                    // The word beside the number where it fits whole, else under it: at the largest sizes it broke
+                    // inside ("23 Coun-tries", A144, D-68).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { countryCount(shown.count) }
+                        VStack(alignment: .leading, spacing: 0) { countryCount(shown.count) }
                     }
                     // Locale percent with two significant digits: one country is not "0 %" (N11).
                     Text("\(atlas.worldShare.formatted(TravelAtlas.worldShareStyle)) der Welt · \(atlas.continents.count) von 7 Kontinenten")
@@ -492,6 +491,16 @@ struct AtlasContent: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             }
         }
+    }
+
+    /// The countries' number and its word, beside or under each other (`ViewThatFits` in `body`).
+    @ViewBuilder
+    private func countryCount(_ count: Int) -> some View {
+        Text(count.formatted())
+            .font(.system(size: numberSize, weight: .bold))
+            .monospacedDigit()
+            .contentTransition(.numericText())
+        Text(count == 1 ? "Land" : "Länder").font(.title2.weight(.semibold)).lineLimit(1)
     }
 
     /// Flag, name, year (or "Neu") and arrow in one line. At the accessibility text sizes the
@@ -649,7 +658,8 @@ struct AtlasTeaser: View {
     private var openLabel: some View {
         (opensMap ? Text("Karte öffnen") : Text("Atlas öffnen"))
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
+            // Not white: on the lighter teal of dark mode white read 2.1:1 (A144, D-64).
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, Theme.Spacing.m)
             .frame(minHeight: 44)
             .background(Theme.accent, in: Capsule())
@@ -672,6 +682,7 @@ struct ShareCard: View {
             if let cover, let city = atlas.favoriteTripCity {
                 ZStack(alignment: .bottomLeading) {
                     Image(uiImage: cover).resizable().scaledToFill()
+                        .accessibilityIgnoresInvertColors()
                         .frame(width: 720, height: 460).clipped()
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 2) {
@@ -771,6 +782,9 @@ struct ShareCard: View {
 
 /// Preview of the share image before anything leaves the app; the photo can be turned off.
 struct ShareCardSheet: View {
+    /// The app's words for what VoiceOver hears of the preview (`TravelAtlas.spokenShare`).
+    private static let words = ProposalWords(localization: Bundle.main.preferredLocalizations.first,
+                                             region: Locale.current.region?.identifier)
     var atlas: TravelAtlas
     var sortedPhotos: Int
     var map: OfflineWorldMap?
@@ -797,6 +811,8 @@ struct ShareCardSheet: View {
                         // hide the card's own texts, which the audit then measured at 10 pt.
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("Vorschau des Teilen-Bilds"))
+                        // What is shared, from the numbers the card shows (A144, D-37): before, only its name.
+                        .accessibilityValue(Text(verbatim: atlas.spokenShare(sortedPhotos: sortedPhotos, words: Self.words)))
                         .accessibilityAddTraits(.isImage)
                         .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -805,7 +821,7 @@ struct ShareCardSheet: View {
                     Toggle("Foto vom Lieblingsziel zeigen", isOn: $showPhoto.animation())
                 }
                 ShareLink(item: image, preview: SharePreview(Text("Mein Reise-Atlas"), image: Image(systemName: "map.fill"))) {
-                    Label("Teilen", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    Label("Teilen", systemImage: "square.and.arrow.up").onAccentLabel().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

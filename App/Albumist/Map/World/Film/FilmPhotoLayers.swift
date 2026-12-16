@@ -26,6 +26,7 @@ struct FilmVeil: View {
                     Image(uiImage: soft)
                         .resizable()
                         .interpolation(.high)
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFill()
                         .opacity(increased ? FilmStyle.veilToneIncreased : FilmStyle.veilTone)
                 }
@@ -222,6 +223,7 @@ private struct FilmPrintContent: View {
         Image(uiImage: image)
             .resizable()
             .interpolation(.high)
+            .accessibilityIgnoresInvertColors()
             .frame(width: width, height: height)
             .offset(x: -CGFloat(window.x) * width, y: -CGFloat(window.y) * height)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -271,6 +273,7 @@ private struct FilmPhotoContent: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
+                    .accessibilityIgnoresInvertColors()
                     .scaledToFill()
                     .scaleEffect(scale, anchor: anchor)
             } else {

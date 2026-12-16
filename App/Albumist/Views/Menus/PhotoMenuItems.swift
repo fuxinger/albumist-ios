@@ -171,6 +171,7 @@ struct PhotoPreview: View {
         if let lift = sharp ?? fromMemory {
             Image(uiImage: lift.image)
                 .resizable()
+                .accessibilityIgnoresInvertColors()
                 .scaledToFill()
                 .frame(width: lift.size.width, height: lift.size.height)
                 .clipped()

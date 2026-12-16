@@ -20,10 +20,17 @@ struct SearchResultSourceTests {
                       ".accessibilityLabel(Text(AssetThumbnail.spokenDate(hit?.asset.creationDate, facts: hit)))"),
                      ("App/Albumist/Views/AlbumsView.swift", ["private func tile("],
                       ".accessibilityLabel(Text(AssetThumbnail.spokenDate(model.creationDates[photo], facts: model.factsByID[photo])))")]
+        // Then where it was taken, as the thumbnail's value after a video's length, read right after the name (A144, D-67);
+        // no value of the cell's own, which hid the length (UI run 49773632670, flow-full).
+        let places = ["App/Albumist/Views/SearchView.swift": "AssetThumbnail(id: id, side: Self.photoSide, place: PhotoSpeech.place(of: hit))",
+                      "App/Albumist/Views/AlbumsView.swift":
+                        "AssetThumbnail(id: photo, side: Self.photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))"]
         for (path, place, label) in cells {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             let cell = try #require(AppSource.body(of: place, in: code), "\(path): no photo cell")
             #expect(cell.contains(label), "\(path): \(cell)")
+            #expect(cell.contains(places[path] ?? "-"), "\(path): no place after the date: \(cell)")
+            #expect(!cell.contains(".accessibilityValue("), "\(path): the cell's own value hides a video's length: \(cell)")
             #expect(!code.contains("creationDate?.formatted(") && !code.contains("creationDates[photo]?.formatted("),
                     "\(path): a photo cell tells the iPhone's clock")
         }

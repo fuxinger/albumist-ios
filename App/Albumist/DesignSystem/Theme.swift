@@ -220,6 +220,53 @@ private struct PrimaryButtonBody: View {
     }
 }
 
+/// The words and symbol of the system's filled button (`.borderedProminent`) on the app's teal: `Theme.onAccent`,
+/// as `PrimaryButtonStyle` has them. The system writes white there, which on the lighter teal of dark mode reads 2.1:1
+/// and with Increase Contrast 1.6:1 (design review A144, D-64: "Fotos ansehen" on the map, "Teilen" of the atlas);
+/// `Theme.onAccent` reads 9 to 13:1. Disabled, the system's own grey words stay. On the button's label, inside the
+/// button: a style draws its label with its own colour unless the label brings one (`ContrastAndAccessibilitySourceTests`).
+struct OnAccentLabel: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.foregroundStyle(Theme.onAccent)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Text and symbols of a `.borderedProminent` button on the app's teal (`OnAccentLabel`).
+    func onAccentLabel() -> some View { modifier(OnAccentLabel()) }
+}
+
+/// A button's symbol and words; at the accessibility text sizes the symbol stands above the words, so the words have
+/// the button's whole width and break only between words, never inside one (design review A144, D-68: "Film abspie-len"
+/// beside its symbol, "Alle Län-der als Liste" at the largest size). Below them the system's label, as before.
+struct WholeWordsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WholeWordsLabel(configuration: configuration)
+    }
+}
+
+private struct WholeWordsLabel: View {
+    let configuration: LabelStyleConfiguration
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: Theme.Spacing.xs) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
+    }
+}
+
 /// Secondary full-width action: a grey filled capsule with the primary text colour
 /// (15.7–17.4:1 in light mode, 11.4–15:1 in dark mode). Not glass, for the reasons above.
 /// Increase Contrast adds an edge so the capsule stands out from the card it sits on.

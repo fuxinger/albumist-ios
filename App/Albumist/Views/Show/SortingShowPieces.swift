@@ -87,6 +87,7 @@ struct ShowPhotoChip: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         Image(uiImage: image)
             .resizable()
+            .accessibilityIgnoresInvertColors()
             .scaledToFill()
             .frame(width: side, height: side)
             .clipShape(shape)
@@ -112,6 +113,8 @@ struct ShowAlbumCover: View {
     /// The album in the centre; neighbours hide their names (the screen's edges would cut them).
     var focused: Bool
     var layout: SortingShowLayout
+    /// What the name and count are scaled by against the scene's scale: they keep their text size (A144, D-42).
+    var labelScale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -146,6 +149,7 @@ struct ShowAlbumCover: View {
         // The name and count hang below the cover: the cover keeps its place in the scene.
         .overlay(alignment: .bottom) {
             label
+                .scaleEffect(labelScale, anchor: .top)
                 .alignmentGuide(.bottom) { $0[.top] - CGFloat(SortingShowLayout.labelGap) }
                 .opacity(focused ? 1 : 0)
         }

@@ -10,11 +10,15 @@ public struct PhotoGridEntry: Identifiable, Hashable, Sendable {
     /// Its place among all photos of the grid in the grid's order (0 for the first photo of the
     /// first day), across the days: what drag to select counts in (`PhotoGridDrag`).
     public let position: Int
+    /// Where it was taken, as VoiceOver says it after the date (`PhotoSpeech.place`); nil when
+    /// Albumist does not know (A144, D-67).
+    public let place: String?
 
-    public init(id: AssetID, wallClock: Date?, position: Int) {
+    public init(id: AssetID, wallClock: Date?, position: Int, place: String? = nil) {
         self.id = id
         self.wallClock = wallClock
         self.position = position
+        self.place = place
     }
 }
 
@@ -55,13 +59,15 @@ public struct PhotoGridSection: Identifiable, Equatable, Sendable {
     }
 
     /// A suggestion's days (`PhotoDays.group`: oldest day first, its photos in the suggestion's
-    /// order) as the grid's sections, each photo with its wall clock (`wallClock`, from its facts).
-    public static func sections(_ days: [PhotoDay], wallClock: (AssetID) -> Date?) -> [PhotoGridSection] {
+    /// order) as the grid's sections, each photo with its wall clock (`wallClock`, from its facts)
+    /// and the place VoiceOver says (`place`, `PhotoSpeech.place`).
+    public static func sections(_ days: [PhotoDay], wallClock: (AssetID) -> Date?,
+                                place: (AssetID) -> String? = { _ in nil }) -> [PhotoGridSection] {
         var position = 0
         return days.map { day in
             let entries = day.ids.map { id in
                 defer { position += 1 }
-                return PhotoGridEntry(id: id, wallClock: wallClock(id), position: position)
+                return PhotoGridEntry(id: id, wallClock: wallClock(id), position: position, place: place(id))
             }
             return PhotoGridSection(id: day.id, title: day.title, countText: day.countText, entries: entries)
         }
@@ -145,6 +151,13 @@ public struct InboxDays: Equatable, Sendable {
         photoCount = count
     }
 
+    /// A photo with a date while the days are made: its wall clock and the place VoiceOver says.
+    private struct DayPhoto {
+        let id: AssetID
+        let wall: Date
+        let place: String?
+    }
+
     /// `items` (an area of `LibraryBuckets`, newest first) by day. `facts`: the model's facts by
     /// id; `homeZone`: the clock the analysis keeps for photos without a place
     /// (`AppModel.homeTimeZone`), nil before the first analysis kept one; `now` and
@@ -154,18 +167,21 @@ public struct InboxDays: Equatable, Sendable {
                             currentZone: TimeZone, words: ProposalWords = .german,
                             shouldStop: () -> Bool = { false }) -> InboxDays? {
         if shouldStop() { return nil }
-        // Photos of a day in the order given (newest first), turned around below.
-        var byDay: [Int: [(id: AssetID, wall: Date)]] = [:]
-        var undated: [AssetID] = []
+        // Photos of a day in the order given (newest first), turned around below, each with the
+        // place VoiceOver says after its date (`PhotoSpeech`, A144 D-67), read with its clock.
+        var byDay: [Int: [DayPhoto]] = [:]
+        var undated: [(id: AssetID, place: String?)] = []
         for (index, item) in items.enumerated() {
             if index % 5_000 == 4_999, shouldStop() { return nil }
+            let photoFacts = facts[item.id]
+            let place = PhotoSpeech.place(of: photoFacts)
             guard let date = item.date else {
-                undated.append(item.id)
+                undated.append((item.id, place))
                 continue
             }
-            let zone = clock(of: facts[item.id], homeZone: homeZone, currentZone: currentZone)
+            let zone = clock(of: photoFacts, homeZone: homeZone, currentZone: currentZone)
             let wall = LocalTime.wallClock(date, in: zone)
-            byDay[LocalTime.day(wall), default: []].append((item.id, wall))
+            byDay[LocalTime.day(wall), default: []].append(DayPhoto(id: item.id, wall: wall, place: place))
         }
         if shouldStop() { return nil }
         let today = CalendarDay(wallClock: LocalTime.wallClock(now, in: currentZone))
@@ -178,7 +194,7 @@ public struct InboxDays: Equatable, Sendable {
             var entries: [PhotoGridEntry] = []
             entries.reserveCapacity(newestFirst.count)
             for photo in newestFirst.reversed() {
-                entries.append(PhotoGridEntry(id: photo.id, wallClock: photo.wall, position: position))
+                entries.append(PhotoGridEntry(id: photo.id, wallClock: photo.wall, position: position, place: photo.place))
                 position += 1
             }
             let day = CalendarDay(number: number)
@@ -186,7 +202,9 @@ public struct InboxDays: Equatable, Sendable {
                                              countText: words.photos(entries.count), entries: entries))
         }
         if !undated.isEmpty {
-            let entries = undated.enumerated().map { PhotoGridEntry(id: $0.element, wallClock: nil, position: position + $0.offset) }
+            let entries = undated.enumerated().map {
+                PhotoGridEntry(id: $0.element.id, wallClock: nil, position: position + $0.offset, place: $0.element.place)
+            }
             sections.append(PhotoGridSection(id: .max, title: words.noDate, countText: words.photos(entries.count),
                                              entries: entries))
         }

@@ -21,6 +21,8 @@ struct AssetThumbnail: View {
     var side: CGFloat
     /// Which part stays visible when the photo is cropped; screenshots keep their top.
     var anchor: Alignment
+    /// Where it was taken, said after a video's length (A144, D-67); the cells around give it (`PhotoSpeech.value`).
+    var place: String?
     @State private var image: UIImage?
     /// The photo `image` shows: when the same view gets another `id` (a trip's cover), the old
     /// photo is not shown while the new one loads.
@@ -44,10 +46,11 @@ struct AssetThumbnail: View {
     /// toggles, `photoMenu`) shows its photo from its first frame, not its ground until the
     /// task below has read the cache again (review C2 of design wave 2, N1). Only from memory:
     /// nothing is asked of Photos here, the task asks for what is not in memory, as before.
-    init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center) {
+    init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center, place: String? = nil) {
         self.id = id
         self.side = side
         self.anchor = anchor
+        self.place = place
         let kept = ThumbnailCache.shared.cachedThumbnail(for: id, side: side)
         _image = State(initialValue: kept)
         _loadedID = State(initialValue: kept == nil ? nil : id)
@@ -58,7 +61,7 @@ struct AssetThumbnail: View {
         ThumbnailGround()
             .overlay(alignment: anchor) {
                 if let image, loadedID == id {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
                         .transition(.opacity)
                 }
             }
@@ -78,10 +81,11 @@ struct AssetThumbnail: View {
                 show(loaded, seeded: seeded, since: asked)
             }
             .onChange(of: ThumbnailCache.shared.lengthRevision.value) { readLengthAgain() }
-            // Only a video says something, with the cell around it: its length as a value.
+            // The value of the cell around it: a video's length, then where it was taken (A144, D-67). One value here,
+            // none on the cell: the cell's own value hid the length (UI run 49773632670, flow-full).
             .accessibilityElement(children: .ignore)
-            .accessibilityValue(spokenLength.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
-            .accessibilityHidden(spokenLength == nil)
+            .accessibilityValue(spokenValue.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
+            .accessibilityHidden(spokenValue == nil)
     }
 
     /// The photo, and how long it is when it is a video; it fades in when it took a moment. A
@@ -124,6 +128,11 @@ struct AssetThumbnail: View {
     private var spokenLength: String? {
         guard showsVideoLength, loadedID == id, let video else { return nil }
         return video.spoken(Self.words)
+    }
+
+    /// What VoiceOver hears as the cell's value: the length, then the place.
+    private var spokenValue: String? {
+        PhotoSpeech.value(length: spokenLength, place: place)
     }
 }
 

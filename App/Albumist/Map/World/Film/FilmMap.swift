@@ -92,6 +92,8 @@ final class FilmMap: NSObject {
         light.frame = CGRect(origin: .zero, size: size)
         super.init()
         view.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
+        // Apple's satellite pictures are photos too: in their own colours with Smart Invert (A144, D-66).
+        view.accessibilityIgnoresInvertColors = true
         // The new film on the map the switch chose (E30-42); the Mac proof's comparison may draw any film on Apple's
         // drawn map.
         #if DEBUG

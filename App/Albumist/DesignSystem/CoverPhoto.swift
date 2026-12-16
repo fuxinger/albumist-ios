@@ -194,6 +194,7 @@ private struct CroppedCover: View {
         let drawn = CoverLoader.placement(imageSize: image.size, focus: focus, filling: size)
         Image(uiImage: image)
             .resizable()
+            .accessibilityIgnoresInvertColors()
             .frame(width: drawn.width, height: drawn.height)
             .offset(x: drawn.minX, y: drawn.minY)
     }

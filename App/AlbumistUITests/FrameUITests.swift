@@ -249,6 +249,7 @@ final class FrameUITests: XCTestCase {
         }
         print(saysMade ? "UI_STEP_OK the card says Angelegt" : "UI_STEP_MISSING the card says Angelegt")
         XCTAssertTrue(saysMade, "While the banner shows, the card '\(made.name)' does not say \"Angelegt\"")
+        checkTheMadePage()
 
         undoTheMadeAlbum(made, banner: banner)
     }

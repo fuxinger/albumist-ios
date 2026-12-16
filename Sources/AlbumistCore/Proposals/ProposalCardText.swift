@@ -310,3 +310,17 @@ public enum ProposalOutcome: Equatable, Sendable {
         }
     }
 }
+
+extension ProposalOutcome {
+    /// Albumist made or extended this suggestion's album, and the album holds every photo of it:
+    /// nothing is left to do (BEFUNDE Z236). A made suggestion stays among the analysis'
+    /// suggestions, its pick cleared and its album matched as complete (`AppModel.finalize`), so
+    /// its page read it as an album of the user's that holds everything and asked "Nicht jetzt" /
+    /// "Album so lassen". `records`: the albums Albumist made or extended, each with the
+    /// suggestions it stands for (`ManagedAlbumState`). An album of the user's that held every
+    /// photo before is none of them: its page still asks.
+    public func isMade(for proposal: AlbumistID, records: [ManagedAlbumState]) -> Bool {
+        guard case .alreadyIn(let album, _) = self else { return false }
+        return records.contains { $0.albumID == album && $0.allSourceIDs.contains(proposal) }
+    }
+}

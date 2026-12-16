@@ -545,6 +545,26 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
+  E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
+  keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines
+  bekommt. Jetzt bleibt jeder solche Besuch eine eigene Reise „Unbekannter Aufnahmeort, …“ wie ein einzelner Besuch dort,
+  auch ein Wochenende halb am Ankerplatz und halb in der Hafenstadt. Ein Wochenende in der Hafenstadt mit zwei Fotos von
+  der Fähre bleibt wie vorher im Album der Stadt. Ein Routine-Besuch fällt als Reise nur noch weg, wo das Album seines
+  Ziels für ihn steht; auch ein Ziel mit zu wenigen Fotos für ein Album lässt seine Besuche Reisen sein.
+- 16.12. Der Vorschlag eines eben angelegten Albums fragt auf seiner Seite nicht mehr (Z236, Fuchs am iPhone): Öffnete man
+  nach „Anlegen“ die Karte „✓ Angelegt“ auf der Startseite, zeigte die Seite „Schon in Fotos“ und fragte „Nicht jetzt“ /
+  „Album so lassen“, weil Albumist das eben angelegte Album wie ein eigenes Album des Nutzers las, das schon alles enthält.
+  Jetzt sagt sie „Dieser Vorschlag ist schon erledigt oder nicht mehr aktuell.“, und ihre Knöpfe warten, auch „passt nicht“,
+  „Stattdessen … ergänzen“ und „Anpassen“, die sonst zu einem zweiten Album mit denselben Fotos führen konnten. Nach
+  „Widerrufen“ ist der Vorschlag wieder offen; ein eigenes Album mit allen Fotos fragt weiter. Testlücke geschlossen:
+  `FrameUITests.test3_CreateFromCardThenUndo` öffnet die Seite der Karte „Angelegt“, `MadeSuggestionTests` prüft die
+  Kette Analyse, Lauf und neuer Abgleich auf Linux.
+- 16.12. Eine zweite Analyse direkt nach der ersten gibt dieselben Regionen und Vorschläge (Z229, Linux-Kampagne A137,
+  Seeds 175182 und 240829): Die Offline-Karte merkte sich je 100-m-Feld die Antwort für das zuerst gelesene Foto. Lag das
+  Feld am Saum einer Regionsgrenze, verloren im zweiten Lauf Fotos einer Reise ihre Region, die Reise hieß nach dem Land,
+  und ein Regionsalbum aus zwei Reisen fehlte (oder kam umgekehrt hinzu). Jetzt gilt die Antwort für die Mitte des Feldes,
+  für alle seine Fotos gleich (`PlaceCellTests`, `GeoCellCenterTests`, beide Seeds in den Regressionen).
 - 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal
   Tippen auf die Zeile „Version“ in den Einstellungen, je höchstens eine Sekunde nach dem Tipp davor (Z233): Auf Fuchs'
   iPhone öffnete das Halten allein den Abschnitt nicht. Halten (3 Sekunden) geht weiter; sobald der Abschnitt da ist,

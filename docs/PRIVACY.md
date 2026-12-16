@@ -221,7 +221,6 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
   weitergegeben. Es enthält Länder, Zahlen, den Namen des Lieblingsziels und optional ein Foto
   davon (das Foto ist vor dem Teilen sichtbar und abschaltbar). Das gerenderte Bild hat keine EXIF-
   oder GPS-Daten.
-- **„Text teilen“** („Deine Foto-Geschichte“ im Reise-Atlas): der gezeigte Text mit Ländern, Orten, Motiven und Zahlen.
 - **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
 - **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
   bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,

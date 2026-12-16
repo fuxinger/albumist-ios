@@ -365,6 +365,10 @@
   mit 5 bis 9 Fotos ohne Ort hört „Keines deiner Fotos hat einen Aufnahmeort“ statt „Noch zu wenige Fotos“. Wer zu
   Hause nur selten fotografiert, sieht dafür auch mehr kleine „Reisen“ in die eigene Stadt, fast immer mit der
   Rückfrage zum Zuhause; das behebt als Nächstes Befund Z223 (Messung im PR).
+- 16.12. „Deine Foto-Geschichte“ im Reise-Atlas ist für 1.0 herausgenommen (Fuchs am iPhone, Z240: „diese Geschichte ist
+  komplett schlecht“; Entscheidung E30-70). Sie überzeugte nicht, fehlte auf iPhones ohne Apple Intelligence und ließ
+  sich im Simulator nicht prüfen; in 1.1 wird sie neu bewertet. Apples Sprachmodell auf dem Gerät hilft weiter bei
+  Albumnamen und bei der Suche in Sätzen. Mit ihr ist auch „Text teilen“ weg (docs/PRIVACY.md).
 - 14.12. Routine-Besuche nur binnen eines Jahres (Fuchs 14.12., E30-50, Befund Z193): Drei kurze Reisen an denselben
   Ort kommen nur dann als Routine-Besuche in das Album des Ortes, wenn sie binnen 365 Tagen beginnen (gezählt wie bei
   der Frage „Bist du hier öfter?“); seltenere bleiben eigene Reisen. Drei Wochenenden in einer Stadt 2016, 2020 und

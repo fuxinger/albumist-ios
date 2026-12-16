@@ -156,23 +156,50 @@ struct TripInkPlayButton: View {
 /// The page's one filled button, in the trip's ink with its band's colour for the words (both keep 4.8:1).
 struct TripInkCapsule: View {
     var word: LocalizedStringKey
-    var symbol: String
+    var symbol: String?
     var colors: TripColors
     var fullWidth = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(word, systemImage: symbol)
-                .font(.body.weight(.semibold))
+            Group {
+                if let symbol {
+                    Label(word, systemImage: symbol)
+                        .lineLimit(2)
+                } else {
+                    Text(word)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(colors.band)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Spacing.l)
+            .frame(minHeight: 48)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .background(colors.ink, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The bookmark's "▶": filled in the trip's ink with its band's colour for the symbol (the page's one filled button), 52 pt.
+struct TripInkRoundButton: View {
+    var locked: Bool
+    var colors: TripColors
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: locked ? "lock.fill" : "play.fill")
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.band)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Theme.Spacing.l)
-                .frame(minHeight: 48)
-                .frame(maxWidth: fullWidth ? .infinity : nil)
-                .background(colors.ink, in: Capsule())
-                .contentShape(Capsule())
+                .frame(width: 52, height: 52)
+                .background(colors.ink, in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -209,6 +236,9 @@ struct YearChapter: View {
 /// A trip in the book: three of its photos, under them its name in its colour and its one line on its band, and "▶".
 struct JournalTripCard: View {
     var trip: DraftTrip
+    /// 210 pt; 150 on a short screen (version 2: on the iPhone SE the first trip's name lay under the tab bar), 140 at the
+    /// accessibility sizes.
+    var collage: CGFloat = 210
     var onOpen: () -> Void
     var onPlay: () -> Void
     @Environment(Purchases.self) private var purchases
@@ -222,7 +252,7 @@ struct JournalTripCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.m))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.m))
         VStack(alignment: .leading, spacing: 0) {
-            TripCollage(ids: trip.photos, height: typeSize.isAccessibilitySize ? 140 : 210)
+            TripCollage(ids: trip.photos, height: typeSize.isAccessibilitySize ? 140 : collage)
             layout {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     Text(verbatim: trip.title)
@@ -314,10 +344,19 @@ struct FilmBookmark: View {
         .accessibilityIdentifier("entwurfB.bookmark.trip")
     }
 
+    /// Version 2: beside the words a filled round "▶" (the word "Abspielen" broke into "Abspie-len" on both iPhones); at the
+    /// accessibility sizes the word alone across the card, without the symbol, so it stays one word.
+    @ViewBuilder
     private func play(_ colors: TripColors, locked: Bool, fullWidth: Bool) -> some View {
-        TripInkCapsule(word: "Abspielen", symbol: locked ? "lock.fill" : "play.fill", colors: colors, fullWidth: fullWidth, action: onPlay)
-            .accessibilityLabel(locked ? Text("\(trip.title) als Film abspielen, mit der Vollversion") : Text("\(trip.title) als Film abspielen"))
-            .accessibilityIdentifier("entwurfB.bookmark.play")
+        Group {
+            if fullWidth {
+                TripInkCapsule(word: "Abspielen", symbol: locked ? "lock.fill" : nil, colors: colors, fullWidth: true, action: onPlay)
+            } else {
+                TripInkRoundButton(locked: locked, colors: colors, action: onPlay)
+            }
+        }
+        .accessibilityLabel(locked ? Text("\(trip.title) als Film abspielen, mit der Vollversion") : Text("\(trip.title) als Film abspielen"))
+        .accessibilityIdentifier("entwurfB.bookmark.play")
     }
 }
 
@@ -377,6 +416,9 @@ struct EntwurfBStartPage: View {
     var chapters: [DraftChapter]
     var firstAlbums: Int
     var suggestions: Int
+    /// The page is shorter than 700 pt (the iPhone SE): the trips' photos lower, so the first trip's name is on the first
+    /// screen (version 2).
+    @State private var short = false
 
     var body: some View {
         ScrollView {
@@ -388,20 +430,19 @@ struct EntwurfBStartPage: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                         YearChapter(year: chapter.year, summary: chapter.summary)
                         ForEach(chapter.trips) { trip in
-                            JournalTripCard(trip: trip, onOpen: {}, onPlay: {})
+                            JournalTripCard(trip: trip, collage: short ? 150 : 210, onOpen: {}, onPlay: {})
                         }
                     }
                 }
-                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    StartSectionHeader(title: Text("Deine Welt"))
-                    StartWorldTile(onOpen: {})
-                }
+                // The tile has its own header "Deine Welt" (version 1 said it twice).
+                StartWorldTile(onOpen: {})
                 AlbumsAppendix(firstAlbums: firstAlbums, suggestions: suggestions)
             }
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.xl)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { short = $0 }
         .background(Theme.background)
         .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.large)
@@ -452,15 +493,22 @@ struct DayChapter: View {
                     .aspectRatio(3.0 / 2.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             }
+            // Two by two; an odd last photo across the page, never alone in half a row (version 2).
             let rest = Array(day.ids.dropFirst())
-            if !rest.isEmpty {
+            let paired = rest.count.isMultiple(of: 2) ? rest : Array(rest.dropLast())
+            if !paired.isEmpty {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 4) {
-                    ForEach(rest, id: \.self) { id in
+                    ForEach(paired, id: \.self) { id in
                         DraftPhoto(id: id)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
                     }
                 }
+            }
+            if paired.count < rest.count, let last = rest.last {
+                DraftPhoto(id: last)
+                    .aspectRatio(3.0 / 2.0, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             }
         }
     }
@@ -483,7 +531,8 @@ struct EntwurfBTripPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                    TripCollage(ids: trip.photos, height: typeSize.isAccessibilitySize ? 180 : 300)
+                    // Version 2: 160 pt at the accessibility sizes, so "Film abspielen" is on the iPhone SE's first screen.
+                    TripCollage(ids: trip.photos, height: typeSize.isAccessibilitySize ? 160 : 300)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous))
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                         Text(verbatim: trip.title)

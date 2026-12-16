@@ -206,17 +206,23 @@
   solchen Mediatheken, vor Z255 bei 37). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
   Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Seit Z223 und Z228 ist
   ein Urlaub auch dann eine Reise, wenn rund um ihn kein Ort gewohnt ist, weil man zu Hause selten oder nur in wenigen
-  Abschnitten fotografiert: Es reicht, dass man davor und danach am selben Ort war und dort im Jahr davor und im Jahr
-  danach je mindestens so viel wie am Urlaubsort, in einem davon mehr (Tests
-  `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`,
+  Abschnitten fotografiert: Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war
+  und dort je mindestens so viel wie am Urlaubsort, in einem davon mehr; ein Zwischenhalt auf dem Weg, ein
+  Tagesausflug nach der Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Tests
+  `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`, `holidaysAreTripsWhateverLiesNextToThem`,
   `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
   `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
   16.12.2026): Ist man nach den Tagen rund um die Fototage rund um die Urlaube mehr am Urlaubsort als zu Hause, sind
   sie weiter keine Reisen, ohne Rückfrage. In ChatGPTs Sollfällen (Urlaube von acht Tagen mit acht Fotos am Tag, ein
   Foto zu Hause) ist das so bei Fotos zu Hause jeden 14. Tag und zehn Urlauben im Jahr, jeden 21. Tag und sieben, neun
   oder zehn und jeden 30. Tag ab sechs (19 von 28 Sollfällen erfüllt, vor Z223 13; Test
-  `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`). Ist dort nach den Fotos die Familie der Ort, an
-  dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche weg von ihr; vereinzelt ist dann ein Besuch
+  `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`). Noch nicht erfüllt (Befund Z275): Wer zu Hause nur
+  in Abschnitten fotografiert und über Jahre im Wechsel kurz an einem anderen Ort ist, bei dem bleiben die Besuche, um
+  die herum das Zuhause gewohnt ist, zu Hause, ohne Rückfrage: Dort nimmt der Vergleich beide Jahre zusammen, und der
+  Besuch zählt selbst mit (drei Jahre, drei Tage zu Hause und zwei in Rom, alle 120 Tage: 3 von 9 Besuchen sind
+  Reisen; Test `shortVisitsOverThreeYearsWithAHomePhotographedInBlocksAreAwayFromHome`). Ist dort nach den Fotos die
+  Familie der Ort, an dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche weg von ihr; vereinzelt
+  ist dann ein Besuch
   bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die Rückfrage zum Ort bleibt. Das Zuhause
   unter „Dein Zuhause“ mit dem Tag, seit dem man dort wohnt, holt alle zurück (in den Sollfällen 28 von 28). In Fables
   Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.815 Urlaube Reisen (vor Z223 1.764, mit Fototagen:
@@ -227,7 +233,9 @@
   zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
   Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
   immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
-  `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`). In
+  `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
+  Ebenso nach einem Umzug in eine Stadt, die man selten fotografiert, mit Besuchen in der alten: In Fables 300
+  Umzugs-Mediatheken haben 327 Reisen Fotos am neuen Zuhause, 54 davon ohne Rückfrage (vor Z223 285 und 75). In
   175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.483 solche
   „Reisen“ (vor Z223 1.482, vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
   289), 58 ohne Rückfrage (vor Z232 28, vor Z255 29, mit Fototagen 34, vor Z207 106), und die Besuche an dem Ort stehen

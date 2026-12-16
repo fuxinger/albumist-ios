@@ -198,6 +198,28 @@ Tests und Toren, Technik-Entscheidungen mit Wirkung auf Daten, Tore oder Kosten 
 Tester bereitet ein Agent auf Denkstufe max vor (Unter-Agent oder Fragen-Strang); der Koordinator übernimmt dessen
 Ergebnis oder legt es Fuchs vor (E30-15).
 
+Feste Profile für Prüfer und Helfer (Fuchs 16.12.2026, A149: „Hat jeder Strang und Agent seine perfekt auf ihn
+angepassten Vorgaben?“): Jede Agenten-Rolle hat ihr Profil in `docs/agenten/` mit Auftrag, Grenzen, Bericht, Modell und
+Denkstufe. Der Strang gibt nur das Konkrete mit (Repository, Zweig, Commit, Diff, Fälle, bei Fable die Berichtsdatei), nie
+seine Schlussfolgerung.
+
+| Profil | Wofür | Modell, Denkstufe |
+|---|---|---|
+| `zweitpruefer` | Zweitprüfung nach diesem Abschnitt, wo nicht Fable vorgeschrieben ist | Opus, max |
+| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19) und A144 (E30-60); höchstens 60 Minuten je Runde | Fable, max |
+| `entwurf-kritiker` | blinde Kritik eines Entwurfs oder Textes vor Fuchs, eine je Entwurf (E30-18) | Opus, max |
+| `senior-pruefer` | Prüfung vor einem Build für Tester oder den App Store | Opus, max |
+| `ursachen-sucher` | Ursache eines roten, abgebrochenen oder hängenden Laufs ohne klare Ursache | Opus, max |
+| `such-helfer` | nur mechanisches Suchen, Auflisten, Zählen und Kopieren ohne Urteil (E30-65) | Opus, niedrig |
+
+So startet ein Strang einen Agenten: Profildatei lesen, ihren Text unter dem Kopf mit dem Konkreten als Auftrag geben und
+`model` und `effort` aus dem Kopf im Agent-Aufruf immer ausdrücklich setzen. Die Profile liegen bewusst nicht in
+`.claude/agents/`: Dort lädt sie in unseren Cloud-Sitzungen kein Strang als Agent-Typ (geprüft 16.12.2026: `such-helfer`
+blieb ohne Neustart unbekannt, ob im Repo, im Sitzungsordner oder im Benutzerordner; Claude Code sucht nur vom Startordner
+aufwärts, und Sitzungen mit mehreren Repos starten in `/home/user`), und für die Bau-Strecke zählt jeder Ordner außerhalb
+der bekannten zur App (`ui_groups.is_app`), was einen vollen Mac-Lauf und einen neuen Tagesbuild auslösen würde. Eine neue
+Rolle bekommt ihr Profil per Doku-PR samt Zeile in dieser Tabelle.
+
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
 einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für
@@ -236,6 +258,7 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 | Texte | Apples beste Produkttexte: kurz, warm, ohne Fachwörter | ein frischer Agent liest wie ein Laie; `PromiseWordingTests` |
 | App-Store | die besten vorgestellten Produktseiten | Featuring-Kriterien; nach dem Start die Kaufquote in App Store Connect |
 | Bau-Strecke | die verlässlichsten Prüfstrecken | grün ohne Wiederholung, Mac-Minuten, Zeit bis zum Urteil (Kennzahl) |
+| Test | die besten Prüflabore: Eigenschaftstests mit Verkleinerung (wie QuickCheck und Hypothesis), Mutationstests, echte freie Testdaten (Fuchs 15.12.2026: „Und ich will echte Testfälle also echte Testdaten.“), Sollwerte vor dem Ergebnis (E30-51); seit 16.12.2026 (A149) | jeder Fund per Seed nachstellbar und verkleinert; eingepflanzte Fehler (Mutanten) werden gefangen; echte Dateien mit Lizenz und Prüfsumme; Laufzeit gemessen; Kampagnen finden Befunde, sie sind nie ein Tor (E30-49) |
 | Kauf | kein falscher Kauf, Wiederherstellen klappt immer | Stufe A mit Fable, alle Fälle als Tests |
 | Senior-Prüfungen | erfahrene Prüfer wie bei Apples App-Prüfung | Prüfregeln, Barrierefreiheit, Datenschutz |
 | Fragen-Strang | Profi-Berater | Belege mit Quelle, ehrliche Grenzen |
@@ -340,5 +363,7 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 | Bekannte Grenzen | `docs/KNOWN_LIMITATIONS.md` |
 | Start-Checkliste | `docs/launch/LAUNCH_CHECKLIST.md` |
 | Datenschutz-Versprechen (wortgleich geprüft von `PromiseWordingTests`) | `docs/PRIVACY.md` |
+| Profile für Prüfer und Helfer (A149) | `docs/agenten/`; die Regeln dazu im Abschnitt „Prüfen nach Risiko“ |
+| Wissensspiegel für ChatGPT (A131): Projektlaufwerk und Gedächtnis als private Kopie; der Fragen-Strang führt ihn höchstens 30 Minuten hinter dem Stand nach, solange Claude arbeitet | privates Logs-Repo, Zweig `wissen`, `LIESMICH.md` (Regel 2) |
 
 Das Repository ist öffentlich: keine privaten Fotos, Namen oder Orte in Screenshots, Logs und Tests.

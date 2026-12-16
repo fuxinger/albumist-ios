@@ -162,7 +162,7 @@ iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein T
 Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
 kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
 1.12.2026, E30-19: „nur ganz gezielt“). Einzige Ausnahme ist die Design-Initiative A144: Dort ist Fable fünfter Prüfer der
-Bestandsaufnahme und macht die blinde Kritik der großen Entwürfe, je Runde höchstens 30 Minuten (Fuchs 16.12.2026, E30-60:
+Bestandsaufnahme und macht die blinde Kritik der großen Entwürfe, je Runde höchstens 60 Minuten (Fuchs 16.12.2026, E30-60:
 „Fable will ich da auch“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
 die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
 die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
@@ -171,9 +171,10 @@ Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, di
 Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten kommen auf die Befunde-Liste. Findet
 Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und
 die Zahl der Runden; braucht eine Änderung keine Zweitprüfung, nennt er den Grund.
-Eine Fable-Prüfung dauert höchstens 30 Minuten je Runde: das Riskanteste zuerst, Befunde laufend in die Berichtsdatei;
-nach 30 Minuten stoppt der Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf
-Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
+Eine Fable-Prüfung dauert höchstens 60 Minuten je Runde (Fuchs 16.12.2026, E30-67: „Fable kann auch 1 Stunde prüfen“;
+vorher 30 Minuten, E30-24): das Riskanteste zuerst, Befunde laufend in die Berichtsdatei; nach 60 Minuten stoppt der
+Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf Nachfrage mit Grund freigibt
+(Fuchs 2.12.2026, E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
 im PR.
 

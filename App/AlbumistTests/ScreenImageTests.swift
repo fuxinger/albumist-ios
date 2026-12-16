@@ -23,7 +23,7 @@ import AlbumistTestSupport
 /// - text running off the side of the screen (outside a shelf that scrolls sideways)
 /// - text cut on one line (its frame one line high and narrower than the text needs)
 /// - the folder label of the settings cut (P3-17), a country row of the atlas at the largest size
-///   taller than its words need (P3-11), the mosaic's "+N" cut (P3-18), "Animation überspringen"
+///   taller than its words need (P3-11), the mosaic's "+N" cut (P3-18), "Zum Ergebnis"
 ///   out of reach during the sorting show (P3-18)
 /// Apple's own audit (contrast, hit regions, clipped text, descriptions) stays one short UI test:
 /// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
@@ -178,17 +178,17 @@ struct ScreenImageTests {
         print("SCREEN_FACT atlas \(variant.name): \(rows.count) country rows measured")
     }
 
-    /// "Animation überspringen" on screen without scrolling, below the navigation bar and above
+    /// "Zum Ergebnis" on screen without scrolling, below the navigation bar and above
     /// the tab bar (P3-18, `expectSkipInReach` of the UI walk), at the device's size.
     func checkSkipInReach(_ shown: RenderedScreen) {
         let elements = shown.elements()
         guard let skip = elements.first(where: { $0.identifier == "show.skip" }) else {
-            Issue.record("sorting show \(shown.variant.name): no \"Animation überspringen\" (show.skip) read back")
+            Issue.record("sorting show \(shown.variant.name): no \"Zum Ergebnis\" (show.skip) read back")
             return
         }
         let reach = ScreenChecks.inReach(skip.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
         print("SCREEN_FACT sorting show \(shown.variant.name): skip button \(skip.frame), tab bar \(String(describing: shown.tabBar()))")
-        #expect(reach, "sorting show \(shown.variant.name): \"Animation überspringen\" out of reach at \(skip.frame)")
+        #expect(reach, "sorting show \(shown.variant.name): \"Zum Ergebnis\" out of reach at \(skip.frame)")
     }
 
     /// The mosaic's "+N" in full at the largest size, not "+…" (P3-18), a quarter of the small

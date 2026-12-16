@@ -9261,12 +9261,12 @@
         }
       }
     },
-    "Animation überspringen" : {
+    "Zum Ergebnis" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skip Animation"
+            "value" : "Show Result"
           }
         }
       }

@@ -298,25 +298,24 @@ enum ContinuedAnalysis {
         return String(localized: "Öffne Albumist, dann geht es bei \(AnalysisText.count(position)) weiter.")
     }
 
-    /// Point 5: "2.431 von 5.683 Fotos · fertig gegen 23:40", number first (iOS cuts long
-    /// subtitles at the end); without a time to trust only the count.
+    /// "46 % · fertig gegen 23:40": the share of the whole analysis the ring shows (`publish` hands it
+    /// `shownOverall`), so the line and the ring tell the same (Fuchs' iPhone 16.12., Z244: "1.208 von 1.341
+    /// Screenshots · gleich fertig", the running step at 90 %, beside a ring that looked full); without a time to
+    /// trust "Analyse zu 46 % fertig". Also in a step without a count and while a run that goes on catches up,
+    /// where the line said "Schritt 6 von 6" or "Macht da weiter, wo sie aufgehört hat" beside the ring.
     static func subtitle(_ analysis: AppModel.AnalysisState, finish: FinishEstimate?) -> String {
         if let waiting = analysis.waiting {
             return waiting == .batteryLow
                 ? String(localized: "Wartet aufs Laden")
                 : String(localized: "Wartet, bis dein iPhone abkühlt")
         }
-        let steps = AnalysisStep.count
-        // Still reading the library (no step reported yet): only a run that goes on from an
-        // earlier one says so; a first run is at step 1.
-        guard let position = analysis.position else {
-            return analysis.resumeFrom != nil
-                ? String(localized: "Macht da weiter, wo sie aufgehört hat")
-                : String(localized: "Schritt \(1) von \(steps)")
+        // A first run still reading the library (no step reported yet): its first step, the ring at its start.
+        guard analysis.position != nil || analysis.resumeFrom != nil else {
+            return String(localized: "Schritt \(1) von \(AnalysisStep.count)")
         }
-        if analysis.isCatchingUp { return String(localized: "Macht da weiter, wo sie aufgehört hat") }
-        guard position.hasCount else { return String(localized: "Schritt \(position.step.number) von \(steps)") }
-        return AnalysisText.lockScreen(position, finish: analysis.waiting == nil ? finish : nil)
+        // Never 100 % while it runs, as the ring is never full then (`ContinuedTaskHeartbeat`).
+        let percent = AnalysisPercent.percent(analysis.shownOverall, isComplete: false)
+        return AnalysisText.lockScreen(percent: percent, finish: finish)
     }
 
     // MARK: Notification

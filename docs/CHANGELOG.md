@@ -610,6 +610,14 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Sperrbildschirm: Die Zeile unter „Albumist analysiert deine Fotos“ sagt jetzt denselben Anteil wie der Kreis
+  um den Stopp-Knopf, „97 % · gleich fertig“ statt „1.208 von 1.341 Screenshots · gleich fertig“ (Fuchs' iPhone, Z244:
+  „Wieso ist der Ladekreis schon voll“). Der Kreis zeigt die ganze Analyse, die Zeile zeigte nur den laufenden Schritt:
+  Bei 90 % der Texte war die ganze Analyse schon fast am Ende, der Kreis sah voll aus und die Zeile sagte etwas
+  anderes. Auch ein Schritt ohne Zahl („Schritt 6 von 6“) und ein Lauf, der aufholt („Macht da weiter, wo sie
+  aufgehört hat“), zeigen jetzt den Anteil; ohne verlässliche Uhrzeit steht „Analyse zu 97 % fertig“. Testlücke
+  geschlossen: Kein Test legte Kreis und Zeile nebeneinander; `LockScreenRingAndLineTests` prüft auf Linux, dass beide
+  denselben Wert lesen und höchstens einen Punkt auseinanderliegen.
 - 16.12. Startseite: Die Zeile der Analyse sagt nur noch etwas, wenn sie etwas Eigenes zu sagen hat (Design-Prüfung
   A144, D-19). Drei Prüfer sahen auf der Startseite „Noch nicht gezählt · Die Zahl kommt, sobald die Analyse
   weiterläuft.“ direkt über „Analyse aktuell“ mit Häkchen: zwei Antworten auf eine Frage. Jetzt sagt die Zeile „fertig“

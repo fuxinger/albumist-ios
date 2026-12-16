@@ -254,9 +254,13 @@ jobs:
       && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]'
       && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: xcode-27
-    # 64 green jobs since 16.11.: p95 28.6, longest 32.4 min; the longest + 50 % is 49 (fourth
-    # review of the tempo plan; was 45, entry "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md).
-    timeout-minutes: 50
+    # Z261 (16.12.2026): Build 76 (TestFlight run 49759657287) ran into the old 50 minutes in its last step, the
+    # strings export, after 49 minutes of green work. Measured 16.12.2026 over the 59 green jobs since 1.12.2026
+    # (20 daily builds with screen images and strings export, 39 runs of pull requests): 22.4-47.9 min. The longest
+    # + 50 % is 72 (rule of the tempo plan; before: 64 jobs since 16.11., longest 32.4, limit 50). Every long step
+    # has a limit of its own (at least its longest + 50 %), so a hang stops in its step. Entries "Zeitgrenze
+    # gelockert" in docs/IMPROVEMENTS.md; test_workflows.py IosJobTimeLimitTests.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select pinned Xcode
@@ -291,6 +295,9 @@ jobs:
         # "Build UI tests" does not: those steps ask for this one's outcome).
         id: appbuild
         if: steps.sim.outputs.udid != ''
+        # Z261: a limit of its own (longest of the 59 green jobs since 1.12.2026: 4.2 min, + 50 % = 6.3; 10 for a
+        # slower Mac).
+        timeout-minutes: 10
         run: |
           cd App
           xcodebuild build-for-testing \
@@ -328,6 +335,9 @@ jobs:
         # 44461253154). test_workflows.py ReleaseSkipTests: a step left out in release mode is
         # one whose build ui.yml really does itself.
         if: steps.sim.outputs.udid != '' && !inputs.release
+        # Z261: a limit of its own (longest of the 39 green jobs since 1.12.2026 that built them: 0.7 min; 5 for a
+        # slower Mac).
+        timeout-minutes: 5
         run: |
           cd App
           xcodebuild build-for-testing \
@@ -415,6 +425,9 @@ jobs:
           echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
       - name: Build and test app
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # Z261: a limit of its own (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3), so a
+        # hang stops here and not only at the job's limit.
+        timeout-minutes: 18
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
@@ -456,8 +469,9 @@ jobs:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
-        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
-        timeout-minutes: 15
+        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min. Z261: 15 -> 18
+        # (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3).
+        timeout-minutes: 18
         run: |
           set +e
           cd App
@@ -509,6 +523,8 @@ jobs:
         # cost about 5.6 Mac minutes (18 exports from 30.11. to 2.12., 100 Mac minutes). docs/TESTFLIGHT.md,
         # "Texte-Export".
         if: success() && steps.sim.outputs.udid != '' && (inputs.release || github.event_name == 'workflow_dispatch')
+        # Z261: a limit of its own (longest of the 31 exports in green jobs since 1.12.2026: 8.5 min, + 50 % = 12.7).
+        timeout-minutes: 15
         run: |
           set -o pipefail
           cd App

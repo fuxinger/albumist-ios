@@ -12,7 +12,9 @@ import AlbumistTestSupport
 /// Each rule names its finding: F1 every trip the analysis found has an album, F3 home is home, F4 a trip suggestion is
 /// one trip and holds it whole, F5 a second analysis gives the same in full, F7 an album that stands for photos holds
 /// them, F12 names, folders, dates and covers fit the photos; F2 and F13 ask the trip detection alone for the same
-/// trips when midnight moves, the world turns or the photos come in another order. A red rule makes its library
+/// trips when midnight moves, the world turns or the photos come in another order; F14 and F15 add what no library has
+/// on its own, five photos at the edge of a trip and a confirmed home (mutation probe on the Oracle server, 16.12.2026,
+/// `LibraryRuleTests+Gaps.swift`). A red rule makes its library
 /// smaller like a red property (`LibraryPropertyTests.expect`). Seeds as the properties (`ALBUMIST_PROPERTY_SEEDS`,
 /// `ALBUMIST_PROPERTY_FIRST_SEED`).
 @Suite("Library rules (A148)")
@@ -116,6 +118,20 @@ struct LibraryRuleTests {
             if rule == nil || rule == "F13b", let text = Self.otherLibrary(library, seed: seed) { return Violation(rule: "F13b", text: text) }
             if rule == nil || rule == "F13c", let text = Self.anyOrder(library, seed: seed) { return Violation(rule: "F13c", text: text) }
             return nil
+        }
+    }
+
+    @Test(arguments: seeds)
+    func fivePhotosFarAwayMakeATripFourDoNot(seed: Int) async throws {
+        try await Self.expect(seed: seed, "Five photos far away make a trip, four do not") { library, _ in
+            Self.fiveShots(library, seed: seed).map { Violation(rule: "F14", text: $0) }
+        }
+    }
+
+    @Test(arguments: seeds)
+    func aConfirmedHomeIsHome(seed: Int) async throws {
+        try await Self.expect(seed: seed, "A confirmed home is home") { library, _ in
+            Self.confirmedHome(library, seed: seed).map { Violation(rule: "F15", text: $0) }
         }
     }
 }

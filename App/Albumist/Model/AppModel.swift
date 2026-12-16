@@ -3846,6 +3846,8 @@ final class AppModel {
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")
         lines.append("image loads \(ImageLoadStats.summary)")
+        // The line says how the keychain copies read, so it waits a while for their answer (BEFUNDE Z210).
+        await Purchases.shared.copiesRead(within: .seconds(5))
         lines.append(Purchases.shared.diagnosticLine)
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids
         lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(libraryRestoreWaits), "

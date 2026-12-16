@@ -31,6 +31,10 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// only its own plan. Never an empty set.
     public var albums: [String: Set<String>]
 
+    /// What reading this value from a stored copy showed (BEFUNDE Z212): never stored, compared or
+    /// carried into `merged`; only `looksDamaged` asks it, for the copies as read.
+    var readMark = ReadMark()
+
     /// The stored form: 2 since the count per album. A value of a later version is never read
     /// (Fable B10; `read`).
     public static let version = 2
@@ -79,9 +83,12 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// `Int.max` of them, so a stored `Int.max`, or counts that add up to exactly that, cannot be the app's. They are
     /// damaged like a true overflow, which `total` cannot tell from them (it stops at `Int.max`). A large count below
     /// that is not (paid use can pass the 10 free albums). `docs/KNOWN_LIMITATIONS.md`, "Kostenlose Filme und Alben".
+    /// A value read from a stored copy is also damaged when the copy's two keys of the older total disagree (Z212,
+    /// `readMark`). So the report asks each copy as read as well, before the two are put together
+    /// (`diagnosticText(limit:copies:)`): a damage that putting them together repaired is named all the same.
     public var looksDamaged: Bool {
         let stored = [legacyUsed] + byPlan.values + legacyReturned.values
-        return stored.contains { $0 < 0 } || Self.total(stored) == Int.max || used == Int.max
+        return stored.contains { $0 < 0 } || Self.total(stored) == Int.max || used == Int.max || readMark.olderTotalKeysDisagree
     }
 
     /// Whether a plan is counted, per plan or per album.
@@ -251,6 +258,9 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         if let counted = try c.decodeIfPresent(Int.self, forKey: .legacyCounted) {
             legacyUsed = counted
             legacyReturned = try c.decodeIfPresent([String: Int].self, forKey: .legacyReturned) ?? [:]
+            // `encode` writes `legacyUsed` as what is left of the counted total. Counting never reads it; a copy where it
+            // says something else, or is missing or no whole number, was not written by the app (Z212, report only).
+            readMark.olderTotalKeysDisagree = (try? c.decodeIfPresent(Int.self, forKey: .legacyUsed)) != legacyLeft
         } else {
             legacyUsed = try c.decode(Int.self, forKey: .legacyUsed)
             legacyReturned = [:]
@@ -271,9 +281,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// A stored value as read: nothing there, readable, or one this code cannot read (damaged, or
     /// written by a later version), which counts as no copy and is never written over (B10).
     public static func read(_ data: Data?) -> StoredCopy<FreeAlbumLedger> {
-        guard let data else { return .none }
-        guard let ledger = try? JSONDecoder().decode(FreeAlbumLedger.self, from: data) else { return .unreadable }
-        return .readable(ledger)
+        .decoding(data)
     }
 }
 
@@ -303,4 +311,15 @@ public struct FreeAlbumUse: Hashable, Sendable {
 
     /// Albums it touches, counted or not.
     public var count: Int { albums.count + new }
+}
+
+/// What reading a stored value showed, outside its equality, hash and stored form (`FreeAlbumLedger.readMark`): two
+/// values with the same counts are the same count, however they were read, so nothing the app counts, compares or
+/// writes depends on it.
+struct ReadMark: Hashable, Sendable {
+    /// The copy's two keys of the older total disagree (`FreeAlbumLedger.init(from:)`).
+    var olderTotalKeysDisagree = false
+
+    static func == (lhs: ReadMark, rhs: ReadMark) -> Bool { true }
+    func hash(into hasher: inout Hasher) {}
 }

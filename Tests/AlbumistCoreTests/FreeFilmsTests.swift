@@ -184,7 +184,7 @@ struct FreeFilmsTests: FilmFixtures {
         #expect(!damaged.mayBeWritten)
         #expect(damaged.value == nil, "unreadable counts as no copy, never as a lock")
         let later = FreeFilmLedger.read(Data(#"{"version":2,"slots":[]}"#.utf8))
-        #expect(later == .unreadable, "a value of a later version is kept as it is")
+        #expect(later == .laterVersion, "a value of a later version is kept as it is")
         let empty = try #require(FreeFilmLedger.read(Data(#"{"version":1,"slots":[]}"#.utf8)).value)
         #expect(empty.remaining(on: Self.here) == 3)
         let unsorted = #"{"version":1,"slots":[{"trip":"t","anchors":["b","a","a"],"device":"d"}]}"#

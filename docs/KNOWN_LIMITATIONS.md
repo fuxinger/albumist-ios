@@ -523,6 +523,17 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Summe genau dort endet; von einer echten Überschreitung lässt sie sich nach dem Kappen nicht mehr trennen
   (`FreeAlbumLedger.total`), und das muss sie auch nicht. Eine große Zahl darunter gilt nicht als beschädigt (wer kauft,
   kommt über 10 Alben). Die Zahlen, mit denen die App rechnet, ändert die Regel nicht.
+- Seit Z210 und Z212 nennt der Diagnosebericht für beide Zähler (Gratis-Alben und Gratis-Filme), wie ihre zwei
+  Kopien beim Lesen aussahen, jede für sich und bevor die App sie zusammenlegt („stored copies as read“): „ok“,
+  „missing“, „not accessible“ (der Schlüsselbund gab den Eintrag nicht heraus, etwa vor der ersten Entsperrung),
+  „later version“, „unreadable“, „damaged“, „not read yet“ und „none“ (keine Kopie im Schlüsselbund, etwa in
+  Bedienungstests). Eine beschädigte Kopie nennt er auch, wenn die andere die Zahl schon richtig gestellt hat.
+  Konnte eine Kopie nicht oder noch nicht gelesen werden, steht hinter der Zahl ihres Zählers „not checkable“: Der
+  Zahl kann fehlen, was nur diese Kopie weiß. Auf den Schlüsselbund wartet der Bericht höchstens 5 Sekunden, danach
+  sagt er „not read yet“ und nimmt nie einen Zustand an. Die Zustände gelten für den Start der App: Eine beschädigte
+  Kopie, die die App danach neu schreibt, nennt er bis zum nächsten Start weiter. Ein Schlüssel `legacyUsed`, der
+  nicht zum älteren Gesamtwert passt, gilt nur im Bericht als beschädigt (Z212). Zahlen, Tore und Schreiben hängen
+  von alledem nicht ab.
 
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in

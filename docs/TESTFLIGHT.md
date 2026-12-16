@@ -1738,9 +1738,9 @@ Fuchs' Entscheidung E30-42 (4.12.2026): ein Build nur für ihn, in dem der neue 
 Schalter steckt; Tester sehen ihn nie. Der Schalter steckt im Code jedes Builds (Einstellungen, Zeile „Version“ 3 s
 halten, dann erscheint „Reisefilm (Test)“). Nur für Fuchs bauen das kleine, das schnelle und das vierte Tor (`small`,
 `fast`, `owner`; App Store Connect hält ihre Builds bei den internen Testern, `testFlightInternalTestingOnly`). Das große
-Tor baut für Tester und den App Store; dort widerspräche ein versteckter Schalter auch Apples Prüfregel 2.3.1 (keine
-versteckten Funktionen). Gefunden in der Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen
-Tor.
+Tor baut für Tester und den App Store; dort widerspräche ein versteckter Schalter auch Apples Prüfregel 2.5.19
+(versteckte, ruhende oder nicht dokumentierte Funktionen; seit 16.10.2026, vorher Teil von 2.3.1). Gefunden in der
+Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen Tor.
 
 - **Die Liste**: `.github/hidden-switches.json` nennt jeden versteckten Schalter nur für Fuchs einmal: Name,
   Entscheidung, Datum, was er tut, wann und wie er geht, und seine Merkmale im Quelltext (je Datei die Texte, an denen

@@ -177,7 +177,8 @@
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
-  öfter?“. „Ja“ nimmt die Aufenthalte dort aus den Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
+  öfter?“, wenn die Ankünfte über mindestens vier Wochen verteilt sind (die vier Wochen fallen mit Befund Z232 weg,
+  E30-58). „Ja“ nimmt die Aufenthalte dort aus den Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:
   Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
   `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
@@ -188,18 +189,23 @@
   selben Ort weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, zählt seit Z255 jeder für sich, wie
   lange man dazwischen auch zurück war (vorher waren sie ein langer Aufenthalt dort, und der Ort wurde zum gewohnten:
   vier Reisen in drei Monaten galten als Tage zu Hause, ohne Rückfrage, Befunde Z255, Z231). Die Fotos unterscheiden
-  das nicht vom Pendeln: Wer unter einem Jahr jede Woche ein paar Tage an einem anderen Ort ist und dort mindestens
+  das nicht vom Pendeln, und im Zweifel sind es Reisen mit Rückfrage (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit
+  Rückfrage“): Wer unter einem Jahr jede Woche ein paar Tage an einem anderen Ort ist und dort mindestens
   die Hälfte der Fototage hat, bekommt jede Woche eine Reise dorthin, ab der vierten Ankunft mit „Bist du hier öfter?“;
   „Ja“ macht sie zum Alltag (Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Ist man in diesen Monaten im Jahr darum
   mehr dort als zu Hause, bleibt der Ort Alltag, ohne Rückfrage, außer nach „Nein, das sind Reisen“ (Test
   `monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo`). Noch nicht erfüllt (Befund Z259): Solange das neueste
   Foto noch dort ist, zählen auch die früheren Besuche desselben Aufenthalts nicht als Reisen; sie kommen mit dem
   ersten Foto zu Hause zurück. Umgekehrt nach einem Umzug mit häufigen Besuchen in der alten Stadt: Ist das neueste
-  Foto dort, können die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage erscheinen (vor Z255 nur bei sehr
-  kurzen Besuchen). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
+  Foto dort, erscheinen die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage, bis wieder ein Foto in der neuen
+  Stadt folgt (Test `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`; in Fables Probe bei 92 von 123
+  solchen Mediatheken, vor Z255 bei 37). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
   Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Noch nicht erfüllt
   (Befund Z223): Fotografiert jemand zu Hause selten und fährt sehr oft an denselben Ort, ist das Zuhause rund um die
-  Urlaube kein gewohnter Ort mehr; dann ist keiner oder nur ein Teil der Urlaube eine Reise, meist ohne Rückfrage. Bei
+  Urlaube kein gewohnter Ort mehr; dann ist keiner oder nur ein Teil der Urlaube eine Reise, meist ohne Rückfrage. Ist
+  dort nach den Fotos die Familie der Ort, an dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche
+  weg von ihr; vereinzelt ist dann ein Besuch bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die
+  Rückfrage zum Ort bleibt, und das Zuhause unter „Dein Zuhause“ holt alle Besuche zurück. Bei
   Urlauben von acht Tagen und drei Fotos je Fototag zu Hause ist das so ab zehn Urlauben im Jahr, wenn jemand zu Hause
   jeden 14. Tag fotografiert, ab sechs bei jedem 21. und ab fünf bei jedem 30. Tag, bei mehr Fotos zu Hause oder
   kürzeren Urlauben später (Test `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`); das Zuhause unter

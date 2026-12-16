@@ -935,7 +935,8 @@ extension HabitualArea {
     /// by how long they were there or back left a gap to the stays away (`findSojourns`, one photo
     /// day in five at home), where holidays at the same place close together vanished without a
     /// question, and an hour more or less on the clock decided it (second check of Z255, Fable F1,
-    /// F2; Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“).
+    /// F2; Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“; Fuchs 16.12.2026, E30-72: „Immer
+    /// Reisen, mit Rückfrage“).
     private func visits(in stay: Stay, at cluster: Int, from home: Int) -> [Stay] {
         var visits: [Stay] = []
         var first: Int?, last: Int?
@@ -965,8 +966,9 @@ extension HabitualArea {
     /// days it was not habitual: counted for the place, they could make it habitual again at the
     /// others. The photos cannot tell such holidays from a weekly commute of under a year, or from the
     /// stays at a new home while the user is back at the old one after a move: where the place the
-    /// user came back to wins the comparison, those are trips too, and Albumist asks about the place
-    /// from the fourth arrival on (docs/KNOWN_LIMITATIONS.md).
+    /// user came back to wins the comparison, those are trips too (E30-72), and Albumist asks about
+    /// the place from the fourth arrival within a year on, spread over four weeks or more
+    /// (`RecurringPlaces`; docs/KNOWN_LIMITATIONS.md).
     private func visitsAway(_ visits: [Sojourn]) -> [Sojourn] {
         guard !visits.isEmpty else { return [] }
         let answeredTrips = answeredTripClusters(), main = mostPresentPlace()

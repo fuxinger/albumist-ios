@@ -167,6 +167,39 @@ extension TripShortStaysAwayTests {
         #expect(asked(analysis) == ["Hamburg": weeks])
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.hamburg)).isEmpty)
     }
+
+    /// A move from Munich to Hamburg, back in Munich three days in every twelve. While the newest photo
+    /// is at the old home, the photos cannot tell the stretches at the new one from holidays close
+    /// together: they are trips, Albumist asks about Hamburg, and „Ja, hier bin ich öfter“ makes them
+    /// no trips (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“). With a photo at the new
+    /// home after the last visit, Hamburg is home and none is a trip. Not yet what it should be:
+    /// the trips come and go with the visits (Befund Z259; second check of Z255, Fable R2-1).
+    @Test(arguments: [true, false])
+    func afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne(endsAtTheOldHome: Bool) {
+        var lib = LibraryBuilder()
+        let move = "2025-03-02", cycles = 20
+        let day = { (offset: Int) in LifePatterns.ymd(LifePatterns.day(move, plus: offset)) }
+        lib.daily(from: "2023-01-01", to: "2025-03-01", at: Places.munich, perDay: 2, hour: 18)
+        var stays: [[AssetID]] = []
+        for cycle in 0..<cycles {
+            let start = cycle * 12
+            stays.append(lib.daily(from: day(start), to: day(start + 8), at: Places.hamburg, perDay: 3, hour: 12))
+            lib.daily(from: day(start + 9), to: day(start + 11), at: Places.munich, perDay: 3, hour: 19)
+        }
+        if !endsAtTheOldHome { lib.daily(from: day(cycles * 12), to: day(cycles * 12 + 4), at: Places.hamburg, perDay: 3, hour: 12) }
+        let analysis = detector.analyse(in: lib.assets)
+        guard endsAtTheOldHome else {
+            #expect(tripsByTown(analysis)["Hamburg"] == nil, "\(tripsByTown(analysis))")
+            #expect(asked(analysis)["Hamburg"] == nil, "\(asked(analysis))")
+            return
+        }
+        #expect(tripsByTown(analysis) == ["Hamburg": cycles], "\(tripsByTown(analysis))")
+        for stay in stays {
+            #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
+        }
+        #expect(asked(analysis) == ["Hamburg": cycles], "\(asked(analysis))")
+        #expect(tripsByTown(detector.analyse(in: lib.assets, places: oftenHere(Places.hamburg)))["Hamburg"] == nil)
+    }
 }
 
 extension TripShortStaysAwayTests {

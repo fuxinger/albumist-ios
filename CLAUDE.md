@@ -293,6 +293,14 @@ ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnot
 App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
 Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die App gelten diese Regeln.
 
+Seit 16.12.2026 ohne ChatGPT (Fuchs 16.12.2026, E30-79: „Denke wir müssen ab jetzt ohne chatgpt klarkommen. Das heißt du
+müsstest auch die Oracle Umgebung übernehmen. Hat aber noch Zeit“): Claude übernimmt alles, was ChatGPT im Chat und in Work
+gemacht hat, die Oracle-Umgebung später in einem eigenen Strang. Was dieser Abschnitt ChatGPT zuteilt, macht ein Claude-Strang;
+Sollwerte schreibt ein Strang oder frischer Agent, der den Code nicht baut; eine Gegenprüfung über Kreuz macht ein frischer,
+unabhängiger Agent. Was nur für ChatGPT da war, ruht (Wissensspiegel A131, Klingel A130, Start-Texte für ChatGPT-Chats);
+`GEMEINSAM.md` §0a „Bei Fuchs“ bleibt die Liste der offenen Entscheidungen. Die Regeln unten bleiben als Wortlaut stehen,
+bis Fuchs ChatGPT zurückholt oder sie streicht.
+
 - Einziges gemeinsames Register ist `GEMEINSAM.md` auf `main` von `fuxinger/Albumist-Research`. Claude schreibt dort nur
   seine eigenen Teile, sonst nur auf `claude/*`-Zweige, nie in die Oracle-Queue (dort startet nur ChatGPTs Dispatcher).
 - Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die
@@ -366,9 +374,9 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
   A136 und A137 bis 06.01.2027) bleiben. Unverändert gelten der Schutz der Fotos, „Nie“ oben, die Regel zur Zahl der
   Stränge und das Limit.
 - Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
-  angelegt oder rückgängig gemacht wird), legt ChatGPT vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab;
-  Claudes Tests vergleichen. Das ist kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit
-  Test.
+  angelegt oder rückgängig gemacht wird), legt ein Strang oder frischer Agent, der den Code nicht baut (bis 16.12.2026
+  ChatGPT, E30-79), vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab; Claudes Tests vergleichen. Das ist
+  kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit Test.
 
 ## Wo was steht
 
@@ -385,6 +393,6 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 | Start-Checkliste | `docs/launch/LAUNCH_CHECKLIST.md` |
 | Datenschutz-Versprechen (wortgleich geprüft von `PromiseWordingTests`) | `docs/PRIVACY.md` |
 | Profile für Prüfer und Helfer (A149) | `docs/agenten/`; die Regeln dazu im Abschnitt „Prüfen nach Risiko“ |
-| Wissensspiegel für ChatGPT (A131): Projektlaufwerk und Gedächtnis als private Kopie; der Fragen-Strang führt ihn höchstens 30 Minuten hinter dem Stand nach, solange Claude arbeitet | privates Logs-Repo, Zweig `wissen`, `LIESMICH.md` (Regel 2) |
+| Wissensspiegel für ChatGPT (A131): Projektlaufwerk und Gedächtnis als private Kopie; der Fragen-Strang führt ihn höchstens 30 Minuten hinter dem Stand nach, solange Claude arbeitet; ruht seit 16.12.2026 ohne ChatGPT (E30-79) | privates Logs-Repo, Zweig `wissen`, `LIESMICH.md` (Regel 2) |
 
 Das Repository ist öffentlich: keine privaten Fotos, Namen oder Orte in Screenshots, Logs und Tests.

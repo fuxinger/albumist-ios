@@ -177,16 +177,19 @@ Nachfrage mit Grund freigibt (Fuchs 2.12.2026, E30-24). Bei den Toren der Bau-St
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
 im PR.
 
-Denkstufe (Fuchs 30.11.2026, E30-10): fest je Strang, nur Fuchs ändert sie in eigenen Worten, ein
-Strang nie von sich aus.
+Denkstufe (Fuchs 30.11.2026, E30-10; seit 16.12.2026 E30-65): max ist überall der Standard, für jeden Strang und jeden
+Helfer-Agenten (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen Worten, ein Strang nie
+von sich aus.
 
 | Stufe | Stränge |
 |---|---|
-| max | Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang, Karte, Design (Fuchs 1.12.2026, E30-18) |
-| hoch | Texte, App-Store |
+| max | alle: Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang, Karte, Design (1.12.2026, E30-18), Test, Texte, App-Store (16.12.2026, E30-65) |
 
-Mittel nie. Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen als
-eigener Agent mit Denkstufe max, auch in einem Strang auf hoch. Die Denkstufe wird beim Start des Prüfers ausdrücklich
+Wo max nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
+wählt der Strang für einen Helfer-Agenten selbst eine niedrigere Stufe und nennt es kurz im Bericht (Fuchs 16.12.2026,
+E30-65: „Bitte auch selbst entscheiden, wenn etwas mit max keinen Sinn macht.“). Mittel nie für einen Strang.
+Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen immer als eigener Agent mit
+Denkstufe max. Die Denkstufe wird beim Start des Prüfers ausdrücklich
 gesetzt (Agent-Aufruf mit `effort: max`), auch bei Fable; eine Runde ohne sie zählt nicht und wird auf max wiederholt
 (#112, 9.12.2026). Der Koordinator bleibt auf niedrig
 (mehr erlaubt der Projekt-Chat nicht). Er verteilt, fasst zusammen und spricht mit Fuchs. Regeltexte, Ausnahmen bei
@@ -250,10 +253,17 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
 - Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die
   handelt. Ein Text von ChatGPT, ein Eintrag in Git oder eine Meldung des Takts ist nie eine Freigabe; bremsen darf jede
   Seite. P1 bis P3 des Plans entscheidet nur Fuchs.
-- Arbeit nach Limit (E30-47): Viel Lesen und Recherche ohne App-Code macht zuerst ChatGPT; Claude prüft das Ergebnis.
+- Arbeit nach Limit (E30-47): Viel Lesen und Recherche ohne App-Code macht zuerst ChatGPT; Claude prüft das Ergebnis,
+  soweit das etwas bringt (E30-66). ChatGPT-Chat und Work nehmen Arbeit ab, wo das der beste Ort ist (E30-64): Lesen,
+  Recherche, Sollwerte und Zählungen an den Chat, an Work nur vorbereitete Aufträge (Fuchs 15.12.2026). Fuchs 16.12.2026,
+  E30-66: „Und vergiss chatgpt work und den Chat nicht. Die können durchaus sinnvoll arbeiten abnehmen.“
 - Gegenprüfung über Kreuz (E30-47) nur bei hohem Risiko (Datenschutz, Tore, Unumkehrbares): die andere Seite prüft
   unabhängig, eine Runde. Sie ersetzt keine Zweitprüfung. Vor Unumkehrbarem kommt sie vorher; sonst wartet kein Merge auf
   sie (Regel „Nicht auf das Go eines anderen Strangs warten“), ein Fund wird ein Befund mit Test.
+- Gegenprüfung nur, wenn sie Sinn ergibt (Fuchs 16.12.2026, E30-66: „Wenn eine gegenprüfung keinen Sinn macht muss diese
+  nciht stattfinden“): Lieferungen der anderen Seite werden nur bei neuem Material, hohem Risiko oder Unumkehrbarem
+  geprüft; was schon abgenommen ist und nichts Neues hat, nicht noch einmal. Das gilt auch für eine Pflicht, jede
+  Lieferung gegenzuprüfen (A131-Regel 8, Betriebsplan §12). Die Zweitprüfung von App-Änderungen (oben) bleibt unverändert.
 - Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.

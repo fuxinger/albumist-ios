@@ -136,6 +136,27 @@ struct FirstDeviceTestTests {
         #expect(try await s.pipeline.storedScope() == .year(2026))
     }
 
+    /// A trip over New Year keeps its album in the trial year of either year: it comes whole, and its shots count whole,
+    /// not only those of the year (E30-58, R2; Fable M2 on e5a54d4: in 2026, four of fourteen photos made no album).
+    @Test(arguments: [2025, 2026])
+    func aTripOverNewYearKeepsItsAlbumInTheTrialYear(year: Int) async throws {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2025-11-01", to: "2026-02-28", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2025-12-27", "2026-01-02")])
+        let trip = lib.daily(from: "2025-12-27", to: "2026-01-02", at: Fixture.Places.rome, perDay: 2, hour: 10)
+        var settings = OrganizationSettings()
+        settings.titleLanguage = .german
+        let pipeline = AnalysisPipeline(
+            store: try AlbumistStore(url: nil), reader: InMemoryLibraryReader(assets: lib.assets),
+            analyzer: FakeContentAnalyzer(cloudOnly: [], labels: { _ in [] }, text: { _ in "" }), geocoder: FakeGeocoder(),
+            map: Self.map, conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
+            batchSize: 10
+        )
+        try await pipeline.setScope(.year(year))
+        #expect(try await pipeline.run().isComplete)
+        let snapshot = try #require(try await pipeline.latestProposals())
+        #expect(snapshot.proposals.filter { $0.kind == .trip }.map { Set($0.assetIDs) } == [Set(trip)])
+    }
+
     @Test func trialYearAnalysesOnlyItsPhotos() async throws {
         let s = try setup()
         try await s.pipeline.setScope(.year(2026))

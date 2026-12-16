@@ -235,12 +235,15 @@ public struct TripDetector: Sendable {
 
         var trips: [Trip] = []
         var stays: [AwayStay] = []
+        var visit = 0
         for (index, members) in segments.enumerated() {
             if index > 0, index % 100 == 0 { try check() }
+            // Only the user's split separates this part from the one before: the same visit (`AwayStay.visit`).
+            if !splitBefore[index] { visit = index }
             let photos = members.map { (date: $0.creationDate!, coordinate: $0.usableLocation!) }
             var stay = AwayStay(start: photos.first!.date, end: photos.last!.date,
                                 mainPlace: RecurringPlaces.mainPlace(of: photos, calendar: calendar) ?? photos[0].coordinate,
-                                photoCount: members.count, tripIndex: nil)
+                                photoCount: members.count, tripIndex: nil, visit: visit)
             if keep[index] {
                 stay.tripIndex = trips.count
                 trips.append(makeTrip(members, home: home, nonGeo: nonGeo, breaks: breaks))

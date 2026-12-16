@@ -135,6 +135,38 @@ extension ProposalCurationRuleTests {
         #expect(big.filter { $0.kind == .placeCollection(.locality) }.map(\.assetIDs.count) == [24], "\(big.map(\.title))")
     }
 
+    /// The limit of the place album counts a trip's shots as before E30-58, ignored ones too (Fable K1 on e5a54d4): with
+    /// town albums off, trips of ten and fourteen shots make the album of the place, also after one photo of the smaller
+    /// one is ignored.
+    @Test func anIgnoredPhotoKeepsThePlaceAlbumOfRepeatedTrips() throws {
+        let stays = [("2025-03-07", "2025-03-11"), ("2025-10-10", "2025-10-16")]
+        var lib = everydayLibrary(away: stays)
+        let ten = trip(&lib, Self.marrakeshSpot, from: stays[0].0, to: stays[0].1, perDay: 2)
+        _ = trip(&lib, Self.marrakeshSpot, from: stays[1].0, to: stays[1].1, perDay: 2)
+        let ignored = OverrideSet([UserOverride(scope: .asset(try #require(ten.first)), decision: .ignoreAsset)])
+        for overrides in [OverrideSet(), ignored] {
+            let proposals = germanEngine { $0.places.includesCities = false }.proposals(for: analysis(lib, places: places), overrides: overrides)
+            #expect(proposals.filter { $0.kind == .trip }.count == 2)
+            #expect(proposals.contains { $0.kind == .placeCollection(.locality) }, "\(proposals.map(\.title))")
+        }
+    }
+
+    /// In the trial year a trip over New Year comes whole while the facts are only the year's (`AnalysisPipeline`): its
+    /// shots count whole (Fable M2 on e5a54d4). Fourteen photos from 27 December to 2 January, four in the new year.
+    @Test func aTripOverNewYearCountsWholeInTheTrialYear() throws {
+        var lib = everydayLibrary(away: [("2025-12-27", "2026-01-02")])
+        _ = trip(&lib, Self.marrakeshSpot, from: "2025-12-27", to: "2026-01-02", perDay: 2)
+        let whole = analysis(lib, places: places)
+        let year = try #require(Fixture.calendar.dateInterval(of: .year, for: Fixture.date("2026-06-01")))
+        let facts = whole.facts.filter { $0.asset.creationDate.map(year.contains) ?? false }
+        let inYear = Set(facts.map(\.id))
+        let trips = whole.trips.filter { !inYear.isDisjoint(with: $0.geotaggedAssetIDs) }
+        let all = germanEngine().proposals(for: whole).filter { $0.kind == .trip }
+        #expect(all.map(\.assetIDs.count) == [14])
+        let trial = germanEngine().proposals(for: AnalysisSnapshot(facts: facts, trips: trips)).filter { $0.kind == .trip }
+        #expect(trial.map(\.assetIDs) == all.map(\.assetIDs))
+    }
+
     /// A trip split by hand: each part with five shots or more is a trip of its own.
     @Test func eachPartOfASplitTripFromFiveShotsIsATrip() throws {
         var lib = everydayLibrary(away: [("2025-05-03", "2025-05-08")])

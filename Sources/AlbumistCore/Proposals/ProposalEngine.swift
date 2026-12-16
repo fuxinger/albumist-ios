@@ -70,7 +70,9 @@ public struct ProposalEngine: Sendable {
             withheld = places.withheld
         }
         if stop() { return none }
-        if areas.contains(.trips) { result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, routineVisits: &standIns) }
+        if areas.contains(.trips) {
+            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, overrides: overrides, routineVisits: &standIns)
+        }
         if stop() { return none }
         let users = analysis.applied.union(analysis.chosen)
         let notHome = areas.contains(.frequentPlaces) ? withoutHome(analysis.frequentPlaces, facts: usable, users: users) : (places: [], homes: [])
@@ -288,10 +290,11 @@ public struct ProposalEngine: Sendable {
 
     /// - Parameters:
     ///   - home: whether a region or country is home at the trip's date (no trip is named after it).
+    ///   - overrides: the photos the user excluded or ignored, which do not count for a trip's own album.
     ///   - routineVisits: gets, per routine visit, the album of the place visited that stands
     ///     for it (a routine visit is not a trip of its own).
     func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext,
-                       routineVisits: inout [StandIn]) -> [AlbumProposal] {
+                       overrides: OverrideSet = OverrideSet(), routineVisits: inout [StandIn]) -> [AlbumProposal] {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
         let regular = collections ? regularDestinations(trips, facts: byID) : RegularDestinations()
@@ -309,14 +312,17 @@ public struct ProposalEngine: Sendable {
             var formatter: DateRangeFormatter
             var path: [String]
             var title: String
+            /// The trip's shots with a place, counted as before E30-58 (excluded and ignored ones too): for the limit of
+            /// the place album, which stays as it was.
             var shots: Int
         }
         var drafts: [Draft] = []
         var finder = TimeZoneFinder()
         for trip in trips {
-            // Only usable shots with a place count (`facts` leaves out excluded and ignored photos; E30-58, R2).
-            let shots = profile.shots(in: trip.geotaggedAssetIDs.filter { byID[$0] != nil })
-            guard shots >= settings.trips.minShots else { continue }
+            // Only shots with a place count, without the excluded and ignored ones (E30-58, R2). Not only those in
+            // `facts`: in the trial year a trip over New Year comes whole, but its facts only for the year.
+            let usableShots = profile.shots(in: trip.geotaggedAssetIDs.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) })
+            guard usableShots >= settings.trips.minShots else { continue }
             if trip.kind == .dayTrip && !settings.trips.includeDayTrips { continue }
             // A routine visit (the parents' town, the lake every summer Sunday) is not a trip of
             // its own: its photos go to the one album of that destination below. Only where that
@@ -338,7 +344,7 @@ public struct ProposalEngine: Sendable {
             let placeLabel = name ?? labels.unknownPlace
             drafts.append(Draft(trip: trip, name: placeLabel, key: key, country: country, places: places, formatter: formatter, path: path,
                                 title: renderTripTitle(placeLabel, country: country, places: places, trip: trip, formatter: formatter, precise: false),
-                                shots: shots))
+                                shots: profile.shots(in: trip.geotaggedAssetIDs)))
         }
         // Two trips with the same title in the same folder ("Mustersee, Juli 2025" twice) name
         // their days; the planner would refuse two new albums of the same name anyway.
@@ -373,9 +379,9 @@ public struct ProposalEngine: Sendable {
         var made = Set(routine.albums.map(\.id))
         // Repeated trips to the same place get that place's album next to the trips. Day trips
         // do not count: two afternoons in Innsbruck made three albums of the same 40 photos. Nor
-        // do trips with fewer photos than `minPhotos`: the place album keeps its limit while a
-        // trip gets an album of its own from `minShots` on (E30-58, R2: „andere Schwellen
-        // unverändert“; two weekends of 8 photos are no town album of 16, E30-23).
+        // do trips with fewer shots than `minPhotos`, counted as before: the place album keeps its
+        // limit while a trip gets an album of its own from `minShots` on (E30-58, R2: „andere
+        // Schwellen unverändert“; two weekends of 8 photos are no town album of 16, E30-23).
         var tripsPerPlace: [PlaceKey: [Draft]] = [:]
         for d in drafts where d.trip.kind != .dayTrip && d.shots >= settings.trips.minPhotos {
             if let key = d.key { tripsPerPlace[key, default: []].append(d) }

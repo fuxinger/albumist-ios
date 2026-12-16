@@ -171,6 +171,10 @@ public struct AwayStay: Hashable, Sendable, Codable {
     public var photoCount: Int
     /// Index into `TripAnalysis.trips` when the stay became a trip.
     public var tripIndex: Int?
+    /// The parts of a trip the user split in the Reise-Werkstatt share this number, the index in `TripAnalysis.stays` of
+    /// their first part; every other stay has its own index. For the question they are one stay (E30-58, R1 Sollwerte:
+    /// one stay in parts is not counted up).
+    public var visit: Int
 }
 
 /// Everything the trip detection found: the trips, every stay away, and the photos at the
@@ -283,11 +287,13 @@ public enum RecurringPlaces {
         }
         let result = groups.compactMap { group -> RecurringPlaceCandidate? in
             let trips = group.members.compactMap(\.tripIndex).map { tripIDs[$0] }
-            guard !trips.isEmpty, answers.answer(near: group.center) == nil, isRecurring(group.members.map(\.start)) else { return nil }
+            // The parts of one trip the user split are one stay: a holiday in three parts is no three arrivals.
+            let arrivals = Dictionary(grouping: group.members, by: \.visit).values.map { $0.map(\.start).min()! }
+            guard !trips.isEmpty, answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,
-                stayCount: group.members.count,
+                stayCount: arrivals.count,
                 firstVisit: group.members.map(\.start).min()!,
                 lastVisit: group.members.map(\.end).max()!,
                 tripIDs: trips

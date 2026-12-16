@@ -28,8 +28,11 @@ struct RecurringPlaceQuestionTests {
         return (lib.assets, stays)
     }
 
-    func questions(_ assets: [AssetSnapshot], answers: RecurringPlaceAnswers = .init()) -> (trips: [Trip], asked: [RecurringPlaceCandidate]) {
-        let analysis = detector.analyse(in: assets, places: answers)
+    func questions(_ assets: [AssetSnapshot], answers: RecurringPlaceAnswers = .init(),
+                   splitBefore days: [Int] = []) -> (trips: [Trip], asked: [RecurringPlaceCandidate]) {
+        let base = Fixture.date("2024-01-01")
+        let corrections = days.reduce(TripCorrections()) { $0.splitting(at: base.addingTimeInterval(Double($1) * 86_400)) }
+        let analysis = detector.analyse(in: assets, corrections: corrections, places: answers)
         let report = RecurringPlaceReport(analysis, trips: analysis.trips, answers: answers)
         return (analysis.trips, report.candidates)
     }
@@ -78,6 +81,21 @@ struct RecurringPlaceQuestionTests {
             let answers = RecurringPlaceAnswers().answering(oftenHere, at: question.center, name: nil, date: Fixture.date("2025-01-01"))
             #expect(questions(four.assets, answers: answers).asked.isEmpty, "oftenHere \(oftenHere)")
         }
+    }
+
+    /// A holiday the user split in the Reise-Werkstatt is one stay, however many parts it has (R1 Sollwerte: one stay in
+    /// parts is not counted up; Fable M1 on e5a54d4): twelve days split three times are four trips and no question; three
+    /// holidays, one of them split, are asked about only with a fourth, as four stays.
+    @Test func aHolidaySplitByHandIsOneStay() throws {
+        let parts = questions(Self.library(starts: [100], days: 12).assets, splitBefore: [103, 106, 109])
+        #expect(parts.trips.count == 4)
+        #expect(parts.asked.isEmpty)
+        #expect(questions(Self.library(starts: [10, 40, 100], days: 12).assets, splitBefore: [103, 106]).asked.isEmpty)
+        let four = questions(Self.library(starts: [10, 40, 100, 200], days: 12).assets, splitBefore: [103, 106])
+        let question = try #require(four.asked.first)
+        #expect(four.asked.count == 1)
+        #expect(question.stayCount == 4)
+        #expect(question.tripIDs.count == 6)
     }
 
     /// With R2 (five shots make an own trip album): four holidays of five photos each are four trip suggestions and one

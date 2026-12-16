@@ -898,12 +898,20 @@ final class AlbumistFlowUITests: XCTestCase {
             }
             // "Auswählen" as in Photos (decision 9 of 18.11., in place of the basket): ticks,
             // "Alle auswählen", then "N Alben anlegen" opens the preview of the ticked ones.
+            let card = suggestionRow()
+            let cardHeight = card.exists ? card.frame.height : 0
             let selecting = UITestScreens.SuggestionList.select(app, "select suggestions")
             print(selecting ? "UI_STEP_OK select suggestions" : "UI_STEP_MISSING select suggestions")
             XCTAssertTrue(selecting, "The list of trips offers no \"Auswählen\" with \"Alle auswählen\"")
             if selecting, tap(app.buttons["suggestions.selectAll"], "accept all trips") {
                 let create = UITestScreens.SuggestionList.createSelected(app)
                 UITestWait.until("\"N Alben anlegen\" offered for the ticked trips", timeout: 5) { create.exists && create.isEnabled }
+                // Ticking, a card keeps its size: its button's place says "Ausgewählt" (Fuchs' iPhone, 16.12.2026, Z237:
+                // an empty band stood there; the screenshot below shows it).
+                if cardHeight > 0, card.exists {
+                    print("UI_FACT card height \(Int(cardHeight)) before ticking, \(Int(card.frame.height)) ticked")
+                    XCTAssertEqual(card.frame.height, cardHeight, accuracy: 4, "A card changed its size while the list ticks (Z237)")
+                }
                 shot("09-accepted")
                 planOpened = tap(create, "open plan", timeout: 20)
             }

@@ -19,7 +19,9 @@ struct UIRunFindingsSourceTests {
         let source = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
         let body = try #require(AppSource.body(of: ["struct ProposalListView", "var body: some View"], in: source), "no ProposalListView.body")
         let squeezed = Self.squeezed(body)
-        #expect(squeezed.contains(".navigationTitle(listTitle)"), "the list is not titled by listTitle: \(squeezed.suffix(400))")
+        // While ticking it has no title: between "Auswahl aufheben" and "Fertig" it was cut short (A144, D-11).
+        #expect(squeezed.contains(".navigationTitle(selecting?Text(verbatim:\"\"):Text(listTitle))"),
+                "the list is not titled by listTitle: \(squeezed.suffix(400))")
         let title = Self.squeezed(try #require(AppSource.body(of: ["struct ProposalListView", "var listTitle: LocalizedStringKey"], in: source),
                                                "no ProposalListView.listTitle"))
         #expect(title.contains("casenil:\"AlleVorschläge\""), "the list of every suggestion is not titled \"Alle Vorschläge\": \(title)")

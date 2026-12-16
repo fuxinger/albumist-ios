@@ -1776,7 +1776,8 @@ Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen
 ## Kandidaten-Stopp: nach dem Release-Kandidaten nur Fehlerkorrekturen (Fuchs 1.12.2026, E30-15)
 
 Der **Release-Kandidat** ist der Build des großen Tors, der eingereicht werden soll; wann es so weit ist, sagt Fuchs.
-Alle Ausnahmen vom eingefrorenen Umfang (E30-5, E30-12, E30-16, E30-17) sind fertig, bevor er entsteht. Danach kommen nach
+Alles, was Fuchs für 1.0 beschlossen hat, ist fertig, bevor er entsteht (bis zum 16.12.2026 als Ausnahmen vom
+damals eingefrorenen Umfang: E30-5, E30-12, E30-16, E30-17; seit E30-75 ist der Umfang nicht mehr eingefroren). Danach kommen nach
 `main` nur Fehlerkorrekturen (Prüfbefund D-04). Neue Technik, eine neue Xcode-Version und Funde des Wächters gegen
 veraltete Schnittstellen (A81) gehen in 1.0.1. Eingereicht wird nur ein Stand, der F1–F13 selbst erfüllt (Umfang 1.0
 in `docs/DECISIONS.md`). Was eine Änderung danach neu starten lässt (Tabelle: Bau-Strecke 1.12.2026 nach D-04, der

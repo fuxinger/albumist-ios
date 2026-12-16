@@ -67,4 +67,17 @@ extension WorldMapUITests {
         }
         print("UI_STEP_OK pins clear \(step)")
     }
+
+    /// The bar over the map keeps one line at the largest text (before 1.12.2026 "Deine Welt" broke into one letter per
+    /// line, about 450 pt tall, and covered the map and its pins; screenshot w6-map-largest). Looked at with a trip
+    /// chosen, when the bar has both its buttons: "Alle Reisen" shows only then (Z246).
+    func mapBarKeepsOneLine(_ look: String) {
+        guard look == "largest" else { return }
+        for identifier in ["worldmap.close", "worldmap.all"] {
+            let button = page(identifier)
+            guard UITestWait.appears(button, "\(identifier) at the largest text", timeout: 3) else { continue }
+            let height = ((try? button.snapshot())?.frame ?? button.frame).height
+            XCTAssertLessThan(height, 100, "The bar's \(identifier) is \(height) pt tall at the largest text")
+        }
+    }
 }

@@ -576,6 +576,15 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Karte: Der Knopf oben heißt „Alle Reisen“ statt „Deine Welt“, steht rechts statt in der Mitte und erscheint
+  nur, wenn er etwas tut (Fuchs' iPhone, Z246: „Was genau macht der Button deine Welt? Der führt zu nichts“): wenn das
+  Blatt eine Reise, ein Land oder einen Ort zeigt, die Karte dafür oder für eine Gruppe gezoomt hat oder von Hand
+  verschoben wurde. Sein Tipp zeigt wieder alle Reisen, dann geht er. Bisher stand er immer da, sah aus wie der Titel der
+  Karte und tat bei allen Reisen nichts Sichtbares. Beide Knöpfe der Leiste sind auch bei kleiner Schrift mindestens 44
+  Punkte hoch und gleich hoch, damit die Karte nicht springt, wenn der Knopf kommt oder geht. Testlücke geschlossen: Kein
+  Test sah nach, ob der Knopf etwas tut; `WorldMapUITests` prüft jetzt, dass er bei allen Reisen fehlt, mit einer
+  gewählten Reise und nach dem Verschieben von Hand da ist und nach dem Tipp wieder geht; `WorldMapBarSourceTests`
+  prüft die Verdrahtung auf Linux.
 - 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal
   Tippen auf die Zeile „Version“ in den Einstellungen, je höchstens eine Sekunde nach dem Tipp davor (Z233): Auf Fuchs'
   iPhone öffnete das Halten allein den Abschnitt nicht. Halten (3 Sekunden) geht weiter; sobald der Abschnitt da ist,

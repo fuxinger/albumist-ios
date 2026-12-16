@@ -1753,8 +1753,9 @@ final class AccessibilityUITests: XCTestCase {
     /// again, for the way on to the atlas. Every query takes its first match: the trips are several "worldmap.trip"
     /// rows (contrast run 46717633414: "Multiple matching elements found" ended the test).
     private func auditMap(_ tag: String, english: Bool) -> Bool {
-        let all = app.descendants(matching: .any)["worldmap.all"].firstMatch
-        guard UITestWait.appears(all, "\(tag) map", timeout: 30) else { return false }
+        // The map's close button shows it opened: its "Alle Reisen" comes only once a trip is chosen (Z246).
+        let close = app.descendants(matching: .any)["worldmap.close"].firstMatch
+        guard UITestWait.appears(close, "\(tag) map", timeout: 30) else { return false }
         // The map's pins draw after it opens: the first pin, then the screen at rest (no fixed sleep).
         let pin = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "worldmap.pin.")).firstMatch
         if !pin.waitUntilExists(timeout: 10) { print("UI_FACT \(tag) map: no pin within 10 s, audited as it is") }

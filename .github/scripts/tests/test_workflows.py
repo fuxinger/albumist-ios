@@ -715,7 +715,8 @@ class ScreenImageLanguageTests(unittest.TestCase):
                 # screen_pass.py, tested against real Mac output (test_screen_pass.py, A71).
                 self.assertIn('python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"\nstatus=$?', german)
                 block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
-                self.assertRegex(block, r"\n        timeout-minutes: 15\n")
+                limit = {"ci.yml": 18, "ui.yml": 15}[workflow]  # ci.yml 15 -> 18: Z261, IosJobTimeLimitTests
+                self.assertRegex(block, rf"\n        timeout-minutes: {limit}\n")
         source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
         self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
         tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
@@ -2417,6 +2418,37 @@ class CoreTimeLimitTests(unittest.TestCase):
         import ui_evidence
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         self.assertEqual(str(job_field(ui, "core-macos", "timeout-minutes")), str(ui_evidence.CORE_TIMEOUT_MINUTES))
+
+
+class IosJobTimeLimitTests(unittest.TestCase):
+    """Z261 (16.12.2026): Build 76 ran into the iOS job's old 50 minutes in its last step after 49 minutes of
+    green work. The job now has 75 (longest green job since 1.12.2026 + 50 %), and every long step has a limit
+    of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. A new limit
+    changes this table and its entry "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
+
+    LIMITS = {
+        "Build app and its tests": 10,
+        "Build UI tests": 5,
+        "Build the core and its tests (macOS)": 15,
+        "Core tests (macOS)": 15,
+        "Fresh simulator (erased and booted)": 30,
+        "Build and test app": 18,
+        "Screen images in German": 18,
+        "Export strings for translation": 15,
+    }
+
+    def setUp(self):
+        self.ios = job_blocks(read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))["ios"]
+
+    def test_the_job_has_its_limit(self):
+        self.assertRegex(self.ios, r"\n    timeout-minutes: 75\n")
+
+    def test_every_long_step_has_its_own_limit(self):
+        for name, limit in self.LIMITS.items():
+            with self.subTest(step=name):
+                self.assertIn(f"\n      - name: {name}\n", self.ios)
+                step = self.ios.split(f"\n      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
+                self.assertRegex(step, rf"\n        timeout-minutes: {limit}\n")
 
 
 class ConductorTests(unittest.TestCase):

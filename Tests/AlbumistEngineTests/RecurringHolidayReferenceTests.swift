@@ -194,8 +194,8 @@ extension RecurringHolidayReferenceTests {
     /// Every holiday is a trip, and Albumist asks about the place once. Until Z207 the limit of
     /// four arrivals a year hid 5 to 20 of the holidays of each of these libraries (seed 59: all 20),
     /// without a question. Four seeds picked from the 400 measured (three to ten holidays a year,
-    /// near and far) in which it held after Z207; since Z218 it holds in 99 of the first 100
-    /// (counted below).
+    /// near and far) in which it held after Z207; since Z218 it holds in 99 of the first 100, since
+    /// Z255 in all 100 (counted below).
     @Test(arguments: [49, 4, 1, 59])
     func everyRandomHolidayAtOnePlaceIsATrip(seed: Int) async throws {
         let library = Self.holidays(seed: seed)
@@ -207,7 +207,9 @@ extension RecurringHolidayReferenceTests {
     /// the libraries in which every holiday is a trip, and those in which Albumist asks about the
     /// place. Pinned, so any shift of the rule turns red (Fable, second check of Z207, K2). Before
     /// Z207: 617 of the 1,354 holidays were trips, every one in 32 libraries, a question in 50; with
-    /// Z207 and photo days deciding which place is the user's: 1,236, 89 and 97 (Z218).
+    /// Z207 and photo days deciding which place is the user's: 1,236, 89 and 97; with the days around
+    /// them (Z218): 1,349, 99 and 100; with holidays under three weeks apart, home between, no longer
+    /// one stay there (Z255): all 1,354 in all 100.
     @Test func aHundredRandomHolidayLibrariesCounted() {
         let detector = TripDetector(calendar: Fixture.calendar)
         var holidays = 0, trips = 0, everyOne = 0, asked = 0
@@ -224,7 +226,7 @@ extension RecurringHolidayReferenceTests {
         }
         print("HOLIDAY_COUNT holidays=\(holidays) trips=\(trips) everyOne=\(everyOne) asked=\(asked) in \(start.duration(to: clock.now))")
         let counted: [Int] = [holidays, trips, everyOne, asked]
-        #expect(counted == [1_354, 1_349, 99, 100], "holidays, trips, libraries with every holiday a trip, with a question")
+        #expect(counted == [1_354, 1_354, 100, 100], "holidays, trips, libraries with every holiday a trip, with a question")
     }
 }
 

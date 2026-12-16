@@ -10141,12 +10141,12 @@
         }
       }
     },
-    "Macht da weiter, wo sie aufgehört hat" : {
+    "Die Analyse macht da weiter, wo sie aufgehört hat" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Picking up where it left off"
+            "value" : "The analysis picks up where it left off"
           }
         }
       }

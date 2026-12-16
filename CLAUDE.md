@@ -161,9 +161,11 @@ Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und
 iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
 Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
 kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
-1.12.2026, E30-19: „nur ganz gezielt“). Einzige Ausnahme ist die Design-Initiative A144: Dort ist Fable fünfter Prüfer der
+1.12.2026, E30-19: „nur ganz gezielt“). Ausnahmen sind die Design-Initiative A144: Dort ist Fable fünfter Prüfer der
 Bestandsaufnahme und macht die blinde Kritik der großen Entwürfe, je Runde höchstens 60 Minuten (Fuchs 16.12.2026, E30-60:
-„Fable will ich da auch“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
+„Fable will ich da auch“); und die Regeln der Zufallstests A148: Eine Fable-Runde sucht fehlende Regeln und Lücken des
+Generators, Regeln, die festlegen, was die App tut, gehen vorher an Fuchs (Fuchs 16.12.2026, E30-68, Tipp „Ja, Fable für
+A148“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
 die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
 die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
 zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur. Schwer ist ein Fund, durch den
@@ -206,7 +208,7 @@ seine Schlussfolgerung.
 | Profil | Wofür | Modell, Denkstufe |
 |---|---|---|
 | `zweitpruefer` | Zweitprüfung nach diesem Abschnitt, wo nicht Fable vorgeschrieben ist | Opus, max |
-| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19) und A144 (E30-60); höchstens 60 Minuten je Runde | Fable, max |
+| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19), A144 (E30-60) und die Regeln der Zufallstests A148 (E30-68); höchstens 60 Minuten je Runde | Fable, max |
 | `entwurf-kritiker` | blinde Kritik eines Entwurfs oder Textes vor Fuchs, eine je Entwurf (E30-18) | Opus, max |
 | `senior-pruefer` | Prüfung vor einem Build für Tester oder den App Store | Opus, max |
 | `ursachen-sucher` | Ursache eines roten, abgebrochenen oder hängenden Laufs ohne klare Ursache | Opus, max |

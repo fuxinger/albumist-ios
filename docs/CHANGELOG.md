@@ -560,11 +560,13 @@
   Woche ein paar Tage an einem anderen Ort ist, bekommt jetzt jede Woche eine Reise dorthin, mit „Bist du hier öfter?“
   ab der vierten Ankunft (Frage an Fuchs 16.12.2026, Empfehlung „Immer Reisen, mit Rückfrage“). Tests:
   `TripShortStaysAwayTests` (sechs Fälle, teils mit verschobener Uhrzeit, alle vorher rot, darunter die Antwort „Nein“
-  und der Vergleich der Tage, die vorher kein Test festhielt), beide Seeds in `RandomLibraryTests.regressions`; von 100
-  Zufallsmediatheken mit Urlauben am selben Ort sind jetzt alle 1.354 Urlaube Reisen (vorher 1.349), in der Messung
-  Z207 5.017 von 5.220 (vorher 4.980). Wer zu Hause nur in Abschnitten fotografiert und jeden Monat an einem anderen
-  Ort ist, bekommt dadurch etwas mehr „Reisen“ in die eigene Stadt, fast immer mit Rückfrage (843 statt 800 in 175
-  Testmediatheken, ohne Rückfrage 28 statt 29; `docs/KNOWN_LIMITATIONS.md`, offene Grenzen Befunde Z259 und Z260).
+  und der Vergleich der Tage, die vorher kein Test festhielt), beide Seeds in `RandomLibraryTests.regressions`, dazu
+  Seed 396745 aus Lauf 15 (zwei Reisen von neun Tagen mit 18 Tagen zu Hause dazwischen, rot auch mit der ersten
+  Fassung); von 100 Zufallsmediatheken mit Urlauben am selben Ort sind jetzt alle 1.354 Urlaube Reisen (vorher 1.349),
+  in der Messung Z207 5.017 von 5.220 (vorher 4.980). Wer zu Hause nur in Abschnitten fotografiert und jeden Monat an
+  einem anderen Ort ist, bekommt dadurch etwas mehr „Reisen“ in die eigene Stadt, fast immer mit Rückfrage (843 statt
+  800 in 175 Testmediatheken, ohne Rückfrage 28 statt 29; `docs/KNOWN_LIMITATIONS.md`, offene Grenzen Befunde Z259 und
+  Z260).
 - 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
   E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
   keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines

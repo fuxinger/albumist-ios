@@ -576,6 +576,9 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Reise aufteilen (Design-Prüfung A144, D-12): Der Hinweis „Tippe auf den Tag, an dem die zweite Reise beginnt.“
+  steht jetzt über den Tagen, unter „Ab einem Tag aufteilen“. Bei einer langen Reise stand er erst unter allen Tagen und
+  war beim Wählen nicht zu sehen.
 - 16.12. Analyse-Karte nach einem Abbruch (Design-Prüfung A144, D-25): Die Überschrift sagt jetzt, wer weitermacht:
   „Die Analyse macht da weiter, wo sie aufgehört hat“ statt „Macht da weiter, wo sie aufgehört hat“. Der runde
   Pause-Knopf bleibt oben rechts neben der Überschrift, die daneben umbricht; auf dem kleinen iPhone rutschte er unter

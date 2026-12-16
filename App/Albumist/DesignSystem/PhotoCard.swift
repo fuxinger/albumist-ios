@@ -151,8 +151,9 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                                      style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             face(cover)
-                // In front of the cover, outside `face`: a real button that takes its own touches.
-                .overlay(alignment: .bottomTrailing) {
+                // In front of the cover, outside `face`: a real button that takes its own touches. Draft E2 of A144,
+                // version 2 (critique 1, K6): in the upper corner, so the tab bar's glass never lies over it on the SE.
+                .overlay(alignment: .topTrailing) {
                     if let coverAccessory {
                         coverAccessory.padding(Theme.Spacing.xs)
                     }

@@ -359,7 +359,12 @@ struct TravelHeroCard: View {
             // Tinted as the cards' buttons: at most one filled button per page (design rule 3), and what needs the
             // user first keeps it.
             Button(action: onPlay) {
-                Label("Film abspielen", systemImage: playSymbol)
+                // Version 2: at the accessibility sizes the symbol stands above the words, so "abspielen" keeps the whole
+                // width and is not split (iPhone SE, largest size, run 49729095299).
+                VStack(spacing: Theme.Spacing.xs) {
+                    Image(systemName: playSymbol)
+                    Text("Film abspielen")
+                }
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)

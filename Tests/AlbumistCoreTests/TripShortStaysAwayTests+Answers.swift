@@ -13,8 +13,8 @@ import AlbumistTestSupport
 /// (`HabitualArea.Presence`, pinned in `HabitualPresenceTests`); since Z219 the answer „Nein“ keeps
 /// the stays at its place trips, but never at the place the user is at most over the whole
 /// library. Fable's second check of Z218/Z219 (M1 to M3) added the edges: the home town, the
-/// place the user is at most, the newest holidays where home is rarely habitual (Z223) and a move
-/// to the place answered „Nein“ (Z224).
+/// place the user is at most, the newest holidays where home is rarely habitual (Z223, trips since
+/// then) and a move to the place answered „Nein“ (Z224).
 extension TripShortStaysAwayTests {
     /// `perYear` holidays of `length` days in Paris in 2024 and in 2025 (15 photos a day), and
     /// `homePerDay` photos at home in Munich on every `homeEvery`th day from 2023 on, to the end of
@@ -167,24 +167,20 @@ extension TripShortStaysAwayTests {
         #expect(tripsByTown(detector.analyse(in: lib.assets, places: no, home: munichAsHome())) == ["Hamburg": visits])
     }
 
-    /// Where „Nein“ does not hold yet (Fable M1, Z223): photos at home every 14th day and eight
-    /// holidays a year in Paris. After five holidays Albumist asks about Paris, and the user says
-    /// „Nein, das sind Reisen“. Of all 16 holidays, 12 are trips with or without the answer: around
-    /// the newest ones home has too few photo days to be habitual, so Paris is where the user is
-    /// then, and the answer cannot keep them trips. Munich chosen in „Dein Zuhause“ makes all 16.
-    @Test func theAnswerNoDoesNotYetKeepTheNewestHolidaysWhereHomeIsRarelyHabitual() {
+    /// The newest holidays where home is rarely habitual (Fable M1 of Z219, Z223): photos at home every 14th day and
+    /// eight holidays a year in Paris. After five holidays Albumist asks about Paris. Around the newest ones home has
+    /// too few photo days to be habitual, and until Z223 four of the 16 were no trips, with or without „Nein, das sind
+    /// Reisen“. Now the home on both sides of them counts (`HabitualArea`): all 16 are trips, with or without the
+    /// answer, and with Munich in „Dein Zuhause“.
+    @Test func theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual() {
         let early = detector.analyse(in: holidayLibrary(homeEvery: 14, perYear: 8, upTo: 5))
         #expect(tripsByTown(early) == ["Paris": 5])
         #expect(asked(early) == ["Paris": 5])
         let assets = holidayLibrary(homeEvery: 14, perYear: 8, upTo: 16)
         let no = RecurringPlaceAnswers().answering(false, at: Places.paris, name: nil, date: Fixture.date("2024-12-31"))
         let answered = detector.analyse(in: assets, places: no)
-        #expect(tripsByTown(answered) == ["Paris": 12])
-        #expect(answered.trips.allSatisfy { $0.start < Fixture.date("2025-07-01") }, "the four newest are missing")
+        #expect(tripsByTown(answered) == ["Paris": 16])
         #expect(answered.trips == detector.analyse(in: assets).trips)
-        withKnownIssue("Z223: home is not habitual around the newest holidays, the answer „Nein“ cannot keep them trips") {
-            #expect(tripsByTown(answered) == ["Paris": 16])
-        }
         #expect(tripsByTown(detector.analyse(in: assets, places: no, home: munichAsHome())) == ["Paris": 16])
     }
 
@@ -227,7 +223,7 @@ extension TripShortStaysAwayTests {
         let analysis = detector.analyse(in: assets)
         #expect(analysis.trips.isEmpty)
         #expect(asked(analysis).isEmpty)
-        withKnownIssue("Z223: home is not habitual around frequent holidays, the holidays are hidden without a question") {
+        withKnownIssue("Z223: Paris has more days around its photo days than home (Fuchs' card 16.12.2026)") {
             #expect(tripsByTown(analysis) == ["Paris": 16])
         }
         let chosen = detector.analyse(in: assets, home: munichAsHome())

@@ -211,7 +211,14 @@
   Tagesausflug nach der Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Tests
   `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`, `holidaysAreTripsWhateverLiesNextToThem`,
   `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
-  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
+  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Liegt dieser Ort keine 30 km vom Aufenthaltsort, ist man
+  dort zu Hause: Tage bei der Familie oder an der Arbeit 20 km vom Zuhause sind nie eine Reise (Test
+  `aSecondPlaceNearHomeIsNoTrip`). Noch nicht erfüllt (Befund Z277): Ist man zwei Tage an einem Zwischenhalt oder an
+  einem Ort neben dem Urlaubsort, gilt dieser selbst als gewohnt und steht für das Zuhause; die Urlaube bleiben dann
+  ohne Rückfrage zu Hause (sechs Urlaube mit je zwei Tagen 25 km neben Paris davor und danach: keiner ist eine Reise,
+  wie vor Z223). Noch nicht erfüllt (Befund Z278): Ist der Urlaubsort im Jahr davor und im Jahr danach der Ort mit der
+  meisten Anwesenheit, kann ein Block zu Hause zwischen den Urlauben als „Reise“ nach Hause gelten, auch ohne
+  Rückfrage (Test `blocksAtHomeBetweenHolidaysAreNoTrips`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
   16.12.2026): Ist man nach den Tagen rund um die Fototage rund um die Urlaube mehr am Urlaubsort als zu Hause, sind
   sie weiter keine Reisen, ohne Rückfrage. In ChatGPTs Sollfällen (Urlaube von acht Tagen mit acht Fotos am Tag, ein
   Foto zu Hause) ist das so bei Fotos zu Hause jeden 14. Tag und zehn Urlauben im Jahr, jeden 21. Tag und sieben, neun

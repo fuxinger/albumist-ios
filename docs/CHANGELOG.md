@@ -359,13 +359,16 @@
   Ort mehr ist. Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war und dort je
   mindestens so viel wie am Urlaubsort, in einem davon mehr. Ein Zwischenhalt auf dem Weg, ein Tagesausflug nach der
   Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Fable-Prüfung: mit dem nächsten Fototag woanders
-  blieben solche Urlaube ohne Rückfrage zu Hause). Drei kurze Besuche in Rom bei einem Zuhause in drei Abschnitten
+  blieben solche Urlaube ohne Rückfrage zu Hause), und Tage an einem zweiten Ort nahe dem Zuhause (Familie, Arbeit)
+  sind nie eine Reise. Drei kurze Besuche in Rom bei einem Zuhause in drei Abschnitten
   sind so drei Routine-Besuche im Album von Rom mit allen Fotos statt nichts (A137-Fall z207-2), und bei Fotos zu
   Hause jeden 14. Tag sind auch die neuesten von 16 Urlauben Reisen. In ChatGPTs Sollfällen (H5) stimmen 19 von 28
   statt 13, in Fables Raster sind 1.815 von 2.016 Urlauben Reisen statt 1.764. Offen bleiben Urlaube, um die herum man
   mehr am Urlaubsort ist als zu Hause (Frage an Fuchs), und „Reisen“ in die eigene Stadt bei Fotos zu Hause in
   Abschnitten (Befund Z272); beides räumt das Zuhause unter „Dein Zuhause“ mit dem Tag weg, seit dem man dort wohnt.
-  Offen bleiben auch kurze Besuche im Wechsel mit Abschnitten zu Hause über mehrere Jahre (Befund Z275).
+  Offen bleiben auch kurze Besuche im Wechsel mit Abschnitten zu Hause über mehrere Jahre (Befund Z275), Urlaube mit
+  je zwei Tagen an einem Zwischenhalt oder Nachbarort (Befund Z277, wie vor Z223) und einzelne Blöcke zu Hause, die
+  als „Reise“ nach Hause gelten (Befund Z278).
 - 16.12. Reise-Regeln R1 und R2 (Fuchs 15.12., E30-58, Befund Z232): „Bist du hier öfter?“ kommt ab der vierten
   Ankunft am selben Ort binnen eines Jahres, auch wenn die Ankünfte nur Tage auseinanderliegen (vorher erst, wenn sie
   über mindestens vier Wochen verteilt waren); eine in der Reise-Werkstatt geteilte Reise ist dabei eine Ankunft. Eine

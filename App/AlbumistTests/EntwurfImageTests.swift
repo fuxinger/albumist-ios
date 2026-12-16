@@ -53,7 +53,7 @@ struct EntwurfImageTests {
         for variant in Self.variants() {
             let model = ScreenFixture.model()
             let purchases = try Self.purchases(filmsUsed: 0)
-            let view = ScreenTabs(selected: 0) { Self.startPage(model, english: variant.english) }.environment(purchases)
+            let view = ScreenTabs(selected: 0) { Self.draftStartPage(model, english: variant.english) }.environment(purchases)
             let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["startPage.hero.play"])
             ScreenRendering.emit("entwurf-start-\(variant.name)", shown)
             let elements = shown.elements()
@@ -79,7 +79,7 @@ struct EntwurfImageTests {
 
     /// The draft's start page from the app's own parts: the order of `StartPage.make` on this branch (hero, shelf, world),
     /// the trips without "Anlegen" (`StartProposalCard.showsAction`), and the albums' block under them.
-    static func startPage(_ model: AppModel, english: Bool) -> some View {
+    static func draftStartPage(_ model: AppModel, english: Bool) -> some View {
         let trips = model.proposals.filter { $0.kind.area == .trips }
         let hero = trips.first
         return ScrollView {

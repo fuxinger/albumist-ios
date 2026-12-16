@@ -846,7 +846,8 @@ struct ResultCard: View {
         // made new albums: a removal or an undo has none (N-07).
         let way = ResultText.whereNewAlbums(headline, folder: PlannedAlbumPreview.commonFolder(ofNew: plan.albumPreview(inventory: model.inventory)))
         // What "Rückgängig machen" does, below it; an undo is not taken back itself.
-        let undoNote: String? = model.undonePlans.contains(plan.id) ? nil : headline.undoNote.map { ResultText.undoNote($0) }
+        let undoNote: String? = model.undonePlans.contains(plan.id) ? nil
+            : headline.undoNote.map { ResultText.undoNote($0, folders: headline.newFolders.count) }
         VStack(spacing: Self.spacing) {
             moment(headline, failed: receipt.failedSteps)
             // The buttons close together below the way to Photos, as in the draft.
@@ -1134,28 +1135,41 @@ enum ResultText {
         }
     }
 
-    /// What "Rückgängig machen" on the result does, below the button (draft E3).
-    static func undoNote(_ note: ResultHeadline.UndoNote) -> String {
+    /// What "Rückgängig machen" on the result does, below the button (draft E3). `folders`: the
+    /// folders the change made (`ResultHeadline.newFolders`), which the undo takes away with the
+    /// albums, so the note names them too (design panel A144, D-47: "Entfernt die 2 neuen Alben"
+    /// while the receipt counted "Neue Ordner 1").
+    static func undoNote(_ note: ResultHeadline.UndoNote, folders: Int = 0) -> String {
         switch note {
         case .removesNewAlbums(let count):
-            String(localized: "Entfernt die \(count) neuen Alben. Deine Fotos bleiben.")
+            switch folders {
+            case 0: String(localized: "Entfernt die \(count) neuen Alben. Deine Fotos bleiben.")
+            case 1: String(localized: "Entfernt die \(count) neuen Alben und den neuen Ordner. Deine Fotos bleiben.")
+            default: String(localized: "Entfernt die \(count) neuen Alben und die neuen Ordner. Deine Fotos bleiben.")
+            }
         case .takesOutAddedPhotos(let albums):
             String(localized: "Nimmt die hinzugefügten Fotos wieder aus deinen \(albums) Alben. Deine Fotos bleiben.")
         case .removesNewAlbumsAndAddedPhotos:
-            String(localized: "Entfernt die neuen Alben und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben.")
+            folders == 0
+                ? String(localized: "Entfernt die neuen Alben und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben.")
+                : String(localized: "Entfernt die neuen Alben und Ordner und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben.")
         case .bringsBackAlbums(let count):
             String(localized: "Legt die \(count) Alben mit denselben Fotos wieder an.")
         case .putsBackPhotos:
             String(localized: "Legt die herausgenommenen Fotos wieder zurück.")
         case .general:
-            String(localized: "Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+            folders == 0
+                ? String(localized: "Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+                : String(localized: "Entfernt nur die neuen Alben, Ordner und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
         }
     }
 
     /// The question before the undo; `DeleteQuestionNote` adds that the photos stay, or that iOS asks.
+    /// The same words as on the receipt and in the history (`UndoQuestion.note`): empty folders of
+    /// Albumist go too, also those of an earlier change (E30-23; design panel A144, D-47).
     static func undoQuestion(_ kind: PlanReceipt.Kind) -> String {
         kind == .removed ? String(localized: "Albumist bringt zurück, was es entfernt hat.")
-            : String(localized: "Albumist entfernt die angelegten Alben und Zuordnungen wieder.")
+            : String(localized: "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.")
     }
 
     /// Steps that did not happen, with what that means for the kind of plan.

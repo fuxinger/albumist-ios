@@ -1861,6 +1861,106 @@
         }
       }
     },
+    "Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt das neue Album und den neuen Ordner. Deine Fotos bleiben."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the new album and the new folder. Your photos stay."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the %lld new albums and the new folder. Your photos stay."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Entfernt die %lld neuen Alben und die neuen Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt das neue Album und die neuen Ordner. Deine Fotos bleiben."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt die %lld neuen Alben und die neuen Ordner. Deine Fotos bleiben."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the new album and the new folders. Your photos stay."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the %lld new albums and the new folders. Your photos stay."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Entfernt die neuen Alben und Ordner und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the new albums and folders and takes the added photos out of your albums again. Your photos stay."
+          }
+        }
+      }
+    },
+    "Entfernt nur die neuen Alben, Ordner und Zuordnungen dieser Änderungen. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes only the new albums, folders, and assignments of these changes. Your photos stay."
+          }
+        }
+      }
+    },
     "Entfernt die neuen Alben und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {
@@ -15957,16 +16057,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@"
-          }
-        }
-      }
-    },
-    "Albumist entfernt die angelegten Alben und Zuordnungen wieder." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist removes the albums and assignments it created."
           }
         }
       }

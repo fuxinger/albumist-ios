@@ -52,10 +52,12 @@ struct PlanReceiptView: View {
         List {
             if let receipt {
                 header(receipt)
-                changes(receipt)
+                // What stays and why right below "1 Album bleibt", which read as a failure without
+                // it (design panel A144, D-47).
+                if !receipt.keptCollections.isEmpty { kept(receipt) }
+                if ReceiptText.showsChanges(receipt) { changes(receipt) }
                 originals(receipt)
                 if !receipt.isSettled { problems(receipt) }
-                if !receipt.keptCollections.isEmpty { kept(receipt) }
                 if !receipt.albums.isEmpty { albums(receipt) }
                 // Stays at the end, where "Rückgängig machen" was tapped; the header says it too.
                 undoSection(receipt)
@@ -150,7 +152,7 @@ struct PlanReceiptView: View {
                                 .foregroundStyle(.secondary)
                         }
                     } else if receipt.isSettled {
-                        Label(ReceiptText.state(kind, of: receipt), systemImage: "checkmark.seal.fill")
+                        Label(ReceiptText.state(kind, of: receipt), systemImage: ReceiptText.settledSymbol(receipt.ending))
                             .foregroundStyle(Theme.accent)
                     } else {
                         Label(ReceiptText.state(kind, of: receipt), systemImage: "exclamationmark.circle.fill")
@@ -184,7 +186,8 @@ struct PlanReceiptView: View {
             if !receipt.createdFolders.isEmpty {
                 row("folder.badge.plus", "Neue Ordner", receipt.createdFolders.count, detail: NewFolderLine.text(receipt.newFolders))
             }
-            row("photo", "Fotos einsortiert", receipt.photosAdded)
+            // No row of nothing: "Fotos einsortiert 0" led the receipt of an undo (D-47).
+            if receipt.photosAdded > 0 { row("photo", "Fotos einsortiert", receipt.photosAdded) }
             if receipt.assignmentsAdded != receipt.photosAdded { row("square.on.square", "Album-Zuordnungen", receipt.assignmentsAdded) }
             if receipt.renamed > 0 { row("pencil", "Umbenannt", receipt.renamed) }
             if receipt.moved > 0 { row("arrow.right.square", "Verschoben", receipt.moved) }
@@ -606,6 +609,21 @@ enum ReceiptText {
         case (.removed, .keptOnPurpose): removed(keptAlbums: receipt.keptAlbums)
         case (.undone, .keptOnPurpose): undone(keptAlbums: receipt.keptAlbums)
         }
+    }
+
+    /// The header's symbol of a settled change: the seal only for a complete one; one that kept an
+    /// album on purpose to protect the user's photos (Z208) has the shield, not the seal of
+    /// "Vollständig angelegt" (design panel A144, D-47: "Rückgängig gemacht, 1 Album bleibt" under
+    /// the seal read as a success, and as something gone wrong without the reason).
+    static func settledSymbol(_ ending: PlanReceipt.Ending) -> String {
+        ending == .keptOnPurpose ? "checkmark.shield.fill" : "checkmark.seal.fill"
+    }
+
+    /// Whether "Das hat Albumist geändert" has a row: never a section of nothing, nor a row of 0.
+    static func showsChanges(_ receipt: PlanReceipt) -> Bool {
+        receipt.albumsCreated > 0 || receipt.albumsExtended > 0 || !receipt.createdFolders.isEmpty || receipt.photosAdded > 0
+            || receipt.assignmentsAdded != receipt.photosAdded || receipt.renamed > 0 || receipt.moved > 0
+            || receipt.membershipsRemoved > 0 || receipt.containersDeleted > 0
     }
 
     /// A removal that kept albums for the user's photos (Z208): "Entfernt, 1 Album bleibt".

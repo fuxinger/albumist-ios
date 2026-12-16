@@ -354,6 +354,15 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 16.12. „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor (Fuchs 16.12., E30-77, Sollwerte A154): Urlaube,
+  ein Auslandsjahr und seltene Fotos zu Hause beenden den Aufenthalt nicht mehr. Vorher lag der Vorschlag nach drei
+  Wochen Urlaub oder bei seltenen Fotos zu Hause nach dem letzten Urlaub, in 24 der 28 Testwelten mit seltenen Fotos
+  zu Hause im Februar, März, August, Oktober oder November statt am ersten Tag zu Hause; jetzt stimmt er in allen 28,
+  und mit „Stimmt“ wird jeder Urlaub dort eine Reise und kein Foto zu Hause. Ein Umzug bleibt der Beginn; Besuche am
+  neuen Ort vor dem Umzug, ein Semester oder ein Sommer dort ziehen ihn nicht zurück, eine Reise kurz nach dem Umzug
+  schiebt ihn nicht dahinter. Nach mehr als einem Jahr woanders ist die Rückkehr der Vorschlag (dieselbe Grenze wie in
+  der Analyse); mit dem ersten Einzug würden diese Jahre eine einzige Reise. Noch offen: Wer am alten Ort seltener
+  als alle drei Wochen fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281).
 - 16.12. Reise-Regeln R1 und R2 (Fuchs 15.12., E30-58, Befund Z232): „Bist du hier öfter?“ kommt ab der vierten
   Ankunft am selben Ort binnen eines Jahres, auch wenn die Ankünfte nur Tage auseinanderliegen (vorher erst, wenn sie
   über mindestens vier Wochen verteilt waren); eine in der Reise-Werkstatt geteilte Reise ist dabei eine Ankunft. Eine

@@ -245,6 +245,13 @@
   Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
   keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
   das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).
+- „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
+  nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
+  unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“
+  eine einzige Reise (Test `backAfterYearsElsewhereStartsTheStayAtTheReturn`). Noch nicht erfüllt (Befund Z281): Wer
+  am alten Wohnort seltener als alle drei Wochen fotografiert, bekommt nach einem Umzug einen Besuch am neuen Ort vor
+  dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli). Der Monat steht in der Frage und lässt sich
+  ändern.
 
 ## Reisefilm
 

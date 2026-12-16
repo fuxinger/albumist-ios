@@ -1,9 +1,10 @@
 import Foundation
 
 /// Whether the tab bar is open as "Anlegen" makes an album, so the small moment's cover flies
-/// only into an open bar (draft E6; review E of design wave 2, finding 5). iOS shrinks the bar to
-/// one round button as the user scrolls down (`.tabBarMinimizeBehavior(.onScrollDown)`) and opens
-/// it as they scroll back up; no view of the system says which it is.
+/// only into an open bar (draft E6; review E of design wave 2, finding 5). Where the app lets iOS
+/// shrink the bar to one round button as the user scrolls down (`.tabBarMinimizeBehavior(.onScrollDown)`),
+/// it opens again as they scroll back up, and no view of the system says which it is. Since E30-70
+/// (16.12.2026) the bar stays whole (`MainTabs.barShrinks`), and the app counts it as open.
 ///
 /// It is read from the scroll itself: the offset of the screens whose cards offer "Anlegen" (the
 /// start page and the suggestion list, `onScrollGeometryChange`) and whether the user moves it

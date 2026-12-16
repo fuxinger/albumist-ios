@@ -62,10 +62,11 @@ final class QuickCreateMomentSources {
         watch.place
     }
 
-    /// Whether the tab bar is open, as far as the scroll of the screens with cards tells (review
-    /// E of design wave 2, finding 5; review E2, N1 and N2).
+    /// Whether the tab bar is open: always, while it does not shrink (`MainTabs.barShrinks`, E30-70);
+    /// else as far as the scroll of the screens with cards tells (review E of design wave 2,
+    /// finding 5; review E2, N1 and N2).
     var barOpen: Bool {
-        watch.barOpen
+        !MainTabs.barShrinks || watch.barOpen
     }
 
     func note(_ source: Source, as token: UUID) {

@@ -576,6 +576,9 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Tab-Leiste (Fuchs am iPhone, Z238; Entscheidung E30-70): Sie bleibt beim Scrollen ganz. Geschrumpft schwebte der
+  runde Such-Knopf allein über den Fotos, und es war nicht klar, wozu er da ist. Jetzt steht er immer am Ende der Leiste,
+  neben den anderen Tabs.
 - 16.12. Reise aufteilen (Design-Prüfung A144, D-12): Der Hinweis „Tippe auf den Tag, an dem die zweite Reise beginnt.“
   steht jetzt über den Tagen, unter „Ab einem Tag aufteilen“. Bei einer langen Reise stand er erst unter allen Tagen und
   war beim Wählen nicht zu sehen.

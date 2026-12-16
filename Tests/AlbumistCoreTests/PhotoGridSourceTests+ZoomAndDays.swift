@@ -296,7 +296,8 @@ extension PhotoGridSourceTests {
         let library = Self.squeezed(try Self.body(["struct LibraryView", "var body: some View"], in: Self.library))
         #expect(library.contains("}.photoGridScrolling().background(Theme.background)"), "\(library)")
         let detail = Self.squeezed(try Self.body(["struct ProposalDetailView", "var body: some View"], in: Self.suggestions))
-        #expect(detail.contains(".ignoresSafeArea(edges:.top).photoGridScrolling()"), "\(detail)")
+        // Draft E1 of A144, version 2 (probe branch): a trip's cover starts under the bar (critique 1, M4).
+        #expect(detail.contains(".ignoresSafeArea(edges:tripPlays?Edge.Set():Edge.Set.top).photoGridScrolling()"), "\(detail)")
     }
 
     /// A grid that goes while it scrolls by itself (its page went, "Unsortiert" made its days

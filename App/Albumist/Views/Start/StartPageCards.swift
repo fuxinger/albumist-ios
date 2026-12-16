@@ -128,7 +128,7 @@ struct StarterSetCard: View {
                     .font(.title3.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen.")
+                Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen.")
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)

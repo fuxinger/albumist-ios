@@ -55,7 +55,8 @@ struct TravelHeroVeilTests {
         let source = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
         let travel = AppSource.code(source)
         #expect(travel.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight) }"))
-        #expect(source.contains("GeometryCycleWatch.note(\"StartTravel.heroWords\", $0)\n                            wordsHeight = $0"))
+        // Draft E2 of A144, version 2 (probe branch): the card stands in a stack with the free films' line under it.
+        #expect(source.contains("GeometryCycleWatch.note(\"StartTravel.heroWords\", $0)\n                                wordsHeight = $0"))
         #expect(!travel.contains("LinearGradient("), "a veil of its own on the card")
         let veil = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroVeil.swift"))
         #expect(veil.contains("TravelHero.veil(wordsTop: top, stronger: contrast == .increased)"))

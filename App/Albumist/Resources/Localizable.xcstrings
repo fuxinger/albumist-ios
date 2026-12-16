@@ -16261,7 +16261,7 @@
         }
       }
     },
-    "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen." : {
+    "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -16287,13 +16287,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aus deiner besten Reise wird ein Album in Fotos. Du siehst es vorher und kannst es zurücknehmen."
+                  "value" : "Aus deiner besten Reise wird ein Album in Fotos. Du siehst es vorher und kannst es rückgängig machen."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen."
+                  "value" : "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen."
                 }
               }
             }

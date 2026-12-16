@@ -98,7 +98,9 @@ struct LongPressSourceTests {
     @Test func startCardsHaveTheMenuAndTheLiftedCard() throws {
         let card = try Self.body(["struct StartProposalCard"], in: Self.startCard)
         let body = Self.squeezed(try Self.body(["struct StartProposalCard", "var body: some View"], in: Self.startCard))
-        #expect(body == "{photoCard.accessibilityIdentifier(identifier)}", "the body is short: \(body)")
+        // Draft E1 of A144, version 2 (probe branch): a trip's card without a button has no row for one (critique 1, K5).
+        #expect(body == "{ifshowsAction{photoCard.accessibilityIdentifier(identifier)}else{tripCard.accessibilityIdentifier(identifier)}}",
+                "the body is short: \(body)")
         let shown = Self.squeezed(try Self.body(["struct StartProposalCard", "private var photoCard: some View"], in: Self.startCard))
         #expect(shown.contains("}menu:{menuItems}.menuOffered("), "\(shown)")
         #expect(!shown.contains("preview:"), "a second card lifted: \(shown)")

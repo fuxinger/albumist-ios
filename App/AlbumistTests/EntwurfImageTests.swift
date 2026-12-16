@@ -68,7 +68,7 @@ struct EntwurfImageTests {
             let year = calendar.component(.year, from: range.start)
             when = title.contains(String(year)) ? range.start.formatted(.dateTime.month(.wide))
                 : range.start.formatted(.dateTime.month(.wide).year())
-            let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: range.start), to: calendar.startOfDay(for: end)).day ?? 0) + 1
+            let days = LocalTime.days(from: range.start, to: end, in: calendar.timeZone) + 1
             rest.append(String(localized: "\(days) Tage"))
         }
         let places = 1
@@ -87,9 +87,8 @@ struct EntwurfImageTests {
     static func filmFacts(_ proposal: AlbumProposal) -> FilmFacts {
         var days = 1
         if let range = proposal.dateRange {
-            let calendar = Calendar.current
             let end = range.end.addingTimeInterval(-1) > range.start ? range.end.addingTimeInterval(-1) : range.start
-            days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: range.start), to: calendar.startOfDay(for: end)).day ?? 0) + 1
+            days = LocalTime.days(from: range.start, to: end, in: Calendar.current.timeZone) + 1
         }
         return FilmFacts(days: days, places: 1, photos: proposal.assetIDs.count)
     }

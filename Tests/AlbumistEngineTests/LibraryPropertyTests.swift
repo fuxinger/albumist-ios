@@ -30,6 +30,16 @@ struct LibraryPropertyTests {
     /// Runs one after the other while pauses interrupt the analysis; more is "never done".
     static let maximumRuns = 60
 
+    /// The clock the runs read and the tests move on. A class, because on Apple platforms `Locked` is the standard
+    /// library's `Mutex`, which cannot be copied and so cannot be a stored property of a struct such as `Analysis`.
+    final class Clock: Sendable {
+        let now: Locked<Date>
+
+        init(_ date: Date) {
+            now = Locked(date)
+        }
+    }
+
     /// One analysis of a library as the random libraries run it, with conditions that can pause it and a clock that
     /// can move on (the hour without lookups after a pause, `AnalysisPipeline.foregroundOnlineCooldown`).
     struct Analysis {
@@ -37,12 +47,12 @@ struct LibraryPropertyTests {
         let conditions: FakeConditions
         let pipeline: AnalysisPipeline
         let time: ManualTime
-        let clock: Locked<Date>
+        let clock: Clock
 
         init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0) throws {
             reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums))
             conditions = FakeConditions(pauseAfterChecks: pauseAfterChecks)
-            let time = ManualTime(), clock = Locked(Date().addingTimeInterval(TimeInterval(days) * 86_400))
+            let time = ManualTime(), clock = Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400))
             self.time = time
             self.clock = clock
             var settings = OrganizationSettings()
@@ -52,7 +62,7 @@ struct LibraryPropertyTests {
                 analyzer: FakeContentAnalyzer(labels: { _ in [] }, text: { _ in "" }),
                 geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map, conditions: conditions,
                 settings: settings, calendar: Fixture.calendar, time: time.source, batchSize: 200,
-                now: { clock.withLock { $0 } }
+                now: { clock.now.withLock { $0 } }
             )
         }
 
@@ -66,7 +76,7 @@ struct LibraryPropertyTests {
 
         /// Time passes: the clock of the runs and the one of the geocoder's throttle.
         func later(by seconds: TimeInterval) {
-            clock.withLock { $0 = $0.addingTimeInterval(seconds) }
+            clock.now.withLock { $0 = $0.addingTimeInterval(seconds) }
             time.now.withLock { $0 += .seconds(seconds) }
         }
     }

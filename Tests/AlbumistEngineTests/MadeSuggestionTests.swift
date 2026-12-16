@@ -148,7 +148,8 @@ struct MadeSuggestionTests {
 
 /// The page of a made suggestion in the app (BEFUNDE Z236): it is not current, so it says
 /// "schon erledigt" and its two buttons, "Auswählen" and taking photos out wait, as for a
-/// suggestion that went meanwhile. The app compiles only on the Mac: its code is read here.
+/// suggestion that went meanwhile, and so do "passt nicht", "Stattdessen … ergänzen" and
+/// "Anpassen". The app compiles only on the Mac: its code is read here.
 @Suite("Made suggestion, its page (source)")
 struct MadeSuggestionPageSourceTests {
     static func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace } }
@@ -176,5 +177,10 @@ struct MadeSuggestionPageSourceTests {
         #expect(notNow.contains(".disabled(busy||!isCurrent)"))
         let primary = Self.squeezed(try #require(AppSource.body(of: "private func primaryButton(", in: code)))
         #expect(primary.contains(".disabled(busy||model.quickCreating!=nil||!canAct(card)||!isCurrent)"))
+        // Nor do its ways to another album: a made suggestion's album is its own, "passt nicht" or "Anpassen" would
+        // lead to a second album with the same photos.
+        #expect(page.contains(".disabled(busy||!isCurrent).accessibilityIdentifier(\"proposal.addInstead\")"))
+        #expect(page.contains(".disabled(busy||!isCurrent).confirmationDialog(\"DiesesAlbumpasstnicht?\""))
+        #expect(page.contains(".disabled(busy||!isCurrent).accessibilityIdentifier(\"proposal.adjust\")"))
     }
 }

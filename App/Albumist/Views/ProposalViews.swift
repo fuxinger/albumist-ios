@@ -864,6 +864,7 @@ struct ProposalDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("proposal.notCurrent")
             }
             // "Möglich" and the like only where the user should look (Punkt 3).
             if case .pleaseLook(let reliability?) = card.status {
@@ -1134,7 +1135,7 @@ struct ProposalDetailView: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .disabled(busy)
+                    .disabled(busy || !isCurrent)
                     .accessibilityIdentifier("proposal.addInstead")
                 }
                 if let choice = chosenAlbumText {
@@ -1157,7 +1158,8 @@ struct ProposalDetailView: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                        .disabled(busy)
+                        // A made suggestion's album is its own (Z236): "passt nicht" would offer a second one.
+                        .disabled(busy || !isCurrent)
                         .confirmationDialog("Dieses Album passt nicht?", isPresented: $rejectingMatch, titleVisibility: .visible) {
                             Button("Nicht mehr für diesen Vorschlag anbieten") {
                                 Task { await model.rejectMatch(best.albumID, for: proposal) }
@@ -1403,7 +1405,7 @@ struct ProposalDetailView: View {
                 Button { showAdjust = true } label: {
                     Label("Anpassen", systemImage: "slider.horizontal.3")
                 }
-                .disabled(busy)
+                .disabled(busy || !isCurrent)
                 .accessibilityIdentifier("proposal.adjust")
             }
             if model.canReshape(proposal) || offersOftenHere {

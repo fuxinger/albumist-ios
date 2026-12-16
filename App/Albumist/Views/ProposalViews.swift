@@ -124,7 +124,9 @@ struct ProposalListView: View {
         }
         .quickCreateMomentScrollTrail() // Design W2 H6: scroll trail
         .background(Theme.background)
-        .navigationTitle(listTitle)
+        // While ticking, no title: between "Auswahl aufheben" and "Fertig" it was cut to "Deine Rei…", even on the iPhone
+        // 18 Pro (design review A144, D-11); "N Alben anlegen" below says how many are ticked.
+        .navigationTitle(selecting ? Text(verbatim: "") : Text(listTitle))
         // While ticking, "Alle auswählen" takes the place of Back, as in Photos and Files.
         .navigationBarBackButtonHidden(selecting)
         .toolbar {
@@ -356,14 +358,31 @@ private struct ProposalListCard: View {
         return { tap() }
     }
 
-    /// While the list selects, a tap ticks the card: the button keeps its place, so nothing
-    /// moves, but cannot be seen, tapped or reached any other way.
+    /// While the list selects, a tap ticks the card, and the button's place says whether it is ticked: before, the button
+    /// stood there unseen and left an empty band under every card (Fuchs' iPhone, 16.12.2026, Z237: "die grauen Abstände
+    /// unter den Bildern sind zu groß wenn ich rechts oben auf auswählen klicke"). The card keeps its size, so nothing
+    /// moves while the list selects, also with the list scrolled down (taking the place away would move the cards on
+    /// the screen up by that place in every row above them). A card the list cannot tick keeps its word, dimmed and off
+    /// with the card.
+    @ViewBuilder
     private var cardAction: some View {
-        actionButton
-            .opacity(selecting ? 0 : 1)
-            .allowsHitTesting(!selecting)
-            .accessibilityHidden(selecting)
-            .disabled(selecting)
+        if selectable {
+            selectionState
+        } else {
+            actionButton
+                .disabled(selecting)
+        }
+    }
+
+    /// "Auswählen" or "Ausgewählt" in the shape of the card's button. Only a sign: a touch goes through to the card's
+    /// body, which ticks, and VoiceOver, Voice Control and Switch Control tick by the tick on the photo (`tick`).
+    private var selectionState: some View {
+        Button {} label: {
+            Label(isSelected ? "Ausgewählt" : "Auswählen", systemImage: isSelected ? "checkmark.circle.fill" : "circle")
+        }
+        .buttonStyle(CardActionButtonStyle())
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// The tick of a card the list can select, as in Photos. A touch goes through to the card's

@@ -610,6 +610,15 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. „Deine Reisen“ und die anderen Vorschlagslisten im Auswahlmodus: Unter jedem Bild stand ein leerer Streifen,
+  wo der Knopf der Karte unsichtbar seinen Platz behielt (Fuchs' iPhone, Z237: „die grauen Abstände unter den Bildern
+  sind zu groß wenn ich rechts oben auf auswählen klicke“). Jetzt sagt dieser Platz „Auswählen“ oder „✓ Ausgewählt“;
+  die Karten behalten ihre Größe, nichts springt, auch wenn die Liste weiter unten steht. Eine Karte, die sich nicht
+  ankreuzen lässt, zeigt abgeblendet ihr Wort („Ansehen …“). Während des Auswählens
+  hat die Liste keinen Titel mehr: Zwischen „Auswahl aufheben“ und „Fertig“ war er auf „Deine Rei…“ gekürzt, auch auf
+  dem iPhone 18 Pro (Design-Prüfung A144, D-11); „N Alben anlegen“ sagt, wie viele angekreuzt sind. Testlücke
+  geschlossen: Kein Test sah die Karten im Auswahlmodus an; `SuggestionPageWordsTests` prüft den Platz des Knopfs, der
+  Bedienungstest, dass eine Karte beim Ankreuzen ihre Größe behält (Bildschirmfoto 09-accepted).
 - 16.12. Karte: Der Knopf oben heißt „Alle Reisen“ statt „Deine Welt“, steht rechts statt in der Mitte und erscheint
   nur, wenn er etwas tut (Fuchs' iPhone, Z246: „Was genau macht der Button deine Welt? Der führt zu nichts“): wenn das
   Blatt eine Reise, ein Land oder einen Ort zeigt, die Karte dafür oder für eine Gruppe gezoomt hat oder von Hand

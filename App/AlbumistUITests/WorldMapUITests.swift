@@ -181,7 +181,8 @@ final class WorldMapUITests: XCTestCase {
         startPageFilm()
         let cardCountries = countries(in: page("startPage.atlas"))
         guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
-        guard UITestWait.appears(page("worldmap.all"), "map for laypeople", timeout: 30) else { return }
+        // The close button shows the map opened: "Alle Reisen" comes only once something is chosen (Z246).
+        guard UITestWait.appears(page("worldmap.close"), "map for laypeople", timeout: 30) else { return }
         sameCountries(asCard: cardCountries)
         // The toolbar comes with the push (the map keeps its animations): watched for a second, as XCTest's own wait
         // gave it before A100 1c (second review of 1a-1c, M1).
@@ -211,28 +212,30 @@ final class WorldMapUITests: XCTestCase {
         newFilm()
     }
 
-    /// The bar over the map keeps one line at the largest text (before 1.12.2026 "Deine Welt" broke into one letter per
-    /// line, about 450 pt tall, and covered the map and its pins; screenshot w6-map-largest).
-    private func mapBarKeepsOneLine(_ look: String) {
-        guard look == "largest" else { return }
-        let bar = page("worldmap.all").frame
-        XCTAssertLessThan(bar.height, 100, "The bar over the map is \(bar.height) pt tall at the largest text")
-    }
-
     /// The map for laypeople (26.11.2026): every pin answers a tap, a trip opens with one main
     /// button, the film shows a station (or the story a photo), and the sheet goes back to the
     /// trips. Pins depend on the demo library's trips and the camera, so each kind found is
     /// tapped and reported; the trip list in the sheet is the app's own and must work.
     func worldMap() {
         shot("w1-map")
+        // At all trips the bar offers nothing to go back to (Fuchs' iPhone, 16.12.2026, Z246: "Was genau macht der Button
+        // deine Welt? Der führt zu nichts"; it stood there always, and no test looked whether it did anything).
+        UITestWait.never("no \"Alle Reisen\" at all trips", for: 1) { page("worldmap.all").exists }
         pinsStayClear("map opened")
         tapEachKindOfPin()
-        if page("worldmap.all").exists { page("worldmap.all").tap() }
-        pinsStayClear("Deine Welt")
+        // A pin moved the map: "Alle Reisen" takes it back to all trips and goes (Z246).
+        let all = page("worldmap.all")
+        if all.exists {
+            all.tap()
+            UITestWait.disappears(all, "\"Alle Reisen\" gone at all trips", timeout: 5)
+        }
+        pinsStayClear("Alle Reisen")
         sheetMoves()
         guard tap(page("worldmap.trip"), "map trip row", timeout: 15) else { return }
         let sheet = Date()
         guard UITestWait.appears(page("worldmap.sheet.close"), "trip sheet", timeout: 10) else { return }
+        // A trip chosen: "Alle Reisen" is there to go back (Z246).
+        UITestWait.appears(all, "\"Alle Reisen\" with a trip chosen", timeout: 5)
         shot("w2-trip", since: sheet)
         let playedAFilm = page("worldmap.play").exists
         if playedAFilm {
@@ -326,9 +329,8 @@ extension WorldMapUITests {
     func mapTripAndFilm(_ card: XCUIElement, _ look: String) {
         guard tap(card, "open Deine Welt \(look)") else { return }
         let map = Date()
-        guard UITestWait.appears(page("worldmap.all"), "map \(look)", timeout: 30) else { return }
+        guard UITestWait.appears(page("worldmap.close"), "map \(look)", timeout: 30) else { return }
         shot("w6-map-\(look)", since: map)
-        mapBarKeepsOneLine(look)
         pinsStayClear("map \(look)")
         // The biggest sheet, at the largest text: Apple's link still above it, and no pin on it (A106).
         if look == "largest" { mapLegalLink(look) }
@@ -336,6 +338,7 @@ extension WorldMapUITests {
         let sheet = Date()
         UITestWait.appears(page("worldmap.sheet.close"), "trip sheet \(look)", timeout: 10)
         shot("w7-trip-\(look)", since: sheet)
+        mapBarKeepsOneLine(look)
         // The film's station card dark and at the largest text (second review 30.11.2026).
         if page("worldmap.play").exists, tap(page("worldmap.play"), "play trip \(look)") {
             let film = Date()
@@ -365,7 +368,7 @@ extension WorldMapUITests {
             return
         }
         UITestScreens.Cards.reach(card, in: app)
-        guard tap(card, "open Deine Welt (new film)"), UITestWait.appears(page("worldmap.all"), "map (new film)", timeout: 30),
+        guard tap(card, "open Deine Welt (new film)"), UITestWait.appears(page("worldmap.close"), "map (new film)", timeout: 30),
               UITestWait.appears(page("worldmap.trip"), "trip list (new film)", timeout: 15) else { return }
         guard page("worldmap.trip.play").waitUntilExists(timeout: 5) else {
             print("UI_STEP_MISSING new film (no trip of the list plays as a film)")

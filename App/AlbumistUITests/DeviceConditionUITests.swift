@@ -1464,8 +1464,9 @@ final class DeviceConditionUITests: XCTestCase {
         // `reach` went only up then and carried the card near the page's top away), and map, sheet and atlas
         // each ran out their 30 s; the same app opened the map in 4.3 s the night after (48210837545).
         // Since A43 the card "Deine Welt" opens the map ("map"); its "Alle Länder als Liste"
-        // opens the atlas ("atlas", the list of countries the step measured before).
-        let worldMap = app.buttons["worldmap.all"]
+        // opens the atlas ("atlas", the list of countries the step measured before). The map's close button shows it
+        // opened: its "Alle Reisen" comes only once a trip or a place is chosen (Z246).
+        let worldMap = app.buttons["worldmap.close"]
         timed("map", limit: 15, {
             guard found else { return }
             UITestScreens.Cards.reach(atlas, in: app)

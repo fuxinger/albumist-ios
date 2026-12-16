@@ -2521,6 +2521,16 @@
         }
       }
     },
+    "Alle Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Trips"
+          }
+        }
+      }
+    },
     "Karte öffnen" : {
       "localizations" : {
         "en" : {

@@ -23,6 +23,17 @@ extension AppModel {
                          rootFolderTitle: settings.rootFolderTitle, words: proposalWords)
     }
 
+    /// Albumist made or extended the album of `proposal`, and it holds every photo: nothing is left
+    /// to do (BEFUNDE Z236, `ProposalOutcome.isMade`). Its page says "schon erledigt" and asks
+    /// nothing (`ProposalDetailView.isCurrent`), as for a suggestion that went meanwhile.
+    func isMade(_ proposal: AlbumProposal) -> Bool {
+        // Only a suggestion with an album of Albumist's can be: for every other one (most of them, and the page asks
+        // at each of its buttons) the card is not worked out a second time.
+        let records = managedAlbums.filter { $0.sourceID == proposal.id || $0.otherSourceIDs.contains(proposal.id) }
+        guard !records.isEmpty else { return false }
+        return proposalCard(for: proposal).outcome.isMade(for: proposal.id, records: records)
+    }
+
     /// The user's decision as the card shows it. A name typed in the open suggestion is the new
     /// album's name, also over one chosen before under "Anpassen" ("Fertig" stores it
     /// with the decision, where it would win over the field: second review of design wave 1);

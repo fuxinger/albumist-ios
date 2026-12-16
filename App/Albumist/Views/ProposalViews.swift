@@ -568,9 +568,11 @@ struct ProposalDetailView: View {
 
     /// The suggestion as the analysis has it now, with the same photos. One that went meanwhile
     /// (made from its card or after the purchase sheet, split, merged, made anew) shows as it was
-    /// opened (`ProposalScreen`), and nothing is made from it any more.
+    /// opened (`ProposalScreen`), and nothing is made from it any more. A made one stays among the
+    /// analysis' suggestions, matched to its album: it is done too (`AppModel.isMade`, BEFUNDE
+    /// Z236: opened from its card "Angelegt", it asked "Nicht jetzt" / "Album so lassen").
     private var isCurrent: Bool {
-        model.proposals.contains { $0.id == proposal.id && $0.assetIDs == proposal.assetIDs }
+        model.proposals.contains { $0.id == proposal.id && $0.assetIDs == proposal.assetIDs } && !model.isMade(proposal)
     }
 
     /// Photos lets an app make albums only when all photos are shared: the page says so where

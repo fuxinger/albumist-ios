@@ -309,9 +309,11 @@ extension LongPressSourceTests {
         // Their buttons wait, as "Nicht jetzt" and the main button do (only "Fertig" stays).
         #expect(detail.contains(".disabled(!selecting&&(busy||!isCurrent||days.isEmpty||photosHidden))"), "\(detail)")
         #expect(detail.contains(".disabled(selected.isEmpty||!isCurrent)"), "\(detail)")
-        // One rule of the page for what went: the same id with the same photos.
+        // One rule of the page for what went: the same id with the same photos, and not made yet
+        // (BEFUNDE Z236: a made suggestion stays among the analysis' suggestions).
         let current = Self.squeezed(try Self.body(["struct ProposalDetailView", "private var isCurrent: Bool"], in: Self.suggestions))
-        #expect(current == "{model.proposals.contains{$0.id==proposal.id&&$0.assetIDs==proposal.assetIDs}}", "\(current)")
+        #expect(current == "{model.proposals.contains{$0.id==proposal.id&&$0.assetIDs==proposal.assetIDs}&&!model.isMade(proposal)}",
+                "\(current)")
     }
 
     /// A photo the user ignored offers "Nicht mehr ignorieren" also without a state of its own

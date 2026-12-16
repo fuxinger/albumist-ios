@@ -99,5 +99,14 @@ public struct GeoCell: Hashable, Sendable, Codable, CustomStringConvertible {
         self.sizeMeters = sizeMeters
     }
 
+    /// The middle of the cell (on the map, clamped to valid latitudes and longitudes): the same point for every
+    /// coordinate in it.
+    public var center: GeoCoordinate {
+        let latStep = sizeMeters / GeoMath.metersPerDegreeLatitude
+        let latitude = (Double(y) + 0.5) * latStep
+        let lonStep = latStep / max(cos(latitude * .pi / 180), 0.01)
+        return GeoCoordinate(latitude: min(max(latitude, -90), 90), longitude: min(max((Double(x) + 0.5) * lonStep, -180), 180))
+    }
+
     public var description: String { "\(Int(sizeMeters))m:\(x):\(y)" }
 }

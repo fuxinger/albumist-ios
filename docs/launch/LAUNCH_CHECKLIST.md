@@ -29,8 +29,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Liste „nur melden“ leer** (`.github/ui-report-only.json`) vor dem Build, der eingereicht wird, sonst Fuchs'
       Freigabe je Eintrag (E30-15, Punkt 13); `ui_evidence.py` prüft es.
 - [ ] **Kein versteckter Schalter nur für Fuchs** im Stand, der eingereicht wird (`.github/hidden-switches.json` leer;
-      E30-42, Apples Prüfregel 2.3.1: keine versteckten Funktionen). Solange einer in der App steckt, lehnt das große
-      Tor jeden Build ab (`hidden_switches.py`); heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat.
+      E30-42, Apples Prüfregel 2.5.19: keine versteckten, ruhenden oder nicht dokumentierten Funktionen; seit 16.10.2026,
+      vorher Teil von 2.3.1). Solange einer in der App steckt, lehnt das große Tor jeden Build ab (`hidden_switches.py`);
+      heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat.
 
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.
@@ -82,6 +83,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       („ITMS-…“, etwa zu fehlenden Gründen im Datenschutz-Manifest oder veralteten Schnittstellen).
       Sie blockieren oft nicht sofort, aber später das Einreichen: vor dem Einreichen alle lesen und beheben.
 - [ ] **Altersfreigabe-Fragebogen**: überall „Keine“ → 4+. Kein Webzugang, keine Nutzerinhalte zwischen Nutzern.
+      Seit 16.11.2026 gehören die Fragen „Shared Location“ und „Dating and Relationships“ dazu (Apple-Meldung vom
+      02.11.2026); jede App muss sie bis 12.01.2027 beantworten, Albumist spätestens mit der Einreichung. Vorher
+      klären, ob Apple das Teilen einer Reise oder des Atlas als geteilten Standort zählt (A142-04).
 - [ ] **Exportangabe** (Verschlüsselung): `ITSAppUsesNonExemptEncryption = false` steht schon in der
       Info.plist (nur Apples eigene HTTPS/Systemverschlüsselung, keine eigene Kryptografie). In App
       Store Connect bestätigen, keine Unterlagen nötig.

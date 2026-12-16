@@ -79,6 +79,13 @@
   Frage an Fuchs: das Shaksgam-Tal (von China verwaltet, von Indien als Teil Kaschmirs beansprucht;
   die Karte sagt sicher „China“), Arunachal Pradesh (von China beansprucht; die Karte sagt
   „Indien“) und die südlichen Kurilen (von Japan beansprucht; die Karte sagt „Russland“).
+- Eine Antwort der Offline-Karte je 100-m-Feld (Befund Z229, 16.12.2026): Land und Region aus der Karte gelten für
+  alle Fotos eines Feldes und kommen von der Mitte des Feldes, damit ein zweiter Lauf dieselben Regionen gibt. Fotos,
+  die beim Update noch auf ihren Ort warten, können im ersten Lauf danach einmal ihre Region wechseln; ein
+  Regions-Vorschlag kann dabei einmal erscheinen oder verschwinden, danach bleibt es so. Fotos mit Ort behalten ihre
+  gespeicherte Region bis zur Verfeinerung oder „Analyse neu aufbauen“. Strittige Linien haben keinen Saum: Bis etwa
+  70 m neben der Linie entscheidet die Mitte des Feldes, auf welcher Seite ein Foto liegt (die Linien der Karte sind
+  selbst auf etwa 330 m vereinfacht).
 - Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
   gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
   startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der
@@ -202,6 +209,13 @@
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
+- Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
+  Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
+  für einen einzelnen Besuch gilt: Besuche mit weniger als 10 Fotos, und Tagesausflüge, solange sie aus sind, stehen in
+  keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
+  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
+  keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
+  das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).
 
 ## Reisefilm
 
@@ -523,6 +537,17 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Summe genau dort endet; von einer echten Überschreitung lässt sie sich nach dem Kappen nicht mehr trennen
   (`FreeAlbumLedger.total`), und das muss sie auch nicht. Eine große Zahl darunter gilt nicht als beschädigt (wer kauft,
   kommt über 10 Alben). Die Zahlen, mit denen die App rechnet, ändert die Regel nicht.
+- Seit Z210 und Z212 nennt der Diagnosebericht für beide Zähler (Gratis-Alben und Gratis-Filme), wie ihre zwei
+  Kopien beim Lesen aussahen, jede für sich und bevor die App sie zusammenlegt („stored copies as read“): „ok“,
+  „missing“, „not accessible“ (der Schlüsselbund gab den Eintrag nicht heraus, etwa vor der ersten Entsperrung),
+  „later version“, „unreadable“, „damaged“, „not read yet“ und „none“ (keine Kopie im Schlüsselbund, etwa in
+  Bedienungstests). Eine beschädigte Kopie nennt er auch, wenn die andere die Zahl schon richtig gestellt hat.
+  Konnte eine Kopie nicht oder noch nicht gelesen werden, steht hinter der Zahl ihres Zählers „not checkable“: Der
+  Zahl kann fehlen, was nur diese Kopie weiß. Auf den Schlüsselbund wartet der Bericht höchstens 5 Sekunden, danach
+  sagt er „not read yet“ und nimmt nie einen Zustand an. Die Zustände gelten für den Start der App: Eine beschädigte
+  Kopie, die die App danach neu schreibt, nennt er bis zum nächsten Start weiter. Ein Schlüssel `legacyUsed`, der
+  nicht zum älteren Gesamtwert passt, gilt nur im Bericht als beschädigt (Z212). Zahlen, Tore und Schreiben hängen
+  von alledem nicht ab.
 
 ## Offene technische Risiken
 - **Nicht auf echten Geräten getestet.** Synthetisch geprüft: 100 000 Fotos (80 % nur in

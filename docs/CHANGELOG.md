@@ -545,6 +545,26 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
+  E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
+  keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines
+  bekommt. Jetzt bleibt jeder solche Besuch eine eigene Reise „Unbekannter Aufnahmeort, …“ wie ein einzelner Besuch dort,
+  auch ein Wochenende halb am Ankerplatz und halb in der Hafenstadt. Ein Wochenende in der Hafenstadt mit zwei Fotos von
+  der Fähre bleibt wie vorher im Album der Stadt. Ein Routine-Besuch fällt als Reise nur noch weg, wo das Album seines
+  Ziels für ihn steht; auch ein Ziel mit zu wenigen Fotos für ein Album lässt seine Besuche Reisen sein.
+- 16.12. Der Vorschlag eines eben angelegten Albums fragt auf seiner Seite nicht mehr (Z236, Fuchs am iPhone): Öffnete man
+  nach „Anlegen“ die Karte „✓ Angelegt“ auf der Startseite, zeigte die Seite „Schon in Fotos“ und fragte „Nicht jetzt“ /
+  „Album so lassen“, weil Albumist das eben angelegte Album wie ein eigenes Album des Nutzers las, das schon alles enthält.
+  Jetzt sagt sie „Dieser Vorschlag ist schon erledigt oder nicht mehr aktuell.“, und ihre Knöpfe warten, auch „passt nicht“,
+  „Stattdessen … ergänzen“ und „Anpassen“, die sonst zu einem zweiten Album mit denselben Fotos führen konnten. Nach
+  „Widerrufen“ ist der Vorschlag wieder offen; ein eigenes Album mit allen Fotos fragt weiter. Testlücke geschlossen:
+  `FrameUITests.test3_CreateFromCardThenUndo` öffnet die Seite der Karte „Angelegt“, `MadeSuggestionTests` prüft die
+  Kette Analyse, Lauf und neuer Abgleich auf Linux.
+- 16.12. Eine zweite Analyse direkt nach der ersten gibt dieselben Regionen und Vorschläge (Z229, Linux-Kampagne A137,
+  Seeds 175182 und 240829): Die Offline-Karte merkte sich je 100-m-Feld die Antwort für das zuerst gelesene Foto. Lag das
+  Feld am Saum einer Regionsgrenze, verloren im zweiten Lauf Fotos einer Reise ihre Region, die Reise hieß nach dem Land,
+  und ein Regionsalbum aus zwei Reisen fehlte (oder kam umgekehrt hinzu). Jetzt gilt die Antwort für die Mitte des Feldes,
+  für alle seine Fotos gleich (`PlaceCellTests`, `GeoCellCenterTests`, beide Seeds in den Regressionen).
 - 16.12. Kontrast und Barrierefreiheit (Design-Prüfung A144, Paket B1): Gefüllte Knöpfe auf dem Türkis („Fotos
   ansehen“ auf der Karte, „Teilen“ im Atlas, „Weiter“, „Einstellungen öffnen“, „Neu aufbauen“) und „Karte öffnen“
   schreiben im Dunkeln dunkel statt weiß (vorher 2,1:1). Fotos, Videos, Live Photos und die Satellitenbilder des
@@ -565,6 +585,13 @@
 - 16.12. Englisch lässt sich für Albumist auch auf einem iPhone wählen, das nur eine Sprache eingestellt hat (Z243):
   `UIPrefersShowingLanguageSettings` in der Info.plist zeigt Einstellungen › Albumist › Sprache immer (Apple, WWDC24
   „Build multilingual-ready apps“). Der Linux-Test `StringCatalogTests` verlangt den Schlüssel.
+- 16.12. Diagnosebericht zu den Gratis-Zählern (Z210, Z212): Er nennt für die Gratis-Alben und die Gratis-Filme, wie
+  die Kopie in der App und die im Schlüsselbund beim Lesen aussahen, jede für sich. Eine beschädigte Kopie heißt
+  beschädigt, auch wenn die andere die Zahl gerettet hat; ein Schlüsselbund, der den Eintrag nicht herausgibt, ein
+  Eintrag einer späteren Version und unlesbare Daten sind unterscheidbar, und die Zahl des Zählers heißt dann „not
+  checkable“. Der Bericht wartet bis zu 5 Sekunden auf den Schlüsselbund. Bisher sagte er nur, ob sich die Kopien in
+  der App speichern lassen, sah die Kopie im Schlüsselbund nicht und nannte einen Schaden nur, wenn er das
+  Zusammenlegen der beiden Kopien überstand. Gezählt wird wie bisher.
 - 15.12. Wiederkehrende Urlaube bleiben Reisen (Z207, Entscheidung Fuchs E30-53 „Nie ausblenden, nachfragen“): Kam
   jemand, der zu Hause selten fotografiert, binnen eines Jahres viermal oder öfter an denselben Urlaubsort, galt der Ort
   als zweites Zuhause, und keiner der Urlaube dort war eine Reise, ohne Rückfrage. In der Messung fehlten so 2.505 von

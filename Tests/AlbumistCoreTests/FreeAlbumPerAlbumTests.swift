@@ -169,7 +169,7 @@ struct FreeAlbumPerAlbumTests {
         #expect(text.contains(#""version":2"#), "\(text)")
         // A later version is kept as it is (Fable B10): no copy, never written over.
         let later = text.replacingOccurrences(of: #""version":2"#, with: #""version":3"#)
-        #expect(FreeAlbumLedger.read(Data(later.utf8)) == .unreadable)
+        #expect(FreeAlbumLedger.read(Data(later.utf8)) == .laterVersion)
         #expect(!FreeAlbumLedger.read(Data(later.utf8)).mayBeWritten)
         #expect(FreeAlbumLedger.read(Data("[]".utf8)) == .unreadable)
         #expect(FreeAlbumLedger.read(nil) == .none)

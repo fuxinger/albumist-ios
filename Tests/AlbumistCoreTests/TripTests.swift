@@ -41,6 +41,19 @@ struct TripTests {
         #expect(trips.map(\.kind) == [.dayTrip, .weekendTrip])
     }
 
+    /// A trip needs five photos with a place away from home (`TripDetector.Configuration.minPhotos`): four make none, five
+    /// make one with exactly these photos. The mutation probe of A148 set the bound to four and every test stayed green
+    /// (M01, research `kampagnen/mutanten/LAUF-1.md`).
+    @Test(arguments: [(4, 0), (5, 1)])
+    func aTripNeedsFivePhotosAway(photos: Int, trips: Int) {
+        var lib = LibraryBuilder()
+        lib.daily(from: "2026-01-01", to: "2026-12-31", at: Fixture.Places.munichHome, perDay: 2)
+        let away = lib.daily(from: "2026-07-12", to: "2026-07-12", at: Fixture.Places.lakeVillage, perDay: photos, hour: 9)
+        let found = detector.detect(in: lib.assets)
+        #expect(found.count == trips)
+        #expect(found.allSatisfy { Set($0.geotaggedAssetIDs) == Set(away) })
+    }
+
     @Test func roadTripAcrossSeveralStops() {
         var lib = LibraryBuilder()
         lib.daily(from: "2026-01-01", to: "2026-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 8, skipping: [("2026-08-03", "2026-08-15")])

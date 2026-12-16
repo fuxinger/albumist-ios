@@ -6,7 +6,7 @@ import AlbumistTestSupport
 /// das zu Hause vorschlagen und abfragen ob das zuhause stimmt und auch gleich zum Beispiel Eltern als zweites abfragen
 /// falls sinnvoll . Mit dem Hinweis das es in den Einstellungen eingetragen werden kann.“), read in the app's source (the
 /// app is not built on Linux). When it asks and what each answer stores is `HomeQuestionTests`; the card on the iPhone
-/// `WorldMapUITests.testHomeQuestionAfterTheFirstAnalysis`.
+/// `WorldMapUITests.testWorldMapStartPageAsksForTheHome`.
 @Suite("Home question: the card on the start page")
 struct HomeQuestionSourceTests {
     static let card = "App/Albumist/Views/Start/HomeQuestionCard.swift"
@@ -43,7 +43,7 @@ struct HomeQuestionSourceTests {
         let card = Self.squeezed(try Self.code(Self.card))
         #expect(!card.contains("confirmDetectedHome") && !card.contains("model.chooseHome("))
         #expect(card.contains("HomePlacePicker(purpose:.current)"))
-        #expect(card.contains("HomeSinceSheet(candidate:candidate,proposed:since)"))
+        #expect(card.contains("HomeSinceSheet(candidate:question.candidate,proposed:question.proposed)"))
     }
 
     /// The day the answer holds from is on the card before "Stimmt" ("Seit März 2019"), proposed from the photos and
@@ -59,12 +59,35 @@ struct HomeQuestionSourceTests {
         #expect(since.upperBound < confirm.lowerBound)
     }
 
-    /// Never forced: "Später" on every card, and where the answer can be given or changed any time.
-    @Test func laterAndWhereToChangeIt() throws {
+    /// Every card says where an answer can be given or changed any time (Fuchs: „Mit dem Hinweis das es in den
+    /// Einstellungen eingetragen werden kann.“). The home has no way to put it off („zwingen“), a place can be skipped,
+    /// on a 44 pt area around its word (`HitTargetSourceTests`).
+    @Test func theHintAndSkippingAPlace() throws {
         let card = try Self.code(Self.card, keepStrings: true)
-        #expect(card.contains("Button(\"Später\", action: action)"))
         #expect(card.contains("Text(\"Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern.\")"))
-        #expect(card.components(separatedBy: "HomeQuestionLater(enabled: !answering)").count == 3)
+        #expect(card.components(separatedBy: "HomeQuestionSettingsHint()").count == 3)
+        #expect(!card.contains("Später"))
+        let squeezed = Self.squeezed(card)
+        #expect(squeezed.contains("model.skipPlaceQuestion(candidate)}label:{Text(\"Überspringen\").frame(minHeight:44,alignment:.leading)"))
+    }
+
+    /// A place is asked about by its town, never by the region alone ("Bist du öfter in Bayern?" would ask about a
+    /// whole region): places without a town's name stay on their trips.
+    @Test func placesOnlyByTheirTown() throws {
+        let model = Self.squeezed(try Self.code(Self.model))
+        #expect(model.contains("store.named(id,HomeName(components).town)"))
+        #expect(model.contains("filter{!store.unnamed.contains($0.id)}"))
+        #expect(!model.contains(".region"))
+    }
+
+    /// "Bewegung reduzieren" needs nothing of its own: the card has no animation or transition of its own, only the
+    /// system's spinner. Its colours are the theme's and the system's, which have their "Kontrast erhöhen" forms.
+    @Test func noMotionOfItsOwn() throws {
+        let card = try Self.code(Self.card)
+        for motion in ["withAnimation", ".animation(", ".transition(", "matchedGeometryEffect", "phaseAnimator", "keyframeAnimator"] {
+            #expect(!card.contains(motion), "\(motion)")
+        }
+        #expect(!card.contains("Color(") && !card.contains(".opacity("))
     }
 
     /// UI runs see the card only when a test asks for it, and every launch begins the question afresh: the start page

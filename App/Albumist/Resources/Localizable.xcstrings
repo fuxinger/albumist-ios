@@ -18011,16 +18011,6 @@
         }
       }
     },
-    "Später" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Later"
-          }
-        }
-      }
-    },
     "Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern." : {
       "localizations" : {
         "en" : {

@@ -15,8 +15,9 @@ struct HomeQuestionSlot: View {
 }
 
 /// The question after the first analysis (A154, Fuchs 16.12.2026, built without a draft on his word): whether the home
-/// Albumist found is the user's home and since when, then the places the user keeps coming back to. Unmissable at the
-/// top of the start page, never forced: "Später", and where it can be changed any time ("Dein Zuhause").
+/// Albumist found is the user's home and since when, then the places the user keeps coming back to. At the top of the
+/// start page until the home is answered („zwingen“), without blocking anything else; each card says where it can be
+/// changed any time ("Dein Zuhause"). A place can be skipped.
 struct HomeQuestionCard: View {
     var step: HomeQuestion.Step
 
@@ -43,26 +44,37 @@ struct HomeQuestionCard: View {
     }
 }
 
-/// "Ist das dein Zuhause?": the home Albumist found, since when (proposed from the photos, `AppModel.homeStayStart`,
-/// changeable: too early a day would make the time in an old town a trip), "Stimmt", "Ändern", "Später".
+/// "Ist das dein Zuhause?": the home Albumist found, since when (since the first move there, E30-77; proposed from the
+/// photos, `AppModel.homeStayStart`, changeable: too early a month would make the time in an old town a trip),
+/// "Stimmt", "Ändern".
 private struct HomeQuestionHomeCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The proposed day the user moved there, for the home it was worked out for (once per home, off the main thread).
     @State private var proposed: Proposed?
-    @State private var askingSince = false
+    /// "Seit wann wohnst du dort?" open, with the home and day it was opened for.
+    @State private var askingSince: SinceQuestion?
     @State private var changing = false
+    /// The home last shown: while the found home is named anew (new photos, or the suggestions made anew after an
+    /// answer), the card keeps it instead of going blank and closing its sheets.
+    @State private var shown: HomeCandidate?
 
     struct Proposed: Equatable {
         var center: GeoCoordinate
         var day: Date
     }
 
+    struct SinceQuestion: Identifiable {
+        var candidate: HomeCandidate
+        var proposed: Date
+        var id: String { candidate.id }
+    }
+
     private var answering: Bool { HomeQuestionStore.shared.answering != nil }
     private var canAnswer: Bool { model.canChangeHome && !answering }
 
     var body: some View {
-        if let candidate = model.detectedHomeCandidate {
+        if let candidate = model.detectedHomeCandidate ?? shown {
             let since = proposed?.center == candidate.center ? proposed?.day : nil
             Card {
                 Label("Ist das dein Zuhause?", systemImage: "house")
@@ -73,7 +85,7 @@ private struct HomeQuestionHomeCard: View {
                         .font(.title3.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("homeQuestion.place")
-                    sinceRow(since)
+                    sinceRow(since, of: candidate)
                 }
                 Text("Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher.")
                     .font(.subheadline)
@@ -84,21 +96,20 @@ private struct HomeQuestionHomeCard: View {
                 } else {
                     answers(candidate, since: since)
                 }
-                HomeQuestionLater(enabled: !answering) { model.postponeHomeQuestion() }
+                HomeQuestionSettingsHint()
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("homeQuestion.home")
             // Worked out once per home: it goes over every photo (`AppModel.homeStayStart`).
             .task(id: candidate.center) {
+                shown = candidate
                 let day = await model.homeStayStart(candidate)
                 proposed = Proposed(center: candidate.center, day: day)
             }
-            .sheet(isPresented: $askingSince) {
-                if let since {
-                    HomeSinceSheet(candidate: candidate, proposed: since) { day in
-                        askingSince = false
-                        Task { await model.answerHomeQuestion(candidate, since: day) }
-                    }
+            .sheet(item: $askingSince) { question in
+                HomeSinceSheet(candidate: question.candidate, proposed: question.proposed) { day in
+                    askingSince = nil
+                    Task { await model.answerHomeQuestion(question.candidate, since: day) }
                 }
             }
             .sheet(isPresented: $changing) {
@@ -119,6 +130,7 @@ private struct HomeQuestionHomeCard: View {
                         }
                     }
                 }
+                .sheetSize(.page)
             }
         }
     }
@@ -126,10 +138,10 @@ private struct HomeQuestionHomeCard: View {
     /// "Seit März 2019": the day the answer holds from, on the card before "Stimmt"; a tap changes it
     /// (`HomeSinceSheet`, which stores the home with the chosen day). Month and year are enough to recognise it.
     @ViewBuilder
-    private func sinceRow(_ since: Date?) -> some View {
+    private func sinceRow(_ since: Date?, of candidate: HomeCandidate) -> some View {
         if let since {
             Button {
-                askingSince = true
+                askingSince = SinceQuestion(candidate: candidate, proposed: since)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text("Seit \(since.formatted(.dateTime.month(.wide).year()))")
@@ -213,8 +225,18 @@ private struct HomeQuestionPlaceCard: View {
                 HomeQuestionWorking()
             } else {
                 answers(name)
+                // Skipped: asked on its trips, with their photos, as before; the next place comes.
+                Button {
+                    model.skipPlaceQuestion(candidate)
+                } label: {
+                    Text("Überspringen")
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("homeQuestion.skip")
             }
-            HomeQuestionLater(enabled: !answering) { model.endPlaceQuestions() }
+            HomeQuestionSettingsHint()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("homeQuestion.placeQuestion")
@@ -265,23 +287,13 @@ private struct HomeQuestionWorking: View {
     }
 }
 
-/// "Später", and where the answer can be given or changed any time: "Dein Zuhause" in the settings.
-private struct HomeQuestionLater: View {
-    var enabled: Bool
-    var action: () -> Void
-
+/// Where every answer can be given or changed any time: "Dein Zuhause" in the settings (Fuchs: „Mit dem Hinweis das es
+/// in den Einstellungen eingetragen werden kann.“).
+private struct HomeQuestionSettingsHint: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button("Später", action: action)
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-                .disabled(!enabled)
-                .accessibilityIdentifier("homeQuestion.later")
-            Text("Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern.")
-                .font(.footnote)
-                .foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        Text("Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern.")
+            .font(.footnote)
+            .foregroundStyle(.noteText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

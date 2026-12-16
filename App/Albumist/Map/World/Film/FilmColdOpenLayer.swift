@@ -87,6 +87,7 @@ private struct FilmColdOpenPhoto: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
+                    .accessibilityIgnoresInvertColors()
                     .scaledToFill()
                     .scaleEffect(scale, anchor: focus)
                     .transition(.opacity)

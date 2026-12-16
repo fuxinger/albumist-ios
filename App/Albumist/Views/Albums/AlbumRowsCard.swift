@@ -133,7 +133,8 @@ struct AlbumRowsCard: View {
         }
     }
 
-    /// The title and, under it, the number; both wrap between their words.
+    /// The title and, under it, the number; both wrap between their words, from the leading edge: in the row's button
+    /// they took its centred lines at the largest sizes ("Verlauf und Rückgängig", A144, D-69).
     private func words(_ title: Text, _ value: Text?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             title
@@ -148,6 +149,7 @@ struct AlbumRowsCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .multilineTextAlignment(.leading)
     }
 
     private var chevron: some View {

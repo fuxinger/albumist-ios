@@ -247,7 +247,9 @@ private struct PlaceNamesChoice: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
-                    Text(note).font(.footnote).foregroundStyle(.noteText)
+                    // What leaves the iPhone and what does not, in the text's own colour and readable size, not as a
+                    // small grey footnote (A144, D-65: "Mit 62 brauche ich dafür die Brille").
+                    Text(note).font(.subheadline)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -5,10 +5,12 @@ import AlbumistMap
 /// `WorldMapSheet.swift`. While a trip's film waits for the full version they show the lock, as the start page does
 /// (`Purchases.filmBadge`, BEFUNDE Z150); a tap then shows the purchase sheet "Film" (`FilmStarter`, `WorldMapView`).
 extension WorldMapSheet {
-    /// The one main button of a part of the sheet.
+    /// The one main button of a part of the sheet. Its words in `Theme.onAccent`: the system's white read 2.1:1 on the
+    /// teal of dark mode (A144, D-64); at the accessibility sizes the symbol above the words (D-68).
     func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+            Label(title, systemImage: systemImage).font(.headline).labelStyle(WholeWordsLabelStyle()).onAccentLabel()
+                .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
@@ -20,6 +22,8 @@ extension WorldMapSheet {
     func playButton(_ trip: MapTrip, locked: Bool) -> some View {
         mainButton("Reise abspielen", systemImage: locked ? "lock.fill" : "play.fill", identifier: "worldmap.play") { onPlay(trip) }
             .accessibilityLabel(locked ? Text("Reise abspielen, mit der Vollversion") : Text("Reise abspielen"))
+            // Voice Control knows it by its visible words, also while the label says more (A144, D-67).
+            .accessibilityInputLabels([Text("Reise abspielen")])
     }
 
     /// "Abspielen" next to a trip of the list (A69, Fuchs 30.11.2026); `locked`: its film waits for the full version.
@@ -33,6 +37,8 @@ extension WorldMapSheet {
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .accessibilityLabel(locked ? Text("\(trip.title) abspielen, mit der Vollversion") : Text("\(trip.title) abspielen"))
+        // "Tippe auf Abspielen" as the start page's shelf has it (`TripPlayButton`; A144, D-67).
+        .accessibilityInputLabels([Text("Abspielen"), Text("\(trip.title) abspielen")])
         .accessibilityIdentifier("worldmap.trip.play")
     }
 }

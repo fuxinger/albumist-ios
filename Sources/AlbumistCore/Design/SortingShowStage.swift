@@ -132,6 +132,34 @@ public struct SortingShowLayout: Hashable, Sendable {
         height = (coverTop + cover + Self.labelGap + labelRoom).rounded(.up)
     }
 
+    /// The scene without the room under the cover for the album's name and count: what is scaled where the screen is
+    /// too low (`scale(toFit:labels:)`).
+    public var pictureHeight: Double { height - labelRoom }
+
+    /// How much the scene is scaled to fit `room` points of the screen's height (1 where it fits; nil: not measured).
+    /// `labels`: the album's name and count stand under its cover (not at the accessibility sizes, where the header
+    /// names the album). They keep their text size and their room on screen (design review A144, D-42: on the iPhone SE
+    /// they were scaled with the scene to about 10 and 8 pt, below Apple's smallest 11 pt): only the picture above them
+    /// is scaled, into what the labels leave. Without labels the whole scene is scaled, as before.
+    public func scale(toFit room: Double?, labels: Bool) -> Double {
+        guard let room, room.isFinite else { return 1 }
+        let kept = labels ? labelRoom : 0
+        return min(1, max(Self.smallestScale, (room - kept) / (height - kept)))
+    }
+
+    /// The scene's height on screen at `scale` (`scale(toFit:labels:)`): the picture scaled, the labels' room not.
+    public func shownHeight(scale: Double, labels: Bool) -> Double {
+        labels ? pictureHeight * scale + labelRoom : height * scale
+    }
+
+    /// What the album's name and count are scaled by inside the scene scaled by `scale`: back to their text size.
+    public static func labelScale(scale: Double) -> Double {
+        1 / max(scale, smallestScale)
+    }
+
+    /// The scene is never drawn smaller than this.
+    public static let smallestScale = 0.1
+
     /// Where the pile's `index`-th loose photo lies, from the pile's centre, and how it is turned
     /// (degrees). The pile repeats the pattern after six photos.
     public func loose(_ index: Int) -> Loose {

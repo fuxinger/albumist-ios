@@ -545,6 +545,15 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Kontrast und Barrierefreiheit (Design-Prüfung A144, Paket B1): Gefüllte Knöpfe auf dem Türkis („Fotos
+  ansehen“ auf der Karte, „Teilen“ im Atlas, „Weiter“, „Einstellungen öffnen“, „Neu aufbauen“) und „Karte öffnen“
+  schreiben im Dunkeln dunkel statt weiß (vorher 2,1:1). Fotos, Videos, Live Photos und die Satellitenbilder des
+  Films bleiben bei „Intelligente Umkehr“ in ihren Farben. Bei größter Schrift bleibt das Abzeichen der großen Reise
+  in seinem Grund, Knöpfe trennen keine Wörter mehr, die Atlas-Zahl setzt ihr Wort darunter, „Alben“ beginnt seine
+  Zeilen links. Die Sortier-Schau schreibt Albumname und Zahl auf dem iPhone SE in Textgröße (vorher 10 und 8 pt).
+  Voice Control kennt „Abspielen“ und „Reise abspielen“, VoiceOver hört in der Vorschau des Teilen-Bilds die Zahlen.
+  Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
+  Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
 - 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal
   Tippen auf die Zeile „Version“ in den Einstellungen, je höchstens eine Sekunde nach dem Tipp davor (Z233): Auf Fuchs'
   iPhone öffnete das Halten allein den Abschnitt nicht. Halten (3 Sekunden) geht weiter; sobald der Abschnitt da ist,

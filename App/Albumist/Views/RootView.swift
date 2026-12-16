@@ -19,7 +19,8 @@ struct RootView: View {
             } actions: {
                 // A damaged database is no dead end: Albumist's own data can always be rebuilt
                 // from the library. Photos, albums and the purchase are not affected.
-                Button("Neu aufbauen") { Task { await model.rebuildAfterFailure() } }
+                // Its words in `Theme.onAccent`: the system's white read 2.1:1 on the teal of dark mode (A144, D-64).
+                Button { Task { await model.rebuildAfterFailure() } } label: { Text("Neu aufbauen").onAccentLabel() }
                     .buttonStyle(.borderedProminent)
                 if AppModel.safetyBackupDate() != nil {
                     Text("Albumist beginnt dann neu und holt deine Entscheidungen aus der Sicherung zurück. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
@@ -58,7 +59,7 @@ struct NoPhotoAccessView: View {
                 // As big as a main button, with what comes after it (usability review U-14: a
                 // small "Weiter" left unclear what it does).
                 Button { Task { await model.requestAccess() } } label: {
-                    Text("Weiter").frame(maxWidth: .infinity)
+                    Text("Weiter").onAccentLabel().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -67,8 +68,10 @@ struct NoPhotoAccessView: View {
                     .font(.footnote).foregroundStyle(.noteText)
             } else {
                 // iOS does not ask a second time: the way back is the Settings app.
-                Button("Einstellungen öffnen") {
+                Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    Text("Einstellungen öffnen").onAccentLabel()
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("access.settings")

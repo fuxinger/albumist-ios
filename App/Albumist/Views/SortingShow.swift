@@ -110,11 +110,17 @@ struct SortingShow: View {
     }
     /// The scene's own size, 1 where the screen has room for it. Where it has not, the pile gave
     /// way first (`stage`), and the rest is scaled: drawn at its full size and scaled, so the
-    /// flights keep their paths. On the 4.7" iPhone about 0.81 (313 pt for 387), 0.73 before the
-    /// pile gave way (second review, K6).
+    /// flights keep their paths. The album's name and count under the cover keep their text size
+    /// and their room (`labelScale`; A144, D-42: scaled with the scene they were 10 and 8 pt on the
+    /// iPhone SE): only the picture above them is scaled, on the 4.7" iPhone about 0.77 (247 pt for
+    /// 321), 0.81 with the labels scaled too (second review, K6).
     private var sceneScale: CGFloat {
         guard let free = sceneRoom else { return 1 }
-        return min(1, max(0.1, free / sceneHeight))
+        return CGFloat(stage.scale(toFit: Double(free), labels: !namesAbove))
+    }
+    /// The scene's height on screen: the scaled picture, and the labels' room at text size.
+    private var shownHeight: CGFloat {
+        CGFloat(stage.shownHeight(scale: Double(sceneScale), labels: !namesAbove))
     }
     /// The scene's width before scaling: scaled, it fills the width on screen.
     private var width: CGFloat { available / sceneScale }
@@ -189,7 +195,7 @@ struct SortingShow: View {
     private var scene: some View {
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: sceneHeight * sceneScale)
+            .frame(height: shownHeight)
             .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("SortingShow.available", $0.size.width) } action: {
                 GeometryCycleWatch.note("SortingShow.available", $0)
                 available = $0
@@ -324,7 +330,7 @@ struct SortingShow: View {
             ForEach(albums.indices.filter { reduceMotion ? $0 == current : abs($0 - current) <= 1 }, id: \.self) { index in
                 let offset = CGFloat(index - current)
                 ShowAlbumCover(album: albums[index], filled: landed.contains(index), focused: index == current && !namesAbove,
-                               layout: stage)
+                               layout: stage, labelScale: CGFloat(SortingShowLayout.labelScale(scale: Double(sceneScale))))
                     // Fade the album as one picture, its layers and cover together.
                     .compositingGroup()
                     .scaleEffect(index == current ? (pop && !reduceMotion ? 1.04 : 1) : SortingShowLayout.neighbourScale)

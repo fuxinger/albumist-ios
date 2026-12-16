@@ -58,7 +58,7 @@ struct AssetThumbnail: View {
         ThumbnailGround()
             .overlay(alignment: anchor) {
                 if let image, loadedID == id {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
                         .transition(.opacity)
                 }
             }

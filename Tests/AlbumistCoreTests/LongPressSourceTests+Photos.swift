@@ -129,7 +129,8 @@ extension LongPressSourceTests {
         #expect(memory.contains("PhotoMenu.liftSize(imageWidth:pixels.width,imageHeight:pixels.height,screenWidth:Double(screen.width),"
                                 + "screenHeight:Double(screen.height),cellSide:Double(cellSquare))"), "\(memory)")
         let body = Self.squeezed(try Self.body(["struct PhotoPreview", "var body: some View"], in: Self.photoMenu))
-        #expect(body.contains("{ifletlift=sharp??fromMemory{Image(uiImage:lift.image).resizable().scaledToFill()"
+        // The photo keeps its colours with Smart Invert (A144, D-66, `ContrastAndAccessibilitySourceTests`).
+        #expect(body.contains("{ifletlift=sharp??fromMemory{Image(uiImage:lift.image).resizable().accessibilityIgnoresInvertColors().scaledToFill()"
                               + ".frame(width:lift.size.width,height:lift.size.height).clipped().accessibilityHidden(true)"
                               + ".task{awaitsharpen()}}else{AssetThumbnail(id:id,side:side)"), "\(body)")
         #expect(body.contains(".frame(width:cellSquare,height:cellSquare)"), "gone from memory: a square of its cell: \(body)")

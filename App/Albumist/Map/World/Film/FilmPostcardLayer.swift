@@ -33,6 +33,7 @@ struct FilmPostcardLayer: View {
                         Image(uiImage: image)
                             .resizable()
                             .interpolation(.high)
+                            .accessibilityIgnoresInvertColors()
                             .scaledToFill()
                     } else {
                         Rectangle().fill(Color(white: 0.16))

@@ -322,6 +322,7 @@ private struct FilmBackdrop: View {
                     Image(uiImage: image)
                         .resizable()
                         .interpolation(.high)
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFill()
                 }
             }

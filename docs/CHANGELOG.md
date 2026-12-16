@@ -545,6 +545,20 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Mehrere Reisen zum selben fernen Ort kurz hintereinander bleiben Reisen (Z255, Z231): Lagen zwei Reisen
+  dorthin weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, galten sie als ein langer Aufenthalt
+  dort. Mit den Tagen zu Hause darin war das kein Aufenthalt in der Ferne, für eine kurze Reise war er zu lang, und
+  der Ort zählte als Ort des Alltags: Die Fotos der Reisen galten als zu Hause, ohne Rückfrage (Linux-Kampagne A137:
+  vier Reisen nach Sydney in drei Monaten bei einem Foto zu Hause alle vier Tage, Seed 261320; zwei Urlaube in
+  Sydney 17 Tage auseinander je nach Uhrzeit des Tageswechsels, Seed 188395). Jetzt ist jede Reise darin ein eigener
+  Aufenthalt in der Ferne, wenn man in dieser Zeit länger zurück war als dort und im Jahr darum mehr zu Hause als dort
+  (dieselbe Regel wie für kurze Reisen seit Z218), nie aber an dem Ort, an dem man über die ganze Mediathek am meisten
+  ist (wie bei den Antworten seit Z219); wer jede Woche ein paar Tage an einem Ort ist (Pendeln), bleibt dort im
+  Alltag. Tests: `TripShortStaysAwayTests` (zwei Fälle, je mit verschobener Uhrzeit, vorher rot), beide Seeds in
+  `RandomLibraryTests.regressions`; von 100 Zufallsmediatheken mit Urlauben am selben Ort sind jetzt alle 1.354 Urlaube
+  Reisen (vorher 1.349), in der Messung Z207 5.007 von 5.220 (vorher 4.980). Wer zu Hause nur in Abschnitten
+  fotografiert und jeden Monat an einem anderen Ort ist, bekommt dadurch etwas mehr „Reisen“ in die eigene Stadt, immer
+  mit Rückfrage (835 statt 800 in 175 Testmediatheken, `docs/KNOWN_LIMITATIONS.md`).
 - 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
   E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
   keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines

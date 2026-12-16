@@ -16,21 +16,21 @@ extension AppModel {
         // before the new suggestions are made, and the card would vanish and come back.
         if let answering = store.answering { return answering }
         guard analysedOnce else { return nil }
-        let question = store.question, now = Date.now
+        let question = store.question
         // The home's name takes a pass over the photos (off the main thread, `detectedHomePlace`): only asked for while
         // the home can be asked at all.
-        let named = question.mayAskHome(settings: homeSettings, now: now, calendar: .current) && detectedHomeCandidate != nil
-        let step = question.step(analysedOnce: true, settings: homeSettings, homeNamed: named,
-                                 candidates: recurringPlaceReport?.candidates ?? [], answers: recurringPlaces, now: now,
-                                 calendar: .current)
-        // A place is asked about by its name: its card shows once the name is known.
+        let named = question.mayAskHome(settings: homeSettings) && detectedHomeCandidate != nil
+        // Places without a town's name stay on their trips (`HomeQuestionStore.unnamed`).
+        let candidates = (recurringPlaceReport?.candidates ?? []).filter { !store.unnamed.contains($0.id) }
+        let step = question.step(settings: homeSettings, homeNamed: named, candidates: candidates, answers: recurringPlaces)
+        // A place is asked about by its town: its card shows once the name is known.
         if case .place(let candidate) = step, homeQuestionPlaceName(candidate) == nil { return nil }
         return step
     }
 
-    /// The name a place is asked about by ("Bist du öfter in Augsburg?"): the town near it, offline the region. Nil
-    /// while it is worked out, started here once per place, off the main thread (it goes over the photos); the
-    /// observed store draws the start page again when it is known.
+    /// The name a place is asked about by ("Bist du öfter in Augsburg?"): the town near it, never only the region
+    /// (`HomeQuestionStore.unnamed`). Nil while it is worked out, started here once per place, off the main thread (it
+    /// goes over the photos); the observed store draws the start page again when it is known.
     func homeQuestionPlaceName(_ candidate: RecurringPlaceCandidate) -> String? {
         let store = HomeQuestionStore.shared
         if let name = store.placeNames[candidate.id] { return name }
@@ -38,8 +38,7 @@ extension AppModel {
         let facts = facts, center = candidate.center, id = candidate.id
         Task {
             let components = await Task.detached(priority: .userInitiated) { HomeName.components(near: center, facts: facts) }.value
-            let name = HomeName(components)
-            store.named(id, name.town ?? name.region)
+            store.named(id, HomeName(components).town)
         }
         return nil
     }
@@ -64,11 +63,6 @@ extension AppModel {
         await answeringHomeQuestion(.home) { await self.chooseNoHome() }
     }
 
-    /// "Später" on the home: asked again on a later day, the second time never again.
-    func postponeHomeQuestion() {
-        HomeQuestionStore.shared.postponed()
-    }
-
     /// "Ja, da bin ich öfter" or "Nein, das sind Reisen" about a place, the same answers as on its trips.
     func answerPlaceQuestion(_ oftenHere: Bool, about candidate: RecurringPlaceCandidate, name: String?) async {
         await answeringHomeQuestion(.place(candidate)) {
@@ -76,9 +70,12 @@ extension AppModel {
         }
     }
 
-    /// "Später" on a place: the places are asked on their trips, as before.
-    func endPlaceQuestions() {
-        HomeQuestionStore.shared.endPlaces()
+    /// "Überspringen" on a place: it is asked on its trips, as before; the next place comes.
+    func skipPlaceQuestion(_ candidate: RecurringPlaceCandidate) {
+        let questions = HomeQuestionStore.shared
+        guard questions.answering == nil else { return }
+        questions.skip(candidate.id)
+        questions.settle(settings: homeSettings, candidates: recurringPlaceReport?.candidates ?? [], answers: recurringPlaces)
     }
 
     /// Stores an answer of the card while the card shows that it is stored. Not stored (busy, an error; the user was
@@ -92,6 +89,6 @@ extension AppModel {
         guard await store() else { return }
         if case .home = step { questions.answeredHome() }
         if homeChangeNotice != nil { dismissHomeChangeNotice() }
-        questions.settle(candidates: recurringPlaceReport?.candidates ?? [], answers: recurringPlaces)
+        questions.settle(settings: homeSettings, candidates: recurringPlaceReport?.candidates ?? [], answers: recurringPlaces)
     }
 }

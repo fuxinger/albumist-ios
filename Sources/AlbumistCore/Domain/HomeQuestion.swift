@@ -6,29 +6,28 @@ import Foundation
 /// Entwurf.“).
 ///
 /// Once the first analysis went through, the start page "Reisen" asks on a card whether the home Albumist found is
-/// the user's home, and since when: the date is on the card and can be changed, because too early a date would make
-/// the time in an old town a trip. The answer holds for the past too (`HomeSettings.choosing(_:from:date:)`, not
-/// `confirming`, which holds only from the tap: measured 16.12.2026, only a home that also holds for the past makes
-/// the trips right, `sortly-review/bau-z223/zuhause-frage-messung.md`). Then, while the new analysis of the trips shows
-/// places the user keeps coming back to (the open questions "Bist du hier öfter?", from the fourth arrival within a
-/// year, Z232), it asks about them one by one, with the answers of the trip card.
+/// the user's home, and since when: since the first move there, also after years elsewhere (E30-77, Fuchs 16.12.2026),
+/// proposed from the photos, on the card and changeable, because too early a month would make the time in an old town a
+/// trip. The answer holds for the past too (`HomeSettings.choosing(_:from:date:)`, not `confirming`, which holds only
+/// from the tap: measured 16.12.2026, only a home that also holds for the past makes the trips right,
+/// `sortly-review/bau-z223/zuhause-frage-messung.md`). Then it asks about the places the user keeps coming back to (the
+/// open questions "Bist du hier öfter?" of the analysis, from the fourth arrival within a year, Z232), one by one, with
+/// the answers of the trip card.
 ///
-/// Never forced: a question one must answer is confirmed blindly, and a wrong home confirmed blindly is worse than a
-/// detected one, which corrects itself. "Später" hides the card until the app is opened on a later day, a second
-/// "Später" for good; "Dein Zuhause" in the settings keeps every answer changeable (the card says so). Asked only while
-/// the user has set nothing there (`HomeSettings.changedAt` nil): what they set there is their answer.
+/// The home is asked until it is answered („zwingen“): the card stays at the top of the start page, without blocking
+/// anything else, and says that "Dein Zuhause" in the settings keeps every answer changeable. What the user sets there
+/// themselves is their answer (`HomeSettings.changedAt`), and the places come next. A place can be skipped: it is
+/// asked on its trips then, as before.
 ///
 /// The app keeps it in the user defaults (`HomeQuestionStore`), like the film offer: not in the database, so
 /// "Analyse neu aufbauen" does not bring the question back.
 public struct HomeQuestion: Codable, Hashable, Sendable {
     public enum Phase: String, Codable, Sendable {
-        /// Not answered yet.
+        /// The home is not answered on the card yet.
         case open
-        /// "Später" once: asked again from the day after `postponedDay` on.
-        case postponed
         /// The home was answered on the card ("Stimmt", or a home or "Kein Zuhause" under "Ändern"): the places come.
         case answered
-        /// Over for good: "Später" a second time.
+        /// Over: a stored value this version cannot read (`HomeQuestionStore`).
         case over
     }
 
@@ -45,45 +44,47 @@ public struct HomeQuestion: Codable, Hashable, Sendable {
     public static let version = 1
 
     public private(set) var phase: Phase
-    /// The day of the first "Später" (the start of the day in the calendar the app passes).
-    public private(set) var postponedDay: Date?
-    /// The questions about places are over: "Später" on one, or none was open once the home was answered.
+    /// The places skipped on the card ("Überspringen"), by their id (`RecurringPlaceCandidate.id`, a check value of
+    /// their position, no coordinates): asked on their trips only.
+    public private(set) var skipped: [AlbumistID]
+    /// The questions about places are over: none was open any more after an answer.
     public private(set) var placesOver: Bool
     public private(set) var formatVersion: Int
 
     public init() {
         phase = .open
-        postponedDay = nil
+        skipped = []
         placesOver = false
         formatVersion = Self.version
     }
 
-    /// What the start page asks now, nil for nothing.
-    /// - `analysedOnce`: the first analysis went through once (`AppModel.analysedOnce`).
-    /// - `settings`: "Dein Zuhause". The home is asked only while the user has set nothing there.
+    /// What the start page asks now, nil for nothing. The app asks only once the first analysis went through
+    /// (`AppModel.homeQuestionStep`).
+    /// - `settings`: "Dein Zuhause". The home is asked only while the user has set nothing there; what they set there
+    ///   is their answer, and the places come.
     /// - `homeNamed`: the home Albumist found is known by its name; a place without one cannot be recognised.
-    /// - `candidates`: the open questions "Bist du hier öfter?" of the last analysis (`RecurringPlaceReport`).
+    /// - `candidates`: the open questions "Bist du hier öfter?" of the last analysis (`RecurringPlaceReport`) that the
+    ///   card can name (the app leaves out places without a town's name: "Bist du öfter in Bayern?" would ask about a
+    ///   whole region).
     /// - `answers`: the user's answers to them. A "Nein" makes no new analysis, so its place is still a candidate
     ///   until the next one: the answers decide.
-    public func step(analysedOnce: Bool, settings: HomeSettings, homeNamed: Bool, candidates: [RecurringPlaceCandidate],
-                     answers: RecurringPlaceAnswers, now: Date, calendar: Calendar) -> Step? {
-        guard analysedOnce else { return nil }
+    public func step(settings: HomeSettings, homeNamed: Bool, candidates: [RecurringPlaceCandidate],
+                     answers: RecurringPlaceAnswers) -> Step? {
         switch phase {
-        case .open, .postponed:
-            guard isDue(now: now, calendar: calendar), Self.homeUntouched(settings), homeNamed else { return nil }
-            return .home
-        case .answered:
-            guard !placesOver, let next = Self.nextPlace(candidates, answers: answers) else { return nil }
+        case .open where Self.homeUntouched(settings):
+            return homeNamed ? .home : nil
+        case .open, .answered:
+            guard !placesOver, let next = nextPlace(candidates, answers: answers) else { return nil }
             return .place(next)
         case .over:
             return nil
         }
     }
 
-    /// Asking about the home may need the home's name, which takes a pass over the photos: only worth it while the
-    /// home could be asked at all (the phase and the settings allow it).
-    public func mayAskHome(settings: HomeSettings, now: Date, calendar: Calendar) -> Bool {
-        (phase == .open || phase == .postponed) && isDue(now: now, calendar: calendar) && Self.homeUntouched(settings)
+    /// Asking about the home needs the home's name, which takes a pass over the photos: only worth it while the home
+    /// can be asked.
+    public func mayAskHome(settings: HomeSettings) -> Bool {
+        phase == .open && Self.homeUntouched(settings)
     }
 
     /// The user has set nothing in "Dein Zuhause": no change there ever (`changedAt`), the detection decides.
@@ -91,20 +92,11 @@ public struct HomeQuestion: Codable, Hashable, Sendable {
         settings.changedAt == nil && settings.isAutomatic
     }
 
-    /// Open, or postponed on an earlier day than today.
-    private func isDue(now: Date, calendar: Calendar) -> Bool {
-        switch phase {
-        case .open: return true
-        case .postponed: return postponedDay.map { calendar.startOfDay(for: now) > $0 } ?? true
-        case .answered, .over: return false
-        }
-    }
-
-    /// The next place to ask about: not answered yet, the one with the most stays first, then the one visited last,
-    /// then by id (always the same order).
-    public static func nextPlace(_ candidates: [RecurringPlaceCandidate], answers: RecurringPlaceAnswers) -> RecurringPlaceCandidate? {
+    /// The next place to ask about: not answered, not skipped, the one with the most stays first, then the one visited
+    /// last, then by id (always the same order).
+    public func nextPlace(_ candidates: [RecurringPlaceCandidate], answers: RecurringPlaceAnswers) -> RecurringPlaceCandidate? {
         candidates
-            .filter { answers.answer(near: $0.center) == nil }
+            .filter { answers.answer(near: $0.center) == nil && !skipped.contains($0.id) }
             .min { a, b in
                 (-a.stayCount, -a.lastVisit.timeIntervalSince1970, a.id.rawValue)
                     < (-b.stayCount, -b.lastVisit.timeIntervalSince1970, b.id.rawValue)
@@ -115,45 +107,33 @@ public struct HomeQuestion: Codable, Hashable, Sendable {
 
     /// The home was answered on the card and the answer is stored: the places come next.
     public mutating func answeredHome() {
-        guard phase == .open || phase == .postponed else { return }
+        guard phase == .open else { return }
         phase = .answered
-        postponedDay = nil
     }
 
-    /// "Später" on the home: the first time asked again on a later day, the second time never again.
-    public mutating func postponed(now: Date, calendar: Calendar) {
-        switch phase {
-        case .open:
-            phase = .postponed
-            postponedDay = calendar.startOfDay(for: now)
-        case .postponed:
-            phase = .over
-            postponedDay = nil
-        case .answered, .over:
-            break
-        }
+    /// "Überspringen" on a place: it is asked on its trips, the next place comes.
+    public mutating func skip(_ place: AlbumistID) {
+        guard phase != .over, !skipped.contains(place) else { return }
+        skipped.append(place)
     }
 
-    /// "Später" on a place: the other places are asked on their trips, as before.
-    public mutating func endPlaces() {
-        placesOver = true
-    }
-
-    /// After an answer was applied and the suggestions are made anew: no place open any more, the questions are over.
-    /// So a place that only a later analysis brings (new photos, weeks later) is asked on its trip, not on the start
-    /// page: the questions belong to the start.
-    public mutating func settle(candidates: [RecurringPlaceCandidate], answers: RecurringPlaceAnswers) {
-        guard phase == .answered, !placesOver, Self.nextPlace(candidates, answers: answers) == nil else { return }
+    /// After an answer was stored and the suggestions are made anew, or a place was skipped: no place open any more,
+    /// the questions are over. So a place that only a later analysis brings (new photos, weeks later) is asked on its
+    /// trip, not on the start page: the questions belong to the start. Before the home is answered (on the card or in
+    /// the settings) nothing settles.
+    public mutating func settle(settings: HomeSettings, candidates: [RecurringPlaceCandidate], answers: RecurringPlaceAnswers) {
+        let asksPlaces = phase == .answered || (phase == .open && !Self.homeUntouched(settings))
+        guard asksPlaces, !placesOver, nextPlace(candidates, answers: answers) == nil else { return }
         placesOver = true
     }
 
     // MARK: Stored form
 
-    /// A stored value: nil for a later version, which this one does not know, and for a value this version could
-    /// never have written (postponed without its day).
+    /// A stored value: nil for a later version, which this one does not know, and for a damaged one.
     public static func decode(_ data: Data) -> HomeQuestion? {
-        guard let question = try? JSONDecoder().decode(HomeQuestion.self, from: data), question.formatVersion <= version,
-              question.phase != .postponed || question.postponedDay != nil else { return nil }
+        guard let question = try? JSONDecoder().decode(HomeQuestion.self, from: data), question.formatVersion <= version else {
+            return nil
+        }
         return question
     }
 

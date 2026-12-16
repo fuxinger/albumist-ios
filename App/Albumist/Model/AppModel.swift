@@ -3829,6 +3829,8 @@ final class AppModel {
         let placeAlbums = settings.places
         let levels = placeAlbums.albumLevels.map { String(describing: $0) }.joined(separator: " ")
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
+        // Where the question after the first analysis stands (A154), no places, no names.
+        lines.append(HomeQuestionStore.shared.diagnosticLine)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

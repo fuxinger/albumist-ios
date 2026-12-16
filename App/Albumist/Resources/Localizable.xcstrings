@@ -18020,6 +18020,36 @@
           }
         }
       }
+    },
+    "Ende der Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End of the trip"
+          }
+        }
+      }
+    },
+    "Tag %lld, %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld, %@, %@"
+          }
+        }
+      }
+    },
+    "Als Album in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An album in Photos"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

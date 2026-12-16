@@ -16271,6 +16271,16 @@
         }
       }
     },
+    "Alben in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums in Photos"
+          }
+        }
+      }
+    },
     "Alle Vorschläge" : {
       "localizations" : {
         "en" : {

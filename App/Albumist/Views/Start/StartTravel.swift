@@ -196,7 +196,9 @@ struct TravelHeroCard: View {
                 }
                 .background(Theme.card)
             } else {
-                photo(aspectRatio: 1.05)
+                // Draft E2 of A144 (D-16): 4:3 instead of 1.05, so the photo, the name, "Film abspielen" and the free
+                // films' line stand above the tab bar when the page opens, on the iPhone 18 Pro and the iPhone SE.
+                photo(aspectRatio: 4.0 / 3.0)
                     .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
                     .overlay(alignment: .topLeading) {
                         badgeLabel.padding(Theme.Spacing.m)

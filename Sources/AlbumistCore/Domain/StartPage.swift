@@ -299,15 +299,15 @@ public struct StartPage: Equatable, Sendable {
         var sections: [Section] = []
         if input.showsMosaic { sections.append(.mosaic) }
 
-        // Trips: "Deine Welt", the big trip and the shelf.
+        // Trips (draft E2 of A144, 16.12.2026): the big trip first, so "Film abspielen" shows when the page opens (D-16),
+        // then the shelf of trips, then "Deine Welt" as a flat band (D-17): what plays first, the overview after it.
         let tripsShown = areas.contains(.trips) ? trips(input, made: made) : []
         // The card for an empty library says it all: no "Deine Welt" beside it.
-        if input.analysedOnce && !input.libraryHint {
-            sections.append(.world)
-            if let hero = hero(input, trips: tripsShown) { sections.append(.hero(hero)) }
-        }
+        let world = input.analysedOnce && !input.libraryHint
+        if world, let hero = hero(input, trips: tripsShown) { sections.append(.hero(hero)) }
         let shelf = self.shelf(input, trips: tripsShown, made: made)
         if let shelf { sections.append(.shelf(shelf)) }
+        if world { sections.append(.world) }
 
         // "Vorschläge": albums for everything else.
         if !input.libraryHint { sections.append(.suggestions) }

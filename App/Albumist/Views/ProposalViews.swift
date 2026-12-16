@@ -464,6 +464,8 @@ struct ProposalRow: View {
 /// "Album anlegen" makes a new album at once with its banner (decision 7B); an album of the user's
 /// is changed only through the preview (Punkt 5).
 struct ProposalDetailView: View {
+    /// Draft E1 of A144: plays the trip from its page; nil where nothing can play it (the bar of before shows then).
+    @Environment(\.playTrip) private var playTrip
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -1217,6 +1219,8 @@ struct ProposalDetailView: View {
                 // Nothing can be made before full access: the page's one filled button is
                 // "Einstellungen öffnen" (`FullAccessCard`).
                 notNowButton(card, beside: false)
+            } else if let playTrip, proposal.kind.area == .trips {
+                tripBar(card, play: playTrip)
             } else if typeSize.isAccessibilitySize {
                 primaryButton(card, beside: false)
             } else {
@@ -1246,6 +1250,44 @@ struct ProposalDetailView: View {
         .accessibilitySortPriority(1)
         .accessibilityIdentifier("proposal.bar")
         .pinnedBar()
+    }
+
+    /// Draft E1 of A144 (16.12.2026, D-1): a trip plays first, its album is the second step. "Abspielen" is the page's
+    /// one filled button (the film, or the photo story of a trip at one place, D-4); the album's button keeps its words
+    /// and its way ("Album anlegen" makes it at once with its banner, an album of the user's changes only through the
+    /// preview), calm beside it. "Nicht jetzt" moves into the page's menu. At the accessibility sizes one above the
+    /// other, "Abspielen" first.
+    private func tripBar(_ card: ProposalCardText, play: PlayTrip) -> some View {
+        let album = Button {
+            primaryAction(card)
+        } label: {
+            Text(primaryTitle(card))
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
+        .accessibilityIdentifier("proposal.create")
+        let playButton = Button {
+            play.action(proposal.id)
+        } label: {
+            Label("Abspielen", systemImage: "play.fill")
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .accessibilityLabel(Text("\(card.title) als Film abspielen"))
+        .accessibilityInputLabels([Text("Abspielen")])
+        .accessibilityIdentifier("proposal.play")
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: Theme.Spacing.s) {
+                    playButton
+                    album
+                }
+            } else {
+                ActionBarLayout(spacing: Theme.Spacing.s) {
+                    album
+                    playButton
+                }
+            }
+        }
     }
 
     /// Takes only the suggestion away; its photos and albums stay as they are (Scheibe 2).
@@ -1950,5 +1992,22 @@ private struct CompactLabelStyle: LabelStyle {
             configuration.icon
             configuration.title
         }
+    }
+}
+
+/// Draft E1 of A144 (16.12.2026): plays a trip (its film, or the photo story of a trip at one place), set by the screen
+/// that can play it; nil where nothing can, and the trip's page shows the bar of before.
+struct PlayTrip: Sendable {
+    let action: @MainActor @Sendable (AlbumistID) -> Void
+}
+
+private struct PlayTripKey: EnvironmentKey {
+    static let defaultValue: PlayTrip? = nil
+}
+
+extension EnvironmentValues {
+    var playTrip: PlayTrip? {
+        get { self[PlayTripKey.self] }
+        set { self[PlayTripKey.self] = newValue }
     }
 }

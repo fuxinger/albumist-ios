@@ -24,6 +24,10 @@ struct StartProposalCard: View {
     var aspect: CGFloat?
     /// A small button on the photo's corner (`PhotoCard.coverAccessory(_:)`): "▶" on a trip that plays as a film.
     var accessory: AnyView?
+    /// Draft E1 of A144 (D-2): a trip's card shows the trip, without "Anlegen": the album is on the trip's page.
+    var showsAction = true
+    /// Draft E1 of A144 (D-2): the trip's line ("Juli 2025 · 12 Tage · 9 Orte") instead of "16 Fotos · Neues Album".
+    var subtitleLine: String?
     /// For the long press's menu and the body's actions, which read the model in their own
     /// bodies, not in the card's (`SuggestionMenuItems`).
     @Environment(AppModel.self) private var model
@@ -41,7 +45,7 @@ struct StartProposalCard: View {
     /// menu once it is made or while it works; for VoiceOver its items but the card's word, its
     /// own button.
     private var photoCard: some View {
-        PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: text.styledSubtitle,
+        PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: subtitle,
                   hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: style,
                   placeholderSymbol: proposal.kind.area.symbol, onOpen: onOpen) {
             button
@@ -54,6 +58,11 @@ struct StartProposalCard: View {
     }
 
     /// Wide on a large card, 3:2 in a row, or as given.
+    private var subtitle: Text {
+        if let subtitleLine { return Text(verbatim: subtitleLine) }
+        return text.styledSubtitle
+    }
+
     private var aspectRatio: CGFloat {
         aspect ?? (style == .large ? 2 : 3.0 / 2.0)
     }
@@ -79,7 +88,9 @@ struct StartProposalCard: View {
 
     @ViewBuilder
     private var button: some View {
-        if made {
+        if !showsAction {
+            EmptyView()
+        } else if made {
             // Made from this card in this visit (7B): it keeps its place; "Widerrufen" is on
             // the banner. A button that cannot be tapped, so VoiceOver says what happened
             // („Kyoto, Oktober 2024“ angelegt, dimmed) where the word was.

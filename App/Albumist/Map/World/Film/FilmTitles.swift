@@ -221,6 +221,9 @@ struct FilmEndCard: View {
     /// Where its dark band begins on the screen (`.global` points), as soon as it is laid out: the film measures a hidden
     /// copy before it is worked out, to lay the whole trip above it (Fable's idea 9, `TripFlightView`).
     var onBand: ((CGFloat) -> Void)?
+    /// Draft E1 of A144 (D-5): "Album anlegen" while the trip has no album yet (it opens the preview, nothing silent),
+    /// "Album ansehen" once it has one.
+    var albumWord: LocalizedStringKey = "Album ansehen"
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
     /// VoiceOver moves to the closing titles when "Nochmal" and "Fertig" come, before the pause button goes: it reads the
@@ -323,7 +326,7 @@ struct FilmEndCard: View {
     /// Fable's idea 9: the trip's album as the next step, shown only once wired to a real action (A97).
     private func albumButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text("Album ansehen").foregroundStyle(.black).frame(maxWidth: .infinity)
+            Text(albumWord).foregroundStyle(.black).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
         .tint(FilmStyle.warmWhite)

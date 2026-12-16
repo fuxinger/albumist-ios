@@ -264,7 +264,8 @@ struct StartSections<Ring: View>: View {
     }
 
     private func card(_ proposal: AlbumProposal, page: StartPage, style: PhotoCardStyle, done: Bool = false,
-                      aspect: CGFloat? = nil, accessory: AnyView? = nil) -> some View {
+                      aspect: CGFloat? = nil, accessory: AnyView? = nil, showsAction: Bool = true,
+                      subtitleLine: String? = nil) -> some View {
         let text = model.proposalCard(for: proposal)
         let creating = model.quickCreating
         let shownAspect = aspect ?? (style == .large ? 2 : 3.0 / 2.0)
@@ -276,7 +277,7 @@ struct StartSections<Ring: View>: View {
             // One album at a time (`createNow`): the other cards wait meanwhile.
             waits: (creating != nil && creating != proposal.id) || (previewing != nil && previewing != proposal.id),
             style: style, onOpen: { open(proposal) }, onAction: { perform(text.action, on: proposal) },
-            aspect: aspect, accessory: accessory)
+            aspect: aspect, accessory: accessory, showsAction: showsAction, subtitleLine: subtitleLine)
         .quickCreateMomentSource(proposal, aspectRatio: shownAspect) // Design W2 H6: moment source
     }
 
@@ -374,7 +375,9 @@ extension StartSections {
         let text = model.proposalCard(for: proposal)
         let accessory = travel.plays(proposal.id)
             ? AnyView(TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id)) { play(proposal.id) }) : nil
-        return card(proposal, page: page, style: .compact, done: done, aspect: Self.tripAspect, accessory: accessory)
+        // Draft E1 of A144 (D-2): the trip, not an album's order; "Anlegen" is on the trip's page and at the film's end.
+        return card(proposal, page: page, style: .compact, done: done, aspect: Self.tripAspect, accessory: accessory,
+                    showsAction: false, subtitleLine: travel.line(for: proposal, title: text.title))
     }
 
     /// A trip found while the first analysis runs: its photo and words, no button yet (draft 1: "noch ohne Film und

@@ -9,8 +9,11 @@ import AlbumistTestSupport
 /// simulator's demo library (`DemoLibrary`, simulator builds only), deleted only by "Beispielfotos
 /// wieder entfernen" (`SamplePhotos.delete`, only what `SampleLibrary.checkedDeletion` lets go,
 /// `SampleLibraryTests`) and never edited; albums and folders change only in `PhotoKitLibrary`
-/// and when the sample photos go. A request anywhere else turns this test red, and so does one
-/// more in a place where it may stand: the counts of today are part of the rule.
+/// and when the sample photos go. In the tests one more place makes photos: the Mac proof with real
+/// free files (`RealFilesProofTests.put`, A140, Fuchs' Ja to A140-ECHTE-TESTDATEN/r1) puts
+/// freely licensed files into the simulator's Photos, only in `mac-proof.yml` (`FilmProofGate`),
+/// never in CI, a build or on an iPhone. A request anywhere else turns this test red, and so does
+/// one more in a place where it may stand: the counts of today are part of the rule.
 @Suite("Photos change only where they may (Z199)")
 struct PhotoChangeSourceTests {
     /// One kind of change: the names that make it, the declarations they may stand in per file
@@ -27,10 +30,13 @@ struct PhotoChangeSourceTests {
     static let photoKitLibrary = "App/Albumist/Platform/PhotoKitLibrary.swift"
     static let sampleDelete = ["nonisolated static func delete(assets:"]
     static let demoSaves = [["nonisolated static func save(_ items:"], ["nonisolated static func save(video url:"]]
+    static let realFilesProof = "App/AlbumistTests/RealFiles/RealFilesProofTests.swift"
+    static let realFilesPut = [["static func put(_ local: URL, file: RealFile"]]
 
     static let rules: [Rule] = [
         Rule(what: "a new photo", names: ["PHAssetCreationRequest"],
-             places: [samplePhotos: [["nonisolated static func save(_ items:"]], demoLibrary: demoSaves], count: 3),
+             places: [samplePhotos: [["nonisolated static func save(_ items:"]], demoLibrary: demoSaves,
+                      realFilesProof: realFilesPut], count: 4),
         Rule(what: "a photo changed or deleted", names: ["PHAssetChangeRequest", "deleteAssets"],
              places: [samplePhotos: [sampleDelete]], count: 2),
         Rule(what: "a photo edited, saved or put in a project",
@@ -38,7 +44,8 @@ struct PhotoChangeSourceTests {
                      "UIImageWriteToSavedPhotosAlbum", "UISaveVideoAtPathToSavedPhotosAlbum"],
              places: [:], count: 0),
         Rule(what: "a change sent to Photos", names: ["performChanges", "performChangesAndWait"],
-             places: [photoKitLibrary: [["static func change("]], demoLibrary: demoSaves], count: 3),
+             places: [photoKitLibrary: [["static func change("]], demoLibrary: demoSaves, realFilesProof: realFilesPut],
+             count: 4),
         Rule(what: "an album or folder changed", names: ["PHAssetCollectionChangeRequest", "PHCollectionListChangeRequest"],
              places: [photoKitLibrary: [[]], samplePhotos: [sampleDelete]], count: nil),
     ]

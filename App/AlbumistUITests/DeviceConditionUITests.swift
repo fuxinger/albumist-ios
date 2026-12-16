@@ -1023,7 +1023,7 @@ final class DeviceConditionUITests: XCTestCase {
         UITestWait.toForeground(app, "after the background time ran out", in: self)
         var caughtUp = false
         let goesOn = waitStable("analysis goes on after the background time ran out", timeout: 40, stableChecks: 2) {
-            if anything("Gleich wieder bei Schritt").exists || anything("Macht da weiter").exists { caughtUp = true }
+            if anything("Gleich wieder bei Schritt").exists || anything("macht da weiter").exists { caughtUp = true }
             return analysisRunning || analysisIdle
         }
         print("UI_FACT restart after expiry seen on screen: \(caughtUp)")

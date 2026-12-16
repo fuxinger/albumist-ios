@@ -10,8 +10,8 @@ import AlbumistTestSupport
 /// (serialized: one window drawn at a time), in a file of its own for the length of
 /// `ScreenImageTests.swift`.
 extension ScreenImageTests {
-    /// After "Fortsetzen" the card holds the count where the analysis stopped ("Macht da weiter,
-    /// wo sie aufgehört hat", 210 of 50,247 photos) while it checks the steps before that again;
+    /// After "Fortsetzen" the card holds the count where the analysis stopped ("Die Analyse macht da
+    /// weiter, wo sie aufgehört hat", 210 of 50,247 photos) while it checks the steps before that again;
     /// at 50,000 photos nothing on it moved for 13.6 to 14.7 s (Z122, UI stress runs of 22.11.,
     /// 29.11. and 6.12.). Its short line now names that step with the step's own count ("Vorher
     /// noch: Reisen werden erkannt · 12.000 von 38.234 Fotos"). Drawn in every variant of the run

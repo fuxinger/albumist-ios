@@ -576,6 +576,10 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Analyse-Karte nach einem Abbruch (Design-Prüfung A144, D-25): Die Überschrift sagt jetzt, wer weitermacht:
+  „Die Analyse macht da weiter, wo sie aufgehört hat“ statt „Macht da weiter, wo sie aufgehört hat“. Der runde
+  Pause-Knopf bleibt oben rechts neben der Überschrift, die daneben umbricht; auf dem kleinen iPhone rutschte er unter
+  die lange Überschrift nach links, auf dem großen stand er daneben.
 - 16.12. Rückgängig nennt, was es mitnimmt (Design-Prüfung A144, D-47; „Jede Änderung sieht der Nutzer vorher“): Unter
   „Rückgängig machen“ stand „Entfernt die 2 neuen Alben. Deine Fotos bleiben.“, obwohl das Rückgängig auch die neuen
   Ordner entfernt, die die Änderung angelegt hat. Jetzt heißt es „… und den neuen Ordner“ oder „… und die neuen Ordner“,

@@ -231,8 +231,8 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.about.app") // Design W3 H13: UI test 4 finds the row by it
                 NavigationLink("Datenschutz") { PrivacyView() }
                 LabeledContent("Version", value: AppInfo.version)
-                    .accessibilityIdentifier("settings.about.version")
                     .modifier(FilmSwitchHold()) // E30-42: holding the row shows the hidden section below
+                    .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)

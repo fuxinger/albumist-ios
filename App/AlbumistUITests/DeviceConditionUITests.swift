@@ -200,9 +200,9 @@ final class DeviceConditionUITests: XCTestCase {
     }
 
     /// The start page says the analysis is done and nothing runs (no "Pause"): its line "Alle 246
-    /// Fotos analysiert", "Analyse aktuell", "239 von 246 Fotos analysiert" or "Analyse fertig"
-    /// (`UITestScreens.Analysis.isIdle`; design wave 1 moved the notes into the sheet
-    /// "Analyse"). Whenever it is not idle, the counts read from the sheet are dropped
+    /// Fotos analysiert", "239 von 246 Fotos analysiert" or "Analyse fertig", or the card for an
+    /// empty library (`UITestScreens.Analysis.isIdle`; design wave 1 moved the notes into the
+    /// sheet "Analyse"). Whenever it is not idle, the counts read from the sheet are dropped
     /// (`idleCounts`).
     /// (No query over every element: one timed out while the app was busy.)
     private var analysisIdle: Bool {
@@ -1368,7 +1368,12 @@ final class DeviceConditionUITests: XCTestCase {
         print(status ? "UI_STEP_OK empty status" : "UI_STEP_MISSING empty status")
         if !status { print("UI_FACT empty overview: \(allLabels(app.scrollViews.firstMatch))") }
         XCTAssertTrue(status, "The overview does not say that there is nothing to sort")
-        XCTAssertTrue(anything("Analyse aktuell").waitUntilExists(timeout: 2), "The analysis card of an empty library is not calm")
+        // Calm, and one statement: the card alone, no analysis card or line below it (D-19, design panel A144:
+        // "Analyse aktuell · Gerade eben geprüft" said the card's "Neue Fotos erkennt Albumist von selbst." once more).
+        XCTAssertFalse(app.buttons["Pause"].exists, "The analysis card of an empty library is not calm")
+        UITestWait.never("an empty library has no analysis line below its card (D-19)", for: 1) {
+            UITestScreens.Analysis.line(app).exists
+        }
         // Watched for a second, as XCTest's own wait gave it before A100 1c, and so are the checks below (second
         // review of 1a-1c, M1).
         UITestWait.never("an empty library says why, not the sorted ring", for: 1) { anything("0 von 0 sortiert").exists }

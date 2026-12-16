@@ -74,7 +74,10 @@ struct OverviewView: View {
                     if model.access == .limited { LimitedAccessCard() }
                     if let empty {
                         EmptyLibraryCard(state: empty)
-                        RingCardFrame { analysisRows(empty: empty) }
+                        // Only with something to say: the card says it all for an empty library (D-19).
+                        if analysisShows || trialNoteShows(empty: empty) {
+                            RingCardFrame { analysisRows(empty: empty) }
+                        }
                     } else if analysisOnTop {
                         // The analysis while it runs, waits or was stopped: on top, with "Bescheid sagen".
                         RingCardFrame {
@@ -92,13 +95,15 @@ struct OverviewView: View {
                     // At the top of "Vorschläge": how much is sorted, then the analysis once it is done.
                     RingCardFrame {
                         statusCard
-                        if !analysisOnTop { RingCardSeparator() }
-                        analysisRows(empty: nil, withAnalysis: !analysisOnTop)
+                        analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: true)
                     }
                 })
                 .accessibilityElement(children: .contain)
                 #if targetEnvironment(simulator)
-                if !DemoLibrary.shared.isDone {
+                // A tool of the simulator, never on an iPhone: the UI runs seed their library with it. Not in the screen
+                // images (the unit tests' host), which show the start page as an iPhone has it; a review of them took
+                // its line "Demo" for part of the page (design panel A144, D-19).
+                if !DemoLibrary.shared.isDone && !Purchases.hostsUnitTests {
                     DemoLibraryCard()
                         .padding(.horizontal, Theme.Spacing.l)
                 }
@@ -188,15 +193,19 @@ struct OverviewView: View {
     /// empty library (`EmptyLibraryCard.state(for:)`), so the two never both stay away and
     /// "0 von 0 sortiert" never shows; and with the analysis card below, so "Wird gezählt"
     /// turns only while that card shows the analysis working.
-    private var sortedCount: SortedCountCard {
+    private var sortedCount: SortedCountCard { SortedCountCard.make(countInput) }
+
+    /// The facts of the sorted count, also read by the analysis line below it (`doneLine`): whether the analysis went
+    /// through is one fact for both (D-19).
+    private var countInput: SortedCountCard.Input {
         let analysis = model.analysis
-        return SortedCountCard.make(.init(
+        return SortedCountCard.Input(
             progress: model.progress, leftOut: model.leftOut, recount: model.recount, settings: model.settings,
             hasSuggestions: !model.proposals.isEmpty, analysisRunning: model.analysisRunsOrSettles,
             analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
             analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
-            recounted: model.recountNote != nil))
+            recounted: model.recountNote != nil)
     }
 
     /// What the trips' facts are loaded for (`StartTravel`).
@@ -426,16 +435,33 @@ struct OverviewView: View {
     /// be asked (3B), then the trial year, unless the card of an empty trial year above already
     /// says it and offers the whole library (`EmptyLibraryState.offersAllYears`). Without
     /// `withAnalysis` only the trial year: the analysis is on top of the page then (`analysisOnTop`).
+    /// `belowCount`: under the sorted count, so the first row drawn gets a line above it; a line
+    /// only between two rows, none for an analysis with nothing to say (D-19).
     @ViewBuilder
-    private func analysisRows(empty: EmptyLibraryState?, withAnalysis: Bool = true) -> some View {
-        if withAnalysis {
+    private func analysisRows(empty: EmptyLibraryState?, withAnalysis: Bool = true, belowCount: Bool = false) -> some View {
+        let analysis = withAnalysis && analysisShows
+        if analysis {
+            if belowCount { RingCardSeparator() }
             analysisCard
             finishRow
         }
-        if case .year(let year) = model.analysisScope, empty?.offersAllYears != true {
-            RingCardSeparator()
+        if case .year(let year) = model.analysisScope, trialNoteShows(empty: empty) {
+            if analysis || belowCount { RingCardSeparator() }
             trialNote(year)
         }
+    }
+
+    /// The note of the trial year under the analysis: with a trial year, unless the card of an empty trial year
+    /// above says it and offers the whole library.
+    private func trialNoteShows(empty: EmptyLibraryState?) -> Bool {
+        guard case .year = model.analysisScope else { return false }
+        return empty?.offersAllYears != true
+    }
+
+    /// The analysis has something to say (`analysisCard`): it runs, waits, pauses or just finished, it was ended
+    /// by the device, iOS or the photo access, or it has a line of its own (`doneLine`).
+    private var analysisShows: Bool {
+        model.analysisCard != nil || model.analysis.lastReport?.pausedBecause != nil || doneLine != nil
     }
 
     /// "Bescheid sagen, wenn fertig" under the analysis while it may be asked (3B). Known only once iOS answered
@@ -487,11 +513,11 @@ struct OverviewView: View {
                         .padding(.horizontal, Theme.Spacing.l)
                         .padding(.bottom, Theme.Spacing.m)
                 }
-            } else {
+            } else if let line = doneLine {
                 VStack(alignment: .leading, spacing: 0) {
                     // The first 100 % cut short by a run that replaced "Analyse fertig" (V12).
                     FirstAnalysisMomentHeader(again: true) // Design W3 H13: the first 100 %
-                    doneRow
+                    doneRow(line)
                 }
             }
         }
@@ -499,20 +525,26 @@ struct OverviewView: View {
         .animation(reduceMotion ? nil : .smooth, value: model.analysisCard?.phase)
     }
 
-    /// Nothing runs: the analysis in one line with a check mark (draft B), its numbers in the
-    /// sheet "Analyse".
-    private var doneRow: some View {
+    /// Nothing runs: what the analysis has to say (`AnalysisDoneLine`), nil when it has nothing: no photo, or the
+    /// analysis not through with every photo looked at (the count card above says the count comes, D-19).
+    private var doneLine: AnalysisDoneLine? {
         let counts = model.analysisCounts
         let report = model.analysis.lastReport
         // Each of these has its count in the sheet.
         let later = counts.unreadable + counts.labelsMissing + (report?.placesPendingOnline ?? 0)
             + (report?.textWaitingForOriginal ?? 0)
-        let line = AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, later: later)
-        return Button { showAnalysis = true } label: {
+        return AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, later: later,
+                                     wentThrough: countInput.wentThrough)
+    }
+
+    /// Nothing runs: the analysis in one line (draft B), its numbers in the sheet "Analyse". The check mark only when
+    /// it is done; a line that stopped part way has the count card's hourglass (D-19).
+    private func doneRow(_ line: AnalysisDoneLine) -> some View {
+        Button { showAnalysis = true } label: {
             RingCardRow(title: doneTitle(line), chevron: true) {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: line.isDone ? "checkmark.circle.fill" : "hourglass")
                     .font(.title2)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(line.isDone ? Theme.accent : Color.noteText)
                     .accessibilityHidden(true)
             } detail: {
                 if line.restFollows {
@@ -532,7 +564,6 @@ struct OverviewView: View {
 
     private func doneTitle(_ line: AnalysisDoneLine) -> Text {
         switch line {
-        case .upToDate: Text("Analyse aktuell")
         case .all(let photos): Text("Alle \(photos.formatted()) Fotos analysiert")
         // Cut off part way: how far it got, never "Analyse fertig" (second review).
         case .partly(let analyzed, let photos): Text("\(analyzed.formatted()) von \(photos.formatted()) Fotos analysiert")

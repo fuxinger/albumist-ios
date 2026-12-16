@@ -196,6 +196,11 @@ public enum SortedCountCard: Equatable, Sendable {
             self.analysisCard = analysisCard
         }
 
+        /// The analysis went through: it neither runs nor is paused and went through the library
+        /// once. The analysis line below reads the same fact (`AnalysisDoneLine.make`), so the
+        /// card never says "Noch nicht gezählt" above a line that says done (D-19).
+        public var wentThrough: Bool { !analysisRunning && !analysisPaused && analysedOnce }
+
         /// The analysis works right now: it runs, and its card neither waits (for the device to
         /// cool or charge, for Photos) nor pauses. Only then does the first card show a spinner
         /// ("Wird gezählt", "Wird neu gezählt").
@@ -217,10 +222,9 @@ public enum SortedCountCard: Equatable, Sendable {
         // A held 0 (stored by an earlier version, U-01) keeps nothing from falling: no hold.
         if let held = input.recount, held.fully > 0 { return input.analysisWorks ? .recounting(held) : .recountWaiting(held) }
         let p = input.progress
-        let wentThrough = !input.analysisRunning && !input.analysisPaused && input.analysedOnce
         // Once the analysis went through, a library without photos or suggestions has the card
         // of `EmptyLibraryState` instead; what is left here is a real count (or none to make).
-        if !wentThrough && (!input.hasSuggestions || p.allPhotos == 0) {
+        if !input.wentThrough && (!input.hasSuggestions || p.allPhotos == 0) {
             return input.analysisWorks ? .counting : .notCountedYet
         }
         let notCounted = NotCounted(progress: p, leftOut: input.leftOut, countedAreas: counted)

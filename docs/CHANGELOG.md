@@ -576,6 +576,10 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Sortier-Show: Der Knopf unter den Alben heißt „Zum Ergebnis“ statt „Animation überspringen“ (Design-Prüfung
+  A144, D-43). Das alte Wort kam aus der Technik und stand auch dann noch da, wenn das letzte Album schon gelandet war
+  („1 von 1 Album fertig“), wo es nichts mehr zu überspringen gab. „Zum Ergebnis“ stimmt vorher wie nachher und klingt
+  nicht nach „Arbeit abbrechen“ wie ein bloßes „Überspringen“: Die Alben entstehen so oder so. Englisch „Show Result“.
 - 16.12. Sperrbildschirm: Die Zeile unter „Albumist analysiert deine Fotos“ sagt jetzt denselben Anteil wie der Kreis
   um den Stopp-Knopf, „97 % · gleich fertig“ statt „1.208 von 1.341 Screenshots · gleich fertig“ (Fuchs' iPhone, Z244:
   „Wieso ist der Ladekreis schon voll“). Der Kreis zeigt die ganze Analyse, die Zeile zeigte nur den laufenden Schritt:

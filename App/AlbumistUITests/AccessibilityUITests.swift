@@ -32,7 +32,7 @@ import UIKit
 /// - a country row of the atlas at the largest text size taller than its words need (a name
 ///   or year broken mid-word, review P3-11, `checkAtlasRows`), and the folder label in the
 ///   settings cut on one line at any size (P3-17, `checkFullyShown`)
-/// - "Animation überspringen" off screen or behind the tab bar while the sorting show runs
+/// - "Zum Ergebnis" off screen or behind the tab bar while the sorting show runs
 ///   (P3-18, `expectSkipInReach`), and the mosaic's "+N" cut even at half its size where the
 ///   tree lists it (P3-18, `reportMoreCount`; inside its button it is most likely not listed,
 ///   then it is only reported; since design wave 1 the suggestion's page shows its photos by
@@ -1479,7 +1479,7 @@ final class AccessibilityUITests: XCTestCase {
         }
     }
 
-    /// "Animation überspringen" is on screen while the sorting show runs, without scrolling,
+    /// "Zum Ergebnis" is on screen while the sorting show runs, without scrolling,
     /// below the navigation bar and clear of the tab bar (review P3-18, `ui-a11y-xxxl-sorting-
     /// show-1`: at the largest text it lay below the visible part of the screen). Content under
     /// the tab bar counts as hittable for XCUITest, so frames are compared, as for the plan's
@@ -1535,7 +1535,7 @@ final class AccessibilityUITests: XCTestCase {
         } else {
             let how = ended ? "the show ended after \(pollsWithShow) look(s) with the button out of reach" : "timeout"
             print("A11Y_FAIL \(step) | skip button out of reach (\(how)) | button \(place), navigation bar \(barPlace), tab bar \(tabPlace)")
-            XCTFail("\(step): \"Animation überspringen\" is not on screen without scrolling (\(how)): button \(place), tab bar \(tabPlace)")
+            XCTFail("\(step): \"Zum Ergebnis\" is not on screen without scrolling (\(how)): button \(place), tab bar \(tabPlace)")
         }
     }
 

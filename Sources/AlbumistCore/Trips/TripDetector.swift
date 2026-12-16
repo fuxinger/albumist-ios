@@ -235,12 +235,15 @@ public struct TripDetector: Sendable {
 
         var trips: [Trip] = []
         var stays: [AwayStay] = []
+        var visit = 0
         for (index, members) in segments.enumerated() {
             if index > 0, index % 100 == 0 { try check() }
+            // Only the user's split separates this part from the one before: the same visit (`AwayStay.visit`).
+            if !splitBefore[index] { visit = index }
             let photos = members.map { (date: $0.creationDate!, coordinate: $0.usableLocation!) }
             var stay = AwayStay(start: photos.first!.date, end: photos.last!.date,
                                 mainPlace: RecurringPlaces.mainPlace(of: photos, calendar: calendar) ?? photos[0].coordinate,
-                                photoCount: members.count, tripIndex: nil)
+                                photoCount: members.count, tripIndex: nil, visit: visit)
             if keep[index] {
                 stay.tripIndex = trips.count
                 trips.append(makeTrip(members, home: home, nonGeo: nonGeo, breaks: breaks))
@@ -967,8 +970,8 @@ extension HabitualArea {
     /// others. The photos cannot tell such holidays from a weekly commute of under a year, or from the
     /// stays at a new home while the user is back at the old one after a move: where the place the
     /// user came back to wins the comparison, those are trips too (E30-72), and Albumist asks about
-    /// the place from the fourth arrival within a year on, spread over four weeks or more
-    /// (`RecurringPlaces`; docs/KNOWN_LIMITATIONS.md).
+    /// the place from the fourth arrival within a year on (`RecurringPlaces`, E30-58;
+    /// docs/KNOWN_LIMITATIONS.md).
     private func visitsAway(_ visits: [Sojourn]) -> [Sojourn] {
         guard !visits.isEmpty else { return [] }
         let answeredTrips = answeredTripClusters(), main = mostPresentPlace()

@@ -69,6 +69,7 @@ struct StoredDefaultsTests {
     @Test func aValueOfThisVersionReadsExactlyAsWritten() throws {
         var settings = OrganizationSettings()
         settings.trips.minPhotos = 25
+        settings.trips.minShots = 7
         settings.places.includesCities = false
         settings.places.includesCountries = true
         settings.privacy.allowOnlineGeocoding = false
@@ -92,6 +93,8 @@ struct StoredDefaultsTests {
         json["messenger"] = nil
         var trips = try #require(json["trips"] as? [String: Any])
         trips["includeDayTrips"] = nil
+        // Settings stored before E30-58 have no `minShots`: a trip's album from five shots for them too (R2).
+        trips["minShots"] = nil
         var advanced = try #require(trips["advanced"] as? [String: Any])
         advanced.removeValue(forKey: try #require(advanced.keys.sorted().first))
         trips["advanced"] = advanced

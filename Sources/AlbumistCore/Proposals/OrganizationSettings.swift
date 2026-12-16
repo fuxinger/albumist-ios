@@ -113,7 +113,14 @@ public struct PlaceSettings: Hashable, Sendable, Codable {
 
 public struct TripSettings: Hashable, Sendable, Codable {
     public var template = NamingTemplate.tripDefault
+    /// The album of a place the user goes to again and again needs this many photos: the album of routine visits
+    /// (`ProposalEngine.routineAlbums`, a burst counts once) and of a place the user is often at (`RecurringPlaces`).
     public var minPhotos = 10
+    /// A trip gets an album of its own from this many shots with a place: a burst counts once, photos without a place,
+    /// excluded and ignored ones do not count (Fuchs 15.12.2026, E30-58, R2: „eigene Reisealbumvorschläge ab 5
+    /// eigenständigen georeferenzierten Aufnahmen, andere Schwellen unverändert“; before, `minPhotos`). Stored
+    /// settings of earlier builds get it from the default (`StoredDefaults`).
+    public var minShots = 5
     public var includeDayTrips = true
     /// Add a permanent place album ("Rom") next to the individual trips (Scenario B).
     public var placeCollectionForRepeatedTrips = true

@@ -326,12 +326,13 @@ struct LifePatternTripTests {
     // MARK: Rules behind it
 
     /// Stays elsewhere are counted per stay, not per trip album: a place is asked about from four
-    /// stays within a year on, spread over at least four weeks.
+    /// stays within a year on, however close together (Fuchs 15.12.2026, E30-58, R1: „28-Tage-Grenze
+    /// streichen“; before, they had to be spread over four weeks).
     @Test func recurrenceNeedsFourStaysWithinAYear() {
         let day = { (s: String) in Fixture.date(s) }
         #expect(RecurringPlaces.isRecurring([day("2024-01-01"), day("2024-04-01"), day("2024-08-01"), day("2024-12-01")]))
         #expect(!RecurringPlaces.isRecurring([day("2024-01-01"), day("2024-05-01"), day("2024-09-01"), day("2025-02-01")]))
-        #expect(!RecurringPlaces.isRecurring([day("2024-01-01"), day("2024-01-03"), day("2024-01-05"), day("2024-01-07")]))
+        #expect(RecurringPlaces.isRecurring([day("2024-01-01"), day("2024-01-03"), day("2024-01-05"), day("2024-01-07")]))
         #expect(!RecurringPlaces.isRecurring([day("2024-01-01"), day("2024-04-01"), day("2024-08-01")]))
     }
 

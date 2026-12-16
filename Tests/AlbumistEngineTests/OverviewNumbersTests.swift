@@ -32,7 +32,8 @@ struct OverviewNumbersTests {
         var rome: [AssetID]
         /// Six days in Basel, no album yet: open.
         var basel: [AssetID]
-        /// One afternoon in Salzburg: too few photos for an album of their own.
+        /// One afternoon in Salzburg: too few photos for an album of their own (four; a trip has one from five shots,
+        /// E30-58).
         var salzburg: [AssetID]
         /// Pictures saved from a messenger and screenshots: no place.
         var noPlace: [AssetID]
@@ -70,7 +71,7 @@ struct OverviewNumbersTests {
                              skipping: [("2026-05-12", "2026-05-19"), ("2026-03-10", "2026-03-15")])
         let rome = lib.daily(from: "2026-05-12", to: "2026-05-19", at: Fixture.Places.rome, perDay: 4, hour: 10)
         let basel = lib.daily(from: "2026-03-10", to: "2026-03-15", at: Self.basel, perDay: 3, hour: 11)
-        let salzburg = lib.daily(from: "2026-04-18", to: "2026-04-18", at: Self.salzburg, perDay: 6, hour: 14)
+        let salzburg = lib.daily(from: "2026-04-18", to: "2026-04-18", at: Self.salzburg, perDay: 4, hour: 14)
         var noPlace: [AssetID] = []
         for day in 1...8 { noPlace.append(lib.photo(at: Fixture.date(String(format: "2026-02-%02d 09:00", day)), nil)) }
         for day in 1...5 {

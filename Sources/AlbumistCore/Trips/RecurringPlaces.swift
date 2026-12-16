@@ -171,6 +171,10 @@ public struct AwayStay: Hashable, Sendable, Codable {
     public var photoCount: Int
     /// Index into `TripAnalysis.trips` when the stay became a trip.
     public var tripIndex: Int?
+    /// The parts of a trip the user split in the Reise-Werkstatt share this number, the index in `TripAnalysis.stays` of
+    /// their first part; every other stay has its own index. For the question they are one stay (E30-58, R1 Sollwerte:
+    /// one stay in parts is not counted up).
+    public var visit: Int
 }
 
 /// Everything the trip detection found: the trips, every stay away, and the photos at the
@@ -260,11 +264,11 @@ public enum RecurringPlaces {
         .stable("recurring-place", answer.rawValue)
     }
 
-    /// A place is asked about from this many separate stays within `window` on.
+    /// A place is asked about from this many separate stays within `window` on, however close together: four stays in
+    /// two weeks are asked about too (Fuchs 15.12.2026, E30-58, R1: „28-Tage-Grenze streichen“; before, they had to be
+    /// spread over four weeks).
     public static let minimumStays = 4
     public static let window: TimeInterval = 365 * 86_400
-    /// …spread over at least four weeks: four returns within a few days are one busy week.
-    public static let minimumSpan: TimeInterval = 28 * 86_400
 
     /// Places with at least `minimumStays` separate stays within a year and at least one trip,
     /// that the user has not answered for yet. Most visited first.
@@ -283,11 +287,13 @@ public enum RecurringPlaces {
         }
         let result = groups.compactMap { group -> RecurringPlaceCandidate? in
             let trips = group.members.compactMap(\.tripIndex).map { tripIDs[$0] }
-            guard !trips.isEmpty, answers.answer(near: group.center) == nil, isRecurring(group.members.map(\.start)) else { return nil }
+            // The parts of one trip the user split are one stay: a holiday in three parts is no three arrivals.
+            let arrivals = Dictionary(grouping: group.members, by: \.visit).values.map { $0.map(\.start).min()! }
+            guard !trips.isEmpty, answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,
-                stayCount: group.members.count,
+                stayCount: arrivals.count,
                 firstVisit: group.members.map(\.start).min()!,
                 lastVisit: group.members.map(\.end).max()!,
                 tripIDs: trips
@@ -296,14 +302,14 @@ public enum RecurringPlaces {
         return result.sorted { ($0.stayCount, $1.firstVisit) > ($1.stayCount, $0.firstVisit) }
     }
 
-    /// At least `minimumStays` starts within one `window`, spread over `minimumSpan`.
+    /// At least `minimumStays` starts within one `window` (its last instant included).
     static func isRecurring(_ starts: [Date]) -> Bool {
         let sorted = starts.sorted()
         guard sorted.count >= minimumStays else { return false }
         var lo = 0
         for hi in sorted.indices {
             while sorted[hi].timeIntervalSince(sorted[lo]) > window { lo += 1 }
-            if hi - lo + 1 >= minimumStays, sorted[hi].timeIntervalSince(sorted[lo]) >= minimumSpan { return true }
+            if hi - lo + 1 >= minimumStays { return true }
         }
         return false
     }

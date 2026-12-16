@@ -191,12 +191,13 @@ struct RandomLibraryTests {
             seen.formUnion(trip.assetIDs)
         }
 
-        // 3. Every real trip big enough for an album (10 photos by default) is found:
+        // 3. Every real trip big enough for an album (5 shots by default since E30-58, R2; the
+        //    libraries here make no bursts, so photos) is found:
         //    one trip suggestion holds at least 80 % of its photos. Three short trips (up to three
         //    days) to one place beginning within a year are routine visits: the album of that
         //    place that stands for them holds them instead (`ProposalEngine.regularDestinations`,
         //    E30-50; a day more here, the app counts the days on the photos' clocks).
-        let minimum = OrganizationSettings().trips.minPhotos
+        let minimum = OrganizationSettings().trips.minShots
         let open = Set(snapshot.proposals.map(\.id))
         let routineAlbums = snapshot.standIns.filter { $0.reason == .routineVisit && open.contains($0.suggestion) }.map(\.assetIDs)
         let year: TimeInterval = 366 * 86_400

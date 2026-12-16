@@ -19,9 +19,9 @@ Ohne Namen zu nennen (Apple verbietet Namen anderer Apps) heben wir uns ab von:
 - Regel-Apps, in denen man alles selbst einstellt → „findet deine Reisen von selbst“
 
 Regeln für jeden Satz:
-- Nichts Absolutes, das die App nicht hält. Im Fließtext kein „jede Reise“ (Reisen brauchen Ort
-  und mindestens 10 Fotos, `TripSettings.minPhotos`); in Untertitel und Bildzeilen ist es als
-  Versprechen erlaubt.
+- Nichts Absolutes, das die App nicht hält. Im Fließtext kein „jede Reise“ (eine Reise braucht für ihr
+  eigenes Album mindestens 5 Aufnahmen mit Ort, `TripSettings.minShots`, E30-58); in Untertitel und
+  Bildzeilen ist es als Versprechen erlaubt.
 - „Deine Fotos“ statt „nie ein Foto“ (die App löscht auf Wunsch ihre eigenen Beispielfotos).
 - **Datenschutz überall gleich und genau:** „Albumist lädt keine Fotos hoch“ oder „Kein Foto
   wird hochgeladen“ (so sagt es die App) und „die Analyse läuft auf deinem iPhone“, aber nie

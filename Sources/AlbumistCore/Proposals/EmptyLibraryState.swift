@@ -58,8 +58,8 @@ public enum EmptyLibraryState: Hashable, Sendable {
         }
     }
 
-    /// The smallest place and trip albums with the default settings.
-    public static let defaultMinimumPhotos = min(PlaceSettings().minPhotos, TripSettings().minPhotos)
+    /// The smallest place and trip albums with the default settings (a trip from five shots, E30-58).
+    public static let defaultMinimumPhotos = min(PlaceSettings().minPhotos, TripSettings().minShots)
 
     /// Nil when there is nothing to explain: suggestions exist, or the analysis is not done.
     public static func evaluate(_ input: Input) -> EmptyLibraryState? {

@@ -302,7 +302,8 @@ struct TripWorkshopView: View {
 
     /// The two trips the chosen split makes, and the button, above the home indicator.
     private func splitBar(_ preview: TripWorkshop.Split, day: TripWorkshop.Day) -> some View {
-        let minimum = model.settings.trips.minPhotos
+        // A part gets a suggestion of its own from five shots with a place (E30-58, R2); counted in photos here.
+        let minimum = model.settings.trips.minShots
         return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             Text("Daraus werden zwei Reisen").font(.subheadline.weight(.semibold))
             HStack(alignment: .top, spacing: Theme.Spacing.m) {

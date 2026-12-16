@@ -60,10 +60,12 @@ struct SimulatedLibraryProposalTests {
     @Test func aFewDozenSuggestionsInsteadOfOneHundred() {
         // Before curation: 113 suggestions (145 with towns) for these 5,875 photos and screenshots.
         // Towns by default (E30-23) keep it at a few dozen: a town of one trip is that trip's album.
+        // A trip's own album from five shots (E30-58) adds four of nine photos: the first Sunday at
+        // the lake a year before the habit, two day trips and the business trip (62, 64, 61).
         print("suggestions: \(Self.defaults.count) standard, \(Self.withCountries.count) with countries, \(Self.before.count) before E30-23")
-        #expect((40...60).contains(Self.defaults.count))
-        #expect((40...62).contains(Self.withCountries.count))
-        #expect((40...60).contains(Self.before.count))
+        #expect((40...64).contains(Self.defaults.count))
+        #expect((40...66).contains(Self.withCountries.count))
+        #expect((40...64).contains(Self.before.count))
         for proposals in [Self.defaults, Self.withCountries, Self.before] {
             #expect(nearDuplicates(proposals).isEmpty, "\(nearDuplicates(proposals))")
         }
@@ -93,8 +95,11 @@ struct SimulatedLibraryProposalTests {
 
     @Test func routineVisitsBecomeOneAlbumPerPlace() {
         let trips = Self.defaults.filter { $0.kind == .trip }
-        // Summer Sundays at the lake and the parents in Augsburg are no trips of their own …
-        #expect(!trips.contains { $0.title.hasPrefix("Mustersee") || $0.title.hasPrefix("Augsburg") })
+        // Summer Sundays at the lake and the parents in Augsburg are no trips of their own, but for the
+        // first Sunday at the lake, a year before the habit: a rare short trip stays a trip (E30-50), its
+        // nine photos an album of its own (from five shots, E30-58) …
+        #expect(trips.filter { $0.title.hasPrefix("Mustersee") || $0.title.hasPrefix("Augsburg") }.map(\.title)
+                == ["Mustersee, 4. September 2022"])
         // … but one album each, with every visit, in Germany's folder: with towns on (E30-23) the
         // town's own album (I-11), without towns the album of the visits.
         for proposals in [Self.defaults, Self.before] {
@@ -529,7 +534,7 @@ extension ProposalCurationRuleTests {
         let burst = (0..<25).map { i in
             lib.photo(at: Fixture.date("2025-05-04 12:00").addingTimeInterval(Double(i) * 0.3), Self.innsbruckSpot)
         }
-        _ = trip(&lib, Self.innsbruckSpot, from: "2025-05-04", to: "2025-05-04", perDay: 4)
+        _ = trip(&lib, Self.innsbruckSpot, from: "2025-05-04", to: "2025-05-04", perDay: 3)
         let assets = lib.assets.map { a -> AssetSnapshot in
             var a = a
             if burst.contains(a.id) { a.burstIdentifier = "jump"; a.subtypes.insert(.burst) }
@@ -542,7 +547,8 @@ extension ProposalCurationRuleTests {
             return f
         }
         let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: facts, trips: a.trips))
-        // 29 photos, but 5 moments: no trip of its own.
+        // 28 photos, but 4 moments: no trip of its own (a trip needs five, E30-58, R2;
+        // `aBurstCountsOnce` has the fifth).
         #expect(!proposals.contains { $0.kind == .trip })
     }
 

@@ -204,29 +204,35 @@
   Foto dort, erscheinen die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage, bis wieder ein Foto in der neuen
   Stadt folgt (Test `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`; in Fables Probe bei 92 von 123
   solchen Mediatheken, vor Z255 bei 37). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
-  Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Noch nicht erfüllt
-  (Befund Z223): Fotografiert jemand zu Hause selten und fährt sehr oft an denselben Ort, ist das Zuhause rund um die
-  Urlaube kein gewohnter Ort mehr; dann ist keiner oder nur ein Teil der Urlaube eine Reise, meist ohne Rückfrage. Ist
-  dort nach den Fotos die Familie der Ort, an dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche
-  weg von ihr; vereinzelt ist dann ein Besuch bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die
-  Rückfrage zum Ort bleibt, und das Zuhause unter „Dein Zuhause“ holt alle Besuche zurück. Bei
-  Urlauben von acht Tagen und drei Fotos je Fototag zu Hause ist das so ab zehn Urlauben im Jahr, wenn jemand zu Hause
-  jeden 14. Tag fotografiert, ab sechs bei jedem 21. und ab fünf bei jedem 30. Tag, bei mehr Fotos zu Hause oder
-  kürzeren Urlauben später (Test `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`); das Zuhause unter
-  „Dein Zuhause“ holt sie zurück. Am Ende der Mediathek, solange nach den Urlauben noch keine Wochen zu Hause folgen,
-  fehlen die neuesten Urlaube schon früher, auch nach „Nein, das sind Reisen“: bei Fotos zu Hause jeden 14. Tag und acht
-  Urlauben im Jahr die vier neuesten von 16 (Test `theAnswerNoDoesNotYetKeepTheNewestHolidaysWhereHomeIsRarelyHabitual`).
-  In Fables Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.764 Urlaube Reisen (mit Fototagen: 1.186),
-  in der Messung Z207 5.033 von 5.220 (vor Z232 5.017, vor Z255 4.980, mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
+  Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Seit Z223 und Z228 ist
+  ein Urlaub auch dann eine Reise, wenn rund um ihn kein Ort gewohnt ist, weil man zu Hause selten oder nur in wenigen
+  Abschnitten fotografiert: Es reicht, dass man davor und danach am selben Ort war und dort im Jahr davor und im Jahr
+  danach je mindestens so viel wie am Urlaubsort, in einem davon mehr (Tests
+  `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`,
+  `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
+  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
+  16.12.2026): Ist man nach den Tagen rund um die Fototage rund um die Urlaube mehr am Urlaubsort als zu Hause, sind
+  sie weiter keine Reisen, ohne Rückfrage. In ChatGPTs Sollfällen (Urlaube von acht Tagen mit acht Fotos am Tag, ein
+  Foto zu Hause) ist das so bei Fotos zu Hause jeden 14. Tag und zehn Urlauben im Jahr, jeden 21. Tag und sieben, neun
+  oder zehn und jeden 30. Tag ab sechs (19 von 28 Sollfällen erfüllt, vor Z223 13; Test
+  `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`). Ist dort nach den Fotos die Familie der Ort, an
+  dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche weg von ihr; vereinzelt ist dann ein Besuch
+  bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die Rückfrage zum Ort bleibt. Das Zuhause
+  unter „Dein Zuhause“ mit dem Tag, seit dem man dort wohnt, holt alle zurück (in den Sollfällen 28 von 28). In Fables
+  Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.815 Urlaube Reisen (vor Z223 1.764, mit Fototagen:
+  1.186); in einer dieser Mediatheken ist seither ein einzelner Fototag zu Hause zwischen vielen Urlauben eine „Reise“
+  in die eigene Stadt ohne Rückfrage (vorher lag er mit vier weiteren in einem falschen Album der eigenen Stadt). In
+  der Messung Z207 sind 5.033 von 5.220 Urlauben Reisen (vor Z232 5.017, vor Z255 4.980, mit Fototagen: 4.595). Die
+  Fotos allein unterscheiden ein
   zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
   Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
   immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
   `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`). In
-  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.482 solche
-  „Reisen“ (vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
+  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.483 solche
+  „Reisen“ (vor Z223 1.482, vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
   289), 58 ohne Rückfrage (vor Z232 28, vor Z255 29, mit Fototagen 34, vor Z207 106), und die Besuche an dem Ort stehen
   bei 8 und 12 Abschnitten im Jahr nicht mehr in seinem Album (9 statt 135 von 1.716). Wer zu Hause selten
-  fotografiert und alle 30 Tage drei Tage bei der Familie ist, sieht dagegen mehr dieser Besuche (3.126 statt 940 von
+  fotografiert und alle 30 Tage drei Tage bei der Familie ist, sieht dagegen mehr dieser Besuche (3.182, vor Z223 3.126, statt 940 von
   6.862 in 200 Testmediatheken); seit Z232 haben dort 67 „Reisen“ in die eigene Stadt mit 5 bis 9 Fotos ein Album,
   alle mit der Rückfrage zum Zuhause. Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für Urlaube
   wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217).

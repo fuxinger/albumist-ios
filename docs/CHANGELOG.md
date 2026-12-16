@@ -354,6 +354,16 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 16.12. Urlaube bei seltenen Fotos zu Hause (Befunde Z223, Z228): Ein Urlaub ist jetzt auch dann eine Reise, wenn man
+  zu Hause so selten oder nur in wenigen Abschnitten fotografiert, dass das Zuhause rund um den Urlaub kein gewohnter
+  Ort mehr ist. Es reicht, dass man davor und danach am selben Ort war und dort im Jahr davor und im Jahr danach je
+  mindestens so viel wie am Urlaubsort, in einem davon mehr. Drei kurze Besuche in Rom bei einem Zuhause in drei
+  Abschnitten sind so drei Routine-Besuche im Album von Rom mit allen Fotos statt nichts (A137-Fall z207-2), und bei
+  Fotos zu Hause jeden 14. Tag sind auch die neuesten von 16 Urlauben Reisen. In ChatGPTs Sollfällen (H5) stimmen 19
+  von 28 statt 13, in Fables Raster sind 1.815 von 2.016 Urlauben Reisen statt 1.764. Offen bleiben Urlaube, um die
+  herum man mehr am Urlaubsort ist als zu Hause (Frage an Fuchs), und „Reisen“ in die eigene Stadt bei Fotos zu Hause
+  in Abschnitten (Befund Z272). Beides räumt das Zuhause unter „Dein Zuhause“ mit dem Tag weg, seit dem man dort
+  wohnt.
 - 16.12. Reise-Regeln R1 und R2 (Fuchs 15.12., E30-58, Befund Z232): „Bist du hier öfter?“ kommt ab der vierten
   Ankunft am selben Ort binnen eines Jahres, auch wenn die Ankünfte nur Tage auseinanderliegen (vorher erst, wenn sie
   über mindestens vier Wochen verteilt waren); eine in der Reise-Werkstatt geteilte Reise ist dabei eine Ankunft. Eine
@@ -364,7 +374,7 @@
   zwei Tagesausflüge, die Dienstreise). Die Werkstatt nennt beim Teilen die neue Zahl, und eine fast leere Mediathek
   mit 5 bis 9 Fotos ohne Ort hört „Keines deiner Fotos hat einen Aufnahmeort“ statt „Noch zu wenige Fotos“. Wer zu
   Hause nur selten fotografiert, sieht dafür auch mehr kleine „Reisen“ in die eigene Stadt, fast immer mit der
-  Rückfrage zum Zuhause; das behebt als Nächstes Befund Z223 (Messung im PR).
+  Rückfrage zum Zuhause (Befund Z272).
 - 14.12. Routine-Besuche nur binnen eines Jahres (Fuchs 14.12., E30-50, Befund Z193): Drei kurze Reisen an denselben
   Ort kommen nur dann als Routine-Besuche in das Album des Ortes, wenn sie binnen 365 Tagen beginnen (gezählt wie bei
   der Frage „Bist du hier öfter?“); seltenere bleiben eigene Reisen. Drei Wochenenden in einer Stadt 2016, 2020 und

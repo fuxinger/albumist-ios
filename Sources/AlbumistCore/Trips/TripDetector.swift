@@ -1017,17 +1017,57 @@ extension HabitualArea {
         for (cluster, list) in allClusterDays.enumerated() where habitual.contains(cluster) {
             for stay in stays(of: cluster, in: list, length: { $0 < Self.minimumHomeSpread }) {
                 guard stay.days.contains(where: { homesByDay[days[$0].day]?.contains(cluster) == true }),
-                      let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: stay.start.addingTimeInterval(-Self.returnHorizon)),
-                      let after = nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: stay.end.addingTimeInterval(Self.returnHorizon)),
-                      before == after, before != cluster,
-                      GeoMath.distance(clusterCentroids[before], clusterCentroids[cluster]) > homeRadius else { continue }
+                      let found = placeBeforeAndAfter(stay, at: cluster),
+                      GeoMath.distance(clusterCentroids[found.place], clusterCentroids[cluster]) > homeRadius else { continue }
+                let before = found.place
                 let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
                 guard answeredTrips.contains(cluster)
-                        || presence(of: before, from: lower, to: upper) > presence(of: cluster, from: lower, to: upper) else { continue }
+                        || (found.returned ? cameBack(to: before, from: cluster, stay: stay)
+                                     : presence(of: before, from: lower, to: upper) > presence(of: cluster, from: lower, to: upper)) else { continue }
                 result.append(Sojourn(cluster: cluster, start: stay.start, end: stay.end, home: before))
             }
         }
         return result
+    }
+
+    /// The same other place right before and after `stay`: the habitual one as before Z223, otherwise (`returned`) the
+    /// place of the nearest photo day elsewhere on both sides, habitual on that day or not. A home with few photo days
+    /// is not habitual around many holidays at one place (Z223), a home photographed in a few blocks a year never is
+    /// (Z228): the holidays stayed habitual, without a trip and without a question (E30-53).
+    private func placeBeforeAndAfter(_ stay: Stay, at cluster: Int) -> (place: Int, returned: Bool)? {
+        let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
+        if let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: lower),
+           before == nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: upper), before != cluster {
+            return (before, false)
+        }
+        guard let before = nearestOtherPlace(from: stay.days.lowerBound - 1, step: -1, until: lower, excluding: cluster),
+              before == nearestOtherPlace(from: stay.days.upperBound, step: 1, until: upper, excluding: cluster) else { return nil }
+        return (before, true)
+    }
+
+    /// For a place before and after a stay that was not habitual then: the user was at `home` at least as much as at
+    /// `cluster` in the year before the stay and in the year after it, each on its own, and more in one of them (as
+    /// `findSojourns` asks for long stays). The two years together would let the year at the old home before a move
+    /// make the first months at a new home with few photos visits away, and the year at the new home after it everyday
+    /// life at the old one.
+    private func cameBack(to home: Int, from cluster: Int, stay: Stay) -> Bool {
+        let sides = [(stay.start.addingTimeInterval(-Self.returnHorizon), stay.start.addingTimeInterval(-1)),
+                     (stay.end.addingTimeInterval(1), stay.end.addingTimeInterval(Self.returnHorizon))]
+            .map { lower, upper in (presence(of: home, from: lower, to: upper), presence(of: cluster, from: lower, to: upper)) }
+        // At home at least as much on each side, and more on one: a tie in the year before (three days at home in
+        // December, three in Rome in January) does not hide the visit (Z228, seed 967).
+        return sides.allSatisfy { $0.0 >= $0.1 } && sides.contains { $0.0 > $0.1 }
+    }
+
+    /// The place of the nearest photo day from index `start` on, in the direction of `step`, at a place other than
+    /// `excluded` (days at no place are passed over), up to `until`.
+    private func nearestOtherPlace(from start: Int, step: Int, until limit: Date, excluding excluded: Int) -> Int? {
+        var i = start
+        while days.indices.contains(i), step < 0 ? days[i].day >= limit : days[i].day <= limit {
+            if days[i].cluster >= 0, days[i].cluster != excluded { return days[i].cluster }
+            i += step
+        }
+        return nil
     }
 
     /// The place of the nearest photo day from index `start` on, in the direction of `step`, at a

@@ -549,8 +549,9 @@
   E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
   keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines
   bekommt. Jetzt bleibt jeder solche Besuch eine eigene Reise „Unbekannter Aufnahmeort, …“ wie ein einzelner Besuch dort,
-  auch ein Wochenende am Ankerplatz und danach in der Hafenstadt. Ein Routine-Besuch fällt als Reise nur noch weg, wo
-  das Album seines Ziels für ihn steht; auch ein Ziel mit zu wenigen Fotos für ein Album lässt seine Besuche Reisen sein.
+  auch ein Wochenende halb am Ankerplatz und halb in der Hafenstadt. Ein Wochenende in der Hafenstadt mit zwei Fotos von
+  der Fähre bleibt wie vorher im Album der Stadt. Ein Routine-Besuch fällt als Reise nur noch weg, wo das Album seines
+  Ziels für ihn steht; auch ein Ziel mit zu wenigen Fotos für ein Album lässt seine Besuche Reisen sein.
 - 16.12. Der Vorschlag eines eben angelegten Albums fragt auf seiner Seite nicht mehr (Z236, Fuchs am iPhone): Öffnete man
   nach „Anlegen“ die Karte „✓ Angelegt“ auf der Startseite, zeigte die Seite „Schon in Fotos“ und fragte „Nicht jetzt“ /
   „Album so lassen“, weil Albumist das eben angelegte Album wie ein eigenes Album des Nutzers las, das schon alles enthält.

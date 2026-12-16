@@ -5,7 +5,7 @@ import AlbumistTestSupport
 
 /// Routine visits to a place no map names stay trips of their own (Fuchs 16.12.2026, E30-69; BEFUNDE Z251).
 extension ProposalCurationRuleTests {
-    /// Open water between two coasts: no map has a name for it.
+    /// A spot on the water that these tests give no name (the real offline map knows its country, Denmark).
     static let namelessSpot = GeoCoordinate(latitude: 54.60, longitude: 11.90)
     /// A harbour town 50 km from it.
     static let harbourSpot = GeoCoordinate(latitude: 54.43, longitude: 11.19)
@@ -65,6 +65,45 @@ extension ProposalCurationRuleTests {
         let held = suggestions.open.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
         #expect(held.isSuperset(of: photos), "\(held.intersection(photos).count) of \(photos.count) photos in a suggestion")
         #expect(!suggestions.standIns.contains { $0.reason == .routineVisit && tripsThere.map(\.id).contains($0.dropped) })
+    }
+
+    /// A weekend in the harbour town with a few photos from the water stays a routine visit in the town's album, as before:
+    /// a visit with days at a place without a name stays a routine visit where the albums of its other destinations hold
+    /// most of it (`ProposalEngine.routineShare`, 60 %), like any routine visit. Second check of E30-69, M1: two photos
+    /// from the ferry on eight weekends made eight trips beside the album. At 20 photos in the town, 13 on the water are
+    /// 60.6 % in the town (album), 14 are 58.8 % (each weekend a trip with all its photos).
+    @Test(arguments: [(weekends: 3, atSea: 4, inAlbum: true), (weekends: 8, atSea: 2, inAlbum: true),
+                      (weekends: 3, atSea: 13, inAlbum: true), (weekends: 3, atSea: 14, inAlbum: false)])
+    func aFewPhotosOnTheWaterKeepARoutineVisitInItsAlbum(weekends: Int, atSea: Int, inAlbum: Bool) {
+        let dates = (0..<weekends).map { i in
+            let saturday = Fixture.calendar.date(byAdding: .day, value: 28 * i, to: Fixture.date("2025-02-08"))!
+            let sunday = Fixture.calendar.date(byAdding: .day, value: 1, to: saturday)!
+            return (Self.day(saturday), Self.day(sunday))
+        }
+        var lib = everydayLibrary(away: dates)
+        var town = Set<AssetID>(), water = Set<AssetID>()
+        for (saturday, sunday) in dates {
+            town.formUnion(trip(&lib, Self.harbourSpot, from: saturday, to: saturday, perDay: 20))
+            water.formUnion(trip(&lib, Self.namelessSpot, from: sunday, to: sunday, perDay: atSea))
+        }
+        let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)
+        let suggestions = germanEngine().suggestions(for: AnalysisSnapshot(facts: offlineFacts(lib), trips: trips))
+        let tripsThere = suggestions.open.filter { $0.kind == .trip && !town.isDisjoint(with: $0.assetIDs) }
+        let album = suggestions.open.first { $0.kind != .trip && $0.assetIDs.isSuperset(of: town) }
+        #expect(album?.title == "Fehmarn")
+        let visits = suggestions.standIns.filter { $0.suggestion == album?.id && $0.reason == .routineVisit }
+        if inAlbum {
+            #expect(tripsThere.isEmpty, "\(tripsThere.map(\.title))")
+            #expect(visits.count == weekends)
+        } else {
+            #expect(tripsThere.map(\.assetIDs.count) == Array(repeating: 20 + atSea, count: weekends), "\(tripsThere.map(\.title))")
+            #expect(visits.isEmpty)
+        }
+    }
+
+    static func day(_ date: Date) -> String {
+        let c = Fixture.calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     /// The other side stays: three visits within a year to a place with a name are routine visits, no trips: the album of

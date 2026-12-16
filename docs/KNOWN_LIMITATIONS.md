@@ -210,10 +210,12 @@
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
-  Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Bleibt: Ein
-  Routine-Besuch mit einem Tag an einem zweiten regelmäßigen Ziel, das für ein eigenes Album zu wenige Fotos hat
-  (unter 10 über alle Besuche), steht im Album seines Hauptziels; die Fotos am zweiten Ziel stehen wie Fotos
-  unterwegs dorthin in keinem Vorschlag.
+  Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
+  für einen einzelnen Besuch gilt: Besuche mit weniger als 10 Fotos, und Tagesausflüge, solange sie aus sind, stehen in
+  keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
+  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
+  keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
+  das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).
 
 ## Reisefilm
 

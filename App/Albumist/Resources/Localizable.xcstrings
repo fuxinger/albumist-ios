@@ -4821,6 +4821,46 @@
         }
       }
     },
+    "Frühere Jahre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier Years"
+          }
+        }
+      }
+    },
+    "Alle %lld Reisen von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %1$lld Trips from %2$@"
+          }
+        }
+      }
+    },
+    "Alle %lld Fotos ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View All %lld Photos"
+          }
+        }
+      }
+    },
+    "Vollversion ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Full Version"
+          }
+        }
+      }
+    },
     "Fortsetzen" : {
       "localizations" : {
         "en" : {

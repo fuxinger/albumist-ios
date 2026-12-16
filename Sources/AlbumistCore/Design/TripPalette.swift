@@ -98,6 +98,41 @@ public struct TripPalette: Hashable, Sendable {
         return pairs.map { Contrast.ratio($0.0, $0.1) }.min() ?? 0
     }
 
+    /// The hue of the trip's ink in degrees (Oklab, 0 to 360); nil without a colour of its own.
+    public var hue: Double? {
+        guard self != Self.neutral else { return nil }
+        let lab = OKLab(inkLight)
+        guard lab.chroma > 0.002 else { return nil }
+        let degrees = atan2(lab.b, lab.a) * 180 / .pi
+        return degrees < 0 ? degrees + 360 : degrees
+    }
+
+    /// Two trips beside each other in the book read as one colour when their hues lie closer than this (degrees).
+    public static let distinctHue = 30.0
+
+    /// Whether two palettes read as the same colour: hues closer than `distinctHue`, or both without a colour.
+    public func looksLike(_ other: TripPalette) -> Bool {
+        switch (hue, other.hue) {
+        case (nil, nil):
+            return true
+        case let (one?, two?):
+            let apart = abs(one - two).truncatingRemainder(dividingBy: 360)
+            return min(apart, 360 - apart) < Self.distinctHue
+        default:
+            return false
+        }
+    }
+
+    /// Version 3 of draft B (critique FABLE-13: two trips beside each other had the same blue): the palette of the first of
+    /// a trip's photos (`tints`, the cover first) whose colour differs from the trip before it in the book (`previous`); the
+    /// cover's when none differs or nothing comes before. The colour still comes from the trip's own photos.
+    public static func from(_ tints: [PhotoTint?], after previous: TripPalette?) -> TripPalette {
+        let palettes = tints.map { from($0) }
+        guard let cover = palettes.first else { return neutral }
+        guard let previous else { return cover }
+        return palettes.first { !$0.looksLike(previous) } ?? cover
+    }
+
     private static func first(_ hue: OKLab, lightnesses: StrideThrough<Double>, chroma: Double, passes: (SRGB) -> Bool) -> SRGB? {
         for lightness in lightnesses {
             let color = hue.with(lightness: lightness, chroma: chroma).srgb

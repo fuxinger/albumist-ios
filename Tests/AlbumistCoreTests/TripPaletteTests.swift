@@ -50,6 +50,30 @@ struct TripPaletteTests {
         #expect(TripPalette.neutral.weakestContrast >= 4.5)
     }
 
+    /// Version 3 (critique FABLE-13): a trip beside one of the same colour takes the colour of its next photo that differs;
+    /// the cover's when none differs or nothing comes before.
+    @Test func neighboursNeverShareAColour() {
+        let blue = TripPalette.from(Self.tint(angle: 250))
+        let next = TripPalette.from([Self.tint(angle: 252), Self.tint(angle: 60), Self.tint(angle: 140)], after: blue)
+        #expect(!next.looksLike(blue))
+        #expect(next == TripPalette.from(Self.tint(angle: 60)))
+        let allBlue = TripPalette.from([Self.tint(angle: 248), Self.tint(angle: 255)], after: blue)
+        #expect(allBlue == TripPalette.from(Self.tint(angle: 248)), "nothing differs: the cover's colour")
+        #expect(TripPalette.from([Self.tint(angle: 250), Self.tint(angle: 60)], after: nil) == blue, "nothing before: the cover's")
+        #expect(TripPalette.from([], after: blue) == TripPalette.neutral)
+    }
+
+    @Test func huesAndLikeness() {
+        let red = TripPalette.from(Self.tint(angle: 20)), redder = TripPalette.from(Self.tint(angle: 5))
+        #expect(red.looksLike(redder))
+        #expect(!red.looksLike(TripPalette.from(Self.tint(angle: 200))))
+        // Across 0°: 350 and 10 lie 20° apart.
+        #expect(TripPalette.from(Self.tint(angle: 350)).looksLike(TripPalette.from(Self.tint(angle: 10))))
+        #expect(TripPalette.neutral.hue == nil)
+        #expect(TripPalette.neutral.looksLike(TripPalette.neutral))
+        #expect(!TripPalette.neutral.looksLike(red))
+    }
+
     /// The real tints of `PhotoTint.from` (photos of one colour) give palettes that pass.
     @Test func tintsOfRealColoursPass() {
         for (name, color) in PhotoTintTests.colourful {

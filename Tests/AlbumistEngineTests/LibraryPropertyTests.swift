@@ -44,24 +44,31 @@ struct LibraryPropertyTests {
     /// can move on (the hour without lookups after a pause, `AnalysisPipeline.foregroundOnlineCooldown`).
     struct Analysis {
         let reader: InMemoryLibraryReader
+        let store: AlbumistStore
         let conditions: FakeConditions
         let pipeline: AnalysisPipeline
         let time: ManualTime
         let clock: Clock
 
+        /// The settings of every analysis here: German names, everything else as the app ships.
+        static var settings: OrganizationSettings {
+            var settings = OrganizationSettings()
+            settings.titleLanguage = .german
+            return settings
+        }
+
         init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0) throws {
             reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums))
+            store = try AlbumistStore(url: nil)
             conditions = FakeConditions(pauseAfterChecks: pauseAfterChecks)
             let time = ManualTime(), clock = Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400))
             self.time = time
             self.clock = clock
-            var settings = OrganizationSettings()
-            settings.titleLanguage = .german
             pipeline = AnalysisPipeline(
-                store: try AlbumistStore(url: nil), reader: reader,
+                store: store, reader: reader,
                 analyzer: FakeContentAnalyzer(labels: { _ in [] }, text: { _ in "" }),
                 geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map, conditions: conditions,
-                settings: settings, calendar: Fixture.calendar, time: time.source, batchSize: 200,
+                settings: Self.settings, calendar: Fixture.calendar, time: time.source, batchSize: 200,
                 now: { clock.now.withLock { $0 } }
             )
         }
@@ -176,12 +183,18 @@ struct LibraryPropertyTests {
 
     // MARK: R-M3 two stages
 
-    /// The day from which the photos come in the second stage: between a fifth and four fifths of the library's span,
-    /// fixed for the seed so that a smaller library keeps it.
+    /// The day from which the photos come in the second stage, fixed for the seed so that a smaller library keeps it:
+    /// a day inside one of the library's trips of two days or more, so that the second stage has to finish a trip the
+    /// first one began (the mutation probe of A148 kept a trip without its new photos, M08, and a random day hardly
+    /// ever fell into a trip). Without such a trip, a day between a fifth and four fifths of the library's span.
     static func cut(_ library: Library, seed: Int) -> Date? {
+        var random = random(seed, 0xA148_0004)
+        if let trip = library.trips.filter({ $0.days >= 2 }).randomElement(using: &random) {
+            let day = Int.random(in: 1..<trip.days, using: &random)
+            return Fixture.calendar.startOfDay(for: trip.start).addingTimeInterval(TimeInterval(day) * 86_400)
+        }
         let dates = library.assets.compactMap(\.creationDate)
         guard let first = dates.min(), let last = dates.max(), first < last else { return nil }
-        var random = random(seed, 0xA148_0004)
         let share = Double.random(in: 0.2...0.8, using: &random)
         return Fixture.calendar.startOfDay(for: first.addingTimeInterval(last.timeIntervalSince(first) * share))
     }

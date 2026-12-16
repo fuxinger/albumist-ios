@@ -4,21 +4,58 @@ import AlbumistCore
 
 /// A148: the result of an analysis in a form in which two runs can be compared.
 extension LibraryPropertyTests {
-    /// What the user gets from an analysis, without the moment it was made: the suggestions, the ones held back, the
-    /// albums that stand for photos, the matches with the user's albums and the places taken as home.
+    /// What a suggestion holds: its kind and its photos. Two runs are compared by this, never by the ids: a trip
+    /// keeps an earlier id when photos come later (`TripIdentity`), so the same trip can have another id in two runs
+    /// on purpose (Fable round 1 of A148, F9 and F14: 22 of 40 libraries whose photos came in another order).
+    struct Content: Hashable {
+        var kind: String
+        var members: [String]
+
+        init(_ proposal: AlbumProposal) {
+            kind = String(describing: proposal.kind)
+            members = proposal.assetIDs.map(\.rawValue).sorted()
+        }
+
+        /// The id the comparison gives the suggestion in place of its own.
+        var id: AlbumistID { AlbumistID("\(kind)|\(members.joined(separator: ","))") }
+    }
+
+    /// What the user gets from an analysis, without the moment it was made and without ids: the suggestions, the ones
+    /// held back, the albums that stand for photos, the matches with the user's albums and how many places are home.
     struct Outcome: Equatable {
-        var proposals: [AlbumistID: AlbumProposal]
-        var withheld: [AlbumistID: AlbumProposal]
+        var proposals: [Content: AlbumProposal]
+        var withheld: [Content: AlbumProposal]
         var standIns: Set<StandIn>
-        var matches: [AlbumistID: MatchResult]
-        var homePlaces: Set<AlbumistID>
+        var matches: [Content: MatchResult]
+        var homePlaces: Int
 
         init(_ snapshot: ProposalSnapshot) {
-            proposals = Dictionary(snapshot.proposals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            withheld = Dictionary(snapshot.withheld.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            standIns = Set(snapshot.standIns)
-            matches = snapshot.matches
-            homePlaces = snapshot.homePlaces
+            let all = snapshot.proposals + snapshot.withheld + snapshot.dismissed
+            let contents = Dictionary(all.map { ($0.id, Content($0)) }, uniquingKeysWith: { first, _ in first })
+            func keyed(_ list: [AlbumProposal]) -> [Content: AlbumProposal] {
+                Dictionary(list.map { proposal in
+                    var proposal = proposal
+                    proposal.id = Content(proposal).id
+                    return (Content(proposal), proposal)
+                }, uniquingKeysWith: { first, _ in first })
+            }
+            proposals = keyed(snapshot.proposals)
+            withheld = keyed(snapshot.withheld)
+            // A stand-in names its album by the album's content; the trip it stands for is gone from the lists, so
+            // only that it stands for one counts.
+            standIns = Set(snapshot.standIns.map { standIn in
+                var standIn = standIn
+                standIn.suggestion = contents[standIn.suggestion]?.id ?? standIn.suggestion
+                standIn.dropped = standIn.dropped.map { contents[$0]?.id ?? AlbumistID("a suggestion left out") }
+                return standIn
+            })
+            matches = Dictionary(snapshot.matches.compactMap { id, match -> (Content, MatchResult)? in
+                guard let content = contents[id] else { return nil }
+                var match = match
+                match.proposalID = content.id
+                return (content, match)
+            }, uniquingKeysWith: { first, _ in first })
+            homePlaces = snapshot.homePlaces.count
         }
 
         /// What differs, as a few short lines with titles and photo counts.
@@ -28,23 +65,26 @@ extension LibraryPropertyTests {
             let others: [(Bool, String)] = [
                 (standIns != other.standIns, "stand-ins \(standIns.count) → \(other.standIns.count) differ"),
                 (matches != other.matches, "matches with the user's albums differ"),
-                (homePlaces != other.homePlaces, "home places \(homePlaces.count) → \(other.homePlaces.count) differ"),
+                (homePlaces != other.homePlaces, "home places \(homePlaces) → \(other.homePlaces)"),
             ]
             lines += others.filter(\.0).map(\.1)
             guard lines.count > limit else { return lines }
             return Array(lines.prefix(limit)) + ["… \(lines.count - limit) more"]
         }
 
-        static func differences(_ one: [AlbumistID: AlbumProposal], _ other: [AlbumistID: AlbumProposal], what: String) -> [String] {
+        static func differences(_ one: [Content: AlbumProposal], _ other: [Content: AlbumProposal], what: String) -> [String] {
+            func order(_ a: (key: Content, value: AlbumProposal), _ b: (key: Content, value: AlbumProposal)) -> Bool {
+                (a.value.title, a.key.members.count, a.key.kind) < (b.value.title, b.key.members.count, b.key.kind)
+            }
             var lines: [String] = []
-            for (id, proposal) in one.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
-                guard let counterpart = other[id] else {
+            for (content, proposal) in one.sorted(by: order) {
+                guard let counterpart = other[content] else {
                     lines.append("only the first time: \(what) \(name(proposal))")
                     continue
                 }
                 if proposal != counterpart { lines.append("\(what) \(name(proposal)) changes: \(change(proposal, counterpart))") }
             }
-            for (id, proposal) in other.sorted(by: { $0.key.rawValue < $1.key.rawValue }) where one[id] == nil {
+            for (content, proposal) in other.sorted(by: order) where one[content] == nil {
                 lines.append("only the second time: \(what) \(name(proposal))")
             }
             return lines
@@ -55,11 +95,8 @@ extension LibraryPropertyTests {
         }
 
         static func change(_ one: AlbumProposal, _ other: AlbumProposal) -> String {
-            let gone = one.assetIDs.subtracting(other.assetIDs).count
-            let new = other.assetIDs.subtracting(one.assetIDs).count
             let parts: [(Bool, String)] = [
                 (one.title != other.title, "title „\(other.title)“"),
-                (one.assetIDs != other.assetIDs, "photos \(one.assetIDs.count) → \(other.assetIDs.count) (−\(gone) +\(new))"),
                 (one.optionalAssetIDs != other.optionalAssetIDs,
                  "optional photos \(one.optionalAssetIDs.count) → \(other.optionalAssetIDs.count)"),
                 (one.folderPath != other.folderPath, "folder \(one.folderPath) → \(other.folderPath)"),
@@ -70,7 +107,8 @@ extension LibraryPropertyTests {
                 (one.requiresUserName != other.requiresUserName || one.isSensitive != other.isSensitive, "care"),
                 (one.madeOfTrips != other.madeOfTrips || one.coverAssetID != other.coverAssetID, "cover or kind of place album"),
             ]
-            return parts.filter(\.0).map(\.1).joined(separator: ", ")
+            let named = parts.filter(\.0).map(\.1)
+            return named.isEmpty ? "something else" : named.joined(separator: ", ")
         }
     }
 }

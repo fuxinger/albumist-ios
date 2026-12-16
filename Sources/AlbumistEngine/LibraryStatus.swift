@@ -11,15 +11,16 @@ import AlbumistCore
 /// - photos taken where the user lives get no place album (decision Fuchs 15.11.: the home
 ///   town and its surroundings, not the whole home country),
 /// - a trip with too few photos gets no album (`TripSettings.minPhotos`), a routine visit is no
-///   trip of its own (its place's album stands for it when there is one), a country with too
-///   few photos gets no album (`PlaceSettings.minPhotos`).
+///   trip of its own (its place's album stands for it; without one it stays a trip, E30-69), a
+///   country with too few photos gets no album (`PlaceSettings.minPhotos`).
 /// Before, such photos counted as unsorted for good, with nothing that could ever sort them.
 public enum LibraryStatus {
     /// Why a photo with a place or a trip is left out of the ring.
     public enum NotCounted: Hashable, Sendable {
         /// Taken where the user lives: no place album.
         case home
-        /// Albumist suggests no album for it (too few photos, a routine visit without a place album).
+        /// Albumist suggests no album for it (too few photos, day trips off, a routine visit's photos
+        /// away from the place whose album stands for it).
         case noAlbum
     }
 
@@ -41,7 +42,7 @@ public enum LibraryStatus {
         public var byAlbumist = 0
         /// Taken where the user lives: no place album.
         public var home = 0
-        /// No album on purpose (too few photos, a routine visit without a place album).
+        /// No album on purpose (too few photos, day trips off, a routine visit's photos away from its place).
         public var noAlbum = 0
         /// Per photo for which a main area was left out by one of the two rules above (home first).
         public var notCounted: [AssetID: NotCounted] = [:]

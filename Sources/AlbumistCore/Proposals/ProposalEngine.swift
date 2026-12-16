@@ -295,6 +295,10 @@ public struct ProposalEngine: Sendable {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
         let regular = collections ? regularDestinations(trips, facts: byID) : RegularDestinations()
+        // One album per place the user goes to again and again (Scenario B): every routine
+        // visit there, and the longer trips there too.
+        let routine = routineAlbums(regular, trips: trips, profile: profile, home: home, facts: byID)
+        let held = Set(routine.visits.compactMap(\.dropped))
 
         struct Draft {
             var trip: Trip
@@ -311,8 +315,10 @@ public struct ProposalEngine: Sendable {
         for trip in trips where profile.shots(in: trip.geotaggedAssetIDs) >= settings.trips.minPhotos {
             if trip.kind == .dayTrip && !settings.trips.includeDayTrips { continue }
             // A routine visit (the parents' town, the lake every summer Sunday) is not a trip of
-            // its own: its photos go to the one album of that destination below.
-            if regular.outings.contains(trip.id) { continue }
+            // its own: its photos go to the one album of that destination below. Only where that
+            // album holds it: a destination no map names has no album, and its visits stay trips
+            // like a single visit there (Fuchs 16.12.2026, E30-69; before, 0 of 45 photos, Z251).
+            if held.contains(trip.id) { continue }
             let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
             let places = located.map(\.0)
             let (name, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels,
@@ -357,9 +363,6 @@ public struct ProposalEngine: Sendable {
         }
         guard collections else { return result.sorted(by: Self.byStart) }
 
-        // One album per place the user goes to again and again (Scenario B): every routine
-        // visit there, and the longer trips there too.
-        let routine = routineAlbums(regular, trips: trips, profile: profile, home: home, facts: byID)
         result += routine.albums
         routineVisits += routine.visits
         var made = Set(routine.albums.map(\.id))
@@ -377,7 +380,9 @@ public struct ProposalEngine: Sendable {
     }
 
     /// The albums of the regular destinations, and the routine visits each one stands for (a
-    /// routine visit has no trip album: the album of its destination is its album). Destinations
+    /// routine visit has no trip album: the album of its destination is its album). A visit no
+    /// album stands for stays a trip of its own: one to a place without a name (E30-69), one to
+    /// a destination with too few photos for an album. Destinations
     /// whose albums would have the same name share one album: two lakes in a country the device
     /// knows only by name ("Österreich" without "Orte online genauer bestimmen") are one album
     /// "Österreich", not one album and 48 photos without any (second check of A102, R2-1; a second
@@ -386,6 +391,7 @@ public struct ProposalEngine: Sendable {
                                facts byID: [AssetID: AssetFacts]) -> (albums: [AlbumProposal], visits: [StandIn]) {
         struct Shared { var name: String; var key: PlaceKey?; var members: [AssetID]; var trips: [AlbumistID] }
         var albums: [(id: AlbumistID, album: Shared)] = []
+        var unheld = Set<AlbumistID>()
         for destination in regular.destinations {
             let places = destination.members.compactMap { byID[$0]?.gpsPlace }
             let firstVisit = destination.members.compactMap { byID[$0]?.asset.creationDate }.min()
@@ -393,7 +399,13 @@ public struct ProposalEngine: Sendable {
                                                        isHome: { home.isHome($0, at: firstVisit) })
             // Whatever names the place, its country alone too: unlike the album of repeated trips,
             // this is the only album of the outings (second check of A102, B1).
-            guard profile.shots(in: destination.members) >= settings.trips.minPhotos, let name else { continue }
+            guard profile.shots(in: destination.members) >= settings.trips.minPhotos else { continue }
+            // No map names the place (open water, no entry offline): no album without a name, and
+            // every visit there stays a trip like a single visit (E30-69, BEFUNDE Z251).
+            guard let name else {
+                unheld.formUnion(destination.trips)
+                continue
+            }
             let id = AlbumistID.stable("trip-place", key?.description ?? destination.anchor)
             if let i = albums.firstIndex(where: { $0.id == id }) {
                 albums[i].album.members += destination.members
@@ -410,7 +422,10 @@ public struct ProposalEngine: Sendable {
             let members = album.members.filter { seen.insert($0).inserted }
             result.append(collection(id: id, name: album.name, key: album.key, members: members, facts: byID))
             var standing = Set<AlbumistID>()
-            for tripID in album.trips where regular.outings.contains(tripID) && standing.insert(tripID).inserted {
+            // A visit also to a place without a name stays a trip: its photos there would be in no
+            // suggestion (a day at an anchorage, the next in the harbour town).
+            for tripID in album.trips where regular.outings.contains(tripID) && !unheld.contains(tripID)
+                && standing.insert(tripID).inserted {
                 guard let trip = tripsByID[tripID] else { continue }
                 let visit = seen.intersection(trip.geotaggedAssetIDs)
                 if !visit.isEmpty {

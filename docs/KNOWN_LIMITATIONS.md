@@ -209,6 +209,11 @@
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
+- Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
+  Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Bleibt: Ein
+  Routine-Besuch mit einem Tag an einem zweiten regelmäßigen Ziel, das für ein eigenes Album zu wenige Fotos hat
+  (unter 10 über alle Besuche), steht im Album seines Hauptziels; die Fotos am zweiten Ziel stehen wie Fotos
+  unterwegs dorthin in keinem Vorschlag.
 
 ## Reisefilm
 

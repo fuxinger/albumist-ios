@@ -545,6 +545,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
+  E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
+  keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines
+  bekommt. Jetzt bleibt jeder solche Besuch eine eigene Reise „Unbekannter Aufnahmeort, …“ wie ein einzelner Besuch dort,
+  auch ein Wochenende am Ankerplatz und danach in der Hafenstadt. Ein Routine-Besuch fällt als Reise nur noch weg, wo
+  das Album seines Ziels für ihn steht; auch ein Ziel mit zu wenigen Fotos für ein Album lässt seine Besuche Reisen sein.
 - 16.12. Der Vorschlag eines eben angelegten Albums fragt auf seiner Seite nicht mehr (Z236, Fuchs am iPhone): Öffnete man
   nach „Anlegen“ die Karte „✓ Angelegt“ auf der Startseite, zeigte die Seite „Schon in Fotos“ und fragte „Nicht jetzt“ /
   „Album so lassen“, weil Albumist das eben angelegte Album wie ein eigenes Album des Nutzers las, das schon alles enthält.

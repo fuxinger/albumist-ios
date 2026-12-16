@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 16.12. Nach der ersten Analyse fragt die Startseite ganz oben „Ist das dein Zuhause?“ (A154, Fuchs 16.12.: „gleich am
+  Anfang bei der Analyse … das zu Hause vorschlagen und abfragen ob das zuhause stimmt“, ohne Entwurf auf sein Wort):
+  den erkannten Ort mit „Seit März 2019“, aus den Fotos vorgeschlagen und mit einem Tipp änderbar. „Stimmt“ legt das
+  Zuhause ab diesem Tag fest, wie in „Dein Zuhause“; für Fotos von davor erkennt Albumist es weiter selbst. „Ändern“
+  öffnet die Ortswahl der Einstellungen, „Später“ fragt an einem späteren Tag noch einmal, dann nicht mehr. Danach
+  fragt sie einzeln nach Orten, an denen man öfter ist („Bist du öfter in Augsburg?“, etwa bei den Eltern), mit den
+  Antworten der Reisekarten. Jede Karte sagt, dass es jederzeit in den Einstellungen unter „Dein Zuhause“ geht; ist
+  dort schon etwas eingestellt, fragt sie nicht.
 - 12.12. Neuer Reise-Film hinter einem versteckten Schalter, nur für Fuchs (E30-42): Hält man in den Einstellungen die
   Zeile „Version“ 3 Sekunden, erscheint „Reisefilm (Test)“ mit „Neuer Film“ und der Karte (gezeichnet oder Satellit);
   gespeichert nur auf dem iPhone. Der neue Film ist der Gesamtfilm der Filmprüfung vom 4.12., aus den Daten der eigenen

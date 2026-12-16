@@ -37,4 +37,23 @@ struct RingSubjectTests {
         settings.enabledAreas.remove(.imageCategories)
         #expect(SortedCountCard.subject(settings: settings, scope: .all) == .travelPhotos(year: nil))
     }
+
+    /// Z265 (Fuchs 16.12.2026): the "i" says "in allen Reisealben, in die das Foto gehört" only while both "Reisen" and
+    /// "Länder und Orte" count. With one of them alone the subject stays "Reisefotos", but a trip photo then needs no
+    /// town album, so the "i" says the general line; also when another area counts.
+    @Test func travelAlbumsOnlyWhileBothCount() {
+        var settings = OrganizationSettings()
+        #expect(SortedCountCard.namesTravelAlbums(settings: settings))
+        settings.enabledAreas.remove(.places)
+        #expect(SortedCountCard.subject(settings: settings, scope: .all).isTravel)
+        #expect(!SortedCountCard.namesTravelAlbums(settings: settings))
+        settings = OrganizationSettings()
+        settings.primaryAreas = [.trips]
+        #expect(!SortedCountCard.namesTravelAlbums(settings: settings))
+        settings = OrganizationSettings()
+        settings.primaryAreas.insert(.screenshots)
+        #expect(!SortedCountCard.namesTravelAlbums(settings: settings))
+        settings.primaryAreas = []
+        #expect(!SortedCountCard.namesTravelAlbums(settings: settings))
+    }
 }

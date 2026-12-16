@@ -365,6 +365,11 @@
   mit 5 bis 9 Fotos ohne Ort hört „Keines deiner Fotos hat einen Aufnahmeort“ statt „Noch zu wenige Fotos“. Wer zu
   Hause nur selten fotografiert, sieht dafür auch mehr kleine „Reisen“ in die eigene Stadt, fast immer mit der
   Rückfrage zum Zuhause; das behebt als Nächstes Befund Z223 (Messung im PR).
+- 16.12. Was „sortiert“ heißt, sagen der Ring und die Einstellungen jetzt so, wie die App zählt (Fuchs am iPhone,
+  Z265: „Sortiert heißt in einem Album für Reise oder Land. Stimmt das?“; Worte von einem Deutschlehrer geprüft):
+  „Sortiert heißt: in allen Reisealben, in die das Foto gehört.“ Vorher stand dort „oder“, obwohl ein Foto in alle
+  seine Alben gehört, und „Land“, obwohl Länder ab Werk Ordner sind. Die Zeile über Reisealben erscheint nur, solange
+  „Reisen“ und „Länder und Orte“ zählen.
 - 16.12. „Deine Foto-Geschichte“ im Reise-Atlas ist für 1.0 herausgenommen (Fuchs am iPhone, Z240: „diese Geschichte ist
   komplett schlecht“; Entscheidung E30-70). Sie überzeugte nicht, fehlte auf iPhones ohne Apple Intelligence und ließ
   sich im Simulator nicht prüfen; in 1.1 wird sie neu bewertet. Apples Sprachmodell auf dem Gerät hilft weiter bei

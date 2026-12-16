@@ -13291,12 +13291,12 @@
         }
       }
     },
-    "Ein Foto gilt als sortiert, wenn es in einem dieser Bereiche in einem Album liegt." : {
+    "Sortiert heißt: in allen Alben, in die das Foto gehört. Nur eingeschaltete Bereiche zählen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo counts as sorted when it is in an album in one of these areas."
+            "value" : "Sorted means the photo is in every album it belongs in. Only areas that are turned on count."
           }
         }
       }
@@ -16081,32 +16081,32 @@
         }
       }
     },
-    "Sortiert heißt: in einem Album für Reise oder Land." : {
+    "Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorted means: in an album for its trip or country."
+            "value" : "Sorted means the photo is in every matching album that counts."
           }
         }
       }
     },
-    "Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt." : {
+    "Sortiert heißt: in allen Reisealben, in die das Foto gehört." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorted means: in a matching album for each area that counts."
+            "value" : "Sorted means the photo is in every travel album it belongs in."
           }
         }
       }
     },
-    "Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit." : {
+    "Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die in keines dieser Alben gehören, zählen gar nicht mit." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo counts as sorted when it is in a matching album, for example a travel photo in the album of its trip or a photo from Italy in the album “Italy”. Choose which areas count under “Counts as Sorted” in Settings. Photos that fit none of these areas are not counted."
+            "value" : "A photo is sorted when it’s in every album it belongs in. For example, a photo from your 2024 trip to Rome belongs in the “Rome 2024” and “Rome” albums. If it’s only in one of them so far, it’s partly sorted. Choose which albums count under “Counts as Sorted” in Settings. Photos that don’t belong in any of these albums aren’t counted at all."
           }
         }
       }

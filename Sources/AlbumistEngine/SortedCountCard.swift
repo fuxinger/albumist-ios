@@ -294,11 +294,18 @@ extension SortedCountCard {
         case travelPhotos(year: Int?)
         case photos(year: Int?)
 
-        /// The small "i" at the ring says what "sortiert" means for travel photos: "Sortiert
-        /// heißt: in einem Album für Reise oder Land." (decision 8A).
+        /// The ring counts travel photos ("Reisefotos sortiert").
         public var isTravel: Bool {
             if case .travelPhotos = self { true } else { false }
         }
+    }
+
+    /// The small "i" at the ring names travel albums ("Sortiert heißt: in allen Reisealben, in die das Foto gehört.")
+    /// only while both "Reisen" and "Länder und Orte" count; with one of them alone it says the general line, because a
+    /// trip photo then needs no town album (Z265, Fuchs 16.12.2026: the old line "in einem Album für Reise oder Land"
+    /// was not what the count does; the words were checked by a German teacher, `z265-sortiert/DEUTSCHLEHRER.md`).
+    public static func namesTravelAlbums(settings: OrganizationSettings) -> Bool {
+        countedAreas(settings) == [.trips, .places]
     }
 
     public static func subject(settings: OrganizationSettings, scope: OrganizationScope) -> Subject {

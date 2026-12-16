@@ -371,7 +371,7 @@ struct OverviewView: View {
 
     /// "Was heißt sortiert?" at the ring (decision 8A): two lines, the rest behind "Mehr erfahren".
     private var whatSortedMeans: WhatSorted {
-        WhatSorted.meaning(travel: SortedCountCard.subject(settings: model.settings, scope: model.analysisScope).isTravel)
+        WhatSorted.meaning(travel: SortedCountCard.namesTravelAlbums(settings: model.settings))
     }
 
     private var primaryAreasText: String {
@@ -928,13 +928,15 @@ struct WhatSorted {
     var short: Text
     var full: Text
 
-    /// In an album for a trip or a country when only travel photos count, else in a matching
-    /// album for every area that counts. Also the screen images' (`ScreenImageTests`, "sorted").
+    /// In all the travel albums the photo belongs in while "Reisen" and "Länder und Orte" count
+    /// (`SortedCountCard.namesTravelAlbums`), else in all the albums it belongs in that count. Words
+    /// checked by a German teacher for Fuchs (Z265, `z265-sortiert/DEUTSCHLEHRER.md`,
+    /// `SortedMeaningSourceTests`). Also the screen images' (`ScreenImageTests`, "sorted").
     static func meaning(travel: Bool) -> WhatSorted {
         WhatSorted(
-            short: travel ? Text("Sortiert heißt: in einem Album für Reise oder Land.")
-                : Text("Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt."),
-            full: Text("Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit."))
+            short: travel ? Text("Sortiert heißt: in allen Reisealben, in die das Foto gehört.")
+                : Text("Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen."),
+            full: Text("Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die in keines dieser Alben gehören, zählen gar nicht mit."))
     }
 }
 

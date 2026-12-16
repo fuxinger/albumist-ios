@@ -134,6 +134,17 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     aber nur, wenn die Qualität gleich bleibt (Fuchs 16.12.2026, E30-64: „Bitte immer die komplette Infrastruktur im Auge
     behalten und die beste Option nutzen. Das gilt auch um Limit zu sparen aber nur wenn es gleichbleibend Qualität
     bringt“). Bei den Macs hat die Bau-Strecke Vorrang.
+15. Den Verlauf kurz halten, ohne an Qualität zu verlieren (Fuchs 16.12.2026, A153: „Kann man das Problem lösen, dass
+    soviel Limit für das lesen des Verlaufs drauf geht? Natürlich nur ohne irgendetwas an Qualität einzubüßen“): Jeder
+    Schritt liest den ganzen bisherigen Verlauf neu; das ist rund 70 % des Verbrauchs (Messung 16.12.2026). Darum:
+    zusammengehörige Befehle in einem Schritt (ein Skript statt vieler Einzelaufrufe, Unabhängiges gleichzeitig); lange
+    Logs, große Dateien und breite Suchen liest ein Helfer, der nur das Ergebnis zurückgibt (höchstens eine Seite,
+    Einzelheiten in seiner Datei); Ausgaben immer filtern, nie ein ganzes Log oder eine ganze große Datei in den
+    Verlauf; beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen; ab etwa 250.000 Token
+    Verlauf an einer ruhigen Stelle (nach einem Merge, beim Warten auf einen Mac) mit aktueller Übergabedatei an einen
+    frischen Strang übergeben (der Strang bittet den Koordinator darum); einen ruhenden Strang mit langem Verlauf nicht
+    für neue Arbeit wecken, sondern frisch starten. Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das
+    automatische Verdichten wird nicht früher gestellt: Es verdichtet auch mitten in einer Arbeit.
 
 ## Prüfen nach Risiko
 

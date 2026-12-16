@@ -21,8 +21,9 @@ final class WorldMapUITests: XCTestCase {
     // MARK: Helpers (as in SearchUITests)
 
     /// `looks`: the dark look and the largest text for the screenshots of a screen change
-    /// (project rule, stage B), as AccessibilityUITests launches them.
-    private func launch(looks: [String] = []) {
+    /// (project rule, stage B), as AccessibilityUITests launches them; also a test's own switch
+    /// (`WorldMapUITests+HomeQuestion`).
+    func launch(looks: [String] = []) {
         // The app's stalls since the last launch; the app itself is ended in UITestAppEnd.launch.
         UITestStalls.report()
         if !stallsReportedAtEnd {
@@ -123,8 +124,9 @@ final class WorldMapUITests: XCTestCase {
     /// The analysed demo library. The fast start creates and analyses it by itself; a simulator
     /// without photo access gets it granted first, and `UITestOnboarding.completeIfNeeded` does
     /// the onboarding on a fresh one, a demo library still offered or an analysis cut off.
-    private func prepareLibrary() {
-        launch()
+    /// `looks`: the arguments of every launch here (`launch(looks:)`).
+    func prepareLibrary(_ looks: [String] = []) {
+        launch(looks: looks)
         _ = UITestWait.holds(timeout: 15) {
             app.tabBars.firstMatch.exists || app.buttons["access.continue"].exists || button("Los geht").exists
         }
@@ -134,7 +136,7 @@ final class WorldMapUITests: XCTestCase {
             UITestOnboarding.choosePlaceNames(app)
             app.buttons["access.continue"].tap()
             allowPhotosIfAsked()
-            launch()
+            launch(looks: looks)
             _ = UITestWait.holds(timeout: 15) { app.tabBars.firstMatch.exists || button("Los geht").exists }
         }
         if !button("Los geht").exists {

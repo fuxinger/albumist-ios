@@ -17960,6 +17960,146 @@
           }
         }
       }
+    },
+    "Ist das dein Zuhause?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is this your home?"
+          }
+        }
+      }
+    },
+    "Seit %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@"
+          }
+        }
+      }
+    },
+    "Ändert, seit wann du dort wohnst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes when you moved there."
+          }
+        }
+      }
+    },
+    "Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos taken at home aren’t trips. Nothing changes for photos from before then."
+          }
+        }
+      }
+    },
+    "Bestätigt Zuhause und Datum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirms your home and the date."
+          }
+        }
+      }
+    },
+    "Später" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
+    "Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change this anytime in Settings under “Your home”."
+          }
+        }
+      }
+    },
+    "Das geht, sobald die Analyse neu aufgebaut ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once the analysis has been rebuilt."
+          }
+        }
+      }
+    },
+    "Das geht, sobald das Anlegen fertig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once creating is finished."
+          }
+        }
+      }
+    },
+    "Das geht, sobald die Analyse fertig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once the analysis is finished."
+          }
+        }
+      }
+    },
+    "Bist du öfter in %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you in %@ often?"
+          }
+        }
+      }
+    },
+    "Du warst %lld-mal dort, zuletzt im %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve been there %lld times, most recently in %@."
+          }
+        }
+      }
+    },
+    "Etwa bei deinen Eltern, in einer Zweitwohnung oder bei der Arbeit? Dann sind das keine Reisen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maybe your parents’ place, a second home or work? Then these aren’t trips."
+          }
+        }
+      }
+    },
+    "Ja, da bin ich öfter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, I’m There Often"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

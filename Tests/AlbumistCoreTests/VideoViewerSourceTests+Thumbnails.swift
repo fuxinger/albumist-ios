@@ -79,8 +79,8 @@ extension VideoViewerSourceTests {
         let start = try #require(AppSource.body(of: ["final class ThumbnailCache", "init()"], in: thumbnails))
         #expect(start.contains("$0.videoLengths.removeAll()") && start.contains("$0.keptSides.removeAll()"))
         // Read with the thumbnail, from memory, in the initializer and when the photo came.
-        let made = try #require(AppSource.body(of: ["struct AssetThumbnail", "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center, place: String? = nil)"],
-                                               in: thumbnails))
+        let initializer = "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center, place: String? = nil)"
+        let made = try #require(AppSource.body(of: ["struct AssetThumbnail", initializer], in: thumbnails))
         #expect(Self.squeezed(made).contains("_video=State(initialValue:kept==nil?nil:ThumbnailCache.shared.videoLength(for:id))"))
         let show = try #require(AppSource.body(of: ["struct AssetThumbnail", "private func show("], in: thumbnails))
         #expect(show.contains("video = ThumbnailCache.shared.videoLength(for: id)"))

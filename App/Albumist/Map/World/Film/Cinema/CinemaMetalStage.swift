@@ -628,7 +628,7 @@ final class CinemaMetalStage {
         let w = cg.width, h = cg.height
         var pixels = [UInt16](repeating: 0, count: w * h)
         let cs = CGColorSpaceCreateDeviceGray()
-        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue | CGBitmapInfo.byteOrder16Host.rawValue)
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue | CGBitmapInfo.byteOrder16Little.rawValue)
         guard let ctx = CGContext(
             data: &pixels, width: w, height: h, bitsPerComponent: 16, bytesPerRow: w * 2, space: cs, bitmapInfo: info.rawValue
         ) else {

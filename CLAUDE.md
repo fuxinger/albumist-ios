@@ -129,6 +129,11 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     nicht. Ein Tag verbraucht etwa ein Siebtel des Wochenlimits; mehr nur, wenn Fuchs es ausdrücklich freigibt und die
     Schätzung kennt, und was kurz vor dem Reset übrig ist, darf verbraucht werden (Plan 1.12.2026, E30-26). Vor jedem
     neuen Strang zählt der Koordinator die arbeitenden Stränge und sieht auf das Limit (Lehre 9.12.2026).
+14. Die ganze Infrastruktur im Blick behalten und für jede Arbeit die beste Möglichkeit nehmen: GitHub-Linux und
+    -Macs, Oracle, Kaggle, Deepnote, ChatGPT und Work, der eigene Container, Plugins. Das gilt auch, um Limit zu sparen,
+    aber nur, wenn die Qualität gleich bleibt (Fuchs 16.12.2026, E30-64: „Bitte immer die komplette Infrastruktur im Auge
+    behalten und die beste Option nutzen. Das gilt auch um Limit zu sparen aber nur wenn es gleichbleibend Qualität
+    bringt“). Bei den Macs hat die Bau-Strecke Vorrang.
 
 ## Prüfen nach Risiko
 
@@ -253,8 +258,8 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
 - Freigabe-Rahmen A128-R bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51); verlängern kann nur Fuchs, sonst gilt wieder
-  der Stopp vom 13.12.2026. Für Claude gilt seit 16.12.2026 stattdessen E30-63 (unten), ohne Ablaufdatum. Wortlaut
-  aus dem Plan (Research-Repo `handoffs/claude-20261214-A128-PLATIN-PLAN.md`
+  der Stopp vom 13.12.2026. Seit 16.12.2026 gilt für beide Seiten stattdessen E30-63 (unten), ohne Ablaufdatum; der
+  Block bleibt als Wortlaut stehen. Wortlaut aus dem Plan (Research-Repo `handoffs/claude-20261214-A128-PLATIN-PLAN.md`
   @c446b81, H2); `AGENTS.md` im Research-Repo trägt denselben Text, und die Register-Prüfung dort vergleicht beide:
 
 <!-- A128-RAHMEN:ANFANG -->
@@ -300,8 +305,11 @@ Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die 
   Starts von Abläufen von Hand, Automationen und Änderungen an Abläufen und Toren der Bau-Strecke (mit Zweitprüfung)
   macht Claude ohne sein Wort; bei den Macs hat die Bau-Strecke Vorrang. Ohne Ablaufdatum: Der Stopp vom 13.12.2026
   kehrt am 21.12.2026 für Claude nicht zurück. Am selben Tag vorher: Linux-Testläufe ohne Einzel-Wort (E30-62, Fuchs:
-  „Braucht aber mein Wort nciht“). Das ändert den Rahmen oben für Claude; im Kanal von ChatGPT gilt es, sobald Fuchs es
-  dort auch sagt. Unverändert gelten der Schutz der Fotos, „Nie“ oben, die Zwei-Strang-Regel und das Limit.
+  „Braucht aber mein Wort nciht“). Im ChatGPT-Chat sagte Fuchs am selben Tag: „Ja zu FREIGABE-SCHLANK: Mein Wort
+  brauchen nur noch Geld, meine Fotos, Unumkehrbares und was die App tut.“ (Research-Betriebsplan §13); damit ändert
+  E30-63 den Rahmen oben für beide Seiten, soweit es reicht. Feste Enden von Anbietern und Aufgaben (Oracle-Testphase,
+  A136 und A137 bis 06.01.2027) bleiben. Unverändert gelten der Schutz der Fotos, „Nie“ oben, die Regel zur Zahl der
+  Stränge und das Limit.
 - Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
   angelegt oder rückgängig gemacht wird), legt ChatGPT vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab;
   Claudes Tests vergleichen. Das ist kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit

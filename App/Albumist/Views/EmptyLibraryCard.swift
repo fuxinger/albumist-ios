@@ -39,7 +39,7 @@ struct EmptyLibraryCard: View {
             analysisRunning: model.analysisRunsOrSettles, analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
             analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
             recounting: model.recount != nil, limitedAccess: model.access == .limited, trialYear: year,
-            minimumPhotos: min(model.settings.places.minPhotos, model.settings.trips.minPhotos)))
+            minimumPhotos: min(model.settings.places.minPhotos, model.settings.trips.minShots)))
     }
 
     var body: some View {

@@ -284,11 +284,13 @@ extension ProposalCurationRuleTests {
             s.withheld.filter { $0.kind == .placeCollection(level) }.map(\.title).sorted()
         }
         let standard = germanEngine().suggestions(for: a)
-        // Innsbruck: 16 photos on two weekends. Rome: 48 on two trips, an album of its own.
-        // Lisbon: 15 on one trip, that trip's album. Munich: home.
+        // Innsbruck: 16 photos on two weekends, each one a trip album of its own (from five shots,
+        // E30-58, R2), the town kept back. Rome: 48 on two trips, an album of its own. Lisbon: 15
+        // on one trip, that trip's album. Munich: home.
         #expect(kept(standard, .locality) == ["Innsbruck"])
         #expect(standard.open.contains { $0.title == "Rom" && $0.kind == .placeCollection(.locality) })
-        #expect(!standard.open.contains { $0.title == "Innsbruck" || $0.title == "Lissabon" })
+        #expect(!standard.open.contains { $0.kind != .trip && ($0.title == "Innsbruck" || $0.title == "Lissabon") })
+        #expect(standard.open.filter { $0.kind == .trip && $0.title.hasPrefix("Innsbruck") }.map(\.assetIDs.count) == [8, 8])
         #expect(kept(standard, .country) == ["Italien", "Österreich"])
         // The town has the id of the suggestion that made its album when 10 photos were enough.
         let before = germanEngine { $0.places.cityMinPhotos = 10 }.proposals(for: a)

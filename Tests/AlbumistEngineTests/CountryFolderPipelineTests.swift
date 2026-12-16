@@ -117,12 +117,14 @@ extension CountryFolderPipelineTests {
                 Set(states.map { resolver.isOutsideMainAreas($0) ? "outside" : "\(resolver.overall($0))" }))
     }
 
-    /// Two day trips to Hamburg, 6 photos each: a town album when 10 photos were enough.
-    static func twoShortVisits(_ lib: inout LibraryBuilder) {
+    /// Three afternoons in Hamburg, 4 photos each: a town album when 10 photos were enough, and too few for a trip's
+    /// album of its own (from five shots, E30-58; two afternoons of six were two trip albums since).
+    static func shortVisits(_ lib: inout LibraryBuilder) {
         lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2, hour: 19,
-                  skipping: [("2025-05-11", "2025-05-13"), ("2026-04-01", "2026-04-03")])
-        lib.daily(from: "2025-05-12", to: "2025-05-12", at: HomePipelineTests.hamburg, perDay: 6, hour: 10)
-        lib.daily(from: "2026-04-02", to: "2026-04-02", at: HomePipelineTests.hamburg, perDay: 6, hour: 10)
+                  skipping: [("2025-05-11", "2025-05-13"), ("2025-10-07", "2025-10-09"), ("2026-04-01", "2026-04-03")])
+        for day in ["2025-05-12", "2025-10-08", "2026-04-02"] {
+            lib.daily(from: day, to: day, at: HomePipelineTests.hamburg, perDay: 4, hour: 10)
+        }
     }
 
     /// Albumist made "Hamburg" for the town before E30-23, when 10 photos were enough; a town
@@ -131,10 +133,10 @@ extension CountryFolderPipelineTests {
     /// Albumist suggests nothing new for them.
     @Test func anOldTownAlbumWithFewerPhotosThanATownNeedsNowKeepsCounting() async throws {
         var lib = LibraryBuilder()
-        Self.twoShortVisits(&lib)
+        Self.shortVisits(&lib)
         let hamburg = Set(lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, HomePipelineTests.hamburg) < 10_000 } ?? false }.map(\.id))
         #expect(hamburg.count == 12)
-        let first = try HomePipelineTests().setup(Self.twoShortVisits)
+        let first = try HomePipelineTests().setup(Self.shortVisits)
         var before = first.settings
         before.places.cityMinPhotos = 10
         await first.pipeline.update(settings: before)
@@ -143,7 +145,7 @@ extension CountryFolderPipelineTests {
 
         let folder = CollectionSnapshot(id: "orte", title: "Orte", kind: .folder, childIDs: ["album-hh"])
         let album = CollectionSnapshot(id: "album-hh", title: town.title, parentID: "orte", assetIDs: hamburg)
-        let s = try HomePipelineTests().setup(Self.twoShortVisits, inventory: CollectionInventory([folder, album]))
+        let s = try HomePipelineTests().setup(Self.shortVisits, inventory: CollectionInventory([folder, album]))
         try await s.store.saveManagedAlbums([ManagedAlbumState(albumID: "album-hh", sourceID: town.id, lastKnownTitle: town.title,
                                                                lastKnownParentID: "orte", lastKnownMembers: hamburg,
                                                                addedByAlbumist: hamburg, createdByAlbumist: true)])

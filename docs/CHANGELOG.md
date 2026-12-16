@@ -354,6 +354,17 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 16.12. Reise-Regeln R1 und R2 (Fuchs 15.12., E30-58, Befund Z232): „Bist du hier öfter?“ kommt ab der vierten
+  Ankunft am selben Ort binnen eines Jahres, auch wenn die Ankünfte nur Tage auseinanderliegen (vorher erst, wenn sie
+  über mindestens vier Wochen verteilt waren); eine in der Reise-Werkstatt geteilte Reise ist dabei eine Ankunft. Eine
+  Reise bekommt ihr eigenes Album ab 5 Aufnahmen mit Ort statt ab 10 Fotos: Eine Serie zählt einmal, Fotos ohne Ort,
+  ausgeschlossene und ignorierte zählen nicht. Alle anderen Grenzen bleiben: Routine-Besuche, Orte, Städte (auch das
+  Album eines Ortes aus mehreren Reisen, je Reise 10), Länder und wiederkehrende Orte. In der nachgebauten Mediathek
+  wie bei Fuchs kommen so vier Reisen mit je neun Fotos dazu (ein erster Sonntag am See ein Jahr vor der Gewohnheit,
+  zwei Tagesausflüge, die Dienstreise). Die Werkstatt nennt beim Teilen die neue Zahl, und eine fast leere Mediathek
+  mit 5 bis 9 Fotos ohne Ort hört „Keines deiner Fotos hat einen Aufnahmeort“ statt „Noch zu wenige Fotos“. Wer zu
+  Hause nur selten fotografiert, sieht dafür auch mehr kleine „Reisen“ in die eigene Stadt, fast immer mit der
+  Rückfrage zum Zuhause; das behebt als Nächstes Befund Z223 (Messung im PR).
 - 14.12. Routine-Besuche nur binnen eines Jahres (Fuchs 14.12., E30-50, Befund Z193): Drei kurze Reisen an denselben
   Ort kommen nur dann als Routine-Besuche in das Album des Ortes, wenn sie binnen 365 Tagen beginnen (gezählt wie bei
   der Frage „Bist du hier öfter?“); seltenere bleiben eigene Reisen. Drei Wochenenden in einer Stadt 2016, 2020 und

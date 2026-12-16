@@ -10,7 +10,7 @@ import AlbumistCore
 /// (`StandIn`). Where Albumist makes no album on purpose, the area does not apply:
 /// - photos taken where the user lives get no place album (decision Fuchs 15.11.: the home
 ///   town and its surroundings, not the whole home country),
-/// - a trip with too few photos gets no album (`TripSettings.minPhotos`), a routine visit is no
+/// - a trip with too few photos gets no album (`TripSettings.minShots`), a routine visit is no
 ///   trip of its own (its place's album stands for it; without one it stays a trip, E30-69), a
 ///   country with too few photos gets no album (`PlaceSettings.minPhotos`).
 /// Before, such photos counted as unsorted for good, with nothing that could ever sort them.

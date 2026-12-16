@@ -50,13 +50,16 @@ struct EmptyLibraryPipelineTests {
         #expect(state == .fewPhotos(1))
     }
 
-    /// The simulator's own sample photos and many review devices: a few photos, no place.
+    /// The simulator's own sample photos and many review devices: a few photos, no place. Fewer than a trip needs for an
+    /// album of its own (five shots, E30-58) are too few; from five on, the place is what they lack.
     @Test func handfulOfPhotosWithoutGPS() async throws {
         var lib = LibraryBuilder()
-        lib.daily(from: "2026-03-01", to: "2026-03-06", at: nil, perDay: 1)
+        lib.daily(from: "2026-03-01", to: "2026-03-04", at: nil, perDay: 1)
         let (state, report) = try await overviewState(lib.assets)
         #expect(report.isComplete)
-        #expect(state == .fewPhotos(6))
+        #expect(state == .fewPhotos(4))
+        lib.daily(from: "2026-03-05", to: "2026-03-06", at: nil, perDay: 1)
+        #expect(try await overviewState(lib.assets).0 == .noPlaces(6))
     }
 
     @Test func manyPhotosWithoutGPS() async throws {

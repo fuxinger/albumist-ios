@@ -36,8 +36,9 @@ struct EmptyLibraryStateTests {
         #expect(state(photos: 40, withPlace: 0) == .noPlaces(40))
         // A few photos with a place are not "no places".
         #expect(state(photos: 40, withPlace: 3) == .nothingFound(40))
-        // Few photos without a place: the count is the first thing to say.
-        #expect(state(photos: 6, withPlace: 0) == .fewPhotos(6))
+        // Few photos without a place: the count is the first thing to say (fewer than a trip's five, E30-58).
+        #expect(state(photos: 4, withPlace: 0) == .fewPhotos(4))
+        #expect(state(photos: 6, withPlace: 0) == .noPlaces(6))
     }
 
     @Test func limitedAccessWithNothingSelected() {
@@ -87,7 +88,9 @@ struct EmptyLibraryStateTests {
     }
 
     @Test func minimumFollowsTheDefaultSettings() {
-        #expect(EmptyLibraryState.defaultMinimumPhotos == min(PlaceSettings().minPhotos, TripSettings().minPhotos))
+        // A trip gets an album of its own from five shots (E30-58, R2).
+        #expect(EmptyLibraryState.defaultMinimumPhotos == min(PlaceSettings().minPhotos, TripSettings().minShots))
+        #expect(EmptyLibraryState.defaultMinimumPhotos == 5)
         #expect(EmptyLibraryState.needsPlaceCount(proposals: 0))
         #expect(!EmptyLibraryState.needsPlaceCount(proposals: 1))
     }

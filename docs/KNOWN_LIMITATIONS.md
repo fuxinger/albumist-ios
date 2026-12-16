@@ -177,8 +177,12 @@
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
-  öfter?“, wenn die Ankünfte über mindestens vier Wochen verteilt sind (die vier Wochen fallen mit Befund Z232 weg,
-  E30-58). „Ja“ nimmt die Aufenthalte dort aus den Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
+  öfter?“, auch wenn die Ankünfte nur Tage auseinanderliegen (Befund Z232, Fuchs 15.12.2026, E30-58: „28-Tage-Grenze
+  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Noch nicht erfüllt (Befund Z266): Hängt eine
+  Reise ohne Foto zu Hause dazwischen an eine andere an („Japan & Spanien“), zählt sie für die Rückfrage nur am Ort
+  mit den meisten Tagen, die Ankunft am anderen nicht. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
+  Ankunft (Test `aHolidaySplitByHandIsOneStay`). „Ja“ nimmt die Aufenthalte dort aus den
+  Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:
   Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
   `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
@@ -213,26 +217,31 @@
   fehlen die neuesten Urlaube schon früher, auch nach „Nein, das sind Reisen“: bei Fotos zu Hause jeden 14. Tag und acht
   Urlauben im Jahr die vier neuesten von 16 (Test `theAnswerNoDoesNotYetKeepTheNewestHolidaysWhereHomeIsRarelyHabitual`).
   In Fables Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.764 Urlaube Reisen (mit Fototagen: 1.186),
-  in der Messung Z207 5.017 von 5.220 (vor Z255 4.980, mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
+  in der Messung Z207 5.033 von 5.220 (vor Z232 5.017, vor Z255 4.980, mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
   zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
   Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
   immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
   `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`). In
-  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 843 solche
-  „Reisen“ (vor Z255 800, mit Fototagen 655, vor Z207 289), 28 ohne Rückfrage (vor Z255 29, mit Fototagen 34, vor
-  Z207 106), und die Besuche an dem Ort stehen
+  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.482 solche
+  „Reisen“ (vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
+  289), 58 ohne Rückfrage (vor Z232 28, vor Z255 29, mit Fototagen 34, vor Z207 106), und die Besuche an dem Ort stehen
   bei 8 und 12 Abschnitten im Jahr nicht mehr in seinem Album (9 statt 135 von 1.716). Wer zu Hause selten
   fotografiert und alle 30 Tage drei Tage bei der Familie ist, sieht dagegen mehr dieser Besuche (3.126 statt 940 von
-  6.862 in 200 Testmediatheken). Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für Urlaube
+  6.862 in 200 Testmediatheken); seit Z232 haben dort 67 „Reisen“ in die eigene Stadt mit 5 bis 9 Fotos ein Album,
+  alle mit der Rückfrage zum Zuhause. Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für Urlaube
   wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217).
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
-  Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
+  Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album. Teilt man eine Reise in der Reise-Werkstatt in
+  drei kurze Teile, gelten sie als Routine-Besuche und kommen in das Album des Ortes (Befund Z271).
+- Album eines Ortes aus mehreren Reisen (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen ab 10
+  Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im Album
+  des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`).
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
-  für einen einzelnen Besuch gilt: Besuche mit weniger als 10 Fotos, und Tagesausflüge, solange sie aus sind, stehen in
-  keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
+  für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
+  sie aus sind, stehen in keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
   Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
   keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
   das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).

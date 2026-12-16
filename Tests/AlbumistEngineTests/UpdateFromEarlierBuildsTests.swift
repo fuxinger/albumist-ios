@@ -339,6 +339,8 @@ extension UpdateFromEarlierBuildsTests {
         #expect(settings.rootFolderTitle == "Testordner")
         #expect(settings.titleLanguage == .german)
         #expect(settings.trips.minPhotos == 6)
+        // Added since (E30-58, R2): a trip's own album from five shots with a place.
+        #expect(settings.trips.minShots == 5)
         #expect(settings.screenshots.minItems == 7)
         #expect(settings.privacy.allowCellularDownloads)
         #expect(settings.frequentPlaces.names[AlbumistID("frequent-1")] == "Testort F")

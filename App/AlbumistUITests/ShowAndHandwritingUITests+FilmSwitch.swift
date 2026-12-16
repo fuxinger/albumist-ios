@@ -23,11 +23,11 @@ extension ShowAndHandwritingUITests {
         }
     }
 
-    /// Settings open and scrolled until „Version“ can be touched (found as test 4 finds it), or nil with the step missing.
+    /// Settings open and scrolled until the row „Version“ can be touched, or nil with the step missing.
     func versionRow(_ step: String) -> XCUIElement? {
-        guard tap(app.buttons["Einstellungen"], "\(step): settings") else { return nil }
-        UITestWait.appears(app.navigationBars["Einstellungen"], "\(step): settings open", timeout: 10)
-        let version = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Version")).firstMatch
+        guard tap(app.element(id: "overview.settings"), "\(step): settings") else { return nil }
+        app.waitFor(id: "settings.done", "\(step): settings open", timeout: 10)
+        let version = app.element(id: "settings.about.version")
         var swipes = 0
         while !(version.exists && version.isHittable) && swipes < 12 {
             app.swipeUp()
@@ -57,6 +57,6 @@ extension ShowAndHandwritingUITests {
         print(shown ? "UI_STEP_OK \(step): the section „Reisefilm (Test)“ shows"
                     : "UI_STEP_MISSING \(step): the section „Reisefilm (Test)“ shows")
         XCTAssertTrue(shown, "\(step): the row „Version“ did not open the hidden section „Reisefilm (Test)“ (Z233)")
-        tap(app.buttons["Fertig"], "\(step): close settings", timeout: 5)
+        tap(app.element(id: "settings.done"), "\(step): close settings", timeout: 5)
     }
 }

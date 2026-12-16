@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 
 /// Design review W5 (15.11.2026): counts read "1 Fotos und Videos" or "von 1 Schritten"
 /// because their catalog entries had no plural forms. Strings with several numbers use
@@ -92,5 +93,16 @@ struct StringCatalogTests {
         let words = try Regex("\\b(Aufnahmen|Bilder|Medien)\\b")
         let left = try Self.catalog().keys.filter { $0.contains(words) && !allowed.contains($0) }
         #expect(left.isEmpty, "\(left.sorted())")
+    }
+
+    /// Z243 (Fuchs' iPhone, 16.12.2026): iOS lists an app's own language in Settings only when the iPhone has more than
+    /// one preferred language, unless the app asks for it with `UIPrefersShowingLanguageSettings` (Apple, WWDC24 „Build
+    /// multilingual-ready apps“). Without it, an iPhone set to German alone could not choose English for Albumist.
+    @Test func theLanguageCanBeChosenOnAnIPhoneWithOneLanguage() throws {
+        let project = try AppSource.read("App/project.yml")
+        let lines = project.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(lines.contains("UIPrefersShowingLanguageSettings: true"), "the Info.plist does not ask iOS to show the choice")
+        let english = try Self.catalog().values.filter { Self.localization($0, "en") != nil }
+        #expect(!english.isEmpty, "the catalog has no English: the choice would offer nothing")
     }
 }

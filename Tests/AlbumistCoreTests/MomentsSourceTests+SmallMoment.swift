@@ -12,10 +12,24 @@ extension MomentsSourceTests {
     /// the tabs as before the moment, whether or not the cover flies: never late, never lost
     /// (review E of design wave 2, finding 6). The cover fades into the bar on its way and never
     /// lands (finding 4); the tab bar's behaviour is never switched for it (finding 5).
+    /// The tab bar stays whole while the user scrolls (Fuchs 16.12.2026, E30-70, Z238: shrunk, the
+    /// search button floated alone over the photos of a country and its purpose was not clear), the
+    /// same bar the UI tests see; the small moment then counts it as open, so the cover still flies
+    /// after a scroll down. Test gap: nothing held the bar's behaviour outside the UI tests.
+    @Test func theBarStaysWholeAndTheMomentCountsItOpen() throws {
+        let tabs = try Self.code(Self.tabs)
+        let mainTabs = try Self.body(["struct MainTabs"], in: tabs)
+        #expect(mainTabs.contains("static let barShrinks = false"), "the tab bar shrinks again (E30-70)")
+        #expect(Self.count(".tabBarMinimizeBehavior(", in: tabs) == 1, "\(tabs)")
+        let sources = try Self.code(Self.sources)
+        let open = try Self.body(["final class QuickCreateMomentSources", "var barOpen: Bool"], in: sources)
+        #expect(open.contains("!MainTabs.barShrinks || watch.barOpen"), "\(open)")
+    }
+
     @Test func theSmallMomentFliesOverTheTabsOnly() throws {
         let tabs = try Self.code(Self.tabs)
         let main = try Self.body(["struct MainTabs", "var body: some View"], in: tabs)
-        #expect(main.contains(".tabBarMinimizeBehavior(UITestSupport.isRunning ? .never : .onScrollDown)"), "\(main)")
+        #expect(main.contains(".tabBarMinimizeBehavior(Self.barShrinks ? .onScrollDown : .never)"), "\(main)")
         let overlay = try #require(AppSource.body(of: ".overlay", in: main), "\(main)")
         // "Alben" is in the bar but while the search tab is chosen on iOS 26, where the bar is the
         // field beside one round button; on iOS 27 the bar stays as it is (`MainTabs.searchField`).

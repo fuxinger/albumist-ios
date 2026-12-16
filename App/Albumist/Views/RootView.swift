@@ -123,6 +123,12 @@ struct MainTabs: View {
         return .search
     }
 
+    /// Whether the tab bar shrinks to one round button while the user scrolls down. It does not
+    /// (Fuchs 16.12.2026, E30-70, Z238: shrunk, the search button floated alone over the photos of
+    /// a country and its purpose was not clear); the bar stays whole, as in the UI tests, and the
+    /// small moment of "Anlegen" counts it as open (`QuickCreateMomentSources.barOpen`).
+    static let barShrinks = false
+
     /// The globe for "Reisen", as in draft 1 of A95: the page of the user's trips and their world. Never sparkles,
     /// which stand for AI at Apple.
     static let travelSymbol = "globe"
@@ -160,10 +166,9 @@ struct MainTabs: View {
         // The search field on the tab view, as Apple shows a search tab on iOS 26; on iOS 27 the
         // search page has it (`searchField` above).
         .searchField(search, on: .tabView)
-        // iPad: tabs become a sidebar; iPhone: the Liquid Glass tab bar shrinks while scrolling.
+        // iPad: tabs become a sidebar; iPhone: the Liquid Glass tab bar stays whole (`barShrinks`).
         .tabViewStyle(.sidebarAdaptable)
-        // UI tests tap every tab by name; a shrunken bar hides all but the current one.
-        .tabBarMinimizeBehavior(UITestSupport.isRunning ? .never : .onScrollDown)
+        .tabBarMinimizeBehavior(Self.barShrinks ? .onScrollDown : .never)
         // "Anlegen" on a card made an album (draft E6): the card's cover flies towards "Alben" as
         // its banner comes, when the tab bar is open (`QuickCreateMomentLayer`): over the tabs,
         // never tapped, hidden from VoiceOver, no haptic of its own.

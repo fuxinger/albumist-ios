@@ -5,14 +5,14 @@ import Foundation
 /// sinnvoll. Mit dem Hinweis das es in den Einstellungen eingetragen werden kann.“, then „Soll Design machen ohne
 /// Entwurf.“).
 ///
-/// Once the first analysis went through, the start page "Reisen" asks on a card whether the home Albumist found is
-/// the user's home, and since when: since the first move there, also after years elsewhere (E30-77, Fuchs 16.12.2026),
-/// proposed from the photos, on the card and changeable, because too early a month would make the time in an old town a
-/// trip. The answer holds for the past too (`HomeSettings.choosing(_:from:date:)`, not `confirming`, which holds only
-/// from the tap: measured 16.12.2026, only a home that also holds for the past makes the trips right,
-/// `sortly-review/bau-z223/zuhause-frage-messung.md`). Then it asks about the places the user keeps coming back to (the
-/// open questions "Bist du hier öfter?" of the analysis, from the fourth arrival within a year, Z232), one by one, with
-/// the answers of the trip card.
+/// Once the first analysis went through, the start page "Reisen" asks on a card whether the home Albumist found is the
+/// user's home, and since when: since the first move there, also after up to a year elsewhere (E30-77, Fuchs
+/// 16.12.2026; `HomeCandidates.stayStart`), proposed from the photos, on the card and changeable, because too early a
+/// month would make the time in an old town a trip. The answer holds for the past too
+/// (`HomeSettings.choosing(_:from:date:)`, not `confirming`, which holds only from the tap: measured 16.12.2026, only a
+/// home that also holds for the past makes the trips right, `sortly-review/bau-z223/zuhause-frage-messung.md`). Then it
+/// asks about the places the user keeps coming back to (the open questions "Bist du hier öfter?" of the analysis, from
+/// the fourth arrival within a year, Z232), one by one, with the answers of the trip card.
 ///
 /// The home is asked until it is answered („zwingen“): the card stays at the top of the start page, without blocking
 /// anything else, and says that "Dein Zuhause" in the settings keeps every answer changeable. What the user sets there

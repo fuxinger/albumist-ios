@@ -57,7 +57,10 @@ struct LibraryPropertyTests {
             return settings
         }
 
-        init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0) throws {
+        /// `calendar`: the iPhone's calendar and time zone. The outcome export of A148 moves it (F10): the app reads each
+        /// photo on the clock of its place, its trip or home (`PhotoClocks`), so the iPhone's zone should not matter.
+        init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0,
+             calendar: Calendar = Fixture.calendar) throws {
             reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums))
             store = try AlbumistStore(url: nil)
             conditions = FakeConditions(pauseAfterChecks: pauseAfterChecks)
@@ -68,7 +71,7 @@ struct LibraryPropertyTests {
                 store: store, reader: reader,
                 analyzer: FakeContentAnalyzer(labels: { _ in [] }, text: { _ in "" }),
                 geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map, conditions: conditions,
-                settings: Self.settings, calendar: Fixture.calendar, time: time.source, batchSize: 200,
+                settings: Self.settings, calendar: calendar, time: time.source, batchSize: 200,
                 now: { clock.now.withLock { $0 } }
             )
         }

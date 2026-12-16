@@ -80,4 +80,16 @@ struct PhotoSpeechTests {
         // Without a place given, as before: none.
         #expect(PhotoGridSection.sections(photoDays) { _ in nil }.flatMap(\.entries).allSatisfy { $0.place == nil })
     }
+
+    /// One value per cell: a video's length first, as VoiceOver heard it before the place came (the UI tests read its
+    /// start), then the place; either alone; nothing without both, and an empty part says nothing (UI run 49773632670:
+    /// a value of the cell's own hid the length).
+    @Test func aVideoSaysItsLengthThenWhereItWasTaken() {
+        #expect(PhotoSpeech.value(length: "Video, 4 Sekunden", place: "München") == "Video, 4 Sekunden, München")
+        #expect(PhotoSpeech.value(length: "Video, 4 Sekunden", place: nil) == "Video, 4 Sekunden")
+        #expect(PhotoSpeech.value(length: nil, place: "Lissabon") == "Lissabon")
+        #expect(PhotoSpeech.value(length: nil, place: nil) == nil)
+        #expect(PhotoSpeech.value(length: "", place: "") == nil)
+        #expect(PhotoSpeech.value(length: "", place: "Lissabon") == "Lissabon")
+    }
 }

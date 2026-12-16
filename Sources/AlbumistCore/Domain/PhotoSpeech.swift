@@ -15,4 +15,12 @@ public enum PhotoSpeech {
     public static func place(of facts: AssetFacts?) -> String? {
         PhotoTitle.placeName(facts?.gpsPlace)
     }
+
+    /// A photo cell's one value for VoiceOver: a video's length, then where it was taken ("Video, 4 Sekunden, München");
+    /// nil when there is neither. One value, from the thumbnail: a value of the cell around it hid the video's length
+    /// (UI run 49773632670, flow-full, `test1b_AtlasLibrarySearch`).
+    public static func value(length: String?, place: String?) -> String? {
+        let parts = [length, place].compactMap { part in part.flatMap { $0.isEmpty ? nil : $0 } }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
 }

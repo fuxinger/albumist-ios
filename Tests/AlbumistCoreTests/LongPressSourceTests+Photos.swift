@@ -39,7 +39,7 @@ extension LongPressSourceTests {
         let shared = try Self.body(["struct PhotoGrid: View", "private func cell("], in: Self.photoGrid)
         #expect(shared.contains(".photoMenu(id, place: place, side: side, gridWidth: width, selecting: selecting, available: available)"),
                 "\(shared)")
-        #expect(shared.contains("AssetThumbnail(id: id, side: side)"), "\(shared)")
+        #expect(shared.contains("AssetThumbnail(id: id, side: side, place: entry.place)"), "\(shared)")
         let gridCode = try Self.code(Self.photoGrid)
         #expect(gridCode.components(separatedBy: "AssetThumbnail(").count - 1 == 1, "a second thumbnail in the grid")
         #expect(Self.count(#"AssetThumbnail\(id: id, side: \d"#, in: gridCode) == 0, "a side in numbers")
@@ -67,7 +67,8 @@ extension LongPressSourceTests {
             // wave 2, M2).
             let type = try Self.body([grid.declaration[0]], in: grid.path)
             #expect(type.contains("private static let photoSide: CGFloat = \(grid.side)"), "\(grid.path)")
-            #expect(type.contains("AssetThumbnail(id: \(grid.photo), side: Self.photoSide)"), "\(grid.path)")
+            // Then where it was taken, as the thumbnail's value (A144, D-67).
+            #expect(type.contains("AssetThumbnail(id: \(grid.photo), side: Self.photoSide, place: "), "\(grid.path)")
             #expect(!type.contains("AssetThumbnail(id: \(grid.photo), side: \(grid.side))"), "\(grid.path): a second side")
             for declaration in grid.extensions {
                 let parts = try Self.body([declaration], in: grid.path)
@@ -206,7 +207,7 @@ extension LongPressSourceTests {
     /// its task has read the memory again. Only from memory: its initializer asks Photos nothing
     /// (the task asks, as before), and every caller keeps the labels it has.
     @Test func aThumbnailStartsWithTheImageInMemory() throws {
-        let made = try Self.body(["struct AssetThumbnail", "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center)"],
+        let made = try Self.body(["struct AssetThumbnail", "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center, place: String? = nil)"],
                                  in: Self.thumbnails)
         let seeded = Self.squeezed(made)
         #expect(seeded.contains("letkept=ThumbnailCache.shared.cachedThumbnail(for:id,side:side)"), "\(seeded)")
@@ -221,13 +222,13 @@ extension LongPressSourceTests {
         let shown = try Self.body(["struct AssetThumbnail", "var body: some View"], in: Self.thumbnails)
         #expect(shown.contains(".task(id: Slot(id: id, side: side)) {") && shown.contains("await ThumbnailCache.shared.image(for: id, side: side)"))
         #expect(shown.contains("if let image, loadedID == id {"))
-        // Every caller keeps working: `id:`, then `side:` and `anchor:` where it gives them.
+        // Every caller keeps working: `id:`, then `side:`, `anchor:` and `place:` where it gives them.
         var callers = 0
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             for arguments in AppSource.calls(of: "AssetThumbnail(", in: try AppSource.read(path)) {
                 callers += 1
                 let labels = Self.labels(arguments)
-                let order = labels.compactMap { ["id", "side", "anchor"].firstIndex(of: $0) }
+                let order = labels.compactMap { ["id", "side", "anchor", "place"].firstIndex(of: $0) }
                 #expect(labels.first == "id" && order.count == labels.count && order == order.sorted() && Set(order).count == order.count,
                         "\(path): AssetThumbnail(\(arguments))")
             }

@@ -155,7 +155,7 @@ struct PhotoGrid: View {
                     // follows the photo and its side). Never `.id(side)`: each step would build
                     // the thumbnails anew, their ground over the old images.
                     if side > 0 {
-                        AssetThumbnail(id: id, side: side)
+                        AssetThumbnail(id: id, side: side, place: entry.place)
                     }
                 }
                 .clipped()
@@ -166,9 +166,8 @@ struct PhotoGrid: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
+        // Where it was taken is the thumbnail's value, read right after the date (A144, D-67); never a guessed place.
         .accessibilityLabel(Text(Self.spokenDate(entry)))
-        // Where it was taken, read right after the date (A144, D-67); never a guessed place.
-        .accessibilityValue(Text(verbatim: entry.place ?? ""))
         .accessibilityAddTraits(selecting && isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
         // The pinch without two fingers: VoiceOver's zoom, and the actions for Switch Control,

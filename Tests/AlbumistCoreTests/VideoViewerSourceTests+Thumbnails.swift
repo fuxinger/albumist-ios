@@ -79,7 +79,7 @@ extension VideoViewerSourceTests {
         let start = try #require(AppSource.body(of: ["final class ThumbnailCache", "init()"], in: thumbnails))
         #expect(start.contains("$0.videoLengths.removeAll()") && start.contains("$0.keptSides.removeAll()"))
         // Read with the thumbnail, from memory, in the initializer and when the photo came.
-        let made = try #require(AppSource.body(of: ["struct AssetThumbnail", "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center)"],
+        let made = try #require(AppSource.body(of: ["struct AssetThumbnail", "init(id: AssetID, side: CGFloat = 80, anchor: Alignment = .center, place: String? = nil)"],
                                                in: thumbnails))
         #expect(Self.squeezed(made).contains("_video=State(initialValue:kept==nil?nil:ThumbnailCache.shared.videoLength(for:id))"))
         let show = try #require(AppSource.body(of: ["struct AssetThumbnail", "private func show("], in: thumbnails))
@@ -93,9 +93,12 @@ extension VideoViewerSourceTests {
         let shown = try #require(AppSource.body(of: ["struct AssetThumbnail", "var body: some View"], in: thumbnails))
         #expect(shown.contains(".overlay(alignment: .bottomLeading) {"))
         #expect(thumbnails.contains("VideoBadge.fits(badgeWidth:"))
-        // VoiceOver: the value of the cell around it; without a video nothing of the thumbnail.
-        #expect(shown.contains(".accessibilityValue(spokenLength.map { Text(verbatim: $0) } ?? Text(verbatim: \"\"))"))
-        #expect(shown.contains(".accessibilityHidden(spokenLength == nil)"))
+        // VoiceOver: the value of the cell around it, the length and then the place (A144, D-67); without either nothing of
+        // the thumbnail.
+        #expect(shown.contains(".accessibilityValue(spokenValue.map { Text(verbatim: $0) } ?? Text(verbatim: \"\"))"))
+        #expect(shown.contains(".accessibilityHidden(spokenValue == nil)"))
+        let value = try #require(AppSource.body(of: ["struct AssetThumbnail", "private var spokenValue"], in: thumbnails))
+        #expect(value.contains("PhotoSpeech.value(length: spokenLength, place: place)"))
         let spoken = try #require(AppSource.body(of: ["struct AssetThumbnail", "private var spokenLength"], in: thumbnails))
         #expect(spoken.contains("showsVideoLength"))
         // Covers and the mosaic leave it out.

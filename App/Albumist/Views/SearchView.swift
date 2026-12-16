@@ -224,7 +224,7 @@ struct SearchView: View {
         return Button {
             open(id, from: key)
         } label: {
-            AssetThumbnail(id: id, side: Self.photoSide)
+            AssetThumbnail(id: id, side: Self.photoSide, place: PhotoSpeech.place(of: hit))
                 .aspectRatio(1, contentMode: .fill)
                 .matchedTransitionSource(id: key, in: zoom)
                 .contentShape(Rectangle())
@@ -232,7 +232,6 @@ struct SearchView: View {
         .buttonStyle(.plain)
         .disabled(hit == nil)
         .accessibilityLabel(Text(AssetThumbnail.spokenDate(hit?.asset.creationDate, facts: hit)))
-        .accessibilityValue(Text(verbatim: PhotoSpeech.place(of: hit) ?? ""))
         .accessibilityIdentifier("search.result")
         // The long press (DS-06a): the photo larger, with what a hit offers.
         .photoMenu(id, place: .search, side: Self.photoSide, available: hit != nil) { action in

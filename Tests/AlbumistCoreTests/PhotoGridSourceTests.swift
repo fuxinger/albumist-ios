@@ -132,11 +132,14 @@ struct PhotoGridSourceTests {
         }
         for modifier in [".matchedTransitionSource(id: id, in: zoom)", ".buttonStyle(.plain)", ".disabled(disabled)",
                          ".accessibilityLabel(Text(Self.spokenDate(entry)))",
-                         ".accessibilityValue(Text(verbatim: entry.place ?? \"\"))",
+                         "AssetThumbnail(id: id, side: side, place: entry.place)",
                          ".accessibilityAddTraits(selecting && isSelected ? .isSelected : [])",
                          ".accessibilityIdentifier(identifier)"] {
             #expect(cell.contains(modifier), "\(modifier)")
         }
+        // The place is the thumbnail's value, after a video's length: a value of the cell's own hid the length from
+        // VoiceOver (UI run 49773632670, flow-full, test1b_AtlasLibrarySearch).
+        #expect(!cell.contains(".accessibilityValue("), "the cell's own value hides a video's length: \(cell)")
         // The tick on the photo is hidden from VoiceOver, which hears the photo's selected trait.
         let tick = try Self.body(["struct PhotoGrid: View", "private func tick("], in: Self.grid)
         #expect(cell.contains(".overlay(alignment: .bottomTrailing) { tick(isSelected) }"), "\(cell)")
@@ -155,7 +158,7 @@ struct PhotoGridSourceTests {
         let view = Self.squeezed(try Self.body(["struct PhotoGrid: View", "var body: some View"], in: Self.grid))
         #expect(view.contains("letside=CGFloat(PhotoGridZoom.side(width:Double(width),columns:columns))"), "\(view)")
         let cell = Self.squeezed(try Self.body(["struct PhotoGrid: View", "private func cell("], in: Self.grid))
-        #expect(cell.contains("ifside>0{AssetThumbnail(id:id,side:side)}"), "\(cell)")
+        #expect(cell.contains("ifside>0{AssetThumbnail(id:id,side:side,place:entry.place)}"), "\(cell)")
         #expect(!cell.contains(".id(side)"), "each zoom step would build the thumbnails anew: \(cell)")
         let thumbnail = Self.squeezed(try Self.body(["struct AssetThumbnail: View", "var body: some View"], in: Self.thumbnails))
         #expect(thumbnail.contains(".task(id:Slot(id:id,side:side))"), "the thumbnail does not follow its side: \(thumbnail)")

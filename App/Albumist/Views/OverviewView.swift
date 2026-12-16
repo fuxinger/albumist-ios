@@ -128,6 +128,7 @@ struct OverviewView: View {
                     Image(systemName: "gearshape")
                 }
                 .accessibilityLabel("Einstellungen")
+                .accessibilityIdentifier("overview.settings")
             }
         }
         .sheet(isPresented: $showSettings) {

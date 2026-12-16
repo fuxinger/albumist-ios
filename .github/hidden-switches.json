@@ -15,7 +15,7 @@
       "name": "Reisefilm (Test)",
       "decision": "E30-42",
       "date": "2026-12-04",
-      "what": "Settings, row „Version“ held 3 s: the section „Reisefilm (Test)“ shows; its switch „Neuer Film“ plays the new film on every trip.",
+      "what": "Settings, row „Version“ held 3 s or tapped five times in a row (Z233): the section „Reisefilm (Test)“ shows; its switch „Neuer Film“ plays the new film on every trip.",
       "remove": "Remove it once Fuchs has decided on the new film: FilmSwitchSection.swift, FilmSwitchStore.swift, its lines in SettingsView.swift, its tests.",
       "marks": {
         "App/Albumist/Views/SettingsView.swift": [".modifier(FilmSwitchHold())", "FilmSwitchSection()"],

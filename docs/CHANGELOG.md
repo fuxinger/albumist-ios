@@ -545,6 +545,15 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal
+  Tippen auf die Zeile „Version“ in den Einstellungen, je höchstens eine Sekunde nach dem Tipp davor (Z233): Auf Fuchs'
+  iPhone öffnete das Halten allein den Abschnitt nicht. Halten (3 Sekunden) geht weiter; sobald der Abschnitt da ist,
+  tippt das iPhone einmal kurz zurück. Testlücke geschlossen: Der UI-Test
+  `ShowAndHandwritingUITests/test5_TheVersionRowOpensTheFilmSwitch` tippt und hält die echte Zeile, bisher startete kein
+  Test den Abschnitt so; `FilmSwitchTapsTests` prüft die Pausen.
+- 16.12. Englisch lässt sich für Albumist auch auf einem iPhone wählen, das nur eine Sprache eingestellt hat (Z243):
+  `UIPrefersShowingLanguageSettings` in der Info.plist zeigt Einstellungen › Albumist › Sprache immer (Apple, WWDC24
+  „Build multilingual-ready apps“). Der Linux-Test `StringCatalogTests` verlangt den Schlüssel.
 - 15.12. Wiederkehrende Urlaube bleiben Reisen (Z207, Entscheidung Fuchs E30-53 „Nie ausblenden, nachfragen“): Kam
   jemand, der zu Hause selten fotografiert, binnen eines Jahres viermal oder öfter an denselben Urlaubsort, galt der Ort
   als zweites Zuhause, und keiner der Urlaube dort war eine Reise, ohne Rückfrage. In der Messung fehlten so 2.505 von

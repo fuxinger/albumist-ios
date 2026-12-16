@@ -67,6 +67,9 @@ targets:
           - app.albumist.ios.refinement
           - app.albumist.ios.analysis.*
         ITSAppUsesNonExemptEncryption: false
+        # Z243 (Fuchs' iPhone, 16.12.2026): Settings › Albumist › „Sprache“ shows even when the iPhone has a single
+        # preferred language (Apple, WWDC24 „Build multilingual-ready apps“); without it English could not be chosen.
+        UIPrefersShowingLanguageSettings: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.albumist.ios

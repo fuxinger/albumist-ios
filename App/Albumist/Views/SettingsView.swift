@@ -231,7 +231,8 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.about.app") // Design W3 H13: UI test 4 finds the row by it
                 NavigationLink("Datenschutz") { PrivacyView() }
                 LabeledContent("Version", value: AppInfo.version)
-                    .modifier(FilmSwitchHold()) // E30-42: holding the row shows the hidden section below
+                    .modifier(FilmSwitchHold()) // E30-42: five taps or a hold show the hidden section below
+                    .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
@@ -249,7 +250,7 @@ struct SettingsView: View {
         .navigationTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() }.accessibilityIdentifier("settings.done") }
         }
         .onChange(of: model.settings) { model.saveSettings() }
         .task { rejectedCount = await model.rejectedProposalCount() }

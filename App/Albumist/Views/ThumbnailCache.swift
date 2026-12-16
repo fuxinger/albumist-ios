@@ -63,7 +63,12 @@ final class ThumbnailCache {
         }
     }
 
+    /// Draft A144 (probe branch only, never on main): pictures drawn by the image tests for their made-up photos, so a
+    /// draft shows photos without Photos; never a real photo.
+    static var designPictures: (@MainActor (AssetID, CGSize) -> UIImage?)?
+
     func image(for id: AssetID, side: CGFloat) async -> UIImage? {
+        if let drawn = Self.designPictures?(id, CGSize(width: side * 2, height: side * 2)) { return drawn }
         let key = Self.thumbnailKey(id, side)
         if let cached = cache.object(forKey: key) { return cached }
         guard let asset = await photoAsset(for: id) else { return nil }
@@ -81,6 +86,7 @@ final class ThumbnailCache {
     /// "Anlegen"): nothing is known then, and the cover asks again a little later.
     func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
         guard pixels.width >= 1, pixels.height >= 1 else { return .missing }
+        if let drawn = Self.designPictures?(id, pixels) { return .image(drawn, screenshot: false) }
         // A kept cover needs no word from Photos: it shows even while Photos is busy.
         if let kept = cachedCover(for: id, pixels: pixels) { return .image(kept.image, screenshot: kept.screenshot) }
         let asset: ThumbnailRequest.Asset

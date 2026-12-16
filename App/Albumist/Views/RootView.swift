@@ -93,7 +93,7 @@ struct MainTabs: View {
     /// What is typed in the search field; the search page reads it (`SearchView`).
     @State private var search = SearchInput()
 
-    enum MainTab: Hashable { case suggestions, unsorted, albums, search }
+    enum MainTab: Hashable { case suggestions, albums, search }
 
     /// Where the search field sits (design wave 3, DS-12a, draft E1), as the owner chose on
     /// 25.11.2026 ("Runder Knopf, Suche bleibt"): the search is a round button of its own at the
@@ -146,11 +146,7 @@ struct MainTabs: View {
                 NavigationRoot(suggestionsNavigator, quickCreate: true) { OverviewView() }
                     .showsQuickCreateBanner()
             }
-            // What is not sorted yet, unsure or ignored (`LibraryView`).
-            Tab("Unsortiert", systemImage: "photo.on.rectangle", value: MainTab.unsorted) {
-                NavigationRoot(quickCreate: true) { LibraryView() }
-                    .showsQuickCreateBanner()
-            }
+            // Draft E30-70 (3), probe branch only: no tab "Unsortiert"; "Noch nicht sortiert" is a row in "Alben".
             // The symbol Photos uses for albums (design review N1).
             Tab("Alben", systemImage: "rectangle.stack", value: MainTab.albums) {
                 NavigationRoot(quickCreate: true) { AlbumsView() }

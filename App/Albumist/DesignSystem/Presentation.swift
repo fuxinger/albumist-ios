@@ -145,7 +145,8 @@ extension InboxBucket {
         case .unorganized: "Offen"
         case .suggestions: "Vorschläge"
         case .organized: "Sortiert"
-        case .uncertain: "Unsicher"
+        // Draft E30-70 (3), D-53: "Unklar" says it of the photo; "Unsicher" asked "who, me?" (LAIE-28).
+        case .uncertain: "Unklar"
         case .ignored: "Ignoriert"
         case .excluded: "Ausgeschlossen"
         }
@@ -155,7 +156,8 @@ extension InboxBucket {
     /// explained itself nowhere). Only for the tab's filters (`LibraryBuckets.unsortedTabFilters`).
     var filterNote: LocalizedStringKey? {
         switch self {
-        case .unorganized: "Noch in keinem passenden Album."
+        // Draft E30-70 (3): a photo in one fitting album of two is here too, so not "in keinem".
+        case .unorganized: "Fotos, die noch in ein passendes Album gehören."
         case .uncertain: "Albumist ist sich hier nicht sicher. Du entscheidest, nichts passiert von selbst."
         case .ignored: "Zählen nicht mit. Du kannst sie jederzeit zurückholen."
         case .all, .suggestions, .organized, .excluded: nil

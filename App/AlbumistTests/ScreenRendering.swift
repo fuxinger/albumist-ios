@@ -219,12 +219,13 @@ enum ScreenRendering {
 struct ScreenTabs<Content: View>: View {
     var selected: Int
     var search: SearchInput?
+    /// Draft E30-70 (3), probe branch only: the chosen tab's stack with screens already pushed (`Navigator.path`).
+    var navigator: Navigator?
     @ViewBuilder var content: Content
 
     var body: some View {
         let tabs = TabView(selection: .constant(selected)) {
             Tab("Reisen", systemImage: MainTabs.travelSymbol, value: 0) { page(0) }
-            Tab("Unsortiert", systemImage: "photo.on.rectangle", value: 1) { page(1) }
             Tab("Alben", systemImage: "rectangle.stack", value: 2) { page(2) }
             Tab("Suchen", systemImage: "magnifyingglass", value: 3, role: MainTabs.searchRole) { page(3) }
         }
@@ -237,7 +238,7 @@ struct ScreenTabs<Content: View>: View {
 
     @ViewBuilder private func page(_ tab: Int) -> some View {
         if tab == selected {
-            NavigationRoot { content }
+            NavigationRoot(navigator) { content }
         } else {
             Color.clear
         }

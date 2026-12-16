@@ -39,6 +39,14 @@ struct AlbumRowsCard: View {
     @ViewBuilder
     private func link(_ row: AlbumTabSections.Row) -> some View {
         switch row {
+        case .unsorted(let count):
+            // Draft E30-70 (3), probe branch only: the former tab "Unsortiert", with the ring's word and number.
+            PushLink(.unsorted, chevron: false) {
+                line(symbol: "photo.on.rectangle", title: Text("Noch nicht sortiert"), value: Text(count.formatted()))
+            }
+            .accessibilityLabel(Text("Noch nicht sortiert"))
+            .accessibilityValue(Text("\(count) \(count.formatted()) Fotos"))
+            .accessibilityIdentifier("albums.unsorted")
         case .folder(let folder, let albums):
             let title = Text("Ordner „\(folder.title)“")
             PushLink(.folder(folder.id), chevron: false) {

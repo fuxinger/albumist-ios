@@ -39,6 +39,9 @@ public struct AlbumTabSections: Sendable, Equatable {
 
     /// The rows between the shelf and "Deine Alben", in this order.
     public enum Row: Sendable, Equatable, Identifiable {
+        /// Draft E30-70 (3), probe branch only: "Noch nicht sortiert", the photos the ring counts as not yet sorted
+        /// (its "von" less the sorted ones), first, while the app knows the number.
+        case unsorted(Int)
         /// "Ordner „Reisen“": a folder at the top level whose albums, at any depth, are all albums
         /// Albumist created, with their number. It is not listed under "Deine Alben" again.
         case folder(CollectionSnapshot, albums: Int)
@@ -50,6 +53,7 @@ public struct AlbumTabSections: Sendable, Equatable {
 
         public var id: String {
             switch self {
+            case .unsorted: "unsorted"
             case .folder(let folder, _): "folder:" + folder.id.rawValue
             case .history: "history"
             case .similar: "similar"
@@ -78,7 +82,8 @@ public struct AlbumTabSections: Sendable, Equatable {
     ///   - interrupted: a run was cut off and waits in the history.
     ///   - similar: the number of suggestions to merge albums.
     public init(inventory: CollectionInventory, managed: [ManagedAlbumState], history: [ChangePlan] = [],
-                undone: Set<AlbumistID> = [], moreHistory: Bool = false, interrupted: Bool = false, similar: Int = 0) {
+                undone: Set<AlbumistID> = [], moreHistory: Bool = false, interrupted: Bool = false, similar: Int = 0,
+                unsorted: Int? = nil) {
         let changed = Self.lastChanges(history, undone: undone)
         // An album remembered twice stands by its first record, as the undo reads it; one with
         // nothing of Albumist's left in it is the user's again.
@@ -106,7 +111,8 @@ public struct AlbumTabSections: Sendable, Equatable {
                 }
             }
         }
-        var rows = folders.sorted(by: Self.order).map { Row.folder($0, albums: counts[$0.id] ?? 0) }
+        var rows = unsorted.map { [Row.unsorted($0)] } ?? []
+        rows += folders.sorted(by: Self.order).map { Row.folder($0, albums: counts[$0.id] ?? 0) }
         rows.append(.history(changes: history.filter { $0.reverts == nil }.count, more: moreHistory, interrupted: interrupted))
         if similar > 0 { rows.append(.similar(similar)) }
         self.rows = rows

@@ -24,7 +24,8 @@ struct AlbumsView: View {
     var body: some View {
         let sections = AlbumTabSections(inventory: model.inventory, managed: model.managedAlbums, history: model.history,
                                         undone: model.undonePlans, moreHistory: model.historyHasMore,
-                                        interrupted: model.interruptedPlan != nil, similar: model.mergeSuggestions.count)
+                                        interrupted: model.interruptedPlan != nil, similar: model.mergeSuggestions.count,
+                                        unsorted: Self.notSortedYet(model.progress))
         // Two covers side by side on the iPhone, the third peeking in; four on the iPad. At the
         // accessibility text sizes the shelf is a column across the screen: three tiles at most,
         // so "Verlauf und Rückgängig" stays near (second review of wave 1). "Alle N" stands when
@@ -88,6 +89,12 @@ struct AlbumsView: View {
         .fullScreenCover(item: $viewing) { start in
             PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
         }
+    }
+
+    /// Draft E30-70 (3), probe branch only: the ring's photos that are not sorted yet (its "von" less the sorted ones, the
+    /// same number as the start page and the list "Offen"), once the ring counts anything; before that no row.
+    static func notSortedYet(_ progress: OrganizationStatusResolver.Progress) -> Int? {
+        progress.total > 0 ? progress.total - progress.fully : nil
     }
 
     /// "Alle 12" beside "Von Albumist": every album Albumist created or extended.

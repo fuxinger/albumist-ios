@@ -70,7 +70,7 @@ struct LibraryView: View {
         }
         .onAppear { model.showLibraryBuckets() }
         .onDisappear { model.hideLibraryBuckets() }
-        .navigationTitle("Unsortiert")
+        .navigationTitle("Noch nicht sortiert")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(selecting ? "Fertig" : "Auswählen") {
@@ -113,16 +113,19 @@ struct LibraryView: View {
     /// One area's count and its photos by day.
     @ViewBuilder
     private func content(_ members: [LibraryBuckets.Item]) -> some View {
-        // Numbers as plural strings (design review W5: "1 Fotos und Videos").
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(members.count) \(members.count.formatted()) Fotos und Videos")
-                .monospacedDigit()
-            // What the chosen filter shows (U-11).
-            if let note = bucket.filterNote { Text(note) }
+        // Numbers as plural strings (design review W5: "1 Fotos und Videos"). Draft E30-70 (3), D-53: not with an empty
+        // list, whose own words say it ("0 Fotos und Videos" over "Alles sortiert" read as a contradiction).
+        if !members.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(members.count) \(members.count.formatted()) Fotos und Videos")
+                    .monospacedDigit()
+                // What the chosen filter shows (U-11).
+                if let note = bucket.filterNote { Text(note) }
+            }
+            .font(.footnote).foregroundStyle(.noteText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Spacing.l)
         }
-        .font(.footnote).foregroundStyle(.noteText)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, Theme.Spacing.l)
 
         if members.isEmpty {
             Group {
@@ -386,10 +389,11 @@ extension LibraryView {
             return "Wähle in den Einstellungen unter „Zählt als sortiert“, welche Bereiche zählen."
         case .allSorted:
             // "Nur 2026": the list holds what the ring counts, the photos of that year.
+            // Draft E30-70 (3), D-53: not "gezählten", a word of the app's inside.
             if case .year(let year) = model.analysisScope {
-                return "Alle gezählten Fotos aus \(String(year)) liegen in passenden Alben."
+                return "Alle Fotos aus \(String(year)), die Albumist sortieren soll, liegen in passenden Alben."
             }
-            return "Alle gezählten Fotos liegen in passenden Alben."
+            return "Alle Fotos, die Albumist sortieren soll, liegen in passenden Alben."
         case .noPhotos:
             if bucket == .ignored { return "Fotos, die du ignorierst, tauchen hier auf und werden nicht mehr vorgeschlagen." }
             return "In diesem Bereich gibt es gerade nichts."

@@ -17960,6 +17960,56 @@
           }
         }
       }
+    },
+    "Noch nicht sortiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sorted yet"
+          }
+        }
+      }
+    },
+    "Unklar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unclear"
+          }
+        }
+      }
+    },
+    "Fotos, die noch in ein passendes Album gehören." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos that still belong in a matching album."
+          }
+        }
+      }
+    },
+    "Alle Fotos, die Albumist sortieren soll, liegen in passenden Alben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every photo Albumist should sort is in a matching album."
+          }
+        }
+      }
+    },
+    "Alle Fotos aus %@, die Albumist sortieren soll, liegen in passenden Alben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every photo from %@ that Albumist should sort is in a matching album."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

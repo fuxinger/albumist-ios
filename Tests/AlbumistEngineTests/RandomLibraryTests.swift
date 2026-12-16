@@ -145,7 +145,9 @@ struct RandomLibraryTests {
     /// nine-day holidays in Paris made it home for someone with few photos at home, and neither
     /// was a trip (Z193, 14.12.2026). 16314: the third of four holidays in Barcelona within a year
     /// was hidden by the limit of four arrivals that Z207 removed (Oracle campaign A136, 15.12.2026).
-    static let regressions = [230, 582, 967, 1667, 1830, 16314]
+    /// 175182: the second analysis took the region from 45 photos of a trip, and the album of the two trips to that
+    /// region went: the map's answer for a 100 m cell came from the photo looked up first (Z229, campaign A137, 16.12.2026).
+    static let regressions = [230, 582, 967, 1667, 1830, 16314, 175182]
     static let seeds: [Int] = {
         let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
         // Campaigns run blocks of new seeds (ALBUMIST_STRESS_FIRST_SEED=2001 ALBUMIST_STRESS_SEEDS=1000, A133).

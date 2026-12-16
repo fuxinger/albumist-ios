@@ -404,11 +404,15 @@ public actor PlaceResolutionService {
 
     // MARK: Decisions
 
+    /// The map's answer for the 100 m cell of `c`, asked for the cell's middle: one answer for every photo of the cell,
+    /// whichever comes first. Asked for the photo that came first, it changed between runs where the border margin runs
+    /// through the cell (Z229: the first run looks up the photos in their order, a later one, for photos that wait for
+    /// their towns, first the photo nearest the middle of their online cell; 45 photos of a trip lost their region).
     private func offlineMatch(_ c: GeoCoordinate, memo: inout [GeoCell: OfflineWorldMap.Match]) -> OfflineWorldMap.Match? {
         guard let map else { return nil }
         let cell = GeoCell(c, sizeMeters: 100)
         if let m = memo[cell] { return m }
-        let m = map.lookup(c)
+        let m = map.lookup(cell.center)
         memo[cell] = m
         return m
     }

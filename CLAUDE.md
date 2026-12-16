@@ -138,13 +138,18 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     soviel Limit für das lesen des Verlaufs drauf geht? Natürlich nur ohne irgendetwas an Qualität einzubüßen“): Jeder
     Schritt liest den ganzen bisherigen Verlauf neu; das ist rund 70 % des Verbrauchs (Messung 16.12.2026). Darum:
     zusammengehörige Befehle in einem Schritt (ein Skript statt vieler Einzelaufrufe, Unabhängiges gleichzeitig); lange
-    Logs, große Dateien und breite Suchen liest ein Helfer, der nur das Ergebnis zurückgibt (höchstens eine Seite,
-    Einzelheiten in seiner Datei); Ausgaben immer filtern, nie ein ganzes Log oder eine ganze große Datei in den
-    Verlauf; beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen; ab etwa 250.000 Token
-    Verlauf an einer ruhigen Stelle (nach einem Merge, beim Warten auf einen Mac) mit aktueller Übergabedatei an einen
-    frischen Strang übergeben (der Strang bittet den Koordinator darum); einen ruhenden Strang mit langem Verlauf nicht
-    für neue Arbeit wecken, sondern frisch starten. Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das
-    automatische Verdichten wird nicht früher gestellt: Es verdichtet auch mitten in einer Arbeit.
+    Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
+    kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
+    für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
+    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
+    gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
+    mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
+    schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;
+    ab etwa 250.000 Token Verlauf an einer ruhigen Stelle (nach einem Merge, beim Warten auf einen Mac) mit aktueller
+    Übergabedatei an einen frischen Strang übergeben (der Strang bittet den Koordinator darum); einen ruhenden Strang
+    mit langem Verlauf nicht für neue Arbeit wecken, sondern frisch starten. Modell, Denkstufe, Tests und Prüfungen
+    bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt: Es verdichtet auch mitten in einer
+    Arbeit.
 
 ## Prüfen nach Risiko
 

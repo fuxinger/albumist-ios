@@ -12,8 +12,8 @@ import AlbumistTestSupport
 // critique (Fable, 16.12.2026, FABLE-1 to FABLE-22). Same fixture, same trip (Roma 2024), same drawn photos
 // (`EntwurfImageTests.picture`), same devices and variants as draft A, so both can lie side by side; beside them a made-up
 // library of 30 trips (FABLE-4) and a trip of 1,284 photos (FABLE-1). Each picture as `PREVIEW_JPEG entwurfB-…`, each measure
-// as `SCREEN_FACT`; nothing here fails the run, the measures say "ok" or "NOT OK". Two suites, one proof each per iPhone: a
-// job's log keeps 400 lines of pictures and measures (`mac-proof.yml`), and the pictures of both would not fit in one.
+// as `SCREEN_FACT`; nothing here fails the run, the measures say "ok" or "NOT OK". Three suites, one proof each per iPhone (the
+// motion on the large one only): a job's log keeps 400 lines of pictures and measures (`mac-proof.yml`), and all would not fit.
 
 /// The book as the draft shows it, and the measures of its pictures.
 @MainActor
@@ -417,6 +417,12 @@ struct EntwurfBImageTests {
             B.measureStart(shown, "entwurfB-start \(variant.name)",
                            voiceOver: variant.name.hasPrefix("de-light-") && !variant.largest && !variant.increaseContrast)
             shown.close()
+            // At the largest text the first trip's card lies below the first screen: its picture too (FABLE-18).
+            if !A.english && variant.largest {
+                try await B.tallPage(view, variant, height: 2_400, model: model, name: "entwurfB-start-page-\(variant.name)",
+                                     expecting: ["entwurfB.bookmark.play"], marks: ["entwurfB.bookmark.trip", "entwurfB.card"],
+                                     quality: 0.35)
+            }
             // The whole page and the big library in the German pass only (the job's log keeps 400 lines).
             guard !A.english, !variant.largest, !variant.dark, !variant.increaseContrast else { continue }
             try await B.tallPage(view, variant, height: 3_200, model: model, name: "entwurfB-start-page-\(variant.name)",
@@ -472,7 +478,7 @@ struct EntwurfBImageTests {
 
 /// The trip's page (light, dark, the largest text; English; Increase Contrast on the small iPhone), its whole page, its end
 /// with the name in the bar, the album made, a trip of 1,284 photos; the film's first and last card at the largest text and
-/// with Increase Contrast (FABLE-3), the album made, and their motion as single pictures (FABLE-9).
+/// with Increase Contrast (FABLE-3) and the album made; their motion in `EntwurfBMotionImageTests`.
 @Suite("Draft B, trip and film", .serialized)
 @MainActor
 struct EntwurfBTripImageTests {
@@ -573,21 +579,52 @@ struct EntwurfBTripImageTests {
         A.emit("entwurfB-film-end-angelegt-\(base.name)", made)
         B.measureFilmEnd(made, "entwurfB-film-end-angelegt \(base.name)", made: true)
         made.close()
-        // The motion as single pictures (FABLE-9): the first card 0 (the title page), 1 (the photo grown), 2 (the photo fills
-        // the screen); the last card 0 (the film's last picture) to 1 (the page); "ruhig" with "Bewegung reduzieren".
-        let frames: [(card: String, progress: CGFloat, calm: Bool)] = [
-            ("start", 0, false), ("start", 0.5, false), ("start", 1, false), ("start", 1.5, false), ("start", 2, false),
-            ("start", 0.5, true), ("start", 1.5, true), ("ende", 0, false), ("ende", 0.5, false), ("ende", 1, false), ("ende", 0.5, true),
-        ]
+    }
+}
+
+// MARK: - The film's cards in motion
+
+/// The film's first and last card in motion (FABLE-9): single pictures a tenth of the way apart (the first card 0, the title
+/// page, to 1, its photo grown, to 2, the photo over the whole screen; the last card 0, the film's last picture, to 1, the
+/// page), from which a short film is put together outside the app; "ruhig" with "Bewegung reduzieren" (the photo fades in,
+/// nothing grows or moves). German, the large iPhone; a recording of the real motion comes with the build.
+@Suite("Draft B, motion", .serialized)
+@MainActor
+struct EntwurfBMotionImageTests {
+    typealias A = EntwurfImageTests
+    typealias B = EntwurfBBook
+
+    @Test func motion() async throws {
+        guard !A.english, A.large else { return }
+        ThumbnailCache.designPictures = { id, pixels in A.picture(id, pixels) }
+        defer { ThumbnailCache.designPictures = nil }
+        await A.warmUp()
+        let device = A.device()
+        let variant = ScreenVariant(name: "de-\(Int(device.size.width))", width: device.size.width, height: device.size.height,
+                                    top: device.top, bottom: device.bottom)
+        let model = ScreenFixture.model()
+        guard let proposal = model.proposals.first(where: { $0.id == A.tripID }), let trip = B.book(model).trips[A.tripID] else {
+            A.say("SCREEN_FACT entwurfB-bewegung: NOT OK, the fixture has no Roma 2024")
+            return
+        }
+        let destination = B.destination(model, proposal)
+        let last = B.days(model, proposal).last?.ids.last
+        var frames: [(card: String, progress: CGFloat, calm: Bool)] = []
+        for step in 0...20 { frames.append(("start", CGFloat(step) / 10, false)) }
+        for step in 0...10 { frames.append(("ende", CGFloat(step) / 10, false)) }
+        for step in 0...4 { frames.append(("start", CGFloat(step) / 2, true)) }
+        for step in 0...2 { frames.append(("ende", CGFloat(step) / 2, true)) }
+        let started = Date()
         for frame in frames {
             let view: AnyView = frame.card == "start"
                 ? AnyView(EntwurfBFilmTitle(trip: trip, progress: frame.progress, calm: frame.calm))
                 : AnyView(EntwurfBFilmEnd(trip: trip, lastPhoto: last, destination: destination, progress: frame.progress, calm: frame.calm))
-            let shown = try await ScreenRendering.render(view, base, model: AppModel(), expecting: [])
+            let shown = try await ScreenRendering.render(view, variant, model: AppModel(), expecting: [])
             let step = String(format: "%03ld", Int((frame.progress * 100).rounded()))
-            A.emit("entwurfB-bewegung-\(frame.card)\(frame.calm ? "-ruhig" : "")-\(step)-\(base.name)", shown, quality: 0.4)
+            A.emit("entwurfB-bewegung-\(frame.card)\(frame.calm ? "-ruhig" : "")-\(step)-\(variant.name)", shown, quality: 0.4)
             shown.close()
         }
-        A.say("SCREEN_FACT entwurfB-bewegung \(base.name): \(frames.count) pictures, drawn one by one (a recording comes with the build)")
+        A.say("SCREEN_FACT entwurfB-bewegung \(variant.name): \(frames.count) pictures in \(Int(Date().timeIntervalSince(started))) s, "
+              + "drawn one by one (a recording of the real motion comes with the build)")
     }
 }

@@ -4861,6 +4861,26 @@
         }
       }
     },
+    "Du siehst vorher jedes Album und kannst alles rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You see every album first and can undo everything."
+          }
+        }
+      }
+    },
+    "Album-Vorschläge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album Suggestions"
+          }
+        }
+      }
+    },
     "Fortsetzen" : {
       "localizations" : {
         "en" : {

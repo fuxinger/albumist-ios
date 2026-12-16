@@ -556,17 +556,23 @@ struct AlbumsAppendix: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             JournalHeading(title: Text("Alben in Fotos"))
+            // The promise, as the start page says it today (version 3, FABLE-10).
+            Text("Du siehst vorher jedes Album und kannst alles rückgängig machen.")
+                .font(.subheadline)
+                .foregroundStyle(Color.noteText)
+                .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 row(symbol: "rectangle.stack.badge.plus", title: Text("Deine ersten Alben"),
                     detail: Text("\(firstAlbums) Alben kostenlos anlegen"))
                 Divider().padding(.leading, 56)
-                row(symbol: "square.grid.2x2", title: Text("Alle Vorschläge"), detail: Text("\(suggestions) Vorschläge"))
+                // "Album-Vorschläge" and their number beside it, not the word twice (FABLE-20).
+                row(symbol: "square.grid.2x2", title: Text("Album-Vorschläge"), value: suggestions.formatted())
             }
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
     }
 
-    private func row(symbol: String, title: Text, detail: Text) -> some View {
+    private func row(symbol: String, title: Text, detail: Text? = nil, value: String? = nil) -> some View {
         Button {} label: {
             HStack(spacing: Theme.Spacing.m) {
                 Image(systemName: symbol)
@@ -576,9 +582,16 @@ struct AlbumsAppendix: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.body).foregroundStyle(.primary)
-                    detail.font(.subheadline).foregroundStyle(Color.noteText)
+                    if let detail {
+                        detail.font(.subheadline).foregroundStyle(Color.noteText)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if let value {
+                    Text(verbatim: value)
+                        .font(.body)
+                        .foregroundStyle(Color.noteText)
+                }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.noteText)
@@ -614,9 +627,10 @@ struct EntwurfBStartPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                // The bookmark only as the film offer: the newest trip alone is the first card below it already (FABLE-5).
                 if !purchases.mayOfferFilm {
                     LockedFilmsNote()
-                } else if let bookmark {
+                } else if let bookmark, isOffer {
                     FilmBookmark(trip: bookmark, reason: reason, isOffer: isOffer, onOpen: {}, onPlay: {})
                 }
                 if let newest = chapters.first {
@@ -1109,7 +1123,9 @@ struct EntwurfBFilmEnd: View {
                 AlbumState(destination: destination, made: albumMade, centered: true)
                     .tint(Color.white)
             }
-            HStack(spacing: Theme.Spacing.m) {
+            // Side by side, one under the other at the accessibility sizes (a word of its own never breaks, FABLE-3).
+            let both = large ? AnyLayout(VStackLayout(spacing: Theme.Spacing.s)) : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+            both {
                 Button {} label: {
                     Text("Nochmal").frame(maxWidth: .infinity)
                 }

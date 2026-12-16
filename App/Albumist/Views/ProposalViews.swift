@@ -1265,6 +1265,7 @@ struct ProposalDetailView: View {
         }
         .buttonStyle(SecondaryButtonStyle())
         .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
+        .accessibilityShowsLargeContentViewer { Text(primaryTitle(card)) }
         .accessibilityIdentifier("proposal.create")
         let playButton = Button {
             play.action(proposal.id)
@@ -1274,6 +1275,7 @@ struct ProposalDetailView: View {
         .buttonStyle(PrimaryButtonStyle())
         .accessibilityLabel(Text("\(card.title) als Film abspielen"))
         .accessibilityInputLabels([Text("Abspielen")])
+        .accessibilityShowsLargeContentViewer { Text("Abspielen") }
         .accessibilityIdentifier("proposal.play")
         return Group {
             if typeSize.isAccessibilitySize {

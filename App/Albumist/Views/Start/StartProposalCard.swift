@@ -20,14 +20,14 @@ struct StartProposalCard: View {
     var style: PhotoCardStyle
     var onOpen: () -> Void
     var onAction: () -> Void
-    /// The photo's shape instead of the style's (the start page's trips: 4:3).
-    var aspect: CGFloat?
-    /// A small button on the photo's corner (`PhotoCard.coverAccessory(_:)`): "▶" on a trip that plays as a film.
-    var accessory: AnyView?
     /// Draft E1 of A144 (D-2): a trip's card shows the trip, without "Anlegen": the album is on the trip's page.
     var showsAction = true
     /// Draft E1 of A144 (D-2): the trip's line ("Juli 2025 · 12 Tage · 9 Orte") instead of "16 Fotos · Neues Album".
     var subtitleLine: String?
+    /// The photo's shape instead of the style's (the start page's trips: 4:3).
+    var aspect: CGFloat?
+    /// A small button on the photo's corner (`PhotoCard.coverAccessory(_:)`): "▶" on a trip that plays as a film.
+    var accessory: AnyView?
     /// For the long press's menu and the body's actions, which read the model in their own
     /// bodies, not in the card's (`SuggestionMenuItems`).
     @Environment(AppModel.self) private var model

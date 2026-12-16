@@ -123,8 +123,8 @@ struct EntwurfImageTests {
         let text = model.proposalCard(for: proposal)
         let line = TravelText.line(title: text.title, range: proposal.dateRange, photos: proposal.assetIDs.count)
         return StartProposalCard(proposal: proposal, text: text, covers: model.proposalCoverIDs(for: proposal), made: false, working: false,
-                                 waits: false, style: .compact, onOpen: {}, onAction: {}, aspect: 4.0 / 3.0,
-                                 accessory: AnyView(TripPlayButton(title: text.title, free: nil) {}), showsAction: false, subtitleLine: line)
+                                 waits: false, style: .compact, onOpen: {}, onAction: {}, showsAction: false, subtitleLine: line,
+                                 aspect: 4.0 / 3.0, accessory: AnyView(TripPlayButton(title: text.title, free: nil) {}))
     }
 
     // MARK: E1, the trip's page, the film's start and end

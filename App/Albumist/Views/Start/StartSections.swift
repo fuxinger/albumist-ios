@@ -277,7 +277,7 @@ struct StartSections<Ring: View>: View {
             // One album at a time (`createNow`): the other cards wait meanwhile.
             waits: (creating != nil && creating != proposal.id) || (previewing != nil && previewing != proposal.id),
             style: style, onOpen: { open(proposal) }, onAction: { perform(text.action, on: proposal) },
-            aspect: aspect, accessory: accessory, showsAction: showsAction, subtitleLine: subtitleLine)
+            showsAction: showsAction, subtitleLine: subtitleLine, aspect: aspect, accessory: accessory)
         .quickCreateMomentSource(proposal, aspectRatio: shownAspect) // Design W2 H6: moment source
     }
 

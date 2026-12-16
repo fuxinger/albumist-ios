@@ -79,6 +79,13 @@
   Frage an Fuchs: das Shaksgam-Tal (von China verwaltet, von Indien als Teil Kaschmirs beansprucht;
   die Karte sagt sicher „China“), Arunachal Pradesh (von China beansprucht; die Karte sagt
   „Indien“) und die südlichen Kurilen (von Japan beansprucht; die Karte sagt „Russland“).
+- Eine Antwort der Offline-Karte je 100-m-Feld (Befund Z229, 16.12.2026): Land und Region aus der Karte gelten für
+  alle Fotos eines Feldes und kommen von der Mitte des Feldes, damit ein zweiter Lauf dieselben Regionen gibt. Fotos,
+  die beim Update noch auf ihren Ort warten, können im ersten Lauf danach einmal ihre Region wechseln; ein
+  Regions-Vorschlag kann dabei einmal erscheinen oder verschwinden, danach bleibt es so. Fotos mit Ort behalten ihre
+  gespeicherte Region bis zur Verfeinerung oder „Analyse neu aufbauen“. Strittige Linien haben keinen Saum: Bis etwa
+  70 m neben der Linie entscheidet die Mitte des Feldes, auf welcher Seite ein Foto liegt (die Linien der Karte sind
+  selbst auf etwa 330 m vereinfacht).
 - Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
   gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
   startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der

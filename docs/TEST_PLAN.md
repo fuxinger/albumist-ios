@@ -82,6 +82,7 @@ So wird es heute durchgesetzt:
 | Analyse pausiert und setzt fort, inkrementell, nur ein Jahr („Albumist arbeitet mit“) | `PipelineTests` |
 | Offline-Karte: Grenzregionen, Inseln, Meer | `OfflineWorldMapTests` |
 | Drosselung, Backoff, Cache, Verfeinerung der Ortsbestimmung | `PlaceResolutionTests` |
+| Eine Antwort der Offline-Karte je 100-m-Feld, von der Mitte des Feldes: dieselbe Region im zweiten Lauf und in jeder Reihenfolge, die Mitte liegt in ihrem Feld (Z229) | `PlaceCellTests`, `GeoCellCenterTests`, Seed 175182 in `RandomLibraryTests.regressions` |
 | Suche, Statusberechnung, Empfehlungen | `ProposalAndSearchTests`, `StatusAndDecisionTests` |
 | Migrationen, Massendaten | `StoreTests` |
 

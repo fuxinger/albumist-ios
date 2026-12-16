@@ -7,8 +7,9 @@ import AlbumistTestSupport
 ///
 /// Seed 175182 of the random libraries: the map's answer was kept per 100 m cell, from the photo looked up first. In the
 /// first run that was a photo sure of its region; the next run, for the same photos still waiting for their towns, looked
-/// up the cell's photo nearest the middle of its online cell first, which lies within the border margin. 45 photos of a
-/// trip lost their region, the trip was named after its country, and the album of the two trips to that region was gone.
+/// up first the photo nearest the middle of the photos in its online cell, which lies within the border margin. 45 photos
+/// of a trip lost their region, the trip was named after its country, and the album of the two trips to that region was
+/// gone.
 @Suite("Place resolution: one map answer per cell (Z229)")
 struct PlaceCellTests {
     /// The latitude step of the 100 m cells (`GeoCell`) and the cell the photos lie in.
@@ -101,6 +102,76 @@ struct PlaceCellTests {
         let one = await forward.places.mapValues(\.components), other = await backward.places.mapValues(\.components)
         #expect(one.count == 3)
         #expect(one == other, "in order \(one.mapValues { $0.administrativeArea ?? "none" }), reversed \(other.mapValues { $0.administrativeArea ?? "none" })")
+    }
+
+    /// The rule itself: the middle of the cell decides. The test cell's middle lies in the border margin, so none of its
+    /// photos gets a region from the map, not even the one sure of it on its own; a cell wholly south of the margin keeps
+    /// „Südregion“ in both runs and in either order (Fable round 1, K1).
+    @Test func theMiddleOfTheCellDecides() async throws {
+        let map = try Self.map()
+        let regions = { (places: [AssetID: ResolvedPlace]) in places.mapValues { $0.components.administrativeArea ?? "none" } }
+        let inTheMargin = ResultCollector()
+        _ = try await service(map).resolve(Self.photos) { await inTheMargin.add($0) }
+        let marginPlaces = await inTheMargin.places
+        #expect(marginPlaces.count == 3 && Set(regions(marginPlaces).values) == ["none"])
+
+        let south = [Self.photo("south-1", at: -1.9), Self.photo("south-2", at: -1.5), Self.photo("south-3", at: -1.1)]
+        #expect(Set(south.map { GeoCell($0.coordinate, sizeMeters: 100) }).count == 1)
+        #expect(south.allSatisfy { map.lookup($0.coordinate).regionIsCertain })
+        let cache = MemoryPlaceCache()
+        let first = ResultCollector(), backward = ResultCollector()
+        _ = try await service(map, cache: cache).resolve(south) { await first.add($0) }
+        _ = try await service(map).resolve(south.reversed()) { await backward.add($0) }
+        let stored = await first.places
+        let again = south.map { photo in
+            PlaceResolutionService.Request(assetID: photo.assetID, coordinate: photo.coordinate, priority: photo.priority,
+                                           hasTown: false, hasCountry: stored[photo.assetID] != nil)
+        }
+        let second = ResultCollector()
+        _ = try await service(map, cache: cache).resolve(again) { await second.add($0) }
+        let afterSecond = stored.merging(await second.places) { $1 }
+        let reversed = await backward.places
+        let southRegion = Dictionary(uniqueKeysWithValues: south.map { ($0.assetID, "Südregion") })
+        #expect(regions(stored) == southRegion)
+        #expect(regions(afterSecond) == southRegion)
+        #expect(regions(reversed) == southRegion)
+    }
+}
+
+/// The middle of a cell lies in that cell, at most half its diagonal from every point of it, also at the poles, at the
+/// date line and at zero, so every photo of a cell gets the map's answer for a point of its own cell (Z229, Fable round
+/// 1, M1).
+@Suite("Map cells: the middle of a cell lies in it")
+struct GeoCellCenterTests {
+    /// Fixed edge points, exact multiples of both steps, and a fixed pseudo-random sample of the whole globe.
+    static func points(sizeMeters: Double) -> [GeoCoordinate] {
+        let latStep = sizeMeters / GeoMath.metersPerDegreeLatitude
+        let latitudes = [-90, -89.999_5, -45.123_456, -1e-9, 0, 1e-9, 11, 47.376_9, 89.999_5, 90, 37 * latStep, -37 * latStep]
+        let longitudes = [-180, -179.999_99, -1e-9, 0, 1e-9, 8.541_7, 179.999_99, 180]
+        var points = latitudes.flatMap { latitude in longitudes.map { GeoCoordinate(latitude: latitude, longitude: $0) } }
+        for band in [-80_000, -3, 0, 2, 52_000] where abs(Double(band) * latStep) < 90 {
+            let bandLat = (Double(band) + 0.5) * latStep
+            let lonStep = latStep / max(cos(bandLat * .pi / 180), 0.01)
+            for step in [-7, -1, 0, 1, 7] {
+                points.append(GeoCoordinate(latitude: Double(band) * latStep, longitude: Double(step) * lonStep))
+            }
+        }
+        var state: UInt64 = 175_182
+        func next() -> Double {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(state >> 11) / Double(UInt64(1) << 53)
+        }
+        for _ in 0..<2_000 { points.append(GeoCoordinate(latitude: next() * 180 - 90, longitude: next() * 360 - 180)) }
+        return points
+    }
+
+    @Test(arguments: [100.0, 5_000.0])
+    func theMiddleLiesInItsCell(sizeMeters: Double) {
+        for point in Self.points(sizeMeters: sizeMeters) {
+            let cell = GeoCell(point, sizeMeters: sizeMeters)
+            #expect(GeoCell(cell.center, sizeMeters: sizeMeters) == cell, "\(point.latitude), \(point.longitude)")
+            #expect(GeoMath.distance(point, cell.center) <= 0.71 * sizeMeters, "\(point.latitude), \(point.longitude)")
+        }
     }
 }
 

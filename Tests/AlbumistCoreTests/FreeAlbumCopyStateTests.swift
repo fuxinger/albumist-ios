@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 @testable import AlbumistCore
 
 /// BEFUNDE Z210 and Z212: the diagnostic report says how each stored copy of the free-album count read (the app's
@@ -100,6 +101,32 @@ struct FreeAlbumCopyStateTests {
             #expect(Self.text(counted, settings: state, keychain: .fine) == "free albums used 4 of 10" + words, "\(state)")
         }
         #expect(StoredCopies(settings: .unreadable, keychain: .notAccessible).description == "settings unreadable, keychain not accessible")
+    }
+
+    /// The free films' count gets the same words from its copies (second check of Z212, M3): a copy that could not be
+    /// read, or not yet, makes its number "not checkable" too, never a number assumed for it; bytes that are no count
+    /// are damaged as well.
+    @Test func theFilmsCountGetsTheSameWords() {
+        #expect(StoredCopies(settings: .missing, keychain: .noCopy).words().isEmpty)
+        #expect(StoredCopies(settings: .fine, keychain: .fine).words().isEmpty)
+        for state in [StoredCopyState.notAccessible, .laterVersion, .notReadYet] {
+            #expect(StoredCopies(settings: .missing, keychain: state).words() == " (not checkable)", "\(state)")
+        }
+        #expect(StoredCopies(settings: .unreadable, keychain: .fine).words() == " (stored count damaged) (not checkable)")
+        #expect(StoredCopies(settings: .fine, keychain: .fine).words(countLooksDamaged: true) == " (stored count damaged)")
+        #expect(FreeFilmLedger.read(Data("[]".utf8)).state() == .unreadable)
+        #expect(FreeFilmLedger.read(Data(#"{"version":99,"slots":[]}"#.utf8)).state() == .laterVersion)
+    }
+
+    /// Z210 (2): the diagnosis report waits a while for the keychain copies before it writes the purchase line, so a
+    /// report made right after launch says how they read (read as source: the app builds only on a Mac).
+    @Test func theReportWaitsForTheKeychainCopies() throws {
+        let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
+        let report = AppSource.code(try #require(AppSource.body(of: "func diagnosticReport(device: String, system: String) async -> String",
+                                                                 in: model)))
+        let wait = try #require(report.range(of: "await Purchases.shared.copiesRead(within: .seconds(5))"))
+        let line = try #require(report.range(of: "lines.append(Purchases.shared.diagnosticLine)"))
+        #expect(wait.upperBound <= line.lowerBound)
     }
 
     /// The settings copy of versions before the count was one value: the three keys carried over, damaged or not, and

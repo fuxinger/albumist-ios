@@ -61,6 +61,16 @@ public struct StoredCopies: Hashable, Sendable {
 
     /// For the report, for example "settings ok, keychain missing".
     public var description: String { "settings \(settings.rawValue), keychain \(keychain.rawValue)" }
+
+    /// The report's words after a count read from these copies: " (stored count damaged)" when one of them, as read,
+    /// holds what the app never writes, or the count put together from them does (`countLooksDamaged`); " (not
+    /// checkable)" when one could not be read, or not yet, so the count may lack what that copy holds. Empty when
+    /// neither applies. The same words for the free albums and the free films.
+    public func words(countLooksDamaged: Bool = false) -> String {
+        let damaged = countLooksDamaged || settings.isDamaged || keychain.isDamaged
+        let unchecked = settings.leavesTheCountUnchecked || keychain.leavesTheCountUnchecked
+        return (damaged ? " (stored count damaged)" : "") + (unchecked ? " (not checkable)" : "")
+    }
 }
 
 extension FreeAlbumLedger {
@@ -77,8 +87,6 @@ extension FreeAlbumLedger {
     /// be read, or not yet, so the number may lack what that copy holds. Numbers and states only. The number is the one
     /// the app counts with (`used`): what the report says changes no count.
     public func diagnosticText(limit: Int, copies: StoredCopies) -> String {
-        let damaged = looksDamaged || copies.settings.isDamaged || copies.keychain.isDamaged
-        let unchecked = copies.settings.leavesTheCountUnchecked || copies.keychain.leavesTheCountUnchecked
-        return "free albums used \(used) of \(limit)" + (damaged ? " (stored count damaged)" : "") + (unchecked ? " (not checkable)" : "")
+        "free albums used \(used) of \(limit)" + copies.words(countLooksDamaged: looksDamaged)
     }
 }

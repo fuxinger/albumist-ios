@@ -41,9 +41,10 @@ struct PurchasesReportCopiesTests {
                             merge: { $0.merged(with: $1) })
     }
 
-    /// The report's line once both keychain copies were read.
+    /// The report's line once both keychain copies were read. The limit only matters when a test fails: a stand-in
+    /// answers at once, and a busy Mac must not turn a slow answer into "not read yet".
     func line(_ purchases: Purchases) async -> String {
-        await purchases.copiesRead(within: .seconds(5))
+        await purchases.copiesRead(within: .seconds(30))
         return purchases.diagnosticLine
     }
 
@@ -58,6 +59,20 @@ struct PurchasesReportCopiesTests {
             #expect(!line.contains("(not checkable)"), "\(keychain)")
             #expect(line.hasSuffix("stored copies as read: albums settings damaged, keychain \(keychain); films settings missing, keychain none"))
         }
+    }
+
+    /// Z212: a damaged keychain copy is named, as read, also when the settings copy repaired the count in the merge.
+    @Test func aDamagedKeychainCopyIsNamed() async throws {
+        let settings = defaults()
+        settings.set(try JSONEncoder().encode(FreeAlbumLedger(startingWithUsed: 3)), forKey: Self.ledgerKey)
+        let damaged = FreeAlbumLedger(legacyUsed: -3)
+        #expect(damaged.looksDamaged)
+        let purchases = Purchases(defaults: settings, keychain: keychain(answering: .readable(damaged)))
+        let line = await line(purchases)
+        #expect(line.contains("free albums used 3 of \(Self.limit) (stored count damaged), "))
+        #expect(!line.contains("(not checkable)"))
+        #expect(line.contains("stored copies as read: albums settings ok, keychain damaged;"))
+        #expect(purchases.albumsUsed == 3)
     }
 
     /// Valid counts are never named, also past the free albums (H5 case 6): the same count in both copies.
@@ -106,13 +121,20 @@ struct PurchasesReportCopiesTests {
         await keychain.drained()
     }
 
-    /// The free films' copies are named the same way: here a keychain copy not handed out.
+    /// The free films' copies are named the same way, with the same words after their number: a keychain copy not
+    /// handed out makes it "not checkable", bytes in the settings that are no count make it damaged and not checkable.
     @Test func theFilmsCopiesAreNamedToo() async {
         let films = FilmKeychain.Copy(queue: DispatchQueue(label: "albumist.tests.reportCopies.films"), read: { .inaccessible },
                                       write: { _ in }, merge: { $0.merged(with: $1) })
-        let purchases = Purchases(defaults: defaults(), filmKeychain: films, deviceMark: { "here" })
-        let line = await line(purchases)
-        #expect(line.hasSuffix("; films settings missing, keychain not accessible"))
+        let locked = await line(Purchases(defaults: defaults(), filmKeychain: films, deviceMark: { "here" }))
+        #expect(locked.contains("free films used here 0 of \(FreeFilmLedger.limit) (not checkable) (slots 0, device mark read), "))
+        #expect(locked.hasSuffix("; films settings missing, keychain not accessible"))
+
+        let settings = defaults()
+        settings.set(Data("[]".utf8), forKey: "purchases.films")
+        let garbled = await line(Purchases(defaults: settings))
+        #expect(garbled.contains("free films used here 0 of \(FreeFilmLedger.limit) (stored count damaged) (not checkable) (slots 0, "))
+        #expect(garbled.hasSuffix("; films settings unreadable, keychain none"))
     }
 
     /// The settings copy of versions before the count was one value (three keys) is read as a copy too: fine, or

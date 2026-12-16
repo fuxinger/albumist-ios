@@ -528,9 +528,9 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   „missing“, „not accessible“ (der Schlüsselbund gab den Eintrag nicht heraus, etwa vor der ersten Entsperrung),
   „later version“, „unreadable“, „damaged“, „not read yet“ und „none“ (keine Kopie im Schlüsselbund, etwa in
   Bedienungstests). Eine beschädigte Kopie nennt er auch, wenn die andere die Zahl schon richtig gestellt hat.
-  Konnte eine Kopie nicht oder noch nicht gelesen werden, steht hinter den Gratis-Alben „not checkable“: Der Zahl
-  kann fehlen, was nur diese Kopie weiß. Auf den Schlüsselbund wartet der Bericht höchstens 5 Sekunden, danach sagt
-  er „not read yet“ und nimmt nie einen Zustand an. Die Zustände gelten für den Start der App: Eine beschädigte
+  Konnte eine Kopie nicht oder noch nicht gelesen werden, steht hinter der Zahl ihres Zählers „not checkable“: Der
+  Zahl kann fehlen, was nur diese Kopie weiß. Auf den Schlüsselbund wartet der Bericht höchstens 5 Sekunden, danach
+  sagt er „not read yet“ und nimmt nie einen Zustand an. Die Zustände gelten für den Start der App: Eine beschädigte
   Kopie, die die App danach neu schreibt, nennt er bis zum nächsten Start weiter. Ein Schlüssel `legacyUsed`, der
   nicht zum älteren Gesamtwert passt, gilt nur im Bericht als beschädigt (Z212). Zahlen, Tore und Schreiben hängen
   von alledem nicht ab.

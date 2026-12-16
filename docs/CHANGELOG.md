@@ -557,9 +557,9 @@
 - 16.12. Diagnosebericht zu den Gratis-Zählern (Z210, Z212): Er nennt für die Gratis-Alben und die Gratis-Filme, wie
   die Kopie in der App und die im Schlüsselbund beim Lesen aussahen, jede für sich. Eine beschädigte Kopie heißt
   beschädigt, auch wenn die andere die Zahl gerettet hat; ein Schlüsselbund, der den Eintrag nicht herausgibt, ein
-  Eintrag einer späteren Version und unlesbare Daten sind unterscheidbar, und die Zahl der Gratis-Alben heißt dann
-  „not checkable“. Der Bericht wartet bis zu 5 Sekunden auf den Schlüsselbund. Bis 15.12. sagte er nur, ob sich die
-  Kopien in der App speichern lassen, sah die Kopie im Schlüsselbund nicht und nannte einen Schaden nur, wenn er das
+  Eintrag einer späteren Version und unlesbare Daten sind unterscheidbar, und die Zahl des Zählers heißt dann „not
+  checkable“. Der Bericht wartet bis zu 5 Sekunden auf den Schlüsselbund. Bisher sagte er nur, ob sich die Kopien in
+  der App speichern lassen, sah die Kopie im Schlüsselbund nicht und nannte einen Schaden nur, wenn er das
   Zusammenlegen der beiden Kopien überstand. Gezählt wird wie bisher.
 - 15.12. Wiederkehrende Urlaube bleiben Reisen (Z207, Entscheidung Fuchs E30-53 „Nie ausblenden, nachfragen“): Kam
   jemand, der zu Hause selten fotografiert, binnen eines Jahres viermal oder öfter an denselben Urlaubsort, galt der Ort

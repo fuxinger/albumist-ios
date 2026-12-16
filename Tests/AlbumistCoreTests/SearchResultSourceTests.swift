@@ -20,10 +20,15 @@ struct SearchResultSourceTests {
                       ".accessibilityLabel(Text(AssetThumbnail.spokenDate(hit?.asset.creationDate, facts: hit)))"),
                      ("App/Albumist/Views/AlbumsView.swift", ["private func tile("],
                       ".accessibilityLabel(Text(AssetThumbnail.spokenDate(model.creationDates[photo], facts: model.factsByID[photo])))")]
+        // Then where it was taken, as the cell's value, read right after the name (A144, D-67).
+        let places = ["App/Albumist/Views/SearchView.swift": ".accessibilityValue(Text(verbatim: PhotoSpeech.place(of: hit) ?? \"\"))",
+                      "App/Albumist/Views/AlbumsView.swift":
+                        ".accessibilityValue(Text(verbatim: PhotoSpeech.place(of: model.factsByID[photo]) ?? \"\"))"]
         for (path, place, label) in cells {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             let cell = try #require(AppSource.body(of: place, in: code), "\(path): no photo cell")
             #expect(cell.contains(label), "\(path): \(cell)")
+            #expect(cell.contains(places[path] ?? "-"), "\(path): no place after the date: \(cell)")
             #expect(!code.contains("creationDate?.formatted(") && !code.contains("creationDates[photo]?.formatted("),
                     "\(path): a photo cell tells the iPhone's clock")
         }

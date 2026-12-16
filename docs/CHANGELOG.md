@@ -551,7 +551,9 @@
   Films bleiben bei „Intelligente Umkehr“ in ihren Farben. Bei größter Schrift bleibt das Abzeichen der großen Reise
   in seinem Grund, Knöpfe trennen keine Wörter mehr, die Atlas-Zahl setzt ihr Wort darunter, „Alben“ beginnt seine
   Zeilen links. Die Sortier-Schau schreibt Albumname und Zahl auf dem iPhone SE in Textgröße (vorher 10 und 8 pt).
-  Voice Control kennt „Abspielen“ und „Reise abspielen“, VoiceOver hört in der Vorschau des Teilen-Bilds die Zahlen.
+  Voice Control kennt „Abspielen“ und „Reise abspielen“, VoiceOver hört in der Vorschau des Teilen-Bilds die Zahlen
+  und bei jedem Foto in „Unsortiert“, in Vorschlägen, Alben und Suchergebnissen nach Datum und Uhrzeit auch den
+  Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
 - 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal

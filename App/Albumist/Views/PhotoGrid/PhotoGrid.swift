@@ -167,6 +167,8 @@ struct PhotoGrid: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .accessibilityLabel(Text(Self.spokenDate(entry)))
+        // Where it was taken, read right after the date (A144, D-67); never a guessed place.
+        .accessibilityValue(Text(verbatim: entry.place ?? ""))
         .accessibilityAddTraits(selecting && isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
         // The pinch without two fingers: VoiceOver's zoom, and the actions for Switch Control,

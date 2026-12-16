@@ -61,11 +61,13 @@ struct PhotoGridSourceTests {
         // shown: it builds its pages in a window ("11 von 3.000", iPhone, Build 41, 26.11.2026).
         let open = Self.squeezed(try Self.body(["struct LibraryView", "private func open("], in: Self.library))
         #expect(open.contains("viewing=PhotoViewer.Start(id:id,ids:PhotoGridSection.ids(of:days.sections))"), "\(open)")
-        // A suggestion's days with each photo's time on its own clock, made again only when they
-        // change, or what the times are read from (its facts, the iPhone's clock; review L12).
+        // A suggestion's days with each photo's time on its own clock and the place VoiceOver says
+        // after it (A144, D-67), made again only when they change, or what they are read from (its
+        // facts, the iPhone's clock; review L12).
         let sections = Self.squeezed(try Self.body(["struct ProposalPhotosView", "private var sections:"], in: Self.suggestions))
         #expect(sections.contains("grid.sections(for:days,facts:model.factsVersion,zone:.current)"), "\(sections)")
-        #expect(sections.contains("PhotoGridSection.sections(days){facts[$0]?.wallClock(or:.current)}"), "\(sections)")
+        #expect(sections.contains("PhotoGridSection.sections(days,wallClock:{facts[$0]?.wallClock(or:.current)},"
+                                  + "place:{PhotoSpeech.place(of:facts[$0])})"), "\(sections)")
         let cache = Self.squeezed(try Self.body(["final class PhotoGridSectionsCache", "func sections("], in: Self.grid))
         #expect(cache.contains("if!isMade||!Self.same(days,self.days)||facts!=self.facts||zone!=self.zone{"), "\(cache)")
     }
@@ -130,6 +132,7 @@ struct PhotoGridSourceTests {
         }
         for modifier in [".matchedTransitionSource(id: id, in: zoom)", ".buttonStyle(.plain)", ".disabled(disabled)",
                          ".accessibilityLabel(Text(Self.spokenDate(entry)))",
+                         ".accessibilityValue(Text(verbatim: entry.place ?? \"\"))",
                          ".accessibilityAddTraits(selecting && isSelected ? .isSelected : [])",
                          ".accessibilityIdentifier(identifier)"] {
             #expect(cell.contains(modifier), "\(modifier)")

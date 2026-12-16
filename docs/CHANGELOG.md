@@ -576,6 +576,16 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Startseite: Die Zeile der Analyse sagt nur noch etwas, wenn sie etwas Eigenes zu sagen hat (Design-Prüfung
+  A144, D-19). Drei Prüfer sahen auf der Startseite „Noch nicht gezählt · Die Zahl kommt, sobald die Analyse
+  weiterläuft.“ direkt über „Analyse aktuell“ mit Häkchen: zwei Antworten auf eine Frage. Jetzt sagt die Zeile „fertig“
+  nur, wenn die Analyse durch ist, dieselbe Tatsache, die auch die Zahl darüber liest; ohne Foto gibt es keine Zeile.
+  Unter der Karte einer leeren Mediathek („Noch keine Fotos … Neue Fotos erkennt Albumist von selbst.“) steht deshalb
+  nicht mehr „Analyse aktuell · Gerade eben geprüft“, das dasselbe noch einmal sagte. Eine Analyse, die mittendrin
+  aufgehört hat („58 von 246 Fotos analysiert · Den Rest holt Albumist später nach“), zeigt die Sanduhr statt des
+  Häkchens. Die Bildtests der Bildschirme zeigen die Startseite jetzt so, wie ein iPhone sie nach der ersten Analyse hat,
+  und ohne die Karte „Demo“, die es nur im Simulator gibt. Testlücke geschlossen: Kein Test legte die Zahl und die
+  Zeile der Analyse nebeneinander; `CountAndAnalysisLineTests` prüft beide über alle Zustände der Analyse auf Linux.
 - 16.12. „Deine Reisen“ und die anderen Vorschlagslisten im Auswahlmodus: Unter jedem Bild stand ein leerer Streifen,
   wo der Knopf der Karte unsichtbar seinen Platz behielt (Fuchs' iPhone, Z237: „die grauen Abstände unter den Bildern
   sind zu groß wenn ich rechts oben auf auswählen klicke“). Jetzt sagt dieser Platz „Auswählen“ oder „✓ Ausgewählt“;

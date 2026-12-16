@@ -8,18 +8,27 @@ extension UITestScreens {
     @MainActor
     enum Analysis {
         /// The start page's line once nothing runs (`analysis.summary`: "Alle N Fotos analysiert",
-        /// "Analyse aktuell", "58 von 246 Fotos analysiert" or "Analyse fertig"), or right after
-        /// a long run ("Analyse fertig", "N Vorschläge warten auf dich.", `analysis.finished`).
-        /// Each opens the sheet "Analyse".
+        /// "58 von 246 Fotos analysiert" or "Analyse fertig"), or right after a long run ("Analyse
+        /// fertig", "N Vorschläge warten auf dich.", `analysis.finished`). Each opens the sheet
+        /// "Analyse". No line without a photo since D-19 (design panel A144): the card for an empty
+        /// library says it, where "Analyse aktuell" said it once more below it.
         static func line(_ app: XCUIApplication) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier IN %@", ["analysis.summary", "analysis.finished"])).firstMatch
         }
 
         /// Nothing runs and nothing waits: no "Pause", and the start page shows its line (a run
-        /// that waits for the device or for Photos shows its card instead). The Pause button
-        /// first: one query while the analysis runs.
+        /// that waits for the device or for Photos shows its card instead), or the card for an
+        /// empty library, which has no line below it since D-19 and shows only once the analysis
+        /// went through (`EmptyLibraryState.evaluate`). The Pause button first: one query while
+        /// the analysis runs; the card only when there is no line.
         static func isIdle(_ app: XCUIApplication) -> Bool {
-            !app.buttons["Pause"].exists && line(app).exists
+            !app.buttons["Pause"].exists && (line(app).exists || emptyLibraryCard(app).exists)
+        }
+
+        /// The card for an empty library or one with nothing to suggest (`EmptyLibraryCard`,
+        /// `overview.libraryHint`).
+        static func emptyLibraryCard(_ app: XCUIApplication) -> XCUIElement {
+            app.descendants(matching: .any)["overview.libraryHint"]
         }
 
         /// Opens the sheet "Analyse" from the start page's line; true once its "Fertig" shows, by its
@@ -100,7 +109,7 @@ extension UITestScreens {
         }
 
         /// The sheet's headline: "Alle N Fotos analysiert", "N von M Fotos analysiert" or
-        /// "Analyse aktuell" (the line on the page is a button, never a text).
+        /// "Analyse aktuell" (no photo; the line on the page is a button, never a text).
         static func headline(_ app: XCUIApplication) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@ OR label == %@", "Fotos analysiert", "Analyse aktuell")).firstMatch
         }
@@ -127,8 +136,8 @@ extension UITestScreens {
         private static func number(_ text: Substring) -> Int { Int(text.filter(\.isNumber)) ?? 0 }
 
         /// The counts once nothing runs, or nil when the page shows no line within `wait` (or it
-        /// went while it was read: a run started). "Alle N Fotos analysiert" and "Analyse
-        /// aktuell" are read from the line (nothing follows later then); "58 von 246 Fotos
+        /// went while it was read: a run started; none without a photo, D-19). "Alle N Fotos
+        /// analysiert" is read from the line (nothing follows later then); "58 von 246 Fotos
         /// analysiert" and "Analyse fertig" (something follows later, or a run that just
         /// finished) from the sheet "Analyse", which also says how many photos could not be
         /// read; it is opened and closed again. A line or a sheet that cannot be read is
@@ -147,9 +156,6 @@ extension UITestScreens {
             if let m = lineLabel.firstMatch(of: #/^Alle ([0-9.]+) Fotos analysiert/#) {
                 let photos = number(m.1)
                 return Counts(label: lineLabel, analyzed: photos, photos: photos, unreadable: 0, loads: lineLoads)
-            }
-            if lineLabel.hasPrefix("Analyse aktuell") {
-                return Counts(label: lineLabel, analyzed: 0, photos: 0, unreadable: 0, loads: lineLoads)
             }
             // "58 von 246 Fotos analysiert" or "Analyse fertig": the sheet says how far, and what
             // could not be read.

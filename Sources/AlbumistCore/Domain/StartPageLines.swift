@@ -44,10 +44,17 @@ public enum FinishNotice: Equatable, Sendable {
 }
 
 /// The analysis line of the ring card when no analysis runs (overview draft B, 19.11.): one
-/// line with a check mark, the details in the sheet "Analyse".
+/// line, the details in the sheet "Analyse".
+///
+/// One statement per state (design panel A144, D-19): "Noch nicht gezählt · Die Zahl kommt,
+/// sobald die Analyse weiterläuft." stood right above "Analyse aktuell" with its check mark, and
+/// three of the panel's readers saw two answers to one question. So the line says done only
+/// once the analysis went through (`wentThrough`, the fact the count card reads,
+/// `SortedCountCard.Input.wentThrough`), and there is no line without a photo: before the
+/// analysis counted one, the count card above says what comes; once it went through, the card
+/// for an empty library says it ("Noch keine Fotos … Neue Fotos erkennt Albumist von selbst."),
+/// where "Analyse aktuell · Gerade eben geprüft" said the same once more below it.
 public enum AnalysisDoneLine: Equatable, Sendable {
-    /// No photo to analyse: "Analyse aktuell".
-    case upToDate
     /// "Alle 14.381 Fotos analysiert".
     case all(photos: Int)
     /// The analysis ended part way (cut off, or photos it could not read yet): "58 von 246 Fotos
@@ -59,9 +66,14 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     /// the sheet.
     case restLater
 
-    public static func make(photos: Int, analyzed: Int, later: Int) -> AnalysisDoneLine {
-        if photos == 0 { return .upToDate }
+    /// Nil when the line has nothing of its own to say: no photo, or every photo looked at while
+    /// the analysis has not gone through (it goes on by itself, and the count card says the
+    /// count comes with it: no "Alle 246 Fotos analysiert" with a check mark under "Noch nicht
+    /// gezählt").
+    public static func make(photos: Int, analyzed: Int, later: Int, wentThrough: Bool) -> AnalysisDoneLine? {
+        if photos == 0 { return nil }
         if analyzed < photos { return .partly(analyzed: analyzed, photos: photos) }
+        guard wentThrough else { return nil }
         return later == 0 ? .all(photos: photos) : .restLater
     }
 
@@ -70,7 +82,17 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     public var restFollows: Bool {
         switch self {
         case .partly, .restLater: true
-        case .upToDate, .all: false
+        case .all: false
+        }
+    }
+
+    /// The analysis is done: the line's check mark. A line that stopped part way waits for the
+    /// rest, as the count card's hourglass does, and never shows the sign of done beside "58 von
+    /// 246" (D-19).
+    public var isDone: Bool {
+        switch self {
+        case .all, .restLater: true
+        case .partly: false
         }
     }
 }

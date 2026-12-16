@@ -9,8 +9,8 @@ import XCTest
 ///   opens it, its action ("Anlegen", "Ergänzen …", "Benennen …", "Ansehen …") is a real button
 ///   after the body, named with the album for VoiceOver („Kyoto, Oktober 2024“ anlegen).
 /// - The analysis (`Analysis`): once nothing runs, the start page's line "Alle N Fotos
-///   analysiert", "Analyse aktuell", "58 von 246 Fotos analysiert" (cut off part way) or
-///   "Analyse fertig" (something follows later) (`analysis.summary`), right after a long run
+///   analysiert", "58 von 246 Fotos analysiert" (cut off part way) or "Analyse fertig"
+///   (something follows later) (`analysis.summary`; none without a photo, D-19), right after a long run
 ///   "Analyse fertig" with the suggestions waiting (`analysis.finished`). Either opens the sheet
 ///   "Analyse" with the count, the photos that could not be read and "Neu prüfen" (which closes
 ///   the sheet).

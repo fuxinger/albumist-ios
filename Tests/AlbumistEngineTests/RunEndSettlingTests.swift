@@ -211,7 +211,8 @@ struct RunEndSettlingTests {
 
         // The sorted count and the empty library read the analysis as running until then
         // (`OverviewNumbersTests.theOverviewShowsTheCardDecidedHere`: both alike).
-        let made = AppSource.calls(of: "SortedCountCard.make(", in: overview)
+        // The card's facts, in one place for the card and the analysis line below it (D-19).
+        let made = AppSource.calls(of: "SortedCountCard.Input(", in: overview)
         #expect(OverviewNumbersTests.labelled(made.first ?? "")["analysisRunning"] == "model.analysisRunsOrSettles")
         let notice = try code("private var finishNotice: FinishNotice?", in: overview, file: "OverviewView.swift")
         #expect(notice.contains("!model.analysisCardHeld"), "\"Bescheid sagen\" stays on a run that has ended")

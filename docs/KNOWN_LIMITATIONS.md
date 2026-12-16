@@ -177,8 +177,11 @@
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
-  öfter?“, wenn die Ankünfte über mindestens vier Wochen verteilt sind (die vier Wochen fallen mit Befund Z232 weg,
-  E30-58). „Ja“ nimmt die Aufenthalte dort aus den Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
+  öfter?“, auch wenn die Ankünfte nur Tage auseinanderliegen (Befund Z232, Fuchs 15.12.2026, E30-58: „28-Tage-Grenze
+  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Noch nicht erfüllt (Befund Z266): Hängt eine
+  Reise ohne Foto zu Hause dazwischen an eine andere an („Japan & Spanien“), zählt sie für die Rückfrage nur am Ort
+  mit den meisten Tagen, die Ankunft am anderen nicht. „Ja“ nimmt die Aufenthalte dort aus den
+  Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:
   Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
   `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
@@ -231,8 +234,8 @@
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album.
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
-  für einen einzelnen Besuch gilt: Besuche mit weniger als 10 Fotos, und Tagesausflüge, solange sie aus sind, stehen in
-  keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
+  für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
+  sie aus sind, stehen in keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
   Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
   keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
   das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).

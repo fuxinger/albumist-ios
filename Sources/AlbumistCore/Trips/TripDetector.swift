@@ -967,8 +967,8 @@ extension HabitualArea {
     /// others. The photos cannot tell such holidays from a weekly commute of under a year, or from the
     /// stays at a new home while the user is back at the old one after a move: where the place the
     /// user came back to wins the comparison, those are trips too (E30-72), and Albumist asks about
-    /// the place from the fourth arrival within a year on, spread over four weeks or more
-    /// (`RecurringPlaces`; docs/KNOWN_LIMITATIONS.md).
+    /// the place from the fourth arrival within a year on (`RecurringPlaces`, E30-58;
+    /// docs/KNOWN_LIMITATIONS.md).
     private func visitsAway(_ visits: [Sojourn]) -> [Sojourn] {
         guard !visits.isEmpty else { return [] }
         let answeredTrips = answeredTripClusters(), main = mostPresentPlace()

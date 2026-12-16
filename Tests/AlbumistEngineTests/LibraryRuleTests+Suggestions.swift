@@ -8,7 +8,7 @@ import AlbumistTestSupport
 extension LibraryRuleTests {
     // MARK: F1 every trip has an album
 
-    /// Every trip the analysis found that is big enough for an album (`TripSettings.minPhotos`; day trips only when they
+    /// Every trip the analysis found that is big enough for an album (`TripSettings.minShots`; day trips only when they
     /// are on) is a suggestion of its own, open or turned down, or an album stands for it (`StandIn`: a routine visit in
     /// the album of its place) and holds all its photos with a place. Otherwise a trip goes without a word (F1, Z193).
     /// E30-69: three short visits a year to a place without a name are three trips; the app loses them today (Z251), the
@@ -17,7 +17,7 @@ extension LibraryRuleTests {
         let snapshot = result.snapshot
         let known = Dictionary((snapshot.proposals + snapshot.dismissed).map { ($0.id, $0) }) { first, _ in first }
         let settings = Analysis.settings.trips
-        for trip in result.trips.sorted(by: { $0.start < $1.start }) where trip.geotaggedAssetIDs.count >= settings.minPhotos {
+        for trip in result.trips.sorted(by: { $0.start < $1.start }) where trip.geotaggedAssetIDs.count >= settings.minShots {
             if (trip.kind == .dayTrip && !settings.includeDayTrips) || known[trip.id] != nil { continue }
             let members = Set(trip.geotaggedAssetIDs)
             let held = snapshot.standIns.filter { $0.dropped == trip.id }.reduce(into: Set<AssetID>()) { held, standIn in

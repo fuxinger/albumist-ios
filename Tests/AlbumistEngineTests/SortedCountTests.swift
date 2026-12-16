@@ -83,8 +83,9 @@ struct SortedCountTests {
                 visits += lib.daily(from: day, to: day, at: Self.parents.at, perDay: 6, hour: 14)
             }
             groups["Augsburg"] = visits
-            // One afternoon in Salzburg: six photos, a trip too small for an album.
-            groups["Salzburg"] = lib.daily(from: "2026-03-14", to: "2026-03-14", at: Self.salzburg.at, perDay: 6, hour: 13)
+            // One afternoon in Salzburg: four photos, too few for an album (a trip has one of its own from five shots,
+            // E30-58).
+            groups["Salzburg"] = lib.daily(from: "2026-03-14", to: "2026-03-14", at: Self.salzburg.at, perDay: 4, hour: 13)
         }
         if !empty {
             // Back from Lisbon after the last analysis: these photos arrive later.
@@ -174,7 +175,7 @@ struct SortedCountTests {
         for name in ["Neapel", "Paris"] {
             #expect(r.overall(w.ids(name)) == ["unorganized"], "\(name): \(r.overall(w.ids(name)))", sourceLocation: sourceLocation)
         }
-        // Home and a trip too small for an album are not counted.
+        // Home and photos too few for an album are not counted.
         #expect(r.overall(w.ids("home")) == ["outside"], sourceLocation: sourceLocation)
         #expect(r.overall(w.ids("Salzburg")) == ["outside"], sourceLocation: sourceLocation)
         #expect(r.progress.fully >= Self.build27Fully, "fully \(r.progress.fully)", sourceLocation: sourceLocation)

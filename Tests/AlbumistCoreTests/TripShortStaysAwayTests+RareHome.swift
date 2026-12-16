@@ -71,7 +71,8 @@ extension TripShortStaysAwayTests {
         let away = Set(starts.flatMap { $0..<($0 + length) } + (onTheWay + elsewhere).map(\.day))
         func at(_ day: Int, hour: Int) -> Date { Fixture.date("2024-01-01").addingTimeInterval(Double(day * 86_400 + hour * 3_600)) }
         var lib = LibraryBuilder()
-        let atHome = stride(from: 0, through: 365, by: 14).filter { !away.contains($0) }.map { lib.photo(at: at($0, hour: 10), Places.munich) }
+        let homeDays = stride(from: 0, through: 365, by: 14).filter { $0 >= next.homeFrom && !away.contains($0) }
+        let atHome = homeDays.map { lib.photo(at: at($0, hour: 10), Places.munich) }
         var onTrips = Set<AssetID>()
         for start in starts {
             for day in start..<(start + length) { for hour in 10..<18 { onTrips.insert(lib.photo(at: at(day, hour: hour), Places.paris)) } }
@@ -79,11 +80,15 @@ extension TripShortStaysAwayTests {
         for stop in onTheWay { for hour in 10..<13 { onTrips.insert(lib.photo(at: at(stop.day, hour: hour), stop.place)) } }
         for stop in elsewhere { for hour in 10..<13 { _ = lib.photo(at: at(stop.day, hour: hour), stop.place) } }
         let analysis = detector.analyse(in: lib.assets)
-        #expect(onTrips.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
-        #expect(Set(atHome).isSubset(of: analysis.atHome))
-        #expect(asked(analysis)["Paris"] != nil)
         let no = RecurringPlaceAnswers().answering(false, at: Places.paris, name: nil, date: Fixture.date("2024-12-31"))
-        #expect(onTrips.isSubset(of: Set(detector.analyse(in: lib.assets, places: no).trips.flatMap(\.geotaggedAssetIDs))))
+        withKnownIssue("Z277: a stop or a town next to the holiday place on two days is habitual itself") {
+            #expect(onTrips.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
+            #expect(Set(atHome).isSubset(of: analysis.atHome))
+            #expect(asked(analysis)["Paris"] != nil)
+            #expect(onTrips.isSubset(of: Set(detector.analyse(in: lib.assets, places: no).trips.flatMap(\.geotaggedAssetIDs))))
+        } when: {
+            next.isOpen
+        }
     }
 
     /// The world of Z228 over three years (Fable, round 1 on Z223, Befund Z275): Munich photographed in blocks of three
@@ -112,17 +117,27 @@ extension TripShortStaysAwayTests {
 /// holidays (home photographed every 14th day).
 enum NextToTheHolidays: String, CaseIterable, Sendable {
     case stopBefore, stopBeforeAndAfter, stopsAroundLongerHolidays, dayTripAfter, weekendsElsewhere, townNextToTheHolidayPlace
+    // Not yet (Fable, round 2; Befund Z277): two days at the stop or the town, a weekend in the same town before each
+    // of ten short holidays, two days at a stop before each holiday from the first days of the library on.
+    case twoDayStopsBeforeAndAfter, twoDayTownNextToTheHolidayPlace, weekendBeforeEach, twoDayStopsFromTheStartOfTheLibrary
 
     typealias Places = LifePatterns.Places
 
     var holidays: (count: Int, length: Int) {
         switch self {
-        case .stopBefore, .stopBeforeAndAfter: (6, 10)
+        case .stopBefore, .stopBeforeAndAfter, .twoDayStopsBeforeAndAfter: (6, 10)
         case .stopsAroundLongerHolidays: (6, 12)
-        case .dayTripAfter, .weekendsElsewhere: (8, 8)
-        case .townNextToTheHolidayPlace: (6, 8)
+        case .dayTripAfter, .weekendsElsewhere, .twoDayStopsFromTheStartOfTheLibrary: (8, 8)
+        case .townNextToTheHolidayPlace, .twoDayTownNextToTheHolidayPlace: (6, 8)
+        case .weekendBeforeEach: (10, 4)
         }
     }
+
+    var isOpen: Bool { Self.open.contains(self) }
+    static let open: Set<Self> = [.twoDayStopsBeforeAndAfter, .twoDayTownNextToTheHolidayPlace, .weekendBeforeEach, .twoDayStopsFromTheStartOfTheLibrary]
+
+    /// The first day with a photo at home: the library begins three days before the first holiday.
+    var homeFrom: Int { self == .twoDayStopsFromTheStartOfTheLibrary ? 7 : 0 }
 
     /// The days with three photos next to the holidays from `starts` on: on the way to or from them, or elsewhere.
     func days(around starts: [Int], length: Int) -> (onTheWay: [Stop], elsewhere: [Stop]) {
@@ -138,6 +153,11 @@ enum NextToTheHolidays: String, CaseIterable, Sendable {
             return ([], weekends.flatMap { first, place in (first..<(first + 3)).map { Stop(day: $0, place: place) } })
         case .townNextToTheHolidayPlace:
             return (starts.flatMap { [Stop(day: $0 - 1, place: nearParis), Stop(day: $0 + length, place: nearParis)] }, [])
+        case .twoDayStopsBeforeAndAfter, .twoDayTownNextToTheHolidayPlace:
+            let place = self == .twoDayStopsBeforeAndAfter ? innsbruck : nearParis
+            return (starts.flatMap { start in [-2, -1, length, length + 1].map { Stop(day: start + $0, place: place) } }, [])
+        case .weekendBeforeEach: return ([], starts.flatMap { start in (-6 ... -4).map { Stop(day: start + $0, place: Places.vienna) } })
+        case .twoDayStopsFromTheStartOfTheLibrary: return (starts.flatMap { [Stop(day: $0 - 2, place: innsbruck), Stop(day: $0 - 1, place: innsbruck)] }, [])
         }
     }
 

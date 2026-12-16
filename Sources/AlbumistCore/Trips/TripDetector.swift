@@ -1033,19 +1033,20 @@ extension HabitualArea {
     }
 
     /// The same other place before and after `stay`: the nearest habitual one on both sides as before Z223, otherwise
-    /// (`returned`) the place the user was at most in the year before the stay and in the year after it, farther than
-    /// the home radius from the stay's place, habitual then or not. A home with few photo days is not habitual around
-    /// many holidays at one place (Z223), a home photographed in a few blocks a year never is (Z228): the holidays
-    /// stayed habitual, without a trip and without a question (E30-53). Not the nearest photo day elsewhere: a stop on
-    /// the way, a day trip after coming home or a town next to the holiday place stood for home (Fable, Z223).
+    /// (`returned`) the place the user was at most in the year before the stay and in the year after it, habitual then
+    /// or not. A home with few photo days is not habitual around many holidays at one place (Z223), a home photographed
+    /// in a few blocks a year never is (Z228): the holidays stayed habitual, without a trip and without a question
+    /// (E30-53). Not the nearest photo day elsewhere: a stop on the way, a day trip after coming home or a town next to
+    /// the holiday place stood for home (Fable, round 1). Within the home radius of the stay's place, that place makes
+    /// the stay one at home: days at a second place 20 km from home are no trips (Fable, round 2).
     private func placeBeforeAndAfter(_ stay: Stay, at cluster: Int) -> (place: Int, returned: Bool)? {
         let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
         if let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: lower),
            before == nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: upper), before != cluster {
             return (before, false)
         }
-        guard let before = mostPresentPlace(from: lower, to: stay.start.addingTimeInterval(-1), farFrom: cluster),
-              before == mostPresentPlace(from: stay.end.addingTimeInterval(1), to: upper, farFrom: cluster) else { return nil }
+        guard let before = mostPresentPlace(from: lower, to: stay.start.addingTimeInterval(-1), besides: cluster),
+              before == mostPresentPlace(from: stay.end.addingTimeInterval(1), to: upper, besides: cluster) else { return nil }
         return (before, true)
     }
 
@@ -1063,13 +1064,12 @@ extension HabitualArea {
         return sides.allSatisfy { $0.0 >= $0.1 } && sides.contains { $0.0 > $0.1 }
     }
 
-    /// The place the user was at most from `lower` to `upper` (`Presence`, from the counting photo days) among the places
-    /// farther than the home radius from `cluster`; the lowest index on a tie.
-    private func mostPresentPlace(from lower: Date, to upper: Date, farFrom cluster: Int) -> Int? {
-        let places = Set(dayIndices(from: lower, to: upper).filter { days[$0].cluster >= 0 && counts[$0] }.map { days[$0].cluster })
-        return places.filter { GeoMath.distance(clusterCentroids[$0], clusterCentroids[cluster]) > homeRadius }
-            .map { ($0, presence(of: $0, from: lower, to: upper)) }
-            .max { ($0.1, -$0.0) < ($1.1, -$1.0) }?.0
+    /// The place other than `cluster` the user was at most from `lower` to `upper` (`Presence`, from the counting photo
+    /// days); the lowest index on a tie.
+    private func mostPresentPlace(from lower: Date, to upper: Date, besides cluster: Int) -> Int? {
+        let places = Set(dayIndices(from: lower, to: upper).filter { days[$0].cluster >= 0 && days[$0].cluster != cluster && counts[$0] }
+            .map { days[$0].cluster })
+        return places.map { ($0, presence(of: $0, from: lower, to: upper)) }.max { ($0.1, -$0.0) < ($1.1, -$1.0) }?.0
     }
 
     /// The place of the nearest photo day from index `start` on, in the direction of `step`, at a

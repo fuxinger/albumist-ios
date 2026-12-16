@@ -17,17 +17,24 @@ extension WorldMapUITests {
     func testWorldMapStartPageAsksForTheHome() {
         continueAfterFailure = true
         prepareLibrary(Self.asksHomeQuestion)
-        guard homeQuestionCard("light") != nil else { return }
+        guard let light = homeQuestionCard("light") else { return }
+        UITestScreens.Cards.reach(light, in: app)
         shot("hq1-light")
 
         launch(looks: Self.asksHomeQuestion + ["-AlbumistUITestDark"])
-        if homeQuestionCard("dark") != nil { shot("hq2-dark") }
+        if let dark = homeQuestionCard("dark") {
+            UITestScreens.Cards.reach(dark, in: app)
+            shot("hq2-dark")
+        }
 
-        // At the largest text "Stimmt" and "Ändern" stand one above the other; "Stimmt" sets the home.
+        // At the largest text the card is taller than the screen: its start, then its end, where "Stimmt" and "Ändern"
+        // stand one above the other (UI run 49920496536 showed only the end); "Stimmt" sets the home.
         launch(looks: Self.asksHomeQuestion + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         guard let card = homeQuestionCard("largest") else { return }
         shot("hq3-largest")
         let confirm = page("homeQuestion.confirm")
+        UITestScreens.Cards.reach(confirm, in: app)
+        shot("hq3-largest-end")
         // "Stimmt" waits for the day the home holds from (worked out from the photos).
         guard UITestWait.until("home question Stimmt can be tapped", timeout: 30, { confirm.isEnabled }),
               tap(confirm, "home question Stimmt") else { return }
@@ -38,7 +45,7 @@ extension WorldMapUITests {
     }
 
     /// The card at the top of the start page with the home's name and the day it holds from (worked out from the
-    /// photos), reached on the screen; nil (a failure) without it.
+    /// photos); nil (a failure) without it.
     private func homeQuestionCard(_ look: String) -> XCUIElement? {
         let trips = UITestScreens.Tabs.german.suggestions
         if app.tabBars.buttons[trips].exists { UITestScreens.tabButton(app, trips).tap() }
@@ -51,14 +58,25 @@ extension WorldMapUITests {
         if UITestWait.appears(since, "home question since when (\(look))", timeout: 30) {
             XCTAssertTrue(since.label.hasPrefix("Seit "), "The day on the home question reads \(since.label)")
         }
-        UITestScreens.Cards.reach(card, in: app)
         return card
     }
 
-    /// "Dein Zuhause" in the settings says the home is the user's own choice now, München.
+    /// "Dein Zuhause" in the settings says the home is the user's own choice now, München. At the largest text the row
+    /// lies below the screen and the list has not made it yet (UI run 49920496536: only "Mediathek" showed, "Missing:
+    /// Dein Zuhause after the home question"): the list is swiped up until the row is there, as for the free films
+    /// (`AlbumistLockedUITests+Films`); `tap` then brings it where a tap lands.
     private func homeSetInTheSettings() {
         guard tap(page("overview.settings"), "settings after the home question") else { return }
-        guard tap(page("settings.home"), "Dein Zuhause after the home question") else { return }
+        let list = app.collectionViews.firstMatch
+        _ = UITestWait.holds(timeout: 10) { list.exists }
+        let row = page("settings.home")
+        var swipes = 0
+        while !row.waitUntilExists(timeout: swipes == 0 ? 5 : 1) && swipes < 8 {
+            (list.exists ? list : app).swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        print("UI_FACT home question: Dein Zuhause after \(swipes) swipes in the settings")
+        guard tap(row, "Dein Zuhause after the home question") else { return }
         let current = page("home.current")
         guard UITestWait.appears(current, "current home after the home question", timeout: 20) else { return }
         XCTAssertTrue(current.label.contains("Von dir festgelegt") && current.label.contains("München"),

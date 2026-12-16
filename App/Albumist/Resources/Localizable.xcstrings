@@ -3671,16 +3671,6 @@
         }
       }
     },
-    "Alles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything"
-          }
-        }
-      }
-    },
     "Alles sortiert" : {
       "localizations" : {
         "en" : {
@@ -4381,16 +4371,6 @@
         }
       }
     },
-    "Deine Foto-Geschichte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photo story"
-          }
-        }
-      }
-    },
     "Deine Fotos sind analysiert." : {
       "localizations" : {
         "en" : {
@@ -4607,16 +4587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The first analysis can take a while for large libraries. It keeps running even when you leave the app and shows its progress on the Lock Screen. If you like, Albumist lets you know as soon as it’s done."
-          }
-        }
-      }
-    },
-    "Die Geschichte konnte gerade nicht geschrieben werden. Versuch es gleich noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The story couldn’t be written right now. Please try again in a moment."
           }
         }
       }
@@ -4871,16 +4841,6 @@
         }
       }
     },
-    "Erzähl meine Geschichte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tell my story"
-          }
-        }
-      }
-    },
     "Es gibt noch kein passendes Album." : {
       "localizations" : {
         "en" : {
@@ -5067,16 +5027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not possible right now"
-          }
-        }
-      }
-    },
-    "Geschichte über" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Story about"
           }
         }
       }
@@ -5557,16 +5507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rebuild"
-          }
-        }
-      }
-    },
-    "Neu erzählen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retell"
           }
         }
       }
@@ -6747,16 +6687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reading text in screenshots"
-          }
-        }
-      }
-    },
-    "Text teilen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share text"
           }
         }
       }
@@ -8867,16 +8797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · Photos sorted, all on device"
-          }
-        }
-      }
-    },
-    "Geschrieben von Apple Intelligence auf deinem Gerät, nur aus Zahlen, Orten und Themen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Written by Apple Intelligence on your device, using only numbers, places and topics."
           }
         }
       }
@@ -14907,16 +14827,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparing"
-          }
-        }
-      }
-    },
-    "Geschichte wird erzählt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Writing your story"
           }
         }
       }

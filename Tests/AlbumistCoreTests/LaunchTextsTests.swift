@@ -107,9 +107,12 @@ struct LaunchTextsTests {
     /// photo writes it to the app's temporary folder for the share sheet).
     @Test func sharingNamesEveryWay() throws {
         let privacy = try Self.flat("docs/PRIVACY.md")
-        for way in ["Reise-Atlas als Bild", "„Text teilen“", "„Liste teilen“", "Ein Foto", "Kurzbefehl „Offene Vorschläge“", "Diagnose"] {
+        for way in ["Reise-Atlas als Bild", "„Liste teilen“", "Ein Foto", "Kurzbefehl „Offene Vorschläge“", "Diagnose"] {
             #expect(privacy.contains(way), "PRIVACY.md: \(way)")
         }
+        // "Deine Foto-Geschichte" and its "Text teilen" left 1.0 (Fuchs 16.12.2026, E30-70). The website still names
+        // them until its next publication, which needs Fuchs' word (E30-63); a way less is no promise broken.
+        #expect(!privacy.contains("Foto-Geschichte") && !privacy.contains("„Text teilen“"), "PRIVACY.md names the story again")
         let de = try Self.flat("website/pages/de/datenschutz.html")
         for way in ["Reise-Atlas als Bild", "„Deine Foto-Geschichte“ als Text", "die Liste der Alben, die {{APP_NAME}} angelegt oder ergänzt hat",
                     "einzelne Fotos", "Kurzbefehl „Offene Vorschläge“", "Kopie in einem eigenen, vorübergehenden Ordner",

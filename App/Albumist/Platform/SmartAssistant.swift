@@ -10,11 +10,12 @@ import FoundationModels
 /// unsupported language) the app works exactly as without it. Nothing leaves the device.
 enum SmartAssistant {
     /// Whether the model can be used, as last asked. Views read this in their `body` (search
-    /// field prompt, atlas story, suggested album titles), and asking the system blocked the main
-    /// thread for 0.7 to 1 s on a cold start (hang watch, UI run 44870948643: SearchView,
-    /// AtlasView, ProposalDetailView). So the system is asked off the main thread at launch and
-    /// whenever the app comes back on screen (Apple Intelligence can be switched on or its model
-    /// can finish downloading meanwhile); only a read before the first answer asks directly.
+    /// field prompt, suggested album titles; the atlas story left 1.0 with E30-70), and asking
+    /// the system blocked the main thread for 0.7 to 1 s on a cold start (hang watch, UI run
+    /// 44870948643: SearchView, AtlasView, ProposalDetailView). So the system is asked off the
+    /// main thread at launch and whenever the app comes back on screen (Apple Intelligence can be
+    /// switched on or its model can finish downloading meanwhile); only a read before the first
+    /// answer asks directly.
     static var isAvailable: Bool {
         if let known = known.withLock({ $0 }) { return known }
         return refreshNow()
@@ -62,29 +63,6 @@ enum SmartAssistant {
             let parts = k.places + k.years.map(String.init) + k.months + k.topics + k.mediaTypes
             let joined = parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
             return joined.isEmpty ? nil : joined
-        } catch {
-            return nil
-        }
-        #else
-        return nil
-        #endif
-    }
-
-    /// A short, warm story (3–4 sentences) about the user's photos, built only from the given facts.
-    static func travelStory(facts: [String]) async -> String? {
-        #if canImport(FoundationModels)
-        guard isAvailable, !facts.isEmpty else { return nil }
-        // The story follows the app's language (German or English); the facts themselves are German.
-        let language = Bundle.main.preferredLocalizations.first == "de" ? "auf Deutsch" : "auf Englisch"
-        let session = LanguageModelSession(instructions: """
-        Du schreibst eine kurze, warme Geschichte über die Fotos eines Menschen in der Du-Form \(language), drei bis vier Sätze.
-        Verwende ausschließlich die gegebenen Fakten. Erfinde keine Orte, Personen, Erlebnisse oder Zahlen.
-        Keine Aufzählung, keine Überschrift, keine Emojis.
-        """)
-        do {
-            let response = try await session.respond(to: "Fakten:\n" + facts.joined(separator: "\n"))
-            let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : text
         } catch {
             return nil
         }

@@ -483,28 +483,6 @@ struct DisputedAreaTests {
         #expect(TravelAtlas.years(facts: facts) == [2024, 2023])
     }
 
-    /// The facts for "Deine Foto-Geschichte" name the area where a country would be, and never
-    /// count it as a country.
-    @Test func photoStoryNamesTheAreaOfATrip() throws {
-        let taiwan = PlaceComponents(locality: "Taipeh").inDisputedArea(try #require(DisputedAreas.area(id: "taiwan")), language: .german)
-        let trip = AlbumistID.stable("trip", "tw")
-        let facts = (0..<6).map { n -> AssetFacts in var f = fact(n, taiwan); f.tripID = trip; return f }
-        let lines = PhotoStory.facts(.trips, facts: facts)
-        #expect(lines.contains("Erste Reise: Taipeh, Taiwan, 2024, 6 Tage"), "\(lines)")
-        #expect(lines.contains("Längste Reise: Taipeh, Taiwan, 2024, 6 Tage"))
-        #expect(lines.contains { $0.hasPrefix("Länder insgesamt: 0,") })
-        #expect(!lines.contains { $0.contains(", ,") })
-        let twoTrips = facts + (20..<26).map { n -> AssetFacts in
-            var f = AssetFacts(asset: AssetSnapshot(id: AssetID("p\(n)"), creationDate: Fixture.date("2025-05-0\(n - 19)")), place: taiwan, placeSource: .gpsReverseGeocoded)
-            f.tripID = AlbumistID.stable("trip", "tw2")
-            return f
-        }
-        let all = PhotoStory.facts(.all, facts: twoTrips)
-        #expect(!all.contains { $0.hasPrefix("Am häufigsten bereistes Land") }, "\(all)")
-        let year = PhotoStory.facts(.year(2024), facts: facts)
-        #expect(year.contains("Reisen in diesem Jahr: Taipeh (Taiwan, 6 Tage)"), "\(year)")
-    }
-
     /// "Ausland" (second review of 752ba07): a German library's Taiwan photos are abroad, and
     /// for a library at home in Taiwan the trips to Japan are, not the photos at home.
     @Test func abroadSearchKnowsDisputedAreas() throws {

@@ -56,17 +56,20 @@ Datenspeicher“), und: keine Schlüssel oder Passwörter in öffentlichen Repos
 - Geld ausgeben oder etwas buchen: keine bezahlten Macs, kein Xcode Cloud, keine bezahlten Dienste, keine Werbung
   (Fuchs 30.11.2026: „Ich brauch keine bezahlten macs“; E30-15). Ausgenommen sind Pflichtkosten, die Fuchs selbst trägt
   (Apple-Mitgliedschaft, Gewerbe).
-- Neue Funktionen in Version 1.0 aufnehmen: Der Umfang ist eingefroren (Entscheidung 12, `docs/DECISIONS.md`); neue
-  Ideen kommen auf die Liste „Später / 1.1“. Ausnahmen beschließt nur Fuchs, jede steht in `docs/DECISIONS.md`:
-  E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80), E30-16 (Städtereisen als Film A91,
-  Film-Angebot nach der ersten Analyse A92, Reisepass A93, jeweils zuerst als Entwurf für Fuchs; Teilen als Video nur,
-  wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94) und E30-17 (Albumist als Reise-App,
-  die Alben als Zusatz, die nicht vernachlässigt werden: Startseite „Reisen“ mit neuem Willkommenstext A95,
-  Store-Seite A96, Album am Filmende A97, jeweils zuerst als Entwurf; das Kaufmodell nur prüfen, ändern nur mit
-  Fuchs, A98, von ihm geändert mit E30-21 und E30-28; dazu Reisen als eigene Alben, das Land als Ordner und
-  Städte-Alben ab Werk, A102, E30-23). Sonst bleibt der Umfang eingefroren.
-- Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alle Ausnahmen sind fertig,
-  bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
+- Neue Funktionen ohne Fuchs' Wort in Version 1.0 aufnehmen. Der Umfang von 1.0 ist nicht mehr eingefroren (Fuchs
+  16.12.2026, E30-75: „1.0 ist nicht eingefroren.“; hebt den Umfangs-Stopp aus Entscheidung 12 auf, die Freigabe-Zahlen
+  bleiben): Neues kommt in 1.0, sobald Fuchs es sagt, und jede solche Entscheidung steht in `docs/DECISIONS.md`. Ideen
+  der Stränge kommen auf die Liste „Später / 1.1“, bis er sie für 1.0 beschließt. Neue Bildschirme sieht er weiter
+  zuerst als Entwurf (Stufe B), außer er verzichtet darauf (Zuhause-Frage nach der ersten Analyse, E30-74). Die früheren
+  Ausnahmen gelten mit ihren Bedingungen weiter: E30-12 (neueste Technik: Liquid Glass A78, Ortsnamen A79, Skills A80),
+  E30-16 (Städtereisen als Film A91, Film-Angebot nach der ersten Analyse A92, Reisepass A93, jeweils zuerst als Entwurf
+  für Fuchs; Teilen als Video nur, wenn der kurze Mac-Test und der Test mit Fuchs und den Testern es tragen, A94) und
+  E30-17 (Albumist als Reise-App, die Alben als Zusatz, die nicht vernachlässigt werden: Startseite „Reisen“ mit neuem
+  Willkommenstext A95, Store-Seite A96, Album am Filmende A97, jeweils zuerst als Entwurf; das Kaufmodell nur prüfen,
+  ändern nur mit Fuchs, A98, von ihm geändert mit E30-21 und E30-28; dazu Reisen als eigene Alben, das Land als Ordner
+  und Städte-Alben ab Werk, A102, E30-23).
+- Nach dem Release-Kandidaten mehr als Fehlerkorrekturen nach `main` bringen (E30-15). Alles, was Fuchs für
+  1.0 beschlossen hat, ist fertig, bevor der Build entsteht, der eingereicht werden soll; neue Technik, neue Xcode-Versionen und Funde des Wächters (A81)
   kommen danach in 1.0.1. Welche Änderung welche Prüfung neu startet: `docs/TESTFLIGHT.md`, „Kandidaten-Stopp“.
 
 Fuchs' ausdrückliches Wort geht vor (Fuchs 2.12.2026, E30-35; um 16:26: „Wenn ich das sage wird es gemacht“): Sagt er

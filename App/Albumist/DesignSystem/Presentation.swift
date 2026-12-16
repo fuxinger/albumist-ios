@@ -363,19 +363,22 @@ enum AnalysisText {
         return String(localized: "\(finish), wenn Albumist offen bleibt")
     }
 
-    /// The Lock Screen while running (point 5): "2.431 von 5.683 Fotos · fertig gegen 23:40";
-    /// without a time to trust only the count.
-    static func lockScreen(_ position: AnalysisCardState.Position, finish: FinishEstimate?, now: Date = Date()) -> String {
-        let count = count(position)
+    /// The Lock Screen while running: how much of the whole analysis is done, the share the ring around the stop
+    /// button shows, then the finish time: "46 % · fertig gegen 23:40"; without a time to trust "Analyse zu 46 %
+    /// fertig". Fuchs' iPhone 16.12. (Z244: "Wieso ist der Ladekreis schon voll"): the line said the running step
+    /// ("1.208 von 1.341 Screenshots · gleich fertig", 90 %) beside a ring of the whole analysis that looked full, so
+    /// the two told different things. The share first, as the count was (iOS cuts long subtitles at the end).
+    static func lockScreen(percent: Int, finish: FinishEstimate?, now: Date = Date()) -> String {
+        let share = (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
         switch finish {
-        case nil: return count
-        case .soon?: return String(localized: "\(count) · gleich fertig")
+        case nil: return String(localized: "Analyse zu \(percent) % fertig")
+        case .soon?: return String(localized: "\(share) · gleich fertig")
         case .at(let date)?:
             let time = time(date)
             switch FinishEstimate.day(of: date, now: now, calendar: .current) {
-            case .today: return String(localized: "\(count) · fertig gegen \(time)")
-            case .tomorrow: return String(localized: "\(count) · fertig morgen gegen \(time)")
-            default: return count
+            case .today: return String(localized: "\(share) · fertig gegen \(time)")
+            case .tomorrow: return String(localized: "\(share) · fertig morgen gegen \(time)")
+            default: return String(localized: "Analyse zu \(percent) % fertig")
             }
         }
     }

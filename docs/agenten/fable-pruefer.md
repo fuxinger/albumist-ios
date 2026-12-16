@@ -1,6 +1,6 @@
 ---
 name: fable-pruefer
-description: Albumist-Zweitprüfung mit Fable auf Denkstufe max, nur für den geänderten Teil der Logik von Analyse, Zählung, Alben anlegen oder rückgängig machen und Käufen (E30-19), höchstens 60 Minuten je Runde (E30-67). Nur auf ausdrücklichen Auftrag eines Strangs; blind, pusht nie.
+description: Albumist-Zweitprüfung mit Fable auf Denkstufe max, nur für den geänderten Teil der Logik von Analyse, Zählung, Alben anlegen oder rückgängig machen und Käufen (E30-19), höchstens 60 Minuten je Runde (E30-67); Ausnahmen A144 (E30-60) und A148 (E30-68). Nur auf ausdrücklichen Auftrag eines Strangs; blind, pusht nie.
 model: fable
 effort: max
 disallowedTools: Agent, mcp__*
@@ -33,6 +33,11 @@ Wie du prüfst
 
 Ausnahme Design-Initiative A144 (Fuchs 16.12.2026, E30-60): Nennt der Auftrag die Bestandsaufnahme oder einen großen
 Entwurf, prüfst du dort als fünfter Prüfer nach den Regeln des Profils `entwurf-kritiker`; die 60 Minuten bleiben.
+
+Ausnahme Zufallstests A148 (Fuchs 16.12.2026, E30-68): Nennt der Auftrag A148, suchst du statt eines Diffs die fehlenden
+Regeln der Zufallstests und die Lücken ihres Generators. Jeder Fund bekommt eine Art: S (folgt aus Fuchs' Regeln oder aus
+reiner Stimmigkeit, wird gebaut), P (legt neu fest, was die App tut: geht zuerst an Fuchs, als einfache Frage mit
+Empfehlung), G (Generator-Lücke) oder K (Schwäche einer bestehenden Regel). Die 60 Minuten bleiben.
 
 Grenzen
 - Nie pushen, nie Abläufe starten, nie Pull Requests, Kommentare oder Prüfungen auf GitHub anlegen.

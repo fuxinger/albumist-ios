@@ -21,6 +21,8 @@ struct OverviewView: View {
     @State private var showSettings = false
     /// The sheet "Sortiert" behind the ring.
     @State private var showSorted = false
+    /// Draft E30-70 (3), round 2: "Unsortierte Fotos ansehen" in the ring's sheet; the list is pushed once the sheet is down.
+    @State private var openUnsorted = false
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
     /// "Ansehen" on "16 Vorschläge bereit" (U-01): each tap scrolls to the suggestions below.
@@ -140,9 +142,17 @@ struct OverviewView: View {
             NavigationRoot { SettingsView() }
                 .sheetSize(.page)
         }
-        .sheet(isPresented: $showSorted) {
+        .sheet(isPresented: $showSorted, onDismiss: {
+            guard openUnsorted else { return }
+            openUnsorted = false
+            Navigator.push(.unsorted, on: navigator)
+        }) {
             SortedSheet(ring: shownRing, subject: subjectText, explanation: whatSortedMeans,
-                        areas: primaryAreasText, notCounted: shownRing.flatMap { notCountedText($0.notCounted, besidesRing: true) })
+                        areas: primaryAreasText, notCounted: shownRing.flatMap { notCountedText($0.notCounted, besidesRing: true) },
+                        showUnsorted: {
+                            openUnsorted = true
+                            showSorted = false
+                        })
                 .sheetSize(.short)
         }
         .sheet(isPresented: $showAnalysis) {
@@ -1047,6 +1057,9 @@ struct SortedSheet: View {
     var explanation: WhatSorted
     var areas: String
     var notCounted: String?
+    /// Draft E30-70 (3), round 2 (blind critique M3): from the ring's number to the photos it counts as not sorted yet,
+    /// now that "Unsortiert" is no tab of its own.
+    var showUnsorted: (() -> Void)?
 
     var body: some View {
         NavigationRoot {
@@ -1099,6 +1112,11 @@ struct SortedSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(.noteText)
                         .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let showUnsorted {
+                        Button("Unsortierte Fotos ansehen", action: showUnsorted)
+                            .buttonStyle(CardActionButtonStyle())
+                            .accessibilityIdentifier("sorted.unsorted")
                     }
                     Button("Was zählt, ändern") { showSettings = true }
                         .buttonStyle(CardActionButtonStyle())

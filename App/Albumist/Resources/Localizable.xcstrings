@@ -17961,12 +17961,12 @@
         }
       }
     },
-    "Fotos, die noch in ein passendes Album gehören." : {
+    "Fotos, denen noch ein passendes Album fehlt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos that still belong in a matching album."
+            "value" : "Photos still missing a matching album."
           }
         }
       }
@@ -17987,6 +17987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every photo from %@ that Albumist should sort is in a matching album."
+          }
+        }
+      }
+    },
+    "Unsortierte Fotos ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Unsorted Photos"
           }
         }
       }

@@ -155,8 +155,9 @@ extension InboxBucket {
     /// explained itself nowhere). Only for the tab's filters (`LibraryBuckets.unsortedTabFilters`).
     var filterNote: LocalizedStringKey? {
         switch self {
-        // Draft E30-70 (3): a photo in one fitting album of two is here too, so not "in keinem".
-        case .unorganized: "Fotos, die noch in ein passendes Album gehören."
+        // Draft E30-70 (3): a photo in one fitting album of two is here too, so not "in keinem"; round 2 as the blind
+        // critique M2 put it (the old words read as if none of them were in an album yet).
+        case .unorganized: "Fotos, denen noch ein passendes Album fehlt."
         case .uncertain: "Albumist ist sich hier nicht sicher. Du entscheidest, nichts passiert von selbst."
         case .ignored: "Zählen nicht mit. Du kannst sie jederzeit zurückholen."
         case .all, .suggestions, .organized, .excluded: nil

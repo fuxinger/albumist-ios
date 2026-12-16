@@ -79,6 +79,8 @@ struct LibraryView: View {
                         selection = []
                     }
                 }
+                // Draft E30-70 (3), round 2 (blind critique K3): nothing to choose in an empty list.
+                .disabled(!selecting && (members?.isEmpty ?? true))
             }
             if selecting {
                 selectionActions
@@ -140,7 +142,9 @@ struct LibraryView: View {
                             .accessibilityIdentifier("library.openSettings")
                     }
                 } else {
-                    ContentUnavailableView(emptyTitle, systemImage: "photo.on.rectangle",
+                    // Draft E30-70 (3), round 2 (blind critique K3): "Alles sortiert" with a tick, not the row's photo symbol.
+                    let sorted = SortedCountCard.EmptyList.make(bucket, settings: model.settings) == .allSorted
+                    ContentUnavailableView(emptyTitle, systemImage: sorted ? "checkmark.circle" : "photo.on.rectangle",
                                            description: Text(emptyDescription))
                 }
             }

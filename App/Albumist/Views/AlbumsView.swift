@@ -24,8 +24,10 @@ struct AlbumsView: View {
     var body: some View {
         let sections = AlbumTabSections(inventory: model.inventory, managed: model.managedAlbums, history: model.history,
                                         undone: model.undonePlans, moreHistory: model.historyHasMore,
-                                        interrupted: model.interruptedPlan != nil, similar: model.mergeSuggestions.count,
-                                        unsorted: Self.notSortedYet(model.progress))
+                                        interrupted: model.interruptedPlan != nil, similar: model.mergeSuggestions.count)
+        // Draft E30-70 (3), round 2: "Unsortiert" is the first row under the title, always (blind critique S1: under the
+        // shelf it slid down a screen or more; M1: also before the ring counts, so "Ignoriert" stays reachable).
+        let unsorted = AlbumTabSections.Row.unsorted(Self.notSortedYet(model.progress))
         // Two covers side by side on the iPhone, the third peeking in; four on the iPad. At the
         // accessibility text sizes the shelf is a column across the screen: three tiles at most,
         // so "Verlauf und Rückgängig" stays near (second review of wave 1). "Alle N" stands when
@@ -35,13 +37,16 @@ struct AlbumsView: View {
         let shelf = sections.shelf(limit: column ? AlbumTabSections.columnLimit : AlbumTabSections.shelfLimit)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Without a shelf it heads the one card of rows; with one it stands alone above it.
+                AlbumRowsCard(rows: shelf.isEmpty ? [unsorted] + sections.rows : [unsorted])
+                    .padding(.top, Theme.Spacing.s)
                 if !shelf.isEmpty {
                     AlbumSectionHeader(Text("Von Albumist"), subtitle: Text("angelegt oder ergänzt")) {
                         if sections.showsAll(visible: column ? AlbumTabSections.columnLimit : side) {
                             allButton(count: sections.albumistAlbums.count)
                         }
                     }
-                    .padding(.top, Theme.Spacing.s)
+                    .padding(.top, 28)
                     CardShelf(count: side) {
                         ForEach(shelf) { album in
                             AlbumTile(album: album.collection, managed: album.state,
@@ -51,10 +56,9 @@ struct AlbumsView: View {
                     .padding(.top, Theme.Spacing.m)
                     undoNote
                         .padding(.top, Theme.Spacing.s)
+                    AlbumRowsCard(rows: sections.rows)
+                        .padding(.top, Theme.Spacing.m)
                 }
-
-                AlbumRowsCard(rows: sections.rows)
-                    .padding(.top, shelf.isEmpty ? Theme.Spacing.s : Theme.Spacing.m)
 
                 // Left out while every album is Albumist's: "Noch keine Alben" under the shelf read
                 // as wrong (UI run 44570945716). With limited access it always explains why.
@@ -92,7 +96,7 @@ struct AlbumsView: View {
     }
 
     /// Draft E30-70 (3), probe branch only: the ring's photos that are not sorted yet (its "von" less the sorted ones, the
-    /// same number as the start page and the list "Offen"), once the ring counts anything; before that no row.
+    /// same number as the start page and the list "Offen"), once the ring counts anything; before that the row has no number.
     static func notSortedYet(_ progress: OrganizationStatusResolver.Progress) -> Int? {
         progress.total > 0 ? progress.total - progress.fully : nil
     }

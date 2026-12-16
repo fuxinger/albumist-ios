@@ -32,15 +32,18 @@ struct EntwurfUnsortiertImageTests {
     static var language: String { english ? "en" : "de" }
 
     /// Light, dark and the largest text size in German; in English light only, for the words (the job log keeps 400 lines).
-    static func variants() -> [ScreenVariant] {
+    /// `contrast`: in German also both looks with "Kontrast erhöhen" (round 2, blind critique M4).
+    static func variants(contrast: Bool = false) -> [ScreenVariant] {
         let device = device()
         let width = Int(device.size.width)
-        func make(_ look: String, dark: Bool = false, largest: Bool = false) -> ScreenVariant {
+        func make(_ look: String, dark: Bool = false, largest: Bool = false, increased: Bool = false) -> ScreenVariant {
             ScreenVariant(name: "\(Self.language)-\(look)-\(width)", width: device.size.width, height: device.size.height, top: device.top,
-                          bottom: device.bottom, dark: dark, largest: largest, english: Self.english)
+                          bottom: device.bottom, dark: dark, largest: largest, english: Self.english, increaseContrast: increased)
         }
         if Self.english { return [make("light")] }
-        return [make("light"), make("dark", dark: true), make("light-xxxl", largest: true)]
+        let looks = [make("light"), make("dark", dark: true), make("light-xxxl", largest: true)]
+        guard contrast else { return looks }
+        return looks + [make("light-kontrast", increased: true), make("dark-kontrast", dark: true, increased: true)]
     }
 
     // MARK: The model
@@ -48,10 +51,20 @@ struct EntwurfUnsortiertImageTests {
     /// The fixture analysed, its first two trips made albums (as after the first run), and the ring's numbers as the photos'
     /// states give them: every photo counted, none fully sorted (each still wants its place's album), so the row and the
     /// list "Offen" say the same number. `allSorted`: every photo in its albums, the list empty.
-    static func model(allSorted: Bool = false) async throws -> AppModel {
+    /// Round 2 (blind critique S1, M1): `shelf` gives the albums the plan made to Albumist (the shelf "Von Albumist" above
+    /// the rows, as after every first run); `counted: false` is the ring before it counts anything (the row has no number).
+    static func model(allSorted: Bool = false, shelf: Bool = true, counted: Bool = true) async throws -> AppModel {
         let model = ScreenFixture.model()
         let plans = try await ScreenFixture.plans(model)
         model.inventory = plans.inventory
+        if shelf, let source = model.proposals.first?.id {
+            let sources = model.proposals.map(\.id)
+            model.managedAlbums = plans.inventory.albums.enumerated().map { index, album in
+                ManagedAlbumState(albumID: album.id, sourceID: index < sources.count ? sources[index] : source, lastKnownTitle: album.title,
+                                  lastKnownParentID: album.parentID, lastKnownMembers: album.assetIDs, addedByAlbumist: album.assetIDs,
+                                  createdByAlbumist: true)
+            }
+        }
         let count = model.facts.count
         if allSorted {
             model.states = Dictionary(uniqueKeysWithValues: model.facts.map {
@@ -59,6 +72,10 @@ struct EntwurfUnsortiertImageTests {
             })
         }
         var progress = OrganizationStatusResolver.Progress()
+        guard counted else {
+            model.progress = progress
+            return model
+        }
         progress.total = count
         if allSorted {
             progress.fully = count
@@ -80,18 +97,46 @@ struct EntwurfUnsortiertImageTests {
         let device = Self.device()
         Self.say("SCREEN_FACT entwurf device '\(device.name)' \(Int(device.size.width))x\(Int(device.size.height)) top \(Int(device.top)) "
                  + "bottom \(Int(device.bottom))")
-        for variant in Self.variants() {
+        for variant in Self.variants(contrast: true) {
             let model = try await Self.model()
             let view = ScreenTabs(selected: 2) { AlbumsView() }
             let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["albums.unsorted"])
             Self.emit("entwurf-alben-\(variant.name)", shown)
             Self.measureRow(shown, "entwurf-alben \(variant.name)")
             shown.close()
-            guard !variant.largest, !variant.dark else { continue }
+            guard !variant.largest, !variant.dark, !variant.increaseContrast else { continue }
             let tall = try await ScreenRendering.render(view, variant, height: 2_400, model: model, expecting: ["albums.unsorted"])
             let bottom = (tall.elements().map(\.frame.maxY).filter { $0 < 2_300 }.max() ?? 1_400) + Theme.Spacing.xl
             Self.emit("entwurf-alben-seite-\(variant.name)", tall, to: bottom)
             tall.close()
+        }
+        // Before the ring counts anything (first start, or "Nur 2026" without photos of that year): the row stays, without
+        // a number, so "Ignoriert" can still be reached (round 2, blind critique M1).
+        guard let first = Self.variants().first else { return }
+        let early = try await Self.model(counted: false)
+        let shown = try await ScreenRendering.render(ScreenTabs(selected: 2) { AlbumsView() }, first, model: early,
+                                                     expecting: ["albums.unsorted"])
+        Self.emit("entwurf-alben-ohne-zahl-\(first.name)", shown)
+        Self.measureRow(shown, "entwurf-alben-ohne-zahl \(first.name)")
+        shown.close()
+    }
+
+    /// The ring's sheet on the start page with its new way to the list (round 2, blind critique M3), drawn alone at the
+    /// device's size as the screen tests draw sheets.
+    @Test func ringSheet() async throws {
+        await Self.warmUp()
+        for variant in Self.variants().prefix(2) {
+            let model = try await Self.model()
+            let notCounted = SortedCountCard.NotCounted(home: 312, noAlbum: 41, noMainArea: 18)
+            let ring = SortedCountCard.Ring(fully: 495, total: 3_114, partially: 1_199, notCounted: notCounted)
+            let sheet = SortedSheet(ring: ring, subject: Text("Reisefotos sortiert"), explanation: .meaning(travel: true),
+                                    areas: "„Reisen“, „Länder und Orte“", notCounted: nil, showUnsorted: {})
+            let shown = try await ScreenRendering.render(sheet, variant, model: model, expecting: ["sorted.unsorted"])
+            Self.emit("entwurf-ring-blatt-\(variant.name)", shown)
+            let button = shown.elements().first { $0.identifier == "sorted.unsorted" }
+            Self.say("SCREEN_FACT entwurf-ring-blatt \(variant.name) button '\(button?.label ?? "missing")' height "
+                + "\(button.map { Int($0.frame.height) } ?? -1)")
+            shown.close()
         }
     }
 
@@ -101,7 +146,7 @@ struct EntwurfUnsortiertImageTests {
         ThumbnailCache.designPictures = { id, pixels in Self.picture(id, pixels) }
         defer { ThumbnailCache.designPictures = nil }
         await Self.warmUp()
-        for variant in Self.variants() {
+        for variant in Self.variants(contrast: true) {
             let model = try await Self.model()
             let navigator = Navigator()
             navigator.path = [.unsorted]
@@ -116,17 +161,22 @@ struct EntwurfUnsortiertImageTests {
     /// The same page with every photo sorted: one statement, no "0 Fotos und Videos" over it (D-53).
     @Test func notSortedPageEmpty() async throws {
         await Self.warmUp()
-        guard let variant = Self.variants().first else { return }
-        let model = try await Self.model(allSorted: true)
-        let navigator = Navigator()
-        navigator.path = [.unsorted]
-        let view = ScreenTabs(selected: 2, navigator: navigator) { AlbumsView() }
-        let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["library.filter"])
-        // The empty list's words come after the areas are made off the main thread.
-        try? await Task.sleep(for: .seconds(2))
-        Self.emit("entwurf-liste-leer-\(variant.name)", shown)
-        Self.measurePage(shown, "entwurf-liste-leer \(variant.name)")
-        shown.close()
+        // Light and dark (round 2, blind critique M4).
+        for variant in Self.variants().prefix(2) {
+            let model = try await Self.model(allSorted: true)
+            let navigator = Navigator()
+            navigator.path = [.unsorted]
+            let view = ScreenTabs(selected: 2, navigator: navigator) { AlbumsView() }
+            let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["library.filter"])
+            // The empty list's words come after the areas are made off the main thread.
+            try? await Task.sleep(for: .seconds(2))
+            Self.emit("entwurf-liste-leer-\(variant.name)", shown)
+            Self.measurePage(shown, "entwurf-liste-leer \(variant.name)")
+            let select = Self.spoken(in: shown.window).first { $0.label == "Auswählen" || $0.label == "Select" }
+            Self.say("SCREEN_FACT entwurf-liste-leer \(variant.name) select '\(select?.label ?? "missing")' enabled "
+                + "\(select.map { $0.enabled ? "yes" : "no" } ?? "-")")
+            shown.close()
+        }
     }
 
     // MARK: The measures
@@ -142,6 +192,49 @@ struct EntwurfUnsortiertImageTests {
             + (seen ? "ok, on the first screen" : "NOT OK, only after scrolling"))
         let tabs = elements.filter { $0.frame.midY > barTop && !$0.label.isEmpty }.map(\.label)
         say("SCREEN_FACT \(name) tab bar \(tabs)")
+        // The accessibility elements in the order the system lists them (the order VoiceOver walks; round 2, M4), above the
+        // tab bar, each with its value.
+        let order = spoken(in: shown.window).filter { $0.frame.midY <= barTop && !$0.label.isEmpty }.prefix(10)
+            .map { $0.value.isEmpty ? $0.label : "\($0.label): \($0.value)" }
+        say("SCREEN_FACT \(name) order \(Array(order))")
+    }
+
+    /// One accessibility element as VoiceOver meets it: its words, its value, whether it can be used, and where it is.
+    struct Spoken {
+        var label: String
+        var value: String
+        var enabled: Bool
+        var frame: CGRect
+    }
+
+    /// The accessibility elements below `root` in the order the system lists them (as `ScreenTree.elements`, which keeps
+    /// only label, identifier and frame).
+    static func spoken(in root: UIView) -> [Spoken] {
+        var found: [Spoken] = []
+        var seen = Set<ObjectIdentifier>()
+        func visit(_ object: NSObject, depth: Int) {
+            guard depth < 80, seen.insert(ObjectIdentifier(object)).inserted, !object.accessibilityElementsHidden else { return }
+            if let view = object as? UIView, view.isHidden || view.alpha < 0.01 { return }
+            if object.isAccessibilityElement {
+                found.append(Spoken(label: object.accessibilityLabel ?? "", value: object.accessibilityValue ?? "",
+                                    enabled: !object.accessibilityTraits.contains(.notEnabled), frame: object.accessibilityFrame))
+                return
+            }
+            if let listed = object.accessibilityElements, !listed.isEmpty {
+                for child in listed.compactMap({ $0 as? NSObject }) { visit(child, depth: depth + 1) }
+                return
+            }
+            let count = object.accessibilityElementCount()
+            if count > 0 && count != NSNotFound {
+                for index in 0..<count {
+                    if let child = object.accessibilityElement(at: index) as? NSObject { visit(child, depth: depth + 1) }
+                }
+                return
+            }
+            for child in (object as? UIView)?.subviews ?? [] { visit(child, depth: depth + 1) }
+        }
+        visit(root, depth: 0)
+        return found
     }
 
     /// The page's title, filters and first lines, in the order VoiceOver reads them.

@@ -146,7 +146,7 @@ struct MainTabs: View {
                 NavigationRoot(suggestionsNavigator, quickCreate: true) { OverviewView() }
                     .showsQuickCreateBanner()
             }
-            // Draft E30-70 (3), probe branch only: no tab "Unsortiert"; "Noch nicht sortiert" is a row in "Alben".
+            // Draft E30-70 (3), probe branch only: no tab "Unsortiert"; "Unsortiert" is a row in "Alben".
             // The symbol Photos uses for albums (design review N1).
             Tab("Alben", systemImage: "rectangle.stack", value: MainTab.albums) {
                 NavigationRoot(quickCreate: true) { AlbumsView() }

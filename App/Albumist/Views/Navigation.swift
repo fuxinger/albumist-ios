@@ -49,7 +49,7 @@ enum AppScreen: Hashable {
     case folder(CollectionID) // Design W1 H5
     /// The suggestions to merge albums that hold mostly the same photos (row "Ähnliche Alben").
     case similarAlbums // Design W1 H5
-    /// Draft E30-70 (3), probe branch only: "Noch nicht sortiert", the former tab "Unsortiert", pushed from "Alben".
+    /// Draft E30-70 (3), probe branch only: "Unsortiert", the former tab, pushed from "Alben".
     case unsorted
 
     /// The same screen as `other`: equal, the same suggestion opened from a list and from

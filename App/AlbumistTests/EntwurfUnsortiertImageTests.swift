@@ -8,7 +8,7 @@ import AlbumistTestSupport
 @testable import Albumist
 
 /// Draft for E30-70 (3) of the design initiative A144 (16.12.2026, probe branch `claude/mac-proof-entwurf-unsortiert` only,
-/// never on main): the tab "Unsortiert" goes; "Alben" gets the row "Noch nicht sortiert" with the ring's number, which pushes
+/// never on main): the tab "Unsortiert" goes; "Alben" gets the row "Unsortiert" with the ring's number, which pushes
 /// the former tab's page (tabs: Reisen, Alben, Suchen), with D-53 (an empty list says one thing, the filters in everyday
 /// words). Drawn at the size of the simulator the run is on (the iPhone 18 Pro with `role=pro`, the iPhone SE with
 /// `role=small`), read from the simulator, never from memory (CLAUDE.md, „Zielgeräte und iOS“). The photos are drawn here
@@ -71,7 +71,7 @@ struct EntwurfUnsortiertImageTests {
 
     // MARK: The pictures
 
-    /// "Alben" with the row "Noch nicht sortiert" first on the card of rows, and the tab bar with three tabs. At the device's
+    /// "Alben" with the row "Unsortiert" first on the card of rows, and the tab bar with three tabs. At the device's
     /// size (the first look) and, in light, as one tall page (the order).
     @Test func albumsTab() async throws {
         ThumbnailCache.designPictures = { id, pixels in Self.picture(id, pixels) }
@@ -95,8 +95,8 @@ struct EntwurfUnsortiertImageTests {
         }
     }
 
-    /// The page "Noch nicht sortiert" as the row pushes it, over "Alben" (its back button), with the filters "Offen",
-    /// "Unklar", "Ignoriert" and the photos by day.
+    /// The page "Unsortiert" as the row pushes it, over "Alben" (its back button), with the filters "Offen",
+    /// "Unsicher", "Ignoriert" and the photos by day.
     @Test func notSortedPage() async throws {
         ThumbnailCache.designPictures = { id, pixels in Self.picture(id, pixels) }
         defer { ThumbnailCache.designPictures = nil }

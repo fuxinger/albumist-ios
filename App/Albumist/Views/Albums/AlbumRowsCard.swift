@@ -40,11 +40,11 @@ struct AlbumRowsCard: View {
     private func link(_ row: AlbumTabSections.Row) -> some View {
         switch row {
         case .unsorted(let count):
-            // Draft E30-70 (3), probe branch only: the former tab "Unsortiert", with the ring's word and number.
+            // Draft E30-70 (3), probe branch only: the former tab "Unsortiert" (one word everywhere, Fuchs 16.11.), with the ring's number.
             PushLink(.unsorted, chevron: false) {
-                line(symbol: "photo.on.rectangle", title: Text("Noch nicht sortiert"), value: Text(count.formatted()))
+                line(symbol: "photo.on.rectangle", title: Text("Unsortiert"), value: Text(count.formatted()))
             }
-            .accessibilityLabel(Text("Noch nicht sortiert"))
+            .accessibilityLabel(Text("Unsortiert"))
             .accessibilityValue(Text("\(count) \(count.formatted()) Fotos"))
             .accessibilityIdentifier("albums.unsorted")
         case .folder(let folder, let albums):

@@ -70,7 +70,7 @@ struct LibraryView: View {
         }
         .onAppear { model.showLibraryBuckets() }
         .onDisappear { model.hideLibraryBuckets() }
-        .navigationTitle("Noch nicht sortiert")
+        .navigationTitle("Unsortiert")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(selecting ? "Fertig" : "Auswählen") {

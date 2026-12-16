@@ -145,8 +145,7 @@ extension InboxBucket {
         case .unorganized: "Offen"
         case .suggestions: "Vorschläge"
         case .organized: "Sortiert"
-        // Draft E30-70 (3), D-53: "Unklar" says it of the photo; "Unsicher" asked "who, me?" (LAIE-28).
-        case .uncertain: "Unklar"
+        case .uncertain: "Unsicher"
         case .ignored: "Ignoriert"
         case .excluded: "Ausgeschlossen"
         }

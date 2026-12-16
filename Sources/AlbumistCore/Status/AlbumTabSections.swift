@@ -39,7 +39,7 @@ public struct AlbumTabSections: Sendable, Equatable {
 
     /// The rows between the shelf and "Deine Alben", in this order.
     public enum Row: Sendable, Equatable, Identifiable {
-        /// Draft E30-70 (3), probe branch only: "Noch nicht sortiert", the photos the ring counts as not yet sorted
+        /// Draft E30-70 (3), probe branch only: "Unsortiert", the photos the ring counts as not yet sorted
         /// (its "von" less the sorted ones), first, while the app knows the number.
         case unsorted(Int)
         /// "Ordner „Reisen“": a folder at the top level whose albums, at any depth, are all albums

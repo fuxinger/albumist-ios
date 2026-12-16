@@ -610,6 +610,12 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Rückgängig nennt, was es mitnimmt (Design-Prüfung A144, D-47; „Jede Änderung sieht der Nutzer vorher“): Unter
+  „Rückgängig machen“ stand „Entfernt die 2 neuen Alben. Deine Fotos bleiben.“, obwohl das Rückgängig auch die neuen
+  Ordner entfernt, die die Änderung angelegt hat. Jetzt heißt es „… und den neuen Ordner“ oder „… und die neuen Ordner“,
+  und die Frage davor sagt dasselbe wie der Beleg: „Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.“ Der
+  Beleg eines Rückgängig, das ein Album zum Schutz deiner Fotos behalten hat, trägt nicht mehr das Siegel von „Vollständig
+  angelegt“, sondern einen Schild, und sagt gleich darunter, was bleibt und warum; die Zeile „Fotos einsortiert 0“ ist weg.
 - 16.12. Sortier-Show: Der Knopf unter den Alben heißt „Zum Ergebnis“ statt „Animation überspringen“ (Design-Prüfung
   A144, D-43). Das alte Wort kam aus der Technik und stand auch dann noch da, wenn das letzte Album schon gelandet war
   („1 von 1 Album fertig“), wo es nichts mehr zu überspringen gab. „Zum Ergebnis“ stimmt vorher wie nachher und klingt

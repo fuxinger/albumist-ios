@@ -1,9 +1,11 @@
 import XCTest
 
-/// Z233 (Fuchs' iPhone, build 72, 15.12.2026): the hidden section „Reisefilm (Test)“ (E30-42) did not show after he held
-/// Settings › „Über“ › „Version“ for 3 s. No test had opened it the way he does: `WorldMapUITests.newFilm` starts the new
-/// film with `-AlbumistUITestNewFilm`, and the source tests only read the code. This test opens it both ways the row
-/// offers: five taps, then, in a new launch (the section stays shown until the app quits), the hold.
+/// UI test 5: the row „Version“ in Settings opens the hidden section „Reisefilm (Test)“ by five taps and by a hold.
+///
+/// Z233 (Fuchs' iPhone, build 72, 15.12.2026): the section (E30-42) did not show after he held Settings › „Über“ ›
+/// „Version“ for 3 s. No test had opened it the way he does: `WorldMapUITests.newFilm` starts the new film with
+/// `-AlbumistUITestNewFilm`, and the source tests only read the code. This test opens it both ways the row offers: five
+/// taps, then, in a new launch (the section stays shown until the app quits), the hold.
 ///
 /// An extension of the class like test 3 and 4 (`ShowAndHandwritingUITests+Handwriting.swift`), in the UI group "other
 /// flows": `.github/ui-groups.json` names the class's other tests for other groups, not this one.

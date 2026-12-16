@@ -229,6 +229,9 @@ struct FilmSwitchSourceTests {
         #expect(section.contains("Toggle(\"Neuer Film\", isOn: $store.newFilm)"))
         #expect(section.contains("Picker(\"Karte\", selection: $store.map)") && section.contains(".disabled(!store.newFilm)"))
         #expect(section.contains(".onLongPressGesture(minimumDuration: FilmSwitchSection.holdSeconds) { FilmSwitchStore.shared.revealed = true }"))
+        // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.
+        #expect(section.contains(".simultaneousGesture(TapGesture().onEnded {"))
+        #expect(section.contains(".sensoryFeedback(.success, trigger: FilmSwitchStore.shared.revealed)"))
         // No other text of the app speaks of it.
         for file in AppSource.swiftFiles(under: "App/Albumist") where !file.hasSuffix("/FilmSwitchSection.swift") {
             let source = try Self.code(file, keepStrings: true)

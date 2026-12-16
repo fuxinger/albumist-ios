@@ -111,7 +111,8 @@ struct StartPageSourceTests {
     @Test func aCardsStatusLineIsTheLists() throws {
         let file = AppSource.code(try Self.startCard(), keepStrings: true)
         let card = try #require(AppSource.body(of: "struct StartProposalCard", in: file))
-        #expect(card.contains("subtitle: text.styledSubtitle"), "a status line of the page's own")
+        // Draft E1 of A144 (probe branch): a trip on the shelf shows its trip line instead (D-2), every other card the list's.
+        #expect(card.contains("return text.styledSubtitle"), "a status line of the page's own")
         #expect(!card.contains("lock.fill"), "the lock drawn by the page")
         #expect(!card.contains("subtitleParts"), "the status line's parts put together by the page")
     }

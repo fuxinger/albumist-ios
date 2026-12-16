@@ -466,6 +466,8 @@ struct ProposalRow: View {
 struct ProposalDetailView: View {
     /// Draft E1 of A144: plays the trip from its page; nil where nothing can play it (the bar of before shows then).
     @Environment(\.playTrip) private var playTrip
+    /// Draft E1 of A144: a trip's page that plays first (`tripBar`).
+    private var tripPlays: Bool { playTrip != nil && proposal.kind.area == .trips }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -655,8 +657,9 @@ struct ProposalDetailView: View {
             }
             .padding(.bottom, Theme.Spacing.l)
         }
-        // The cover reaches up under the status bar and the bar's glass buttons (draft E2).
-        .ignoresSafeArea(edges: .top)
+        // The cover reaches up under the status bar and the bar's glass buttons (draft E2). Draft E1 of A144, version 2
+        // (critique 1, M4): a trip's cover starts under the bar, so no edge of the bar cuts its photo.
+        .ignoresSafeArea(edges: tripPlays ? Edge.Set() : Edge.Set.top)
         // The grid scrolls the page while a finger selects at an edge, and keeps its place when
         // it zooms (`PhotoGrid`, design wave 3, DS-06b). Here, after the cover reaches up: from
         // here it reads where the bars end, as the measurement below does.
@@ -692,7 +695,8 @@ struct ProposalDetailView: View {
         // left empty after, it stayed over the page's own bar, which showed and could not be
         // tapped (UI runs 45567033486 and 45603459548).
         .toolbarVisibility(selecting ? .visible : .hidden, for: .bottomBar)
-        .toolbarColorScheme(coverIsPhoto && !pastCover ? ColorScheme.dark : nil, for: .navigationBar)
+        // Draft E1 of A144, version 2 (critique 1, M4: white on light glass, 2.1:1): a trip's bar keeps the system's look.
+        .toolbarColorScheme(coverIsPhoto && !pastCover && !tripPlays ? ColorScheme.dark : nil, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(verbatim: card.title)
@@ -819,7 +823,7 @@ struct ProposalDetailView: View {
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
         // The status bar and the bar's buttons stay readable on a bright sky; only on a photo.
         .overlay(alignment: .top) {
-            if coverIsPhoto {
+            if coverIsPhoto && !tripPlays {
                 LinearGradient(colors: [Color.black.opacity(0.32), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 120)
                     .allowsHitTesting(false)
@@ -831,6 +835,25 @@ struct ProposalDetailView: View {
             GeometryCycleWatch.note("ProposalViews.pastCover", gone)
             pastCover = gone
         }
+        // Draft E1 of A144, version 2 (critique 1, M1): the trip's photo plays its film too, as the bar's "Film abspielen"
+        // (VoiceOver has that one; the cover is hidden from it).
+        .overlay {
+            if tripPlays, let playTrip {
+                Button {
+                    playTrip.action(proposal.id)
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 64, height: 64)
+                        .background(Color.black.opacity(0.55), in: Circle())
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("proposal.cover.play")
+            }
+        }
         .accessibilityHidden(true)
     }
 
@@ -839,7 +862,11 @@ struct ProposalDetailView: View {
     private func header(_ card: ProposalCardText, _ text: ProposalDetailText) -> some View {
         let barBottom = self.barBottom
         return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            pill(card, text)
+            // Draft E1 of A144, version 2 (critique 1, M1): a trip's page starts with the trip, its name and its facts; where
+            // its album stands is a calm line by the album's button (`tripBar`).
+            if !tripPlays {
+                pill(card, text)
+            }
             Text(verbatim: card.title)
                 .font(.title.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -852,8 +879,14 @@ struct ProposalDetailView: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 // "16 Fotos · 12. bis 16. Oktober", "Kommt als neues Album in „Reisen › 2024“".
-                Text(verbatim: text.facts)
-                Text(verbatim: text.destination)
+                if tripPlays {
+                    // The one line of a trip's facts, as on the start page and in the film (critique 1, M6).
+                    Text(verbatim: playTrip?.lines[proposal.id]
+                         ?? TravelText.line(title: card.title, range: proposal.dateRange, photos: proposal.assetIDs.count))
+                } else {
+                    Text(verbatim: text.facts)
+                    Text(verbatim: text.destination)
+                }
             }
             .font(.subheadline)
             .foregroundStyle(.noteText)
@@ -1261,33 +1294,38 @@ struct ProposalDetailView: View {
         let album = Button {
             primaryAction(card)
         } label: {
-            Text(primaryTitle(card))
+            Text(primaryTitle(card)).lineLimit(1)
         }
         .buttonStyle(SecondaryButtonStyle())
         .disabled(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
         .accessibilityShowsLargeContentViewer { Text(primaryTitle(card)) }
         .accessibilityIdentifier("proposal.create")
+        // Version 2 (critique 1, K1): "Film abspielen" as on the start page.
         let playButton = Button {
             play.action(proposal.id)
         } label: {
-            Label("Abspielen", systemImage: "play.fill")
+            Label("Film abspielen", systemImage: "play.fill").lineLimit(1)
         }
         .buttonStyle(PrimaryButtonStyle())
         .accessibilityLabel(Text("\(card.title) als Film abspielen"))
-        .accessibilityInputLabels([Text("Abspielen")])
-        .accessibilityShowsLargeContentViewer { Text("Abspielen") }
+        .accessibilityInputLabels([Text("Film abspielen")])
+        .accessibilityShowsLargeContentViewer { Text("Film abspielen") }
+        .accessibilitySortPriority(1)
         .accessibilityIdentifier("proposal.play")
-        return Group {
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: Theme.Spacing.s) {
-                    playButton
-                    album
-                }
-            } else {
-                ActionBarLayout(spacing: Theme.Spacing.s) {
-                    album
-                    playButton
-                }
+        let inPhotos: Bool = { if case .alreadyIn = card.outcome { true } else { false } }()
+        // Version 2 (critique 1, M1, M8): where the album stands as a calm line by its button; both buttons as wide as
+        // each other while both words fit on one line, else one above the other, "Film abspielen" first.
+        return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            if !inPhotos {
+                Label("Noch kein Album in Fotos", systemImage: "rectangle.stack.badge.plus")
+                    .font(.footnote)
+                    .foregroundStyle(.noteText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("proposal.albumState")
+            }
+            TripBarLayout(spacing: Theme.Spacing.s, stacks: typeSize.isAccessibilitySize) {
+                album
+                playButton
             }
         }
     }
@@ -2001,6 +2039,50 @@ private struct CompactLabelStyle: LabelStyle {
 /// that can play it; nil where nothing can, and the trip's page shows the bar of before.
 struct PlayTrip: Sendable {
     let action: @MainActor @Sendable (AlbumistID) -> Void
+    /// Version 2 (critique 1, M6): the one line of a trip's facts, as the start page and the film have it; else the
+    /// line without the map (`TravelText.line`).
+    var lines: [AlbumistID: String] = [:]
+}
+
+/// Draft E1 of A144, version 2 (critique 1, M8): the trip's two buttons side by side at equal widths while both words
+/// fit on one line, else (and at the accessibility sizes) one above the other with the second, the film, on top.
+private struct TripBarLayout: Layout {
+    var spacing: CGFloat
+    var stacks: Bool
+
+    private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> Bool {
+        guard !stacks, subviews.count == 2, width.isFinite else { return false }
+        let half = (width - spacing) / 2
+        return subviews.allSatisfy { $0.sizeThatFits(.unspecified).width <= half }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(spacing, +)
+        let width = proposal.width.map { $0.isFinite ? $0 : ideal } ?? ideal
+        if sideBySide(width, subviews) {
+            let half = ProposedViewSize(width: (width - spacing) / 2, height: nil)
+            return CGSize(width: width, height: subviews.map { $0.sizeThatFits(half).height }.max() ?? 0)
+        }
+        let full = ProposedViewSize(width: width, height: nil)
+        return CGSize(width: width, height: subviews.map { $0.sizeThatFits(full).height }.reduce(spacing, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        if sideBySide(bounds.width, subviews) {
+            let half = (bounds.width - spacing) / 2
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: half, height: bounds.height))
+            subviews[1].place(at: CGPoint(x: bounds.minX + half + spacing, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: half, height: bounds.height))
+            return
+        }
+        let full = ProposedViewSize(width: bounds.width, height: nil)
+        let top = subviews[1].sizeThatFits(full).height
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: full)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top + spacing), anchor: .topLeading, proposal: full)
+    }
 }
 
 private struct PlayTripKey: EnvironmentKey {

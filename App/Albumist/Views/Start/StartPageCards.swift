@@ -123,11 +123,12 @@ struct StarterSetCard: View {
                 .padding(.horizontal, Theme.Spacing.m)
                 .padding(.top, Theme.Spacing.m)
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("Dein Startpaket")
+                // Draft E2 of A144, version 2 (critique 1, K8): what the albums are made of, and that each shows first.
+                Text("Deine ersten Alben")
                     .font(.title3.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Die \(set.count) besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.")
+                Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen.")
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)

@@ -36,8 +36,28 @@ struct StartProposalCard: View {
     // Built from small parts, each with its own type: Xcode gave up on one expression with a
     // condition and several trailing closures in the list's card (CI 44847306162).
     var body: some View {
-        photoCard
-            .accessibilityIdentifier(identifier)
+        if showsAction {
+            photoCard
+                .accessibilityIdentifier(identifier)
+        } else {
+            tripCard
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    /// Draft E1 of A144, version 2 (critique 1, K5): a trip's card without a button has no empty row for one; the card
+    /// ends under its line.
+    private var tripCard: some View {
+        PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: subtitle,
+                  hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: style,
+                  placeholderSymbol: proposal.kind.area.symbol, onOpen: onOpen) {
+            EmptyView()
+        } menu: {
+            menuItems
+        }
+        .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
+        .menuAccessibilityActions(voiceOverItems)
+        .coverAccessory(accessory)
     }
 
     /// The card with its one button and the long press's menu, which lifts the card itself: the

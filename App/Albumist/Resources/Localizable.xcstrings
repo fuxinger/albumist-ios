@@ -16241,6 +16241,66 @@
         }
       }
     },
+    "Deine ersten Alben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your First Albums"
+          }
+        }
+      }
+    },
+    "Noch kein Album in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No album in Photos yet"
+          }
+        }
+      }
+    },
+    "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your best trip becomes an album in Photos. You’ll see it before anything changes, and you can undo it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your best trips and places become %lld albums in Photos. You’ll see every album before anything changes, and you can undo it all."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aus deiner besten Reise wird ein Album in Fotos. Du siehst es vorher und kannst es zurücknehmen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles zurücknehmen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Alles erledigt" : {
       "localizations" : {
         "en" : {

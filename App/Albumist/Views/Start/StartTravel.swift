@@ -163,6 +163,9 @@ struct TravelHeroCard: View {
     var proposal: AlbumProposal
     var title: String
     var line: String
+    /// Draft E2 of A144, version 2 (critique 1, M9): the trip's time above its name in the film's gold, as the film's title
+    /// card writes it; `line` then holds the rest of the one line of facts (days, places, photos).
+    var when: String? = nil
     var covers: [AssetID]
     var hidesPreview: Bool
     var plays: Bool
@@ -182,52 +185,72 @@ struct TravelHeroCard: View {
         let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)
         Group {
             if typeSize.isAccessibilitySize {
+                // Version 2 (critique 1, M3): a low strip of the photo, then the name and at once "Film abspielen", then
+                // the free films and the facts; the reason (the badge) is only the photo's VoiceOver value here.
                 VStack(alignment: .leading, spacing: 0) {
-                    photo(aspectRatio: 2)
+                    photo(aspectRatio: 4)
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        badgeLabel
-                        texts(onPhoto: false)
+                        nameText(onPhoto: false)
                         if plays {
                             playButton(onPhoto: false, locked: badge.isLocked)
                             footLine(badge, onPhoto: false)
                         }
+                        factsText(onPhoto: false)
                     }
                     .padding(Theme.Spacing.l)
                 }
                 .background(Theme.card)
+                .clipShape(shape)
+                .overlay { edge(shape) }
             } else {
-                // Draft E2 of A144 (D-16): 4:3 instead of 1.05, so the photo, the name, "Film abspielen" and the free
-                // films' line stand above the tab bar when the page opens, on the iPhone 18 Pro and the iPhone SE.
-                photo(aspectRatio: 4.0 / 3.0)
-                    .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
-                    .overlay(alignment: .topLeading) {
-                        badgeLabel.padding(Theme.Spacing.m)
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                            texts(onPhoto: true)
-                            if plays {
-                                playButton(onPhoto: true, locked: badge.isLocked)
-                                footLine(badge, onPhoto: true)
+                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                    // Draft E2 of A144 (D-16): 4:3 instead of 1.05, so the photo, the name and "Film abspielen" stand above
+                    // the tab bar when the page opens, on the iPhone 18 Pro and the iPhone SE.
+                    photo(aspectRatio: 4.0 / 3.0)
+                        .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
+                        .overlay(alignment: .topLeading) {
+                            badgeLabel.padding(Theme.Spacing.m)
+                        }
+                        .overlay(alignment: .bottomLeading) {
+                            // Version 2 (M9): the film's title on the start page: the time in gold, the name large, the
+                            // facts as the film counts them.
+                            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    whenText
+                                    nameText(onPhoto: true)
+                                    factsText(onPhoto: true)
+                                }
+                                if plays {
+                                    playButton(onPhoto: true, locked: badge.isLocked)
+                                }
+                            }
+                            .padding(Theme.Spacing.l)
+                            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("StartTravel.heroWords", $0.size.height) } action: {
+                                GeometryCycleWatch.note("StartTravel.heroWords", $0)
+                                wordsHeight = $0
                             }
                         }
-                        .padding(Theme.Spacing.l)
-                        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("StartTravel.heroWords", $0.size.height) } action: {
-                            GeometryCycleWatch.note("StartTravel.heroWords", $0)
-                            wordsHeight = $0
-                        }
+                        .clipShape(shape)
+                        .overlay { edge(shape) }
+                    // Version 2 (M9): the free films' line under the photo, so the veil darkens only behind the words.
+                    if plays {
+                        footLine(badge, onPhoto: false)
+                            .padding(.horizontal, Theme.Spacing.xs)
                     }
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-                    .allowsHitTesting(false)
+                }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.hero")
+    }
+
+    /// Increase Contrast: an edge around the card (as `Card`).
+    @ViewBuilder
+    private func edge(_ shape: RoundedRectangle) -> some View {
+        if contrast == .increased {
+            shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 
     /// The photo is the button that opens the trip, behind the words (they let touches through to it).
@@ -237,7 +260,7 @@ struct TravelHeroCard: View {
                        placeholderSymbol: OrganizationArea.trips.symbol)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: Counted.join([title, line], separator: ", ")))
+        .accessibilityLabel(Text(verbatim: Counted.join([title, when ?? "", line].filter { !$0.isEmpty }, separator: ", ")))
         .accessibilityValue(badge)
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
@@ -264,21 +287,44 @@ struct TravelHeroCard: View {
             .accessibilityHidden(true)
     }
 
-    private func texts(onPhoto: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title)
-                .font(.title.weight(.bold))
-                .lineLimit(onPhoto ? 2 : nil)
-                .minimumScaleFactor(onPhoto ? 0.8 : 1)
-                .fixedSize(horizontal: false, vertical: true)
-            if !line.isEmpty {
-                Text(verbatim: line)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    /// The time in the film's gold above the name (version 2, M9), as the film's title card has it.
+    @ViewBuilder
+    private var whenText: some View {
+        if let when, !when.isEmpty {
+            Text(verbatim: when)
+                .font(.subheadline.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(1.2)
+                .foregroundStyle(FilmStyle.warm)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityHidden(true)
         }
-        .foregroundStyle(onPhoto ? Color.white : Color.primary)
-        .accessibilityHidden(true)
+    }
+
+    private func nameText(onPhoto: Bool) -> some View {
+        Text(verbatim: title)
+            .font(onPhoto ? Font.largeTitle.weight(.bold) : Font.title.weight(.bold))
+            .lineLimit(onPhoto ? 2 : nil)
+            .minimumScaleFactor(onPhoto ? 0.7 : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(onPhoto ? FilmStyle.warmWhite : Color.primary)
+            .accessibilityHidden(true)
+    }
+
+    /// The one line of facts (version 2, M6): on the photo in the film's small capitals, under it with the time first.
+    @ViewBuilder
+    private func factsText(onPhoto: Bool) -> some View {
+        let words = onPhoto ? line : Counted.join([when ?? "", line].filter { !$0.isEmpty })
+        if !words.isEmpty {
+            Text(verbatim: words)
+                .font(onPhoto ? Font.footnote.weight(.semibold) : Font.subheadline)
+                .textCase(onPhoto ? Text.Case.uppercase : nil)
+                .tracking(onPhoto ? 0.8 : 0)
+                .foregroundStyle(onPhoto ? FilmStyle.warmWhite : Color.noteText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
     }
 
     /// The free films' line under the button (draft 1), small; on the photo white over the darkest part of the veil.

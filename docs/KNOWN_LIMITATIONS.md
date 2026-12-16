@@ -185,9 +185,19 @@
   Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Welcher von zwei Orten der eigene ist, entscheiden seit Z218 nicht mehr die
   Fototage, sondern die Tage rund um die Fototage (jeder Fototag zählt für die Woche um ihn, Fototage derselben Woche
   teilen sie): Acht Tage Urlaub zählen so 14 Tage, ein Fototag jede Woche zu Hause das ganze Jahr. Liegen Urlaube am
-  selben Ort weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, zählt seit Z255 jeder für sich, wenn
-  man in dieser Zeit länger zurück war als dort (vorher waren sie ein langer Aufenthalt dort, und der Ort wurde zum
-  gewohnten: vier Reisen in drei Monaten galten als Tage zu Hause, Befunde Z255, Z231). Noch nicht erfüllt
+  selben Ort weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, zählt seit Z255 jeder für sich, wie
+  lange man dazwischen auch zurück war (vorher waren sie ein langer Aufenthalt dort, und der Ort wurde zum gewohnten:
+  vier Reisen in drei Monaten galten als Tage zu Hause, ohne Rückfrage, Befunde Z255, Z231). Die Fotos unterscheiden
+  das nicht vom Pendeln: Wer unter einem Jahr jede Woche ein paar Tage an einem anderen Ort ist und dort mindestens
+  die Hälfte der Fototage hat, bekommt jede Woche eine Reise dorthin, ab der vierten Ankunft mit „Bist du hier öfter?“;
+  „Ja“ macht sie zum Alltag (Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Ist man in diesen Monaten im Jahr darum
+  mehr dort als zu Hause, bleibt der Ort Alltag, ohne Rückfrage, außer nach „Nein, das sind Reisen“ (Test
+  `monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo`). Noch nicht erfüllt (Befund Z259): Solange das neueste
+  Foto noch dort ist, zählen auch die früheren Besuche desselben Aufenthalts nicht als Reisen; sie kommen mit dem
+  ersten Foto zu Hause zurück. Umgekehrt nach einem Umzug mit häufigen Besuchen in der alten Stadt: Ist das neueste
+  Foto dort, können die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage erscheinen (vor Z255 nur bei sehr
+  kurzen Besuchen). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
+  Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Noch nicht erfüllt
   (Befund Z223): Fotografiert jemand zu Hause selten und fährt sehr oft an denselben Ort, ist das Zuhause rund um die
   Urlaube kein gewohnter Ort mehr; dann ist keiner oder nur ein Teil der Urlaube eine Reise, meist ohne Rückfrage. Bei
   Urlauben von acht Tagen und drei Fotos je Fototag zu Hause ist das so ab zehn Urlauben im Jahr, wenn jemand zu Hause
@@ -197,12 +207,12 @@
   fehlen die neuesten Urlaube schon früher, auch nach „Nein, das sind Reisen“: bei Fotos zu Hause jeden 14. Tag und acht
   Urlauben im Jahr die vier neuesten von 16 (Test `theAnswerNoDoesNotYetKeepTheNewestHolidaysWhereHomeIsRarelyHabitual`).
   In Fables Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.764 Urlaube Reisen (mit Fototagen: 1.186),
-  in der Messung Z207 5.007 von 5.220 (vor Z255 4.980, mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
+  in der Messung Z207 5.017 von 5.220 (vor Z255 4.980, mit Fototagen: 4.595). Die Fotos allein unterscheiden ein
   zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
   Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
   immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
   `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`). In
-  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 835 solche
+  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 843 solche
   „Reisen“ (vor Z255 800, mit Fototagen 655, vor Z207 289), 28 ohne Rückfrage (vor Z255 29, mit Fototagen 34, vor
   Z207 106), und die Besuche an dem Ort stehen
   bei 8 und 12 Abschnitten im Jahr nicht mehr in seinem Album (9 statt 135 von 1.716). Wer zu Hause selten

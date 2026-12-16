@@ -152,7 +152,9 @@ struct RandomLibraryTests {
     /// with too many days at home to be away; Sydney became habitual and two trips went (Z231, Linux campaign A137 run 5).
     /// 261320: four trips to the same far place in three months were all counted as days at home (Z255, run 9).
     /// 355647: the second analysis gave a suggestion more, as 240829 (Z229, Linux campaign run 13, green since the fix).
-    static let regressions = [230, 582, 967, 1667, 1830, 16314, 175182, 188395, 240829, 261320, 355647]
+    /// 396745: two nine-day trips to one far place with 18 days at home between, as long back as there, were days at home
+    /// (Z255, Linux campaign run 15: red with the first version of the fix, which counted only longer times back).
+    static let regressions = [230, 582, 967, 1667, 1830, 16314, 175182, 188395, 240829, 261320, 355647, 396745]
     static let seeds: [Int] = {
         let count = ProcessInfo.processInfo.environment["ALBUMIST_STRESS_SEEDS"].flatMap(Int.init) ?? 16
         // Campaigns run blocks of new seeds (ALBUMIST_STRESS_FIRST_SEED=2001 ALBUMIST_STRESS_SEEDS=1000, A133).

@@ -551,14 +551,20 @@
   der Ort zählte als Ort des Alltags: Die Fotos der Reisen galten als zu Hause, ohne Rückfrage (Linux-Kampagne A137:
   vier Reisen nach Sydney in drei Monaten bei einem Foto zu Hause alle vier Tage, Seed 261320; zwei Urlaube in
   Sydney 17 Tage auseinander je nach Uhrzeit des Tageswechsels, Seed 188395). Jetzt ist jede Reise darin ein eigener
-  Aufenthalt in der Ferne, wenn man in dieser Zeit länger zurück war als dort und im Jahr darum mehr zu Hause als dort
-  (dieselbe Regel wie für kurze Reisen seit Z218), nie aber an dem Ort, an dem man über die ganze Mediathek am meisten
-  ist (wie bei den Antworten seit Z219); wer jede Woche ein paar Tage an einem Ort ist (Pendeln), bleibt dort im
-  Alltag. Tests: `TripShortStaysAwayTests` (zwei Fälle, je mit verschobener Uhrzeit, vorher rot), beide Seeds in
-  `RandomLibraryTests.regressions`; von 100 Zufallsmediatheken mit Urlauben am selben Ort sind jetzt alle 1.354 Urlaube
-  Reisen (vorher 1.349), in der Messung Z207 5.007 von 5.220 (vorher 4.980). Wer zu Hause nur in Abschnitten
-  fotografiert und jeden Monat an einem anderen Ort ist, bekommt dadurch etwas mehr „Reisen“ in die eigene Stadt, immer
-  mit Rückfrage (835 statt 800 in 175 Testmediatheken, `docs/KNOWN_LIMITATIONS.md`).
+  Aufenthalt in der Ferne, wie lange man dazwischen auch zurück war, wenn man im Jahr darum mehr zu Hause war als dort
+  (dieselbe Regel wie für kurze Reisen seit Z218) oder „Nein, das sind Reisen“ gesagt hat, nie aber an dem Ort, an dem
+  man über die ganze Mediathek am meisten ist (wie bei den Antworten seit Z219). Eine erste Fassung zählte nur Reisen,
+  von denen man länger zurück war als dort; die Fable-Zweitprüfung fand dazwischen dieselbe Lücke (bei acht Tagen zu
+  Hause zwischen vier Urlauben von sechs Tagen keine Reise, ohne Rückfrage, bei sechs und zehn Tagen vier; in einer
+  Probe 29 von 600 Mediatheken). Die Fotos unterscheiden solche Urlaube nicht vom Pendeln: Wer unter einem Jahr jede
+  Woche ein paar Tage an einem anderen Ort ist, bekommt jetzt jede Woche eine Reise dorthin, mit „Bist du hier öfter?“
+  ab der vierten Ankunft (Frage an Fuchs 16.12.2026, Empfehlung „Immer Reisen, mit Rückfrage“). Tests:
+  `TripShortStaysAwayTests` (sechs Fälle, teils mit verschobener Uhrzeit, alle vorher rot, darunter die Antwort „Nein“
+  und der Vergleich der Tage, die vorher kein Test festhielt), beide Seeds in `RandomLibraryTests.regressions`; von 100
+  Zufallsmediatheken mit Urlauben am selben Ort sind jetzt alle 1.354 Urlaube Reisen (vorher 1.349), in der Messung
+  Z207 5.017 von 5.220 (vorher 4.980). Wer zu Hause nur in Abschnitten fotografiert und jeden Monat an einem anderen
+  Ort ist, bekommt dadurch etwas mehr „Reisen“ in die eigene Stadt, fast immer mit Rückfrage (843 statt 800 in 175
+  Testmediatheken, ohne Rückfrage 28 statt 29; `docs/KNOWN_LIMITATIONS.md`, offene Grenzen Befunde Z259 und Z260).
 - 16.12. Regelmäßige Ausflüge an einen Ort ohne Namen sind wieder Reisen (Z251, Fable-Prüfung A148, Fuchs 16.12.2026,
   E30-69): Drei Tagesausflüge binnen eines Jahres an eine Stelle, die keine Karte benennt (offenes Wasser), standen in
   keinem Vorschlag, 0 von 45 Fotos, weil Routine-Besuche nur im Album ihres Ziels stehen und ein Ziel ohne Namen keines

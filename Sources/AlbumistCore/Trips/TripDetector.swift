@@ -876,8 +876,8 @@ struct HabitualArea: Sendable {
     /// where the place they mostly were at in the year before is the same as in the year
     /// after, they were hardly there during the stay (at most one photo day in five), and it is
     /// their place for longer (more months with photos) than the stay's place (`whole`). Where
-    /// they were there more often, the stay can be several stays away joined by `stayGap`: their
-    /// visits there (`visits`, `visits(in:at:from:)`).
+    /// they were back there more often, the stay can be several stays away joined by `stayGap`:
+    /// its visits (`visits`, `visits(in:at:from:)`), judged by `visitsAway`.
     private func findSojourns(_ allClusterDays: [[Date]]) -> (whole: [Sojourn], visits: [Sojourn]) {
         guard allClusterDays.count > 1 else { return ([], []) }
         let months = allClusterDays.map { list in
@@ -930,11 +930,12 @@ struct HabitualArea: Sendable {
 
 extension HabitualArea {
     /// The visits to `cluster` within one of its long stays (`stays`: photo days under three weeks
-    /// apart) that the user came back to `home` from in between, when they were back longer than
-    /// there: the days between the visits, at home or elsewhere, outnumber the days from the first to
-    /// the last photo day of each visit. Where the user was there longer than back, none: they lived
-    /// there then and went home now and then, as with a weekly commute, and the place is habitual as
-    /// before.
+    /// apart) that the user came back to `home` from in between: from a first to a last photo day
+    /// there, split at the photo days at home. However long the user was back between them: a rule
+    /// by how long they were there or back left a gap to the stays away (`findSojourns`, one photo
+    /// day in five at home), where holidays at the same place close together vanished without a
+    /// question, and an hour more or less on the clock decided it (second check of Z255, Fable F1,
+    /// F2; Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“).
     private func visits(in stay: Stay, at cluster: Int, from home: Int) -> [Stay] {
         var visits: [Stay] = []
         var first: Int?, last: Int?
@@ -948,9 +949,7 @@ extension HabitualArea {
             }
         }
         if let start = first, let end = last { visits.append(Stay(start: days[start].day, end: days[end].day, days: start..<(end + 1))) }
-        let length = { (stay: Stay) in days[stay.days.upperBound - 1].number - days[stay.days.lowerBound].number + 1 }
-        let there = visits.reduce(0) { $0 + length($1) }
-        return length(stay) - there > there ? visits : []
+        return visits
     }
 
     /// The visits of long stays (`findSojourns`) that are stays away (Z255, Z231), judged like short
@@ -964,7 +963,10 @@ extension HabitualArea {
     /// a photo at home every four days, were none, without a question (Z255); two holidays were none
     /// on one clock and two trips on another (Z231). All such visits of a place count, also those at
     /// days it was not habitual: counted for the place, they could make it habitual again at the
-    /// others.
+    /// others. The photos cannot tell such holidays from a weekly commute of under a year, or from the
+    /// stays at a new home while the user is back at the old one after a move: where the place the
+    /// user came back to wins the comparison, those are trips too, and Albumist asks about the place
+    /// from the fourth arrival on (docs/KNOWN_LIMITATIONS.md).
     private func visitsAway(_ visits: [Sojourn]) -> [Sojourn] {
         guard !visits.isEmpty else { return [] }
         let answeredTrips = answeredTripClusters(), main = mostPresentPlace()

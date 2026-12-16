@@ -156,7 +156,9 @@ Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und
 iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
 Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
 kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
-1.12.2026, E30-19: „nur ganz gezielt“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
+1.12.2026, E30-19: „nur ganz gezielt“). Einzige Ausnahme ist die Design-Initiative A144: Dort ist Fable fünfter Prüfer der
+Bestandsaufnahme und macht die blinde Kritik der großen Entwürfe, je Runde höchstens 30 Minuten (Fuchs 16.12.2026, E30-60:
+„Fable will ich da auch“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
 die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
 die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
 zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur. Schwer ist ein Fund, durch den

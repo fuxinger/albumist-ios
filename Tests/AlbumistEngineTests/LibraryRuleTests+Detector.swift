@@ -20,7 +20,7 @@ extension LibraryRuleTests {
 
     /// The same photos some hours later give the same trips (F2): where midnight falls must not decide whether there is a
     /// trip. Always one hour (Central Europe against UTC) and one of 2, 5, 7, 11, 17 or 23 hours for the seed. Whole days
-    /// (R-M4) never move midnight. Fable found seed 188395 so, the open finding Z231: one hour later two trips were gone.
+    /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
     static func hoursLater(_ library: Library, seed: Int) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
         let before = trips(library.assets)

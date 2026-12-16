@@ -272,7 +272,8 @@
   eine einzige Reise (Test `backAfterYearsElsewhereStartsTheStayAtTheReturn`). Noch nicht erfüllt (Befund Z281): Wer
   am alten Wohnort seltener als alle drei Wochen fotografiert, bekommt nach einem Umzug einen Besuch am neuen Ort vor
   dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli). Der Monat steht in der Frage und lässt sich
-  ändern.
+  ändern. Ebenfalls offen (Befund Z283, Analyse): Besuche von ein paar Tagen am künftigen Wohnort vor dem Umzug sind
+  oft keine Reise, mit und ohne Datum; bei Fotos zu Hause jede Woche oder seltener meist keiner.
 
 ## Reisefilm
 

@@ -166,6 +166,7 @@ struct ZoomablePhoto: View {
                     // Pulled down to close or pinched, it follows the finger as the photo will.
                     Image(uiImage: preview)
                         .resizable()
+                        .accessibilityIgnoresInvertColors()
                         .scaledToFit()
                         .scaleEffect(scale * (1 - min(pull / 2000, 0.15)))
                         .offset(x: offset.width, y: offset.height + pull)
@@ -217,6 +218,7 @@ struct ZoomablePhoto: View {
         if let still = image ?? ThumbnailCache.shared.thumbnailInMemory(for: id) {
             Image(uiImage: still)
                 .resizable()
+                .accessibilityIgnoresInvertColors()
                 .scaledToFit()
         } else {
             Color.clear

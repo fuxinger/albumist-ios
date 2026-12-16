@@ -18,6 +18,8 @@ struct VideoSurface: UIViewRepresentable {
         view.playerLayer?.backgroundColor = UIColor.clear.cgColor
         view.playerLayer?.videoGravity = .resizeAspect
         view.playerLayer?.player = player.value
+        // The video in its own colours with Smart Invert, as the still under it (A144, D-66).
+        view.accessibilityIgnoresInvertColors = true
         return view
     }
 

@@ -19,7 +19,8 @@ struct UsabilityRestSourceTests {
         let button = try #require(view.range(of: ".accessibilityIdentifier(\"access.continue\")"))
         let before = String(view[..<button.lowerBound])
         #expect(before.contains(".controlSize(.large)"), "\(before)")
-        #expect(before.contains("Text(\"Weiter\").frame(maxWidth: .infinity)"), "\(before)")
+        // In `Theme.onAccent` on the teal (A144, D-64, `ContrastAndAccessibilitySourceTests`).
+        #expect(before.contains("Text(\"Weiter\").onAccentLabel().frame(maxWidth: .infinity)"), "\(before)")
         #expect(view.contains("Text(\"Danach fragt iOS, ob Albumist deine Fotos lesen darf.\")"))
     }
 

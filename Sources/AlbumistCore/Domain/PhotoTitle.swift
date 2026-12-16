@@ -138,11 +138,24 @@ public struct PhotoTitle: Equatable, Sendable {
     /// sea; else the region; else the country. Neither a district nor a street, never a blank.
     public static func placeName(_ place: PlaceComponents?) -> String? {
         guard let place else { return nil }
-        let names = [place.locality, place.inlandWater, place.ocean, place.administrativeArea, place.country]
-        for name in names {
-            if let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return name }
-        }
-        return nil
+        return named(place.locality) ?? named(place.inlandWater) ?? named(place.ocean) ?? named(place.administrativeArea)
+            ?? named(place.country)
+    }
+
+    /// `name` without blanks at its ends; nil when nothing else is left. A name that begins and
+    /// ends with a letter or a digit has none to lose and is given as it is, without the copy
+    /// trimming makes: VoiceOver's place is named for every photo of "Unsortiert" when its days
+    /// are made, 100,000 and more (A144, D-67; measured on Linux, debug, 100,000 photos with a
+    /// town each: 2.9 µs a photo with trimming and the list of five names).
+    private static func named(_ name: String?) -> String? {
+        guard let name, let first = name.unicodeScalars.first, let last = name.unicodeScalars.last else { return nil }
+        if isWordScalar(first), isWordScalar(last) { return name }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func isWordScalar(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
     }
 
     // MARK: Day and time

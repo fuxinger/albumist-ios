@@ -145,10 +145,13 @@ struct LargestTextFitTests {
         #expect(scale.contains(/\broom\b/), "\(scale)")
         #expect(scale.contains(/-=?\s*skipHeight\b/), "the button's height is not kept free: \(scale)")
         #expect(scale.contains(/-=?\s*\(?\s*headerHeight\b/), "the counts' height is not kept free: \(scale)")
-        #expect(scale.contains(/\bmin\(\s*1\s*,/), "the scene may grow past its size: \(scale)")
+        // The scale comes from the layout, which never makes the scene bigger than its size (A144, D-42:
+        // `SortingShowLayout.scale(toFit:labels:)`, tested in `ContrastAndAccessibilitySourceTests`).
+        #expect(scale.contains(/stage\.scale\(\s*toFit:/), "the scene may grow past its size: \(scale)")
         let scene = try #require(AppSource.body(of: ["struct SortingShow", "var scene: some View"], in: code))
         #expect(scene.contains(/\.scaleEffect\(\s*sceneScale\b/), "\(scene)")
-        #expect(scene.contains(/\.frame\(\s*height:\s*sceneHeight\s*\*\s*sceneScale\b/),
+        // Its scaled height: the scaled picture and the labels' room at text size (`shownHeight`, A144, D-42).
+        #expect(scene.contains(/\.frame\(\s*height:\s*shownHeight\b/),
                 "the scene still takes its full height in the layout: \(scene)")
         // The heights it subtracts are measured, not guessed.
         #expect(code.contains(/headerHeight\s*=\s*\$0/), "the counts' height is not measured")

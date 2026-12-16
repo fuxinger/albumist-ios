@@ -804,7 +804,8 @@ struct InterruptedPlanCard: View {
                         Text("Deine Fotos bleiben in jedem Fall unverändert.")
                     }
                 }
-                .font(.footnote).foregroundStyle(.noteText)
+                // What stays safe, in the text's own size and colour, not as a grey footnote (A144, D-65).
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let failure = model.execution.failure {

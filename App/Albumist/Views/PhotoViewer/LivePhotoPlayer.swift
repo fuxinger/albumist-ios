@@ -42,6 +42,8 @@ struct LivePhotoPlayer: UIViewRepresentable {
         view.alpha = 0
         view.delegate = context.coordinator
         context.coordinator.view = view
+        // The motion in its own colours with Smart Invert, as the still under it (A144, D-66).
+        view.accessibilityIgnoresInvertColors = true
         return view
     }
 

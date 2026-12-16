@@ -110,6 +110,7 @@ private struct MomentAlbum: View {
                     let drawn = CoverLoader.placement(imageSize: moment.image.size, focus: moment.focus, filling: proxy.size)
                     Image(uiImage: moment.image)
                         .resizable()
+                        .accessibilityIgnoresInvertColors()
                         .frame(width: drawn.width, height: drawn.height)
                         .offset(x: drawn.minX, y: drawn.minY)
                 }

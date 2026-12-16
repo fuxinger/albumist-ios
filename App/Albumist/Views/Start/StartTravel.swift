@@ -185,7 +185,7 @@ struct TravelHeroCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     photo(aspectRatio: 2)
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        badgeLabel
+                        badgeLabel(onPhoto: false)
                         texts(onPhoto: false)
                         if plays {
                             playButton(onPhoto: false, locked: badge.isLocked)
@@ -199,7 +199,7 @@ struct TravelHeroCard: View {
                 photo(aspectRatio: 1.05)
                     .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
                     .overlay(alignment: .topLeading) {
-                        badgeLabel.padding(Theme.Spacing.m)
+                        badgeLabel(onPhoto: true).padding(Theme.Spacing.m)
                     }
                     .overlay(alignment: .bottomLeading) {
                         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -249,16 +249,18 @@ struct TravelHeroCard: View {
         }
     }
 
-    private var badgeLabel: some View {
+    /// On the photo black on solid white (Apple's audit failed the black words through 10 % of the photo once, PR #102);
+    /// under it the card's own colours, no white patch on the dark card. A rounded rectangle, not a capsule, capped at
+    /// AX1 as the cards' badges: at AX5 four lines stood out of a capsule's round ends, "D" at 1.3:1 (A144, D-22).
+    private func badgeLabel(onPhoto: Bool) -> some View {
         badge
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.black)
+            .foregroundStyle(onPhoto ? Color.black : Color.primary)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            // Solid: through 10 % of the photo Apple's contrast audit failed the black words once (PR #102 run 48229119738,
-            // start page, xxxl off), though they read 18:1 on white; the badge reads the same either way.
-            .background(Color.white, in: Capsule())
+            .background(onPhoto ? Color.white : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .fixedSize(horizontal: false, vertical: true)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityHidden(true)
     }
 
@@ -279,13 +281,14 @@ struct TravelHeroCard: View {
         .accessibilityHidden(true)
     }
 
-    /// The free films' line under the button (draft 1), small; on the photo white over the darkest part of the veil.
+    /// The free films' line under the button (draft 1); on the photo white over the darkest part of the veil. What it
+    /// costs in the text's own size and colour, not as a small grey footnote (A144, D-65).
     @ViewBuilder
     private func footLine(_ badge: FilmBadge, onPhoto: Bool) -> some View {
         if let line = badge.line {
             line
-                .font(.footnote)
-                .foregroundStyle(onPhoto ? Color.white : Color.noteText)
+                .font(.subheadline)
+                .foregroundStyle(onPhoto ? Color.white : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("startPage.hero.freeFilms")
         }
@@ -311,7 +314,8 @@ struct TravelHeroCard: View {
             // Tinted as the cards' buttons: at most one filled button per page (design rule 3), and what needs the
             // user first keeps it.
             Button(action: onPlay) {
-                Label("Film abspielen", systemImage: playSymbol)
+                // The symbol above the words at these sizes: beside it "abspielen" broke inside (A144, D-68).
+                Label("Film abspielen", systemImage: playSymbol).labelStyle(WholeWordsLabelStyle())
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)

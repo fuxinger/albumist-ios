@@ -286,7 +286,7 @@ struct AlbumScreen: View {
         Button {
             open(photo, ids: ids)
         } label: {
-            AssetThumbnail(id: photo, side: Self.photoSide)
+            AssetThumbnail(id: photo, side: Self.photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))
                 .aspectRatio(1, contentMode: .fill)
                 .matchedTransitionSource(id: photo, in: zoom)
                 .contentShape(Rectangle())

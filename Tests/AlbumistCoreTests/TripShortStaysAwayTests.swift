@@ -8,7 +8,9 @@ import AlbumistTestSupport
 /// A short stay away counts as time away when the user was at a then habitual place right before
 /// and after it and was there more in the year around it (more days around its photo days,
 /// `HabitualArea.Presence`, Z218), however often the user comes back (Fuchs 15.12.2026, E30-53:
-/// „Nie ausblenden, nachfragen“). From four arrivals within a year on, „Bist du hier öfter?“ asks
+/// „Nie ausblenden, nachfragen“). Where no place is habitual around it, the place of the nearest
+/// photo day elsewhere on both sides counts, with as much presence in the year before and after
+/// (Z223, Z228, `TripShortStaysAwayTests+RareHome.swift`). From four arrivals within a year on, „Bist du hier öfter?“ asks
 /// about the place; „Ja“ makes its stays no trips, „Nein, das sind Reisen“ keeps them trips, but
 /// never at the place the user is at most (Z219, `TripShortStaysAwayTests+Answers.swift`).
 @Suite("Short stays away (Z193, Z207)")

@@ -70,6 +70,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.albumist.ios
+        # A143 proof branch only (Gemini's film probe): the shader types shared by Swift and Metal.
+        SWIFT_OBJC_BRIDGING_HEADER: Albumist/Map/World/Film/Cinema/Shaders/CinemaShaderTypes.h
         TARGETED_DEVICE_FAMILY: "1"
         # Albumist/Resources/AppIcon.icon: the layered Icon Composer icon of iOS 26 (light, dark,
         # clear and tinted from one file; design/icon/README.md). XcodeGen 2.45.1 and later adds a

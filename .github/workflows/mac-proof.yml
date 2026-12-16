@@ -135,6 +135,11 @@ jobs:
           fi
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
+      - name: A143 data in the background
+        # Proof branch claude/mac-proof-a143-gemini only (Fuchs 16.12.2026, „Ja zu A143-GEMINI-FILM“; never in main):
+        # Gemini's film probe needs terrain data and a depth model, made while the app builds (tools/cinema_poc/mac_prep.sh).
+        if: ${{ inputs.mode == 'film' && hashFiles('tools/cinema_poc/mac_prep.sh') != '' }}
+        run: nohup bash tools/cinema_poc/mac_prep.sh "$RUNNER_TEMP/a143" > "$RUNNER_TEMP/a143-prep.log" 2>&1 &
       - name: Build and run the proof
         if: ${{ inputs.mode != 'film' }}
         run: |
@@ -197,6 +202,15 @@ jobs:
         run: |
           set +e
           cd App
+          A143=""
+          if [ -f ../tools/cinema_poc/mac_prep.sh ]; then
+            # A143: Gemini's probe has Metal shaders; since Xcode 26 the Metal toolchain is its own download.
+            A143=1
+            xcrun metal --version > /dev/null 2>&1 \
+              || xcodebuild -downloadComponent MetalToolchain > ../metal-log.txt 2>&1 \
+              || sudo xcodebuild -downloadComponent MetalToolchain >> ../metal-log.txt 2>&1
+            echo "A143_METAL $(xcrun metal --version 2>&1 | head -1) $(tail -2 ../metal-log.txt 2>/dev/null | tr '\n' ' ')"
+          fi
           xcodebuild build-for-testing \
             -project Albumist.xcodeproj \
             -scheme Albumist \
@@ -206,6 +220,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
           echo "STATION_BUILD status=$status seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
+          if [ "$status" = 0 ] && [ -n "$A143" ]; then
+            # The probe's data (step above), at most 20 more minutes; without it the probe skips itself.
+            for _ in $(seq 1 240); do [ -f "$RUNNER_TEMP/a143/prep.done" ] && break; sleep 5; done
+            echo "A143_PREP_WAIT done=$([ -f "$RUNNER_TEMP/a143/prep.done" ] && echo 1 || echo 0)" \
+              "ok=$([ -f "$RUNNER_TEMP/a143/prep.ok" ] && echo 1 || echo 0) seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
+            tail -40 "$RUNNER_TEMP/a143-prep.log" | sed 's/^/A143_PREP_LOG /' | cut -c1-300 >> ../proof-log.txt
+            export TEST_RUNNER_CINEMA_POC_MODEL="$RUNNER_TEMP/a143/Models/DepthAnythingV2SmallF16.mlpackage"
+            export TEST_RUNNER_CINEMA_POC_DEM="$RUNNER_TEMP/a143/tuscany_poc.albdem"
+            export TEST_RUNNER_CINEMA_POC_OUT="$RUNNER_TEMP/a143/out"
+            mkdir -p "$TEST_RUNNER_CINEMA_POC_OUT"
+          fi
           if [ "$status" = 0 ]; then
             xcrun simctl boot "$UDID" >> ../proof-log.txt 2>&1
             xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
@@ -232,9 +257,13 @@ jobs:
             done
             xcrun simctl terminate "$UDID" com.apple.Preferences >> ../proof-log.txt 2>&1
             sleep 5
-            xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
-            REC=$!
-            for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
+            # A143 renders its film itself (CinemaProofRecorder); the screen shows only the test host, not recorded.
+            REC=""
+            if [ -z "$A143" ]; then
+              xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
+              REC=$!
+            fi
+            for _ in $(seq 1 40); do [ -z "$REC" ] && break; grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
             echo "STATION_REC_START unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
             ONLY_ARGS=()
             for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
@@ -250,8 +279,10 @@ jobs:
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
             status=$?
             echo "STATION_REC_STOP status=$status unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
-            kill -INT "$REC"
-            wait "$REC"
+            if [ -n "$REC" ]; then
+              kill -INT "$REC"
+              wait "$REC"
+            fi
             echo "STATION_REC_LOG $(tr '\n' ' ' < ../rec-log.txt | cut -c1-300)" >> ../proof-log.txt
             echo "STATION_REC_FILE bytes=$(stat -f %z ../station.mov 2>/dev/null || echo 0)" >> ../proof-log.txt
           fi
@@ -266,6 +297,41 @@ jobs:
             tail -60 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
           fi
           exit $status
+      - name: A143 film into the log (encrypted)
+        # Proof branch only: the run's attachments cannot be fetched from the strand's container, its log can. The film,
+        # the keyframe strip and the diagnostics leave the Mac only encrypted, as base64 lines (as UI_VIDEO_B64, 60,000
+        # characters each), the film first made smaller (H.264, CRF 20, 60 fps kept).
+        if: ${{ always() && inputs.mode == 'film' && hashFiles('tools/cinema_poc/mac_prep.sh') != '' }}
+        run: |
+          OUT="$RUNNER_TEMP/a143/out"
+          [ -d "$OUT" ] || { echo "A143_NO_OUT"; exit 0; }
+          ls -la "$OUT" | sed 's/^/A143_OUT /'
+          MP4="$OUT/poc-cinema-toskana-24s.mp4"
+          if [ -s "$MP4" ]; then
+            ffprobe -v error -show_entries format=duration,bit_rate:stream=codec_name,width,height,avg_frame_rate,nb_frames \
+              -of compact "$MP4" | sed 's/^/A143_MP4 /'
+            ffmpeg -y -loglevel error -i "$MP4" -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -an \
+              "$OUT/film.mp4" || cp "$MP4" "$OUT/film.mp4"
+          fi
+          for f in film.mp4 poc-cinema-debug-strip.png poc-cinema-diagnostics.json poc-cinema-spatial-contact-sheet.png \
+                   poc-cinema-spatial-diagnostics.json; do
+            [ -s "$OUT/$f" ] || { echo "A143_MISSING $f"; continue; }
+            KEY=$(openssl rand -hex 32)
+            IV=$(openssl rand -hex 16)
+            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$OUT/$f" -out "$OUT/$f.enc"
+            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$f.key"
+            for part in key enc; do
+              python3 -c '
+          import base64, hashlib, sys
+          data = open(sys.argv[1], "rb").read()
+          text = base64.b64encode(data).decode()
+          n = (len(text) + 59999) // 60000
+          print(f"A143_FILE {sys.argv[2]} bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()} chunks={n}")
+          for i in range(n):
+              print(f"A143_B64 {sys.argv[2]} {i + 1}/{n} {text[i * 60000:(i + 1) * 60000]}")
+          ' "$OUT/$f.$part" "$f.$part"
+            done
+          done
       - name: Keep Apple's camera values out of the log
         # Decision 12 (4.12.2026): the film's marks hold Apple's camera values (" apple=…"); they leave the Mac only
         # encrypted (mode film, below). A red proof's Kurzbefund keeps a copy of the log without them, also when the

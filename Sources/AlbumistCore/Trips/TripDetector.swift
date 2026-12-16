@@ -999,35 +999,77 @@ extension HabitualArea {
     /// other place, and the user was at that place more in the year before and after: more days
     /// around its photo days, with as many, more photo days (`Presence`, Z218). Not the photo days
     /// alone, for the reason long stays compare months: eight days of holiday photos must not
-    /// outweigh a photo day every week or two at home. This holds however often the user comes
-    /// back (Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“, Z207). A place one goes to
-    /// again and again can be a second home, or with few photos at home even the home; the photos
-    /// cannot tell. From four arrivals within a year on, „Bist du hier öfter?“ asks about it
-    /// (`RecurringPlaces`): the answer „Ja“ makes its stays no trips, the answer „Nein, das sind
-    /// Reisen“ makes them time away without the comparison, also when the user is there more than
-    /// at home in the year around them (Z219). It still needs the same other habitual place before
-    /// and after: where home has too few photo days around the stays to be habitual, it cannot keep
-    /// them trips (Z223). And it never counts at the place the user is at most over the whole
-    /// library (`answeredTripClusters`). Where the stay's place wins the comparison and nobody
-    /// answered, its stays are no trips and Albumist does not ask about the place
-    /// (docs/KNOWN_LIMITATIONS.md).
+    /// outweigh a photo day every week or two at home. Where these photo days find no such place, as
+    /// at a home with few photo days or photographed in a few blocks (Z223, Z228), the place the
+    /// user was at most in the year before and in the year after counts, when it is the same and the
+    /// user was there at least as much as at the stay's place on each side, more on one
+    /// (`placeBeforeAndAfter`). This holds however often the user comes back (Fuchs 15.12.2026,
+    /// E30-53: „Nie ausblenden, nachfragen“, Z207). A place one goes to again and again can be a
+    /// second home, or with few photos at home even the home; the photos cannot tell. From four
+    /// arrivals within a year on, „Bist du hier öfter?“ asks about it (`RecurringPlaces`): the answer
+    /// „Ja“ makes its stays no trips, the answer „Nein, das sind Reisen“ makes them time away without
+    /// the comparison, also when the user is there more than at home in the year around them (Z219).
+    /// It still needs the same other place before and after, and it never counts at the place the
+    /// user is at most over the whole library (`answeredTripClusters`). Where the stay's place wins
+    /// the comparison and nobody answered, its stays are no trips and Albumist does not ask about the
+    /// place (docs/KNOWN_LIMITATIONS.md).
     private func findShortStaysAway(_ allClusterDays: [[Date]]) -> [Sojourn] {
         let habitual = Set(homesByDay.values.joined()), answeredTrips = answeredTripClusters()
         var result: [Sojourn] = []
         for (cluster, list) in allClusterDays.enumerated() where habitual.contains(cluster) {
             for stay in stays(of: cluster, in: list, length: { $0 < Self.minimumHomeSpread }) {
                 guard stay.days.contains(where: { homesByDay[days[$0].day]?.contains(cluster) == true }),
-                      let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: stay.start.addingTimeInterval(-Self.returnHorizon)),
-                      let after = nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: stay.end.addingTimeInterval(Self.returnHorizon)),
-                      before == after, before != cluster,
-                      GeoMath.distance(clusterCentroids[before], clusterCentroids[cluster]) > homeRadius else { continue }
+                      let found = placeBeforeAndAfter(stay, at: cluster),
+                      GeoMath.distance(clusterCentroids[found.place], clusterCentroids[cluster]) > homeRadius else { continue }
+                let before = found.place
                 let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
                 guard answeredTrips.contains(cluster)
-                        || presence(of: before, from: lower, to: upper) > presence(of: cluster, from: lower, to: upper) else { continue }
+                        || (found.returned ? cameBack(to: before, from: cluster, stay: stay)
+                                     : presence(of: before, from: lower, to: upper) > presence(of: cluster, from: lower, to: upper)) else { continue }
                 result.append(Sojourn(cluster: cluster, start: stay.start, end: stay.end, home: before))
             }
         }
         return result
+    }
+
+    /// The same other place before and after `stay`: the nearest habitual one on both sides as before Z223, otherwise
+    /// (`returned`) the place the user was at most in the year before the stay and in the year after it, habitual then
+    /// or not. A home with few photo days is not habitual around many holidays at one place (Z223), a home photographed
+    /// in a few blocks a year never is (Z228): the holidays stayed habitual, without a trip and without a question
+    /// (E30-53). Not the nearest photo day elsewhere: a stop on the way, a day trip after coming home or a town next to
+    /// the holiday place stood for home (Fable, round 1). Within the home radius of the stay's place, that place makes
+    /// the stay one at home: days at a second place 20 km from home are no trips (Fable, round 2).
+    private func placeBeforeAndAfter(_ stay: Stay, at cluster: Int) -> (place: Int, returned: Bool)? {
+        let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
+        if let before = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: lower),
+           before == nearestHabitualPlace(from: stay.days.upperBound, step: 1, until: upper), before != cluster {
+            return (before, false)
+        }
+        guard let before = mostPresentPlace(from: lower, to: stay.start.addingTimeInterval(-1), besides: cluster),
+              before == mostPresentPlace(from: stay.end.addingTimeInterval(1), to: upper, besides: cluster) else { return nil }
+        return (before, true)
+    }
+
+    /// For a place before and after a stay that was not habitual then: the user was at `home` at least as much as at
+    /// `cluster` in the year before the stay and in the year after it, each on its own, and more in one of them (as
+    /// `findSojourns` asks for long stays). The two years together would let the year at the old home before a move
+    /// make the first months at a new home with few photos visits away, and the year at the new home after it everyday
+    /// life at the old one.
+    private func cameBack(to home: Int, from cluster: Int, stay: Stay) -> Bool {
+        let sides = [(stay.start.addingTimeInterval(-Self.returnHorizon), stay.start.addingTimeInterval(-1)),
+                     (stay.end.addingTimeInterval(1), stay.end.addingTimeInterval(Self.returnHorizon))]
+            .map { lower, upper in (presence(of: home, from: lower, to: upper), presence(of: cluster, from: lower, to: upper)) }
+        // At home at least as much on each side, and more on one: a tie in the year before (three days at home in
+        // December, three in Rome in January) does not hide the visit (Z228, seed 967).
+        return sides.allSatisfy { $0.0 >= $0.1 } && sides.contains { $0.0 > $0.1 }
+    }
+
+    /// The place other than `cluster` the user was at most from `lower` to `upper` (`Presence`, from the counting photo
+    /// days); the lowest index on a tie.
+    private func mostPresentPlace(from lower: Date, to upper: Date, besides cluster: Int) -> Int? {
+        let places = Set(dayIndices(from: lower, to: upper).filter { days[$0].cluster >= 0 && days[$0].cluster != cluster && counts[$0] }
+            .map { days[$0].cluster })
+        return places.map { ($0, presence(of: $0, from: lower, to: upper)) }.max { ($0.1, -$0.0) < ($1.1, -$1.0) }?.0
     }
 
     /// The place of the nearest photo day from index `start` on, in the direction of `step`, at a
